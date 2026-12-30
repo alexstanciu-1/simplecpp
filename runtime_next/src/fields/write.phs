@@ -1,0 +1,64 @@
+namespace fields;
+
+function csv_quote(const string &$field, int $sep, int $quote, int $esc):string {
+    $out string = "";
+    $bytes = __scpp_bytes($field);
+    $n = __scpp_length($bytes);
+    $quoted = false;
+    for ($i = 0; $i < $n; ++$i) {
+        $b = (int)$bytes[$i];
+        if ($b === 32 || $b === 9 || $b === 13 || $b === 10 || $b === $sep || $b === $quote || $b === $esc) {
+            $quoted = true;
+            break;
+        }
+    }
+    if (!$quoted) { return $field; }
+    __scpp_push($out, (byte)$quote);
+    $run = 0;
+    $escaped = false;
+    for ($i = 0; $i < $n; ++$i) {
+        $b = (int)$bytes[$i];
+        if ($b === $quote && $b !== $esc && !$escaped) {
+            __scpp_append($out, $field, $run, $i + 1 - $run);
+            $run = $i;
+        }
+        $escaped = $b === $esc;
+    }
+    __scpp_append($out, $field, $run, $n - $run);
+    __scpp_push($out, (byte)$quote);
+    return move($out);
+}
+
+export function csv_row_full(const vector<string> &$values, const string &$separator, const string &$enclosure, const string &$escape, const string &$ending):string {
+    check_csv($separator, $enclosure, $escape);
+    $out string = "";
+    $first = true;
+    $esc = strlen($escape) === 0 ? -1 : (int)$escape[0];
+    foreach ($values as $field) {
+        if (!$first) { $out .= $separator; }
+        $out .= csv_quote($field, (int)$separator[0], (int)$enclosure[0], $esc);
+        $first = false;
+    }
+    $out .= $ending;
+    return move($out);
+}
+
+export function csv_row_escape(const vector<string> &$values, const string &$separator, const string &$enclosure, const string &$escape):string {
+    $ending = "\n";
+    return csv_row_full($values, $separator, $enclosure, $escape, $ending);
+}
+
+export function csv_row_enclosure(const vector<string> &$values, const string &$separator, const string &$enclosure):string {
+    $escape = "\\";
+    return csv_row_escape($values, $separator, $enclosure, $escape);
+}
+
+export function csv_row_separator(const vector<string> &$values, const string &$separator):string {
+    $enclosure = "\"";
+    return csv_row_enclosure($values, $separator, $enclosure);
+}
+
+export function csv_row(const vector<string> &$values):string {
+    $separator = ",";
+    return csv_row_separator($values, $separator);
+}

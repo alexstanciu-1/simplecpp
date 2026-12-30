@@ -1,0 +1,19 @@
+function later(byte &$source, bool $fail, bool $abort):bool {
+    $source = (byte)19;
+    echo "arg|";
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+$mode = cli_argc() - 1;
+$fail = $mode % 2 === 1;
+$kind = $mode % 6;
+$source = (byte)0;
+if ($kind >= 4) $source = (byte)255;
+elseif ($kind >= 2) $source = (byte)128;
+$prior = 42;
+try {
+    if ($mode < 6 || $mode === 12)
+        $prior = async_wait(observe_byte($source, later($source, $fail, $mode === 12)));
+    else $prior = async_wait(relay_byte($source, later($source, $fail, $mode === 13)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":", (int)$source, "|";

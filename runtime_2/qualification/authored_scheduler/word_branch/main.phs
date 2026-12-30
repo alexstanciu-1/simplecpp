@@ -1,0 +1,22 @@
+async function check_branch(int $mode):void {
+    $shared shared<ObservedWord> = new ObservedWord();
+    $watch = weak($shared);
+    $prior int = 17;
+    try {
+        if ($mode < 4) {
+            if (await read_word_owner($shared, $mode === 1, $mode === 2) !== 31
+                || await read_word_observer($watch, $mode === 3) !== 31) {
+                $prior = 99;
+            }
+        } elseif (await read_word_owner($shared, $mode === 5, false) === 31
+            && await read_word_observer($watch, false) === 31) {
+            $prior = 99;
+        }
+    } catch (Exception $error) {
+        echo $error->get_message(), "|";
+    } finally {
+        echo "F|", $prior;
+    }
+}
+
+await check_branch(count(cli_arguments()) - 1);

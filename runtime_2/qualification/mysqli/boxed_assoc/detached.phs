@@ -1,0 +1,16 @@
+$cli = cli_arguments();
+$socket = $cli[1];
+$host = "localhost";
+$user = "root";
+$password = "";
+$database = "test";
+$db mysqli = db_connect($host, $user, $password, $database, 0, $socket);
+$query = "SELECT NULL AS absent, CONCAT(_binary 'a', 0x00, 0xff) AS payload, -17 AS `0`";
+$result mysqli_result = db_query($db, $query);
+$alias = $result;
+db_close($db);
+$row = db_fetch_assoc($alias);
+if (!is_array($row) || count($row) !== 3 || !is_null($row["absent"]) || !is_string($row["payload"])
+    || (string)$row["payload"] !== "a\0" . chr(255) || prior_read_raw_zero($row) !== -17
+    || !is_null(db_fetch_assoc($result))) { return 61; }
+echo "detached|binary|null|prior-reader";

@@ -1,0 +1,29 @@
+function field_key():string { echo "K"; return "leaf"; }
+function fallback():int { echo "F"; return 7; }
+function replace(mixed &$row):int { echo "R"; $row=["group"=>["side"=>3]]; return 8; }
+$mode=cli_argc()-1;
+if ($mode===1) { $row dynamic=null; try { $row[field_key()] ??= fallback(); } finally { echo "|",is_null($row); } return 99; }
+if ($mode===2) { $row mixed=["other"=>9]; try { $row["group"][field_key()] ??= fallback(); } finally { echo "|",(int)$row["other"]; } return 99; }
+$row mixed=null;
+$row[field_key()] ??= fallback();
+$row[field_key()] ??= fallback();
+echo "|",(int)$row["leaf"],"|";
+$row=["group"=>["leaf"=>null]];
+$before=$row;
+$row["group"][field_key()] ??= replace($row);
+echo "|",(int)$row["group"]["leaf"],(int)$row["group"]["side"],is_null($before["group"]["leaf"]);
+echo "|";
+$selected=new Boxes(["group"=>["leaf"=>false]],1);
+$next=new Boxes(["group"=>["leaf"=>null]],2);
+$holder=$selected;
+$holder->value["group"][field_key()] ??= fallback();
+$target=$holder;
+function replace_field(Boxes &$holder, Boxes $target, Boxes $next):int {
+    echo "S";
+    $holder=$next;
+    $target->value=["group"=>["side"=>4]];
+    return 6;
+}
+$holder->value["group"]["leaf"]=null;
+$holder->value["group"][field_key()] ??= replace_field($holder,$target,$next);
+echo "|",(int)$selected->value["group"]["leaf"],(int)$selected->value["group"]["side"],is_null($next->value["group"]["leaf"]),"|";

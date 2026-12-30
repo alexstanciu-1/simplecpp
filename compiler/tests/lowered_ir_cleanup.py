@@ -37,6 +37,7 @@ def check(mode, work):
     if ext == '.ll':
         subprocess.run(['opt-18', '-passes=verify', '-disable-output', out], check=True)
         helpers = [native / name for name in ('entry.cpp', 'cleanup.cpp')]
+        helpers.extend(work.glob(out.name + '.bindings.cpp'))
         if args.owner_lifetime:
             helpers.append(native / 'owners.cpp')
     exe = work / mode

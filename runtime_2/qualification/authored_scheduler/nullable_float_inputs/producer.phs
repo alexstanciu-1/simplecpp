@@ -1,0 +1,20 @@
+function print_float(?float $input):void {
+    if ($input === null) echo "absent|";
+    else echo "present:", $input ?? 0.0, "|";
+}
+async function observe_float(?float $input, bool $fail): int {
+    await async_sleep_ms(1);
+    echo "saved:";
+    print_float($input);
+    try {
+        return $input === null ? 17 : 3;
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:";
+        print_float($input);
+        if ($fail) throw new Exception("replacement");
+    }
+}
+async function relay_float(?float $input, bool $fail): int {
+    return await observe_float($input, $fail);
+}

@@ -1,0 +1,19 @@
+function close_window(const ui_window &$window): bool {
+    return is_success(ui_window_close($window));
+}
+
+function check_event(const ui_event &$event): bool {
+    return ui_event_type($event) === "window_close" && ui_event_text($event) === "" && ui_event_message($event) === ""
+        && ui_event_url($event) === "" && ui_event_window($event) !== null;
+}
+
+function close_first(const ui_app &$app): ui_event {
+    $window ui_window = ui_window_create($app, "first", 120, 80);
+    if (take($window) = ui_window_create($app, "bad\0title", 120, 80)) { throw new Exception("invalid title accepted"); }
+    if (!is_success(ui_window_show($window)) || !close_window($window) || is_success(ui_window_show($window))) {
+        throw new Exception("window alias did not close");
+    }
+    if (!ui_app_poll($app)) { throw new Exception("window close event missing"); }
+    $event ui_event = ui_app_next_event($app);
+    return move($event);
+}

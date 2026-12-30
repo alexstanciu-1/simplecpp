@@ -1,0 +1,16 @@
+export function db_execute(const mysqli_stmt &$stmt, const string &$types, dynamic $values): bool {
+    $owner = mysqli_stmt::owner($stmt);
+    if ($owner === null || !$owner->ready()) { return false; }
+    $connection = $owner->owning_connection();
+    if ($connection === null) { return false; }
+    if (!db_native_values_packed($values)) {
+        return $owner->fail(1, "expected packed argument list");
+    }
+
+    $count = count($values);
+    if ($count !== strlen($types) || $count !== db_native_stmt_param_count($owner->native_token())) {
+        return $owner->execute_capture($connection, -3);
+    }
+    $capture = $count === 0 ? 0 : db_native_values_capture($types, $values, $count);
+    return $owner->execute_capture($connection, $capture);
+}

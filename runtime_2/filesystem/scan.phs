@@ -1,0 +1,19 @@
+namespace filesystem;
+
+export function scan_names(const string &$path): result<vector<string>> {
+    $names vector<string> = [];
+    $status = \filesystem_scan_into($names, $path);
+    if (!is_success($status)) { return $status->error(); }
+
+    sort_names($names);
+    return move($names);
+}
+
+export function scan_names_or_false(const string &$path): result_or_false<vector<string>> {
+    $names vector<string> = [];
+    $status = \filesystem_scan_into($names, $path);
+    if (!is_success($status)) { return false_sentinel; }
+
+    sort_names($names);
+    return move($names);
+}

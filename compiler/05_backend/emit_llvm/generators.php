@@ -30,6 +30,7 @@ trait Llvm_Generators
 	/** Route failed integer operations through the suspended frame's finalizers. */
 	private function cursor_integer_failure(string $id, int $code): string
 	{
+		$this->binding('scpp_generic_integer_error', 'checked-word');
 		$this->scalar_helpers['integer_error'] = "declare void @scpp_generic_integer_error(i32) cold noreturn\n";
 		return "  invoke void @scpp_generic_integer_error(i32 $code) to label %$id.unreachable unwind label %failure\n$id.unreachable:\n";
 	}
@@ -458,7 +459,10 @@ $ok:
 					++$echo;
 					$text .= '  invoke void @scpp_output_bytes(ptr ' . $this->literal($step->bytes) . ', i64 ' . strlen($step->bytes)
 						. ") to label %echo$echo unwind label %failure\necho$echo:\n";
-				} elseif ($step instanceof lowered_destructor) $text .= '  store i64 ' . ++$live . ", ptr %live\n";
+				} elseif ($step instanceof generator_guard_activation) {
+					$live = $step->live;
+					$text .= "  store i64 $live, ptr %live\n";
+				}
 				elseif ($step instanceof generator_key) {
 					if ($step->value instanceof generator_string_value) {
 						$this->cursor_text_write($step->value, '%key', $text, $serial);

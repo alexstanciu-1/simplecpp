@@ -1,0 +1,7 @@
+function packed_numeric_extrema(shared<PackedFrameItem> $owner, int8 $offset, int16 $low, int32 $index,
+    byte $bits, uint16 $amount, uint32 $high, float $weight): Iterator<int,int> {
+    yield $offset => $low;
+    yield $index => (int)$high + (int)$amount + (int)$bits;
+    adjust_frame_number($weight, $offset, $amount);
+    if ($weight === 65535.0 && $offset === (int8)-127) { yield $offset => $owner->id; }
+}

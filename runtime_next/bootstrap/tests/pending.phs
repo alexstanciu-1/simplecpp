@@ -1,0 +1,23 @@
+class Observer {
+    public weak<Watched> $target;
+    public function __destruct() {
+        if (lock($this->target) === null) { echo 7; }
+    }
+}
+class Watched {
+    public int $id;
+    public weak<Watched> $self;
+    public function __construct(Observer $observer, int $divisor) {
+        $this->self = weak($this);
+        $observer->target = weak($this);
+        if (lock($observer->target) === null) { echo 1; }
+        $this->id = 6 / $divisor;
+    }
+    public function __destruct() {
+        if (lock($this->self) === null) { echo 3; }
+    }
+}
+$observer = new Observer();
+$owner = new Watched($observer, 2);
+if (lock($observer->target) !== null) { echo 2; }
+return 0;

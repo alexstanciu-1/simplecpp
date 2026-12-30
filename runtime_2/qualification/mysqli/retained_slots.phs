@@ -1,0 +1,62 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$prepared = $db->prepare("SELECT CAST(? AS SIGNED), CAST(? AS DOUBLE), ?");
+if (!$prepared) { return 20; }
+$stmt mysqli_stmt = $prepared;
+$n int = 1;
+$f float = 1.25;
+$s string = "before";
+$layout = new mysqli_layout("ids");
+if (!$stmt->bind_param("ids", $n, $f, $s)) { return 21; }
+
+$n = -42;
+$f = -2.5;
+$s = "a\0" . str_repeat("x", 257) . chr(255);
+if (!$stmt->execute()) { return 22; }
+$first mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($first->advance() !== 1 || $first->get_int(0) !== -42 || $first->get_float(1) !== -2.5
+    || $first->get_string(2) !== $s || $first->advance() !== 0) { return 23; }
+
+$bad int = 17;
+if ($stmt->bind_param("ids", $n, $bad, $s) || $stmt->errno !== 1 || $stmt->error !== "invalid binding type") { return 24; }
+if ($stmt->bind_param("i", $bad) || $stmt->error !== "invalid binding count") { return 25; }
+$n = 314;
+$f = 3.125;
+$s = "";
+if (!$stmt->execute()) { return 26; }
+$second mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($second->advance() !== 1 || $second->get_int(0) !== 314 || $second->get_float(1) !== 3.125
+    || $second->is_null(2) || $second->get_string(2) !== "" || !$second->close()) { return 27; }
+
+$rebound_number int = 7;
+$rebound_float float = 4.25;
+$rebound_text string = "before replacement";
+if (!$stmt->bind_param("idb", $rebound_number, $rebound_float, $rebound_text)) { return 28; }
+$n = 100;
+$f = 111.0;
+$s = "old";
+$rebound_number = -18;
+$rebound_float = -4.25;
+$rebound_text = ("b\0" . chr(255));
+if (!$stmt->execute()) { return 29; }
+$third mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($third->advance() !== 1 || $third->get_int(0) !== -18 || $third->get_float(1) !== -4.25
+    || $third->get_string(2) !== ("b\0" . chr(255)) || !$third->close()) { return 30; }
+$stmt->close();
+$stmt->close();
+if ($stmt->execute() || $stmt->error !== "closed statement") { return 31; }
+$db->query("CREATE DATABASE IF NOT EXISTS scpp_retained_slots");
+if ($db->errno !== 0) { return 32; }
+$db->query("USE scpp_retained_slots");
+if ($db->errno !== 0) { return 33; }
+$db->query("CREATE TEMPORARY TABLE inputs (id BIGINT PRIMARY KEY, score DOUBLE, payload BLOB)");
+if ($db->errno !== 0) { return 34; }
+$insert mysqli_stmt = $db->prepare("INSERT INTO inputs VALUES (?, ?, ?)");
+if (!$insert->bind_param("idb", $n, $f, $s) || !$insert->execute() || $insert->affected_rows !== 1) { return 35; }
+if ($insert->execute() || $insert->errno !== 1062) { return 36; }
+$n = 200;
+if (!$insert->execute() || $insert->errno !== 0 || $insert->affected_rows !== 1) { return 37; }
+$db->close();
+if ($insert->execute() || $insert->error !== "closed statement" || $insert->bind_param("idb", $n, $f, $s)) { return 38; }
+$insert->close();
+echo "current|binary|rollback|rebind|retry|closed";

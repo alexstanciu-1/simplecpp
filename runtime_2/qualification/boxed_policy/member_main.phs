@@ -1,0 +1,13 @@
+$subject dynamic = [0 => 3, "01" => 4, "entry" => 5, "remove" => 6];
+echo (int)$subject->{"0"}, ":", (int)$subject->{"01"}, ":", (int)$subject->remove, "|";
+$previous = $subject;
+$read int = $subject->{replace_for_lookup($subject)};
+echo $read, ":", (int)$subject->entry, ":", (int)$previous->entry, "|";
+$child dynamic = ["id" => 9];
+$root dynamic = ["child" => $child];
+$alias = $root;
+$root->{name_for("child")}->id = replace_path($root, false);
+echo (int)$alias->child["id"], ":", (int)$child->id, "|";
+try { $root->{name_for("child")}->{name_for("id")} = replace_path($root, true); }
+catch (Exception $e) { echo "caught|"; }
+finally { echo (int)$alias->child["id"]; }

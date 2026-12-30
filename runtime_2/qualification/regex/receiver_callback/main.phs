@@ -1,0 +1,60 @@
+class Lifetime {
+    public static int $drops = 0;
+}
+class Receiver {
+    private int $calls = 0;
+    private bool $throws;
+    public function __construct(set:$throws) {}
+    public function __destruct() {++Lifetime::$drops;}
+
+    private function render(string $match): string {
+        ++$this->calls;
+        if ($this->throws && $match === "b") {throw new Exception("receiver refused");}
+        return (string)$this->calls . $match;
+    }
+
+    public function callback(): function<string(vector<string>)> {
+        $receiver Receiver = $this;
+        return fn($row) => $receiver->render($row[0]);
+    }
+}
+
+function make_callback(bool $throws): function<string(vector<string>)> {
+    $owner = new Receiver($throws);
+    return $owner->callback();
+}
+
+$callback = make_callback(false);
+$copy = $callback;
+unset($callback);
+if (Lifetime::$drops !== 0) {return 1;}
+$out = "";
+$count = 77;
+take($out, $ok) = preg_replace_callback("/./", $copy, "ab", -1, $count);
+if (!$ok || $out !== "1a2b" || $count !== 2) {return 2;}
+echo $out, ":", $count, ":", Lifetime::$drops, "\n";
+
+take($out, $ok) = regex_replace_callback_array(["/c/" => $copy], "c");
+if (!$ok || $out !== "3c" || Lifetime::$drops !== 0) {return 3;}
+unset($copy);
+if (Lifetime::$drops !== 1) {return 4;}
+echo $out, ":", Lifetime::$drops, "\n";
+
+$throwing = make_callback(true);
+$prior = str_repeat("prior", 20);
+$out = $prior;
+$count = 77;
+try {
+    take($out, $ok) = preg_replace_callback("/./", $throwing, "ab", -1, $count);
+    return 5;
+} catch (Exception $error) {
+    if ($error->get_message() !== "receiver refused" || $out !== $prior || $count !== 2
+        || Lifetime::$drops !== 1) {return 6;}
+    echo "throw:", $count, ":", Lifetime::$drops, "\n";
+}
+take($out, $ok) = preg_replace_callback("/c/", $throwing, "c", 1, $count);
+if (!$ok || $out !== "3c" || $count !== 1 || Lifetime::$drops !== 1) {return 7;}
+unset($throwing);
+if (Lifetime::$drops !== 2) {return 8;}
+echo $out, ":", $count, ":", Lifetime::$drops;
+return 0;

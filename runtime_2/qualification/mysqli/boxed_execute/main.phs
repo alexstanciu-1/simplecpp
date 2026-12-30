@@ -1,0 +1,47 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$stmt mysqli_stmt = $db->prepare("SELECT CAST(? AS SIGNED), CAST(? AS DOUBLE), ?, ?");
+$layout = new mysqli_layout("idss");
+$bytes = "a\0" . str_repeat("x", 257) . chr(255);
+$packed dynamic = [-42, -2.5, "", $bytes];
+if (!db_execute($stmt, "idsb", $packed)) { return 20; }
+$keyed dynamic = [0 => -1, 2 => "sparse"];
+if (db_execute($stmt, "idsb", $keyed) || $stmt->errno !== 1 || $stmt->error !== "expected packed argument list") {
+    return 21;
+}
+$first mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($first->advance() !== 1 || $first->get_int(0) !== -42 || $first->get_float(1) !== -2.5
+    || $first->is_null(2) || $first->get_string(2) !== "" || $first->get_string(3) !== $bytes || !$first->close()) {
+    return 22;
+}
+$nulls dynamic = [null, null, null, null];
+if (!db_execute($stmt, "idsb", $nulls)) { return 23; }
+$scalar dynamic = 12;
+if (db_execute($stmt, "idsb", $scalar) || $stmt->error !== "expected packed argument list") { return 24; }
+$second mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($second->advance() !== 1 || !$second->is_null(0) || !$second->is_null(1)
+    || !$second->is_null(2) || !$second->is_null(3) || !$second->close()) { return 25; }
+if (!db_execute($stmt, "idsb", $packed)) { return 26; }
+if (db_execute($stmt, "ids", $nulls) || $stmt->error !== "bound argument count mismatch" || $stmt->get_result()) {
+    return 27;
+}
+if (!db_execute($stmt, "idsb", $packed)) { return 28; }
+if (db_execute($stmt, "ids\0", $nulls) || $stmt->error !== "invalid binding type" || $stmt->get_result()) {
+    return 29;
+}
+if (!db_execute($stmt, "idsb", $packed)) { return 30; }
+$wrong dynamic = [false, -2.5, "", $bytes];
+if (db_execute($stmt, "idsb", $wrong) || $stmt->error !== "bound argument type mismatch" || $stmt->get_result()) {
+    return 31;
+}
+if (!db_execute($stmt, "idsb", $packed) || $stmt->errno !== 0) { return 32; }
+$last mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($last->advance() !== 1 || $last->get_string(3) !== $bytes || !$last->close()) { return 33; }
+$empty dynamic = [];
+$plain mysqli_stmt = $db->prepare("SELECT 17");
+if (!db_execute($plain, "", $empty)) { return 34; }
+$integer mysqli_cursor = $plain->open_typed_cursor(new mysqli_layout("i"));
+if ($integer->advance() !== 1 || $integer->get_int(0) !== 17 || !$integer->close()) { return 35; }
+$stmt->close();
+$plain->close();
+echo "packed|binary|empty|null|failures|retry|zero-args";

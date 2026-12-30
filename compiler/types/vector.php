@@ -3,6 +3,56 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** A private owner with independently live elements and no dense-prefix operations. */
+final class sparse_buffer_type_definition extends type_definition
+{
+	/** PROPERTIES */
+	public private(set) type_definition $element_type;
+
+	/** CONSTRUCTOR */
+	public function __construct(type_definition $element)
+	{
+		parent::__construct('sparse_buffer<' . $element->name . '>');
+		$this->element_type = $element;
+	}
+
+	/** METHODS */
+	public function cpp_type(): string
+	{
+		return 'sparse::Header';
+	}
+
+	/** Only transparent products support individual projections. Other Elements travel whole.
+	 * @return list<type_definition> */
+	public function components(): array
+	{
+		if (!$this->element_type instanceof record_type_definition) return [];
+		$record = $this->element_type->declaration;
+		if (!$record->is_data || $record->method('__destruct') || $record->base_reference || $record->is_restricted_union) return [];
+		$types = [];
+		foreach ($record->fields as $field) {
+			if ($field->is_private || $field->is_protected || $field->is_readonly || $field->is_private_set || $field->initializer) return [];
+			$types[] = $field->type_def();
+		}
+		return $types;
+	}
+
+	public function supports_instance_field(): bool
+	{
+		return true;
+	}
+
+	public function supports_value_copy(): bool
+	{
+		return true;
+	}
+
+	public function storage_facts(): int /** uint32 */
+	{
+		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::MANAGED;
+	}
+}
+
 /** Common dense storage identity. Only vectors publish collection syntax. */
 abstract class dense_storage_type extends type_definition
 {
@@ -63,6 +113,14 @@ final class buffer_type_definition extends dense_storage_type implements private
 		return 'scpp_ir::sequence';
 	}
 
+	/** Dense unsigned octets have a valid value for every initialized byte pattern. */
+	public function byte_storage(): bool
+	{
+		$element = $this->element_type;
+		return $element->scalar_kind() === value_kind::integer && $element->integer_value_bits() === 8
+			&& !$element->integer_is_signed() && type_registry::is_numeric_scalar($element);
+	}
+
 	/** Bind the intrinsic through the ordinary call and reference contracts. */
 	public function runtime_method(string $name): ?published_runtime_call
 	{
@@ -74,9 +132,7 @@ final class buffer_type_definition extends dense_storage_type implements private
 			'capacity', 'initialized_count' => [[$this], $int],
 			'grow_to', 'compact', 'truncate', 'erase' => [[$this, $int], $void],
 			'construct_next' => [[$this, $element], $void],
-			'compare_range' => $element->scalar_kind() === value_kind::integer
-				&& $element->integer_value_bits() === 8 && !$element->integer_is_signed()
-				&& type_registry::is_numeric_scalar($element) ? [[$this, $int, $this, $int, $int], $int] : null,
+			'compare_range' => $this->byte_storage() ? [[$this, $int, $this, $int, $int], $int] : null,
 			'copy_from' => [[$this, $int, $this, $int, $int], $void],
 			'grow_and_copy_from' => [[$this, $int, $int, $this, $int, $int], $void],
 			'read_initialized' => [[$this, $int], $element],

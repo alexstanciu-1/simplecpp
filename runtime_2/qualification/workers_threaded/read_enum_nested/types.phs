@@ -1,0 +1,10 @@
+enum Reading {
+    case Missing;
+    case Measured(int);
+    case Enabled(bool);
+}
+
+data struct Row {
+    public int $n;
+    public Reading $reading;
+}

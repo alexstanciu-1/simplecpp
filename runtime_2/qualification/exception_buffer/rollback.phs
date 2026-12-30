@@ -1,0 +1,32 @@
+$dest buffer<Problem,1>;
+$source buffer<Problem,1>;
+$before Problem;
+$before->error = new Exception("old");
+$after Problem;
+$after->error = new Exception("incoming");
+$dest->construct_next($before);
+
+echo "grow|";
+$grown = false;
+try {
+    $source->construct_next($after);
+    $source->grow_to(3);
+    $grown = true;
+}
+finally {
+    if (!$grown) echo $source->capacity(), ":", $source->initialized_count(), ":",
+        $source->read_initialized(0)->error->get_message(), "|";
+}
+$source->construct_next($after);
+
+echo "copy|";
+$copied = false;
+try {
+    $dest = $source;
+    $copied = true;
+}
+finally {
+    if (!$copied) echo $dest->capacity(), ":", $dest->initialized_count(), ":",
+        $dest->read_initialized(0)->error->get_message(), "|";
+}
+echo $dest->initialized_count(), ":", $dest->read_initialized(1)->error->get_message();

@@ -9,15 +9,19 @@ final class source_generator_state
 	public private(set) string $key;
 	/** @var string[] */
 	public private(set) array $outputs /** array<string,string> */;
+	/** @var array{generator:string,executable:string,executable_digest:string,sdk:string,inputs:array<string,string>}|null */
+	public private(set) ?array $provenance;
 
 	/**
-	 * @param string[] $outputs
+	 * @param array<string,string> $outputs
+	 * @param array{generator:string,executable:string,executable_digest:string,sdk:string,inputs:array<string,string>}|null $provenance
 	 */
 	public function __construct(string $key,
-		array $outputs /** array<string,string> */)
+		array $outputs /** array<string,string> */, ?array $provenance)
 	{
 		$this->key = $key;
 		$this->outputs = $outputs;
+		$this->provenance = $provenance;
 	}
 
 	/** Read one completed generation. A missing or unreadable state requires regeneration. */
@@ -25,15 +29,15 @@ final class source_generator_state
 	{
 		$row = json_decode((string)@file_get_contents($path), true);
 		return is_string($row['key'] ?? null) && is_array($row['outputs'] ?? null)
-			? new self($row['key'], $row['outputs']) : null;
+			? new self($row['key'], $row['outputs'], is_array($row['provenance'] ?? null) ? $row['provenance'] : null) : null;
 	}
 }
 
-/** Publish an application generator's complete source and metadata tree before discovery. */
+/** Publish a root module generator's complete source and metadata tree before discovery. */
 final class Source_Generator
 {
-	/** @return list<string> Published module-relative output paths. */
-	public static function run(string $root, mixed $config, ?string &$published_target): array /** list<string> */
+	/** @return array<string,string> Module-relative output paths and verified content digests. */
+	public static function run(string $root, mixed $config, ?string &$published_target, ?\Closure $sdk = null, bool $installed_selector = false): array /** array<string,string> */
 	{
 		if (!$config instanceof \stdClass || array_diff(array_keys(get_object_vars($config)), ['executable','inputs','output_dir','outputs'])
 			|| !is_string($config->executable ?? null) || !is_string($config->output_dir ?? null)
@@ -41,8 +45,7 @@ final class Source_Generator
 			|| in_array($config->output_dir, ['.git','.scpp','.scpp-generations'], true)) {
 			throw new \RuntimeException('Invalid source generator declaration');
 		}
-		$installed = json_decode(getenv('SCPP_SOURCE_GENERATORS') ?: '{}', true, flags: \JSON_THROW_ON_ERROR);
-		$exe = $installed[$config->executable] ?? null;
+		$exe = self::installed_executable($config->executable, $installed_selector);
 		if (!is_string($exe) || !str_starts_with($exe,'/') || !is_file($exe) || !is_executable($exe)) {
 			throw new \RuntimeException('Source generator is not installed: ' . $config->executable);
 		}
@@ -53,14 +56,18 @@ final class Source_Generator
 		if (!$lock || !flock($lock, \LOCK_EX)) throw new \RuntimeException('Cannot lock generator cache');
 		try {
 			$inputs = self::files($root, $config->inputs ?? null);
-			$key = self::input_fingerprint($config, $exe, $inputs);
+			$tool = Project_Changes::digest($exe);
+			$provenance = $sdk === null ? null : [
+				'generator'=>$config->executable, 'executable'=>$exe, 'executable_digest'=>$tool, 'sdk'=>$sdk(), 'inputs'=>$inputs,
+			];
+			$key = hash('sha256', serialize($sdk === null ? [$config, $exe, $tool, $inputs] : [$config, $provenance]));
 			$link = "$root/$config->output_dir";
 			clearstatcache(true);
 			$current = is_link($link) ? readlink($link) : false;
 			if ($current !== false && !preg_match('~^\.scpp-generations/gen-[0-9a-f]{24}/out$~D', $current)
 				|| $current === false && file_exists($link)) throw new \RuntimeException('Generator output directory is already occupied');
 			$state = $current === false ? null : source_generator_state::read(dirname("$root/$current") . '/state.json');
-			if ($state?->key === $key && self::intact($link, $state->outputs)) {
+			if ($state?->key === $key && $state->provenance === $provenance && self::intact("$root/$current", $config->outputs ?? null, $state->outputs)) {
 				$published_target = $current;
 				return self::published($config->output_dir, $state->outputs);
 			}
@@ -70,13 +77,15 @@ final class Source_Generator
 			try {
 				$request = "$stage/inputs.json";
 				if (file_put_contents($request, json_encode(array_keys($inputs), \JSON_THROW_ON_ERROR)) === false) throw new \RuntimeException('Cannot write generator inputs');
-				$process = proc_open([$exe,$request,"$stage/out"], [0=>['file','/dev/null','r'],1=>['file',"$stage/log",'a'],2=>['file',"$stage/log",'a']], $pipes, $root);
+				$environment = $sdk === null ? null : array_replace(getenv(), ['SCPP_SOURCE_GENERATOR_COMPILER' => dirname(__DIR__)]);
+				$process = proc_open([$exe,$request,"$stage/out"], [0=>['file','/dev/null','r'],1=>['file',"$stage/log",'a'],2=>['file',"$stage/log",'a']], $pipes, $root, $environment);
 				if (!is_resource($process) || proc_close($process) !== 0) throw new \RuntimeException('Source generator failed: ' . file_get_contents("$stage/log"));
 				$outputs = self::files("$stage/out", $config->outputs ?? null);
-				if (self::files($root, $config->inputs) !== $inputs || self::input_fingerprint($config, $exe, $inputs) !== $key) {
+				if (self::files($root, $config->inputs) !== $inputs || Project_Changes::digest($exe) !== $tool
+					|| ($sdk !== null && $sdk() !== $provenance['sdk'])) {
 					throw new \RuntimeException('Generator inputs changed during execution');
 				}
-				if (file_put_contents("$stage/state.json",json_encode(new source_generator_state($key, $outputs),\JSON_THROW_ON_ERROR)) === false
+				if (file_put_contents("$stage/state.json",json_encode(new source_generator_state($key, $outputs, $provenance),\JSON_THROW_ON_ERROR)) === false
 					|| !symlink(".scpp-generations/$name/out", "$base/$name.link") || !rename("$base/$name.link", $link)) throw new \RuntimeException('Cannot publish generator outputs');
 			} catch (\Throwable $error) {
 				self::discard($stage);
@@ -91,10 +100,39 @@ final class Source_Generator
 		}
 	}
 
-	/** Identify the generator and its declared inputs before reuse and again before publication. @param array<string,string> $inputs */
-	private static function input_fingerprint(\stdClass $config, string $exe, array $inputs /** array<string,string> */): string
+	/** Resolve the reserved SDK generator without widening the host's custom allowlist. */
+	private static function installed_executable(string $name, bool $installed_selector): mixed
 	{
-		return hash('sha256', serialize([$config, $exe, Project_Changes::digest($exe), $inputs]));
+		if ($name === 'scpp.selector') {
+			$path = dirname(__DIR__, 2) . '/scpp-selector';
+			return $installed_selector && realpath($path) === $path ? $path : null;
+		}
+		$installed = json_decode(getenv('SCPP_SOURCE_GENERATORS') ?: '{}', true, flags: \JSON_THROW_ON_ERROR);
+		return $installed[$name] ?? null;
+	}
+
+	/** Identify the installed preparation code, target facts and verified SDK selection.
+	 * @param string[][] $selected Manifest digests and optional archive pins by dependency name.
+	 */
+	public static function sdk_identity(array $selected, ?string $facts, ?string $abi, ?string $collections): string
+	{
+		$compiler = dirname(__DIR__);
+		$root = dirname($compiler);
+		$files = [];
+		foreach ([$compiler, "$root/tools/api_generator", "$root/runtime_2/collections"] as $directory) {
+			if (!is_dir($directory)) continue;
+			$iterator = new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS);
+			$inputs = new \RecursiveCallbackFilterIterator($iterator, static function (\SplFileInfo $file): bool {
+				if ($file->isDir()) return !in_array($file->getFilename(), ['tests', 'docs', 'examples', '.git'], true);
+				return in_array($file->getExtension(), ['php', 'json', 'tpl', 'phs'], true);
+			});
+			foreach (new \RecursiveIteratorIterator($inputs) as $file) {
+				$path = $file->getPathname();
+				$files[substr($path, strlen($root) + 1)] = Project_Changes::digest($path);
+			}
+		}
+		ksort($files, \SORT_STRING);
+		return hash('sha256', serialize([$files, $selected, $facts === null ? null : Project_Changes::digest($facts), $abi, $collections]));
 	}
 
 	/** Expand regular file globs, allowing an empty wildcard match after the last model is removed. @return array<string,string> */
@@ -115,19 +153,25 @@ final class Source_Generator
 		return $files;
 	}
 
-	/** A deleted or edited published file triggers regeneration. @param array<string,string> $outputs */
-	private static function intact(string $root, array $outputs /** array<string,string> */): bool
+	/** Verify the declared output inventory again before using a cached receipt.
+	 * @param string[] $outputs Expected digest by output path.
+	 */
+	private static function intact(string $root, mixed $patterns, array $outputs /** array<string,string> */): bool
 	{
-		foreach ($outputs as $path => $digest) {
-			if (!is_file("$root/$path") || Project_Changes::digest("$root/$path") !== $digest) return false;
+		if (realpath($root) !== $root) return false;
+		try {
+			return self::files($root, $patterns) === $outputs;
+		} catch (\RuntimeException) {
+			return false;
 		}
-		return true;
 	}
 
-	/** @param array<string,string> $outputs @return list<string> */
-	private static function published(string $directory, array $outputs /** array<string,string> */): array /** list<string> */
+	/** @param array<string,string> $outputs @return array<string,string> */
+	private static function published(string $directory, array $outputs /** array<string,string> */): array /** array<string,string> */
 	{
-		return array_map(static fn(string $path): string => "$directory/$path", array_keys($outputs));
+		$published = [];
+		foreach ($outputs as $path => $digest) $published["$directory/$path"] = $digest;
+		return $published;
 	}
 
 	/** Remove only our unpublished staging tree, without following symlinks. */

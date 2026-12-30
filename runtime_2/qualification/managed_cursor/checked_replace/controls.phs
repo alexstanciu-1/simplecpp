@@ -1,0 +1,16 @@
+function optional_frame_replacement(?FrameOwner $replacement):Iterator<weak<FrameOwner>> {
+    $current ?FrameOwner = new FrameOwner();
+    yield weak($current);
+    $current = $replacement;
+    yield weak($current);
+}
+
+function construct_frame_replacement():Iterator<weak<FrameOwner>> {
+    $current FrameOwner = new FrameOwner();
+    try {
+        yield weak($current);
+        echo "attempt|";
+        $current = new FrameOwner();
+        yield weak($current);
+    } finally { echo "producer finally|"; }
+}

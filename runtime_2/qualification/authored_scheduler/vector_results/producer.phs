@@ -1,0 +1,21 @@
+async function list_int(vector<int> $v): vector<int> {
+    await async_sleep_ms(1);
+    $v[0] += 2;
+    try { return $v; } finally { await async_sleep_ms(1); }
+}
+async function list_text(bool $fail): vector<string> {
+    await async_sleep_ms(1);
+    try { return ["return a long managed string from a suspended function"]; }
+    finally { await async_sleep_ms(1); if ($fail) { throw new Exception("rollback"); } }
+}
+
+async function relay_words(bool $replace):vector<string> {
+    try {
+        return await list_text(false);
+    } finally {
+        echo "F|";
+        await async_sleep_ms(2);
+        echo "R|";
+        if ($replace) throw new Exception("replacement");
+    }
+}

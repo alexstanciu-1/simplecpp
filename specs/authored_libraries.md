@@ -6,13 +6,148 @@ An authored module declares `"kind":"library"` in module.json. It owns sources a
 
 A top-level declaration belongs to its module. Only an individual declaration prefixed by `export` is published to direct dependents. For example, PHP flavor admits `export function plusone(int $x): int { return helper($x); }`. A helper without the modifier remains accessible across files of its module. A namespace, import, alias or dependency edge cannot re-export declarations. Reject ambiguous identities, exports of internal signature types, export blocks and namespace exports. Public members require a visible owner and retain their own visibility. Keep exports even without a local caller. The manifest contains no export list.
 
-The initial binary profile publishes ordinary synchronous free functions with fixed required by-value int parameters and int result. Preserve parameter names and order. Unsupported exports must be diagnosed. Types, defaults, references, asynchronous operations, callbacks, public managed layouts and a general cross-provider exception protocol are deferred. Keep the existing target's checked failures and unwind behavior. Code relying on a different target or exception ABI is unsupported.
+## Ordinary binary exports
+
+An installed record can carry private dense and [sparse storage](buffer_storage.md#private-sparse-storage).
+Derive field order, storage kind and canonical element expressions from the
+prepared declaration. Bind fixed types and ordered binder references,
+including repeated arguments, through validated descriptors. Keep child
+layouts and field offsets for projections even when copying is trivial.
+Reject inconsistent declarations, dependencies, storage and provider pins
+before use. Existing compact32 declarations retain their meaning. Imported
+private storage grants no source privileges. The consumer must be able to
+own, transfer and unwind the record without access to the producer source.
+
+Ordinary profiles publish synchronous free functions with fixed required arguments. Preserve parameter names and declaration order across syntax flavors. Apply the usual source rules for named arguments, evaluation order and reference binding. Diagnose unsupported exports during preparation, before publishing a generation. Defaults, variadic parameters, writable references other than synchronous int64 slots, returned references, asynchronous operations, callbacks, arbitrary records and a general cross-provider exception protocol remain outside these profiles.
+
+The original profile uses only by-value signed 64-bit integers and a signed 64-bit result. Keep its existing interface rows with no per-function ABI field. An original row using any managed input or result requires `"abi":"managed-v1"`. Use the same profile for ordinary and SDK exports. The ABI version and ordered canonical signature determine all physical slots and ownership obligations.
+
+| Canonical type | Parameter mode and physical slot | Result |
+|---|---|---|
+| `int64` | `value`, one signed 64-bit word | Direct signed 64-bit return |
+| `string` | `readonly_reference`, address of the canonical string | Construct into fresh, uninitialized caller storage |
+| `vector<string>` | `readonly_reference`, address of the selected standard vector | Deliver into a fresh caller-owned empty vector with guarded storage |
+
+Additional ordinary signatures use the same validated interface. Validate each ordered type and mode independently and reject unknown combinations. A signature using these additions requires the explicit `ordinary-v2` ABI marker. Preserve previously admitted rows unchanged.
+
+- A bool argument or result uses the ordinary normalized scalar truth representation.
+- A writable int64 reference borrows an exact writable slot for the call. It may be modified and must never escape. Preserve argument evaluation and alias rules. Such calls cannot claim pure reader effects.
+- A nullable int64 or string input is a synchronous readonly reference. Respect absence without reading an inactive payload.
+- A result_or_false of int64 or string may be returned through the ordinary carrier delivery convention. Preserve the active alternative independently of payload truth. Only a live payload needs cleanup. Return the split integer alternative directly. Deliver the managed alternative by assignment into a caller-owned live empty carrier passed first. Both backends use that explicit destination for the managed alternative. Whole-result inputs remain forbidden.
+
+Runtime 2 also admits `nullable<int64>` as an ordinary result. The
+`ordinary-v2` interface uses the existing signed word and explicit presence
+layout inside the tagged call return. An absent result does not expose a
+payload, and present zero remains distinct from absence.
+
+For a managed result the physical return is void. Place the destination address first, followed by one slot per parameter in declaration order. A readonly borrow is synchronous and cannot escape. Preserve each selected owner through the call. The caller takes ownership of a completed result only on success. On failure unwind constructed state exactly once, preserve any live destination being replaced and propagate the original failure. Use the existing target's checked failures and exception ABI. The producer must check its lowered entry against the same physical contract used for imported calls.
+
+Ordinary exports may borrow a published standard collection as a synchronous readonly input. Identify the application by its standard family and ordered canonical arguments, resolve it against the exact pinned provider and use its ordinary record storage. Revalidate each argument and mode on import. Do not infer identity from record shape or collection capabilities alone. Preserve earlier vector<string> rows and result permissions. Other collection results and writable collection parameters require separate qualification.
+
+The Runtime 2 LLVM profile also publishes `result<vector<string>>` and
+`result_or_false<vector<string>>` as `ordinary-v2` returns. Use the existing
+caller-owned tagged aggregate with its destination address first. The pinned
+collections generation supplies the success payload, including successful
+empty vectors. Only success constructs that payload. The checked alternative
+owns its error, while the false alternative stores the sentinel. Existing
+tagged failure delivery preserves the caller's prior destination.
+
+The Runtime 2 ordinary inline-record profile publishes `result<T>` when
+`T` is a producer-owned top-level data struct with nonempty readonly public
+`int64` fields in declaration order. The record has no base, interfaces,
+methods, defaults or managed fields. The `ordinary-inline-record-v1`
+signature references a declaration in that same package. The package
+publishes its ordered fields and `inline-readonly-words-v1` storage
+contract. A consumer resolves the source type and function result to the
+same installed declaration. Lowering derives the record layout and uses
+the existing destination-first tagged result convention. An unsuccessful
+result preserves a live destination during checked extraction.
+
+A separate `inline-readonly-managed-v1` descriptor admits readonly public
+fields of `int64`, canonical `bool_t`, canonical `string` and canonical
+`vector<string>` in the same producer-owned record shape. Its field list carries each name and
+type in physical order. A vector field pins the exact collections
+generation and resolves its element storage through that provider.
+Imported managed declarations support field reads and copies of values
+constructed by the producer. Lowering copies integer and Boolean words directly and uses
+the existing ownership operations for strings and vectors. The tagged
+result guard releases initialized fields in reverse order when delivery
+fails and preserves a live caller destination until success.
+
+The Runtime 2 opaque-record profile publishes a synchronous readonly
+borrow of a producer-owned value with one private nullable shared owner.
+It also delivers the owned value directly or in `result_or_false<T>`. A direct
+return uses the `opaque<T>` result identity and the ordinary checked record
+return into caller-provided storage. The `ordinary-opaque-record-v1`
+signature references the package's `nullable-shared-owner-v3` declaration. The consumer may copy, move and
+release the handle through the qualified shared owner operations, with
+final release performed by the provider's control descriptor. The
+private payload, field and provider methods remain outside the consumer
+interface. The installed declaration provides no default constructor.
+The existing tagged carrier distinguishes ordinary false from a successful
+empty handle.
+
+Runtime 2 archives whose echo operations use `archive-stdout-v1` call the
+final executable's stdout byte and word entry points. The executable
+selects the installed standard stream policy or the Core descriptor policy
+for all participating archives. The call returns zero on success or the
+existing tagged diagnostic state, so archive cleanup and caller unwinding
+both run before the entry reports a failure. No runtime stdout policy is
+embedded in the archive.
+
+Verify the canonical string ABI and, for collection signatures, the exact pinned standard collections generation. Resolve each collection role against the consumer's validated declaration. A matching name, user-defined list or native checkout vector cannot substitute for that provider. An incompatible or missing provider must fail before use. For example, PHP flavor admits `export function pick(const vector<string> &$values, int $index): string { return $values[$index]; }` with the qualified standard vector.
 
 Generate a versioned public declaration interface from prepared declarations. Bind it to the target, physical call convention, module-qualified symbols, link requirements and matching archive. On the initial LP64 target each published word is a signed 64-bit integer with the platform C calling convention. This is a compiler-owned ABI. Keep implementation bodies out of the public declaration interface. Private helpers remain private even when distributed as specialization inputs. Never transfer native privileges. Internal symbol identities must not collide across providers. Resolve private native bindings only in their authorized SDK units under the [native contract](native_abi.md).
 
 Publish complete generations. Reject missing, stale or incompatible artifacts before use. Preserve the last successful publication after a failed build. Semantic changes invalidate affected uses, physical changes invalidate callers, and artifact changes require relinking even when the public interface is unchanged.
 
 Each installed package identifies its complete static dependency closure. A final link must select one generation per module, including private dependencies. Reject conflicting selections before linking. Consumers may distribute the selected generation without provider work directories. Integrity checks assume a trusted native package producer.
+
+## Runtime implementation and authority
+
+Simple C++ is the primary implementation language of its own runtime. Native code provides physical primitives, platform integration and external ABI interoperability. Additional native implementations require demonstrated necessity. Record the missing guarantee, external requirement or reproducible measurement, the narrow operation needed and how to verify it. Existing native services remain available until their replacements qualify.
+
+**Authored source is authoritative for authored functionality. Metadata is authoritative for externally supplied functionality and intrinsic contracts.**
+
+An SDK role association selects an explicitly exported ordinary function for each supported supplied arity. Only trusted, authorized associations may replace a language binding. Match canonical inputs, modes, result, synchronous call effects and package dependencies before use. Reject missing required mappings, duplicate or conflicting providers and incompatible exports. A matching signature alone grants no role. A profile that predates a migration retains its declared providers.
+
+An overloaded role identifies the selected source variant and supplied arity independently of its native symbol. Allow different variants to select different providers. Disallow competing providers for the same variant and reject stale, missing or incompatible required associations. Withdrawn variants must not obtain a sibling's implementation. Preserve the source contract before substituting the provider, including operand order, temporary lifetime, aliasing and snapshots across later mutations. Include the resolved mappings in incremental identity.
+
+The authored text provider may consume the existing typed PHP implode and http_build_query applications through ordinary readonly traversal. Preserve insertion order, separator-first evaluation for implode and the [query rules](boxed_slice.md). Preserve the distinction between absent and empty separators and between integer and string keys. Retain native numeric conversion where precise output and diagnostic equivalence require it. This grants no additional builtin overloads.
+
+A trusted module binding may compose a synchronous ordinary export with an existing native sink. Validate the projected input modes, intermediate result and sink against the selected providers. Preserve the original module gate. Capture earlier operands before later argument effects, evaluate each expression once and release the intermediate on both normal and exceptional exit. Only the application calls both providers. This grants no additional ordinary export modes or reverse native dependency.
+
+Bind labels, argument order, conversions, checked access and diagnostics against the original language declaration. Direct calls to the export use its own declaration. Project collection storage only for signatures that use it. Deliver managed results into fresh storage through the ordinary library call contract. The provider must not implement an alias by calling its own language binding through a bootstrap fallback.
+
+- Compile the runtime through ordinary preparation and lowering. Derive installed metadata from explicit exports, their resolved types, capabilities, effects and validated physical bindings. Generate only facts required by the supported interface. Keep helpers private. Do not maintain a second handwritten declaration for an authored export.
+- External metadata owns native signatures, projections, lifetime and failure rules. Intrinsic metadata specifies physical operations and their guarantees. The compiler checks the implementation against those requirements. A language role or flavor alias may select a compatible export without redeclaring its signature. Reject conflicts before publication. An authored provider cannot grant itself an intrinsic, native privilege or canonical language role.
+- Derive required foreign declarations and emitter bindings from the same validated interface. Keep private storage details inside their owner unless a physical boundary requires them. Use existing package integrity, dependency and invalidation rules. Publication must not introduce application C++ compilation into supported installed LLVM builds.
+
+The compiler owns physical storage, lifetime enforcement and capability selection. The library owns algorithms and policy, including text, builders, JSON, CSV, vector growth, hash probing and insertion order. Use checked dense buffer operations for initialized prefixes. Sparse storage requires independent slot liveness with the same element construction, transfer, rollback and final release guarantees. Neither storage model determines hash policy. This separation grants no new source operations or export profiles.
+
+Build the [independent native core](native_abi.md#native-core-dependency-direction) first. Validate trusted ABI metadata, compile the authored runtime and publish its derived interface with matching artifacts. Applications consume the installed interface. Keep allocation and matching release, platform calls and external bindings behind the trusted boundary. Boot failures must be reportable without constructing the failed higher-level service.
+
+Simple C++ is the primary standard library language and owns collection and text policy. A small private physical primitives library may implement ownership transitions, weak locking and final release in C++ compiled during SDK production. The [primitive publication contract](native_abi.md#physical-primitive-publication) governs these services. Keep physical allocation, atomic operations, memory ordering and descriptor invocation available independently of that policy. Native unwinding and scheduling may remain where required. The compiler determines ownership effects and places lifetime operations according to the [ownership contract](ownership_slice.md#ownership-policy-and-optimization).
+
+## Bootstrap publication during runtime migration
+
+An independently published minimal SDK may provide a strict subset of the standard services. Build it from source without an installed SDK, legacy runtime objects or optional provider headers. Use the ordinary library and application pipeline, pinned interfaces and matched target facts. The selection identifies the available services. Diagnose unavailable operations before linking. Never supply an absent service from an ambient SDK. A minimal publication cannot qualify as a complete release.
+
+Require checked process exit, scalar arithmetic with checked failures, integer output and a callable authored export. Preserve the same evaluation and failure semantics for admitted operations on both backends. The compiler schedules ownership effects and selects qualified primitives. Application-specific destruction remains in the compiled application. During migration, enumerate temporary native entry, diagnostics and physical support with their callers and removal criteria. Keep bootstrap failures independent of managed text and optional providers. The LLVM application build consumes prebuilt support without compiling C++.
+
+### Physical service requirements
+
+Source permissions, physical representation and installed services are independent decisions. A verified SDK supplies qualified bindings with their ABI and artifact dependencies. A package label, symbol spelling or optimization body alone cannot grant a capability. The isolated scalar core supports checked unsigned byte conversion independently of string publication. Preserve the integer range failure and source module boundaries.
+
+Record requirements when selecting physical layouts and external bindings, including implicit construction, rollback, cleanup, address-only references and entry support. Direct instructions require no service unless they use an external dependency such as a failure edge. Both backends implement the same published source contract and may select different resources. Never derive support requirements by searching rendered source or IR.
+
+Keep requirements per emitted source unit and combine them with those of retained units and imported libraries before publication or linking. Replacement and retirement remove obsolete uses. Preserve the last successful generation on failure. Compiled libraries carry the requirements of their implementation, including private operations, across consumer backends. Reject an incompatible migration package lacking this evidence and require republication. Keep existing standard package compatibility outside the isolated profile. Missing services must fail before linking, with the requesting origin and missing dependency. Unknown or unqualified features remain unavailable.
+
+### Isolated storage and lifetime services
+
+A minimal SDK can publish compact buffer storage independently of collection algorithms. Pin that convention with the service publication. Check each reachable operation against the supplied physical services, including implicit field construction, transfer, partial rollback, destruction and calls from authored destructors. Follow inline subobjects recursively and handle indirect references through their ownership contract. A requirement to release a field alone imposes no requirement to copy it.
+
+Construct nontrivial values in final storage through qualified initialization. Preserve the active member set on failure and the reverse release order in [destruction](destructors_v0_2.md). Relocation transfers exactly one lifetime obligation. Unpublished internal copies suppress authored inline destruction while retaining genuine ownership releases. Terminate on an exception escaping a destructor. Keep boot diagnostics independent of managed strings through unwinding and at entry.
 
 ## Compiler knowledge and type descriptions
 
@@ -131,6 +266,12 @@ with bounded source information. An allocation failure unwinds without trying
 to create a language string. Keep recoverable errors distinct from allocation
 failure. Translate at a language boundary only when safe, without recursive
 translation. Ordinary application exception behavior is unchanged.
+
+## String services in a reduced SDK
+
+The trusted publisher may extend the isolated physical services with the canonical string independently of collection and carrier publication. The selected generation binds exactly one verified string implementation and its compiler-facing ABI. A scalar-only generation remains valid and must diagnose missing text operations before linking. Select string availability, physical services and build identities from the same verified interface. Do not infer the string ABI from the presence of collection modules.
+
+Prepare the private storage provider without depending on its own string service. Both provider backends must supply the same ten authored roles and ten physical bridges. Both application backends consume the selected prebuilt implementation without needing its source or legacy runtime. Keep application-specific C++ out of LLVM builds. Preserve bounded diagnostics during bootstrap, embedded zeros, byte ordering and bounds, expression ordering, independent copies, transfer and cleanup on failure. Public permissions and production selection stay unchanged.
 
 ## Installed canonical string qualification
 
@@ -327,9 +468,14 @@ and clients.
   order. Missing reads fail, missing removal returns false and presence
   tests include stored nulls. Replacement retains position. This trial uses
   dense traversal positions. Erase releases the entry immediately, shifts
-  survivors in order and rebuilds the index without fallible acquisition.
+  survivors in order and repairs or rebuilds the private index without fallible acquisition.
   Reinsertion goes last. Clear releases the storage. The existing native
   hash retains its separate physical hole contract.
+
+The standard SDK may scan 32 packed control bytes at once. Only a trusted
+provider may request the checked group read. The entire group must lie in
+the initialized prefix. Fingerprints filter candidates and never establish
+key identity. Internal position encoding stays private to one SDK generation.
 
 The compiler's internal `__scpp_key_hash` projects a nonnegative integer
 from the same HashKey policy as key equivalence. Equivalent keys must hash
@@ -347,6 +493,45 @@ the whole build. Applications require no provider imports or environment
 switches. SDK construction starts with the independent boot and string
 closure, then builds the ordinary collections provider without self-import.
 Existing SDKs without these bindings retain their current profile.
+
+### Standard runtime selection for the v0.2 preview
+
+The standard application and library build uses one authored string and
+collections generation selected by trusted build configuration. The SDK
+producer publishes the generation before application compilation. The host
+supplies its pin independently of the consumer and of the publisher's mutable
+inspection pointer. No source import, environment switch or user-supplied
+pin is necessary. A missing, incomplete or incompatible standard generation
+is a build error. Never retry with native collections or another emitter.
+
+The SDK producer uses an explicit bootstrap configuration. Checkout-native
+reference builds, the translated native frontend and implementation-specific
+proofs are development configurations. They cannot change selection for
+ordinary consumers. Ordinary application and library
+builds select independent LLVM when the emitter is omitted. Preserve explicit
+C++ reference selection. Resolve the backend once for all participants in a
+build, including retained sessions. Keep backend outputs distinct and reject
+stale selections before publishing an executable. A failed build never
+changes the selected backend.
+
+Independent LLVM builds may consume precompiled native runtime support.
+They must require no application C++ translation units, headers or C++
+compiler probes, even on a cold build. Lower application data, including
+constant tables and argument packs, through the ordinary physical contracts.
+Preserve checked indexing, evaluation order and lifetime. Synchronous packs
+may use call-local storage. Retained bindings must refer to the original live
+slots for their full permitted lifetime. Diagnose unavailable operations
+without retrying through another emitter or generating native adapters.
+
+Resolve the same provider before analysis, cache lookup and lowering for a
+project, its retained session and its source library dependencies. Verify
+installed dependencies against that selection. Preserve explicit module
+grants. A provider change invalidates incompatible retained state and
+artifacts. An implementation-only change requires relinking at minimum.
+Rollback selects a complete previously qualified configuration explicitly.
+Never reuse incompatible outputs after rollback or failed validation.
+
+### Collection package validation
 
 Validate the package, its target, required value ABI, ordered binders,
 collection roles, physical fields, operations and archives before use.
@@ -488,3 +673,123 @@ physical operation grants no new source permission. Preserve private native
 import restrictions and ordinary library export restrictions. A separately
 compiled library must carry its required link dependencies for either consumer
 backend, including when it exports only scalar signatures.
+
+
+### Trusted text failure and write-back boundary
+
+A trusted SDK unit may supply a computed diagnostic through a private, synchronous failure operation. Preserve byte length, native exception identity and cleanup. Ordinary source cannot authorize this operation. Preserve existing repeat limits, failure categories and validation order across direct output and value contexts. Replacement functions publish an optional writable count only after successful result construction, including zero for an empty search. Failure before completion preserves the previous count. Source spellings sharing a role and policy may share the same validated export mapping. Conflicting mappings are invalid.
+
+## Numeric formatting inputs
+
+Ordinary exports may accept float64 by value through the established
+binary64 word transport, preserving all bits. This adds no reference or
+result mode. Select each numeric formatting provider by its original
+overload and supplied arity. Preserve boxed selection, checked carrier
+extraction, evaluation order, diagnostics and older profiles. Trusted
+authored formatting may use [native byte projections](native_abi.md#synchronous-byte-projections).
+
+## Authored builder storage and calls
+
+The SDK binds the two [builder identities](string_slice.md#text-builders)
+to private authored record layouts. Text owns a heap-only byte buffer with
+64-bit counters. Parts owns a heap-only string buffer with 64-bit counters
+followed by a signed 64-bit cached byte length. On the 64-bit target the
+records occupy 24 and 32 bytes respectively with alignment eight. Rebuild
+the SDK and dependent objects for this change from one-word handles.
+Validate the physical contract before binding. Reject incompatible packages.
+
+Use ordinary composed lifetime operations and the same descriptor for
+fields, generic storage and calls. Creation delivers fresh storage. Queries
+borrow synchronously and mutation requires an exact writable slot. The
+private fields grant no source access. Retain the published free functions,
+Stringable snapshots and existing source restrictions. Publish the cached
+length only after a successful part insertion. Failed snapshot construction
+leaves the builder intact, including on take. Shared scalar formatting
+determines the bytes appended by both builders.
+
+## Runtime 2 independent LLVM target
+
+The experimental runtime_2 target compiles ordinary source modules and scalar
+libraries with the same preparation, lowering and lifetime planning as other
+targets. Select one renderer before emission. Unsupported instructions,
+services or signatures must fail explicitly. Never fall back to a reference
+renderer or generate C++ adapters. The production SDK selection is unchanged.
+
+Compiler-owned fundamental type and operation metadata and target facts must
+suffice without an installed runtime. Neither legacy runtime tree nor its
+archives, headers or prebuilt SDK publications are required. Derive library
+exports from authored declarations and validate provider identities on reuse.
+Keep renderer, target, external contracts and inputs in incremental identities.
+Reject incompatible artifacts before linking. No C++ runtime implementation,
+including generated code and imported C++ helper bodies, is approved for this target.
+
+A synchronous Runtime 2 ordinary export may return `result<string>` using
+the [tagged result transport](native_abi.md#runtime-2-synchronous-returns-r2-2).
+The row records the canonical result as `result<string>` with
+`ordinary-v2` inside the verified Runtime 2 package. Ordinary input modes
+and whole-result restrictions still apply. The readonly text input borrows
+the canonical string for the call. The producer and consumer use the same
+fresh text output and tag, including the owned exact-root failure. Verify
+the target, canonical value ABI and service requirements before importing
+the signature.
+
+A synchronous Runtime 2 ordinary export may return `result<int>` through
+the [tagged result transport](native_abi.md#runtime-2-synchronous-returns-r2-2).
+Its verified package row records `result<int64>` and `ordinary-v2`.
+The producer and the importer use the same direct result pair and distinguish
+an ordinary failed result from propagation before delivery. Whole-result
+input modes remain unavailable.
+
+A synchronous Runtime 2 ordinary export may return the compiler-installed
+`vector<string>` or borrow it as a readonly parameter. Preserve its compact
+16-byte owner and deliver a return into fresh caller storage through the tagged
+return convention. The archive uses the ordinary collection rows and records
+the trusted source-provider generation in `requires.collections`. The
+generation binds the installed vector and hash sources, the canonical collection
+binding profile and the target ABI. A caller verifies this exact generation
+before preparation and resolves the row against its authorized collection
+application. Collection-free public rows do not require a collection generation.
+
+The initial scope is synchronous scalar code on Linux x86-64. Preserve the
+ordinary signed word and floating bit transports, checked conversions,
+evaluation order and control flow. A computed process exit must fit signed
+32-bit int. The bootstrap may report a static diagnostic and terminate with
+status 1 only for unhandled failures with no outstanding cleanup. Reject
+handlers and managed lifetimes until a failure transport is qualified.
+
+### Runtime 2 architecture checklist
+
+These requirements govern `runtime_2` and `emit_llvm_2`. They take precedence for this target over earlier migration permissions for native providers. They describe the architecture as coverage expands. They grant no new source permissions and make no claim of current feature parity.
+
+1. **C++ independence.** Require no C++ frontend, generated C++ units, C++ standard library, C++ exception machinery or C++-derived helper bodies. Require explicit agreement on each exception, its origin and scope. None is approved. [System C ABI services](native_abi.md#runtime-2-physical-services) remain available.
+2. **LLVM first.** Qualify the LLVM target directly for applications and libraries. Source flavor does not select a backend.
+3. **One compiler pipeline.** Use ordinary preparation, common lowering and lifetime planning for applications, libraries, runtime code and generic bodies. Trusted runtime permissions change which operations are available.
+4. **Compiler-owned types.** The compiler owns fundamental types and the semantics of `shared<T>`, `unique<T>`, `weak<T>`, `value<T>`, `nullable<T>` and the `result*` family. Generic syntax for these constructors does not require authored generic instantiation. Preserve the [carrier rules](type_use_modifiers.md#carrier-capability-responsibilities).
+5. **Composable layouts.** Derive size, alignment, state, payload placement and required lifetime operations recursively through one physical layout service. Keep concrete type identity, physical layout and executable implementation distinct.
+6. **Capability-driven operations.** Use prepared permissions and effects. Derive initialization, copy, move, relocation, replacement, reset, destruction, rollback and ownership transfer where supported. Delegate payload operations only after satisfying the enclosing contract.
+7. **No handwritten combinations.** Adding an eligible composition must not require a new type-pair dispatch case or an implementation named for that nesting. Concrete structural layouts and ABI declarations are allowed.
+8. **Authored algorithms.** Implement runtime algorithms in Simple C++. This includes canonical string behavior, builders, vector growth, hash probing and traversal policy.
+9. **Safe physical storage.** Keep `buffer<T>` and `sparse_buffer<T>` as checked intrinsics. Preserve bounds, initialized ranges or slot liveness, alias safety, publication order and rollback.
+10. **External ABI.** Trusted metadata describes external operations, target facts, signatures, permissions, lifetimes and error conventions. Do not expose private symbols to user code.
+11. **Derived interfaces.** Authored source owns authored functionality. Generate installed interfaces from prepared explicit exports and their validated physical contracts. Do not duplicate authored declarations by hand.
+12. **Shared generics.** Share eligible generic implementations using descriptors for runtime physical information. Keep descriptors outside individual values where the call or enclosing context supplies them. A known layout alone does not require specialization.
+13. **Failure and cleanup.** Preserve ordered effects, reverse cleanup of live values, partial construction rollback, transfer exclusions and nonthrowing destructor boundaries. Propagate recoverable failures to the responsible boundary. Preserve the distinction between runtime failures, thrown language exceptions and ordinary result values.
+14. **Independent bootstrap.** Start from compiler-owned fundamentals and qualified target facts without either legacy runtime, an installed SDK or copied generated catalogs.
+15. **Separate and incremental builds.** Validate physical ABI, services and artifact identity across compilation units and packages. Invalidate affected consumers, retain unaffected work and preserve the last successful publication on failure.
+16. **Optimization freedom.** Permit proven local representation changes, inlining and later specialization while preserving semantic identity, observable behavior and every published ABI. Correctness must hold without optimization.
+17. **Explicit unsupported cases.** Diagnose the missing operation or capability with source context before linking. Never retry through a legacy renderer, implicit SDK or placeholder implementation.
+18. **Reference preservation.** Keep previous runtimes and emitters available for behavioral comparison during development. Their presence must have no effect on a Runtime 2 build.
+
+### Representation and ownership operations
+
+Metadata defines physical policies, target facts and primitive contracts. Canonical types retain semantic identity. Preparation selects permissions, conversions, evaluation order and ownership effects. Common lowering queries the shared layout service before planning storage, projections, transfers and cleanup. Emission materializes that plan. It must not infer ownership semantics from a concrete LLVM type or independently recalculate offsets.
+
+For example, lowering requests a retain, release, weak observation, lock or disposal at the required point. A validated implementation can emit instructions inline, call a shared LLVM routine or call authored Simple C++ support. The choice must preserve aliasing, final release, reentrancy, confinement, failure behavior and publication order. The compiler owns the obligation independently of which implementation performs it. Apply the same separation to other physical services. No particular control block, weak pool, inline threshold or runtime descriptor per value is mandated.
+
+### Runtime 2 canonical string qualification
+
+The trusted publisher compiles a private authored provider against dense byte storage without importing canonical text. Validate one offset-zero wide buffer of 23 inline unsigned bytes, 24 bytes total and alignment eight. Derive role signatures from prepared declarations and bind only validated roles. A project cannot publish or override these compiler-private roles. Keep scalar-only compilation independent. Reject missing text services and incompatible packages before linking. Record the text contract in consuming interfaces and track implementation dependencies separately for relinking.
+
+The public type remains string. Empty storage has zero live slots. Nonempty storage has one live trailing zero outside the logical byte range. Preserve embedded zeros and unsigned byte ordering. The authored provider controls logical bounds, growth, comparison and mutation. Use ordinary cleanup, transfer and return planning. Give snapshots independent contents and keep borrowed storage stable through the call. Construct fresh indirect results before publication and never release uninitialized storage. Check source and destination aliases before invalidation.
+
+The provider may signal catalogued built-in failures without constructing text. Only trusted provider bindings may invoke this operation. Immutable literal ranges carry a proven address and byte length for synchronous consumption. They grant no writable address, ownership or general pointer access. Output respects explicit lengths and handles partial writes. These permissions do not authorize general exception construction or new user intrinsics.

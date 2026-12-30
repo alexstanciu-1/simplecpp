@@ -397,6 +397,7 @@ final class ast_file_node extends ast_node
 	/** Plain imports bind complete type names; no prefix aliasing or duplicate retained index. */
 	public function type_key(string $name): string
 	{
+		if (isset($this->type_availability->layout_products[$name])) return 'layout:' . Source_Names::resolve($name, $this->scope->namespace);
 		return 'class:' . ($this->imported_type_target($name) ?? Source_Names::resolve($name, $this->scope->namespace));
 	}
 

@@ -1,0 +1,28 @@
+struct WeakLocalWitness {
+    public int $id;
+    public function __construct(int $id) {
+        if ($id === 0) { echo "rejected|"; throw new Exception("observer construction failed"); }
+        $this->id = $id;
+    }
+    public function __destruct() { echo "drop ", $this->id, "|"; }
+}
+
+function rejected_temporary_observer(weak<WeakLocalWitness> $incoming): Iterator<weak<WeakLocalWitness>> {
+    $watch = $incoming;
+    unset($incoming);
+    try {
+        yield $watch;
+        $watch = weak(new WeakLocalWitness(0));
+        yield $watch;
+    } finally { echo "P|"; }
+}
+
+function successful_temporary_observer(weak<WeakLocalWitness> $incoming): Iterator<weak<WeakLocalWitness>> {
+    $watch = $incoming;
+    unset($incoming);
+    try {
+        yield $watch;
+        $watch = weak(new WeakLocalWitness(2));
+        yield $watch;
+    } finally { echo "P|"; }
+}

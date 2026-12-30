@@ -36,6 +36,9 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	/** Prepared fact: true when a direct constructor write or data argument must supply this subobject. */
 	public private(set) bool $deferred = false;
 
+	/** Prepared fact: verified factory for a field default, or null for ordinary construction. */
+	public private(set) ?library_function $default_factory = null;
+
 	/** CONSTRUCTOR */
 	/** Retain the written visibility and attach the field type to its declaration. */
 	public function __construct(string $name, ast_type_reference $type, int $start /** uint32 */, int $end /** uint32 */, bool $private,
@@ -55,10 +58,12 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 
 	/** METHODS */
 	/** Publish the resolved field type, or release the previous generation’s type on invalidation. */
-	public function settle_type(?type_definition $type): void
+	public function settle_type(?type_definition $type, ?library_function $default_factory = null, bool $inert_default = false): void
 	{
 		$this->type_def = $type;
-		$this->deferred = $type instanceof record_type_definition && $type->requires_constructor_inputs();
+		$this->default_factory = $default_factory;
+		$this->deferred = $type instanceof record_type_definition && !$inert_default && $default_factory === null
+			&& $type->requires_inline_field_initializer();
 	}
 
 	public function type_def(): type_definition
@@ -152,6 +157,15 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 	public private(set) bool $is_final;
 	public private(set) bool $is_readonly;
 	public private(set) bool $is_data;
+	/** An installed declaration publishes ownership and copying without a source constructor. */
+	public private(set) bool $archive_opaque = false;
+	/** Package that published the opaque nominal identity. */
+	public private(set) ?string $archive_owner = null;
+	/** The installed field projection exposes reads and copies of provider-constructed values. */
+	public private(set) bool $archive_projection = false;
+	public private(set) bool $exported = false;
+	/** @var array<string,mixed>|null Verified ordinary projection descriptor. */
+	public private(set) ?array $archive_projection_row = null;
 	public private(set) bool $is_restricted_union;
 	/** Source family of this instantiated data struct, if any. */
 	public private(set) ?ast_generic_record_declaration $generic_origin = null;
@@ -229,8 +243,33 @@ class ast_record_declaration extends ast_field_owner implements ast_method_owner
 		return declaration_duplicate_category::type_declaration;
 	}
 
+	public function mark_archive_opaque(string $module): void
+	{
+		$this->archive_opaque = true;
+		$this->archive_owner = $module;
+	}
+
+	public function mark_exported(): void
+	{
+		$this->exported = true;
+	}
+
+	/** @param array<string,mixed>|null $row Verified interface row for the provider projection. */
+	public function mark_archive_projection(?array $row = null): void
+	{
+		$this->archive_projection = true;
+		$this->archive_projection_row = $row;
+	}
+
+	public function archive_construction_forbidden(): bool
+	{
+		return $this->archive_opaque || $this->archive_projection;
+	}
+
 	public function symbol_key(): string
 	{
+		$types = $this->parent->type_availability ?? null;
+		if (isset($types->layout_products[$this->short_name])) return 'layout:' . $this->name();
 		return 'class:' . $this->name();
 	}
 
@@ -252,7 +291,7 @@ final class application_index
 	}
 
 	/** @param list<type_definition> $arguments */
-	public function resolve(ast_generic_record_declaration $family, array $arguments): record_type_definition
+	public function resolve(ast_generic_record_declaration $family, array $arguments, bool $weak_cache = false): record_type_definition
 	{
 		$node = $this;
 		$last = array_pop($arguments);
@@ -260,7 +299,7 @@ final class application_index
 		$type = ($node->children[$last] ?? null)?->get();
 		if (!$type) {
 			$arguments[] = $last;
-			$type = new record_type_definition(new applied_type($family, $arguments));
+			$type = new record_type_definition(new applied_type($family, $arguments, $weak_cache));
 			$node->children[$last] = \WeakReference::create($type);
 		}
 		return $type;
@@ -281,7 +320,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 {
 	/** PROPERTIES */
 	private application_index $specializations;
-	public private(set) bool $exported = false;
+	private ?application_index $weak_caches = null;
 	/** @var array<string,list<string>> */
 	public private(set) array $roles = [];
 	public private(set) int $role_mask /** uint32 */ = 0;
@@ -322,15 +361,15 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		$this->role_mask = Generic_Capabilities::closure($mask | ($this->role_mask & (Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::WRITABLE_ITERATION)));
 	}
 
-	public function mark_exported(): void
-	{
-		$this->exported = true;
-	}
-
 	/** @param array<string,shared_generic_plan> $plans */
 	public function install(array $plans, ?string $standard_family = null, int $grants = 0): void
 	{
 		$this->installed = $plans;
+		$this->bind_collection($standard_family, $grants);
+	}
+
+	public function bind_collection(?string $standard_family, int $grants): void
+	{
 		$this->standard_family = $standard_family;
 		$this->role_mask |= $grants;
 	}
@@ -338,8 +377,12 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	/** Implicit SDK declarations do not occupy the application's class namespace. */
 	public function symbol_key(): string
 	{
-		return $this->standard_family === null ? parent::symbol_key()
-			: $this->root()->type_availability->collection_symbol($this->standard_family);
+		$types = $this->parent->type_availability ?? null;
+		if (isset($types->layout_products[$this->short_name])) return 'layout:' . $this->name();
+		if ($this->standard_family !== null) return $this->root()->type_availability->collection_symbol($this->standard_family);
+		$source = $types?->source_collection;
+		if ($source !== null && $this->name() === $types->standard_collections[$source]) return $types->collection_symbol($source);
+		return parent::symbol_key();
 	}
 
 	/** Check receiver-bound methods with the declared abstract capabilities. @return generic_parameter_type[] */
@@ -353,9 +396,19 @@ final class ast_generic_record_declaration extends ast_record_declaration
 
 	/** Intern the ordered arguments without publishing the internal name as source syntax. @param type_definition[] $arguments */
 	public function specialize(array $arguments /** list<type_definition> */, symbol_entry $family,
-		Dependency_Watches $dependencies): record_type_definition
+		Dependency_Watches $dependencies, bool $weak_cache = false): record_type_definition
 	{
-		$type = $this->specializations->resolve($this, $arguments);
+		if (Collection_Roles::is_sparse_cursor_provider($this) && $arguments !== [type_int64::instance(), type_int64::instance()]
+			&& !array_any($arguments, static fn(type_definition $type): bool => $type instanceof generic_parameter_type)) {
+			if ($this->installed || !in_array($arguments,
+				[[type_string::instance(), type_string::instance()], [type_string::instance(), type_int64::instance()]], true)) {
+				throw new diagnostic($this->source(), $this->byte_start(), $this->installed
+					? 'Sparse cursor provider requires integer key and value'
+					: 'Sparse source provider does not publish this key and value layout');
+			}
+		}
+		$index = $weak_cache ? ($this->weak_caches ??= new application_index()) : $this->specializations;
+		$type = $index->resolve($this, $arguments, $weak_cache);
 		$type->bind_layout($this->definition->dependency_source_key(), $family, $dependencies);
 		return $type;
 	}
@@ -375,6 +428,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 			|| $this->contract_syntax() !== $previous->contract_syntax()) return false;
 		$this->abstract_arguments = $previous->abstract_arguments;
 		$this->specializations = $previous->specializations;
+		$this->weak_caches = $previous->weak_caches;
 		foreach ($this->specialized_layouts() as $layout) {
 			$layout->rebind_application($this);
 		}
@@ -398,6 +452,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	public function specialized_layouts(): iterable
 	{
 		yield from $this->specializations->layouts();
+		if ($this->weak_caches !== null) yield from $this->weak_caches->layouts();
 	}
 }
 
@@ -509,6 +564,8 @@ final class ast_new_expression extends ast_construction_expression
 	/** PREP FACTS */
 	/** Prepared fact: selected native factory, cleared when the constructor is rebound. */
 	public private(set) ?runtime_function $runtime_factory = null;
+	/** Prepared fact: ordinary archive call borrowing the written constructor arguments. */
+	public private(set) ?ast_archive_call $archive_factory = null;
 
 	/** CONSTRUCTOR */
 	/** @param ast_expression[] $arguments */
@@ -524,10 +581,16 @@ final class ast_new_expression extends ast_construction_expression
 		$this->runtime_factory = $factory;
 	}
 
+	public function settle_archive_factory(ast_archive_call $factory): void
+	{
+		$this->archive_factory = $factory;
+	}
+
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
 		$this->runtime_factory = null;
+		$this->archive_factory = null;
 	}
 
 	/** @param list<ast_expression> $arguments */
@@ -585,6 +648,7 @@ enum field_write_selection
 	case before_rhs;
 	case after_rhs;
 	case retain_before_rhs;
+	case reproject_after_suspend;
 }
 
 /** Whole-value field access, e.g. $p->x or p.x. */
@@ -600,6 +664,8 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	public ?ast_storage_root $key_write_root = null;
 	/** Prepared fact: native field copy-out selected by the installed module. */
 	public private(set) ?string $collection_output = null;
+	/** Prepared fact: provider property read through the ordinary archive role. */
+	public private(set) ?ast_archive_call $archive_read = null;
 	/** Prepared fact: nominal base used for layout projection. */
 	public private(set) ?record_type_definition $field_record = null;
 	/** Prepared fact: storage route for the nominal field. */
@@ -626,6 +692,7 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 		$this->key_write_root = null;
 		$this->field_record = null;
 		$this->collection_output = null;
+		$this->archive_read = null;
 		$this->field_access = null;
 		$this->write_selection = null;
 		$this->call_borrow = false;
@@ -655,7 +722,8 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	/** Inline fields share the lifetime of their receiver up to the nearest owner or runtime getter. */
 	public function shares_receiver_storage(): bool
 	{
-		return !$this->is_dynamic_key() && $this->member_borrow === null && !($this->member_type() instanceof shared_record_type_definition)
+		return $this->archive_read === null && !$this->is_dynamic_key() && $this->member_borrow === null
+			&& !($this->member_type() instanceof shared_record_type_definition)
 			&& !($this->receiver->member_type() instanceof runtime_field_type);
 	}
 
@@ -663,6 +731,12 @@ class ast_field_expression extends ast_storage_root implements boxed_key_site, a
 	{
 		$this->collection_output = $output;
 		$this->settle_value($type, null);
+	}
+
+	public function settle_archive_read(ast_archive_call $call): void
+	{
+		$this->archive_read = $call;
+		$this->settle_field($call->type_def());
 	}
 
 	/** Record how this occurrence obtains the base before projecting its field. */

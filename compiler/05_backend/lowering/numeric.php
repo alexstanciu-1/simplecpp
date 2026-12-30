@@ -18,17 +18,23 @@ trait Lowered_Numeric
 		if ($conversion === value_conversion::decimal_literal) return $target->evaluate_constant($conversion, $source);
 		$out = $this->function->place();
 		$this->scoped(function () use ($source, $conversion, $target, $out) {
-			$text = type_string::instance();
 			if ($conversion & value_conversion::EXTRACT) {
 				$slot = $this->function->place('string');
 				$this->initialize_string($slot, $source, value_conversion::EXTRACT | value_conversion::identity);
 			} else $slot = $this->string_operand($source);
-			$body = $target->lower_cpp_conversion(value_conversion::decimal_text, 'input', source_type: $text);
-			$recipe = new cpp_inline_adapter('from_string', [new cpp_adapter_parameter($text, 'input', cpp_adapter_mode::const_reference)],
-				$target, "return $body;", false, headers: $target->conversion_headers($conversion));
-			$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $slot)], $out);
+			$this->write_decimal_slot($target, $slot, $conversion, $out);
 		});
 		return $this->function->load($out);
+	}
+
+	/** Consume a staged text slot through the same recipe as a source decimal conversion. */
+	private function write_decimal_slot(type_definition $target, scalar_place $slot, int $conversion, scalar_place $out): void
+	{
+		$text = type_string::instance();
+		$body = $target->lower_cpp_conversion(value_conversion::decimal_text, 'input', source_type: $text);
+		$recipe = new cpp_inline_adapter('from_string', [new cpp_adapter_parameter($text, 'input', cpp_adapter_mode::const_reference)],
+			$target, "return $body;", false, headers: $target->conversion_headers($conversion));
+		$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $slot)], $out);
 	}
 
 	/** Apply scalar conversion before passing the operand to a word operation. */
@@ -73,10 +79,18 @@ trait Lowered_Numeric
 	{
 		if (in_array($conversion, [value_conversion::identity, value_conversion::integer_widen, value_conversion::integer_proven,
 			value_conversion::boolean_integer, value_conversion::numeric_floating], true)) return $this->promote_word($value, $conversion, $input);
+		if ($conversion === value_conversion::integer_boolean || $conversion === value_conversion::floating_boolean) {
+			// Binary64 has two encodings for zero. All NaNs remain nonzero.
+			if ($conversion === value_conversion::floating_boolean) $value = $this->function->define(scalar_opcode::bit_and, [$value, PHP_INT_MAX]);
+			return $this->function->define(scalar_opcode::is_zero, [$this->function->define(scalar_opcode::is_zero, [$value])]);
+		}
 		if ($conversion === value_conversion::integer_checked && Lowered_Declarations::subword_integer($target)
 			&& $input->integer_fits_int64()) {
-			$signed = (int)$target->integer_is_signed();
-			return $this->function->define(scalar_opcode::checked_integer, [$value, $target->integer_value_bits() + $signed, $signed]);
+			return $this->integer_instruction(scalar_opcode::checked_integer, $target, $value);
+		}
+		if (in_array($conversion, [value_conversion::floating_integer_checked, value_conversion::floating_integer_proven], true)
+			&& $target->integer_fits_int64()) {
+			return $this->integer_instruction(scalar_opcode::float_to_integer, $target, $value);
 		}
 		if ($input->scalar_kind() === value_kind::floating) $value = new lowered_runtime_argument('float64_bits', $value);
 		$body = $target->lower_scalar_conversion($conversion, 'input', source_type: $input);
@@ -85,6 +99,16 @@ trait Lowered_Numeric
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$value], $out, $target->scalar_kind() === value_kind::floating);
 		return $this->function->load($out);
+	}
+
+	/** Carry the prepared representation through conversion, truncation and bounded shifts. */
+	private function integer_instruction(scalar_opcode $op, type_definition $type, int|string $word /** int64|string */,
+		int|string|null $count /** int64|string|null */ = null): string
+	{
+		$signed = (int)$type->integer_is_signed();
+		$args = [$word, $type->integer_value_bits() + $signed, $signed];
+		if ($count !== null) $args[] = $count;
+		return $this->function->define($op, $args);
 	}
 
 	private static function narrow_integer(type_definition $type): bool
@@ -151,6 +175,7 @@ trait Lowered_Numeric
 	/** Transport binary64 by its exact bits until a native parameter consumes it. */
 	private function float_operand(ast_expression $source): int|string
 	{
+		if ($lookup = prepared_map_lookup::immediate_for($source)) return $this->map_word($source, $lookup);
 		if (($moved = self::moved_source($source)) !== null)
 			return $this->float_operand($moved);
 		if (!$source->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($source)) !== null) {
@@ -236,29 +261,11 @@ trait Lowered_Numeric
 		}
 		$old = $carrier === null ? $this->function->load($slot) : $this->checked_payload($carrier);
 		$execution = $site->execution_type();
-		$floating = $target->scalar_kind() === value_kind::floating;
 		$write_back = $carrier === null ? $site->write_back() : $site->write_back() & ~value_conversion::WRAP;
 		[$left_type, $old] = $this->numeric_argument($execution, $target, $site->left_conversion(), $old);
 		[$right_type, $rhs] = $this->numeric_input($execution, $site->value, $site->conversion());
-		if ($write_back === value_conversion::identity
-			&& $execution->numeric_execution_strategy($site->operator) === numeric_execution::integer_word) {
-			$this->function->store($slot, $this->function->define(self::integer_word_opcode($site->operator), [$old, $rhs]));
-			if ($carrier !== null) $this->function->store($this->function->field($carrier, 'present'), 1);
-			return;
-		}
-		$result = $execution->lower_prepared_compound($site, 'left', 'right');
-		if ($write_back !== value_conversion::identity) $result = $target->lower_scalar_conversion($write_back, $result, source_type: $execution);
-		$headers = [...$execution->binary_headers($site->operator), ...$target->scalar_conversion_headers($write_back)];
-		$recipe = new cpp_inline_adapter('scalar_compound', [
-			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
-			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
-		], $target, "return $result;", false, headers: $headers, variant: $site->operator->name . '/' . $write_back);
-		if ($floating || in_array($slot->type, lowered_layout::NARROW_WORDS, true)) {
-			$result_slot = $this->function->place();
-			$this->numeric_recipe($recipe, [$old, $rhs], $result_slot, $floating,
-				$floating && $write_back === value_conversion::identity ? $site->operator : null);
-			$this->function->store($slot, $this->function->load($result_slot));
-		} else $this->numeric_recipe($recipe, [$old, $rhs], $slot);
+		$result = $this->calculated_word($site, $execution, $left_type, $right_type, $old, $rhs);
+		$this->function->store($slot, $this->convert_word($target, $execution, $write_back, $result));
 		if ($carrier !== null) $this->function->store($this->function->field($carrier, 'present'), 1);
 	}
 
@@ -268,32 +275,30 @@ trait Lowered_Numeric
 		$type = $site->type_def();
 		$value = $this->numeric_operand_word($site->operand, $site->conversion, $site->operand->value_type());
 		if ($site->operator === unary_operator::positive) return $value;
-		if ($type->integer_value_bits() === 63) {
-			return match ($site->operator) {
-				unary_operator::negative => $this->function->define(scalar_opcode::subtract, [0, $value]),
-				unary_operator::bit_not => $this->function->define(scalar_opcode::bit_xor, [$value, -1]),
-			};
+		if ($type->scalar_kind() === value_kind::floating) {
+			// Negation flips only the sign, preserving zero and the NaN payload.
+			return $this->function->define(scalar_opcode::bit_xor, [$value, PHP_INT_MIN]);
 		}
-		$floating = $type->scalar_kind() === value_kind::floating;
-		$body = $type->lower_cpp_unary($site->operator, 'value');
-		$recipe = new cpp_inline_adapter('numeric_unary', [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::value)],
-			$type, "return $body;", false);
-		$out = $this->function->place();
-		$this->numeric_recipe($recipe, [$floating ? new lowered_runtime_argument('float64_bits', $value) : $value], $out, $floating);
-		return $this->function->load($out);
+		$result = match ($site->operator) {
+			unary_operator::negative => $this->function->define(scalar_opcode::subtract, [0, $value]),
+			unary_operator::bit_not => $this->function->define(scalar_opcode::bit_xor, [$value, -1]),
+		};
+		return $this->preserve_width($type, $result);
+	}
+
+	/** Width-preserving updates wrap where compound write-back would check the range. */
+	private function preserve_width(type_definition $type, string $word): string
+	{
+		return Lowered_Declarations::subword_integer($type) ? $this->integer_instruction(scalar_opcode::truncate_integer, $type, $word) : $word;
 	}
 
 	/** Calculate the new value while preserving its integer width or floating representation. */
 	private function numeric_update(ast_update_statement $site, int|string $old, type_definition $type): string
 	{
-		if ($type->integer_value_bits() === 63) return $this->updated_word($site->operator, $old);
-		$update = $type->lower_cpp_update($site->operator, 'value', $site->postfix);
-		$recipe = new cpp_inline_adapter('scalar_update', [new cpp_adapter_parameter($type, 'value', cpp_adapter_mode::value)],
-			$type, "$update; return value;", false);
-		$result = $this->function->place();
-		$floating = $type->scalar_kind() === value_kind::floating;
-		$this->numeric_recipe($recipe, [$floating ? new lowered_runtime_argument('float64_bits', $old) : $old], $result, $floating);
-		return $this->function->load($result);
+		if ($type->scalar_kind() !== value_kind::floating) return $this->preserve_width($type, $this->updated_word($site->operator, $old));
+		$op = $site->operator === update_operator::increment ? binary_operator::add : binary_operator::subtract;
+		return $this->numeric_operation($op, $type,
+			new lowered_runtime_argument('float64_bits', $old), new lowered_runtime_argument('float64_bits', self::float_bits(1.0)));
 	}
 
 	/** Read one operand before a later sibling can change its source. */
@@ -336,14 +341,113 @@ trait Lowered_Numeric
 		if ($site->numeric_execution === numeric_execution::integer_order) {
 			return $this->function->define(scalar_opcode::sign, [$left, $right]);
 		}
-		$body = $execution->lower_prepared_binary($site, 'left', 'right');
+		return $this->calculated_word($site, $execution, $left_type, $right_type, $left, $right);
+	}
+
+	/** A compound uses the same calculation as a binary expression before its separate write-back. */
+	private function calculated_word(ast_assignment_statement|ast_binary_expression $site, type_definition $execution,
+		type_definition $left_type, type_definition $right_type, int|string|lowered_runtime_argument $left /** int64|string|lowered_runtime_argument */,
+		int|string|lowered_runtime_argument $right /** int64|string|lowered_runtime_argument */): string
+	{
+		$op = $site->operator;
+		if ($execution->numeric_execution_strategy($op) === numeric_execution::integer_word) {
+			return $this->function->define(self::integer_word_opcode($op), [$left, $right]);
+		}
+		if ($execution->integer_fits_int64() && in_array($op, [binary_operator::shift_left, binary_operator::shift_right], true)) {
+			// Qualify checked shifts as a family even when one emitter can inline the operation.
+			$this->requirements?->need('checked-shifts', $op->name);
+			$shift = $op === binary_operator::shift_left ? scalar_opcode::shift_left : scalar_opcode::shift_right;
+			return $this->integer_instruction($shift, $execution, $left, $right);
+		}
+		if (Lowered_Declarations::subword_integer($execution)) {
+			// A normalized subword fits signed i64, including its quotient. Multiplication
+			// may exceed that range, so keep its low bits without signed overflow.
+			$word = type_registry::integer();
+			if ($word->numeric_execution_strategy($op) === numeric_execution::integer_word) {
+				$opcode = $op === binary_operator::multiply ? scalar_opcode::wrapping_multiply : self::integer_word_opcode($op);
+				return $this->preserve_width($execution, $this->function->define($opcode, [$left, $right]));
+			}
+			if ($op === binary_operator::divide || $op === binary_operator::remainder) {
+				return $this->preserve_width($execution, $this->numeric_operation($op, $word, $left, $right));
+			}
+		}
+		return $this->numeric_operation($op, $execution, $left, $right, $site, $left_type, $right_type);
+	}
+
+	/** One physical arithmetic service per calculation, independent of the destination.
+	 * Synthesized steps use the execution type for both inputs and the result. */
+	private function numeric_operation(binary_operator $op, type_definition $execution,
+		int|string|lowered_runtime_argument $left /** int64|string|lowered_runtime_argument */,
+		int|string|lowered_runtime_argument $right /** int64|string|lowered_runtime_argument */,
+		ast_assignment_statement|ast_binary_expression|null $site = null, ?type_definition $left_type = null, ?type_definition $right_type = null): string
+	{
+		$left_type ??= $execution;
+		$right_type ??= $execution;
+		if ($op === binary_operator::power && $execution->scalar_kind() === value_kind::floating) {
+			$integer_exponent = $right_type->integer_fits_int64();
+			if ($this->requirements?->provides(Runtime_Requirements::BINARY64_POWER)) {
+				$this->requirements->need(Runtime_Requirements::BINARY64_POWER);
+				return $this->function->define(scalar_opcode::float_power,
+					[$left->value, $integer_exponent ? $right : $right->value, (int)$integer_exponent]);
+			}
+			// Integral exponents already arrive as normalized words, irrespective of source width.
+			if ($integer_exponent) $right_type = type_registry::integer();
+		}
+		$result = $site instanceof ast_binary_expression ? $site->type_def() : $execution;
+		if ($op === binary_operator::power && $this->requirements?->provides('checked-power')
+			&& $execution->integer_fits_int64() && $result->integer_fits_int64()
+			&& !$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
+			$this->requirements->need('checked-power');
+			return $this->function->define(scalar_opcode::integer_power, [$left, $right]);
+		}
+		if ($this->requirements?->provides('checked-floor') && !$left instanceof lowered_runtime_argument
+			&& !$right instanceof lowered_runtime_argument && $left_type->integer_fits_int64() && $right_type->integer_fits_int64()) {
+			$opcode = match ($op) {
+				binary_operator::true_divide => scalar_opcode::integer_true_divide,
+				binary_operator::floor_divide => scalar_opcode::integer_floor_divide,
+				binary_operator::floor_remainder => scalar_opcode::integer_floor_remainder,
+				default => null,
+			};
+			if ($opcode !== null) {
+				$this->requirements->need('checked-floor');
+				return $this->function->define($opcode, [$left, $right]);
+			}
+		}
+		// Prepared signed words share the checked quotient used by descriptor calculations.
+		if (($op === binary_operator::divide || $op === binary_operator::remainder)
+			&& $execution->integer_fits_int64() && $result->integer_fits_int64()
+			&& !$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
+			return $this->function->quotient($left, $right, $op === binary_operator::remainder);
+		}
+		if ($this->requirements?->provides('binary64-arithmetic')
+			&& ($op === binary_operator::compare || $result->scalar_kind() === value_kind::floating)
+			&& $left instanceof lowered_runtime_argument && $left->kind === 'float64_bits'
+			&& $right instanceof lowered_runtime_argument && $right->kind === 'float64_bits') {
+			$opcode = match ($op) {
+				binary_operator::add => scalar_opcode::float_add,
+				binary_operator::subtract => scalar_opcode::float_subtract,
+				binary_operator::multiply => scalar_opcode::float_multiply,
+				binary_operator::divide, binary_operator::true_divide => scalar_opcode::float_divide,
+				binary_operator::remainder => scalar_opcode::float_remainder,
+				binary_operator::floor_remainder => scalar_opcode::float_floor_remainder,
+				binary_operator::compare => scalar_opcode::float_compare,
+				default => throw new \RuntimeException("Missing binary64 operation $op->name"),
+			};
+			$this->requirements->need('binary64-arithmetic', $op->name);
+			return $this->function->define($opcode, [$left->value, $right->value]);
+		}
+		$body = match (true) {
+			$site instanceof ast_assignment_statement => $execution->lower_prepared_compound($site, 'left', 'right'),
+			$site instanceof ast_binary_expression => $execution->lower_prepared_binary($site, 'left', 'right'),
+			default => $execution->lower_cpp_binary($op, 'left', 'right', $execution),
+		};
 		$recipe = new cpp_inline_adapter('numeric_arithmetic', [
 			new cpp_adapter_parameter($left_type, 'left', cpp_adapter_mode::value),
 			new cpp_adapter_parameter($right_type, 'right', cpp_adapter_mode::value),
-		], $site->type_def(), "return $body;", false, headers: $execution->binary_headers($site->operator), variant: $site->operator->name);
+		], $result, "return $body;", false, headers: $execution->binary_headers($op), variant: $op->name);
 		$out = $this->function->place();
-		$floating = $site->type_def()->scalar_kind() === value_kind::floating;
-		$this->numeric_recipe($recipe, [$left, $right], $out, $floating, $floating ? $site->operator : null);
+		$floating = $result->scalar_kind() === value_kind::floating;
+		$this->numeric_recipe($recipe, [$left, $right], $out, $floating, $floating ? $op : null);
 		return $this->function->load($out);
 	}
 

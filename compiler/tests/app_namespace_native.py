@@ -27,7 +27,7 @@ def invoke(process):
 
 
 def service(app, output, *options):
-    return subprocess.Popen(['php', ROOT / 'compiler/tests/incremental_executable.php', app, output, *options],
+    return subprocess.Popen([os.getenv('PHP_EXECUTABLE', 'php'), ROOT / 'compiler/tests/incremental_executable.php', app, output, *options],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                             env={**os.environ, 'XDEBUG_MODE': 'off'})
 

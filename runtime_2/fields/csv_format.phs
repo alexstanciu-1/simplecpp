@@ -1,0 +1,50 @@
+namespace fields;
+
+// Private formatting only. Field algorithms receive the catalogued guards during SDK publication.
+function check_csv(const string &$separator, const string &$enclosure, const string &$escape):void {
+    if (strlen($separator) !== 1) { throw new Exception("CSV separator must be one byte"); }
+    if (strlen($enclosure) !== 1) { throw new Exception("CSV enclosure must be one byte"); }
+    if (strlen($escape) > 1) { throw new Exception("CSV escape must be empty or one byte"); }
+}
+
+function csv_quote(const string &$field, int $sep, int $quote, int $esc):string {
+    $out string = "";
+    $n = strlen($field);
+    $quoted = false;
+    for ($i = 0; $i < $n; ++$i) {
+        $b = (int)$field[$i];
+        if ($b === 32 || $b === 9 || $b === 13 || $b === 10 || $b === $sep || $b === $quote || $b === $esc) {
+            $quoted = true;
+            break;
+        }
+    }
+    if (!$quoted) { return $field; }
+    $out .= chr($quote);
+    $run = 0;
+    $escaped = false;
+    for ($i = 0; $i < $n; ++$i) {
+        $b = (int)$field[$i];
+        if ($b === $quote && $b !== $esc && !$escaped) {
+            $out .= substr($field, $run, $i + 1 - $run);
+            $run = $i;
+        }
+        $escaped = $b === $esc;
+    }
+    $out .= substr($field, $run, $n - $run);
+    $out .= chr($quote);
+    return move($out);
+}
+
+function format_csv_row(const vector<string> &$values, const string &$separator, const string &$enclosure, const string &$escape, const string &$ending):string {
+    check_csv($separator, $enclosure, $escape);
+    $out string = "";
+    $first = true;
+    $esc = strlen($escape) === 0 ? -1 : (int)$escape[0];
+    foreach ($values as $field) {
+        if (!$first) { $out .= $separator; }
+        $out .= csv_quote($field, (int)$separator[0], (int)$enclosure[0], $esc);
+        $first = false;
+    }
+    $out .= $ending;
+    return move($out);
+}

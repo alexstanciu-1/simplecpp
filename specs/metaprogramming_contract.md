@@ -383,3 +383,56 @@ diagnosed before emission. Never infer trivial copying from size or an
 infallible constructor from pointer-shaped storage.
 
 For [authored library exports](authored_libraries.md#descriptor-based-free-functions), the declaration itself roots the shared algorithm and its private callees. The local concrete fallback is unavailable across the public binary boundary. A caller supplies the published physical requirements after checking the semantic constraints.
+
+## Runtime 2 shared Element qualification
+
+For the isolated LLVM target, use the existing prepared generic plans, ordered
+physical projections and lowered operations. Within a compilation, share
+eligible Element bodies across direct calls, forwarding permutations and
+record methods. Pass only requested projections, in plan order, before
+the value addresses. A caller may use the same immutable provider for several
+roles. Never infer binder identity from a coincidentally equal representation.
+A header-only operation may omit the element provider when the header has
+fixed offsets. Keep physical evidence outside each value.
+
+Use independent storage for snapshots, checked active lifetimes for scratch
+and inactive output for fresh results. Publish the output only on success.
+Use the ordinary Runtime 2 tagged failure word and cleanup edges. A borrow
+does not transfer ownership. Distinguish normalized scalar words from physical
+slot widths. Reject unavailable physical contracts before linking. Qualifying
+internal sharing does not authorize installed generic exports or arbitrary
+record elements. Count concrete implementations separately from shared bodies.
+
+### Runtime 2 private authored collections
+
+A compiler-selected runtime source can participate in ordinary module preparation
+and shared method lowering. Its source identity and content participate in
+incremental invalidation. Only the host-selected unit receives trusted storage
+permissions. A matching name, copied declaration, user manifest or call into
+the unit does not confer those permissions on application code.
+
+The first private record is RuntimeVector<T>. Its methods own growth, bounds
+policy and resize decisions. They consume the same physical operations as other
+qualified bodies. Use fixed scalar transport for integer indexes and boolean
+results independently of the payload descriptor. Preserve the existing tagged
+failure word, cleanup edges and exact catalog diagnostics for trusted literal
+throws. Do not grant general exception construction to the application. This
+internal source interface does not publish an open generic archive or change
+the default provider selection.
+
+### Runtime 2 source collection identity
+
+When the collections source package is selected, vector<T> and RuntimeVector<T>
+denote one application of the trusted source declaration. Standard identity
+is independent of installed method plans. Prepare source bodies normally.
+Only the selected unit may supply the checked private buffer projection and
+its element access and iteration permissions. Reject conflicting declarations
+and incompatible storage. Watch the provider for incremental invalidation.
+
+Apply the existing vector, indexing and traversal contracts to this identity.
+By-value arguments own independent snapshots. Preserve evaluation order,
+cleanup on failure and the original owner's lifetime through checked access.
+For non-optional payloads the selected source list may publish a presence
+test through its checked has method. Indexed isset then evaluates the owner
+and index once and returns false for every index outside the live prefix.
+Require independently qualified physical descriptors for nested elements.

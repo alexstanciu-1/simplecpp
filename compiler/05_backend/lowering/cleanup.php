@@ -48,9 +48,10 @@ final readonly class lowered_destructor
 				$this->use_method_body($method, $layouts);
 				return;
 			}
-			foreach ($s->values as $v) {
+			foreach ($s->values as $i => $v) {
 				if ($v instanceof ast_string_expression) $outputs[] = $v->bytes();
 				elseif ($v instanceof ast_field_expression && $v->receiver instanceof ast_this_expression
+					&& $s->text_formats[$i]->output === text_output_transport::integer
 					&& ($layout->fields[$v->field] ?? null) === 'i64') {
 					$outputs[] = new lowered_drop_field($v->field, $layout->indices[$v->field]);
 					$reads_receiver = true;
@@ -90,6 +91,7 @@ final readonly class lowered_destructor
 /** Native lifetime operations for built-in storage. */
 enum builtin_drop: string
 {
+	case text = 'string';
 	case result_or_bool_string = 'result_or_bool_string';
 	case result_or_false_string = 'result_or_false_string';
 	case job_batch = 'job_batch';
@@ -160,9 +162,15 @@ enum builtin_drop: string
 	case optional_sequence = 'optional_sequence';
 	case optional_owner_hash = 'optional_owner_hash';
 	case nullable_string = 'nullable_string';
+	case ir_bool_text = 'ir_bool_text';
+	case nullable_owner = 'nullable_owner';
 	case result_or_bool_vector_string = 'result_or_bool_vector_string';
 	case result_string = 'result_string';
 	case result_int64 = 'result_int64';
+	case result_int32 = 'result_int32';
+	case result_uint8 = 'result_uint8';
+	case result_uint16 = 'result_uint16';
+	case result_uint32 = 'result_uint32';
 	case exception = 'exception';
 	case pending = 'pending';
 	case mixed = 'mixed';
@@ -265,7 +273,7 @@ final class lowered_cleanup_local
 	/** Only the final guarded action retires the shared presence flag. */
 	public function __construct(lowered_destructor|builtin_drop|lowered_cursor_contract|native_destructor|inline_member_reset|lowered_descriptor_drop $destructor,
 		scalar_place $receiver, bool $finish_members = false, ?scalar_place $present = null, bool $clear_presence = true,
-		public private(set) bool $activate_result = false)
+		public private(set) bool $activate_result = false, public private(set) bool $unpublished_buffer = false)
 	{
 		$this->clear_presence = $clear_presence;
 		$this->name = $receiver->name;
@@ -281,6 +289,7 @@ final class lowered_cleanup_local
 		if ($this->destructor instanceof native_destructor) return $this->receiver->type;
 		if ($this->destructor instanceof inline_member_reset) return 'reset.' . $this->destructor->value;
 		if ($this->destructor instanceof lowered_cursor_contract) return 'cursor.' . $this->destructor->name;
+		if ($this->destructor instanceof lowered_descriptor_drop) return 'descriptor.' . $this->destructor->descriptor;
 		return $this->destructor instanceof builtin_drop ? $this->destructor->value : ($this->finish_members ? 'finish.' : '') . $this->destructor->record;
 	}
 
@@ -309,21 +318,39 @@ final class lowered_record_reset implements lowered_operation
 }
 
 /** Throw a new root exception with its prepared literal message and authored construction origin. */
-final readonly class lowered_throw implements lowered_operation
+final class lowered_throw implements lowered_operation
 {
-	public string $message;
-	public string $file;
-	public int $line /** uint32 */;
+	/** PROPERTIES */
+	public private(set) bool $catalog_failure;
+	public private(set) string $message;
+	public private(set) string $file;
+	public private(set) int $line /** uint32 */;
 
+	/** CONSTRUCTOR */
 	/** Preserve the exception construction site even when the throw spans multiple lines. */
 	public function __construct(ast_throw_statement $s)
 	{
 		$e = $s->operation->operand;
 		if (!$e instanceof ast_new_expression || $e->type_def() !== type_registry::exception() || count($e->arguments) !== 1
 			|| !$e->arguments[0] instanceof ast_string_expression) Scalar_Lowering::unsupported($s);
+		$this->catalog_failure = $e->lexical_root()->type_availability->catalog_failures;
 		$this->message = $e->arguments[0]->bytes();
 		$this->file = $e->source()->logical_path ?? $e->source()->path;
 		$this->line = $e->source()->location($e->byte_start())->line;
+	}
+
+	/** METHODS */
+	public function may_throw(): bool
+	{
+		return true;
+	}
+}
+
+/** Transfer the fresh exact-root owner into the pending exception edge. */
+final class lowered_root_throw implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $owner, public private(set) bool $catchable = true)
+	{
 	}
 
 	public function may_throw(): bool
@@ -398,6 +425,16 @@ final class lowered_cleanup_edge
 		return $actions;
 	}
 
+	/** Abandoning a suspended frame retires every armed lexical slot.
+	 * @return list<lowered_cleanup_local>
+	 */
+	public function suspension_actions(): array
+	{
+		$actions = [];
+		for ($node = $this->live; $node !== null; $node = $node->previous) $actions[] = $node->local;
+		return $actions;
+	}
+
 	/** STATIC METHODS */
 	private static function transfers(lowered_cleanup_local $local, scalar_place $target): bool
 	{
@@ -420,6 +457,10 @@ final class Cleanup_Planner
 	private array $regions = [];
 	/** @var list<lowered_label> Innermost exceptional successor retains its enclosing scope. */
 	private array $handlers = [];
+	/** @var array<string,true> Eligibility from the bounded synchronous lowering operation. */
+	private array $scoped_scratch = [];
+	/** @var array<string,string> Backing place for each already visited scratch guard. */
+	private array $scratch_backing = [];
 
 	/** A transfer within the current region leaves all its guards live. */
 	private function destination(int $depth): ?lowered_live_guard
@@ -431,12 +472,30 @@ final class Cleanup_Planner
 	 * Publish an explicit return only when an outermost guard still needs that exit. */
 	public function finish(scalar_function $function): void
 	{
+		$this->scoped_scratch = $function->scoped_scratch;
 		$function->instructions = $this->body($function->instructions);
+		$function->scratch_backing = $this->scratch_backing;
 		if ($this->live === null || $function->return_kind === scalar_return::unreachable) return;
 		$exit = new lowered_exit($function->return_kind, $function->return_value ?? 0);
 		$function->instructions[] = $this->body([$exit])[0];
 		$function->return_kind = scalar_return::unreachable;
 		unset($function->return_value);
+	}
+
+	/** A prior scratch slot is reusable only after its region's guards have retired. */
+	private function assign_scratch(string $name, ?lowered_live_guard $live): void
+	{
+		$busy = [];
+		for ($guard = $live; $guard !== null; $guard = $guard->previous) {
+			$backing = $this->scratch_backing[$guard->local->name] ?? null;
+			if ($backing !== null) $busy[$backing] = true;
+		}
+		foreach ($this->scratch_backing as $backing) {
+			if (isset($busy[$backing])) continue;
+			$this->scratch_backing[$name] = $backing;
+			return;
+		}
+		$this->scratch_backing[$name] = $name;
 	}
 
 	/** @param object[] $steps @return object[] Attach obligations at the execution point where the edge originates. */
@@ -459,7 +518,10 @@ final class Cleanup_Planner
 				else array_pop($this->handlers);
 			}
 			elseif ($step instanceof lowered_region) $this->regions[] = $live;
-			elseif ($step instanceof lowered_cleanup_local) $this->live = new lowered_live_guard($step, $live);
+			elseif ($step instanceof lowered_cleanup_local) {
+				if ($this->regions && isset($this->scoped_scratch[$step->name])) $this->assign_scratch($step->name, $live);
+				$this->live = new lowered_live_guard($step, $live);
+			}
 			elseif ($step === lowered_scope::leave || $step instanceof lowered_scope_publish_record) {
 				if ($step instanceof lowered_scope_publish_record) {
 					$published_record = $step->record;
@@ -473,10 +535,13 @@ final class Cleanup_Planner
 				$stop = $this->destination($step->yes->depth);
 				$other_stop = $this->destination($step->no->depth);
 			} elseif ($step instanceof lowered_exit || ($step instanceof lowered_operation && $step->may_throw())) {
-				$unwind = $step->may_throw() ? (end($this->handlers) ?: null) : null;
+				$may_throw = $step->may_throw();
+				$unwind = $may_throw ? (end($this->handlers) ?: null) : null;
 				// Depth zero is still inside the function. Only a local handler retains its prefix.
 				$stop = $step instanceof lowered_exit || $unwind === null ? null : $this->destination($unwind->depth);
-				if ($step instanceof lowered_exit && $unwind !== null) $other_stop = $this->destination($unwind->depth);
+				if ($step instanceof lowered_exit && $may_throw) {
+					$other_stop = $unwind === null ? null : $this->destination($unwind->depth);
+				}
 				// A nonthrowing transfer needs no edge if every remaining guard belongs to its receiver.
 				if ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer) {
 					while ($stop !== $live && $live->local->receiver === $step->value && $other_stop === $live) {

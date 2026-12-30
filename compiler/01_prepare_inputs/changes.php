@@ -8,6 +8,22 @@ final class Generic_Policy
 {
 	/** One build invocation may select the required SDK storage convention. */
 	private static ?bool $compact = null;
+	private static bool $projected_locals = false;
+
+	/** Internal qualification controls. Independent of source permissions. */
+	private static int $sparse = 7;
+
+	public static function projected_locals(): bool
+	{
+		return self::$projected_locals;
+	}
+
+	public static function select_projected_locals(bool $enabled): bool
+	{
+		$previous = self::$projected_locals;
+		self::$projected_locals = $enabled;
+		return $previous;
+	}
 
 	public static function select_compact(?bool $required): ?bool
 	{
@@ -22,8 +38,29 @@ final class Generic_Policy
 		return self::$compact ?? (getenv('SCPP_COMPACT_BUFFER') === '1');
 	}
 
+	public static function select_sparse(bool $guard, bool $direct, bool $borrow): void
+	{
+		self::$sparse = (int)$guard | ((int)$direct << 1) | ((int)$borrow << 2);
+	}
+
+	public static function sparse_guard(): bool
+	{
+		return (bool)(self::$sparse & 1);
+	}
+
+	public static function sparse_direct(): bool
+	{
+		return (bool)(self::$sparse & 2);
+	}
+
+	public static function sparse_borrow(): bool
+	{
+		return (bool)(self::$sparse & 4);
+	}
+
 	public static function cache_key(string $policy): string
 	{
+		if (self::$sparse !== 7) $policy .= '-sparse-' . self::$sparse;
 		return self::compact_buffers() ? "compact-v1-$policy" : $policy;
 	}
 
@@ -86,7 +123,7 @@ final class Project_Changes
 				self::scan($module->root, $files, $excluded, $visited, false, $dependency_roots);
 			}
 			$sources = [];
-			foreach ($module === $session->entry ? $module->sources : [] as $unit) {
+			foreach (($module === $session->entry || $session->runtime_2) ? $module->sources : [] as $unit) {
 				$path = $module->root . '/' . $unit->path;
 				self::file($path, $files);
 				$sources[$unit->path] = new project_source_stamp($unit->flavor, $files[$path], null);
@@ -259,7 +296,7 @@ final class Project_Changes
 		}
 		foreach ($entries as $entry)
 		{
-			if (in_array($entry, ['.', '..', '.git', 'module.sources.json'], true)
+			if (in_array($entry, ['.', '..', '.git', '.scpp', 'module.sources.json'], true)
 				|| str_starts_with($entry, '.module-sources-')) {
 				continue;
 			}

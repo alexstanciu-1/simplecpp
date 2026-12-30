@@ -44,20 +44,14 @@ function boxedScalarPlan(object $metadata, array $facts, array $providers, array
     $pairs = [];
     foreach (['add', 'subtract', 'multiply', 'divide', 'remainder', 'power', 'bit_and', 'bit_or', 'bit_xor', 'shift_left', 'shift_right', 'concatenate', 'equal', 'less', 'less_equal', 'greater', 'greater_equal'] as $op) {
         foreach ($defs as $l => $_) foreach ($defs as $r => $_right) {
-            if ($op === 'equal') {
-                if (!isset($kinds[$l], $kinds[$r])) continue;
-                if ($kinds[$l] === 'null' || $kinds[$r] === 'null') {
-                    $pairs[$op][$l][$r] = ['constant' => $l === $r, 'compound' => false];
-                    continue;
-                }
+            if ($op === 'equal' && !isset($kinds[$l], $kinds[$r])) continue;
+            $decision = boxedScalarPair($op, $l, $r, $promotions, $binary, $kinds);
+            if ($decision === null) continue;
+            if (isset($decision['constant'])) {
+                $pairs[$op][$l][$r] = $decision;
+                continue;
             }
-            $execution = $l === $r ? $l : null;
-            foreach ($promotions[$l] ?? [] as $row) {
-                if ($row['right'] === $r && in_array($op, $row['operators'], true)) $execution = $row['execution'];
-            }
-            if (in_array($r, $binary[$l][$op]['counts'] ?? [], true)) $execution = $l;
-            $decision = $binary[$execution][$op] ?? null;
-            if ($decision === null || !isset($kinds[$decision['result']])) continue;
+            $execution = $decision['execution'];
             // Boxed arithmetic still publishes only integer remainder and power.
             if (in_array($op, $integerOnly, true) && $defs[$execution]['strategy'] !== 'integer') continue;
             requireThat(in_array($decision['lowering'], ['native', 'runtime_compare', 'runtime_concat',
@@ -70,6 +64,20 @@ function boxedScalarPlan(object $metadata, array $facts, array $providers, array
     return compact('kinds', 'cpp', 'casts', 'pairs', 'updates', 'widen') + ['headers' => array_keys($headers)];
 }
 
+
+/** Use the scalar plan for a reached boxed pair, including the boxed null equality rule. */
+function boxedScalarPair(string $op, string $left, string $right, array $promotions, array $binary, array $kinds): ?array {
+    if ($op === 'equal' && ($kinds[$left] === 'null' || $kinds[$right] === 'null')) {
+        return ['constant' => $left === $right, 'compound' => false];
+    }
+    $execution = $left === $right ? $left : null;
+    foreach ($promotions[$left] ?? [] as $row) {
+        if ($row['right'] === $right && in_array($op, $row['operators'], true)) $execution = $row['execution'];
+    }
+    if (in_array($right, $binary[$left][$op]['counts'] ?? [], true)) $execution = $left;
+    $decision = $binary[$execution][$op] ?? null;
+    return $decision !== null && isset($kinds[$decision['result']]) ? ['execution' => $execution] + $decision : null;
+}
 
 /** Flavor masks are a generated ABI detail; source admission continues to use the normal flavor enum. */
 function boxedFlavorMask(array $flavors): int {

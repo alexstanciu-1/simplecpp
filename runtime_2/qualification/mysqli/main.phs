@@ -1,0 +1,38 @@
+$cli = cli_arguments();
+$socket string = $cli[1];
+$db = new mysqli("localhost", "root", "", "", 0, $socket);
+if ($db->connect_errno !== 0 || $db->connect_error !== "" || $db->errno_code !== 0) { return 1; }
+$alias = $db;
+if (!$alias->set_charset("utf8mb4") || $db->set_charset("utf8\0mb4") || $alias->error !== "invalid charset") { return 2; }
+
+$query = $alias->query("SELECT 1 UNION ALL SELECT 2");
+if (!is_success($query) || $db->affected_rows !== 2) { return 3; }
+$rows mysqli_result = $query;
+$failure = db_query($db, "SELECT FROM");
+if (is_success($failure) || $db->errno === 0 || db_error($db) === "" || $db->connect_errno !== 0) { return 4; }
+if (take($rows) = $failure) { return 5; }
+if ($rows->num_rows !== 2) { return 6; }
+
+$command = $db->query("SET @proof = 5");
+if (is_success($command) || $db->errno !== 0) { return 7; }
+if (take($rows) = $command) { return 8; }
+$none = $db->query("SELECT 1 WHERE FALSE");
+if (!is_success($none)) { return 9; }
+$result mysqli_result = $none;
+if ($result->num_rows !== 0 || $rows->num_rows !== 2) { return 10; }
+
+$alias->close();
+$again = $db->query("SELECT 1");
+if (is_success($again) || $alias->error !== "closed connection") { return 11; }
+$db->close();
+if ($rows->num_rows !== 2 || db_result_num_rows($rows) !== 2) { return 12; }
+
+$failed = new mysqli("localhost", "root", "", "", 0, $socket . ".missing");
+if ($failed->connect_errno === 0 || $failed->connect_error === "" || $failed->error !== $failed->connect_error) { return 13; }
+$prior = db_connect("localhost", "root", "", "", 0, $socket);
+$wrong = db_connect("localhost", "root", "", "", 65536, $socket);
+$typed mysqli = $prior;
+if (is_success($wrong) || $wrong->error()->get_message() !== "invalid connection arguments") { return 14; }
+if (take($typed) = $wrong) { return 16; }
+if (!is_success($typed->query("SELECT 1"))) { return 15; }
+echo "public|rows|false|true|rollback";

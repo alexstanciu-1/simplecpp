@@ -1,0 +1,16 @@
+function invoked(mixed $row): string {
+    echo "invoked";
+    return (string)$row[0];
+}
+
+$count = 77;
+$output = str_repeat("prior", 20);
+try {
+    take($output, $ok) = preg_replace_callback("/[/", invoked(...), "ab", 0, $count, 769);
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $output, ":", $count;
+}
+return 0;

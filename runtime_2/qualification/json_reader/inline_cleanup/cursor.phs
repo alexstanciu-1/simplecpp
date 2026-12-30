@@ -1,0 +1,14 @@
+data struct TrackedChild {
+    public readonly string $label;
+    public function __destruct() { echo "drop:", $this->label, "|"; }
+}
+data struct InlineParent {
+    public readonly TrackedChild $child;
+    public readonly int $tail;
+}
+$reader = json_pull_reader_create();
+$text = '{"child":{"label":"inline-root"},"tail":8}';
+$file = "inline.json";
+$ready bool = $reader->start($text, $file, 128);
+$value InlineParent = InlineParent::decode($reader);
+echo "live:", $value->child->label, "|";

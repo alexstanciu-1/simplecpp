@@ -40,12 +40,63 @@ final class Scalar_Lowering
 		$defaults[$i] = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (is_string($value) ? $value : (int)$value);
 	}
 
+	/** Imported calls and their exported definitions share the fixed, prepared physical contract. */
+	public static function library_signature(ast_function_declaration|library_function $fn): scalar_signature
+	{
+		$inputs = $types = $headers = $owners = $callbacks = [];
+		foreach ($fn->parameters as $i => $parameter) {
+			$type = $parameter instanceof ast_parameter_declaration ? $parameter->type_def() : $parameter;
+			$view = $fn instanceof library_function ? $fn->is_const_reference($i) : $parameter->mode === passing_mode::readonly_reference;
+			$write = $fn instanceof library_function ? $fn->is_reference($i) : $parameter->mode === passing_mode::reference;
+			$inputs[] = $view ? 'view' : ($write ? 'place' : ($type instanceof inline_box_type_definition ? 'snapshot' : 'value'));
+			if ($type instanceof inline_box_type_definition) $types[$i] = $type->name;
+			if ($type instanceof owned_callable_type) $owners[$i] = $type->name;
+			if ($type instanceof callback_type_definition) {
+				$callbacks[$i] = new scalar_signature('callback', ['value'], null, false, synchronous_named_callback: true);
+			}
+			if ($view || ($write && ($type instanceof record_type_definition || $type instanceof nullable_record_type_definition || $type instanceof native_snapshot_value))) $types[$i] = self::library_storage($type);
+			if ($type instanceof text_builder_type || carrier_storage::of($type) === carrier_storage::nullable_text) array_push($headers, ...$type->cpp_headers());
+		}
+		$name = $fn instanceof library_function ? $fn->symbol
+			: ($fn->projection_export?->symbol ?? library_function::identity($fn->root()->type_availability->library, $fn->name()));
+		$result = $fn->return_type_def();
+		$native = $result instanceof text_builder_type || carrier_storage::of($result) === carrier_storage::native_scalar;
+		$record = $result instanceof aggregate_result_type_definition || $result instanceof nullable_record_type_definition
+			|| Lowered_Declarations::managed_record($result);
+		if ($native) $headers = array_merge($result->cpp_headers(), $headers);
+		return new scalar_signature($name, $inputs, null, $result === type_void::instance(), $types, self::library_storage($result),
+			owner_payloads: $owners, callbacks: $callbacks, native_headers: array_unique($headers), record_result: $record,
+			native_result_storage: $native ? $result : null, c_linkage: true);
+	}
+
+	/** Admission has already checked the canonical provider for every managed type. */
+	private static function library_storage(type_definition $type): string
+	{
+		if ($type instanceof aggregate_result_type_definition || $type instanceof nullable_record_type_definition) {
+			return Lowered_Declarations::optional_record_name($type);
+		}
+		if ($type === type_void::instance()) return 'i64';
+		if ($type instanceof text_builder_type || $type instanceof inline_box_type_definition) return $type->name;
+		if ($type instanceof owned_callable_type) return 'shared';
+		if ($type instanceof record_type_definition) return 'r_' . Lowered_Declarations::symbol($type->name);
+		if (($direct = carrier_storage::direct_name($type)) !== null) return $direct;
+		if (carrier_storage::of($type) === carrier_storage::result_text) return 'result_string';
+		if (($boxed = Scalar_Function_Lowering::boxed_result_slot($type)) !== null) return $boxed;
+		if (($word = lowered_word_result::of($type)) !== null) return $word->value;
+		if (carrier_storage::of($type) === carrier_storage::native_scalar) return Scalar_Function_Lowering::native_value_name($type);
+		if (Scalar_Function_Lowering::word_scalar($type)) return 'i64';
+		return Lowered_Declarations::owned_text_storage($type) ?? Lowered_Declarations::integer_word_storage($type)
+			?? throw new \LogicException('Unqualified library storage');
+	}
+
 	/** Translate a prepared free-function signature, including the returned borrow origin. */
 	public static function signature(ast_function_declaration $fn, Lowered_Declarations $layouts = new Lowered_Declarations(),
 		?generic_call_binding $binding = null): scalar_signature
 	{
 		$inputs = [];
 		$parameter_types = $owner_payloads = $callbacks = $native_headers = [];
+		$derived_exception_inputs = $root_exception_inputs = [];
+		$authored_int_pack = false;
 		$defaults = $default_symbols = [];
 		foreach ($fn->parameters as $i => $p) {
 			$type = $binding?->parameter_type($i) ?? $p->type_def();
@@ -79,7 +130,7 @@ final class Scalar_Lowering
 				};
 				continue;
 			}
-			if ($p->type_reference instanceof ast_variadic_type_reference && $type === type_vector_int64::instance()) {
+			if ($p->type_reference instanceof ast_variadic_type_reference && $type instanceof type_vector_int64) {
 				$inputs[] = 'pack';
 				continue;
 			}
@@ -156,6 +207,9 @@ final class Scalar_Lowering
 			if ($p->mode === passing_mode::value && Lowered_Declarations::managed_record($type)) {
 				$inputs[] = 'snapshot';
 				$parameter_types[$i] = 'r_' . Lowered_Declarations::symbol($type->name);
+				if ($p->type_reference instanceof ast_variadic_type_reference) {
+					$authored_int_pack = Type_Resolution::authored_int_pack($type);
+				}
 				continue;
 			}
 			if (!$p->type_reference instanceof ast_variadic_type_reference && !$fn->is_async && !$fn->has_receiver()
@@ -166,12 +220,22 @@ final class Scalar_Lowering
 				$native_headers = array_merge($native_headers, $type->cpp_headers());
 				continue;
 			}
-			if ($type instanceof segment_type && Scalar_Function_Lowering::supports_segment($type)) $parameter_types[$i] = 'segment';
-			elseif ($type instanceof fixed_array_type && $p->mode !== passing_mode::value) $parameter_types[$i] = 'bytes_' . $type->bytes;
+			if ($type instanceof segment_type && Scalar_Function_Lowering::supports_segment($type, $fn->root()->type_availability->runtime_worker_batch)) {
+				$parameter_types[$i] = 'segment';
+			} elseif ($type instanceof fixed_array_type && $p->mode !== passing_mode::value) $parameter_types[$i] = 'bytes_' . $type->bytes;
 			elseif ($integer_input === 'u64') $parameter_types[$i] = $integer_input;
 			elseif ($p->mode !== passing_mode::value && ($word = Lowered_Declarations::reference_word($type)) !== null) $parameter_types[$i] = $word;
 			elseif ($type === type_segment_range::instance()) $parameter_types[$i] = 'ir_segment_range';
-			elseif (($error_type = $input_storage?->error_slot()) !== null) $parameter_types[$i] = $error_type;
+			elseif (($error_type = $input_storage?->error_slot($type)) !== null) {
+				$parameter_types[$i] = $error_type;
+				$source_snapshot = $p->mode === passing_mode::value && Generic_Policy::projected_locals()
+					&& !$fn->is_async && !$fn->exported && !($fn->parent instanceof ast_method_owner) && !$fn->generic_parameters;
+				if ($error_type === 'exception' && $type instanceof shared_record_type_definition
+					&& ($p->mode !== passing_mode::value || ($source_snapshot && $type->required && $fn->reference_return_origin === null))) {
+					$derived_exception_inputs[$i] = true;
+				}
+				if ($source_snapshot && $type instanceof type_exception) $root_exception_inputs[$i] = true;
+			}
 			elseif ($type instanceof callback_type_definition) {
 				if ($p->mode !== passing_mode::value) self::unsupported($p);
 				$callbacks[$i] = Lowered_Callables::signature($type, $p);
@@ -199,14 +263,20 @@ final class Scalar_Lowering
 				$parameter_types[count($inputs)] = 'shared';
 				$inputs[] = 'view';
 			}
-			$parameter_types[count($inputs)] = ($binding?->receiver ?? $fn->parent->definition)->exception_descendant() ? 'exception' : 'r_' . Lowered_Declarations::symbol(($binding?->receiver?->name ?? $fn->parent->name()));
+			if (($binding?->receiver ?? $fn->parent->definition)->exception_descendant()) {
+				$derived_exception_inputs[count($inputs)] = true;
+				$parameter_types[count($inputs)] = 'exception';
+			} else {
+				$parameter_types[count($inputs)] = 'r_' . Lowered_Declarations::symbol($binding?->receiver?->name ?? $fn->parent->name());
+			}
 			$inputs[] = 'place';
 		}
 		$name = $fn->name();
 		$called = $fn->instance?->called->declaration();
 		if ($called !== null && $called !== $fn->parent) $name = $called->name() . '::' . $name;
 		$library = $fn->root()->type_availability->library;
-		$link_name = $library === null ? Lowered_Declarations::symbol($name) : library_function::identity($library, $name, $fn->exported);
+		$link_name = $library === null ? Lowered_Declarations::symbol($name)
+			: ($fn->projection_export?->symbol ?? library_function::identity($library, $name, $fn->exported));
 		// A reference result reuses its prepared parameter slot, including its native headers.
 		$origin = $fn->reference_return_origin;
 		if ($origin !== null) {
@@ -223,15 +293,18 @@ final class Scalar_Lowering
 		$output_plan = $layouts->carrier($result);
 		$storage = $output_plan !== null ? $output_plan->storage : carrier_storage::of($result);
 		$optional_record = $storage === carrier_storage::aggregate;
-		$error = $storage?->error_slot();
+		$boxed_result = Scalar_Function_Lowering::boxed_result_slot($result);
+		$error = $boxed_result ?? $storage?->error_slot($result);
 		$owner_hash = Scalar_Function_Lowering::application_hash_result($result)
 			?? (!$fn->is_async ? lowered_weak_hash::from_type($result)?->drop() : null);
 		$record_hash = Scalar_Function_Lowering::record_hash($result);
 		$record_table = $record_hash === null ? null : lowered_record_table::from($result);
-		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_integer || $storage === carrier_storage::result_text);
+		$task_carrier = $fn->is_async && $result instanceof carrier_type_definition && $output_plan?->aggregate !== 'ir_bool_text'
+			&& ($storage === carrier_storage::nullable_text || Scalar_Function_Lowering::native_payload_carrier($result) || $storage === carrier_storage::result_word || $storage === carrier_storage::result_text);
 		$native_value_result = ($storage === carrier_storage::native_scalar || ($fn->is_async && Scalar_Function_Lowering::string_hash($result))
 			|| (!$fn->is_async && ($result instanceof type_result_vector_string || vector_storage_kind::of($result)?->scalar_wrapper()))
-			|| Scalar_Function_Lowering::boxed_carrier($result) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result))
+			|| (Scalar_Function_Lowering::boxed_carrier($result) && $boxed_result === null) || ($task_carrier && Scalar_Function_Lowering::native_payload_carrier($result)
+				&& !(async_task_binding::cooperative_words() && in_array($storage, [carrier_storage::nullable_text, carrier_storage::result_text], true)))
 			|| $result instanceof native_module_value
 			|| (!$fn->is_async && ($result instanceof text_builder_type || Scalar_Function_Lowering::published_text_collection($result)
 				|| Scalar_Function_Lowering::native_module_carrier($result)
@@ -261,6 +334,7 @@ final class Scalar_Lowering
 			$record_hash !== null => $record_table?->name ?? $record_hash->value,
 			$sequence_result => 'sequence',
 			$vector_result !== null => $vector_result,
+			!$fn->is_async && Scalar_Function_Lowering::reserved_text_sentinel($result) => Scalar_Function_Lowering::native_value_name($result),
 			$native_result => substr(ltrim($result->cpp_type(), ':'), strlen('scpp::')),
 			$output_plan?->direct !== null => $output_plan->direct,
 			$text_storage !== null => $text_storage,
@@ -269,11 +343,50 @@ final class Scalar_Lowering
 		$task_slot = $fn->is_async && ($string_result || $optional_record || $task_carrier || $result instanceof native_module_value || $storage === carrier_storage::split
 			|| $vector_result !== null || Scalar_Function_Lowering::word_hash_storage($result) !== null || Scalar_Function_Lowering::string_hash($result)
 			|| $result instanceof record_type_definition || Lowered_Declarations::signature_owner($result) !== null);
-		$record_result = $optional_record || $cursor_result || Lowered_Declarations::managed_record($result);
+		$task = $fn->is_async ? $return->async_task() : null;
+		$inline_task_record = $task?->cooperative_inline_record ?? false;
+		$record_result = $optional_record || $cursor_result || $inline_task_record || Lowered_Declarations::managed_record($result);
 		if ($result instanceof buffer_type_definition && Generic_Policy::compact_buffers()) $buffers['result'] = compact_buffer::owner($result);
-		return new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,
+		$worker_pool = $fn->root()->type_availability->runtime_worker_batch;
+		$segments = array_filter(array_map(static fn($param) => $param->type_def(), $fn->parameters),
+			static fn($type): bool => $type instanceof segment_type);
+		$caller_segment = $fn->root()->type_availability->caller_vector_segment && $segments !== []
+			&& ($worker_pool || $parameter_types === ['segment'])
+			&& array_all($segments, static fn(segment_type $segment): bool => $segment->is_caller_grant($worker_pool));
+		$root_exception_result = Generic_Policy::projected_locals() && $result instanceof type_exception && !$fn->is_async
+			&& !$fn->exported && !($fn->parent instanceof ast_method_owner) && !$fn->generic_parameters;
+		$staged_task_scalar = $task?->cooperative_split_scalar ?? false;
+		if ($staged_task_scalar && !lowered_layout::carrier_layout_name($output)) {
+			throw new \LogicException('Expected a split scalar layout for a staged task result');
+		}
+		$staged_task_record = $inline_task_record || ($task?->cooperative_checked_nullable_int ?? false)
+			|| ($task?->cooperative_checked_unique ?? false);
+		if ($staged_task_record && (!$task_slot || !$record_result || (!$optional_record && !$result instanceof record_type_definition))) {
+			throw new \LogicException('Expected a typed aggregate layout for a staged task result');
+		}
+		$staged_task_owner = $task?->cooperative_shared_or_weak ?? false;
+		if ($staged_task_owner && (!$task_slot || !in_array($output, ['shared', 'weak'], true))) {
+			throw new \LogicException('Expected an owned handle layout for a staged task result');
+		}
+		$staged_task_collection = $task?->cooperative_collection ?? false;
+		if ($staged_task_collection && (!$task_slot || !$record_result)) {
+			throw new \LogicException('Expected a managed compact record for a staged collection task result');
+		}
+		$signature = new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $result instanceof record_handle_definition && $output !== 'exception' ? $result->payload->name : ($result instanceof owned_callable_type ? $result->name : null), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
-			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported);
+			noreturn: $result instanceof type_never, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported,
+			caller_vector_segment: $caller_segment, root_exception_result: $root_exception_result,
+			derived_exception_inputs: $derived_exception_inputs, root_exception_inputs: $root_exception_inputs,
+			staged_task_scalar: $staged_task_scalar, staged_task_record: $staged_task_record, staged_task_owner: $staged_task_owner, staged_task_collection: $staged_task_collection,
+			authored_int_pack: $authored_int_pack);
+		foreach ($fn->parameters as $i => $p) if ($p->type_def() instanceof generator_type_definition) {
+			$signature->bind_cursor_input($i, Lowered_Declarations::symbol($p->type_def()->producer()->name()));
+		}
+		if ($cursor_result) $signature->bind_cursor_output(Lowered_Declarations::symbol($result->producer()->name()));
+		if ($fn->exported && !$fn->generic_parameters && $library !== null && $signature != self::library_signature($fn)) {
+			throw new \LogicException("Physical signature does not match the library interface for $name");
+		}
+		return $signature;
 	}
 
 }

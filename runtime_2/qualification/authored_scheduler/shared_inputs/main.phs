@@ -1,0 +1,16 @@
+function replace_owner(shared<Captured> &$input, bool $fail):bool {
+    $input = new Captured();
+    $input->id = 7;
+    echo "arg|";
+    return $fail;
+}
+$input shared<Captured> = new Captured();
+$input->id = 3;
+$alias = $input;
+$prior = 42;
+$mode = cli_argc() - 1;
+try {
+    if ($mode < 2) $prior = async_wait(inspect_owner($input, replace_owner($input, $mode % 2 === 1)));
+    else $prior = async_wait(relay_owner($input, replace_owner($input, $mode % 2 === 1)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":", $alias->id, ":", $input->id, "|";

@@ -1,0 +1,5 @@
+$prior mixed = "prior";
+$calls int = 0;
+echo "begin|";
+try { $prior = optional_text($calls, true); echo "committed|"; }
+finally { echo $calls, ":", (string)$prior; }

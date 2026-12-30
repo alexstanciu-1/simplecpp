@@ -1,0 +1,92 @@
+namespace @NAMESPACE@;
+
+function write_value(@FAMILY@ $value, string &$output, vector<int> &$path, int $depth, bool $publication): int {
+    $meta=\json_boxed_inspect@SUFFIX@($value,false);
+    $kind=$meta & 255;
+    if ($kind === 0) { $output.="null"; return 0; }
+    if ($kind === 1) { $output.=\json_boxed_inspect@SUFFIX@($value,true) !== 0 ? "true" : "false"; return 0; }
+    if ($kind === 2) { $output.=(string)(int)$value; return 0; }
+    if ($kind === 3) {
+        $number float=\json_boxed_float@SUFFIX@($value);
+        if (($number-$number) !== 0.0) return 2;
+        $output.=$publication ? \json_publication_decimal($number) : \json_finite_decimal($number);
+        return 0;
+    }
+    if ($kind === 5) {
+        $text string=(string)$value;
+        if ($publication) return \json_publication_internal\append_quoted($text, $output) ? 0 : 4;
+        $quoted=\json\encode_string($text);
+        $output.=(string)$quoted;
+        return 0;
+    }
+    if ($kind !== 4) return 3;
+    $identity=\json_boxed_identity@SUFFIX@($value);
+    for ($i=0; $i<$depth; ++$i) {
+        if ($path[$i] === $identity) return 1;
+    }
+    if ($depth === count($path)) $path[]=$identity;
+    else $path[$depth]=$identity;
+
+    $shape=$meta >> 8;
+    $array=$shape === 1;
+    // Current ordinary writes retain insertion order and do not erase entries.
+    if ($shape === 0) {
+        $index=0;
+        $array=true;
+        foreach ($value as $key=>$unused) {
+            if (!is_int($key) || (int)$key !== $index) {
+                $array=false;
+                break;
+            }
+            ++$index;
+        }
+    }
+    $output.=$array ? "[" : "{";
+    $first=true;
+    foreach ($value as $key=>$child) {
+        if (!$first) $output.=",";
+        $first=false;
+        if ($publication) indent_publication($output, $depth + 1);
+        if (!$array) {
+            $name string=is_string($key) ? (string)$key : (string)(int)$key;
+            if ($publication) {
+                if (!\json_publication_internal\append_quoted($name, $output)) return 4;
+                $output.=": ";
+            } else {
+                $quoted=\json\encode_string($name);
+                $output.=(string)$quoted;
+                $output.=":";
+            }
+        }
+        $status=write_value($child,$output,$path,$depth+1,$publication);
+        if ($status !== 0) return $status;
+    }
+    if ($publication && !$first) indent_publication($output, $depth);
+    $output.=$array ? "]" : "}";
+    return 0;
+}
+
+function indent_publication(string &$output, int $depth): void {
+    $output .= chr(10);
+    for ($i=0; $i<$depth; ++$i) { $output .= "    "; }
+}
+
+function encode_box(@FAMILY@ $value, bool $publication): result<string> {
+    $output string="";
+    $path vector<int>=[];
+    $status=write_value($value,$output,$path,0,$publication);
+    if ($status === 0) return move($output);
+    $error string=match ($status) {
+        1 => "json_encode: cyclic container is not supported",
+        2 => "json_encode: non-finite float is not supported",
+        4 => "json_encode_publication: invalid UTF-8",
+        default => "json_encode: tuple is unsupported",
+    };
+    return \json_boxed_error($error);
+}
+
+export function encode(@FAMILY@ $value): result<string> {
+    return encode_box($value, false);
+}
+
+@PUBLICATION@

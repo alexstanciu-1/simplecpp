@@ -1,0 +1,8 @@
+for ($i = 0; $i < 7; ++$i) {
+    $value = relay_text($i);
+    $prior string = "prior";
+    $ok = take($prior) = $value;
+    $truth = $value ? "truthy" : "falsey";
+    echo is_success($value), "|", $value === false, "|", true === $value, "|", (string)$value, "|",
+        $ok, "|", $prior, "|", $truth, "\n";
+}

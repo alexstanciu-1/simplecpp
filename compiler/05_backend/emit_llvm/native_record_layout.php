@@ -79,7 +79,7 @@ final class Llvm_Native_Record_Layout
 			$member = lowered_stored_value::NATIVE_MEMBERS[$kind] ?? null;
 			if ($owner = $layout->buffer_slot($field)) {
 				require_once __DIR__ . '/../emit_cpp/unit.php';
-				$type = Scalar_Cpp::owner_type($owner);
+				$type = Scalar_Cpp::owner_type($owner, $layout->sparse_field($field));
 			} else $type = self::member_type($kind, $layouts);
 			$member_name = self::field_name($field);
 			$text .= "    $type $member_name;\n";

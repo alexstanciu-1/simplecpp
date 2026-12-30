@@ -1,0 +1,16 @@
+function keep_positive(int $value):bool {return $value > 0;}
+function reject_negative(int $value):bool {
+    if ($value < 0) {throw Exception::make("negative item");}
+    return true;
+}
+
+function make_values(int &$calls):vector<int> {
+    $calls += 1;
+    return [0,-5,0,9];
+}
+
+function keep_heap(string $value):bool {
+    $answer = strlen($value) > 16;
+    $value = "private";
+    return $answer;
+}

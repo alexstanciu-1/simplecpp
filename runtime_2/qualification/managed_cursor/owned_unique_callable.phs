@@ -1,0 +1,35 @@
+if (cli_argc() === 6) { echo unique_private_control(), "|"; return 0; }
+$source unique<CapturedOwner> = new CapturedOwner();
+$source->n = 11;
+$take = unique_transfer();
+if (cli_argc() === 1) {
+    $moved = $take(move($source));
+    if ($source !== null || $moved->n !== 11) { return 1; }
+    echo $moved->n, "|";
+    $empty = $take(move($source));
+    return $empty === null ? 0 : 2;
+}
+$destination unique<CapturedOwner> = new CapturedOwner();
+$destination->n = 17;
+if (cli_argc() === 5) {
+    $prior = 19;
+    try {
+        $take = unique_failure();
+        $prior = 23;
+    } finally {
+        echo "prior ", $prior, "|";
+        if ($prior === 19) { $selected = $take(move($source)); echo "original ", $selected->n, "|"; }
+    }
+    return 0;
+}
+if (cli_argc() === 3) { $take = unique_failure(); }
+if (cli_argc() === 4) { $take = unique_failure_before(); }
+try {
+    $destination = $take(move($source));
+    echo "commit|";
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+} finally {
+    echo "dst ", $destination->n, "|";
+}
+return $source === null ? 0 : 3;

@@ -102,6 +102,18 @@ final class generator_type_definition extends type_definition implements iterabl
 		return array_merge($this->element->cpp_headers(), $this->key?->cpp_headers() ?? []);
 	}
 
+	/** One required boxed value may be captured by an integer value producer. */
+	public function admits_boxed_capture(ast_function_declaration $function, ast_parameter_declaration $parameter,
+		type_definition $type): bool
+	{
+		return $type instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
+			&& $function->source()->flavor === flavor::php && !$function->is_async && !$function->returns_reference
+			&& !$function->parent instanceof ast_method_owner && $function->parameters === [$parameter]
+			&& $parameter->mode === passing_mode::value && $parameter->default_value === null
+			&& !$parameter->type_reference instanceof ast_variadic_type_reference
+			&& in_array($this->key, [null, type_int64::instance(), type_string::instance()], true) && $this->element === type_int64::instance();
+	}
+
 	/** STATIC METHODS */
 	/** Only an Iterator annotation defines a producer. A cursor return uses an ordinary function body. */
 	public static function produces(statement_return_target $function): bool

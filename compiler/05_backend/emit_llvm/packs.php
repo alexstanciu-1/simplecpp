@@ -6,8 +6,69 @@ namespace scpp\compiler;
 /** Emit Llvm operations for scalar variadic packs. */
 trait Scalar_Llvm_Packs
 {
-	private const string PACK_DECLARATIONS = "%pack = type { ptr, i64 }\ndeclare ptr @scpp_scalar_element(ptr, i64, i64)\ndeclare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+	private const string PACK_DECLARATIONS = "%pack = type { ptr, i64 }\ndeclare ptr @scpp_scalar_element(ptr, i64, i64)\n";
 	private int $next_access = 0;
+
+	/** @var array<string,true> Private data emitted once per consuming source unit. */
+	private array $constant_tables /** array<string,true> */ = [];
+
+	/** Validate the index before reading a backing word or constructing a fresh owned string.
+	 * @param lowered_cleanup_local[] $actions */
+	private function constant_table_read(lowered_runtime_call $step, Llvm_Control $flow, array $actions /** list<lowered_cleanup_local> */): string
+	{
+		$table = $step->constant_table;
+		$count = count($table->values);
+		$text = $step->result->type === 'string';
+		$element = $text ? '{ ptr, i64 }' : 'i64';
+		$name = '@' . $table->name;
+		$type = "[$count x $element]";
+		if (!isset($this->constant_tables[$name])) {
+			$rows = [];
+			foreach ($table->values as $value) {
+				$rows[] = $text ? "$element { ptr " . $this->literal($value) . ', i64 ' . strlen($value) . ' }' : "i64 $value";
+			}
+			$this->definitions .= "$name = private constant $type [" . implode(', ', $rows) . "]\n";
+			$this->constant_tables[$name] = true;
+		}
+
+		$out = self::operand($step->result);
+		$index = self::operand($step->arguments[0]->value);
+		$id = $flow->name('table');
+		$this->scalar_helpers['fixed_check'] = "declare i64 @scpp_fixed_index(i64, i64)\n";
+		$read = $flow->call("i64 @scpp_fixed_index(i64 $index, i64 $count)", "$id.index", $actions)
+			. "  %$id.ptr = getelementptr inbounds $type, ptr $name, i64 0, i64 %$id.index\n"
+			. "  %$id = load $element, ptr %$id.ptr\n";
+		if (!$text) return $read . "  store i64 %$id, ptr $out\n";
+		$this->uses_string_storage = true;
+		return $read . "  %$id.bytes = extractvalue $element %$id, 0\n  %$id.size = extractvalue $element %$id, 1\n"
+			. $flow->call("void @scpp_string_bytes(ptr $out, ptr %$id.bytes, i64 %$id.size)", '', $actions);
+	}
+
+	/**
+	 * Allocate once per frame. Fill from the already evaluated words and addresses at each call.
+	 * @param list<lowered_runtime_argument> $operands
+	 * @param list<string> $arguments
+	 */
+	private function argument_pack(lowered_argument_pack $pack, array $operands, Llvm_Control $flow,
+		string &$scratch, array &$arguments): string
+	{
+		$id = $flow->name('native.pack');
+		$count = count($pack->tags);
+		$row = '{ i32, i64 }';
+		$text = '';
+		if ($count) $scratch .= "  %$id = alloca $row, i64 $count\n";
+		foreach ($pack->tags as $index => $tag) {
+			$input = $operands[$pack->start + $index]->value;
+			$type = $input instanceof scalar_place ? 'ptr' : 'i64';
+			$text .= "  %$id.$index = getelementptr $row, ptr %$id, i64 $index\n"
+				. "  store i32 $tag, ptr %$id.$index\n"
+				. "  %$id.$index.payload = getelementptr $row, ptr %$id.$index, i32 0, i32 1\n"
+				. "  store $type " . self::operand($input) . ", ptr %$id.$index.payload\n";
+		}
+		$arguments[] = $count ? "ptr %$id" : 'ptr null';
+		$arguments[] = "i64 $count";
+		return $text;
+	}
 
 	/**
 	 * Emit a fixed-array operation using its known extent and element type.

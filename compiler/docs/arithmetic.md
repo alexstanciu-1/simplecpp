@@ -51,11 +51,12 @@ symbol table or dependency listener. Calls/global references retain their existi
 enclosing-body watches. Recursive reset and collection already handle this AST.
 
 Lowering retains ordered by-value operand snapshots where needed; [direct scalar lowering](direct_lowering.md) removes wrappers only for proven-safe expressions. `+ - *` use native C++
-operators without a runtime header. `/ %` call `scpp::int64_divide` and
-`scpp::int64_remainder`, declared in the generated `scpp/arithmetic.hpp`, whose only
-include is `<stdint.h>`. The compiled runtime source delegates to existing private
-scalar semantics, preserving their errors. Exception templates/headers do not enter
-application includes. For integer division and remainder, the helper takes each prepared operand directly by value, including an admitted widening. Native C++ chooses the order of those arguments. The enclosing expression still treats the helper result as potentially throwing.
+operators without a runtime header. Normalized integer division and remainder
+share the checked quotient instruction with descriptor operations. Both operands
+are evaluated once before checking the divisor. C++ emits a guarded widened
+operation and LLVM branches to the existing cold error service on zero.
+Floating operations and other native arithmetic services retain their published
+bindings. The enclosing expression treats a checked quotient as potentially throwing.
 
 ## Verification
 

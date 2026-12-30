@@ -1,0 +1,7 @@
+$n = cli_argc();
+if ($n === 1) return owner_filter();
+if ($n === 2) return record_filter();
+if ($n === 3) return nullable_map();
+if ($n === 4) return owner_allocation();
+if ($n === 5) return record_allocation();
+return nullable_allocation();

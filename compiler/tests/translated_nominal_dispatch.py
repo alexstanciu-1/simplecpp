@@ -1,5 +1,6 @@
 """Compare native binding objects and factory tags with the PHP compiler's published names."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -15,7 +16,8 @@ def verify(work):
     shutil.copy(ROOT / 'compiler/examples/nominal_dispatch/bindings.phs', app)
     source = app / 'main.phs'
     source.write_text('echo __file__, __DiR__; return 8;')
-    command = ['php', ROOT / 'compiler/main.php', 'prepare', 'php', source,
+    php = os.getenv('PHP_EXECUTABLE', 'php')
+    command = [php, ROOT / 'compiler/main.php', 'prepare', 'php', source,
                ROOT / 'build/clang/native-layout/facts.json']
     inspection = json.loads(subprocess.check_output(command))
     values = inspection['statements'][0]['values']
@@ -29,7 +31,10 @@ use scpp\compiler\{callback_type_definition, collection_transform_function, flav
     type_int64, type_vector_int64};
 $published = new type_availability([], true);
 foreach (runtime_factory::cases() as $op) {
-    if ($published->runtime_function('func:' . $op->name, flavor::php) !== $op) exit(1);
+    if ($op === runtime_factory::entry_arguments || $op === runtime_factory::entry_mixed_arguments) continue;
+    if ($published->runtime_function('func:' . $op->name, flavor::php) !== $op) {
+        throw new RuntimeException("Collection factory is not published: $op->name");
+    }
     $position = -1;
     if ($op !== runtime_factory::in_array) {
         $collection = type_vector_int64::instance();
@@ -40,7 +45,7 @@ foreach (runtime_factory::cases() as $op) {
     echo $op->name, ':', $position, "\n";
 }
 '''
-    rows = subprocess.check_output(['php', '-r', oracle], cwd=ROOT, text=True)
+    rows = subprocess.check_output([php, '-r', oracle], cwd=ROOT, text=True)
     names = [row.split(':')[0] for row in rows.splitlines()]
     assert len(names) == 9
     for name in [*names, 'vector_filled']:

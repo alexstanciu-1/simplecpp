@@ -1,0 +1,4 @@
+{
+    "name": "runtime",
+    "modules": { "numeric": "numeric.module.json" }
+}

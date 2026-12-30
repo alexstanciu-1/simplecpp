@@ -1,0 +1,2 @@
+function change_left(mixed &$left): int { echo "M"; $left = 20; return 2; }
+function observed(int $right): int { echo "R"; return $right; }

@@ -1,0 +1,86 @@
+namespace regex;
+
+function offset_capture_cell(const string &$pairs, const string &$subject, int $at): \regex_offset_capture {
+    return [
+        "text" => capture_text($pairs, $subject, $at),
+        "byte_offset" => capture_offset($pairs, $at),
+    ];
+}
+
+function make_php_offset_named_row(const string &$pairs, const string &$subject, int $bytes,
+                                    const hash<string,int> &$aliases): hash<\regex_offset_capture,string> {
+    $row hash<\regex_offset_capture,string> = [];
+    for ($at = 0; $at < $bytes; $at += 16) {
+        $group = $at >> 4;
+        $cell = offset_capture_cell($pairs, $subject, $at);
+        if ($aliases->has($group)) {
+            $name = $aliases[$group];
+            if (!$row->has($name) || $cell->byte_offset >= 0) {$row[$name] = $cell;}
+        }
+        $row[(string)$group] = $cell;
+    }
+    return move($row);
+}
+
+function make_php_offset_numbered_row(const string &$pairs, const string &$subject, int $bytes): vector<\regex_offset_capture> {
+    $row vector<\regex_offset_capture> = [];
+    for ($at = 0; $at < $bytes; $at += 16) {
+        $row[] = offset_capture_cell($pairs, $subject, $at);
+    }
+    return move($row);
+}
+
+function require_offset_match_flags(int $flags): void {
+    \regex_require_capture_output_flags(($flags & 768) === 256);
+    \regex_require_plain_match_flags($flags === 256);
+}
+
+export function preg_offset_numbered_from(const string &$pattern, const string &$subject, vector<\regex_offset_capture> &$matches,
+                                           int $flags, int $offset): result_or_false<int> {
+    require_offset_match_flags($flags);
+    $status = 0;
+    $pairs = numbered_snapshot($pattern, $subject, $offset, $status);
+    if ($status !== 0) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $bytes = strlen($pairs);
+    $matches = make_php_offset_numbered_row($pairs, $subject, $bytes);
+    return $bytes === 0 ? 0 : 1;
+}
+
+export function preg_offset_numbered_flags(const string &$pattern, const string &$subject, vector<\regex_offset_capture> &$matches,
+                                            int $flags): result_or_false<int> {
+    return preg_offset_numbered_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_offset_numbered(const string &$pattern, const string &$subject,
+                                      vector<\regex_offset_capture> &$matches): result_or_false<int> {
+    return preg_offset_numbered_from($pattern, $subject, $matches, 0, 0);
+}
+
+export function preg_offset_named_from(const string &$pattern, const string &$subject, hash<\regex_offset_capture,string> &$matches,
+                                        int $flags, int $offset): result_or_false<int> {
+    require_offset_match_flags($flags);
+    $status = 0;
+    $bytes = 0;
+    $stride = 0;
+    $snapshot = named_snapshot($pattern, $subject, $offset, $status, $bytes, $stride);
+    if ($status !== 0) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $aliases = capture_names_by_group($snapshot, $bytes, $stride);
+    $matches = make_php_offset_named_row($snapshot, $subject, $bytes, $aliases);
+    return $bytes === 0 ? 0 : 1;
+}
+
+export function preg_offset_named_flags(const string &$pattern, const string &$subject, hash<\regex_offset_capture,string> &$matches,
+                                         int $flags): result_or_false<int> {
+    return preg_offset_named_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_offset_named(const string &$pattern, const string &$subject,
+                                   hash<\regex_offset_capture,string> &$matches): result_or_false<int> {
+    return preg_offset_named_from($pattern, $subject, $matches, 0, 0);
+}

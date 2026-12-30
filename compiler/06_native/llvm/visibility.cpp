@@ -10,12 +10,12 @@
 
 using namespace llvm;
 
-// Stripping optimizer attributes is safe only for the simple pointer ABI used here.
+// Stripping optimizer attributes is safe only for the simple pointer and full-width offset ABI used here.
 static bool plain(const Function& fn) {
     if (fn.isVarArg() || fn.getCallingConv() != CallingConv::C || fn.getAddressSpace() ||
         (!fn.getReturnType()->isVoidTy() && !fn.getReturnType()->isPointerTy())) return false;
     for (auto& arg : fn.args()) {
-        if (!arg.getType()->isPointerTy() || arg.hasPassPointeeByValueCopyAttr() ||
+        if ((!arg.getType()->isPointerTy() && !arg.getType()->isIntegerTy(64)) || arg.hasPassPointeeByValueCopyAttr() ||
             arg.hasStructRetAttr() || arg.hasInRegAttr() || arg.hasByRefAttr()) return false;
     }
     return true;
@@ -35,11 +35,23 @@ int main(int argc, char** argv) {
     auto manifest = ExitOnError()(json::parse((*policy)->getBuffer()));
     auto* groups = manifest.getAsObject() ? manifest.getAsObject()->getObject("groups") : nullptr;
     auto* names = groups ? groups->getArray("replace") : nullptr;
-    if (!names || names->empty()) return 1;
+    // A primitive package enumerates its complete ABI. Legacy profiles select by prefix.
+    auto* exports = manifest.getAsObject() ? manifest.getAsObject()->getArray("exports") : nullptr;
+    std::set<StringRef> published;
+    if (exports) for (auto& item : *exports) {
+        auto name = item.getAsString();
+        if (!name || !published.insert(*name).second) return 1;
+        auto* fn = input->getFunction(*name);
+        // Address-taken inline callbacks have one coalesced definition at link time.
+        // Publish their ABI only. The body selection below still requires external linkage.
+        if (!fn || fn->isDeclaration() || !plain(*fn)) return 1;
+        if (!fn->hasExternalLinkage() && !(fn->hasLinkOnceODRLinkage() && fn->hasAddressTaken())) return 1;
+    }
+    if (!names || (!exports && names->empty())) return 1;
     std::set<StringRef> selected;
     for (auto& item : *names) {
         auto name = item.getAsString();
-        if (!name || !selected.insert(*name).second) return 1;
+        if (!name || (exports && !published.contains(*name)) || !selected.insert(*name).second) return 1;
         auto* fn = input->getFunction(*name);
         if (!fn || fn->isDeclaration() || !fn->hasExternalLinkage()) return 1;
     }
@@ -71,7 +83,8 @@ int main(int argc, char** argv) {
         }
         for (auto& fn : make_early_inc_range(*module)) {
             fn.removeDeadConstantUsers();
-            if (!selected.contains(fn.getName()) && !fn.getName().starts_with("scpp_owner_") && fn.use_empty()) {
+            const bool exported = exports ? published.contains(fn.getName()) : fn.getName().starts_with("scpp_owner_");
+            if (!selected.contains(fn.getName()) && !exported && fn.use_empty()) {
                 fn.eraseFromParent();
                 continue;
             }

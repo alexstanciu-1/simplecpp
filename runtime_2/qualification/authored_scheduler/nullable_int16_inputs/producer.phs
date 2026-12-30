@@ -1,0 +1,14 @@
+async function observe_int16(?int16 $input, bool $fail): int {
+    await async_sleep_ms(1);
+    echo "saved:", $input === null ? "absent" : "present", ":", (int)($input ?? (int16)-1), "|";
+    try {
+        return (int)($input ?? (int16)17);
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", $input === null ? "absent" : "present", ":", (int)($input ?? (int16)-1), "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+async function relay_int16(?int16 $input, bool $fail): int {
+    return await observe_int16($input, $fail);
+}

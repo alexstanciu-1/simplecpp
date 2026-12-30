@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <utility>
-#include <new>
+#include <scpp/detail/physical_storage.hpp>
 #include <type_traits>
 #include <cstring>
 #include <bit>
@@ -84,7 +84,6 @@ namespace scpp_ir {
 
 
 
-
 #ifndef SCPP_COMPACT_BUFFER_HPP
 #define SCPP_COMPACT_BUFFER_HPP
 
@@ -109,15 +108,13 @@ static_assert(offsetof(buffer_header, data) == 0 && offsetof(buffer_header, live
 
 template<class Count = uint32_t>
 inline unsigned char* buffer_allocate(const sequence_layout& l, uint64_t n) {
-    if (n > static_cast<Count>(-1) || n > PTRDIFF_MAX / l.width) buffer_failure(3);
+    if (!l.width || !scpp::physical::valid_alignment(l.alignment)
+        || n > static_cast<Count>(-1) || n > PTRDIFF_MAX / l.width) buffer_failure(3);
     if (!n) return nullptr;
-    const auto bytes = n * l.width;
-    return static_cast<unsigned char*>(l.alignment > __STDCPP_DEFAULT_NEW_ALIGNMENT__
-        ? ::operator new(bytes, std::align_val_t(l.alignment)) : ::operator new(bytes));
+    return static_cast<unsigned char*>(scpp::physical::acquire(n * l.width, l.alignment));
 }
 inline void buffer_free(const sequence_layout& l, unsigned char* p) noexcept {
-    if (l.alignment > __STDCPP_DEFAULT_NEW_ALIGNMENT__) ::operator delete(p, std::align_val_t(l.alignment));
-    else ::operator delete(p);
+    scpp::physical::release(p, l.alignment);
 }
 template<class Count>
 inline void buffer_shrink(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t n) noexcept {
@@ -267,11 +264,8 @@ inline void buffer_stage_range(const sequence_layout& l, unsigned char* out, con
 }
 // Acquire before destroying the live destination. The source may alias it.
 // Range moves leave an object to destroy, unlike consuming descriptor relocation.
-template<class Count>
-inline void buffer_write(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t index, const void* input,
+inline void replace_live(const sequence_layout& l, unsigned char* dst, const void* input,
                          const sequence_layout* delivery = nullptr) {
-    if (index >= b.live) buffer_failure(1);
-    auto* dst = b.data + index * l.width;
     if (dst == input) return;
     if (delivery == &l && l.move) {
         l.discard(dst, 1, true);
@@ -283,6 +277,12 @@ inline void buffer_write(const sequence_layout& l, basic_buffer_header<Count>& b
         return;
     }
     buffer_stage_range(l, dst, static_cast<const unsigned char*>(input), 1, 1);
+}
+template<class Count>
+inline void buffer_write(const sequence_layout& l, basic_buffer_header<Count>& b, uint64_t index, const void* input,
+                         const sequence_layout* delivery = nullptr) {
+    if (index >= b.live) buffer_failure(1);
+    replace_live(l, b.data + index * l.width, input, delivery);
 }
 template<class Count>
 inline basic_buffer_header<Count> buffer_copy(const sequence_layout& l, const basic_buffer_header<Count>& src) {
@@ -372,7 +372,9 @@ struct buffer_read_range {
     const unsigned char* data;
     uint64_t live;
     template<class Count> buffer_read_range(const basic_buffer_header<Count>& h) noexcept : data(h.data), live(h.live) {}
+#ifndef SCPP_BUFFER_OWNER_ONLY
     buffer_read_range(const scpp::detail::vector_storage& h) noexcept : data(h.data()), live(h.size()) {}
+#endif
 };
 
 inline int buffer_compare_range(buffer_read_range a, uint64_t at, buffer_read_range b, uint64_t start, uint64_t count) {

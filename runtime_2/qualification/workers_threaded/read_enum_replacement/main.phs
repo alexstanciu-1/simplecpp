@@ -1,0 +1,38 @@
+function read_scalar(Reading $value): int {
+    return match ($value) {
+        Reading::Missing => 0,
+        Reading::Measured($number) => $number,
+        Reading::Enabled($enabled) => $enabled ? -1 : -2,
+    };
+}
+
+$measured = Reading::Measured(4);
+$enabled = Reading::Enabled(true);
+$missing = Reading::Missing;
+$rows vector<Reading> = [$measured, $enabled, $missing];
+$alias = &$rows;
+$snapshot = $rows;
+$trace vector<int> = [0];
+$independent vector<int> = [1];
+$prior vector<int> = [99];
+$mode = cli_argc() - 1;
+try {
+    if ($mode === 4 || $mode === 5) {
+        $source = $mode === 4 ? 0 : 2;
+        $prior = mt_join(copy_between(segment($rows, 0, 1), segment($alias, $source, 1), segment($trace, 0, 1)),
+                         observe(segment($independent, 0, 1)));
+    } else {
+        $left = $mode === 1 ? 3 : ($mode === 6 ? 1 : 0);
+        $right = $mode === 2 ? 3 : ($mode === 3 || $mode === 6 ? 0 : 1);
+        $prior = parallel (workers: 2) {
+            job (write: $values = segment($rows, 0, 3), write: $effects = segment($trace, 0, 1),
+                 value: $i = $left, value: $j = $right) {
+                return copy_within($values, $effects, $i, $j);
+            }
+            observe(segment($independent, 0, 1));
+        };
+    }
+} finally {
+    echo $trace[0], "|", read_scalar($rows[0]), ":", read_scalar($rows[1]), ":", read_scalar($rows[2]),
+         "|", read_scalar($snapshot[0]), ":", read_scalar($snapshot[1]), "|", $prior[0];
+}

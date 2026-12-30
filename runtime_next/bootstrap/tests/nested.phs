@@ -1,0 +1,18 @@
+struct Page {
+    private buffer<byte,23,64> $bytes;
+    public function fill():void {
+        $this->bytes->grow_to(44);
+        $this->bytes->construct_next((byte)7);
+    }
+    public function mutate():void { $this->bytes->replace_initialized(0, (byte)8); }
+    public function __destruct() { echo (int)$this->bytes->read_initialized(0); }
+}
+$pages buffer<Page>;
+$pages->grow_to(1);
+$page Page;
+$page->fill();
+$pages->construct_next($page);
+$page->mutate();
+$pages->grow_to(9);
+$pages->clear();
+return 0;

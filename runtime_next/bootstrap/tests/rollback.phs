@@ -1,0 +1,8 @@
+struct Ticket {
+    public int $id;
+    public function __construct(int $id) { $this->id = 12 / $id; }
+    public function __destruct() { echo $this->id; }
+}
+$a unique<Ticket> = new Ticket(2);
+$a = new Ticket(0);
+return 0;

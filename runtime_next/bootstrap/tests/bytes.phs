@@ -1,0 +1,28 @@
+struct Bytes {
+    private buffer<byte,23,64> $storage;
+    public function setup(int $space):void {
+        $this->storage->construct_next((byte)7);
+        $this->storage->grow_to($space);
+        $this->storage->construct_next((byte)0);
+    }
+    public function at(int $index):int {
+        return (int)$this->storage->read_initialized($index);
+    }
+    public function put():void { $this->storage->replace_initialized(0, (byte)8); }
+}
+function transferred(int $space):Bytes {
+    $bytes Bytes;
+    $bytes->setup($space);
+    return move($bytes);
+}
+function exercise(int $space, int $index):void {
+    $bytes = transferred($space);
+    $snapshot = $bytes;
+    $bytes->put();
+    echo $snapshot->at(0);
+    echo $bytes->at(0);
+    echo $snapshot->at($index);
+}
+exercise(23, 1);
+exercise(64, 1);
+return 0;

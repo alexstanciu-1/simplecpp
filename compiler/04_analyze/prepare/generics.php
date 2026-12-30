@@ -12,7 +12,7 @@ final class generic_parameter_type extends type_definition
 	use hash_family_cache;
 
 	/** PROPERTIES */
-	private ?application_vector_type $vector = null;
+	private ?type_definition $vector = null;
 	private int $flags /** uint32 */;
 
 	/** CONSTRUCTOR */
@@ -74,7 +74,7 @@ final class generic_parameter_type extends type_definition
 	public function collection_type(string $family, ?type_definition $key): ?type_definition
 	{
 		if ($family !== 'vector' || !$this->promises(Generic_Capabilities::ELEMENT)) return null;
-		return $this->vector ??= new application_vector_type($this);
+		return $this->vector ??= type_registry::application_collection($family, $this, null);
 	}
 
 	public function supports_inferred_local(): bool
@@ -128,6 +128,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** @var list<type_definition> Bound canonical input types, including repeated nested applications. */
 	private array $parameters = [];
 	private type_definition $output;
+	/** @var array<string,record_type_definition> Physical owners local to the bound algorithm. */
+	public private(set) array $temporary_types = [];
 
 	/** CONSTRUCTOR */
 	/** @param list<type_definition> $generic_arguments */
@@ -158,6 +160,25 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		return $this->output;
 	}
 
+	public function clear_temporaries(): void
+	{
+		$this->temporary_types = [];
+	}
+
+	/** Rebind only demanded owner applications after the symbolic body has settled. */
+	public function bind_temporaries(record_projection $record, scope $symbols, Dependency_Watches $dependencies): bool
+	{
+		$binders = record_projection::binders($this->generic_family->declaration());
+		$types = [];
+		foreach ($record->temporaries as $key => $type) {
+			$bound = $this->substitute($binders, $type, $symbols, $dependencies);
+			if (!$bound instanceof record_type_definition || !Physical_Storage::owner_offsets($bound)) return false;
+			$types[$key] = $bound;
+		}
+		$this->temporary_types = $types;
+		return true;
+	}
+
 	/** Rebuild open applications with the same canonical factory used for explicit source types.
 	 * @param list<type_definition> $binders
 	 */
@@ -181,6 +202,11 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				$result->prepare_layout($symbols, $active, null, $failed);
 			}
 			return $result;
+		}
+		if ($type instanceof owned_callable_type
+			&& array_any([$type->signature->result, ...$type->signature->inputs], Generic_Capabilities::symbolic(...))) {
+			$signature = $this->substitute($binders, $type->signature, $symbols, $dependencies);
+			return $signature instanceof callback_type_definition ? new owned_callable_type($signature) : null;
 		}
 		if ($type instanceof callback_type_definition) {
 			$result = $this->substitute($binders, $type->result, $symbols, $dependencies);
@@ -229,7 +255,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		// One shared activation can own several simultaneous snapshots. If their
 		// maximum charge exceeds the shared frame, retain ordinary typed delivery.
-		if ($plan->snapshots) foreach ($this->generic_arguments as $argument) {
+		if ($plan->snapshots && !$plan->staged_scratch) foreach ($this->generic_arguments as $argument) {
 			if ($argument instanceof buffer_type_definition && $argument->inline
 				&& $argument->storage_bound() + 7 > intdiv(Generic_Capabilities::FRAME_BYTES, $plan->snapshots)) return false;
 		}
@@ -243,10 +269,20 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			if ($plan->collection === 'rows') return Element_Provider::fixed_slot($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
 			if (in_array($plan->collection, ['vector', 'header'], true)) {
-				if (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === 'vector')) return false;
+				if (Generic_Policy::projected_locals() && isset($plan->uses['buffer']) && !in_array(count($this->generic_arguments), $plan->inputs, true)) {
+					if (!Element_Provider::range($this->generic_arguments[$plan->result])) return false;
+				} elseif (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === 'vector')) return false;
 				if ($plan->collection === 'header') return true;
 			}
-			return array_all($this->generic_arguments, static fn($type) => Element_Provider::value($type, $plan->storage_only));
+			// A whole-value replacement can stage one acquisition alongside the body's private copies.
+			// Its range descriptor supplies commit and drop without exposing any collection operation.
+			$replace = !$plan->collection && !$plan->edges && isset($plan->uses['replace']);
+			foreach ($this->generic_arguments as $type) {
+				if (Element_Provider::value($type, $plan->storage_only)) continue;
+				if (!$replace || !Element_Provider::composed_record($type)
+					|| !Physical_Storage::fits_record($type, $plan->snapshots + 1)) return false;
+			}
+			return true;
 		}
 		// A borrowed container can copy its retained storage without exposing any element.
 		if (!self::collection($this->output) && array_any($this->generic_arguments, static fn($type): bool => !self::addressable($type))) return false;
@@ -263,7 +299,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
 	{
 		$physical = [];
-		if (!$this->receiver && $plan && (!$plan->whole || !$plan->shapes)) foreach ($plan->inputs as $i => $slot) {
+		if (!$this->receiver && $plan && !$plan->record && (!$plan->whole || !$plan->shapes)) foreach ($plan->inputs as $i => $slot) {
 			if ($slot >= 0 && !$this->parameters[$i] instanceof callback_type_definition && !self::collection($this->parameters[$i]) && $this->parameters[$i] !== type_string::instance()) $physical[$i] = true;
 		}
 		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback || $physical !== $this->physical_inputs;
@@ -271,6 +307,21 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$this->shared_plan = $plan;
 		$this->fallback = $fallback;
 		return $changed;
+	}
+
+	/** Resolve canonical applied types once for method and free collection signatures. */
+	private function bind_application(ast_function_declaration $fn, scope $symbols, Dependency_Watches $dependencies): ?self
+	{
+		$binders = record_projection::binders($fn);
+		foreach ($fn->parameters as $parameter) {
+			$type = $this->substitute($binders, $parameter->type_def(), $symbols, $dependencies);
+			if (!$type) return null;
+			$this->parameters[] = $type;
+		}
+		$result = $this->substitute($binders, $fn->return_type_def(), $symbols, $dependencies);
+		if (!$result) return null;
+		$this->output = $result;
+		return $this;
 	}
 
 	/** STATIC METHODS */
@@ -283,26 +334,21 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$arguments = $receiver->application->arguments;
 		if ($element) $arguments[] = $element;
 		$binding = new self($template, $arguments, $receiver);
-		$binders = record_projection::binders($fn);
-		foreach ($fn->parameters as $parameter) {
-			$type = $binding->substitute($binders, $parameter->type_def(), $symbols, $dependencies);
-			if (!$type) return null;
-			$binding->parameters[] = $type;
-		}
-		$result = $binding->substitute($binders, $fn->return_type_def(), $symbols, $dependencies);
-		if (!$result) return null;
-		$binding->output = $result;
-		return $binding;
+		return $binding->bind_application($fn, $symbols, $dependencies);
 	}
 
 	/** @param list<type_definition> $arguments */
-	public static function bind(symbol_entry $family, ast_function_declaration $fn, array $arguments): ?self
+	public static function bind(symbol_entry $family, ast_function_declaration $fn, array $arguments, ?scope $symbols = null, ?Dependency_Watches $dependencies = null): ?self
 	{
 		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return null;
 		$binders = array_values($fn->generic_arguments);
 		$binding = new self($family, $arguments);
 		$unified = Generic_Policy::route() === 'unified';
 		if ($unified) require_once __DIR__ . '/shared_generics.php';
+		if ($unified && $symbols && $dependencies && Collection_Roles::mask($fn->return_type_def())
+			&& array_all($fn->parameters, static fn($p) => $p->effective_default() === null)) {
+			return $binding->bind_application($fn, $symbols, $dependencies);
+		}
 		$collection = $unified ? Element_Contract::receiver($fn) : null;
 		$reference = $unified && Element_Contract::has_destination($fn);
 		$ordinary = $unified && ($collection || ($reference && $fn->return_type_def() === type_void::instance()) || in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true) || in_array($fn->return_type_def(), $binders, true))
@@ -475,7 +521,7 @@ final class Generic_Functions
 	public function request(ast_function_body $caller, symbol_entry $family, ast_function_declaration $origin,
 		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies): symbol_entry|generic_call_binding
 	{
-		$binding = Generic_Policy::current() !== '' ? generic_call_binding::bind($family, $origin, $arguments) : null;
+		$binding = Generic_Policy::current() !== '' ? generic_call_binding::bind($family, $origin, $arguments, $symbols, $dependencies) : null;
 		if ($origin instanceof library_generic) {
 			if (!$binding || (!$caller->parent->is_symbolic_generic() && !$binding->supplies($origin->shared_plan))) {
 				throw new diagnostic($caller->source(), $caller->byte_start(), 'Unavailable descriptor for imported generic ' . $origin->name());
@@ -518,7 +564,7 @@ final class Generic_Functions
 		foreach ($this->bindings[$id] ?? [] as $binding) {
 			$family = $binding->generic_family;
 			$origin = $family->declaration();
-			$plan = $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding);
+			$plan = $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding, $dependencies);
 			$fallback = null;
 			if ($plan === null) {
 				$key = $this->intern($family, $origin, $binding->generic_arguments, $symbols, $dependencies);
@@ -538,8 +584,13 @@ final class Generic_Functions
 	/** Materialize a private instance with a canonical native name and concrete parameter bindings. */
 	private function signature(generic_function_instance $item, ast_function_declaration $origin, scope $symbols, Dependency_Watches $dependencies): void
 	{
-		$identity = $item->arguments[0]->concrete_identity();
-		if (isset($item->arguments[1])) $identity = strlen($identity) . ':' . $identity . $item->arguments[1]->concrete_identity();
+		// Length-frame every component except the last, preserving existing unary and binary symbols.
+		$identity = '';
+		$last = array_key_last($item->arguments);
+		foreach ($item->arguments as $index => $argument) {
+			$part = $argument->concrete_identity();
+			$identity .= $index === $last ? $part : strlen($part) . ':' . $part;
+		}
 		$name = ':generic:' . $origin->short_name . ':' . hash('sha256', $identity);
 		$function = Parser::generic_instance($origin, $name, $item->arguments);
 		$function->bind_signature_symbol($item->target);
@@ -715,10 +766,13 @@ final class Generic_Functions
 /** A field may name an inline argument whose declaration appears later in the layout walk. */
 final class pending_generic_argument
 {
+	public private(set) bool $sparse;
+
 	public function __construct(public private(set) record_type_definition $layout, public private(set) type_definition $argument,
 		public private(set) ast_type_reference $site, public private(set) int $flags /** int64 */, public private(set) flavor $flavor,
-		public private(set) bool $buffer = false)
+		public private(set) bool $buffer = false, bool $sparse = false)
 	{
+		$this->sparse = $sparse;
 	}
 }
 
@@ -794,7 +848,9 @@ final class Generic_Capabilities
 	/** Semantic role observations of existing native providers and explicitly adopted contracts. */
 	public static function observations(type_definition $type): int /** uint32 */
 	{
-		$flags = Collection_Roles::mask($type);
+		$flags = $type instanceof record_type_definition && $type->application?->weak_cache
+			? self::COUNTABLE | self::ITERABLE | self::KEY_ITERABLE | self::INSERT | self::REPLACE
+			: Collection_Roles::mask($type);
 		if ($type instanceof counted_collection_type && $type->cardinality_result(collection_cardinality::count)) $flags |= self::COUNTABLE;
 		if ($iterator = $type->iteration()) {
 			$flags |= self::ITERABLE;
@@ -856,8 +912,21 @@ final class Generic_Capabilities
 		$implicit = $flags === self::IMPLICIT_ELEMENT;
 		$flags = self::closure($flags);
 		$missing = self::missing($type, $flags, $flavor);
-		if ($implicit && $missing === 'Element') $missing = 'implicit Element';
-		if ($missing !== null) throw new diagnostic($site->source(), $site->byte_start(), $subject . ' must satisfy ' . $missing . ': ' . $type->diagnostic_name());
+		if ($missing === null) {
+			if ($type->supports_generic_binding()) return;
+			throw new diagnostic($site->source(), $site->byte_start(),
+				"$subject has no published generic value transport: " . $type->diagnostic_name());
+		}
+
+		$requirement = ($implicit && ($missing === 'Element')) ? 'implicit Element' : $missing;
+		$reason = match ($missing) {
+			'Element' => !self::supports_copy($type) ? ' (Element requires Copyable)' : '',
+			'HashKey' => ' (missing hash key policy)',
+			'Integer' => ' (requires an arithmetic integer type)',
+			default => '',
+		};
+		throw new diagnostic($site->source(), $site->byte_start(),
+			"$subject must satisfy $requirement: " . $type->diagnostic_name() . $reason);
 	}
 
 	private static function supports_default(type_definition $type): bool
@@ -921,14 +990,13 @@ final class Generic_Record_Methods
 	private array $templates /** array<string,bool> */ = [];
 
 	/** METHODS */
-	/** Keep visibility rooted at the authored summary for each observing unit. */
+	/** Expose the selected plan. Recovery can replace the abstract declaration behind an existing binding. */
 	public function expose(Shared_Generics $graph): void
 	{
 		foreach ($this->demands as $id => $keys) {
 			if (!isset($this->caller_sources[$id])) continue;
 			foreach ($keys as $key => $_) {
-				if (($binding = ($this->methods[$key] ?? null)?->binding) && $binding->shared_plan
-					&& ($plan = $binding->generic_family->declaration()->generic_summary))
+				if ($plan = ($this->methods[$key] ?? null)?->binding?->shared_plan)
 					$graph->expose($this->caller_sources[$id], $plan);
 			}
 		}
@@ -1022,6 +1090,12 @@ final class Generic_Record_Methods
 				$work?->change_source($method->dependency_source_key());
 				++$prepared;
 			}
+			$family = $method->parent->generic_origin;
+			if (($method->generic_summary?->record?->mutates_receiver ?? true)
+				&& (Collection_Roles::source_observation($family, $method->short_name)
+					|| Collection_Roles::sparse_traversal_observation($family, $method->short_name))) {
+				throw new diagnostic($method->source(), $method->byte_start(), 'Expected a read-only collection operation');
+			}
 			$method->generic_method_origin->bind_shared_body($method);
 		}
 		return $prepared;
@@ -1054,7 +1128,7 @@ final class Generic_Record_Methods
 			$binding = $item->binding;
 			$abstract = $origin->shared_body;
 			if ($graph && $binding && $abstract?->generic_summary?->record
-				&& ($plan = $graph->demand($abstract, $symbols, $item->record->definition->dependency_source_key(), $binding))) {
+				&& ($plan = $graph->demand($abstract, $symbols, $item->record->definition->dependency_source_key(), $binding, $dependencies))) {
 				if ($binding->publish($plan, null)) $work?->change_source($item->record->definition->dependency_source_key());
 				if ($old = $item->target?->declaration()) {
 					$this->retire($old, $dependencies);

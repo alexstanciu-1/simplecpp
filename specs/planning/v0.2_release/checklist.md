@@ -24,23 +24,28 @@ Use this file as the release index. Link detailed investigations and measurement
 - [x] [RT-C](rt_c_results.md) — Fixed runtime services through `9e2e44135`.
 - [x] [L1–L4](llvm_application_results.md) and [L5](llvm_l5_results.md) — Opt-in installed independence through `7bfc8bc99`. Requalify the actual release package after each switch.
 - [x] Review R01–R09 and agree on the [thirteen preview decisions](README.md#agreed-preview-decisions).
-- [ ] Preserve the checkpoint remotely and integrate through the reviewed branch procedure before either switch.
+- [x] [PR #247](https://github.com/alexstanciu-1/simplecpp/pull/247) integrated `bf8c10441` into `v0.2/develop-php` at `a1e3f6785`. Verified identical trees.
 
 ## Migration checkpoints
 
+[R02 verification](r02_results.md) covers the standard SDK candidate on dev002. [R05](r05_results.md) covers relocated developer commands. Repeat on a clean host with the R08 package.
+
 Use one unchanged source corpus and ordinary Clang throughout. Attach the commit, rollback point, SDK identity where applicable, actual backend and test report to each row.
 
-- [ ] Agree on the [versioned support matrix](README.md#scope-and-compatibility) before R03. Assign supported, restricted, unpublished, experimental or deferred status by operation and profile.
+- [x] Establish the [versioned support matrix](support_v02.tsv) by operation, profile, flavor and target. Review changes to scope and freeze at Beta.
 - [x] [Capture the pre-switch reference](release_baseline.md#r01-and-r02-probes) with explicit C++ emission, unchanged queue inputs, expected failures and separately packaged library clients.
 - [x] Audit R01 and R02 together. Exercise installed builds outside the checkout, no-flag selection and cross-backend output protection.
 - [ ] Verify actual relocation on a clean host, flag-free discovery and recovery using isolated backend directories within one cache root.
-- [ ] Qualify the [LLVM application build](llvm_application_build.md) against the installed candidate before switching defaults. Confirm zero generated C++ units and zero C++ frontend calls on cold, incremental and library builds, including qualification.
-- [ ] Switch the runtime first. Verify authored collections with C++ emission, qualified private frontend dependencies and ordinary application isolation. Test rollback.
-- [ ] Switch the emitter second. Verify LLVM selection without flags and rebuild in an existing cache. Test rollback without changing the provider.
-- [ ] Disable the full C++ application emitter. Exercise JSON decode, dumps, managed layouts, library exports and ordinary builds. Inventory generated C++ units and reasons. Keep native support enabled.
-- [ ] Exercise version, check, build and run from outside the checkout without manual toolchain files, layout facts, SDK pins or backend selection.
-- [ ] Run queue-report and the first multi-module or data-processing workload before R03 closure. Track composition failures against the original sources.
-- [ ] Confirm missing or incompatible SDKs fail with actionable diagnostics. Verify no implicit provider or backend fallback.
+- [x] Qualify the [LLVM application build](llvm_application_build.md) against the installed candidate before switching defaults. Confirm zero generated C++ units and zero C++ frontend calls on cold, incremental and library builds, including qualification.
+- [x] [R01 provider candidate](r01_results.md) selects authored collections with C++ emission, isolates the translated frontend on the native reference and verifies rollback. Keep the private tool outside the preview.
+- [x] Resolve or explicitly scope all [16 independent LLVM rejections](r01_independent_gaps.tsv) before the R02 switch.
+- [x] Switch the emitter second. Verify LLVM selection without flags and rebuild in an existing cache. Test rollback without changing the provider.
+- [x] Disable the full C++ application emitter. Exercise JSON decode, dumps, managed layouts, library exports and ordinary builds. Inventory generated C++ units and reasons. Keep native support enabled.
+- [x] Exercise version, check, build and run from outside the checkout without manual toolchain files, layout facts, SDK pins or backend selection.
+- [x] [R01](r01_results.md) ran unchanged queue-report and source and installed library clients on both backends. Preserve these inputs for R02 and the broader R06 portfolio.
+- [x] Confirm missing or incompatible SDKs fail with actionable diagnostics. Verify no implicit provider or backend fallback.
+
+- [x] [Qualify the ordered hash](r04_results.md) from `dd84a3314` against R03C before promotion.
 
 ## Continuous checks
 
@@ -56,9 +61,9 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 |---|---|---|
 | R01 Runtime | Opt-in SDK qualified | Default authored collections, supported profiles, retained frontend distribution, fresh SDK pins, native boundaries and retirement inventory verified |
 | R02 LLVM | Installed profile qualified | Ordinary CLI, SDK, library, retained and incremental builds select LLVM. Supported exports work without full C++ application emission. No silent fallback |
-| R03 Composition | K and T matrices | Published combinations, nested records and collections, managed values and forwarding checked against independent expectations. Unexpected fallbacks resolved |
-| R04 Reliability | 42 wide failures after retries | Supported release suite green, diagnostic and sanitizer results reviewed, rollback, confinement and incremental recovery qualified |
-| R05 Developer workflow | Internal CLI | Clean user can discover, check, build, run, test and rebuild a project outside the source tree |
+| R03 Composition | [Installed composition replay](r03_results.md) | Review [R03C](r03c_results.md) for owned temporaries and fresh results. At Beta replay the empty local route list, projection inventory, split-file applications and separate oversized fallback. |
+| R04 Reliability | [R04](r04_results.md) passed 987 core and 1,057 wide. Review ten host-specific retries | Supported release suite green, diagnostic and sanitizer results reviewed, rollback, confinement and incremental recovery qualified |
+| R05 Developer workflow | [Relocated public CLI](r05_results.md) on core and wide | Review command behavior and source dependency publication. Repeat clean-host installation with the R08 package. |
 | R06 Applications | Queue and fixtures | Portfolio executes from the installed distribution with independent expected output and documented service prerequisites |
 | R07 Performance | Subsystem baselines | Comparable compile, execution, memory, size, allocation, generic scaling and incremental measurements reviewed |
 | R08 Distribution | SDK and source ZIP | Reproducible packages, installation, dependency manifests, documentation, release CI and distribution permissions reviewed |
@@ -69,13 +74,20 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 - [ ] Publish exact flavor, module and target rows. Keep offline checks separate from live service claims.
 - [ ] Qualify retained frontend private artifacts without weakening SDK isolation. Resolve or explicitly restrict both mysqli variadic packs.
 - [ ] Classify raw native sources, model exports and the C++-only legacy `program` command.
+- [ ] Complete [Simple C++ selector catalog publication and consumers](runtime_2_alpha_joined_review.md#alpha-selector-compatibility-decision). The preview native C++ caller API and generated consumer header are an approved Alpha compatibility change.
 - [ ] Record provider and backend switch commits, independent rollback tests and proof of no silent fallback.
 - [ ] Confirm the release package omits the C++ application emitter while keeping native runtime support.
 - [ ] Approve measured budgets including qualification time, managed record traversal and ordered hash complexity.
 
 ## Milestones
 
-- [ ] **Alpha** — R01–R05 accepted. Architecture and defaults frozen, basic installation usable, known issues classified.
+- [x] [RT1 static inventory and publication audit](rt1_audit.md) recorded against `2bbde7811`. See [integrated evidence](rt1_results.md).
+- [x] RT1. Reconcile native sources, generated services, archive definitions and actual client references per SDK profile. Document retained native responsibilities.
+- [x] RT1. Build the migrated native core subset without authored headers or archives. Verify zero static imports of authored symbols, exercise supplied callbacks and record outstanding reverse dependencies.
+- [x] RT1. Prove compiler-derived metadata for managed exports, join, split, CSV and one new supported function added solely in authored source. Verify privacy, flavor parity, rollback, package invalidation and relocated consumption on C++ and LLVM.
+- [x] RT1. Repeat affected R01–R05 gates including zero application C++ compilation in supported installed LLVM builds. Track the [RT-R migration](../unified_generics/runtime_roadmap.md#direction) separately.
+- [ ] Before promoting the migration branch, reconcile its native inventory and deferred test ledger with release scope. A migration subset alone cannot qualify the release.
+- [ ] **Alpha** — R01–R05 and RT1 proof accepted. Architecture and defaults frozen, basic installation usable, known issues classified.
 - [ ] **Beta** — R06–R08 accepted. Supported surface frozen, release configuration green, applications, performance and clean installation verified.
 - [ ] **RC1** — Exact artifacts tested from a clean environment. Review known issues, compatibility notes, checksums and rollback. No unresolved release-blocking correctness issues.
 - [ ] **Final** — Integration lines reconciled, release branch reviewed, root changelog finalized, approved main commit tagged and matching assets and notes published.

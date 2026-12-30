@@ -22,11 +22,20 @@ No preparation, lowering, native build or watcher is introduced.
 `Project_Compiler::frontend()` continues to own compilation orchestration; there
 is no second change-detection or parsing implementation in the service.
 
-State lives in the ignored application-local `.scpp/` directory:
+The preview service keeps its state in the ignored application-local `.scpp/` directory.
 
 - `compiler.sock`: Unix socket, removed on normal stop or idle expiry.
 - `compiler.lock`: lifetime lock; its inode stays after exit to prevent split locks.
 - `compiler.log`: detached startup diagnostics, retained after exit.
+
+An installed Runtime 2 SDK uses the same private `compiler/main.php`
+commands. Its installer profile selects the ordinary verified Runtime 2
+target facts, collections and library graph. It puts these three files and
+dependency work under the application's `.scpp/frontend-<identity>/`
+directory. The identity is the SHA-256 of the canonical SDK installation
+path. Two paths can serve the same application independently, and symlink
+aliases of one SDK use its same daemon. Status and stop address the service
+belonging to the invoking installation.
 
 The client tries to connect and starts a detached process if needed. A lifetime
 `flock` guarantees one owner when clients launch concurrently. Losing starters
@@ -57,10 +66,10 @@ records, then collects unreachable cycles. It retains the current AST/index plus
 The general frontend API's previous-session behavior is unchanged; this host's
 retirement policy is not a native concurrent lifetime solution.
 
-Compiler PHP/generated-code edits require an explicit `stop` and restart; hot code
-reload, automatic version negotiation and cross-checkout service sharing are not
-part of this slice. Filesystem change detection retains the existing mtime+size
-limitation. The normal executable `project` command remains separate.
+Compiler PHP/generated-code edits and replacing an SDK at its existing path
+require an explicit `stop` and restart. A running service keeps its loaded PHP
+code. Filesystem change detection retains the existing mtime+size limitation.
+The ordinary launcher runs independently of the service.
 
 ## Proof
 
@@ -86,3 +95,14 @@ No compilation-session, source-unit, token or AST structure changes were needed.
 Stable symbol entries now survive successful frontend updates. See
 [stable-symbol lifetimes](stable_symbols.md); this service still does not run
 incremental preparation or lowering.
+
+For Runtime 2, the focused relocated check runs one preview and two Runtime 2
+services on the same application. It verifies separate dependency work,
+warm reuse, archive and target-facts rejection and recovery, canonical path
+aliases, isolated status and stop, and restart at the same path.
+
+```sh
+XDEBUG_MODE=off python3 -B runtime_2/qualification/installed_frontend_service.py \
+  --preview /path/to/preview --runtime2 /path/to/installed/runtime2 \
+  --work /tmp/scpp-installed-frontend-replay
+```

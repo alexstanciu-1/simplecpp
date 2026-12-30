@@ -1,0 +1,300 @@
+class MySqliStatement {
+    private ?MySqliConnection $connection;
+    private int $token = 0;
+    private int $retained_slots = 0;
+    private bool $pending_rows = false;
+    public private(set) int $errno = 0;
+    public private(set) string $error = "";
+    public private(set) int $insert_id = 0;
+    public private(set) int $affected_rows = 0;
+
+    public function prepare(MySqliConnection $connection, const string &$sql, weak<MySqliStatement> $owner): bool {
+        $this->connection = $connection;
+        $this->token = $connection->prepare_token($sql, move($owner));
+        return $this->token !== 0;
+    }
+
+    public function fail(int $number, string $message): bool {
+        $this->errno = $number;
+        $this->error = move($message);
+        $this->insert_id = 0;
+        $this->affected_rows = 0;
+        return false;
+    }
+
+    public function ready(): bool {
+        $connection = $this->connection;
+        if ($this->token === 0 || $connection === null || !$connection->connected()) {
+            return $this->fail(1, "closed statement");
+        }
+        if ($connection->current_cursor() !== null) {
+            return $this->fail(2014, "connection has an active streaming cursor");
+        }
+        return true;
+    }
+
+    public function owning_connection(): ?MySqliConnection { return $this->connection; }
+    public function native_token(): int { return $this->token; }
+
+    public function cursor_ready(): bool {
+        if (!$this->ready()) { return false; }
+        if (!$this->pending_rows) {
+            if ($this->errno === 0) { $this->fail(1, "statement has no pending result"); }
+            return false;
+        }
+        return true;
+    }
+
+    public function consume_cursor_rows(): void { $this->pending_rows = false; }
+
+    public function cursor_failure(int $number, const string &$message): void { $this->fail($number, $message); }
+
+    public function bind_slots(const string &$types, int $slots, int $count, int $text_view): bool {
+        if (!$this->ready()) { return false; }
+        if ($count !== strlen($types) || $count !== db_native_stmt_param_count($this->token)) {
+            return $this->fail(1, "invalid binding count");
+        }
+        $replacement = db_native_retained_stage($types, $slots, $count, $text_view);
+        if ($replacement < 0) { return $this->fail(1, "invalid binding type"); }
+        $previous = $this->retained_slots;
+        $this->retained_slots = $replacement;
+        db_native_bind_storage_drop($previous);
+        $this->fail(0, "");
+        return true;
+    }
+
+    public function execute(): bool {
+        $connection = $this->connection;
+        if (!$this->ready() || $connection === null) { return false; }
+        $retained = $this->retained_slots;
+        $capture = $retained === 0 ? 0 : db_native_retained_capture($retained);
+        return $this->execute_capture($connection, $capture, $retained === 0);
+    }
+
+    public function execute_capture(MySqliConnection $connection, int $capture, bool $check_unbound = false): bool {
+        $executed = 0;
+        try {
+            // Discard the prior response after the new arguments have been captured.
+            $this->pending_rows = false;
+            db_native_stmt_free_result($this->token);
+            if ($capture === -1) { return $this->fail(1, "bound argument type mismatch"); }
+            if ($capture === -2) { return $this->fail(1, "invalid binding type"); }
+            if ($capture === -3 || ($check_unbound && db_native_stmt_param_count($this->token) !== 0)) {
+                return $this->fail(1, "bound argument count mismatch");
+            }
+            $executed = $capture === 0 ? db_native_stmt_execute($this->token)
+                : db_native_bound_execute($this->token, $capture);
+        } finally {
+            if ($capture > 0) { db_native_bind_storage_drop($capture); }
+        }
+        return $this->finish_execute($connection, $executed);
+    }
+
+    public function execute_id_slice(int $ids, int $size, int $offset, int $count, const string &$types,
+        int $tail, int $tail_count): bool {
+        $connection = $this->connection;
+        if (!$this->ready() || $connection === null) { return false; }
+        if (!$this->discard_rows($connection)) { return false; }
+        if ($offset < 0 || $count < 0 || $offset > $size || $count > $size - $offset) {
+            return $this->fail(1, "ID slice out of range");
+        }
+        $total = db_native_stmt_param_count($this->token);
+        if (strlen($types) !== $tail_count || $tail_count > $total || $count !== $total - $tail_count) {
+            return $this->fail(1, "bound argument count mismatch");
+        }
+        $executed = db_native_id_slice_execute($this->token, $ids, $offset, $count, $types, $tail, $tail_count);
+        if ($executed === -2) { return $this->fail(1, "invalid binding type"); }
+        if ($executed === -1) { return $this->fail(1, "bound argument type mismatch"); }
+        return $this->finish_execute($connection, $executed);
+    }
+
+    public function execute_batch_row(?MySqliBatch $batch, int $row): bool {
+        $connection = $this->connection;
+        if (!$this->ready() || $connection === null) { return false; }
+        $columns = $this->batch_columns($batch);
+        if ($batch === null || $columns === 0) { return false; }
+        if ($row < 0 || $row >= $batch->rows) { return $this->fail(1, "batch row out of range"); }
+
+        $capture = db_native_batch_row_new($columns);
+        try {
+            $batch->stage_row($row, $capture, $columns);
+            if (!$this->discard_rows($connection)) { return false; }
+            return $this->finish_execute($connection, db_native_bound_execute($this->token, $capture));
+        } finally {
+            db_native_bind_storage_drop($capture);
+        }
+    }
+
+    public function execute_batch(?MySqliBatch $batch): bool {
+        $connection = $this->connection;
+        if (!$this->ready() || $connection === null) { return false; }
+        $columns = $this->batch_columns($batch);
+        if ($batch === null || $columns === 0) { return false; }
+
+        $capture = db_native_batch_row_new($columns);
+        try {
+            $batch->stage_bulk($capture, $columns);
+            if (!$this->discard_rows($connection)) { return false; }
+            if (db_native_batch_array_size($this->token, $batch->rows) === 0) {
+                return $this->finish_execute($connection, 0);
+            }
+
+            $executed = 0;
+            $reset = 0;
+            try {
+                $executed = db_native_bound_execute($this->token, $capture);
+                if ($executed === 0) { $this->finish_execute($connection, 0); }
+            } finally {
+                $reset = db_native_batch_array_size($this->token, 0);
+            }
+            if ($reset === 0) { return $this->finish_execute($connection, 0); }
+            return $executed !== 0 && $this->finish_execute($connection, $executed);
+        } finally {
+            db_native_batch_bulk_drop($capture, $columns);
+        }
+    }
+
+    private function batch_columns(?MySqliBatch $batch): int {
+        $columns = $batch === null ? 0 : $batch->size();
+        if ($columns !== 0 && $columns === db_native_stmt_param_count($this->token)) { return $columns; }
+        $this->fail(1, "batch column count must match statement parameters");
+        return 0;
+    }
+
+    private function discard_rows(MySqliConnection $connection): bool {
+        $this->pending_rows = false;
+        // Newer Connector/C returns CR_STMT_NO_RESULT when there is nothing to discard.
+        if (db_native_stmt_free_checked($this->token) === 0 || db_native_stmt_errno($this->token) === 5025) { return true; }
+        return $this->finish_execute($connection, 0);
+    }
+
+    private function finish_execute(MySqliConnection $connection, int $executed): bool {
+        if ($executed === 0) {
+            $connection->statement_failed();
+            $error = db_native_stmt_errno($this->token);
+            $message = db_native_stmt_error($this->token);
+            return $this->fail($error, move($message));
+        }
+
+        $this->errno = 0;
+        $this->error = "";
+        $this->insert_id = db_native_stmt_insert_id($this->token);
+        $this->affected_rows = db_native_stmt_affected_rows($this->token);
+        $this->pending_rows = db_native_stmt_field_count($this->token) !== 0;
+        $connection->statement_completed($this->insert_id, $this->affected_rows, $this->pending_rows);
+        return true;
+    }
+
+    public function get_result(): result_or_false<mysqli_result> {
+        $connection = $this->connection;
+        if (!$this->ready() || $connection === null) { return false_sentinel; }
+        if (!$this->pending_rows) {
+            $this->fail(1, "statement has no pending result");
+            return false_sentinel;
+        }
+
+        $this->pending_rows = false;
+        $reader = 0;
+        $complete = false;
+        $result mysqli_result;
+        try {
+            $error = 0;
+            $reader = db_native_stmt_reader($this->token, $error);
+            if ($reader !== 0) {
+                $prepared = new PreparedMySqliRows();
+                if ($prepared->capture($reader)) {
+                    $rows = new BufferedMySqliRows();
+                    $rows->adopt_prepared($prepared);
+                    $result->adopt($rows);
+                    $complete = true;
+                }
+            }
+            if (!$complete) {
+                $connection->statement_failed();
+                $error = db_native_stmt_errno($this->token);
+                $message = db_native_stmt_error($this->token);
+                $this->fail($error, move($message));
+            }
+        } finally {
+            db_native_stmt_free_result($this->token);
+            if ($reader !== 0) { db_native_stmt_reader_close($reader); }
+        }
+        if (!$complete) { return false_sentinel; }
+
+        $this->errno = 0;
+        $this->error = "";
+        $this->insert_id = 0;
+        $this->affected_rows = 0;
+        $connection->statement_rows_consumed();
+        return move($result);
+    }
+
+    public function invalidate_connection(): void {
+        $this->token = 0;
+        db_native_bind_storage_drop($this->retained_slots);
+        $this->retained_slots = 0;
+    }
+
+    public function close(): void {
+        $connection = $this->connection;
+        if ($this->token !== 0 && $connection !== null && $connection->connected()) {
+            $connection->release_statement($this->token);
+        }
+        $this->invalidate_connection();
+    }
+
+    public function __destruct() { $this->close(); }
+}
+
+struct mysqli_stmt {
+    private ?MySqliStatement $statement;
+
+    public function adopt(MySqliStatement $statement): void { $this->statement = $statement; }
+    public static function owner(const mysqli_stmt &$stmt): ?MySqliStatement { return $stmt->statement; }
+}
+
+export function db_prepare(const mysqli &$db, const string &$sql): result_or_false<mysqli_stmt> {
+    $connection = mysqli::owner($db);
+    if ($connection === null || !$connection->live()) { return false_sentinel; }
+    $owner = new MySqliStatement();
+    if (!$owner->prepare($connection, $sql, weak($owner))) { return false_sentinel; }
+    $statement mysqli_stmt;
+    $statement->adopt($owner);
+    return move($statement);
+}
+
+export function db_statement_execute(const mysqli_stmt &$stmt): bool {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner !== null && $owner->execute();
+}
+
+export function db_statement_get_result(const mysqli_stmt &$stmt): result_or_false<mysqli_result> {
+    $owner = mysqli_stmt::owner($stmt);
+    if ($owner === null) { return false_sentinel; }
+    return $owner->get_result();
+}
+
+export function db_statement_close(const mysqli_stmt &$stmt): void {
+    $owner = mysqli_stmt::owner($stmt);
+    if ($owner !== null) { $owner->close(); }
+}
+
+export function db_stmt_errno_code(const mysqli_stmt &$stmt): int {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner === null ? 0 : $owner->errno;
+}
+
+export function db_stmt_error(const mysqli_stmt &$stmt): string {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner === null ? "" : $owner->error;
+}
+
+export function db_stmt_insert_id(const mysqli_stmt &$stmt): int {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner === null ? 0 : $owner->insert_id;
+}
+
+export function db_stmt_affected_rows(const mysqli_stmt &$stmt): int {
+    $owner = mysqli_stmt::owner($stmt);
+    return $owner === null ? 0 : $owner->affected_rows;
+}

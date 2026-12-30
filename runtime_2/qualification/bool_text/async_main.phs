@@ -1,0 +1,10 @@
+async function relay_value(int $mode):result_or_bool<string> {
+    return await test_value($mode);
+}
+$mode = cli_argc() - 1;
+$destination = "prior heap-backed destination string";
+try {
+    $result = async_wait(relay_value($mode));
+    $ok = take($destination) = $result;
+    echo $result === true, "|", $result === false, "|", $ok, "|", $destination;
+} catch (Exception $failure) { echo $failure->get_message(), "|", $destination; }

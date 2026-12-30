@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as temp:
     (work/'selected.hpp').write_text(header)
     (work/'module.json').write_text(json.dumps({'entry': model.name, 'sources': [model.name]}))
     exports = [name for c in fields for name in (short(c), f'make{short(c)}()')]
-    run(cli+['project',work,facts,work/'out',*(f'--native-model={name}' for name in exports)])
+    run(cli+['project',work,facts,work/'out','--ir-cpp',*(f'--native-model={name}' for name in exports)])
     manifest=json.loads((work/'out/manifest.json').read_text())
     models=work/'out'/manifest['artifact_names']['units/native_models.hpp']
     units=[work/'out'/path for path in manifest['translation_units'] if path != 'entry.cpp']

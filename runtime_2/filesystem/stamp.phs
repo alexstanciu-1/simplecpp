@@ -1,0 +1,17 @@
+data struct file_stamp {
+    public readonly int $mtime;
+    public readonly int $size;
+}
+
+export function filesystem_stamp(const string &$path): result<file_stamp> {
+    $mtime = 0;
+    $size = 0;
+    if (!filesystem_path_stat_words($path, $mtime, $size)) {
+        return new Exception("fs_file_stamp: cannot stat path");
+    }
+    if ($size < 0) {
+        return new Exception("fs_file_stamp: metadata out of range");
+    }
+    $stamp file_stamp = ["mtime" => $mtime, "size" => $size];
+    return $stamp;
+}

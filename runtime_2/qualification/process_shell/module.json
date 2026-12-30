@@ -1,0 +1,1 @@
+{"name":"shell_probe","sources":["main.phs"],"dependencies":{"runtime":{"modules":["process"]}}}

@@ -1,0 +1,54 @@
+function check_row(dynamic $row, int $number): void {
+    if (!is_array($row) || count($row) !== 10) { throw new Exception("expected ten boxed columns"); }
+    $i = 0;
+    foreach ($row as $key => $ignored) {
+        if (!is_int($key) || (int)$key !== $i) { throw new Exception("wrong row key order"); }
+        ++$i;
+    }
+    $binary = "a\0" . str_repeat("x", 257) . chr(255);
+    if (!is_int($row[0]) || (int)$row[0] !== $number || !is_null($row[1])
+        || !is_string($row[2]) || (string)$row[2] !== ""
+        || !is_string($row[3]) || (string)$row[3] !== $binary
+        || !is_float($row[4]) || (string)$row[4] !== "12.5"
+        || !is_float($row[5]) || (string)$row[5] !== "1.25"
+        || !is_int($row[6]) || (int)$row[6] !== -17
+        || !is_string($row[7]) || (string)$row[7] !== "18446744073709551615"
+        || !is_int($row[8]) || (int)$row[8] !== 17
+        || !is_string($row[9]) || (string)$row[9] !== (chr(1) . chr(1))) { throw new Exception("wrong boxed value"); }
+}
+
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "test", 0, $cli[1]);
+if ($db->connect_errno !== 0) { return 61; }
+$created = $db->query("CREATE TEMPORARY TABLE boxed_rows (id INT, absent INT, empty_value VARBINARY(2), payload BLOB, fraction DOUBLE, exact_value DECIMAL(8,2), signed_value INT, huge BIGINT UNSIGNED, small_bit BIT(5), large_bit BIT(9))");
+if ($db->errno !== 0) { return 62; }
+$inserted = $db->query("INSERT INTO boxed_rows VALUES (1,NULL,'',CONCAT(_binary 'a',0x00,REPEAT(_binary 'x',257),0xff),12.5,1.25,-17,18446744073709551615,b'10001',b'100000001'), (2,NULL,'',CONCAT(_binary 'a',0x00,REPEAT(_binary 'x',257),0xff),12.5,1.25,-17,18446744073709551615,b'10001',b'100000001')");
+if ($db->errno !== 0) { return 63; }
+$sql = "SELECT id, absent, empty_value, payload, fraction, exact_value, signed_value, huge, small_bit, large_bit FROM boxed_rows ORDER BY id";
+$direct mysqli_result = db_query($db, $sql);
+$stmt mysqli_stmt = $db->prepare($sql);
+if (!$stmt->execute()) { return 64; }
+$prepared mysqli_result = $stmt->get_result();
+if (!$stmt->execute()) { return 65; }
+$repeated mysqli_result = $stmt->get_result();
+$stmt->close();
+$only_null mysqli_result = $db->query("SELECT NULL AS value");
+$empty_rows mysqli_result = $db->query("SELECT id FROM boxed_rows WHERE FALSE");
+$db->close();
+if ($direct->num_rows !== 2 || $prepared->num_rows !== 2 || $repeated->num_rows !== 2 || $empty_rows->num_rows !== 0) { return 66; }
+
+$alias = $direct;
+$first = $alias->fetch_row();
+check_row($first, 1);
+check_row(db_fetch_row($direct), 2);
+if (!is_null($alias->fetch_row()) || !is_null(db_fetch_row($direct)) || !is_null($empty_rows->fetch_row())) { return 67; }
+$prepared_alias = $prepared;
+check_row(db_fetch_row($prepared_alias), 1);
+check_row($prepared->fetch_row(), 2);
+if (!is_null($prepared_alias->fetch_row())) { return 68; }
+check_row($repeated->fetch_row(), 1);
+check_row(db_fetch_row($repeated), 2);
+$null_row = $only_null->fetch_row();
+if (!is_array($null_row) || count($null_row) !== 1 || !is_null($null_row[0]) || !is_null($only_null->fetch_row())) { return 69; }
+check_row($first, 1);
+echo "packed|binary|null|protocols|aliases|exhausted";

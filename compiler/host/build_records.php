@@ -19,6 +19,12 @@ final class native_toolchain_configuration
 	public private(set) string $llvm_executor;
 	public private(set) ?string $llvm_executor_path = null;
 	public private(set) bool $llvm_independent = false;
+	public private(set) bool $runtime_2 = false;
+	public private(set) ?string $runtime_text_archive = null;
+	/** @var list<string> Validated, ordered source packages from the compiler installation. */
+	public private(set) array $runtime_sources = [];
+	public private(set) bool $runtime_2_default_collections = false;
+	public private(set) bool $bootstrap = false;
 	public private(set) ?string $llvm_imports;
 	public private(set) ?string $sdk = null;
 	/** @var array<string,mixed> Pinned family contracts selected once for this build. */
@@ -51,9 +57,23 @@ final class native_toolchain_configuration
 	}
 
 	/** METHODS */
+	/** One physical convention for the entire dependency walk, including failed builds. */
+	public function with_storage(\Closure $compile): mixed
+	{
+		$locals = Generic_Policy::select_projected_locals($this->runtime_2);
+		$previous = Generic_Policy::select_compact($this->runtime_2 || $this->bootstrap || $this->collections !== []);
+		try {
+			return $compile();
+		} finally {
+			Generic_Policy::select_compact($previous);
+			Generic_Policy::select_projected_locals($locals);
+		}
+	}
+
 	/** Verify the target before staging headers for consumers that can run the native frontend. */
 	public function bind_sdk(string $facts, string $directory): void
 	{
+		if ($this->runtime_2) Llvm2_Target::facts($facts);
 		if ($this->sdk === null) return;
 		Installed_Sdk::check_layout($this->sdk, $facts);
 		if ($this->llvm_independent) {
@@ -72,6 +92,44 @@ final class native_toolchain_configuration
 	}
 
 	/** STATIC METHODS */
+	/**
+	 * Validate the Runtime 2 driver inputs and select its per-build physical profile.
+	 * @param mixed[] $config Decoded runtime toolchain options indexed by field.
+	 */
+	public static function scalar_target(array $config, bool $default_collections = false): self
+	{
+		require_once __DIR__ . '/../05_backend/emit_llvm_2/target.php';
+		$sources = $config['runtime_sources'] ?? [];
+		if (!in_array($sources, [[], ['collections'], ['collections', 'fields']], true)) throw new \RuntimeException('Unknown runtime_2 source package');
+		$text_archive = array_key_exists('runtime_text_archive', $config) ? $config['runtime_text_archive'] : false;
+		if (!is_bool($text_archive)) throw new \RuntimeException('Expected boolean runtime_text_archive');
+		unset($config['runtime_provider'], $config['runtime_sources'], $config['runtime_text_archive']);
+		if (array_diff(array_keys($config), ['cxx', 'flags', 'cache', 'jobs', 'ninja'])) {
+			throw new \RuntimeException('Unexpected runtime_2 build inputs');
+		}
+		$result = self::from_fields($config);
+		if (!preg_match('/^clang(-[0-9]+)?$/D', basename($result->cxx))
+			|| array_diff($result->flags, ['-O0','-O1','-O2','-O3','-Os','-Oz','-g','-g0'])) {
+			throw new \RuntimeException('Expected a plain Clang IR driver and optimization or debug flags');
+		}
+		$result->llvm_independent = true;
+		$result->runtime_2 = true;
+		$result->runtime_sources = $sources;
+		$result->runtime_2_default_collections = $default_collections;
+		if ($text_archive && in_array($result->flags, [['-O1'], ['-O2']], true)) {
+			$result->runtime_text_archive = $result->flags[0];
+		}
+		return $result;
+	}
+
+	/** Compile the private authored text provider with one ELF section per function and data item. */
+	public static function runtime_text_publisher(string $optimization): self
+	{
+		$config = self::scalar_target(['cxx'=>'clang', 'flags'=>[$optimization]]);
+		$config->flags = [...$config->flags, '-ffunction-sections', '-fdata-sections'];
+		return $config;
+	}
+
 	/** Validate the decoded host input before publishing a reusable configuration. */
 	public static function from_fields(mixed $config): native_toolchain_configuration
 	{
@@ -125,7 +183,8 @@ final class native_toolchain_configuration
 			}
 			$toolchain->sdk = Installed_Sdk::resolve($config['sdk']);
 			$toolchain->collections = Installed_Sdk::collections($toolchain->sdk);
-			if ($toolchain->llvm_independent && !isset($toolchain->collections['independent'])) {
+			$toolchain->bootstrap = Installed_Sdk::bootstrap($toolchain->sdk);
+			if ($toolchain->llvm_independent && !$toolchain->bootstrap && !isset($toolchain->collections['independent'])) {
 				throw new \RuntimeException('Missing independent LLVM SDK operations');
 			}
 			$toolchain->optimization = Installed_Sdk::optimization($toolchain->sdk, $toolchain->cxx);

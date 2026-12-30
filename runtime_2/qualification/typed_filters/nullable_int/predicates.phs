@@ -1,0 +1,22 @@
+function emit_visit(?int $value):void {
+    if (isset($value)) echo "visit:", $value ?? -99, "|";
+    else echo "visit:null|";
+}
+
+function keep_nullable_int(?int $value):bool {
+    emit_visit($value);
+    $accepted = ($value ?? -99) !== 42;
+    $value = 77;
+    return $accepted;
+}
+
+function stop_on_later_item(?int $value):bool {
+    emit_visit($value);
+    if (($value ?? -99) === 42) throw new Exception("stop");
+    return true;
+}
+
+function keep_for_growth(?int $value):bool {
+    echo "keep|";
+    return true;
+}

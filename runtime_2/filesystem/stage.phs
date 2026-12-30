@@ -1,0 +1,5 @@
+namespace filesystem;
+
+export function stage_path(const string &$directory): result<string> {
+    return filesystem_stage_path($directory);
+}

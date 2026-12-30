@@ -25,7 +25,7 @@ function qualify(array $meta, string $dir, string $cxx, array $libraries): array
     $probe .= "static_assert(sizeof(long long) == 8);\n";
     $probe .= "static_assert(sizeof(void*) == 8 && sizeof(long) == 8 && sizeof(int) == 4 && sizeof(size_t) == 8);\nint main() {\n";
     $types = ['int'=>'i32','clockid_t'=>'i32','long long'=>'i64','ssize_t'=>'i64','size_t'=>'i64',
-        'const char*'=>'ptr','const void*'=>'ptr','void*'=>'ptr'];
+        'double'=>'double','char*'=>'ptr','const char*'=>'ptr','const void*'=>'ptr','void*'=>'ptr'];
     foreach ($meta['opaque'] ?? [] as $type) $types[identifier($type).'*'] = 'ptr';
     foreach ($meta['records'] ?? [] as $type => $record) {
         identifier($type);
@@ -46,7 +46,7 @@ function qualify(array $meta, string $dir, string $cxx, array $libraries): array
     $calls = [];
     foreach ($meta['functions'] as $name => $fn) {
         $key = 'func:'.$meta['namespace'].'\\'.identifier($name);
-        require_abi(!array_diff(array_keys($fn),['symbol','service','release','custom','result','record','read_on_success','write','inputs','arguments']), $key);
+        require_abi(!array_diff(array_keys($fn),['symbol','service','release','custom','result','record','read_on_success','write','inputs','arguments','output']), $key);
         if (isset($fn['service'])) {
             $alloc = $meta['roles'][$fn['service']];
             $release = $meta['roles'][$fn['release']];
@@ -62,7 +62,18 @@ function qualify(array $meta, string $dir, string $cxx, array $libraries): array
         $record = $fn['record'] ?? null;
         $fields = $meta['records'][$record]['fields'] ?? [];
         require_abi(isset($types[$result]) && array_is_list($fn['inputs']) && array_is_list($fn['arguments'])
-            && !array_diff($fn['inputs'], ['int','string']), $key);
+            && !array_diff($fn['inputs'], ['int','string','ReadableBytes','WritableBytes','float64']), $key);
+        $output = $fn['output'] ?? null;
+        $writers = array_keys($fn['inputs'], 'WritableBytes', true);
+        if ($output !== null || $writers) {
+            require_abi(is_array($output) && count($output) === 4 && count($writers) === 1
+                && ($output['parameter'] ?? null) === $writers[0] && ($output['written'] ?? null) === 'return'
+                && ($output['success'] ?? null) === 'nonnegative' && in_array($result, ['long long','ssize_t'], true)
+                && !$record && !isset($fn['release']) && !isset($fn['service']), $key);
+            $limit = $output['limit'] ?? null;
+            require_abi($limit === 'available' || (is_int($limit) && ($fn['inputs'][$limit] ?? null) === 'int'), $key);
+        }
+        require_abi($result !== 'double', $key);
         if (isset($fn['custom'])) require_abi($fn['custom'] === true && $libraries !== [], $key);
         $params = [];
         require_abi(count($fn['inputs']) <= 32, $key);
@@ -74,21 +85,32 @@ function qualify(array $meta, string $dir, string $cxx, array $libraries): array
             if ($types[$type] !== 'ptr') $probe .= "static_assert(sizeof($type) == ".($types[$type] === 'i32' ? 4 : 8).");\n";
             if (is_array($projection)) {
                 $constant = $projection['constant'];
-                require_abi($types[$type] !== 'ptr' && (is_int($constant) || identifier($constant)), $key);
+                require_abi(in_array($types[$type], ['i32','i64'], true) && (is_int($constant) || identifier($constant)), $key);
                 $probe .= "static_assert(($constant) >= 0 && ($constant) <= 2147483647);\n";
                 $probe .= "printf(\"constant $name $index %lld\\n\", (long long)($constant));\n";
             } elseif (is_int($projection)) {
-                require_abi($type === 'long long' && ($fn['inputs'][$projection] ?? null) === 'int', $key);
+                require_abi(($type === 'double' && ($fn['inputs'][$projection] ?? null) === 'float64')
+                    || (in_array($type, ['int','long long'], true) && ($fn['inputs'][$projection] ?? null) === 'int'), $key);
+            } elseif ($output && $projection === 'output_data:'.$writers[0]) {
+                require_abi(in_array($type, ['void*','char*'], true), $key);
+            } elseif ($output && $projection === 'output_limit:'.$writers[0]) {
+                require_abi($type === 'size_t', $key);
             } elseif ($projection === 'record') {
                 require_abi($fields && in_array($type, ["$record*", "const $record*"], true), $key);
             } elseif ($projection === 'null') {
                 require_abi($types[$type] === 'ptr' && isset($fn['release']), $key);
             } else {
                 require_abi(preg_match('/^(data|length):([0-9]+)$/D', $projection, $m) === 1
-                    && ($fn['inputs'][$m[2]] ?? null) === 'string'
+                    && in_array($fn['inputs'][$m[2]] ?? null, ['string','ReadableBytes'], true)
                     && ($m[1] === 'length' ? $type === 'size_t' : in_array($type,['const char*','const void*'],true)), $key);
             }
             $slots[] = [$types[$type],$projection];
+        }
+        if ($output) {
+            $sources = array_column($slots, 1);
+            foreach (['output_data:', 'output_limit:'] as $prefix) {
+                require_abi(count(array_keys($sources, $prefix.$writers[0], true)) === 1, 'unbounded writable projection');
+            }
         }
         foreach ($slots as [, $from]) {
             if (is_string($from) && str_starts_with($from,'data:')) {
@@ -113,7 +135,7 @@ function qualify(array $meta, string $dir, string $cxx, array $libraries): array
         }
         $calls[$name] = ['key'=>$key, 'symbol'=>$symbol, 'inputs'=>$fn['inputs'], 'args'=>$slots,
             'result'=>$types[$result], 'record'=>$record, 'read'=>$fn['read_on_success'] ?? null,
-            'write'=>$fn['write'] ?? [], 'release'=>$fn['release'] ?? null];
+            'output'=>$output, 'write'=>$fn['write'] ?? [], 'release'=>$fn['release'] ?? null];
     }
     $file = "$dir/probe.cpp";
     file_put_contents($file, $probe."}\n");

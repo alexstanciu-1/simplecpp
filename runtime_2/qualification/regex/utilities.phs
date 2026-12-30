@@ -1,0 +1,18 @@
+$special = ".\\+*?[^]$(){}=!<>|:-#";
+$escaped = "\\." . "\\\\" . "\\+" . "\\*" . "\\?" . "\\[" . "\\^" . "\\]" . "\\$"
+    . "\\(" . "\\)" . "\\{" . "\\}" . "\\=" . "\\!" . "\\<" . "\\>" . "\\|" . "\\:" . "\\-" . "\\#";
+if (regex_quote($special) !== $escaped) {return 1;}
+if (regex_quote("a/b:c#", "/long delimiter") !== "a\\/b\\:c\\#") {return 2;}
+if (regex_quote("xyx", "xy") !== "\\xy\\x") {return 3;}
+if (regex_quote("a#b#", "#") !== "a\\#b\\#") {return 4;}
+if (regex_quote("abc_Σ", "") !== "abc_Σ" || regex_quote("") !== "") {return 5;}
+
+$binary = "a\0b\0";
+if (regex_quote($binary) !== $binary || regex_quote($binary, "\0x") !== ("a\\\0b\\\0")) {return 6;}
+$many = str_repeat("a/#é", 21);
+if (regex_quote($many, "/") !== str_repeat("a\\/\\#é", 21)) {return 7;}
+
+$available = regex_jit_available();
+if (regex_jit_available() !== $available || regex_jit_available() !== $available) {return 8;}
+echo "verified";
+return 0;

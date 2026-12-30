@@ -1,0 +1,5 @@
+{
+    "name": "runtime-form",
+    "kind": "library",
+    "sources": ["parser.phs"]
+}

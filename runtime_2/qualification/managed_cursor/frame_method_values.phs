@@ -1,0 +1,27 @@
+if (cli_argc() === 4) {
+    $cursor = frame_method_values(new FrameMethodDerived());
+    echo "unopened|";
+    return 0;
+}
+$prior = 17;
+try {
+    if (cli_argc() === 5) {
+        foreach (frame_method_missing(new FrameMethodBase()) as $value) {
+            $prior = $value;
+            echo $value, "|";
+        }
+    } else {
+        $source ?FrameMethodBase = cli_argc() === 2 ? new FrameMethodBase() : new FrameMethodDerived();
+        foreach (frame_method_values($source) as $value) {
+            $source = null;
+            $prior = $value;
+            echo $value, "|";
+            if (cli_argc() === 3) { echo "break|"; break; }
+        }
+    }
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+} finally {
+    echo "prior ", $prior, "|";
+}
+return 0;

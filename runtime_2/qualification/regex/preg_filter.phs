@@ -1,0 +1,64 @@
+function trace_indexed(const hash<string,int> &$values): string {
+    $trace = "";
+    foreach ($values as $key => $value) {$trace .= (string)$key . ":[" . $value . "]";}
+    return $trace;
+}
+
+function trace_keyed(const hash<string,string> &$values): string {
+    $trace = "";
+    foreach ($values as $key => $value) {$trace .= $key . ":[" . $value . "]";}
+    return $trace;
+}
+
+$input vector<string> = ["aba", "x", "aa", "", "ba"];
+$indexed hash<string,int> = [9 => "prior"];
+$count = 99;
+take($indexed, $ok) = preg_filter("/a/", "Z", $input, 1, $count);
+if (!$ok || $count !== 3 || trace_indexed($indexed) !== "0:[Zba]2:[Za]4:[bZ]") {return 1;}
+take($indexed, $ok) = preg_filter("/a/", '$0', $input);
+if (!$ok || trace_indexed($indexed) !== "0:[aba]2:[aa]4:[ba]") {return 2;}
+take($indexed, $ok) = preg_filter("/a/", "", $input, 1);
+if (!$ok || trace_indexed($indexed) !== "0:[ba]2:[a]4:[b]") {return 3;}
+
+$int_keys hash<string,int> = [81 => "aa", -7 => "x", 5 => "a"];
+take($indexed, $ok) = preg_filter(count: $count, subject: $int_keys, replacement: "Z", pattern: "/a/", limit: 1);
+if (!$ok || $count !== 2 || trace_indexed($indexed) !== "81:[Za]5:[Z]") {return 4;}
+take($indexed, $ok) = preg_filter("/a/", '$0', $int_keys);
+if (!$ok || trace_indexed($indexed) !== "81:[aa]5:[a]") {return 5;}
+take($indexed, $ok) = preg_filter("/a/", "Z", $int_keys, 0);
+if (!$ok || count($indexed) !== 0) {return 6;}
+
+$keys hash<string,string> = ["z" => "a", "skip" => "x", "first" => "aa", "later" => "b"];
+$keyed hash<string,string> = ["prior" => "value"];
+take($keyed, $ok) = preg_filter("/a/", "", $keys, -1, $count);
+if (!$ok || $count !== 3 || trace_keyed($keyed) !== "z:[]first:[]") {return 7;}
+take($keyed, $ok) = preg_filter("/a/", "Z", $keys);
+if (!$ok || trace_keyed($keyed) !== "z:[Z]first:[ZZ]") {return 8;}
+take($keyed, $ok) = preg_filter("/a/", "Z", $keys, 1);
+if (!$ok || trace_keyed($keyed) !== "z:[Z]first:[Za]") {return 9;}
+
+$failure = "0abbbbbbbbbbbbbbbbbbbbbbbbbb!";
+$partial = "/(*LIMIT_MATCH=100)(a|(?:b+)+$)/";
+$late_vector vector<string> = ["aa", $failure, "aaa"];
+$indexed = [9 => "prior"];
+take($indexed, $ok) = preg_filter($partial, "Z", $late_vector, -1, $count);
+if ($ok || $count !== 3 || trace_indexed($indexed) !== "9:[prior]") {return 10;}
+$late_string hash<string,string> = ["kept" => "aa", "failed" => $failure, "unvisited" => "aaa"];
+take($keyed, $ok) = preg_filter($partial, "Z", $late_string, -1, $count);
+if ($ok || $count !== 3 || trace_keyed($keyed) !== "z:[Z]first:[Za]") {return 11;}
+$late_int hash<string,int> = [71 => "aa", 98 => $failure, 12 => "aaa"];
+take($indexed, $ok) = preg_filter($partial, "Z", $late_int, -1, $count);
+if ($ok || $count !== 3 || trace_indexed($indexed) !== "9:[prior]") {return 12;}
+
+$empty vector<string> = [];
+take($indexed, $ok) = preg_filter("/[/", "Z", $empty, 0, $count);
+if ($ok || $count !== 0 || trace_indexed($indexed) !== "9:[prior]") {return 13;}
+take($keyed, $ok) = preg_filter("/z/", "Z", $late_string, -1, $count);
+if (!$ok || $count !== 0 || count($keyed) !== 0) {return 14;}
+
+$nullable ?vector<string> = ["aba", "aa"];
+take($indexed, $ok) = preg_filter("/a/", "Z", $nullable);
+if (!$ok || trace_indexed($indexed) !== "0:[ZbZ]1:[ZZ]") {return 15;}
+
+echo "verified";
+return 0;

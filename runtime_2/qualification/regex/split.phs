@@ -1,0 +1,51 @@
+function trace_fields(const vector<string> &$fields): string {
+    $trace = "";
+    foreach ($fields as $field) {$trace .= "[" . $field . "]";}
+    return $trace;
+}
+
+$out vector<string> = ["prior"];
+take($out, $ok) = regex_split("/,/", ",a,,b,");
+if (!$ok || trace_fields($out) !== "[][a][][b][]") {return 1;}
+take($out, $ok) = regex_split("/,/", ",a,,b,", 0, PREG_SPLIT_NO_EMPTY | 8);
+if (!$ok || trace_fields($out) !== "[a][b]") {return 2;}
+
+take($out, $ok) = regex_split("/([,;])/", "a,b;c", 2, PREG_SPLIT_DELIM_CAPTURE);
+if (!$ok || trace_fields($out) !== "[a][,][b;c]") {return 3;}
+take($out, $ok) = regex_split("/(,)/", ",,a,b,", 2, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE);
+if (!$ok || trace_fields($out) !== "[,][,][a][,][b,]") {return 4;}
+take($out, $ok) = regex_split("/([,])|(;)/", "a;b,c", -1, PREG_SPLIT_DELIM_CAPTURE);
+if (!$ok || trace_fields($out) !== "[a][][;][b][,][c]") {return 5;}
+
+take($out, $ok) = regex_split("//", "ab");
+if (!$ok || trace_fields($out) !== "[][a][b][]") {return 6;}
+take($out, $ok) = regex_split("/(*UTF)/", "é𝄞");
+if (!$ok || trace_fields($out) !== "[][é][𝄞][]") {return 7;}
+take($out, $ok) = regex_split("/(?=a)|a/", "ab");
+if (!$ok || trace_fields($out) !== "[][][b]") {return 8;}
+take($out, $ok) = regex_split("/,/", "ab");
+if (!$ok || trace_fields($out) !== "[ab]") {return 9;}
+take($out, $ok) = regex_split("/,/", "");
+if (!$ok || trace_fields($out) !== "[]") {return 10;}
+take($out, $ok) = regex_split("/,/", "", 0, PREG_SPLIT_NO_EMPTY);
+if (!$ok || count($out) !== 0) {return 11;}
+
+$bad_utf = "a";
+$bad_utf[0] = (byte)255;
+take($out, $ok) = regex_split("/./u", $bad_utf, 1);
+if (!$ok || count($out) !== 1 || $out[0] !== $bad_utf) {return 12;}
+take($out, $ok) = regex_split("/./u", $bad_utf);
+if ($ok || count($out) !== 1 || $out[0] !== $bad_utf) {return 13;}
+take($out, $ok) = regex_split("/[/", "a", 1);
+if ($ok || count($out) !== 1 || $out[0] !== $bad_utf) {return 14;}
+
+$binary = "a\0b";
+$binary[2] = (byte)255;
+take($out, $ok) = regex_split("/(\\x00)/", $binary, 0, PREG_SPLIT_DELIM_CAPTURE);
+if (!$ok || count($out) !== 3 || $out[0] !== "a" || $out[1] !== "\0" || $out[2] !== $bad_utf) {return 15;}
+$saved = $out;
+take($out, $ok) = regex_split("/(*LIMIT_MATCH=100)(a|(?:b+)+$)/", "0abbbbbbbbbbbbbbbbbbbbbbbbbb!");
+if ($ok || trace_fields($out) !== trace_fields($saved)) {return 16;}
+
+echo "verified";
+return 0;

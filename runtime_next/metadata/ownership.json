@@ -1,0 +1,344 @@
+{
+  "exact_value": {
+    "result": "header*",
+    "parameters": [
+      "const void*",
+      "size_type",
+      "size_type"
+    ],
+    "throws": true,
+    "visible": false
+  },
+  "exact_construct_record": {
+    "result": "header*",
+    "parameters": [
+      "const void*",
+      "size_type",
+      "size_type",
+      "construct"
+    ],
+    "throws": true,
+    "visible": false
+  },
+  "exact_require": {
+    "result": "void*",
+    "parameters": [
+      "header**",
+      "size_type"
+    ],
+    "throws": true,
+    "visible": true
+  },
+  "exact_retain_shared": {
+    "result": "header*",
+    "parameters": [
+      "header*"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "exact_retain_weak": {
+    "result": "header*",
+    "parameters": [
+      "header*"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "exact_lock": {
+    "result": "header*",
+    "parameters": [
+      "header*"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "exact_take": {
+    "result": "header*",
+    "parameters": [
+      "header**"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "exact_drop_shared": {
+    "result": "void",
+    "parameters": [
+      "header**",
+      "size_type",
+      "destroy"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "exact_drop_weak": {
+    "result": "void",
+    "parameters": [
+      "header**"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "exact_replace_shared": {
+    "result": "void",
+    "parameters": [
+      "header**",
+      "header*",
+      "size_type",
+      "destroy"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "exact_replace_weak": {
+    "result": "void",
+    "parameters": [
+      "header**",
+      "header*"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "direct_value": {
+    "result": "void*",
+    "parameters": [
+      "const void*",
+      "size_type",
+      "size_type"
+    ],
+    "throws": true,
+    "visible": false
+  },
+  "direct_construct_record": {
+    "result": "void*",
+    "parameters": [
+      "const void*",
+      "size_type",
+      "size_type",
+      "construct"
+    ],
+    "throws": true,
+    "visible": false
+  },
+  "direct_require": {
+    "result": "void*",
+    "parameters": [
+      "void**"
+    ],
+    "throws": true,
+    "visible": true
+  },
+  "direct_take": {
+    "result": "void*",
+    "parameters": [
+      "void**"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "exact_drop_unique": {
+    "result": "void",
+    "parameters": [
+      "void**",
+      "size_type",
+      "destroy"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "direct_replace_unique": {
+    "result": "void",
+    "parameters": [
+      "void**",
+      "void*",
+      "size_type",
+      "destroy"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "allocate": {
+    "result": "control*",
+    "parameters": [
+      "finalize"
+    ],
+    "throws": true,
+    "visible": false
+  },
+  "retain_shared": {
+    "result": "control*",
+    "parameters": [
+      "control*"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "retain_weak": {
+    "result": "control*",
+    "parameters": [
+      "control*"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "lock": {
+    "result": "control*",
+    "parameters": [
+      "control*"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "drop_shared": {
+    "result": "void",
+    "parameters": [
+      "control**"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "replace_shared": {
+    "result": "void",
+    "parameters": [
+      "control**",
+      "control*"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "drop_weak": {
+    "result": "void",
+    "parameters": [
+      "control**"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "replace_weak": {
+    "result": "void",
+    "parameters": [
+      "control**",
+      "control*"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "drop_unique": {
+    "result": "void",
+    "parameters": [
+      "control**"
+    ],
+    "throws": false,
+    "visible": false
+  },
+  "replace_unique": {
+    "result": "void",
+    "parameters": [
+      "control**",
+      "control*"
+    ],
+    "throws": false,
+    "visible": false
+  },
+  "take": {
+    "result": "control*",
+    "parameters": [
+      "control**"
+    ],
+    "throws": false,
+    "visible": true
+  },
+  "value": {
+    "result": "control*",
+    "parameters": [
+      "const void*",
+      "size_type"
+    ],
+    "throws": true,
+    "visible": false
+  },
+  "record": {
+    "result": "control*",
+    "parameters": [
+      "const void*",
+      "size_type",
+      "destroy"
+    ],
+    "throws": true,
+    "visible": false
+  },
+  "construct_record": {
+    "result": "control*",
+    "parameters": [
+      "const void*",
+      "size_type",
+      "construct",
+      "destroy"
+    ],
+    "throws": true,
+    "visible": false
+  },
+  "dynamic_record": {
+    "result": "control*",
+    "parameters": [
+      "const dynamic_descriptor*",
+      "const void*",
+      "size_type",
+      "construct"
+    ],
+    "throws": true,
+    "visible": false
+  },
+  "dynamic_complete": {
+    "result": "void",
+    "parameters": [
+      "control**",
+      "const dynamic_descriptor*"
+    ],
+    "throws": false,
+    "visible": false
+  },
+  "constructed": {
+    "result": "void",
+    "parameters": [
+      "control**",
+      "destroy"
+    ],
+    "throws": false,
+    "visible": false
+  },
+  "require": {
+    "result": "void*",
+    "parameters": [
+      "control**"
+    ],
+    "throws": true,
+    "visible": false
+  },
+  "identify": {
+    "result": "void",
+    "parameters": [
+      "control*",
+      "const char* const*",
+      "const method_entry*"
+    ],
+    "throws": false,
+    "visible": false
+  },
+  "dynamic_destroy": {
+    "result": "void",
+    "parameters": [
+      "control*"
+    ],
+    "throws": false,
+    "visible": false
+  },
+  "dynamic_dispose": {
+    "result": "void",
+    "parameters": [
+      "control*"
+    ],
+    "throws": false,
+    "visible": false
+  }
+}

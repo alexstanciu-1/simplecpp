@@ -1,0 +1,9 @@
+{
+    "target": "x86_64-pc-linux-gnu",
+    "mode": "re",
+    "chunk_bytes": 8192,
+    "external": {
+        "process_pipe_open": ["popen", "ptr", ["ptr", "ptr"]],
+        "process_pipe_close": ["pclose", "i32", ["ptr"]]
+    }
+}

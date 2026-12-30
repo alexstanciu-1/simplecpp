@@ -1,0 +1,21 @@
+function later(?float &$source, bool $fail, bool $abort):bool {
+    $source = 9.5;
+    echo "arg|";
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+$mode = cli_argc() - 1;
+$fail = $mode % 2 === 1;
+$kind = $mode % 8;
+$source ?float = null;
+if ($kind >= 6) $source = 1.25;
+elseif ($kind >= 4) $source = 0.0;
+elseif ($kind >= 2) $source = -0.0;
+$prior = 42;
+try {
+    if ($mode < 8 || $mode === 16)
+        $prior = async_wait(observe_float($source, later($source, $fail, $mode === 16)));
+    else $prior = async_wait(relay_float($source, later($source, $fail, $mode === 17)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":";
+print_float($source);

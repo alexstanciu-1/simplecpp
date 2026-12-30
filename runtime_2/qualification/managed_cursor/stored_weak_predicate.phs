@@ -1,0 +1,41 @@
+$owner shared<CapturedOwner> = new CapturedOwner();
+$watch = weak($owner);
+$predicate = weak_predicate();
+if (cli_argc() === 2) {
+    $selected = $predicate(weak_argument($watch));
+    if (!$selected || !$predicate($watch)) { return 1; }
+    echo "selected|";
+    return 0;
+}
+if (cli_argc() === 3) {
+    $clear = weak_clearer();
+    $prior = 17;
+    try {
+        $prior = $clear($watch) ? 23 : 0;
+    } catch (Exception $failure) {
+        echo $failure->get_message(), "|";
+    } finally {
+        echo "prior ", $prior, "|";
+        echo $watch->is_empty() || lock($watch) === null ? "missing|" : "live|";
+    }
+    return 0;
+}
+if (cli_argc() === 4) {
+    $prior = 17;
+    try {
+        $predicate = weak_clearer();
+        $prior = $predicate($watch) ? 23 : 0;
+    } finally {
+        echo "prior ", $prior, "|";
+        $empty weak<CapturedOwner>;
+        echo $predicate($empty) ? "clearer|" : "original|";
+    }
+    return 0;
+}
+if (!$predicate($watch)) { return 3; }
+echo "live|";
+$owner = null;
+$empty weak<CapturedOwner>;
+if ($predicate($watch) || $predicate($empty)) { return 4; }
+echo "expired|empty|";
+return 0;

@@ -1,0 +1,35 @@
+struct Entry {
+    public int $id;
+    public shared<Resource> $strong;
+    public weak<Resource> $observer;
+    public function __destruct() { echo $this->id; }
+}
+function exercise():void {
+    $slots buffer<Entry>;
+    $slots->grow_to(1);
+    {
+        $row Entry;
+        $row->id = 1;
+        $row->strong = create_shared(2);
+        $row->observer = observe($row->strong);
+        $slots->construct_next($row);
+    }
+    echo 3;
+    $slots->grow_to(9);
+    echo 4;
+    {
+        $other Entry;
+        $other->id = 6;
+        $other->strong = create_shared(7);
+        $other->observer = observe($other->strong);
+        $slots->construct_next($other);
+        // Retiring slot zero now releases the last owner of resource 2.
+        $slots->replace_initialized(0, $other);
+    }
+    $slots->erase(0);
+    echo 8;
+    $slots->clear();
+    echo 5;
+}
+exercise();
+return 0;

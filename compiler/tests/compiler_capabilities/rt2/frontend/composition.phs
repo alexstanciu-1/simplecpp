@@ -1,0 +1,46 @@
+data struct SparseTuple<A,B> {
+    public B $first;
+    public int $stamp;
+    public A $second;
+    public B $original;
+}
+data struct SparseNest<T> {
+    public int $sequence;
+    public SparseTuple<T,T> $payload;
+}
+
+export data struct SparseProducts<X,Y> {
+    private buffer<int> $plan;
+    private sparse_buffer<SparseTuple<X,Y>> $items;
+    private sparse_buffer<SparseNest<Y>> $nested;
+
+    public function seed(X $x, Y $y, int $stamp): int {
+        $this->plan->grow_to(15);
+        $this->plan->construct_repeated(15, 0);
+        $ready = __runtime_sparse_relocate($this->items, $this->plan);
+        $this->plan->reset();
+        return __runtime_sparse_insert($this->items, 7, 42, $y, $stamp, $x, $y);
+    }
+    public function first(): Y { return __runtime_sparse_read($this->items, 7, "first"); }
+    public function original(): Y { return __runtime_sparse_read($this->items, 7, "original"); }
+    public function second(): X { return __runtime_sparse_read($this->items, 7, "second"); }
+    public function stamp(): int { return __runtime_sparse_read($this->items, 7, "stamp"); }
+    public function change(Y $y): int { return __runtime_sparse_replace($this->items, 7, "first", $y); }
+    public function nested_count(): int { return __runtime_sparse_count($this->nested); }
+}
+
+export data struct SparseValues<T> {
+    private sparse_buffer<T> $items;
+    private buffer<int> $plan;
+
+    public function seed(T $item): int {
+        $this->plan->grow_to(15);
+        $this->plan->construct_repeated(15, 0);
+        $ready = __runtime_sparse_relocate($this->items, $this->plan);
+        $this->plan->reset();
+        return __runtime_sparse_insert($this->items, 3, 11, $item);
+    }
+    public function read(): T { return __runtime_sparse_read($this->items, 3); }
+    public function change(T $item): int { return __runtime_sparse_replace($this->items, 3, $item); }
+    public function clear(): int { return __runtime_sparse_clear($this->items); }
+}

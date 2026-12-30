@@ -1,0 +1,9 @@
+data class Node {
+    public int $id;
+    public string $text;
+    public ?Node $left = null;
+    public ?Node $right = null;
+    public function __destruct() {echo "D", $this->id, "|";}
+}
+
+function inspect(Node $root):void {var_dump($root);}

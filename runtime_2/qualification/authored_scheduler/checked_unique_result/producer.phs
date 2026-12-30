@@ -1,0 +1,46 @@
+struct Ticket {
+    public int $n = 8;
+    public function __destruct() { echo "D", $this->n; }
+}
+async function issue(int $n, bool $fail):unique<Ticket> {
+    $v unique<Ticket> = new Ticket();
+    $v->n = $n;
+    await async_sleep_ms(1);
+    if ($fail) { throw new Exception("failed"); }
+    return move($v);
+}
+async function attempt(bool $fail):result<unique<Ticket>> {
+    if ($fail) { return new Exception("no"); }
+    return await issue(4, false);
+}
+
+final class CheckedUniqueMarker {
+    public readonly int $id;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() { echo "E", $this->id, "|"; }
+}
+
+final class CheckedUniqueFailure extends Exception {
+    public readonly CheckedUniqueMarker $marker;
+    public function __construct(int $id) { $this->marker = new CheckedUniqueMarker($id); }
+}
+
+async function deliver_ticket(int $mode):result<unique<Ticket>> {
+    await async_sleep_ms(1);
+    try {
+        if ($mode === 1 || $mode === 4 || $mode === 7) return new CheckedUniqueFailure(1);
+        if ($mode === 5) throw new CheckedUniqueFailure(3);
+        if ($mode === 2) {
+            $empty unique<Ticket>;
+            return move($empty);
+        }
+        $owner unique<Ticket> = new Ticket();
+        $owner->n = 7;
+        return move($owner);
+    } finally {
+        echo "F|";
+        await async_sleep_ms(1);
+        echo "R|";
+        if ($mode === 3 || $mode === 4) throw new CheckedUniqueFailure(2);
+    }
+}

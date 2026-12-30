@@ -1,0 +1,11 @@
+function checked_info(const curl_handle &$handle, int $selector): result<mixed> {
+    return curl_request_getinfo($handle, $selector);
+}
+
+function selected_info(const curl_handle &$handle, int $selector): mixed {
+    return curl_getinfo($handle, $selector);
+}
+
+function all_info(const curl_handle &$handle): mixed {
+    return curl_getinfo($handle);
+}

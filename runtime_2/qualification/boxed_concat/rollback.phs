@@ -1,0 +1,6 @@
+$left mixed = "Left acquisition contains these counted bytes\0";
+$right mixed = "Right acquisition adds enough counted bytes to outgrow the first buffer";
+$prior string = "prior";
+try { $prior = $left . $right; }
+finally { echo $prior; }
+return 0;

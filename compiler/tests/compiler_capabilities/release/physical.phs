@@ -1,0 +1,65 @@
+class Probe {
+    public int $id;
+    public function __destruct() {echo "drop", $this->id;}
+}
+struct Wide {
+    public string $key;
+    public int $id;
+    public string $value;
+    public ?string $note;
+    public Probe $held;
+}
+function forward<T>(T $x):T {
+    $one T = $x;
+    $two T = $one;
+    return keep<T>($two);
+}
+function relay<A,B,C>(A $first,B $second,C $third):C {
+    return select_middle<B,C,A>($second,$third,$first);
+}
+function fail():int {
+    echo "fail";
+    throw new Exception("rollback");
+}
+function check_wide():void {
+    $p = new Probe();
+    $p->id=7;
+    $source Wide;
+    $source->key="a managed key longer than inline storage";
+    $source->value="first heap text and embedded \0 with tail";
+    $source->held=$p;
+    $source->id=17;
+    $kept=keep<Wide>($source);
+    $source->note=$source->value;
+    $duo=forward<Wide>($source);
+    $third=relay<Wide,string,Wide>($kept,$source->key,$duo);
+    $maybe ?Wide = $duo;
+    $optional=keep<?Wide>($maybe);
+    $items vector<Wide> = [$kept,$third];
+    $map hash<vector<Wide>,string> = ["list"=>$items];
+    $rows vector<hash<vector<Wide>,string>> = [$map];
+    $saved=forward<vector<hash<vector<Wide>,string>>>($rows);
+    $items->clear();
+    $map->clear();
+    $rows->clear();
+    $source->key="changed";
+    $source->value="changed";
+    $old=$saved[0]["list"][0];
+    $new=$saved[0]["list"][1];
+    $saved->clear();
+    if ($old->key!=="a managed key longer than inline storage" || $old->note!==null || $old->id!==17) {throw new Exception("old");}
+    if ($new->value!=="first heap text and embedded \0 with tail" || $new->note!==$new->value) {throw new Exception("new");}
+    $copy Wide=$optional;
+    if ($copy->value!==$new->value || $copy->held->id!==7) {throw new Exception("copy");}
+    echo "wide|";
+    try {
+        $old=select_middle<Wide,Wide,int>($new,$source,fail());
+        throw new Exception("unexpected");
+    } catch (Exception $error) {
+        if ($error->get_message()!=="rollback" || $old->note!==null || $old->id!==17 || $old->value!==$new->value) {throw new Exception("order");}
+        echo "|caught|";
+    }
+}
+check_wide();
+echo "|end";
+return 0;

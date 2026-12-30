@@ -1,0 +1,57 @@
+function report_box(mixed $value): string {
+    if (is_null($value)) {return "null";}
+    if (is_int($value)) {return (string)(int)$value;}
+    if (is_string($value)) {return "[" . (string)$value . "]";}
+    $out = "{";
+    foreach ($value as $key => $child) {
+        $label = is_int($key) ? (string)(int)$key : "\"" . (string)$key . "\"";
+        $out .= $label . ":" . report_box($child) . ";";
+    }
+    return $out . "}";
+}
+
+$row mixed = "prior";
+$pattern = "/(?J)(?<z>a)(?<z>b)?(?<empty>)(?<tail>c)?/";
+$subject = "_a";
+$modes vector<int> = [0, PREG_OFFSET_CAPTURE, PREG_UNMATCHED_AS_NULL, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL];
+foreach ($modes as $flags) {
+    take($n, $ok) = preg_match($pattern, $subject, $row, $flags, 1);
+    if (!$ok || $n !== 1) {return 1;}
+    echo $flags, " ", report_box($row), "\n";
+}
+$copy mixed = $row;
+$copy_report = report_box($copy);
+
+take($n, $ok) = preg_match("/(?<token>a)/", "a", $row);
+if (!$ok || $n !== 1 || report_box($row) !== '{0:[a];1:[a];"token":[a];}') {return 2;}
+
+take($n, $ok) = preg_match("/(?<letter>.)/u", "ñé", $row, PREG_OFFSET_CAPTURE);
+if (!$ok || $n !== 1 || (int)$row["letter"][1] !== 0 || (string)$row["letter"][0] !== "ñ") {return 3;}
+
+take($n, $ok) = preg_match(subject: "ñé", matches: $row, flags: PREG_OFFSET_CAPTURE, offset: -2,
+                          pattern: "/(?<letter>.)/u");
+if (!$ok || $n !== 1 || (int)$row["letter"][1] !== 2 || (string)$row["letter"][0] !== "é") {return 4;}
+
+take($n, $ok) = preg_match(subject: (string)$row["letter"][0], matches: $row, pattern: "/./u");
+if (!$ok || $n !== 1 || report_box($row) !== "{0:[é];}") {return 5;}
+
+take($n, $ok) = preg_match("/(?<tail>x)?()/", "", $row, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+if (!$ok || $n !== 1 || !is_null($row["tail"][0]) || (int)$row["tail"][1] !== -1
+    || (string)$row[2][0] !== "" || (int)$row[2][1] !== 0 || report_box($copy) !== $copy_report) {return 6;}
+
+$b = "axb";
+$b[1] = (byte)0;
+take($n, $ok) = preg_match("/a.b/", $b, $row);
+if (!$ok || $n !== 1 || (string)$row[0] !== $b) {return 7;}
+
+take($n, $ok) = preg_match("/z/", "a", $row, PREG_UNMATCHED_AS_NULL);
+if (!$ok || $n !== 0 || count($row) !== 0) {return 8;}
+
+$row = $copy;
+take($n, $ok) = preg_match("/[/", "bad", $row);
+if ($ok || count($row) !== 0) {return 9;}
+
+$row = $copy;
+take($n, $ok) = preg_match("/./u", "ñé", $row, PREG_OFFSET_CAPTURE, 1);
+if ($ok || count($row) !== 0 || report_box($copy) !== $copy_report) {return 10;}
+return 0;

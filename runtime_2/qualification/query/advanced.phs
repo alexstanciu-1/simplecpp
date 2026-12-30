@@ -1,0 +1,36 @@
+function prefix_after_write(hash<string,int> &$values): string {
+    echo "P";
+    $values[7] = "new";
+    return "id!";
+}
+function query_separator(): ?string { echo "S"; return ""; }
+function query_mode(): int { echo "M"; return PHP_QUERY_RFC3986; }
+
+$values hash<string,int> = [7=>"old value", -8=>"b+c"];
+echo http_build_query($values, prefix_after_write($values), query_separator(), query_mode()), "|", $values[7], "|";
+$huge = 1.0e308;
+$inf = $huge * $huge;
+$nan = $inf - $inf;
+$floats vector<float> = [0.1, 99999999999999.5, 5.0e-324, -0.0, $inf, -$inf, $nan];
+echo http_build_query($floats), "|";
+
+$child mixed = [];
+$child["A B"] = 1.25;
+$child[4] = false;
+$child["blank"] = "";
+$child["omitted"] = null;
+$child["empty"] = [];
+$root mixed = [7 => $child, "last" => "x\0y"];
+echo http_build_query($root, "$", ";", PHP_QUERY_RFC3986), "|";
+echo http_build_query(["page"=>1]), "|";
+$tree mixed = ["leaf" => 1];
+for ($i = 0; $i < 40; ++$i) {
+    $next mixed = ["x" => $tree];
+    $tree = $next;
+}
+$rendered = http_build_query($tree);
+echo strlen($rendered), "|";
+$prior = "old";
+$wrong mixed = 7;
+try { $prior = http_build_query($wrong); }
+catch (Exception $error) { echo $prior, "|", $error->get_message(); }

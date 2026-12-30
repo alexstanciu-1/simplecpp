@@ -1,0 +1,31 @@
+function later(Input &$source, bool $fail, bool $abort): bool {
+    $source->id = 19;
+    $source->scale = 9.5;
+    $source->ready = false;
+    echo "arg|";
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+$mode = cli_argc() - 1;
+$fail = $mode % 2 === 1;
+$kind = $mode % 6;
+$source Input;
+$source->id = 0;
+$source->scale = 0.0;
+$source->ready = false;
+if ($kind >= 4) {
+    $source->id = 31;
+    $source->scale = 3.25;
+    $source->ready = true;
+} elseif ($kind >= 2) {
+    $source->id = -7;
+    $source->scale = -1.25;
+    $source->ready = true;
+}
+$prior = 42;
+try {
+    if ($mode < 6 || $mode === 12)
+        $prior = async_wait(observe_record($source, later($source, $fail, $mode === 12)));
+    else $prior = async_wait(relay_record($source, later($source, $fail, $mode === 13)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":", $source->id, ":", $source->scale, ":", $source->ready ? "yes" : "no", "|";

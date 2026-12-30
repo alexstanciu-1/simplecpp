@@ -1,0 +1,48 @@
+$args = cli_arguments();
+$base string = $args[1];
+$handle curl_handle = curl_request_init($base . "/redirect");
+$alias = $handle;
+$redirect curl_response = curl_request_exec($alias);
+if ($redirect->status_code !== 302 || $redirect->redirect_count !== 0 || $redirect->body !== "") { return 1; }
+if (!curl_setopt($handle, CURLOPT_FOLLOWLOCATION, true)) { return 2; }
+$response curl_response = curl_request_exec($alias);
+if ($response->status_code !== 418 || $response->redirect_count !== 1 || $response->body !== "http\0error"
+    || $response->effective_url !== ($base . "/status") || $response->content_type !== "application/octet-stream"
+    || $response->total_time_ms < 0 || $response->header_size <= 0 || $response->request_size <= 0
+    || curl_errno($handle) !== 0) { return 3; }
+$headers vector<string> = $response->headers;
+foreach ($headers as $line) { echo strlen($line), ":", $line, "|"; }
+$headers[0] = "changed";
+$again vector<string> = $response->headers;
+if ($again[0] !== "HTTP/1.1 302 Found") { return 4; }
+if (!curl_setopt($handle, CURLOPT_URL, $base . "/echo") || !curl_setopt($alias, CURLOPT_POSTFIELDS, "post\0body\0")
+    || !curl_setopt($alias, CURLOPT_CUSTOMREQUEST, "PATCH") || !curl_setopt($handle, CURLOPT_USERAGENT, "Local test agent")) { return 5; }
+$echo curl_response = curl_request_exec($alias);
+if ($echo->status_code !== 200 || $echo->body !== "post\0body\0" || $echo->redirect_count !== 0) { return 6; }
+if (!curl_close($alias) || $response->body !== "http\0error" || $redirect->status_code !== 302) { return 7; }
+
+$wire curl_handle = curl_request_init($base . "/wire/omitted-get");
+$wire_alias = $wire;
+$omitted_get curl_response = curl_request_exec($wire_alias);
+if ($omitted_get->status_code !== 200 || $omitted_get->body !== "") { return 8; }
+
+if (!curl_setopt($wire, CURLOPT_URL, $base . "/wire/forced-post")
+    || !curl_setopt($wire_alias, CURLOPT_POST, true)) { return 9; }
+$forced curl_response = curl_request_exec($wire);
+if ($forced->status_code !== 200 || $forced->body !== "") { return 10; }
+
+if (!curl_reset($wire_alias) || !curl_setopt($wire, CURLOPT_URL, $base . "/wire/empty-post")
+    || !curl_setopt($wire, CURLOPT_POSTFIELDS, "")) { return 11; }
+$empty curl_response = curl_request_exec($wire_alias);
+if ($empty->status_code !== 200 || $empty->body !== "") { return 12; }
+
+if (!curl_setopt($wire_alias, CURLOPT_URL, $base . "/wire/binary-post")
+    || !curl_setopt($wire_alias, CURLOPT_POSTFIELDS, "a\0b")) { return 13; }
+$binary curl_response = curl_request_exec($wire);
+if ($binary->status_code !== 200 || $binary->body !== "a\0b") { return 14; }
+
+if (!curl_reset($wire_alias) || !curl_setopt($wire, CURLOPT_URL, $base . "/wire/reset-get")) { return 15; }
+$reset curl_response = curl_request_exec($wire_alias);
+if ($reset->status_code !== 200 || $reset->body !== "" || $binary->body !== "a\0b"
+    || $echo->body !== "post\0body\0" || !curl_close($wire)) { return 16; }
+echo "http|owned";

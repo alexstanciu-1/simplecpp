@@ -63,12 +63,18 @@ def check(sdk, base):
             client.build(label, source, modules=(module,), error='Unknown submodule: runtime::' + module)
             print(module, 'unavailable', flush=True)
             continue
-        if label == 'statement':
-            client.build(label, source, modules=(module,), error='Unpublished LLVM operations: .*execute_id_slice.*bind_param')
-            print(label, 'rejected variadic packs', flush=True)
-            continue
         helpers = mysqli.HELPERS if label == 'sentinels' else ()
         out, _, paths = client.build(label, source, modules=(module,), helpers=helpers)
+        if label == 'statement':
+            ir = '\n'.join(path.read_text() for path in (out / 'gen').rglob('*.ll'))
+            for method, retained in [('execute_id_slice', False), ('bind_param', True)]:
+                pack = api['modules'][module]['php:mysqli_stmt:' + method]['pack']
+                assert pack['retained'] is retained and len(pack['tags']) == 4, pack
+                calls = [line for line in ir.splitlines() if '@' + pack['entry'] + '(' in line
+                         and not line.startswith('declare ')]
+                assert any('i64 4)' in line for line in calls), calls
+                if not retained:
+                    assert any('ptr null, i64 0)' in line for line in calls), calls
         program = out / 'bin/program'
         active = {module}
         manifest = json.loads((sdk / f'{module}.module.json').read_text())
@@ -100,8 +106,8 @@ def classify(base, api):
     for module, profile in api['modules'].items():
         rows = routes[module] = {}
         for key, signature in profile.items():
-            if key.endswith((':bind_param', ':execute_id_slice')):
-                route = 'unsupported pack'
+            if 'pack' in signature:
+                route = 'fixed pack'
             elif key in api['collections']['native'] or key.startswith(('field:', 'rules:')):
                 route = 'projected'
             elif key.startswith(('callback:', 'structural:')):

@@ -1,0 +1,123 @@
+namespace regex;
+
+enum RewriteStatus:int {
+    case Success = 0;
+    case InvalidPattern = 1;
+    case EngineFailure = 2;
+}
+
+function rewrite_scalar(const string &$pattern, const string &$replacement, const string &$subject,
+                        int $limit, int &$count, string &$output): RewriteStatus {
+    $code = 0;
+    $data = 0;
+    $options = open_rewrite($pattern, $limit, $count, $code, $data);
+    if ($options < 0) {return RewriteStatus::InvalidPattern;}
+    try {
+        $builder = text_builder_create();
+        if (!rewrite_row($subject, $replacement, $code, $data, $options, $limit, $count, $builder)) {
+            return RewriteStatus::EngineFailure;
+        }
+        if ($count !== 0) {$output = text_builder_take_string($builder);}
+        return RewriteStatus::Success;
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+}
+
+export function filter_scalar_count(const string &$pattern, const string &$replacement, const string &$subject,
+                                    int $limit, int &$count): ?string {
+    $output = "";
+    $status = rewrite_scalar($pattern, $replacement, $subject, $limit, $count, $output);
+    \regex_require_filter_pattern($status !== RewriteStatus::InvalidPattern);
+    \regex_require_filter_match($status === RewriteStatus::Success);
+    if ($count === 0) {return null;}
+    return $output;
+}
+
+export function filter_scalar_limit(const string &$pattern, const string &$replacement,
+                                    const string &$subject, int $limit): ?string {
+    $count = 0;
+    return filter_scalar_count($pattern, $replacement, $subject, $limit, $count);
+}
+
+export function filter_scalar(const string &$pattern, const string &$replacement, const string &$subject): ?string {
+    return filter_scalar_limit($pattern, $replacement, $subject, -1);
+}
+
+export function replace_scalar_count(const string &$pattern, const string &$replacement, const string &$subject,
+                                     int $limit, int &$count): result_or_false<string> {
+    $output = "";
+    if (rewrite_scalar($pattern, $replacement, $subject, $limit, $count, $output) !== RewriteStatus::Success) {
+        return false_sentinel;
+    }
+    if ($count === 0) {return $subject;}
+    return $output;
+}
+
+export function replace_scalar_limit(const string &$pattern, const string &$replacement,
+                                     const string &$subject, int $limit): result_or_false<string> {
+    $count = 0;
+    return replace_scalar_count($pattern, $replacement, $subject, $limit, $count);
+}
+
+export function replace_scalar(const string &$pattern, const string &$replacement,
+                               const string &$subject): result_or_false<string> {
+    return replace_scalar_limit($pattern, $replacement, $subject, -1);
+}
+
+export function replace_vector_count(const string &$pattern, const string &$replacement, const vector<string> &$subject,
+                                     int $limit, int &$count): result_or_false<vector<string>> {
+    $packed vector<string> = [];
+    $indexed hash<string,int> = [];
+    if (!rewrite_vector_rows($pattern, $replacement, $subject, $limit, $count, $packed, $indexed, false, true)) {
+        return false_sentinel;
+    }
+    return move($packed);
+}
+
+export function replace_vector_limit(const string &$pattern, const string &$replacement,
+                                     const vector<string> &$subject, int $limit): result_or_false<vector<string>> {
+    $count = 0;
+    return replace_vector_count($pattern, $replacement, $subject, $limit, $count);
+}
+
+export function replace_vector(const string &$pattern, const string &$replacement,
+                               const vector<string> &$subject): result_or_false<vector<string>> {
+    return replace_vector_limit($pattern, $replacement, $subject, -1);
+}
+
+export function replace_int_keys_count(const string &$pattern, const string &$replacement, const hash<string,int> &$subject,
+                                       int $limit, int &$count): result_or_false<hash<string,int>> {
+    $output hash<string,int> = [];
+    if (!rewrite_hash_rows<int>($pattern, $replacement, $subject, $limit, $count, $output, true)) {return false_sentinel;}
+    return move($output);
+}
+
+export function replace_int_keys_limit(const string &$pattern, const string &$replacement,
+                                       const hash<string,int> &$subject, int $limit): result_or_false<hash<string,int>> {
+    $count = 0;
+    return replace_int_keys_count($pattern, $replacement, $subject, $limit, $count);
+}
+
+export function replace_int_keys(const string &$pattern, const string &$replacement,
+                                 const hash<string,int> &$subject): result_or_false<hash<string,int>> {
+    return replace_int_keys_limit($pattern, $replacement, $subject, -1);
+}
+
+export function replace_string_keys_count(const string &$pattern, const string &$replacement, const hash<string,string> &$subject,
+                                          int $limit, int &$count): result_or_false<hash<string,string>> {
+    $output hash<string,string> = [];
+    if (!rewrite_hash_rows<string>($pattern, $replacement, $subject, $limit, $count, $output, true)) {return false_sentinel;}
+    return move($output);
+}
+
+export function replace_string_keys_limit(const string &$pattern, const string &$replacement,
+                                          const hash<string,string> &$subject, int $limit): result_or_false<hash<string,string>> {
+    $count = 0;
+    return replace_string_keys_count($pattern, $replacement, $subject, $limit, $count);
+}
+
+export function replace_string_keys(const string &$pattern, const string &$replacement,
+                                    const hash<string,string> &$subject): result_or_false<hash<string,string>> {
+    return replace_string_keys_limit($pattern, $replacement, $subject, -1);
+}

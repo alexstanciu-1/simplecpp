@@ -20,6 +20,8 @@ trait Scalar_Cpp_Function
 
 	private Cpp_Scalar_Uses $uses;
 	private ?scalar_signature $task_output = null;
+	private bool $exported_string_result = false;
+	private bool $exported_assignment = false;
 	/** @var array<string,string> Single-use scalar expressions keyed by their local IR value. */
 	private array $expressions = [];
 	/** @var array<string,true> Output places declared outside the operand evaluation scope. */
@@ -37,10 +39,100 @@ trait Scalar_Cpp_Function
 		return "    auto $place->name = scpp_ir::model_storage::fields<$place->type>();\n";
 	}
 
+	/** Both the initial and completed lifetime refer to the same concrete identity. */
+	private function owner_tables(string $id): string
+	{
+		return "members_$id, " . (isset($this->implementations[$id]) ? "methods_$id" : 'nullptr');
+	}
+
+	/** Select physical rollback or completed destruction at the release site. */
+	private static function exact_release(scalar_place $slot): string
+	{
+		if ($slot->type === 'weak') return 'scpp_ir::exact::drop_weak';
+		$plan = $slot->exact_owner;
+		$type = $plan->layout->name;
+		$drop = $plan->drop ?? 'nullptr';
+		$ordered = $plan->layout->ordered_owned_fields() ? 'true' : 'false';
+		if ($drop === "destroy_fields_$type") $drop = "+[](void* p) noexcept { $drop(p, $ordered); }";
+		if ($plan->drop === "destroy_completed_$type") $ordered = 'true';
+		$prefix = $plan->direct ? ', void' : '';
+		return "scpp_ir::exact::release<$type, $drop, $ordered$prefix>";
+	}
+
+	/** Use the closed-slot allocation only with an exact proof from shared lowering. */
+	private function allocate_owner(lowered_owner_write $op): string
+	{
+		if ($plan = $op->slot->exact_owner) {
+			if ($plan->direct) {
+				$type = $plan->layout->name;
+				return $op->default_layout ? "scpp_ir::exact::fresh<$type, void>()"
+					: "scpp_ir::exact::own<$type, void>({$op->initial_value->name})";
+			}
+			return $op->default_layout ? "scpp_ir::exact::fresh<{$op->default_layout->name}>()"
+				: "scpp_ir::exact::own({$op->initial_value->name})";
+		}
+		$typed = $op->dynamic_record();
+		$tables = $typed ? ', ' . $this->owner_tables($op->allocated_type) : '';
+		if (($layout = $op->default_layout) !== null) {
+			$ordered = $layout->ordered_owned_fields() ? 'true' : 'false';
+			return "scpp_ir::default_record<$layout->name, destroy_fields_$layout->name, $ordered$tables>()";
+		}
+		if (($src = $op->initial_value) === null) return "new scpp_ir::allocation(cleanup_{$op->drop->record}::drop)";
+		$drop = isset($this->owned_layouts[$src->type]) ? "destroy_$src->type" : 'nullptr';
+		return "scpp_ir::own_record<$src->type, $drop$tables>($src->name)";
+	}
+
 	/** A private line slot changes independently from the authored body. */
 	private function exception_line(int $line /** uint32 */): string
 	{
 		return $this->partitionable ? "\0L" . $line . "\0" : (string) $line;
+	}
+
+	/** Bind the selected child layout before choosing direct transfer or staged acquisition. */
+	private function sparse_mutation(sparse_mutation $step): string
+	{
+		$layout = $step->layout;
+		$out = $step->out->name;
+		$types = ['const void*'];
+		$text = "    {\n";
+		if ($step->member !== null)
+		{
+			$fields = sparse_header::FIELDS;
+			$child = sparse_header::FIELD_BYTES * $step->member + sparse_header::CHILD;
+			$text .= "        const unsigned char* fields; const scpp_ir::sequence_layout* child;\n"
+				. "        __builtin_memcpy(&fields, reinterpret_cast<const unsigned char*>($layout) + $fields, 8);\n"
+				. "        __builtin_memcpy(&child, fields + $child, 8);\n";
+			$layout = 'child';
+		}
+		$args = [$layout];
+		foreach ($step->args as $arg) {
+			$types[] = $arg instanceof scalar_place ? 'const void*' : 'int64_t';
+			$args[] = self::sparse_operand($arg);
+		}
+		if ($step->fields)
+		{
+			$types[] = 'const void* const*';
+			$types[] = 'int64_t';
+			$pack = implode(', ', array_map(self::sparse_operand(...), $step->fields));
+			$text .= "        const void* values[] = { $pack };\n";
+			$args[] = 'values';
+			$args[] = count($step->fields);
+		}
+		$this->module_headers[$step->name] = "extern \"C\" int64_t scpp_{$step->name}(" . implode(', ', $types) . ");\n";
+		if ($step->direct) {
+			[, $dst, $src] = $args;
+			$text .= "        if (!{$layout}->copy) {\n"
+				. "            __builtin_memmove(const_cast<void*>(static_cast<const void*>($dst)), $src, {$layout}->width);\n"
+				. "            $out = 1;\n        } else ";
+		}
+		return $text . "        $out = scpp_{$step->name}(" . implode(', ', $args) . ");\n    }\n";
+	}
+
+	/** Fixed word parameters are local values. Abstract parameters are already addresses. */
+	private static function sparse_operand(int|string|scalar_place $arg): string
+	{
+		if (!$arg instanceof scalar_place) return self::operand($arg);
+		return $arg->type === 'i64' ? "&$arg->name" : $arg->name;
 	}
 
 	/** Emit the prepared operations and terminator for one function. */
@@ -49,6 +141,8 @@ trait Scalar_Cpp_Function
 		$signature = $header === null ? self::signature($fn->signature, definition: true) : null;
 
 		$this->string_results = [];
+		$this->exported_string_result = $fn->signature->exported_string_result();
+		$this->exported_assignment = $fn->signature->exported_assignment();
 		$this->task_output = $fn->signature->async ? $fn->signature : null;
 		$text = $header ?? "$signature {\n";
 		foreach ($fn->shared_calls as $call) {
@@ -108,12 +202,32 @@ trait Scalar_Cpp_Function
 				$step = $step->step;
 			}
 			if ($step instanceof integer_quotient) {
+				$this->module_headers['stdexcept'] = "#include <stdexcept>\n";
 				$a = $this->value($step->left);
 				$b = $this->value($step->right);
 				$error = $step->remainder ? 'modulo_by_zero' : 'division_by_zero';
 				$op = $step->remainder ? '%' : '/';
-				$text .= "    if (!($b)) throw std::domain_error(\"$error\");\n"
-					. "    {$step->out->name} = static_cast<int64_t>(static_cast<__int128>($a) $op ($b));\n";
+				$text .= "    { const int64_t dividend = $a; const int64_t divisor = $b;\n"
+					. "      if (!divisor) throw std::domain_error(\"$error\");\n"
+					. "      {$step->out->name} = static_cast<int64_t>(static_cast<__int128>(dividend) $op divisor); }\n";
+				continue;
+			}
+			if ($step instanceof sparse_mutation) {
+				$text .= $this->sparse_mutation($step);
+				continue;
+			}
+			if ($step instanceof runtime_word_operation) {
+				$a = array_map($this->value(...), $step->args);
+				[$x, $y, $z] = $a + [1=>0, 2=>0];
+				$expr = match ($step->op) {
+					'__runtime_first64' => "std::countr_zero(uint64_t($x))",
+					'__runtime_rest64' => "([](uint64_t m){return __builtin_bit_cast(int64_t,m & (m-1));})($x)",
+					'__runtime_first32' => "std::countr_zero(uint32_t($x))",
+					'__runtime_rest32' => "([](uint32_t m){return m & (m-1u);})($x)",
+					'__runtime_bits' => "((uint64_t($x) >> (uint64_t($y)&63)) & uint64_t($z))",
+					'__runtime_set_byte' => "([](uint64_t v,uint64_t i,uint64_t c){unsigned b=8*(i&7);return (v&~(255ULL<<b))|((c&255)<<b);})($x,$y,$z)",
+				};
+				$text .= "    {$step->out->name} = $expr;\n";
 				continue;
 			}
 			if ($step instanceof element_key_hash) {
@@ -163,10 +277,14 @@ trait Scalar_Cpp_Function
 			if ($step instanceof collection_leaf) {
 				require_once __DIR__ . '/generics.php';
 				if ($step->receiver->inline_slots) $this->uses_inline_buffers = true;
-				if ($step->buffer !== null || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
+				if ($step->buffer !== null || str_starts_with($step->op, 'sparse_') || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
 				// A single body can use both table and vector operations, in either parameter order.
-				if ($step->policy === null) $this->module_headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
+				if ($step->policy === null && $step->buffer === null) $this->module_headers['dense_vector'] = $this->header('scpp/detail/shared_vector_storage.hpp');
 				$text .= Cpp_Generics::leaf($step, $this->value($step->index));
+				continue;
+			}
+			if ($step instanceof lowered_owner_member) {
+				$text .= "    [[maybe_unused]] auto* {$step->address->name} = static_cast<unsigned char*>(static_cast<void*>({$step->owner->name})) + $step->offset;\n";
 				continue;
 			}
 			if ($step instanceof lowered_field_commit) {
@@ -178,7 +296,7 @@ trait Scalar_Cpp_Function
 					. " cb.invoke(cb.target, {$step->input->name}, {$step->output->name}); }\n";
 				continue;
 			}
-			if ($step instanceof lowered_vector_construct) {
+			if ($step instanceof lowered_owner_construct) {
 				$source = $step->source?->name ?? 'nullptr';
 				$text .= "    init({$step->to->name}, $source);\n";
 				continue;
@@ -361,11 +479,23 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_owner_constructed) {
+				if ($step->owner->exact_owner) continue;
 				$type = $step->drop->record;
-				$text .= "    static_cast<scpp_ir::allocation*>({$step->owner->name})->destroy_fields = destroy_completed_$type;\n";
+				if ($step->owner->type === 'shared') {
+					$tables = $this->owner_tables($step->allocated_type);
+					$text .= "    {$step->owner->name}->ops = &scpp_ir::record_ops<$tables, destroy_completed_$type>.life;\n";
+				} else $text .= "    static_cast<scpp_ir::allocation*>({$step->owner->name})->destroy_fields = destroy_completed_$type;\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_require) {
+				if ($plan = $step->owner->exact_owner) {
+					$read = $plan->direct ? "scpp_ir::exact::require({$step->owner->name})"
+						: "scpp_ir::exact::require({$step->owner->name}, scpp_ir::exact::offset<{$plan->layout->name}>)";
+					$text .= $step->result === null ? "    (void)$read;\n"
+						: "    [[maybe_unused]] auto& {$step->result->name} = *static_cast<{$step->result->type}*>($read);\n";
+					continue;
+				}
+				$this->requirements->need('general-ownership', 'C++ owner access');
 				if ($step->callable) $this->uses_callable_check = true;
 				$this->uses_owners = true;
 				$text .= $step->result === null ? "    (void)scpp_ir::require({$step->owner->name});\n" : "    [[maybe_unused]] auto& {$step->result->name} = *static_cast<{$step->result->type}*>(scpp_ir::" . ($step->callable ? 'require_callable' : 'require') . "({$step->owner->name}));\n";
@@ -373,20 +503,24 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_owner_write) {
 				$this->uses_owners = true;
+				$exact = $step->slot->exact_owner !== null;
+				if ($exact) $this->uses_exact_owners = true;
+				else $this->requirements->need('general-ownership', 'C++ owner write');
+				$ns = $exact ? 'scpp_ir::exact' : 'scpp_ir';
 				$rhs = match ($step->op) {
 					owner_opcode::empty => 'nullptr',
-					owner_opcode::allocate => $step->default_layout !== null ? "scpp_ir::default_record<{$step->default_layout->name}, destroy_fields_{$step->default_layout->name}"
-						. ($step->default_layout->ordered_owned_fields() ? ', true>()' : '>()')
-						: ($step->initial_value === null ? "new scpp_ir::allocation(cleanup_{$step->drop->record}::drop)"
-						: "scpp_ir::own_record<{$step->initial_value->type}" . (isset($this->owned_layouts[$step->initial_value->type]) ? ", destroy_{$step->initial_value->type}" : '') . ">({$step->initial_value->name})"),
-					owner_opcode::take => "scpp_ir::take({$step->source->name})",
-					owner_opcode::retain => "scpp_ir::retain_{$step->slot->type}({$step->source->name})",
-					owner_opcode::observe => "scpp_ir::retain_weak({$step->source->name})",
-					owner_opcode::lock => "scpp_ir::lock({$step->source->name})",
+					owner_opcode::allocate => $this->allocate_owner($step),
+					owner_opcode::take => "{$ns}::take({$step->source->name})",
+					owner_opcode::retain => "{$ns}::retain_{$step->slot->type}({$step->source->name})",
+					owner_opcode::observe => "{$ns}::retain_weak({$step->source->name})",
+					owner_opcode::lock => "{$ns}::lock({$step->source->name})",
 				};
-				if ($step->allocated_type !== null) $rhs = "scpp_ir::identify($rhs, members_$step->allocated_type, " . (isset($this->implementations[$step->allocated_type]) ? "methods_$step->allocated_type" : 'nullptr') . ')';
-				$text .= $step->initialize ? "    scpp_ir::control* {$step->slot->name} = $rhs;\n"
-					: "    scpp_ir::replace({$step->slot->name}, $rhs, scpp_ir::drop_{$step->slot->type});\n";
+				if (!$exact && $step->allocated_type !== null && !$step->dynamic_record())
+					$rhs = "scpp_ir::identify($rhs, " . $this->owner_tables($step->allocated_type) . ')';
+				$header = $exact ? ($step->slot->exact_owner->direct ? 'void' : 'scpp_ir::exact::header') : 'scpp_ir::control';
+				$release = $exact ? self::exact_release($step->slot) : "scpp_ir::drop_{$step->slot->type}";
+				$text .= $step->initialize ? "    $header* {$step->slot->name} = $rhs;\n"
+					: "    {$ns}::replace({$step->slot->name}, $rhs, $release);\n";
 				continue;
 			}
 			if ($step instanceof lowered_nullable_string_write) {
@@ -423,6 +557,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_runtime_call) {
+				$this->requirements->need("native:$step->operation", 'runtime call');
 				if ($step->access === native_access::output_slot && $step->adapter === null) {
 					$text .= $this->output_slot_call($step);
 					continue;
@@ -431,8 +566,8 @@ trait Scalar_Cpp_Function
 					$text .= $this->native_abi($step);
 					continue;
 				}
-				foreach ($step->adapter?->headers ?? [] as $header) $this->module_headers[$header] = "#include <$header>\n";
-				$this->module_headers[$step->header] = "#include <$step->header>\n";
+				foreach ($step->adapter?->headers ?? [] as $header) $this->module_headers[$header] = $this->header($header);
+				$this->module_headers[$step->header] = $this->header($step->header);
 				$declaration = $step->access === native_access::construct || ($step->result?->type === 'string' && !isset($this->string_results[$step->result->name]))
 					? 'scpp::' . $step->result->type . ' ' : '';
 				$arguments = [];
@@ -497,34 +632,33 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_string_init) {
-				$this->uses_repeat = true;
+				$this->uses_string_storage = true;
 				$rhs = 'scpp::string{' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . '}';
-				if ($step->count !== null) {
-					$this->uses_string_library = true;
-					$rhs = 'scpp::str::repeat(' . $rhs . ', ' . $this->value($step->count) . ')';
-				}
 				$text .= "    scpp::string {$step->place->name} = $rhs;\n";
 				continue;
 			}
 			if ($step instanceof lowered_source_path) {
+				$this->requirements->need('source-path', 'C++ executable-relative path');
+				$this->requirements->need('header:scpp/string/type.hpp', 'C++ executable-relative path');
 				$this->module_headers['source_path'] = Cpp_String_Literals::SOURCE_PATH_HEADER;
 				$suffix = self::literal($step->path);
 				$text .= "    scpp::string {$step->place->name} = scpp::php::source_path(SCPP_SOURCE_ROOT_FROM_EXE \"/\" $suffix);\n";
 				continue;
 			}
 			if ($step instanceof lowered_string_format) {
+				$this->requirements->need('string-format', 'C++ string formatting');
 				$this->uses_string_library = true;
 				$text .= "    scpp::string {$step->place->name} = scpp::str::format_{$step->formatter}(" . $this->value($step->value) . ");\n";
 				continue;
 			}
 			if ($step instanceof lowered_string_result) {
 				$this->string_results[$step->place->name] = true;
-				$this->uses_repeat = true;
+				$this->uses_string_storage = true;
 				$text .= "    scpp::string {$step->place->name};\n";
 				continue;
 			}
 			if ($step instanceof lowered_string_bytes) {
-				$this->uses_repeat = true;
+				$this->uses_string_storage = true;
 				$dest = $step->destination->name;
 				[$data, $length] = $this->byte_span($step->right);
 				if ($step->left === null) $text .= "    scpp::detail::append_literal($dest, $data, $length);\n";
@@ -535,6 +669,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_string_transfer) {
+				$this->uses_string_storage = true;
 				$dest = $step->destination->name;
 				$src = $step->source->name;
 				if ($step->op === string_transfer::replace && $dest === $src) continue;
@@ -547,8 +682,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_string_echo) {
-				$this->uses_output = true;
-				$text .= "    scpp::echo_string({$step->place->name});\n";
+				$text .= $this->output('text-output', "    scpp::echo_string({$step->place->name});\n");
 				continue;
 			}
 			if ($step instanceof lowered_cleanup_local) {
@@ -572,7 +706,7 @@ trait Scalar_Cpp_Function
 					$type = lowered_element_layout::native_profile($kind) ? self::result_type($kind) : generic_collection_layout::from($kind)->cpp();
 					if ($slot = $step->receiver->buffer) {
 						$kind = 'compact_' . $slot;
-						$type = self::owner_type($slot);
+						$type = self::owner_type($slot, $step->receiver->sparse);
 					}
 					$text .= "    [[maybe_unused]] auto& $step->name = *reinterpret_cast<$type*>(storage_$step->name);\n"
 						. "    scpp_generic::live result_$step->name{&g_$kind, storage_$step->name};\n";
@@ -609,6 +743,11 @@ trait Scalar_Cpp_Function
 				if ($step->destructor instanceof builtin_drop) {
 					// Ordinary native values have automatic storage duration. Only raw owners need a guard.
 					if (!$step->destructor->is_owner()) continue;
+					if ($step->receiver->exact_owner) {
+						$release = self::exact_release($step->receiver);
+						$text .= "    scpp_ir::exact::guard guard_$step->name{{$step->name}, $release};\n";
+						continue;
+					}
 					$text .= "    scpp_ir::scope_drop guard_$step->name{{$step->name}, scpp_ir::drop_{$step->destructor->value}};\n";
 					continue;
 				}
@@ -624,16 +763,8 @@ trait Scalar_Cpp_Function
 				$text .= "    $drop\n";
 				continue;
 			}
-			if ($step instanceof lowered_repeat_output) {
-				$this->uses_output = true;
-				$this->uses_string_library = true;
-				$text .= '    scpp::echo_string(scpp::str::repeat(scpp::string{' . self::literal($step->bytes) . ', ' . strlen($step->bytes)
-					. '}, ' . self::operand($step->count) . "));\n";
-				continue;
-			}
 			if ($step instanceof lowered_output) {
-				$this->uses_output = true;
-				$text .= '    scpp::echo_bytes(' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . ");\n";
+				$text .= $this->output('text-output', '    scpp::echo_bytes(' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . ");\n");
 				continue;
 			}
 			if ($step instanceof lowered_throw) {
@@ -717,7 +848,7 @@ trait Scalar_Cpp_Function
 				if ($step->standalone) {
 					$type = $step->slot->type;
 					$header = lowered_layout::NATIVE_FIELDS[$type];
-					$this->module_headers[$header] = "#include <$header>\n";
+					$this->module_headers[$header] = $this->header($header);
 					$source = $step->source === null ? '' : $this->value($step->source);
 					if ($step->operation === field_lifetime::move_new) $source = "static_cast<scpp::$type&&>($source)";
 					$text .= "    scpp::$type {$step->slot->name} = scpp::$type($source);\n";
@@ -747,9 +878,9 @@ trait Scalar_Cpp_Function
 			if ($step instanceof lowered_structural_export) {
 				if ($step->uses_owners()) $this->uses_owners = true;
 				$symbol = $step->symbol();
-				$this->uses_sequences = $this->uses_pack = $this->uses_repeat = true;
-				$this->module_headers[$step->header] = "#include <$step->header>\n";
-				$this->module_headers['scpp/encoder.hpp'] = "#include <scpp/encoder.hpp>\n";
+				$this->uses_sequences = $this->uses_pack = $this->uses_string_storage = true;
+				$this->module_headers[$step->header] = $this->header($step->header);
+				$this->module_headers['scpp/encoder.hpp'] = $this->header('scpp/encoder.hpp');
 				$this->dump_visitors[$symbol] ??= "namespace {$symbol}_abi {\n"
 					. Native_Structural_Export::visitors($step, $this->projected_field(...)) . "}\n";
 				$source = $this->value($step->source);
@@ -761,7 +892,7 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_position_index) {
-				$this->module_headers['scpp/position_index.hpp'] = "#include <scpp/position_index.hpp>\n";
+				$this->module_headers['scpp/position_index.hpp'] = $this->header('scpp/position_index.hpp');
 				if ($step->ids->buffer === null && $step->key === 'int64') $this->uses_pack = true;
 				$init = Native_Expression::position_index($step, $step->ids->name, $this->value($step->strategy),
 					$step->budget === null ? 'INT64_C(67108864)' : $this->value($step->budget));
@@ -870,9 +1001,21 @@ trait Scalar_Cpp_Function
 				$text .= "    $args[0].$method(" . implode(', ', array_slice($args, 1)) . ");\n";
 				continue;
 			}
-			if ($step->op === scalar_opcode::byte_view) {
-				$this->module_headers['scpp/str/checked_byte_view.hpp'] = "#include <scpp/str/checked_byte_view.hpp>\n";
-				$text .= "    const auto $step->result = $args[0].checked_bytes();\n";
+			if ($step->op === scalar_opcode::append_bytes) {
+				$text .= $this->append_bytes($step->arguments[0], $args[1]);
+				continue;
+			}
+			if ($step->op === scalar_opcode::view_string) {
+				$this->uses_string_storage = true;
+				$text .= "    $args[1] = scpp::string($args[0].data(), $args[0].size());\n";
+				continue;
+			}
+			if ($step->op === scalar_opcode::byte_view || $step->op === scalar_opcode::buffer_view) {
+				$this->module_headers['scpp/str/checked_byte_view.hpp'] = $this->header('scpp/str/checked_byte_view.hpp');
+				if ($step->op === scalar_opcode::buffer_view) {
+					$text .= "    const auto $step->result = [&]() {\n" . $this->byte_header($step->arguments[0], true)
+						. "        return scpp::detail::checked_byte_view::initialized(bytes.data, bytes.live);\n    }();\n";
+				} else $text .= "    const auto $step->result = $args[0].checked_bytes();\n";
 				continue;
 			}
 			if (in_array($step->op, [scalar_opcode::sequence_size, scalar_opcode::sequence_capacity], true)) {
@@ -904,8 +1047,12 @@ trait Scalar_Cpp_Function
 				$text .= self::pack_instruction($step, $args);
 				continue;
 			}
-			if (in_array($step->op, [scalar_opcode::echo_int, scalar_opcode::echo_php_bool], true)) $this->uses_output = true;
-			if ($step->callee?->record_result && !$step->callee->async) {
+			if ($step->callee?->exported_string_result()) {
+				array_unshift($args, "storage_$step->result");
+				$text .= $this->string_slot_call($step->result, 'fn_' . $step->callee->name, $args, false);
+				continue;
+			}
+			if ($step->callee?->exported_assignment() || ($step->callee?->record_result && !$step->callee->async)) {
 				array_unshift($args, $step->result);
 				if ($step->indirect?->type === 'method' && !$step->callee->static_method) $args[array_key_last($args)] = '&' . end($args);
 				$target = $step->indirect?->name ?? 'fn_' . $step->callee->name;
@@ -915,7 +1062,7 @@ trait Scalar_Cpp_Function
 			if ($step->indirect?->type === 'method' && !$step->callee->static_method) $args[array_key_last($args)] = '&' . end($args);
 			if ($step->op === scalar_opcode::string_compare) $this->uses_string_library = true;
 			$rhs = match ($step->op) {
-				scalar_opcode::exit_check => "scpp::entry_exit_checked($args[0])",
+				scalar_opcode::exit_check => $this->checked_exit($args[0]),
 				scalar_opcode::bytes_contains => "(__builtin_memchr($args[0], static_cast<int>($args[1]), $args[2]) != nullptr)",
 				scalar_opcode::byte_load => "*$args[0]",
 				scalar_opcode::byte_store => "*$args[0] = static_cast<unsigned char>($args[1])",
@@ -932,9 +1079,11 @@ trait Scalar_Cpp_Function
 				scalar_opcode::view_at => "$args[0].read($args[1])",
 				scalar_opcode::string_at => "$args[0].byte_at($args[1])",
 				scalar_opcode::string_set => "$args[0].set_byte($args[1], $args[2])",
+				scalar_opcode::float_to_integer, scalar_opcode::truncate_integer, scalar_opcode::shift_left, scalar_opcode::shift_right
+					=> $this->width_operation($step, $args[0], $args[3] ?? null),
 				scalar_opcode::checked_integer => $this->checked_word($args[0], $step->arguments[1], (bool)$step->arguments[2]),
-				scalar_opcode::echo_int => "scpp::echo_int($args[0])",
-				scalar_opcode::echo_php_bool => "scpp::echo_php_bool($args[0])",
+				scalar_opcode::echo_int => $this->output('integer-output', "scpp::echo_int($args[0])"),
+				scalar_opcode::echo_php_bool => $this->output('php-bool-output', "scpp::echo_php_bool($args[0])"),
 				scalar_opcode::owner_same => "($args[0] == $args[1])",
 				scalar_opcode::owner_present => "($args[0] != nullptr)",
 				scalar_opcode::view_size, scalar_opcode::string_size => "$args[0].size()",
@@ -962,7 +1111,7 @@ trait Scalar_Cpp_Function
 				$this->expressions[$step->result] = "($rhs)";
 				continue;
 			}
-			if ($step->op === scalar_opcode::timer) $this->module_headers['scpp/async_timer.hpp'] = "#include <scpp/async_timer.hpp>\n";
+			if ($step->op === scalar_opcode::timer) $this->module_headers['scpp/async_timer.hpp'] = $this->header('scpp/async_timer.hpp');
 			if ($step->op === scalar_opcode::wait_child) {
 				if ($this->cross_unit && $step->callee->output === 'i64' && !$step->callee->owned_task_result()) {
 					$rhs = 'wait_' . $step->callee->name . '(' . implode(', ', $args) . ')';
@@ -1040,9 +1189,15 @@ trait Scalar_Cpp_Function
 		if ($kind === scalar_return::unreachable) return "    __builtin_unreachable();\n";
 		if ($kind === scalar_return::absent) return $this->task_output !== null ? "    co_return 0;\n" : "    return;\n";
 		$result = $this->value($value);
+		if ($this->exported_assignment) return "    result = $result;\n    return;\n";
+		if ($this->exported_string_result) {
+			$this->module_headers['new'] = "#include <new>\n";
+			if ($kind === scalar_return::string_transfer) $result = "static_cast<scpp::string&&>($result)";
+			return "    ::new (result) scpp::string($result);\n    return;\n";
+		}
 		if ($kind === scalar_return::owner && $value->type === 'unique') $result = "scpp_ir::take($result)";
 		elseif ($kind === scalar_return::owner) $result = "scpp_ir::retain_{$value->type}($result)";
-		if ($kind === scalar_return::checked) $result = "scpp::entry_exit_checked($result)";
+		if ($kind === scalar_return::checked) $result = $this->checked_exit($result);
 		if ($this->task_output?->task_slot) return "    result = $result;\n    co_return 0;\n";
 		if ($this->task_output !== null) return "    co_return $result;\n";
 		return "    return $result;\n";
@@ -1091,7 +1246,7 @@ trait Scalar_Cpp_Function
 	/** Use the published native spelling for provider results in declarations, definitions and dispatch slots. */
 	private static function signature_result(scalar_signature $signature): string
 	{
-		if ($signature->void || $signature->record_result) return 'void';
+		if ($signature->void || $signature->record_result || $signature->exported_string_result() || $signature->exported_assignment()) return 'void';
 		$result = $signature->native_result_storage !== null ? ltrim($signature->native_result_storage->cpp_type(), ':')
 			: self::result_type($signature->output);
 		return $result . ($signature->return_origin !== null ? '&' : '');
@@ -1124,7 +1279,8 @@ trait Scalar_Cpp_Function
 			if ($i === 'result') continue;
 			$params[$i] = ($signature->inputs[$i] === 'view' ? 'const ' : '') . self::owner_type($slot) . "& p$i";
 		}
-		if ($signature->record_result || $signature->task_slot) array_unshift($params, self::result_type($signature->output) . '& result');
+		if ($signature->exported_string_result()) array_unshift($params, 'void* result');
+		elseif ($signature->record_result || $signature->task_slot || $signature->exported_assignment()) array_unshift($params, self::result_type($signature->output) . '& result');
 		if ($definition) foreach ($params as $i => $parameter) $params[$i] = '[[maybe_unused]] ' . $parameter;
 		return ($signature->noreturn ? '[[noreturn]] ' : '') . $name . '(' . implode(', ', $params) . ')';
 	}
@@ -1167,11 +1323,29 @@ trait Scalar_Cpp_Function
 		};
 	}
 
+	/** Use the native width and signedness selected by lowering for a normalized scalar word. */
+	private function width_operation(scalar_instruction $step, string $value, ?string $count): string
+	{
+		[, $bits, $signed] = $step->arguments;
+		$target = ($signed ? 'int' : 'uint') . $bits;
+		if ($step->op === scalar_opcode::truncate_integer) return "static_cast<{$target}_t>($value)";
+		if ($step->op === scalar_opcode::float_to_integer) {
+			$this->uses_integer_conversion = true;
+			$this->requirements->need("checked-f64-to-$target", 'C++ floating conversion');
+			return "scpp::checked_float64_to_$target(__builtin_bit_cast(double, int64_t($value)))";
+		}
+		$this->module_headers['scpp/arithmetic.hpp'] = $this->header('scpp/arithmetic.hpp');
+		$op = $step->op->name;
+		return "scpp::{$target}_$op(static_cast<{$target}_t>($value), $count)";
+	}
+
 	/** Evaluate once and retain the published conversion on the failing edge. */
 	private function checked_word(string $value, int $bits, bool $signed): string
 	{
 		$this->uses_integer_conversion = true;
-		[$low, $high] = Lowered_Declarations::integer_bounds(($signed ? 'i' : 'u') . $bits);
+		$kind = ($signed ? 'i' : 'u') . $bits;
+		$this->requirements->need($kind === 'u8' ? 'checked-byte' : "checked-$kind", 'C++ checked integer conversion');
+		[$low, $high] = Lowered_Declarations::integer_bounds($kind);
 		$target = ($signed ? 'int' : 'uint') . $bits;
 		return "[](int64_t word) -> int64_t { return word < $low || word > $high"
 			. " ? scpp::checked_int64_to_$target(word) : word; }($value)";

@@ -1,0 +1,22 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$stmt mysqli_stmt = $db->prepare("SELECT REPEAT(_binary 'a', 257), REPEAT(_binary 'b', 419)");
+if (!$stmt->execute()) { return 61; }
+$cursor mysqli_cursor = $stmt->open_cursor();
+$prior dynamic = ["previous heap-owned row"];
+$alias = $prior;
+try {
+    if ($cursor->next($prior) !== 1) { return 62; }
+    echo "completed";
+} finally {
+    if (is_string($prior[0]) && (string)$prior[0] === "previous heap-owned row"
+        && (string)$alias[0] === "previous heap-owned row") {
+        echo "prior|";
+        if ($cursor->close()) {
+            echo "drained|";
+            $retry mysqli_result = $db->query("SELECT 17");
+            $row = $retry->fetch_row();
+            if ((int)$row[0] === 17) { echo "retry"; }
+        }
+    }
+}

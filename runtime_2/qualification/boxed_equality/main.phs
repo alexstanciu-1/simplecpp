@@ -1,0 +1,43 @@
+function change(mixed &$value, mixed $next): mixed {
+    echo "R";
+    $value = $next;
+    return "a\0bcdefghijklmnopqrstuvwxyz";
+}
+
+function invalid(dynamic $value): dynamic { echo "I"; return $value; }
+function grow(float $value): float { return $value + $value; }
+function subtract(float $left, float $right): float { return $left - $right; }
+
+$large mixed = 9007199254740993;
+$rounded mixed = 9007199254740992.0;
+$adjacent mixed = 9007199254740992;
+$zero mixed = 0.0;
+$negative_zero mixed = -0.0;
+$inf mixed = grow(1.7e308);
+$nan mixed = subtract(grow(1.7e308), grow(1.7e308));
+if (!($large == $rounded) || !($rounded == $large) || $large == $adjacent
+    || $zero != $negative_zero || $inf != $inf || $nan == $nan || !($nan != $nan)) return 3;
+
+$empty mixed = "";
+$bytes mixed = "a\0b";
+$equal mixed = "a\0b";
+$different mixed = "a\0c";
+if ($empty == $bytes || $bytes != $equal || $bytes == $different) return 4;
+$heap mixed = "a\0bcdefghijklmnopqrstuvwxyz";
+$replacement mixed = "new";
+$same bool = $heap == change($heap, $replacement);
+if (!$same || $heap != $replacement) return 5;
+
+$left dynamic = "long-owned-left-string-with-nul\0end";
+$right dynamic = 9;
+if (cli_argc() === 1) {
+    $right = "long-owned-left-string-with-nul\0end";
+    echo $left == $right;
+    return 0;
+}
+$prior bool = true;
+try {
+    if (cli_argc() === 2) { $prior = invalid($left) == invalid($right); }
+    else { $prior = invalid($right) != invalid($left); }
+} finally { echo $prior; }
+return 6;

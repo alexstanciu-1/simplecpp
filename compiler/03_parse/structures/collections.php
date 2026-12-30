@@ -256,6 +256,8 @@ final class ast_append_statement extends ast_statement
 	/** PREP FACTS */
 	/** Prepared fact: inactive destination, valid only under a successful capacity check. */
 	public private(set) ?string $fresh_field = null;
+	/** Prepared fact: the direct nullable receiver is present after evaluation of the append argument. */
+	public private(set) bool $receiver_present = false;
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
 	public ?ast_storage_root $prepared_root = null;
 	/** Prepared fact: checked element conversion; null until preparation succeeds or after reset. */
@@ -277,6 +279,11 @@ final class ast_append_statement extends ast_statement
 		$this->fresh_field = $field;
 	}
 
+	public function prove_receiver_presence(): void
+	{
+		$this->receiver_present = true;
+	}
+
 	public function settle_append(int $conversion /** uint16 */, ?ast_storage_root $prepared_root): void
 	{
 		$this->conversion = $conversion;
@@ -292,6 +299,7 @@ final class ast_append_statement extends ast_statement
 	{
 		$this->collection_call = null;
 		$this->fresh_field = null;
+		$this->receiver_present = false;
 		$this->conversion = null;
 		$this->prepared_root = null;
 	}
@@ -384,16 +392,33 @@ trait prepared_index_mutation
 /** Indexed compound, e.g. factory()->items[key()] += rhs(); reuses compound facts on one indexed target. */
 final class ast_index_compound extends ast_assignment_statement
 {
-	use prepared_index_mutation;
+	use prepared_index_mutation { reset_preparation as private reset_index_preparation; }
 
+	/** PROPERTIES */
+	/** Settled only for a staged Runtime 2 boxed calculation. */
+	public private(set) ?inline_box_calculation_plan $box_calculation = null;
 	/** Native owning indexed target; its receiver is any prepared collection expression. */
 	public private(set) ast_index_expression $target;
 
+	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
 	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
 	{
 		$this->target = $target;
 		parent::__construct($target->start, $end, '', $value, assignment_intent::existing_binding, $operator);
+	}
+
+	/** METHODS */
+	public function settle_inline_box(inline_box_type_definition $type, inline_box_calculation_plan $plan, int $conversion /** uint16 */): void
+	{
+		$this->settle_compound($type, value_conversion::identity, $conversion, value_conversion::identity);
+		$this->box_calculation = $plan;
+	}
+
+	public function reset_preparation(): void
+	{
+		$this->reset_index_preparation();
+		$this->box_calculation = null;
 	}
 
 	protected function attach_assignment_value(ast_expression $value): void

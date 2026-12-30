@@ -1,0 +1,12 @@
+async function test_value(int $mode):result_or_bool<string> {
+    await async_sleep_ms(1);
+    try {
+        if ($mode === 0) return false_sentinel;
+        if ($mode === 1) return true_sentinel;
+        return str_repeat("A\0B", 24);
+    } finally {
+        await async_sleep_ms(1);
+        echo "F|";
+        if ($mode === 3) throw new Exception("replacement");
+    }
+}

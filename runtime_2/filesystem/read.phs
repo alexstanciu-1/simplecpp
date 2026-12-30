@@ -1,0 +1,13 @@
+namespace filesystem;
+
+export function read_bytes(const string &$path): result<string> {
+    return filesystem_read_bytes($path);
+}
+
+export function read_bytes_or_false(const string &$path): result_or_false<string> {
+    // The authored call propagates acquisition failures before take observes an ordinary result.
+    $bytes string;
+    take($bytes, $error, $ok) = read_bytes($path);
+    if (!$ok) { return false_sentinel; }
+    return move($bytes);
+}

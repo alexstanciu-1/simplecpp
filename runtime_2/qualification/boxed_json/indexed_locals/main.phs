@@ -1,0 +1,71 @@
+function key_mixed(mixed &$root):string {
+    echo "K";
+    $root=["group"=>["that heap-backed key was selected once"=>2]];
+    return "group";
+}
+function key_dynamic(dynamic &$root):string {
+    echo "K";
+    $child dynamic=["that heap-backed key was selected once"=>2];
+    $root=["group"=>$child];
+    return "group";
+}
+function rhs_mixed(mixed &$root,mixed &$copy,string &$name):int {
+    echo "R";
+    $root=["group"=>["that heap-backed key was selected once"=>3]];
+    $copy=$root;
+    $name="other";
+    return 7;
+}
+function rhs_dynamic(dynamic &$root,dynamic &$copy,string &$name):int {
+    echo "R";
+    $child dynamic=["that heap-backed key was selected once"=>3];
+    $root=["group"=>$child];
+    $copy=$root;
+    $name="other";
+    return 7;
+}
+function key_leaf(string &$name):string { echo "L"; return $name; }
+function update_mixed(mixed &$root,mixed &$copy,string &$name):void {
+    $root[key_mixed($root)][key_leaf($name)]=rhs_mixed($root,$copy,$name);
+}
+function update_dynamic(dynamic &$root,dynamic &$copy,string &$name):void {
+    $root[key_dynamic($root)][key_leaf($name)]=rhs_dynamic($root,$copy,$name);
+}
+function name_key(string $key):string { echo $key; return $key; }
+function missing_rhs(mixed &$root):int { echo "R"; $root=["other"=>9]; return 7; }
+function null_rhs(mixed &$root):int { echo "R"; $root=["group"=>null,"other"=>9]; return 7; }
+function failing_rhs(mixed &$root):int {
+    echo "F";
+    $root=["other"=>9];
+    $invalid mixed=null;
+    return (int)$invalid;
+}
+$mode=cli_argc()-1;
+if ($mode!==0) {
+    $root mixed=["group"=>["field"=>1]];
+    $before=$root;
+    try {
+        if ($mode===1) $root[name_key("group")][name_key("field")]=missing_rhs($root);
+        elseif ($mode===2) $root[name_key("group")][name_key("field")]=null_rhs($root);
+        else $root[name_key("group")][name_key("field")]=failing_rhs($root);
+    } finally { echo "|",(int)$before["group"]["field"],(int)$root["other"]; }
+    return 99;
+}
+
+const string ORIGINAL_KEY="that heap-backed key was selected once";
+$name=ORIGINAL_KEY;
+$root mixed=["group"=>["that heap-backed key was selected once"=>1]];
+$prior=$root;
+$copy mixed=null;
+update_mixed($root,$copy,$name);
+echo "|",(int)$prior["group"][ORIGINAL_KEY],(int)$copy["group"][ORIGINAL_KEY],(int)$root["group"][ORIGINAL_KEY],"|",$name,"|";
+$name=ORIGINAL_KEY;
+$child dynamic=["that heap-backed key was selected once"=>1];
+$shared dynamic=["group"=>$child];
+$original=$shared;
+$seen dynamic=null;
+update_dynamic($shared,$seen,$name);
+echo "|",(int)$original["group"][ORIGINAL_KEY],(int)$seen["group"][ORIGINAL_KEY],(int)$shared["group"][ORIGINAL_KEY],"|",$name,"|";
+from_cpp();
+echo "|";
+from_js();

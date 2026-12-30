@@ -58,8 +58,11 @@ trait Llvm_Sequences
 	}
 
 	/** Initialize an empty buffer using the active header or inline tag and count representation. */
-	private function empty_owner(string $owner, string $ptr): string
+	private function empty_owner(string $owner, string $ptr, bool $sparse = false): string
 	{
+		if ($sparse) {
+			return "  store [3 x i64] zeroinitializer, ptr $ptr, align 8\n";
+		}
 		$n = compact_buffer::extent($owner);
 		if (!$n) return self::empty_header(sequence_header::owner($owner), $ptr);
 		$id = 'init.tag.' . $this->next_access++;
@@ -92,13 +95,19 @@ trait Llvm_Sequences
 	}
 
 	/** Bind the element provider and optional inline extent to a buffer operation. */
-	private function owner_operation(string $owner, string $op, string $args): string
+	public function owner_operation(string $owner, string $op, string $args, bool $sparse = false): string
 	{
+		if ($sparse) {
+			$params = $op === 'drop' ? 'ptr, ptr' : 'ptr, ptr, ptr';
+			$this->scalar_helpers["sparse_owner_$op"] = "declare void @scpp_sparse_owner_$op($params)\n";
+			return "void @scpp_sparse_owner_$op(ptr @g_buffer_$owner, $args)";
+		}
 		$wide = compact_buffer::wide($owner);
 		$n = compact_buffer::extent($owner);
 		$kind = compact_buffer::provider($owner);
 		$binding = $n ? $this->inline_binding($wide) : 'buffer' . ($wide ? '64' : '');
 		$extra = $n ? ", i64 $n" : '';
+		$this->binding("scpp_{$binding}_$op", 'compact-buffers');
 		return "void @scpp_{$binding}_$op(ptr @g_buffer_$kind$extra, $args)";
 	}
 
@@ -175,6 +184,7 @@ trait Llvm_Sequences
 		if ($slots && (!$direct || $minimum !== null)) {
 			$name = 'scpp_' . $this->inline_binding($wide) . '_range';
 			$extra = $minimum === null ? 'i64 0, i1 zeroext false' : "i64 $minimum, i1 zeroext true";
+			$this->binding($name);
 			$native = $flow->call("void @$name($l, i64 $slots, $args, $extra)", '', $actions);
 			if (!$direct) return $native;
 		} elseif (!$direct || $minimum !== null) {
@@ -184,6 +194,7 @@ trait Llvm_Sequences
 			$this->scalar_helpers[$name] = "declare void @$name({$prefix}ptr, i64, ptr, i64, i64$extra)\n";
 			if ($layout !== null) $args = ($kind === null ? "ptr %$layout, " : "ptr @g_$layout, ") . $args;
 			if ($minimum !== null) $args .= ", i64 $minimum";
+			$this->binding($name);
 			$native = $flow->call("void @$name($args)", '', $actions);
 			if (!$direct) return $native;
 		}
@@ -215,6 +226,7 @@ trait Llvm_Sequences
 			: "  %$id.insufficient = icmp ugt i64 $n, %$id.room\n  %$id.reserve = icmp ugt i64 $minimum, %$id.cap\n"
 				. "  %$id.grow = or i1 %$id.insufficient, %$id.reserve\n  br i1 %$id.grow, label %$id.slow, label %$id.fits\n"
 				. "$id.slow:\n$native  br label %$id.done\n$id.fits:\n";
+		$this->binding('scpp_buffer_bytes');
 		$this->scalar_helpers['scpp_buffer_bytes'] = "declare void @scpp_buffer_bytes(ptr, ptr, i64) nounwind\n";
 		$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 		return $checks
@@ -410,6 +422,7 @@ trait Llvm_Sequences
 		$this->scalar_helpers["buffer_ops$suffix"] = '';
 		$this->scalar_helpers['buffer_descriptor'] = self::RANGE_VALUE_DESCRIPTOR;
 		foreach (['copy', 'drop', 'replace', 'assign'] as $op) {
+			$this->binding("scpp_{$prefix}_$op", 'compact-buffers');
 			$source = $op === 'drop' ? '' : ', ptr %src';
 			$effect = in_array($op, ['drop', 'replace'], true) ? ' nounwind' : '';
 			$this->definitions .= "define internal void @g.buffer{$suffix}.$op(ptr %d, ptr %dst$source)$effect {\n"
@@ -488,6 +501,9 @@ IR;
 	private function emit_range(string $name, string $type, array $fields, string $body = 'null', bool $optional = false, ?string $base = null, string $begin = 'null'): void
 	{
 		$entry = '{ i64, ptr, i64, i64 }';
+		foreach (['copy', 'move', 'destroy', 'release', 'shift'] as $operation) {
+			$this->binding("scpp_record_$operation", 'compact-buffers');
+		}
 		$this->scalar_helpers['record.range'] ??= "declare void @scpp_record_copy(ptr, ptr, ptr, i64)\n"
 			. "declare void @scpp_record_move(ptr, ptr, ptr, i64) nounwind\n"
 			. "declare void @scpp_record_destroy(ptr, ptr, i64) nounwind\n"
@@ -563,6 +579,7 @@ IR;
 			$this->record_elements($type, 'null', $name);
 			return;
 		}
+		$this->binding("g_buffer_$type", 'compact-buffers');
 		$this->scalar_helpers[$name] = "$name = external constant [7 x i64]\n";
 	}
 
@@ -654,8 +671,8 @@ IR;
 		if ($s instanceof lowered_sequence_assignment) {
 			$args = "ptr %{$s->destination->name}, ptr %{$s->source->name}";
 			if ($kind = $s->destination->buffer) {
-				if ($s->mode === sequence_assignment::move) return '  call ' . $this->owner_operation($kind, 'replace', $args) . "\n";
-				return $flow->call($this->owner_operation($kind, 'assign', $args), '', $actions);
+				if ($s->mode === sequence_assignment::move) return '  call ' . $this->owner_operation($kind, 'replace', $args, $s->destination->sparse) . "\n";
+				return $flow->call($this->owner_operation($kind, 'assign', $args, $s->destination->sparse), '', $actions);
 			}
 			switch ($s->mode) {
 				case sequence_assignment::copy:

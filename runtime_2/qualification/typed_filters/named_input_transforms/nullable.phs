@@ -1,0 +1,45 @@
+function map_nullable(?int $value):int {
+    if (!isset($value)) { echo 'map:null|'; return 42; }
+    echo 'map:word:', $value, '|';
+    if ($value < 0) { throw Exception::make('stop nullable'); }
+    return $value;
+}
+
+function nullable_input():vector<?int> {
+    echo 'nullable source|';
+    return [null, 0, 7];
+}
+
+function nullable_map():int {
+    $empty vector<?int>;
+    if (count(sequence_map($empty, map_nullable(...))) !== 0) return 1;
+    $input = nullable_input();
+    $dense = sequence_map($input, map_nullable(...));
+    if (count($dense) !== 3 || $dense[0] !== 42 || $dense[1] !== 0 || $dense[2] !== 7) return 2;
+    echo 'nullable dense|';
+    $other = collection_map($input, map_nullable(...));
+    $other[0] = 9;
+    if ($dense[0] !== 42 || isset($input[0]) || $input[1] !== 0) return 3;
+    try {
+        $stopping vector<?int> = [null, 0, -3, 8];
+        $dense = collection_map($stopping, map_nullable(...));
+        return 4;
+    } catch (Exception $error) {
+        if ($error->get_message() !== 'stop nullable' || count($dense) !== 3 || $dense[0] !== 42 || $dense[1] !== 0 || $dense[2] !== 7) return 5;
+        echo 'nullable prior|';
+    }
+    return 0;
+}
+
+function nullable_allocation():int {
+    $old vector<int> = [99];
+    $input vector<?int> = [null,0,1,2,3,4,5,6,7,8,9];
+    echo 'arm|';
+    try {
+        $old = collection_map($input, map_nullable(...));
+        echo 'commit|';
+    } finally {
+        echo 'state:', count($old), ':', $old[0], '|';
+    }
+    return 0;
+}

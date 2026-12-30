@@ -1,0 +1,246 @@
+namespace runtime_weak_identity;
+
+// Lowering delivers an existing control slot. No helper accesses its payload.
+final class OpaqueOwner {}
+data struct FlagRow {
+    public weak<OpaqueOwner> $key;
+    public bool $value;
+}
+data struct OwnerRow {
+    public weak<OpaqueOwner> $key;
+    public ?OpaqueOwner $value;
+}
+
+final class Map {
+    private bool $owners;
+    private buffer<FlagRow> $flags;
+    private buffer<OwnerRow> $values;
+    private hash<int,int> $index = [];
+    private int $sweep = 0;
+
+    public function __construct(set:$owners) {}
+
+    public function used():int {
+        if ($this->owners) { return $this->values->initialized_count(); }
+        return $this->flags->initialized_count();
+    }
+
+    public function stored_count():int { return count($this->index); }
+
+    public function key_at(int $i):weak<OpaqueOwner> {
+        if ($this->owners) {
+            $row = $this->values->read_initialized($i);
+            return $row->key;
+        }
+        $row = $this->flags->read_initialized($i);
+        return $row->key;
+    }
+
+    public function locate(int $id):int {
+        if (!$this->index->has($id)) { return -1; }
+        return $this->index[$id];
+    }
+
+    public function flag_at(int $i):bool {
+        $row = $this->flags->read_initialized($i);
+        return $row->value;
+    }
+
+    public function owner_at(int $i):?OpaqueOwner {
+        $row = $this->values->read_initialized($i);
+        return $row->value;
+    }
+
+    private function next_capacity(int $used):int {
+        if ($used === 2147483647) { throw new \Exception("hash_reserve_size_limit"); }
+        if ($used < 16) { return 16; }
+        if ($used < 1073741824) { return $used * 2; }
+        return 2147483647;
+    }
+
+    public function write(int $id, weak<OpaqueOwner> $key, bool $flag, ?OpaqueOwner $value):void {
+        $position = $this->locate($id);
+        if ($this->owners) {
+            $row OwnerRow;
+            $row->key = $key;
+            $row->value = $value;
+            if ($position >= 0) {
+                // Hold the outgoing owner until replacement is visible to reentrant code.
+                $prior = $this->values->read_initialized($position);
+                $this->values->replace_initialized($position, $row);
+                return;
+            }
+            $position = $this->values->initialized_count();
+            if ($position === $this->values->capacity()) {
+                $this->values->grow_to($this->next_capacity($position));
+            }
+            $this->values->construct_next($row);
+        } else {
+            $row FlagRow;
+            $row->key = $key;
+            $row->value = $flag;
+            if ($position >= 0) {
+                $this->flags->replace_initialized($position, $row);
+                return;
+            }
+            $position = $this->flags->initialized_count();
+            if ($position === $this->flags->capacity()) {
+                $this->flags->grow_to($this->next_capacity($position));
+            }
+            $this->flags->construct_next($row);
+        }
+        $published = false;
+        try {
+            $this->index[$id] = $position;
+            $published = true;
+        } finally {
+            if (!$published) {
+                if ($this->owners) { $this->values->truncate($position); }
+                else { $this->flags->truncate($position); }
+            }
+        }
+    }
+
+    public function erase(int $id):bool {
+        $position = $this->locate($id);
+        if ($position < 0) { return false; }
+        if ($this->owners) {
+            $prior = $this->values->read_initialized($position);
+            $empty OwnerRow;
+            $this->index->remove($id);
+            $this->values->replace_initialized($position, $empty);
+        } else {
+            $empty FlagRow;
+            $this->index->remove($id);
+            $this->flags->replace_initialized($position, $empty);
+        }
+        return true;
+    }
+
+    public function retire_expired(int $position):bool {
+        $key = $this->key_at($position);
+        $identity = __runtime_weak_identity($key);
+        return $identity !== 0 && lock($key) === null && $this->erase($identity);
+    }
+
+    public function sweep_step():void {
+        if ($this->used() === 0) { return; }
+        if ($this->sweep >= $this->used()) { $this->sweep = 0; }
+        $position = $this->sweep;
+        $this->sweep = $this->sweep + 1;
+        $this->retire_expired($position);
+    }
+
+    public function sparse():bool {
+        $used = $this->used();
+        return $used >= 64 && __runtime_bits($used, 1, 2147483647) >= $this->stored_count();
+    }
+
+    public function compacted():Map {
+        $next = new Map($this->owners);
+        $i = 0;
+        while ($i < $this->used()) {
+            $key = $this->key_at($i);
+            $id = __runtime_weak_identity($key);
+            if ($id !== 0) {
+                if ($this->owners) { $next->write($id, $key, false, $this->owner_at($i)); }
+                else { $next->write($id, $key, $this->flag_at($i), null); }
+            }
+            $i = $i + 1;
+        }
+        return $next;
+    }
+}
+
+function sweep(const ?Map &$map):void {
+    if ($map !== null) { $map->sweep_step(); }
+    if ($map !== null) { $map->sweep_step(); }
+}
+
+function put(?Map &$map, const ?OpaqueOwner &$key, bool $flag, const ?OpaqueOwner &$value, bool $owners):void {
+    $observed = weak($key);
+    $id = __runtime_weak_identity($observed);
+    sweep($map);
+    if ($map === null) {
+        $selected = new Map($owners);
+        $selected->write($id, $observed, $flag, $value);
+        $map = $selected;
+    } elseif ($map->sparse()) {
+        $map = $map->compacted();
+        $map->write($id, $observed, $flag, $value);
+    } else {
+        $map->write($id, $observed, $flag, $value);
+    }
+}
+
+function has(const ?Map &$map, const ?OpaqueOwner &$key):bool {
+    $observed = weak($key);
+    $id = __runtime_weak_identity($observed);
+    sweep($map);
+    return $map !== null && $map->locate($id) >= 0;
+}
+
+function remove(const ?Map &$map, const ?OpaqueOwner &$key):bool {
+    $observed = weak($key);
+    $id = __runtime_weak_identity($observed);
+    return $map !== null && $map->erase($id);
+}
+
+function get_flag(const ?Map &$map, const ?OpaqueOwner &$key):bool {
+    $observed = weak($key);
+    $id = __runtime_weak_identity($observed);
+    sweep($map);
+    if ($map === null) { return false; }
+    $position = $map->locate($id);
+    return $position >= 0 && $map->flag_at($position);
+}
+
+function get_owner(const ?Map &$map, const ?OpaqueOwner &$key):?OpaqueOwner {
+    $observed = weak($key);
+    $id = __runtime_weak_identity($observed);
+    sweep($map);
+    if ($map === null) { return null; }
+    $position = $map->locate($id);
+    if ($position < 0) { return null; }
+    return $map->owner_at($position);
+}
+
+function prune(const ?Map &$map):int {
+    $removed = 0;
+    $i = 0;
+    while ($map !== null && $i < $map->used()) {
+        if ($map->retire_expired($i)) { $removed = $removed + 1; }
+        $i = $i + 1;
+    }
+    return $removed;
+}
+
+function begin(const ?Map &$map, buffer<weak<OpaqueOwner>> &$keys):void {
+    if ($map === null) { return; }
+    $keys->grow_to($map->stored_count());
+    $i = 0;
+    while ($i < $map->used()) {
+        $key = $map->key_at($i);
+        if (__runtime_weak_identity($key) !== 0) { $keys->construct_next($key); }
+        $i = $i + 1;
+    }
+}
+
+function next(const ?Map &$map, const buffer<weak<OpaqueOwner>> &$keys, int &$index,
+    ?OpaqueOwner &$key, bool &$flag, ?OpaqueOwner &$value, bool $owners):bool {
+    if ($map === null) { return false; }
+    while ($index < $keys->initialized_count()) {
+        $observer = $keys->read_initialized($index);
+        $index = $index + 1;
+        $owner = lock($observer);
+        if ($owner === null) { continue; }
+        $id = __runtime_weak_identity($observer);
+        $position = $map->locate($id);
+        if ($position < 0) { continue; }
+        if ($owners) { $value = $map->owner_at($position); }
+        else { $flag = $map->flag_at($position); }
+        $key = $owner;
+        return true;
+    }
+    return false;
+}

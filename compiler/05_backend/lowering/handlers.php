@@ -70,6 +70,7 @@ trait Lowered_Handlers
 	/** Reserve the slot that holds a return value across finalization. */
 	private function saved_result(): scalar_place
 	{
+		if (isset($this->function->signature->shared?->record->providers['init'])) return $this->fresh_owner($this->binders['result'], null);
 		if ($this->optional_record_result !== null) return $this->new_optional_record($this->optional_record_result)->storage;
 		if ($this->function->signature->constructs_native_result()) return $this->guarded_native_slot($this->function->signature->output);
 		if ($this->native_return_storage !== null) return $this->opaque_slot($this->native_return_storage);
@@ -82,7 +83,7 @@ trait Lowered_Handlers
 			++$this->next_guard;
 			return $slot;
 		}
-		// A suspending finalizer can replace the pending return. Keep the saved collection live until that decision.
+		// A finalizer can replace the pending return. Keep the saved collection live until that decision.
 		$vector = in_array($type, lowered_layout::VECTOR_MEMBERS, true);
 		if ($vector || in_array($type, lowered_layout::HASH_MEMBERS, true)
 			|| lowered_hash_storage::tryFrom($type) !== null || lowered_weak_hash::tryFrom($type) !== null) {
@@ -92,7 +93,7 @@ trait Lowered_Handlers
 		}
 		if ($this->function->signature->sequence_element !== null)
 			return $this->empty_sequence_slot($this->sequence_return_storage);
-		if ($this->function->signature->async && $this->function->signature->record_result)
+		if ($this->function->signature->record_result && isset($this->function->layouts[$type]))
 			return $this->record_layout_slot($this->function->layouts[$type]);
 		if ($this->function->signature->boxed_result()) {
 			$slot = $this->function->place($type);
@@ -102,7 +103,8 @@ trait Lowered_Handlers
 			return $slot;
 		}
 		if ($type === 'string') return $this->string_literal_slot('');
-		if (in_array($type, ['result_int64', 'exception', 'nullable_string'], true)) return $this->native_value_slot($type);
+		if ($this->authored_inline_result($type)
+			|| lowered_word_result::tryFrom($type) !== null || in_array($type, ['exception', 'nullable_string'], true)) return $this->native_value_slot($type);
 		$slot = $this->function->place($type);
 		if ($this->function->signature->owner_result()) {
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
@@ -160,6 +162,11 @@ trait Lowered_Handlers
 			// All incoming branches now own the saved slot, regardless of how it was acquired.
 			$kind = scalar_return::sequence_transfer;
 		}
+		elseif ($kind === scalar_return::result && (carrier_storage::reserved_layout($frame->saved->type) !== null
+			|| $this->authored_inline_result($frame->saved->type)
+			|| $this->authored_word_result($frame->saved->type))) {
+			$this->function->define(scalar_opcode::collection_move_replace, [$frame->saved, $value]);
+		}
 		elseif ($kind === scalar_return::result && (lowered_hash_storage::tryFrom($frame->saved->type) !== null || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->record_table !== null) $this->function->define(scalar_opcode::hash_take, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->constructs_native_result()) {
@@ -179,8 +186,12 @@ trait Lowered_Handlers
 	/** Replay a saved return after the finalizer and its locals have finished. */
 	private function resume_return(finalizer_exits $frame): void
 	{
-		if ($this->optional_record_result !== null) $this->resume_optional_record($frame->saved);
-		elseif ($this->function->signature->async && $this->function->signature->record_result) {
+		if ($frame->saved?->type === 'element') {
+			$outer = end($this->finalizers);
+			$out = $outer ? $outer->saved : new scalar_place('out', 'element');
+			$this->function->instructions[] = new lowered_owner_construct($out, $frame->saved, $this->binders['result']);
+		} elseif ($this->optional_record_result !== null) $this->resume_optional_record($frame->saved);
+		elseif ($this->function->signature->record_result && isset($this->function->layouts[$frame->saved->type])) {
 			$outer = end($this->finalizers);
 			$slot = $outer ? $outer->saved : new scalar_place('result', $frame->saved->type);
 			$this->copy_record($slot, $frame->saved, move_strings: true, transfer_members: true);
@@ -196,6 +207,17 @@ trait Lowered_Handlers
 	/** Lower the catch dispatch and its enclosing cleanup boundaries. */
 	private function handlers(ast_try_statement $s): void
 	{
+		$has_derived = array_any($s->handlers, static fn($handler) => $handler->binding->type_def() !== type_registry::exception());
+		$tagged = $s->handlers && $this->requirements?->provides('authored-root-catch')
+			&& (!$has_derived || $this->requirements->provides('authored-derived-exception'));
+		$role = match (true) {
+			$tagged && $has_derived => 'authored-derived-exception',
+			$tagged => 'authored-root-catch',
+			!$s->handlers && $this->requirements?->provides('protected-exits') => 'protected-exits',
+			default => 'exceptions',
+		};
+		if ($tagged && $has_derived) $this->requirements->need('authored-root-catch');
+		$this->requirements?->require_at($role, $s);
 		if (!$s->handlers) {
 			$this->scoped(fn() => $this->block_statements($s->body));
 			return;
@@ -208,12 +230,16 @@ trait Lowered_Handlers
 		$this->function->instructions[] = $dispatch;
 		foreach ($s->handlers as $handler) {
 			$next = $this->label('next_catch');
-			$this->scoped(function () use ($handler, $pending, $done, $next) {
+			$this->scoped(function () use ($handler, $pending, $done, $next, $tagged) {
 				$type = $handler->binding->type_def();
 				if (self::error_type($type) !== 'exception') Scalar_Lowering::unsupported($handler);
 				$name = $type instanceof shared_record_type_definition ? $type->payload->declaration->name() : '';
 				$slot = $this->locals[spl_object_id($handler->binding)] = $this->native_value_slot('exception');
-				$match = $this->function->define(scalar_opcode::pending_matches, [$pending, $this->string_literal_slot($name), $slot]);
+				if (!$tagged) $args = [$pending, $this->string_literal_slot($name), $slot];
+				elseif ($type instanceof shared_record_type_definition) {
+					$args = [$pending, $slot, Lowered_Declarations::symbol($type->payload->name)];
+				} else $args = [$pending, $slot];
+				$match = $this->function->define(scalar_opcode::pending_matches, $args);
 				$arm = $this->label('catch_body');
 				$this->function->instructions[] = new lowered_branch('ne', $match, 0, $arm, $next);
 				$this->function->instructions[] = $arm;
@@ -237,8 +263,12 @@ trait Lowered_Handlers
 				$this->handlers($s);
 				return;
 			}
-			$frame = new finalizer_exits($this->label('finally'), $this->function->place(), ($s->protected_completion & statement_completion::returns) && !$this->function->signature->void ? $this->saved_result() : null);
-			if ($frame->saved !== null && $this->function->signature->task_slot) $this->guard_saved_record($frame);
+			$save = ($s->protected_completion & statement_completion::returns)
+				&& (!$this->function->signature->void || isset($this->function->signature->shared?->record->providers['init']));
+			$frame = new finalizer_exits($this->label('finally'), $this->function->place(), $save ? $this->saved_result() : null);
+			if ($frame->saved !== null && ($this->function->signature->task_slot || $this->function->signature->record_result)) {
+				$this->guard_saved_record($frame);
+			}
 			$pending = $this->native_value_slot('pending');
 			$failed = $this->label('unwind_finally');
 			$done = $this->label('finally_done');

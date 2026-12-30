@@ -1,0 +1,16 @@
+$prior string = "prior";
+$commands vector<string> = ["", "printf bad\0suffix", "\0printf bad"];
+foreach ($commands as $command) {
+    try {
+        take($prior, $ok) = shell_exec($command);
+        return 2;
+    } catch (Exception $expected) {
+        if ($expected->get_message() !== "shell_exec requires a nonempty command without NUL"
+            || $expected->get_file() !== "" || $expected->get_line() !== 0 || $prior !== "prior") {
+            return 3;
+        }
+        echo "|caught";
+    } finally {
+        echo "|finally";
+    }
+}

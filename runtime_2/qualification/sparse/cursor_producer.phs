@@ -1,0 +1,47 @@
+struct SparseHolder {
+    public SparseProbe<int,int> $table;
+    public function __destruct() {echo "H";}
+}
+
+struct RowGuard {
+    public function __destruct() {echo "D";}
+}
+
+function private_rows(SparseProbe<int,int> $table): Iterator<int,int> {
+    try {
+        foreach ($table as $key => $value) {
+            try {
+                $guard RowGuard;
+                yield $key => $value;
+            }
+            finally {echo "I", $value;}
+        }
+    }
+    finally {echo "O";}
+}
+
+function borrowed_rows(shared<SparseHolder> $owner): Iterator<int,int> {
+    try {
+        foreach ($owner->table as $key => $value) {
+            try {
+                $guard RowGuard;
+                yield $key => $value;
+            }
+            finally {echo "I", $value;}
+        }
+    }
+    finally {echo "O";}
+}
+
+function narrow_rows(shared<SparseHolder> $owner): Iterator<uint8> {
+    try {
+        foreach ($owner->table as $value) {
+            try {
+                $guard RowGuard;
+                yield $value;
+            }
+            finally {echo "I", $value;}
+        }
+    }
+    finally {echo "O";}
+}

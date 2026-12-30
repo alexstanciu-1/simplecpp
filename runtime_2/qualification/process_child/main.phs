@@ -1,0 +1,43 @@
+$args = cli_arguments();
+$exe string = $args[1];
+$cwd string = $args[2];
+$input string = str_repeat("input\0", 16384);
+$literal vector<string> = ["", 'literal ;$ argv', $cwd];
+$proc process_handle = process_start($exe, $literal, $input, 0, $cwd);
+$alias = $proc;
+$done bool = process_wait($alias);
+$first process_output = process_result($proc);
+if (!$done || $first->exit_code !== 127 || $first->signal !== 0 || $first->timed_out || $first->stopped
+    || $first->stdout_text !== (str_repeat("O\0", 65536) . $input)
+    || $first->stderr_text !== str_repeat("E\0", 65536)) { return 11; }
+
+$missing string = $cwd . "/missing-program";
+take($proc, $error, $ok) = process_start($missing, $literal, "", 0);
+if ($ok || !str_starts_with($error->get_message(), "process_start/exec: ")
+    || $error->get_file() !== "" || $error->get_line() !== 0) { return 12; }
+echo $error->get_message(), "|";
+$after process_output = process_result($proc);
+if ($after->stdout_text !== $first->stdout_text) { return 13; }
+
+$closed bool = process_close($alias);
+if (!$closed || !is_success(process_close($proc)) || is_success(process_poll($proc))) { return 14; }
+take($after, $error, $ok) = process_result($proc);
+if ($ok || $after->stderr_text !== $first->stderr_text || $first->exit_code !== 127) { return 15; }
+
+$sleep vector<string> = ["10"];
+take($proc, $error, $ok) = process_start("/bin/sleep", $sleep, "", 2);
+if (!$ok) { return 16; }
+$timed_done bool = process_wait($proc);
+$timed process_output = process_result($proc);
+if (!$timed_done || !is_success(process_close($proc)) || !$timed->timed_out
+    || $timed->stopped || $timed->exit_code !== -1 || $timed->signal !== 9) { return 17; }
+
+take($proc, $error, $ok) = process_start("/bin/sleep", $sleep, "", 0);
+if (!$ok) { return 18; }
+$pending bool = process_poll($proc);
+if ($pending || is_success(process_result($proc))) { return 19; }
+$stopped bool = process_stop($proc);
+$stopped_done bool = process_wait($proc);
+$second process_output = process_result($proc);
+if (!$stopped || !$stopped_done || $second->timed_out || !$second->stopped || $second->signal !== 9) { return 20; }
+echo "127|snapshot|timeout|stop";

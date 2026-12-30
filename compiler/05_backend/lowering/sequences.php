@@ -6,14 +6,22 @@ namespace scpp\compiler;
 /** Static projection of the same physical slot used by a dense sequence. */
 final class compact_buffer
 {
-	public function __construct(public private(set) string $element)
+	/** PROPERTIES */
+	public private(set) string $element;
+	public private(set) bool $sparse;
+
+	/** CONSTRUCTOR */
+	public function __construct(string $element, bool $sparse = false)
 	{
+		$this->element = $element;
+		$this->sparse = $sparse;
 	}
 
+	/** STATIC METHODS */
 	/** The owner key includes counter policy. The range provider depends on T alone. */
 	public static function owner(buffer_type_definition $type, ?string $element = null): string
 	{
-		$element ??= self::slot($type->element_type);
+		$element = Physical_Storage::compact_nullable_text($type) ? 'shared' : ($element ?? self::slot($type->element_type));
 		$prefix = $type->wide ? 'wide_' : '';
 		if (!$type->inline) return $prefix . $element;
 		$size = $type->storage_bound();
@@ -68,6 +76,24 @@ final class compact_buffer
 	{
 		return Scalar_Function_Lowering::dense_slot($type->buffer_type())
 			?? throw new \LogicException("Missing physical provider for $type->name");
+	}
+
+	/** Recover the complete owner policy before selecting its element provider. */
+	public static function nested_owner(string $slot): ?string
+	{
+		return str_starts_with($slot, 'compact_') ? substr($slot, 8) : null;
+	}
+
+	public static function dense_child(string $slot): ?string
+	{
+		$key = self::nested_owner($slot);
+		return $key === null ? null : self::child($key);
+	}
+
+	/** Only a header without inline storage and with 32-bit counters uses erased dense field operations. */
+	public static function erased_owner(string $key): bool
+	{
+		return !self::wide($key) && !self::extent($key);
 	}
 
 	public static function trivial(string $slot): bool
@@ -275,7 +301,10 @@ trait Lowered_Sequences
 			$layout->require_range($this->function->layouts);
 			return $layout->name;
 		}
-		if ($layout->stored_value === null && $layout->fields && !$layout->scalar_fields_only($this->function->layouts) && !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
+		$compact = $type instanceof buffer_type_definition && Generic_Policy::compact_buffers();
+		if ($layout->stored_value === null && $layout->fields
+			&& !$layout->scalar_fields_only($this->function->layouts, allow_empty: $compact)
+			&& !Lowered_Declarations::vector_value_record($element)) Scalar_Lowering::unsupported($element->declaration);
 		return $layout->name;
 	}
 
@@ -288,6 +317,9 @@ trait Lowered_Sequences
 			$bound = $container->buffer;
 			$owner = compact_buffer::owner($type);
 			if ($bound !== 'forward_' . $owner) $container->bind_buffer($owner);
+			if ($action === sequence_action::select && $type->element_type instanceof buffer_type_definition) {
+				$item->bind_buffer(compact_buffer::owner($type->element_type));
+			}
 		}
 		$element = $this->sequence_type($type);
 		$drop = $type->element_type instanceof record_type_definition ? ($this->declarations->destructors[$type->element_type->declaration->name()] ?? null) : null;
@@ -440,7 +472,7 @@ trait Lowered_Sequences
 			$base = $this->sequence_source($e->receiver);
 			$slot = $this->function->temporary_place('sequence');
 			$index = $this->value($e->arguments[0]);
-			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $this->buffer_layout($e->type_def()));
+			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $this->buffer_layout($e->type_def(), $e->receiver->type_def()->inline > 0));
 			$this->sequence_op(sequence_action::select, $e->receiver->type_def(), $base, $slot, $index);
 			$copy = $this->function->place('sequence');
 			$this->sequence_op(sequence_action::copy, $e->type_def(), $copy, $slot);
@@ -895,7 +927,18 @@ trait Lowered_Sequences
 	/** Bind a produced sequence directly or make an owned snapshot for the local. */
 	private function sequence_local(ast_local_declaration $local): void
 	{
-		$this->locals[spl_object_id($local)] = $this->owned_sequence_value($local->type_def(), $local->initializer);
+		$type = $local->type_def();
+		if ($type instanceof buffer_type_definition && $this->function->signature->shared) {
+			$slot = $this->locals[spl_object_id($local)] = $this->function->place('sequence');
+			$slot->bind_policy($type->wide, $type->inline);
+			$this->function->forwarded_storage[$slot->name] = $this->buffer_layout($type->element_type, $type->inline > 0);
+			$this->function->instructions[] = new lowered_owner_construct($slot);
+			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $slot);
+			++$this->next_guard;
+			return;
+		}
+		if ($type instanceof buffer_type_definition) $this->require_buffer_element($type, $local);
+		$this->locals[spl_object_id($local)] = $this->owned_sequence_value($type, $local->initializer);
 	}
 
 	/** A live empty destination can receive a transfer or be dropped on any intervening exit. */

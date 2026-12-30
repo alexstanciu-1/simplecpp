@@ -10,7 +10,7 @@ A developer can install Simple C++, build a multi-module application using strin
 
 ## Agreed preview decisions
 
-These are release targets. The current checkout still requires explicit SDK and LLVM selection for independent builds. The linked contracts own language behavior.
+These are release targets. The default preset publishes the authored SDK. The R02 candidate selects independent LLVM for standard application and library builds. The linked contracts own language behavior.
 
 1. Ship a developer preview with an explicit compatibility matrix.
 2. Target Linux x86-64 with qualified Clang/LLVM and libc++. Qualify WSL2 separately before claiming support.
@@ -34,9 +34,9 @@ These are release targets. The current checkout still requires explicit SDK and 
 
 ## Release baseline
 
-[S1–S8 stabilization](stabilization_results.md) at `18f542af8` passed 986/986 default and 1,056/1,056 with all modules on dev002. All names in the [original failure inventory](baseline_failures.tsv) passed. Keep the [original baseline and R01/R02 audit](release_baseline.md) for comparison. Review frontend packaging, module exclusions and integration before switching defaults.
+[S1–S8 stabilization](stabilization_results.md) at `18f542af8` passed 986/986 default and 1,056/1,056 with all modules on dev002. All names in the [original failure inventory](baseline_failures.tsv) passed. Keep the [original baseline and R01/R02 audit](release_baseline.md) for comparison. See the subsequent [R01](r01_results.md) and [R02](r02_results.md) migration evidence.
 
-At `be4611ff3` on `codex/unified-generics`, [G4G integrated verification](../unified_generics/runtime_g4_lifetime_audit.md#integrated-replay) supersedes the earlier 127/148 checkpoint. All 148 projects matched across six configurations, including the 21 previously blocked lifetime cases. The new collection SDK is still opt-in. The [distribution boundary](../unified_generics/runtime_surface_g4.md#distribution-boundary-for-the-retained-frontend) and default-suite failures remain open.
+At `be4611ff3` on `codex/unified-generics`, [G4G integrated verification](../unified_generics/runtime_g4_lifetime_audit.md#integrated-replay) supersedes the earlier 127/148 checkpoint. All 148 projects matched across six configurations, including the 21 previously blocked lifetime cases. At that checkpoint the collection SDK was opt-in. The [distribution boundary](../unified_generics/runtime_surface_g4.md#distribution-boundary-for-the-retained-frontend) and default-suite failures were addressed by R01 and stabilization.
 
 ## Sequence
 
@@ -49,7 +49,8 @@ At `be4611ff3` on `codex/unified-generics`, [G4G integrated verification](../uni
 | Application portfolio · R06 | Run unchanged source and independent oracles, beginning with queue-report, a multi-module library and hotel data processing. |
 | Composition · R03 | Reconcile matrix expectations and application failures across published families and flavors. |
 | Reliability · R04 | Resolve diagnostic, lifetime, concurrency, sanitizer and incremental failures for supported operations. |
-| Alpha | Accept R01–R05, freeze architecture and defaults, and classify outstanding issues. |
+| Runtime publication · RT1 | Review the [integrated results](rt1_results.md), including the linked size increase and remaining native services, before the freeze. |
+| Alpha | Accept R01–R05 and the RT1 proof, freeze architecture and defaults, and classify outstanding issues. |
 | Performance · R07 | Review budgets and matched scalability, resource and execution measurements, including G4.H. |
 | Distribution · R06/R08 | Qualify the portfolio, clean packages, upgrades, documentation and release CI. |
 | Beta and candidates · R09 | Accept R06–R08, freeze the supported surface and qualify exact artifacts before approved publication. |
@@ -72,6 +73,8 @@ Preserve source compatibility within the published stable subset, with reviewed 
 
 ### R01 — Complete runtime migration
 
+[Provider switch and verification](r01_results.md) records the development-only native frontend decision, the new default, reference rollback and module limitations.
+
 1. Preserve the G4G evidence and reconcile the development line with `v0.2/develop-php`. Review divergent changes before integration. Keep a reproducible pre-switch reference.
 2. Qualify the retained frontend against the same runtime as applications. Separate the PHP analysis service from the translated native development tool. If shipped, qualify the latter’s private adapter, binary64 support and OpenSSL through declared native dependencies and artifacts. Keep linker selection in the qualified build configuration. Keep ordinary installed SDK dependency validation intact.
 3. Qualify supported optional modules, partial profiles, removal and recovery. Republish SDKs from clean inputs. Exercise source and installed clients, including clients without provider sources.
@@ -80,20 +83,19 @@ Preserve source compatibility within the published stable subset, with reviewed 
 
 ### R02 — Make LLVM the production backend
 
-1. Inventory explicit and implicit backend selection across CLI, retained sessions, project bundles, examples, SDK publication, libraries, build scripts and tests. Cover [host options](../../../compiler/host/program.php), [incremental builds](../../../compiler/compiler/incremental_project.php) and the [native build guide](../../../compiler/docs/native_build.md). Resolve the C++-only `program` route and native model exports explicitly.
-2. Compare the supported language and runtime surface across emitters. Close LLVM gaps using ordinary preparation and common lowering. Retain the installed structural JSON and dump paths and qualify native record layout requirements separately. Record any remaining generated native adapter units and why they are needed.
-3. Verify clean, retained, no-change and incremental builds, including switching backends under one cache root with separate backend outputs, stale SDK pins, failed edits, recovery and executable publication. Keep the ordinary Clang executor as a reference. Decide threaded compilation and LTO independently.
-4. Make LLVM the default for application and library builds. Assert backend identity in tests without passing a backend flag. Verify release builds with the C++ application emitter unavailable, without silent fallback. Preserve explicit reference runs through qualification.
+[R02 verification](r02_results.md) records the [16 original rejections](r01_independent_gaps.tsv), both migration checkpoints and the installed consumer tests. Standard `project` and `build` commands select independent LLVM, including source library dependencies. Keep the authored SDK fixed when using `--ir-cpp` to compare backends.
 
-Track the full application emitter separately from native bindings. The installed profile has passed the independence gate. Audit residual reference and checkout paths including the optional [runtime_bindings.cpp](../../../compiler/05_backend/emit_llvm/bundle.php#L98) and [library support selection](../../../compiler/host/library.php#L111). Classify each operation as a direct ABI call, reusable native support or application-specific adapter. Prove JSON decoding, structural dumps and managed record layouts work with the full C++ emitter unavailable. Keep required native support available for that test. Verify the cold build also avoids C++ qualification probes and generated adapters.
+Repeat emitter exclusion and the process trace on the relocated R04 consumer. R05 owns clean discovery and R08 qualifies the distribution. Keep native support and application emission separate. The checkout still has development workflows that generate C++ and the producer builds native support before distribution. The release packaging gate must exclude those application workflows and qualify discovery on a clean host.
 
 ### R03 — Close generic and language composition gaps
 
-Use the agreed support matrix and early application failures to bound this work. Refresh actual provider eligibility and generic temporary storage limits. Test large managed records, nullable payloads, repeated and reordered binders, field and method forwarding, constraints and independently compiled libraries. Count shared bodies, concrete fallbacks and physical adapters separately. Require a reason for each retained fallback.
+Use the [v0.2 support matrix](support_v02.tsv) and early application failures to bound this work. The [R03 replay](r03_results.md) separates language coverage from implementation sharing. [R03B](r03b_results.md) isolated two remaining local algorithms. [R03C](r03c_results.md) shares both in the installed matrix. Preserve the oversized storage fallback and count owner initialization hooks separately. Refresh actual provider eligibility and generic temporary storage limits. Test large managed records, nullable payloads, repeated and reordered binders, field and method forwarding, constraints and independently compiled libraries. Count shared bodies, concrete fallbacks and physical adapters separately. Require a reason for each retained fallback.
 
 Extend the existing declarative matrices across operators, conversions, calls, storage, aliases, lifetime, control flow, suspension, declarations and binding. Exercise nested vectors and maps in both directions. Check each published case from parsing and symbol collection through preparation, lowering and execution. Distinguish intentional diagnostics, unpublished combinations and implementation failures. Keep generated programs outside Git.
 
 ### R04 — Establish release reliability
+
+[R04 qualification](r04_results.md) adopted the grouped ordered hash from `dd84a3314` in the standard SDK. Preserve the collision, order, rollback and old/new SDK replay as release checks. Keep the four-buffer ABI and exclude experimental calling conventions. R07 will measure speed and deletion costs.
 
 Classify every default failure by reproducer, baseline, environment, owner and disposition. Review frozen expectations against the owning contracts before changing them. Qualify diagnostics, construction rollback, relocation, exceptional exits, final release, concurrency and thread confinement. Verify clean and incremental equivalence after edits, removals, invalid inputs and recovery. Check deterministic SDK publication and rejection of incompatible artifacts.
 
@@ -101,7 +103,15 @@ For every unexpected failure, add a regression test with a fix, agree on a restr
 
 ### R05 — Make the normal developer workflow usable
 
-Audit existing launchers before adding commands. Immediately after the switches, qualify version discovery, check, build and run outside the checkout. Discover the SDK, compiler tools, layout facts, include paths and output locations automatically. Keep backend flags and manual pins out of the ordinary workflow. Complete the remaining work before Alpha. Provide a runnable starter, a test workflow, debug and release profiles, incremental rebuilds, source locations and actionable diagnostics. Evaluate stdin execution separately. Proposed command names such as `scpp build` require CLI review. Test from outside the repository.
+[R05 results](r05_results.md) cover the [public launcher](../../../compiler/docs/developer_commands.md), project and standalone execution, tests, incremental profiles and automatic discovery outside the checkout. Preserve the relocated checks on both SDK profiles. Review source dependency publication during check, diagnostics and the debug profile before Alpha. R08 repeats discovery on a clean host with the packaged distribution.
+
+### Runtime consolidation before Alpha
+
+Apply the [authority contract](../../authored_libraries.md#runtime-implementation-and-authority) and [RT1–RT9 roadmap](../unified_generics/runtime_roadmap.md#direction). RT1 must demonstrate ordinary source-only additions to the runtime within a qualified signature profile. Recheck R01 provider compatibility, R02 LLVM independence, R03 composition, R04 lifetime and R05 installed workflow on the resulting candidate. Remaining algorithm migrations can follow Alpha. Preserve ordered hashes and evaluate optimization policy separately under R07.
+
+RT1 establishes the [one-way native dependency](../../native_abi.md#native-core-dependency-direction) for migrated components. Track remaining reverse dependencies separately. [Authored reference counting and ownership optimization](../unified_generics/runtime_roadmap.md#independent-core-and-ownership-follow-ups) are later qualification work outside the Alpha gate.
+
+The [RT2 production plan](rt2_integration.md) reviews the P9 sparse storage checkpoint and its optimizations. [RT2B results](rt2b_results.md) qualify an 8-byte count header for closed local groups and a 16-byte dynamic header for escaping application records. Neither changes the Alpha gate. After RT7A, follow the [RT-R0–RT-R7 migration](../unified_generics/runtime_roadmap.md#direction). The migration branch may temporarily omit providers. Review restoration against the release checklist before promotion. See [component review gates](../unified_generics/runtime_roadmap.md#component-consolidation) and the [independent optimization backlog](../runtime_optimizations/README.md).
 
 ### R06 — Qualify representative applications
 

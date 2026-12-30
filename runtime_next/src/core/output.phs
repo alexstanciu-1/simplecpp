@@ -1,0 +1,39 @@
+use function scpp\native\libc\read;
+
+// The last argument can replace the active allocation. Resolve the tail after it.
+function promote(buffer<byte,4> &$bytes, int &$calls):int {
+    ++$calls;
+    $bytes->grow_to(400);
+    return 3;
+}
+function append_three(buffer<byte,4> &$bytes, int &$calls):int {
+    return read(0, $bytes, promote($bytes, $calls));
+}
+
+function check_output():int {
+    $tiny buffer<byte,4>;
+    $tiny->construct_next((byte)64);
+    $bulk buffer<byte,160,64>;
+    $plain buffer<byte>;
+    $wide buffer<byte,0,64>;
+    $plain->grow_to(8);
+    $wide->grow_to(8);
+    if (read(0, $tiny, 0) !== 0 || $tiny->initialized_count() !== 1) { return 1; }
+    try { read(0, $tiny, -1); return 2; } catch (Exception $negative) {}
+    try { read(0, $tiny, 4); return 3; } catch (Exception $full) {}
+    if (read(0, $tiny, 3) !== 3 || $tiny->initialized_count() !== 4) { return 4; }
+    if ((int)$tiny->read_initialized(0) !== 64 || (int)$tiny->read_initialized(3) !== 99) { return 5; }
+    $calls = 0;
+    if (append_three($tiny, $calls) !== 3 || $calls !== 1 || $tiny->initialized_count() !== 7) { return 6; }
+    if ((int)$tiny->read_initialized(4) !== 100 || (int)$tiny->read_initialized(6) !== 102) { return 7; }
+    if (read(0, $bulk, 2) !== 2 || (int)$bulk->read_initialized(1) !== 104) { return 8; }
+    if (read(0, $plain, 1) !== 1 || (int)$plain->read_initialized(0) !== 105) { return 9; }
+    if (read(0, $wide, 8) !== 2 || (int)$wide->read_initialized(1) !== 107) { return 10; }
+    if (read(0, $wide, 1) !== 0 || $wide->initialized_count() !== 2) { return 11; }
+    if (read(-1, $wide, 1) !== -1 || $wide->initialized_count() !== 2) { return 12; }
+    // Test driver simulates partial acquisition with failure and an invalid report.
+    if (read(220, $bulk, 1) !== -1 || $bulk->initialized_count() !== 2) { return 13; }
+    try { read(221, $bulk, 1); return 14; } catch (Exception $bad_count) {}
+    if ($bulk->initialized_count() !== 2 || (int)$bulk->read_initialized(0) !== 103) { return 15; }
+    return 0;
+}

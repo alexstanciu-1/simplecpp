@@ -1,0 +1,17 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$stmt mysqli_stmt = $db->prepare("SELECT CONCAT(_binary 'a', 0x00, REPEAT(_binary 'x', 257), 0xff) AS payload");
+if (!$stmt->execute()) { return 61; }
+$c mysqli_cursor = $stmt->open_typed_cursor(new mysqli_layout("s"));
+$prior = "old";
+try {
+    if ($c->advance() !== 1) { return 62; }
+    $prior = $c->get_string(0);
+    echo "completed|";
+} finally {
+    if ($prior === "old" && db_cursor_close($c)) {
+        echo "prior|drained|";
+        $retry mysqli_result = $db->query("SELECT 1");
+        if ($retry->num_rows === 1) { echo "retry"; }
+    }
+}

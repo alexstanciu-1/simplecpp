@@ -17,6 +17,12 @@ final class Type_Resolution
 			&& self::collection(self::VARIADIC_FAMILY, $published->write_type(), null) === $published;
 	}
 
+	/** Runtime 2 builds this pack as the ordinary authored integer vector. */
+	public static function authored_int_pack(?type_definition $type): bool
+	{
+		return Generic_Policy::projected_locals() && library_collection::authored($type)?->name === 'vector<int64>';
+	}
+
 	/** Pack eligibility belongs to the source publication. Use the actual element identity in the body. */
 	public static function pack_element(type_definition $type): type_definition
 	{
@@ -122,6 +128,9 @@ final class Type_Resolution
 			if ($element === null || ($second !== null && $key === null)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unknown yield output type');
 			}
+			if ($element instanceof inline_box_type_definition || $key instanceof inline_box_type_definition) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline boxed scalars have no published yield transport');
+			}
 			if ($element instanceof record_type_definition || $key instanceof record_type_definition) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline struct yield outputs are deferred');
 			}
@@ -155,8 +164,21 @@ final class Type_Resolution
 		if ($optional !== null) return $optional;
 		if ($syntax->first_child !== null && $watcher === $function) $function->watch_signature($dependencies);
 		$type = self::resolve($syntax, $allow_void, $symbols, $function->namespace, $watcher, $dependencies);
-		if ($type instanceof aggregate_result_type_definition && $allow_void && $function->returns_reference) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Authored result storage requires a by-value return');
+		if ($type instanceof aggregate_result_type_definition && $allow_void) {
+			if ($function->returns_reference) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Authored result storage requires a by-value return');
+			}
+			if (aggregate_result_type_definition::authored_unique($type->family, $type->payload_type)) {
+				$cooperative = $type->supports_cooperative_unique_result();
+				if (($function->is_async && (!$cooperative || $function->parent instanceof ast_method_owner))
+					|| $function->generic_parameters || $function->exported
+					|| $function->parent instanceof ast_record_declaration || $function->optional_body() === null) {
+					$message = $function->is_async && $cooperative
+						? 'Unique results require a private non-generic source-defined free function'
+						: 'Unique results require a synchronous source-defined free function';
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), $message);
+				}
+			}
 		}
 		if ($type !== null) return $type;
 		if ($watcher === $function) $function->watch_signature($dependencies);
@@ -200,6 +222,7 @@ final class Type_Resolution
 		$types = [];
 		$modes = [];
 		$variadic = null;
+		$boxed_part = $owner_part = $collection_part = null;
 		for ($part = $syntax->first_child; $part !== null; $part = $part->next_sibling) {
 			$type = self::named($part, $symbols, $namespace, $watcher, $dependencies, $types === []);
 			if ($types !== [] && $type !== null) self::require_parameter($type, $part);
@@ -210,7 +233,22 @@ final class Type_Resolution
 				$variadic = count($types) - 1;
 			}
 			if (!$part instanceof ast_variadic_type_reference && !self::callback_component($type, $part instanceof ast_callable_reference_component ? $part->mode : passing_mode::value)) {
-				throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
+				$regex_row = $syntax->name === 'function' && count($types) === 1 && $types[0] === type_string::instance()
+					&& $part->next_sibling === null && !$part instanceof ast_callable_reference_component
+					&& !$syntax->first_child instanceof ast_callable_reference_component
+					&& $syntax->root()->type_availability->allows_scoped_regex_callback($type);
+				$boxed_row = $syntax->name === 'function' && $type instanceof inline_box_type_definition
+					&& inline_box_type_definition::has_private_packed_history();
+				$owned_record = $syntax->name === 'function' && !$part instanceof ast_callable_reference_component
+					&& (Library_Opaque_Record::has_single_owner_layout($type) || Library_Inline_Record::is_process_output($type));
+				$writable_collection = $part instanceof ast_callable_reference_component
+					&& $part->mode === passing_mode::reference && self::writable_callback_collection($type);
+				if ($boxed_row && !$regex_row) $boxed_part = $part;
+				if ($owned_record) $owner_part = $part;
+				if ($writable_collection) $collection_part = $part;
+				if (!$regex_row && !$boxed_row && !$owned_record && !$writable_collection) {
+					throw new diagnostic($part->source(), $part->byte_start(), 'Unsupported callback signature component: ' . $part->spelling());
+				}
 			}
 			if ($part instanceof ast_callable_reference_component) {
 				if ($part->mode === passing_mode::readonly_reference && ($types === [] || $type === type_void::instance())) {
@@ -229,7 +267,27 @@ final class Type_Resolution
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Reference return requires exactly one writable parameter of the return type');
 			}
 		}
-		return new callback_type_definition($result, $types, $modes, $origin, $variadic);
+		$signature = new callback_type_definition($result, $types, $modes, $origin, $variadic);
+		if ($boxed_part !== null && !self::boxed_transform_callback($signature)) {
+			throw new diagnostic($boxed_part->source(), $boxed_part->byte_start(), 'Unsupported callback signature component: ' . $boxed_part->spelling());
+		}
+		if ($owner_part !== null && !self::managed_record_callback($signature)) {
+			throw new diagnostic($owner_part->source(), $owner_part->byte_start(), 'Unsupported callback signature component: ' . $owner_part->spelling());
+		}
+		if ($collection_part !== null && !self::borrowed_collection_callback($signature)) {
+			throw new diagnostic($collection_part->source(), $collection_part->byte_start(), 'Unsupported callback signature component: ' . $collection_part->spelling());
+		}
+		return $signature;
+	}
+
+	/** Packed transforms pass one independent boxed value and return a predicate or the same family. */
+	public static function boxed_transform_callback(callback_type_definition $type): bool
+	{
+		$input = $type->inputs[0] ?? null;
+		return inline_box_type_definition::has_private_packed_history() && $input instanceof inline_box_type_definition
+			&& $type->inputs === [$input] && $type->input_mode(0) === passing_mode::value
+			&& $type->variadic_slot === null && $type->reference_origin === null
+			&& ($type->result === type_bool::instance() || $type->result === $input);
 	}
 
 	/** A result protocol belongs to the return slot, never to an input slot. */
@@ -240,12 +298,92 @@ final class Type_Resolution
 		}
 	}
 
+	/** Use the verified managed collection transport for ordinary by-value callbacks. */
+	public static function authored_callback_collection(?type_definition $type): bool
+	{
+		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
+		// The published vector call adapters also serve profiles without compact collection slots.
+		if (in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true)
+			|| self::authored_callback_hash($type)) return true;
+		return self::authored_value_call_collection($type);
+	}
+
+	/** The qualified word hash keeps its compiler-selected source origin. */
+	public static function authored_callback_hash(type_definition $type): bool
+	{
+		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
+		$application = $type->application;
+		$origin = $application?->origin;
+		return $origin?->standard_family === 'hash'
+			&& $origin->root()->type_availability->source_collection === 'hash'
+			&& $application->arguments === [type_int64::instance(), type_string::instance()];
+	}
+
+	/** The writable callback argument uses an existing verified collection slot. */
+	public static function writable_callback_collection(?type_definition $type): bool
+	{
+		return $type !== null && Generic_Policy::projected_locals() && (self::authored_callback_hash($type)
+			|| library_collection::authored($type)?->name === 'vector<int64>');
+	}
+
+	/** One readonly view and one writable reference can alias the same ordinary slot. */
+	public static function borrowed_collection_callback(callback_type_definition $type): bool
+	{
+		$input = $type->inputs[0] ?? null;
+		return $input !== null && $type->inputs === [$input, $input] && $type->result === type_int64::instance()
+			&& $type->input_mode(0) === passing_mode::readonly_reference && $type->input_mode(1) === passing_mode::reference
+			&& $type->reference_origin === null && $type->variadic_slot === null && self::writable_callback_collection($input);
+	}
+
+	/** Ordinary readonly word callbacks borrow the caller's qualified collection slot. */
+	public static function authored_readonly_callback_collection(type_definition $type): bool
+	{
+		if (!Generic_Policy::projected_locals()) return false;
+		if (self::authored_callback_hash($type)
+			|| in_array(library_collection::authored($type)?->name, ['vector<int64>', 'vector<string>'], true)) return true;
+		return self::authored_value_call_collection($type) && in_array($type->application->arguments, [
+			[type_uint8::instance()],
+			[type_string::instance(), type_string::instance()],
+			[type_int64::instance(), type_int64::instance()],
+			[type_int64::instance(), type_uint8::instance()],
+		], true);
+	}
+
+	/** An owned callable can stage verified managed inputs and return one owned record slot. */
+	public static function managed_record_callback(callback_type_definition $type): bool
+	{
+		if (self::process_output_callback($type)) return true;
+		if ($type->reference_origin !== null || $type->variadic_slot !== null
+			|| !Library_Opaque_Record::has_single_owner_layout($type->result)) return false;
+		foreach ($type->inputs as $index => $input) {
+			$mode = $type->input_mode($index);
+			if ($mode === passing_mode::value && (Library_Opaque_Record::has_single_owner_layout($input)
+				|| in_array($input, [type_int64::instance(), type_bool::instance()], true))) continue;
+			if ($mode === passing_mode::readonly_reference && library_collection::authored($input)?->name === 'vector<int64>') continue;
+			return false;
+		}
+		return true;
+	}
+
+	/** Process snapshots use by-value record input and result delivery on the selected shapes. */
+	public static function process_output_callback(callback_type_definition $type): bool
+	{
+		if ($type->reference_origin !== null || $type->variadic_slot !== null
+			|| count($type->inputs) > 1 || ($type->inputs && $type->input_mode(0) !== passing_mode::value)) return false;
+		$input = $type->inputs[0] ?? null;
+		if (Library_Inline_Record::is_process_output($type->result)) {
+			return $input === null || $input === type_bool::instance() || $input === $type->result;
+		}
+		return $type->result === type_int64::instance() && Library_Inline_Record::is_process_output($input);
+	}
+
 	/** Standard provider applications retain the published collection signature permissions. */
 	public static function callback_component(?type_definition $type, passing_mode $mode = passing_mode::value): bool
 	{
+		if ($mode === passing_mode::value && self::authored_callback_collection($type)) return true;
 		if ($type instanceof record_type_definition) $type = self::published_collection($type) ?? $type;
 		return $type !== null && !($type instanceof generator_type_definition || ($type instanceof record_type_definition && $mode !== passing_mode::readonly_reference)
-			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition);
+			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition || $type instanceof inline_box_type_definition);
 	}
 
 	/** Select storage for a nominal record without changing its declaration or the default for other uses. */
@@ -297,7 +435,17 @@ final class Type_Resolution
 		if ($target instanceof record_type_definition) {
 			$target->require_complete_value($child);
 			$target->require_carrier_storage($syntax);
-			if (!self::published_collection_carrier('nullable', $target)) {
+			$reserved = nullable_record_type_definition::authored_reserved_owner($target);
+			if ($reserved !== null) {
+				$family = $reserved['payload'];
+				if ($syntax->parent instanceof ast_global_declaration) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), "Nullable {$family}s require local or instance storage");
+				}
+				if (!nullable_record_type_definition::supports_reserved_owner($target)) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), "Nullable $family element lifetime is outside the compact pilot");
+				}
+			}
+			if ($reserved === null && !self::published_collection_carrier('nullable', $target)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
 			}
 		} elseif ($target instanceof record_handle_definition && !($target instanceof shared_record_type_definition && $target->required)) {
@@ -309,10 +457,79 @@ final class Type_Resolution
 	/** Inspect a published contract without leaking its native storage into a provider application. */
 	public static function published_collection(type_definition $type): ?type_definition
 	{
-		if (!$type instanceof record_type_definition || !($kind = $type->application?->origin->standard_family)) return null;
+		if (!$type instanceof record_type_definition || !($kind = $type->application?->origin->standard_family)
+			|| $type->application->weak_cache) return null;
 		$arguments = $type->application->arguments;
 		$element = self::published_collection($arguments[0]) ?? $arguments[0];
 		return self::collection($kind, $element, $arguments[1] ?? null);
+	}
+
+	/** Qualified compact collections use ordinary managed record call slots. */
+	public static function authored_value_call_collection(type_definition $type, bool $dispatch_result = false): bool
+	{
+		if (!Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
+			|| !$type->supports_value_copy() || ($type->storage_facts() & Value_Storage::MANAGED) === 0) return false;
+		$application = $type->application;
+		$family = $application?->origin->standard_family;
+		if ($family === null || $application->origin->root()->type_availability->source_collection !== $family) return false;
+		$arguments = $application->arguments;
+		if ($dispatch_result && ($family === 'vector' || ($family === 'hash' && $arguments[1] === type_string::instance()))) {
+			// These direct results already snapshot retained class elements through their compact buffers.
+			$element = $arguments[0];
+			$owner = Resolved_Value::record_owner($element);
+			if ($owner instanceof shared_record_type_definition && $owner->required
+				&& $owner->payload->declaration->kind === record_kind::class_type && Element_Provider::range($element)) return true;
+		}
+		if ($family === 'hash') {
+			return in_array($arguments, [
+				[type_int64::instance(), type_string::instance()],
+				[type_string::instance(), type_string::instance()],
+				[type_uint8::instance(), type_string::instance()],
+				[type_int64::instance(), type_int64::instance()],
+				[type_int64::instance(), type_uint8::instance()],
+				[type_string::instance(), type_int64::instance()],
+			], true);
+		}
+		if ($family !== 'vector') return false;
+		$element = $arguments[0];
+		return in_array($element, [type_int64::instance(), type_string::instance(), type_uint8::instance(), type_float64::instance()], true)
+			|| self::authored_value_call_vector_record($element);
+	}
+
+	/** The qualified text row uses the provider's ordinary composed copy and drop. */
+	private static function authored_value_call_vector_record(type_definition $element): bool
+	{
+		if (!$element instanceof record_type_definition || $element->declaration->kind !== record_kind::structure
+			|| $element->declaration->method('__construct') || $element->declaration->method('__destruct')
+			|| !Element_Provider::composed_record($element)) return false;
+		$fields = array_values($element->declaration->fields);
+		return count($fields) === 2 && $fields[0]->storage_type() === type_int64::instance()
+			&& $fields[1]->storage_type() === type_string::instance();
+	}
+
+	/** These synchronous writable parameters use ordinary caller-owned places. */
+	public static function authored_dispatch_reference(ast_parameter_declaration $parameter, ?type_definition $resolved_type = null): bool
+	{
+		$method = $parameter->parent;
+		if (!Generic_Policy::projected_locals() || !$method instanceof ast_function_declaration
+			|| $method->is_async || $method->returns_reference || $parameter->mode !== passing_mode::reference) return false;
+		$type = $resolved_type ?? $parameter->type_def();
+		if (in_array($type, [type_int64::instance(), type_float64::instance(), type_bool::instance(),
+			type_string::instance(), type_uint8::instance()], true)) return true;
+		if (!$type instanceof record_type_definition || !$type->supports_inline_layout()) return false;
+		$application = $type->application;
+		return $application?->origin->standard_family === 'hash'
+			&& $application->origin->root()->type_availability->source_collection === 'hash'
+			&& $application->arguments === [type_bool::instance(), type_string::instance()];
+	}
+
+	/** The erased input slot receives the caller's independent managed snapshot. */
+	public static function authored_dispatch_snapshot(ast_parameter_declaration $parameter): bool
+	{
+		$method = $parameter->parent;
+		return $method instanceof ast_function_declaration && !$method->is_async && !$method->returns_reference
+			&& $parameter->mode === passing_mode::value && !$parameter->type_reference instanceof ast_variadic_type_reference
+			&& self::authored_value_call_collection($parameter->type_def());
 	}
 
 	/** Read source admission from the active publication. Preserve the applied record identity for storage. */
@@ -351,20 +568,46 @@ final class Type_Resolution
 				$key = $node->parent->symbol_key();
 			}
 		}
-		$entry = $symbols->entry($key);
-		$dependencies?->watch($entry, $watcher);
+		$entry = self::type_symbol($file, $key, $symbols, $watcher, $dependencies);
 		$record = $entry->declaration();
 		if ($record instanceof ast_generic_record_declaration) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(),
-				'Type requires exactly ' . (count($record->generic_parameters) === 1 ? 'one argument: ' : 'two arguments: ') . $syntax->name);
+				self::arity_message($syntax->name, count($record->generic_parameters)));
 		}
-		if ($record instanceof ast_type_declaration) return $record->type_definition();
+		if ($record instanceof ast_type_declaration) {
+			if ($record->lexical_root() !== $file && $record->lexical_root()->type_availability->source_collection === 'weak_identity') {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Private collection storage');
+			}
+			return $record->type_definition();
+		}
 		$name = Stringable_Contract::NAME;
 		if ($symbols->stringable !== null && ($key === 'class:' . $name
 			|| ($syntax->name === $name && $file->imported_type_target($name) === null))) {
 			return $symbols->stringable->type_definition();
 		}
+		// Omitted exports are hints only. A source declaration and its watch take precedence.
+		$target = $file->imported_type_target($syntax->name) ?? ltrim($syntax->name, '\\');
+		$module = type_registry::required_module($target);
+		if ($module !== null) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(),
+				$file->type_availability->unavailable_type($target, $module));
+		}
 		return self::core_class($syntax->root(), $syntax->name);
+	}
+
+	/** An application declaration wins. Keep watching its name while the opt-in alias is in use. */
+	private static function type_symbol(ast_file_node $file, string $key, scope $symbols, dependency_watcher $watcher,
+		?Dependency_Watches $dependencies): symbol_entry
+	{
+		$entry = $symbols->entry($key);
+		$dependencies?->watch($entry, $watcher);
+		if (!str_starts_with($key, 'class:')) return $entry;
+		$types = $file->type_availability;
+		$family = $types->source_collection_alias(substr($key, strlen('class:')));
+		if ($family === null || $entry->declaration() !== null) return $entry;
+		$provider = $symbols->entry($types->collection_symbol($family));
+		$dependencies?->watch($provider, $watcher);
+		return $provider;
 	}
 
 	/** Core-class fallback follows imports and honors a source declaration found by the caller. */
@@ -384,7 +627,7 @@ final class Type_Resolution
 		$name = $syntax->name;
 		$file = $syntax->lexical_root();
 		$target = str_starts_with($name, '\\') ? substr($name, 1) : $file->imported_type_target($name);
-		if ($target === null || !self::registered_builtin($target)) return $name;
+		if ($target === null || !self::registered_builtin($target, $file->type_availability)) return $name;
 		if ($symbols !== null) {
 			$entry = $symbols->entry('class:' . $target);
 			if ($watcher instanceof ast_function_declaration) $watcher->watch_signature($dependencies);
@@ -395,9 +638,39 @@ final class Type_Resolution
 	}
 
 	/** Recognize registered concrete names and generic families without forming a specialization. */
-	public static function registered_builtin(string $name): bool
+	public static function registered_builtin(string $name, ?type_availability $availability = null): bool
 	{
-		return type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null;
+		return isset($availability->standard_collections[$name])
+			|| ($name === 'segment_range' && $availability?->runtime_worker_batch)
+			|| type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null;
+	}
+
+	/** Preserve established one- and two-argument diagnostics for builtins and user declarations. */
+	public static function arity_message(string $family, int $arity /** uint32 */): string
+	{
+		$count = match ($arity) {
+			1 => 'one argument',
+			2 => 'two arguments',
+			default => "$arity arguments",
+		};
+		return "Type requires exactly $count: $family";
+	}
+
+	/** A completion observer receives one Boolean and has no result payload. */
+	public static function boolean_observer(callback_type_definition $signature): bool
+	{
+		return $signature->result === type_void::instance() && $signature->inputs === [type_bool::instance()]
+			&& $signature->input_mode(0) === passing_mode::value && $signature->reference_origin === null && $signature->variadic_slot === null;
+	}
+
+	/** Ordinary source vector observers and word callables use their checked scalar entry. */
+	private static function source_collection_callable(callback_type_definition $signature, ?type_definition $key): bool
+	{
+		if ($key === null && self::boolean_observer($signature)) return true;
+		return ($key === null || $key === type_string::instance()) && $signature->result === type_int64::instance()
+			&& ($signature->inputs === [] || ($signature->inputs === [type_int64::instance()]
+				&& $signature->input_mode(0) === passing_mode::value))
+			&& $signature->reference_origin === null && $signature->variadic_slot === null;
 	}
 
 	/** Preserve simple-name lookup; validate arity and resolve each argument once before specialization lookup. */
@@ -407,7 +680,9 @@ final class Type_Resolution
 		$family = $syntax->name;
 		if ($syntax instanceof ast_variadic_type_reference) $family = self::VARIADIC_FAMILY;
 		elseif ($syntax->source()->flavor === flavor::php) $family = self::builtin_spelling($syntax, $symbols, $watcher, $dependencies);
-		$arity = type_registry::generic_arity($family);
+		$sparse = $family === 'sparse_buffer' && ($syntax->lexical_root()->type_availability->buffer_operations
+			|| $syntax->lexical_root()->type_availability->layout_products !== null);
+		$arity = $sparse ? 1 : type_registry::generic_arity($family);
 		$child = $syntax->first_child;
 		$record_family = null;
 		$selection = $symbols !== null && $watcher !== null ? $syntax->root()->type_availability : null;
@@ -415,12 +690,12 @@ final class Type_Resolution
 		if ($provider !== null) {
 			$family_symbol = $symbols->entry($selection->collection_symbol($family));
 			$dependencies?->watch($family_symbol, $watcher);
-			$record_family = self::installed_collection($family_symbol);
+			$record_family = self::collection_origin($family_symbol, $family);
 			$arity = count($record_family->generic_parameters);
 		} elseif ($arity === null && $child !== null && !$child->next_sibling instanceof ast_extent_reference
 			&& $symbols !== null && $watcher !== null && $syntax->source()->flavor === flavor::php) {
-			$family_symbol = $symbols->entry($syntax->lexical_root()->type_key($family));
-			$dependencies?->watch($family_symbol, $watcher);
+			$file = $syntax->lexical_root();
+			$family_symbol = self::type_symbol($file, $file->type_key($family), $symbols, $watcher, $dependencies);
 			$origin = $family_symbol->declaration();
 			if ($origin instanceof ast_generic_record_declaration) {
 				$record_family = $origin;
@@ -435,6 +710,9 @@ final class Type_Resolution
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type does not accept arguments: ' . $family);
 			}
 			$type = ($allow_void && $family === 'void') ? type_void::instance() : type_registry::resolve($family);
+			if ($type === null && $family === 'segment_range' && $selection?->runtime_worker_batch) {
+				$type = type_segment_range::instance();
+			}
 			if ($type === null) {
 				$function = $watcher instanceof ast_function_body ? $watcher->parent : $watcher;
 				if ($function instanceof ast_function_declaration && isset($function->generic_arguments[$syntax->name])) {
@@ -451,12 +729,13 @@ final class Type_Resolution
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), "Type $family is not published by installed SDK");
 			}
 			$module = type_registry::required_module($family);
-			if ($type !== null && $module !== null && !$syntax->root()->type_availability->allows_type($module, $type->name)) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Type ' . $family . ' requires module ' . $module);
+			if ($module !== null && !$syntax->root()->type_availability->allows_type($module, $type->name)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(),
+					$syntax->root()->type_availability->unavailable_type($family, $module));
 			}
 			return $type;
 		}
-		// Current families have one or two arguments; walk the chain once without an intermediate collection.
+		// Inline capacity and counter width are storage options rather than type arguments.
 		$second = $child?->next_sibling;
 		$wide = false;
 		$inline = 0;
@@ -470,31 +749,42 @@ final class Type_Resolution
 			if (($inline || $wide) && !Generic_Policy::compact_buffers()) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline and wide buffers require descriptor-free storage');
 			$second = null;
 		}
-		if (($child === null) || (($arity === 1) && ($second !== null))
-			|| (($arity === 2) && (($second === null) || ($second->next_sibling !== null)))) {
-			throw new diagnostic($syntax->source(), $syntax->byte_start(),
-				'Type requires exactly ' . ($arity === 1 ? 'one argument: ' : 'two arguments: ') . $family);
+		$count = $child === null ? 0 : 1;
+		for ($site = $second; $site !== null; $site = $site->next_sibling) ++$count;
+		if ($count !== $arity) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), self::arity_message($family, $arity));
 		}
-		$element = $child->name === 'function' && $child->first_child !== null && $symbols !== null && $watcher !== null
-			&& isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family])
-			? callable_signature_index::element(self::callback_signature($child, $symbols, $namespace, $watcher, $dependencies))
-			: self::argument($child, $symbols, $namespace, $watcher, $dependencies);
-		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
-		if ($family === 'buffer') {
-			if ($watcher instanceof record_type_definition && $element instanceof record_type_definition && !$element->layout_ready()) {
-				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor, true));
-			} else {
-				Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
-				Element_Provider::require_range($element, $child);
-			}
-			return $element->buffer_type($wide, $inline);
-		}
+		$source_callable = $child->name === 'function' && $child->first_child !== null && $symbols !== null && $watcher !== null;
+		$regex_table = $source_callable && $provider !== null && $family === 'hash'
+			&& $selection->publishes_regex_callback_table();
+		$native_callable_element = isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family]);
+		$source_callable_element = $source_callable && $selection->allows_source_owned_callable_element($family);
+		$signature = $source_callable && ($native_callable_element || $regex_table || $source_callable_element)
+			? self::callback_signature($child, $symbols, $namespace, $watcher, $dependencies) : null;
+		$element = $signature === null ? self::argument($child, $symbols, $namespace, $watcher, $dependencies)
+			: callable_signature_index::element($signature);
 		if ($record_family !== null) {
-			$arguments = $key === null ? [$element] : [$element, $key];
+			$arguments = [$element];
+			for ($site = $second; $site !== null; $site = $site->next_sibling) {
+				$arguments[] = self::argument($site, $symbols, $namespace, $watcher, $dependencies);
+			}
+			if ($signature !== null && !$native_callable_element
+				&& !($source_callable_element && self::source_collection_callable($signature, $arguments[1] ?? null))) {
+				if (!$regex_table) {
+					throw new diagnostic($child->source(), $child->byte_start(), 'Type does not accept arguments: function');
+				}
+				$identity = Library_Regex_Callback::signature_identity($signature);
+				if ($arguments[1] !== type_string::instance() || $identity === null
+					|| ($identity === Library_Regex_Callback::BOXED && !$selection->publishes_regex_callback_table($identity))) {
+					throw new diagnostic($child->source(), $child->byte_start(), 'Unsupported typed regex callback table');
+				}
+			}
+			$next = $child;
+			$flavor = $record_family->source()->flavor;
 			foreach (array_values($record_family->generic_parameters) as $position => $flags) {
 				$argument = $arguments[$position];
-				$site = $position ? $second : $child;
-				$flavor = $record_family->source()->flavor;
+				$site = $next;
+				$next = $site->next_sibling;
 				if ($watcher instanceof record_type_definition && Resolved_Value::storage_mode($argument) === value_storage_mode::inline) {
 					$layout = Resolved_Value::payload($argument);
 					if ($layout instanceof record_type_definition && !$layout->layout_ready()) {
@@ -506,13 +796,31 @@ final class Type_Resolution
 			}
 			return self::apply_record($record_family, $arguments, $family_symbol, $symbols, $watcher, $dependencies);
 		}
+		$key = $second === null ? null : self::argument($second, $symbols, $namespace, $watcher, $dependencies);
+		if ($sparse) {
+			$field = $syntax->parent;
+			if (!$watcher instanceof record_type_definition || !$field instanceof ast_instance_field || !$field->is_private
+				|| $field->is_readonly || $field->initializer || !Generic_Policy::compact_buffers())
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Sparse storage requires a private runtime field');
+		}
+		if ($sparse || $family === 'buffer') {
+			if ($watcher instanceof record_type_definition && $element instanceof record_type_definition && !$element->layout_ready()) {
+				$watcher->defer_argument(new pending_generic_argument($element, $element, $child, Generic_Capabilities::ELEMENT, $syntax->source()->flavor, true, $sparse));
+			} elseif (!$sparse || !Element_Provider::open_product($element)) {
+				Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Buffer element', $syntax->source()->flavor);
+				Element_Provider::require_range($element, $child);
+			}
+			return $sparse ? new sparse_buffer_type_definition($element) : $element->buffer_type($wide, $inline);
+		}
 		if (in_array($family, ['result_or_false', 'result_or_bool'], true) && Resolved_Value::payload($element) === type_bool::instance()) {
 			throw new diagnostic($child->source(), $child->byte_start(), 'Boolean payload overlaps the result sentinel. Use result<bool>');
 		}
 		if ($family === 'result') {
 			$record = Resolved_Value::declared_record($element);
+			$availability = $syntax->root()->type_availability;
 			if ($record !== null && $record->default_type() === $element && $record->declaration->is_data
-				&& $syntax->root()->type_availability->allows('runtime-json') && runtime_functions::resolve('php:func:json_decode_as') !== null) {
+				&& $availability->allows('runtime-json')
+				&& (runtime_functions::resolve('php:func:json_decode_as') !== null || $availability->json_owner_result($element))) {
 				$record->require_destruction($syntax, true);
 				if ($watcher !== null) $dependencies?->watch($symbols->entry($record->declaration->symbol_key()), $watcher, dependency_use::record_result->value);
 				return $record->record_result();
@@ -524,14 +832,45 @@ final class Type_Resolution
 			Generic_Capabilities::require_argument($element, $child, Generic_Capabilities::ELEMENT, 'Collection element', $syntax->source()->flavor);
 			if ($key !== null) Generic_Capabilities::require_argument($key, $second, Generic_Capabilities::HASH_KEY, 'Hash key', $syntax->source()->flavor);
 		}
+		if ($family === 'weak_hash' && Generic_Policy::projected_locals() && isset($selection->standard_collections['hash'])) {
+			$record = Resolved_Value::declared_record($element);
+			$scalar_key = in_array($key, [type_string::instance(), type_int64::instance(), type_uint32::instance()], true);
+			$interface_key = $key instanceof shared_record_type_definition && $key->required
+				&& $key->payload->declaration->kind === record_kind::interface_type && Element_Provider::range($key);
+			if ($record === null || $element !== $record->default_type() || (!$scalar_key && !$interface_key)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
+			}
+			return self::standard_collection('hash', $record->weak, $key, $syntax, $symbols, $watcher, $dependencies, weak_cache: true);
+		}
 		$published = self::collection($family, $element, $key);
 		if ($published instanceof application_collection_type && $selection !== null && !$selection->supplies_storage($published)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), "Type $family is not published by installed SDK");
 		}
 		if ($published !== null) return $published;
+		$record_payload = $element instanceof nullable_record_type_definition ? $element->payload_type : $element;
+		$authored_record = $family === 'result' && $record_payload instanceof record_type_definition
+			&& $record_payload->application?->origin->standard_family === null
+			&& defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') && type_registry::AUTHORED_RECORD_RESULTS;
+		$authored_owner = ($family === 'result' || ($family === 'result_or_false' && $element instanceof shared_record_type_definition))
+			&& aggregate_result_type_definition::authored_owner($element);
+		$authored_checked_class = $family === 'result' && aggregate_result_type_definition::authored_checked_class($element);
+		$authored_unique = $syntax->source()->flavor === flavor::php && aggregate_result_type_definition::authored_unique($family, $element);
+		if ($authored_unique && !($syntax->parent instanceof ast_local_declaration || $syntax->parent instanceof ast_function_declaration)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique result protocols require a direct local or return type');
+		}
+		$authored_collection = aggregate_result_type_definition::authored_collection($family, $element)
+			|| ($element instanceof record_type_definition
+				&& $element->source_result_transport($family) === source_result_transport::compact_record
+				&& self::source_collection_result_site($syntax));
+		$authored_boxed_sentinel = aggregate_result_type_definition::authored_boxed_sentinel($family, $element);
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
-			&& $element->result_protocol() === null && aggregate_result_type_definition::eligible($element)
-			&& self::published_collection_carrier($family, $element)) {
+			&& (type_registry::HAS_AGGREGATE_RESULTS || $authored_record || $authored_owner || $authored_checked_class || $authored_unique || $authored_collection || $authored_boxed_sentinel
+				|| aggregate_result_type_definition::authored_inline_record_sentinel($family, $element) !== null
+				|| aggregate_result_type_definition::supports_word_enum($family, $element)
+				|| (defined(type_registry::class . '::AUTHORED_AGGREGATE_RESULTS')
+					&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $element->name . '>'])))
+			&& $element->result_protocol() === null && ($authored_boxed_sentinel || aggregate_result_type_definition::eligible($element))
+			&& ($authored_collection || self::published_collection_carrier($family, $element))) {
 			$record = Resolved_Value::payload($element);
 			if ($record instanceof record_type_definition) {
 				if (!$element instanceof record_handle_definition) $record->require_destruction($syntax, true);
@@ -548,36 +887,46 @@ final class Type_Resolution
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $source);
 	}
 
-	private static function installed_collection(symbol_entry $entry): ast_generic_record_declaration
+	/** A source-only collection result can name a local or a private synchronous producer's return. */
+	private static function source_collection_result_site(ast_type_reference $syntax): bool
+	{
+		$owner = $syntax->parent;
+		return $owner instanceof ast_local_declaration
+			|| ($owner instanceof ast_function_declaration && $syntax === $owner->return_type_reference
+				&& !$owner->exported && !$owner->is_async && !$owner->returns_reference && !$owner->generic_parameters
+				&& !$owner->parent instanceof ast_method_owner && $owner->optional_body() !== null);
+	}
+
+	private static function collection_origin(symbol_entry $entry, string $family): ast_generic_record_declaration
 	{
 		$origin = $entry->declaration();
-		if (!$origin instanceof ast_generic_record_declaration || !$origin->installed) {
-			throw new \RuntimeException('Missing installed collection declaration');
+		if (!$origin instanceof ast_generic_record_declaration || $origin->standard_family !== $family) {
+			throw new \RuntimeException('Missing standard collection declaration');
 		}
 		return $origin;
 	}
 
 	/** A native binding can request the same application as an explicit source type. */
 	public static function standard_collection(string $family, type_definition $element, ?type_definition $key, ast_node $site,
-		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): ?record_type_definition
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, bool $weak_cache = false): ?record_type_definition
 	{
 		$selection = $site->root()->type_availability;
 		if (!isset($selection->standard_collections[$family])) return null;
 		$entry = $symbols->entry($selection->collection_symbol($family));
 		$dependencies?->watch($entry, $watcher);
-		$origin = self::installed_collection($entry);
+		$origin = self::collection_origin($entry, $family);
 		$arguments = $key === null ? [$element] : [$element, $key];
 		foreach (array_values($origin->generic_parameters) as $position => $flags) {
 			Generic_Capabilities::require_argument($arguments[$position], $site, $flags, 'Generic record argument', $origin->source()->flavor);
 		}
-		return self::apply_record($origin, $arguments, $entry, $symbols, $watcher, $dependencies);
+		return self::apply_record($origin, $arguments, $entry, $symbols, $watcher, $dependencies, $weak_cache);
 	}
 
 	/** @param list<type_definition> $arguments */
 	private static function apply_record(ast_generic_record_declaration $record_family, array $arguments, symbol_entry $family_symbol,
-		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): record_type_definition
+		scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, bool $weak_cache = false): record_type_definition
 	{
-		$type = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches());
+		$type = $record_family->specialize($arguments, $family_symbol, $dependencies ?? new Dependency_Watches(), $weak_cache);
 		if (!$watcher instanceof record_type_definition && !$type->layout_ready()) {
 			$active = $failed = [];
 			$type->prepare_layout($symbols, $active, null, $failed);

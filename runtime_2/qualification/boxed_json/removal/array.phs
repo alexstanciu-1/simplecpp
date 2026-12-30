@@ -1,0 +1,18 @@
+$left mixed=null;
+take($left,$leftError,$leftOk)=json_decode_mixed("[11,\"heap-owned removed array value\",{\"nested\":true},44]");
+$right=$left;
+echo $right->remove(9),"|",$right->remove(1),"|",json_encode($left),"|",json_encode($right),"|";
+foreach ($right as $key=>$entry) { echo (int)$key,":"; }
+echo "|",$right->remove(2),"|",$right->remove(0),"|",json_encode($right),"|",$right->remove(0),"|",json_encode($right),"|",$right->remove(0),"|";
+$right[0]=55;
+echo json_encode($right),"|";
+
+$live dynamic=null;
+take($live,$liveError,$liveOk)=json_decode("[10,\"heap-owned suffix array value\",30]");
+$alias=$live;
+echo $alias->remove(5),"|",$alias->remove(0),"|",json_encode($live),"|",(string)$live[0],"|";
+echo $live->remove(1),"|",json_encode($alias),"|",$alias->remove(0),"|",json_encode($live),"|";
+$alias[0]=60;
+echo json_encode($live),"|";
+$live->clear();
+echo json_encode($alias);

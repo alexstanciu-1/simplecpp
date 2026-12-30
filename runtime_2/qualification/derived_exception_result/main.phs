@@ -1,0 +1,53 @@
+function take_and_rethrow(weak<ReservationFailure> &$observed, ?ReservationFailure &$retained, bool $nonmatching): int {
+    $destination = 91;
+    $base Exception = Exception::make("previous error");
+    take($destination, $base, $ok) = failed_reservation($observed);
+    if ($ok || $destination !== 91 || !isset($base) || $base->get_message() !== "Exception") {return 1;}
+    echo "take:", $destination, "|";
+
+    try {
+        if ($nonmatching) {
+            try {
+                throw $base;
+            } catch (UnrelatedFailure $wrong) {
+                echo "wrong-inner|";
+                return 2;
+            } finally {
+                echo "unmatched-finally|";
+            }
+        } else {
+            try {
+                throw $base;
+            } catch (Exception $caught_base) {
+                if ($caught_base->get_message() !== "Exception") {return 3;}
+                echo "base|";
+                throw $caught_base;
+            } finally {
+                echo "finally|";
+            }
+        }
+    } catch (UnrelatedFailure $wrong) {
+        echo "wrong-outer|";
+        return 4;
+    } catch (ReservationFailure $original) {
+        if (lock($observed) !== $original || $original->offset !== 37
+            || $original->tag !== -71) {return 5;}
+        $retained = $original;
+        echo "derived:", $original->offset, ":", $original->tag, "|";
+        return 0;
+    } catch (Exception $wrong_type) {
+        echo "wrong-type|";
+        return 6;
+    }
+}
+
+$observed weak<ReservationFailure>;
+$retained ?ReservationFailure;
+$status = take_and_rethrow($observed, $retained, cli_argc() > 1);
+if ($status !== 0) {return $status;}
+if ($retained === null || lock($observed) !== $retained) {return 8;}
+echo "last-owner|";
+$retained = null;
+if (lock($observed) !== null) {return 9;}
+echo "expired|done";
+return 0;

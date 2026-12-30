@@ -33,7 +33,7 @@ static string format_number_digits(std::string digits, bool negative, int64 deci
     const auto separator = string_access::read(group);
     const auto decimal = string_access::read(point);
     std::string out;
-    const auto limit = std::min<std::uint64_t>(out.max_size(), std::numeric_limits<int64>::max());
+    const auto limit = string_output_limit();
     std::uint64_t size = integral + negative;
     const auto account = [&](std::uint64_t count, std::uint64_t width) {
         if (width && count > (limit - size) / width) throw std::length_error("number_format_too_large");

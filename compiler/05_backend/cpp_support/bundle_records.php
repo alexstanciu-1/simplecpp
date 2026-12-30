@@ -188,11 +188,7 @@ final class cpp_build_reuse_metadata implements bundle_record
 		$out->field('metadata', bundle_field_writer::record($this->metadata));
 		$out->field('artifacts', array_map(static fn(file_stat $stat): array => $stat->fields(), $this->artifacts));
 		if ($this->provider_sites !== []) {
-			$rows = [];
-			foreach ($this->provider_sites as $identity => $files) {
-				$rows[$identity] = array_map(provider_field_writer::record(...), $files);
-			}
-			$out->field('provider_sites', $rows);
+			$out->field('provider_sites', provider_field_writer::sources($this->provider_sites));
 		}
 	}
 }

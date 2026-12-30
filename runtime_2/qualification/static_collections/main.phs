@@ -1,0 +1,22 @@
+echo "entry|";
+if (StaticTables::$numbers[0] !== 7 || count(StaticTables::$patterns) !== 0
+    || count(StaticTables::$tags) !== 0 || count(StaticTables::$seeded) !== 2
+    || StaticTables::$seeded["first"] !== "heap-backed first startup text\0") { return 11; }
+
+$priorNumbers = StaticTables::$numbers;
+$table = new StaticTables();
+$table->items[0] = 9;
+StaticTables::$numbers = $table->items;
+$table->items[0] = 10;
+if ($priorNumbers[0] !== 7 || StaticTables::$numbers[0] !== 9) { return 12; }
+
+StaticTables::change_pattern("first heap-backed mapped text\0");
+$priorPatterns = StaticTables::$patterns;
+StaticTables::change_pattern("second heap-backed mapped text");
+if ($priorPatterns["a"] !== "first heap-backed mapped text\0"
+    || StaticTables::$patterns["a"] !== "second heap-backed mapped text") { return 13; }
+
+$tags hash<hash<StaticTag,string>,string> = ["php" => ["word" => StaticTag::word]];
+StaticTables::$tags = $tags;
+if (StaticTables::$tags["php"]["word"] !== StaticTag::word) { return 14; }
+echo "tables\n";

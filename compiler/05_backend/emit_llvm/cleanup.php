@@ -26,24 +26,31 @@ trait Llvm_Cleanup
 	private function drop_local(lowered_cleanup_local $local): string
 	{
 		if (($local->destructor === builtin_drop::sequence || $local->destructor === inline_member_reset::buffer) && $local->receiver->buffer !== null) {
+			if ($local->receiver->sparse) {
+				return '  call ' . $this->unit->owner_operation($local->receiver->buffer, 'drop', "ptr %$local->name", true) . "\n";
+			}
 			if ($local->receiver->inline_slots) return '  call ' . $this->unit->inline_drop($local->receiver->buffer, "%$local->name") . "\n";
 			$kind = compact_buffer::provider($local->receiver->buffer);
 			$args = "ptr @g_buffer_$kind, ptr %$local->name";
 			return '  call ' . $this->buffer_call($local->receiver, 'drop', $args) . "\n";
 		}
-		if ($local->destructor instanceof lowered_descriptor_drop) return Llvm_Generic_Lifetime::drop($local, $local->activate_result ? $this->name('drop.result') : '');
+		if ($local->destructor instanceof lowered_descriptor_drop) {
+			if ($local->destructor->private_range) $this->unit->binding('scpp_buffer_discard_one', 'compact-buffers');
+			return Llvm_Generic_Lifetime::drop($local, $local->activate_result ? $this->name('drop.result') : '');
+		}
 		if ($local->destructor instanceof native_destructor) {
 			if ($local->receiver->aggregate !== null && field_lifetime::guarded($local->receiver->type)) {
 				$live = $this->field_live($local->name);
 				if ($live === false) return '';
 				if ($live === null) return "  call void @scpp_{$local->receiver->type}_slot_drop(ptr %$local->name)\n";
 			}
-			return "  call void @{$local->destructor->llvm_binding}(ptr %$local->name)\n";
+			return "  call void @{$this->unit->binding($local->destructor->llvm_binding)}(ptr %$local->name)\n";
 		}
 		if ($local->destructor === inline_member_reset::slot) {
 			return "  call void @scpp_{$local->receiver->type}_slot_drop(ptr %$local->name)\n";
 		}
 		if ($local->destructor instanceof inline_member_reset) {
+			$this->unit->binding("scpp_member_reset_{$local->destructor->value}");
 			return "  call void @scpp_member_reset_{$local->destructor->value}(ptr %$local->name)\n";
 		}
 		if ($local->destructor instanceof lowered_cursor_contract) return "  call void @cursor_close_{$local->destructor->name}(ptr %$local->name)\n";
@@ -51,6 +58,10 @@ trait Llvm_Cleanup
 			return "  call void @" . ($local->finish_members ? 'finish_' : 'drop_') . "{$local->destructor->record}(" . ($local->destructor->needs_receiver() ? "ptr %$local->name" : "") . ")\n";
 		}
 		$kind = $local->destructor;
+		if ($local->receiver->exact_owner) {
+			$release = $this->unit::exact_release($local->receiver);
+			return "  call void @{$this->unit->owner('exact_drop_' . $kind->value)}(ptr %$local->name$release)\n";
+		}
 		$binding = $kind->is_owner() ? $this->unit->owner('drop_' . $kind->value) : match ($kind) {
 			builtin_drop::hash_record, builtin_drop::hash_record_string => "scpp_{$local->receiver->type}_drop",
 			builtin_drop::file_invocation, builtin_drop::file_attempt => "scpp_{$kind->value}",
@@ -59,6 +70,7 @@ trait Llvm_Cleanup
 			builtin_drop::vector => 'scpp_vec_drop',
 			default => "scpp_{$kind->value}_drop",
 		};
+		if (!$kind->is_owner()) $this->unit->binding($binding);
 		return "  call void @$binding(ptr %$local->name)\n";
 	}
 
@@ -112,7 +124,6 @@ trait Llvm_Cleanup_Unit
 	private string $literal_definitions = '';
 	private int $next_literal /** uint32 */ = 0;
 	private bool $uses_string_storage = false;
-	private bool $uses_repeat = false;
 	/** @var array<string,string> Private native declarations used by scalar output and checked byte operations. */
 	private array $scalar_helpers = [];
 	private bool $uses_output = false;
@@ -145,16 +156,19 @@ trait Llvm_Cleanup_Unit
 		$this->definitions .= "define internal void @drop_$drop->record(" . ($drop->needs_receiver() ? "ptr %self" : "") . ") nounwind {\n";
 		if ($drop->callable !== null) {
 			$this->called[$drop->callable->name] = $drop->callable;
+			$this->binding('scpp_destructor_call', 'destructor-call');
 			$this->scalar_helpers['destructor_call'] = "declare void @scpp_destructor_call(ptr, ptr) nounwind\n";
 			$this->definitions .= "  call void @scpp_destructor_call(ptr @fn_{$drop->callable->name}, ptr %self)\n";
 		}
 		foreach ($drop->outputs as $i => $bytes) {
 			if ($bytes instanceof lowered_drop_field) {
+				$this->binding('scpp_output_int', 'integer-output');
 				$this->scalar_helpers['int'] = "declare void @scpp_output_int(i64)\n";
 				$this->definitions .= "  %field$i = getelementptr %$drop->record, ptr %self, i32 0, i32 $bytes->index\n"
 					. "  %value$i = load i64, ptr %field$i\n  call void @scpp_output_int(i64 %value$i)\n";
 				continue;
 			}
+			$this->binding('scpp_cleanup_echo', 'text-output');
 			$this->uses_echo = true;
 			$this->definitions .= '  call void @scpp_cleanup_echo(ptr ' . $this->literal($bytes) . ', i64 ' . strlen($bytes) . ")\n";
 		}
@@ -174,7 +188,7 @@ trait Llvm_Cleanup_Unit
 		$text = "define internal void @finish_$name(ptr %row) nounwind {\n  call void @drop_$name(ptr %row)\n";
 		foreach ($members as $field => $kind) {
 			$index = $layout->indices[$field];
-			$reset = "scpp_member_reset_$kind";
+			$reset = $this->binding("scpp_member_reset_$kind");
 			$this->scalar_helpers[$reset] = "declare void @$reset(ptr) nounwind\n";
 			$text .= "  %f$index = getelementptr %$name, ptr %row, i32 0, i32 $index\n  call void @$reset(ptr %f$index)\n";
 		}
@@ -187,8 +201,7 @@ trait Llvm_Cleanup_Unit
 	private function cleanup_declarations(): string
 	{
 		return $this->literal_definitions . ($this->uses_echo ? "declare void @scpp_cleanup_echo(ptr, i64) nounwind\n" : '')
-			. ($this->uses_string_storage ? "declare i64 @scpp_string_size(ptr) nounwind\ndeclare i64 @scpp_string_compare(ptr, ptr) nounwind\ndeclare void @scpp_string_format_int64(ptr, i64)\ndeclare void @scpp_string_format_uint8(ptr, i64)\ndeclare void @scpp_string_format_bool(ptr, i64)\ndeclare void @scpp_string_copy(ptr, ptr)\ndeclare void @scpp_string_move(ptr, ptr) nounwind\ndeclare void @scpp_string_replace(ptr, ptr)\ndeclare void @scpp_string_append(ptr, ptr)\ndeclare void @scpp_string_bytes(ptr, ptr, i64)\ndeclare void @scpp_string_repeat(ptr, ptr, i64, i64)\ndeclare void @scpp_string_echo(ptr)\n" : '')
-			. ($this->uses_repeat ? "declare void @scpp_output_repeat(ptr, i64, i64)\n" : '')
+			. ($this->uses_string_storage ? "declare i64 @scpp_string_size(ptr) nounwind\ndeclare i64 @scpp_string_compare(ptr, ptr) nounwind\ndeclare void @scpp_string_format_int64(ptr, i64)\ndeclare void @scpp_string_format_uint8(ptr, i64)\ndeclare void @scpp_string_format_bool(ptr, i64)\ndeclare void @scpp_string_copy(ptr, ptr)\ndeclare void @scpp_string_move(ptr, ptr) nounwind\ndeclare void @scpp_string_replace(ptr, ptr)\ndeclare void @scpp_string_append(ptr, ptr)\ndeclare void @scpp_string_bytes(ptr, ptr, i64)\ndeclare void @scpp_string_echo(ptr)\n" : '')
 			. ($this->uses_output ? "declare void @scpp_output_bytes(ptr, i64)\n" : '')
 			. implode('', $this->scalar_helpers)
 			. ($this->uses_throw ? "declare void @$this->literal_failure(ptr, i64, i64, ptr) noreturn\n" : '')

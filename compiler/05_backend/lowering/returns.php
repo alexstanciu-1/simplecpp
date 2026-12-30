@@ -34,7 +34,29 @@ trait Lowered_Returns
 	private function return_value(ast_return_statement $statement): void
 	{
 		if ($this->function->signature->output === 'element') {
-			if ($this->function->signature->shared?->record && $statement->value?->type_def() instanceof record_type_definition) {
+			if (isset($this->function->signature->shared?->record->providers['init'])) {
+				$out = new scalar_place('out', 'element');
+				$value = $statement->value;
+				if ($frame = end($this->finalizers)) {
+					// The finalizer can still observe the original local or cancel this return.
+					$source = $value instanceof ast_collection_expression
+						? $this->fresh_owner($value->type_def(), $value) : $this->element_acquire($value);
+					$this->function->instructions[] = new lowered_owner_construct($frame->saved, $source, $value->type_def());
+				} elseif ($value instanceof ast_call_expression || ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration)) {
+					$this->construct_leaf($out, $value);
+				} else {
+					$source = $value instanceof ast_collection_expression
+						? $this->fresh_owner($value->type_def(), $value) : $this->locals[spl_object_id($value->local_binding())];
+					$move = new lowered_owner_construct($out, $source, $value->type_def(), terminal: true);
+					$this->function->instructions[] = $move;
+					if ($move->width !== null) {
+						// The output now owns the headers. Earlier failure edges still own the local.
+						$this->function->return_kind = scalar_return::record_transfer_out;
+						$this->function->return_value = $source;
+						return;
+					}
+				}
+			} elseif ($this->function->signature->shared?->record && $statement->value?->type_def() instanceof record_type_definition) {
 				$this->deliver_fields($statement->value, $this->field_places['out']);
 			} elseif ($statement->value && $this->function->signature->shared?->optional) {
 				$present = !$statement->value->type_def() instanceof type_null;
@@ -44,7 +66,13 @@ trait Lowered_Returns
 			} elseif ($statement->value && (!$this->result_local || !$statement->value instanceof ast_name_expression
 				|| !$statement->value->refers_to($this->result_local))) {
 				$target = $this->binders[$this->function->signature->shared->result] ?? null;
-				$this->element_construct(new scalar_place('out', 'element'), $statement->value, $target);
+				$source = $statement->value;
+				if ($this->integer_element && $source->type_def() instanceof generic_parameter_type
+					&& $source->type_def()->promises(Generic_Capabilities::INTEGER)) {
+					// Preparation consumed the binding. The Integer descriptor supplies the trivial byte transfer.
+					$source = self::moved_source($source) ?? $source;
+				}
+				$this->element_construct(new scalar_place('out', 'element'), $source, $target);
 			}
 			$this->function->return_kind = scalar_return::absent;
 			return;
@@ -53,6 +81,7 @@ trait Lowered_Returns
 			$move = $statement->value;
 			if (!$move instanceof ast_ownership_expression || $move->operation !== 'move') Scalar_Lowering::unsupported($statement);
 			$result = new scalar_place('result', 'cursor_frame');
+			$result->bind_cursor($this->function->signature->cursor_output);
 			$this->function->instructions[] = new lowered_cursor_move($result, $this->reference($move->operand));
 			$this->function->return_kind = scalar_return::absent;
 			return;
@@ -68,7 +97,7 @@ trait Lowered_Returns
 			return;
 		}
 		if ($this->function->signature->record_result) {
-			$frame = $this->function->signature->async ? end($this->finalizers) : false;
+			$frame = end($this->finalizers);
 			$result = $frame ? $frame->saved : new scalar_place('result', $this->function->signature->output);
 			$field = $this->returned_sequence_field($statement);
 			// A final return of a local collection transfers its headers to the caller.
@@ -78,7 +107,7 @@ trait Lowered_Returns
 				$this->copy_record($result, $this->reference($statement->value), transfer_members: true, fresh: true);
 			} elseif ($field === null) $this->initialize_record_value($result, $statement->value);
 			else $this->copy_record($result, $this->reference($statement->value), move_sequence: $field);
-			if ($statement === $this->transfer_return) {
+			if (!$frame && $statement === $this->transfer_return) {
 				$this->function->return_kind = scalar_return::record_transfer_out;
 				$this->function->return_value = $this->reference($statement->value);
 			} else $this->function->return_kind = scalar_return::absent;
@@ -89,7 +118,7 @@ trait Lowered_Returns
 			$this->function->return_value = $this->reference($statement->value);
 			return;
 		}
-		if ($statement->value->type_def() instanceof aggregate_result_type_definition
+		if ($statement->value->type_def() instanceof aggregate_result_type_definition && !$this->function->signature->boxed_result()
 			&& $statement->conversion() === (value_conversion::EXTRACT | value_conversion::identity)) {
 			$this->function->return_value = $this->function->load($this->checked_record_payload($statement->value));
 			$this->function->return_kind = scalar_return::integer;
@@ -121,8 +150,18 @@ trait Lowered_Returns
 			$this->return_direct_carrier($layout, $statement->value, $statement->conversion());
 			return;
 		}
-		if (in_array($this->function->signature->output, ['result_int64', 'result_string', 'exception'], true)) {
-			$this->function->return_value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion());
+		if (lowered_word_result::tryFrom($this->function->signature->output) !== null
+			|| in_array($this->function->signature->output, ['result_string', 'result_mixed', 'result_dynamic', 'exception'], true)) {
+			$value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion(),
+				snapshot: $this->function->signature->root_exception_result || in_array($this->function->signature->output, ['result_mixed', 'result_dynamic'], true));
+			if ($this->finalizers && $statement->value instanceof ast_name_expression
+				&& (($value->type === 'result_string' && $this->authored_text_result())
+					|| $this->authored_word_result($value->type))) {
+				$snapshot = $this->native_value_slot($value->type);
+				$this->function->define(scalar_opcode::error_assign, [$snapshot, $value]);
+				$value = $snapshot;
+			}
+			$this->function->return_value = $value;
 			$this->function->return_kind = scalar_return::result;
 			return;
 		}

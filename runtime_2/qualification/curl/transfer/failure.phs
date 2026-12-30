@@ -1,0 +1,14 @@
+$args = cli_arguments();
+$url string = $args[1];
+$handle curl_handle = curl_request_init($url);
+$alias = $handle;
+$value curl_response = curl_request_exec($alias);
+try {
+    take($value, $failure, $ok) = curl_request_exec($handle);
+    if ($ok || $failure->get_message() === "" || curl_errno($alias) !== 2
+        || $failure->get_message() !== "curl easy initialization failed") { return 1; }
+    echo "checked|";
+} finally {
+    if ($value->body === "capture\0binary\0with heap payload across detached sources"
+        && $value->effective_url === $url && curl_close($alias)) { echo "prior"; }
+}

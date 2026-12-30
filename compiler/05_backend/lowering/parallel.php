@@ -17,15 +17,25 @@ final readonly class lowered_segment_slot implements lowered_operation
 }
 
 /** An admitted writable hash grant exposes the live value until the next cursor advance. */
-final readonly class lowered_segment_value_slot implements lowered_operation
+final class lowered_segment_value_slot implements lowered_operation
 {
-	public function __construct(public scalar_place $segment, public string $position, public scalar_place $slot, public bool $readonly = false)
+	public function __construct(public private(set) scalar_place $segment, public private(set) string $position,
+		public private(set) scalar_place $slot, public private(set) bool $readonly = false, public private(set) bool $key = false)
 	{
 	}
 
 	public function may_throw(): bool
 	{
 		return true;
+	}
+}
+
+/** A stable pair of physical buffers in one prepared insertion-ordered hash grant. */
+final class lowered_hash_grant
+{
+	public function __construct(public private(set) lowered_layout $layout,
+		public private(set) string $values, public private(set) string $keys)
+	{
 	}
 }
 
@@ -36,17 +46,19 @@ final readonly class lowered_parallel_join implements lowered_operation
 	public scalar_place $output;
 	public int|string $workers;
 	public ?scalar_place $batch;
-	/** @var list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}> */
+	public bool $threaded;
+	/** @var list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|lowered_hash_grant|null,int}>,list<int|string>}> */
 	public array $jobs;
 
 	/** CONSTRUCTOR */
-	/** @param list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}> $jobs */
-	public function __construct(scalar_place $output, array $jobs, int|string $workers, ?scalar_place $batch = null)
+	/** @param list<array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|lowered_hash_grant|null,int}>,list<int|string>}> $jobs */
+	public function __construct(scalar_place $output, array $jobs, int|string $workers, ?scalar_place $batch = null, bool $threaded = false)
 	{
 		$this->output = $output;
 		$this->jobs = $jobs;
 		$this->workers = $workers;
 		$this->batch = $batch;
+		$this->threaded = $threaded;
 	}
 
 	/** METHODS */
@@ -107,8 +119,9 @@ final readonly class lowered_batch_finish implements lowered_operation
 trait Lowered_Parallel
 {
 	/** Check that the selected segment element has a worker ABI. */
-	public static function supports_segment(segment_type $segment): bool
+	public static function supports_segment(segment_type $segment, bool $installed = false): bool
 	{
+		if ($installed) return $segment->is_caller_grant(true);
 		$element = $segment->element;
 		if ($segment->key === null) return $element instanceof record_type_definition
 			|| in_array($element, [type_int64::instance(), type_float64::instance(), type_bool::instance()], true);
@@ -120,8 +133,11 @@ trait Lowered_Parallel
 	/** Materialize job descriptors and join the workers before exposing their results. */
 	private function parallel_join(scalar_place $output, ast_call_expression $batch): void
 	{
-		$workers = $batch->receiver === null ? 0
-			: $this->function->define(scalar_opcode::worker_limit, [$this->value($batch->receiver)]);
+		$workers = match (true) {
+			$batch->receiver === null => 0,
+			$batch->caller_vector_segment && !$batch->runtime_worker_batch => 1,
+			default => $this->function->define(scalar_opcode::worker_limit, [$this->value($batch->receiver)]),
+		};
 		foreach ($batch->arguments as $call) {
 			if ($call instanceof ast_inline_job && $call->iteration !== null) {
 				$this->begin_flow();
@@ -134,7 +150,7 @@ trait Lowered_Parallel
 					foreach ($batch->arguments as $entry) {
 						$per_entry_limit = $entry instanceof ast_inline_job && ($entry->arguments[0] ?? null) instanceof ast_job_repetition;
 						$capped = $capped || $per_entry_limit;
-						$this->batch_entry($storage, $output, $entry);
+						$this->batch_entry($storage, $output, $entry, $batch->caller_vector_segment);
 					}
 					$this->function->instructions[] = new lowered_batch_finish($storage, $output, $workers, $capped);
 				});
@@ -142,16 +158,17 @@ trait Lowered_Parallel
 			}
 		}
 		$jobs = [];
-		foreach ($batch->arguments as $call) $jobs[] = $this->parallel_job($call);
-		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $workers);
+		$caller_segment = $batch->caller_vector_segment;
+		foreach ($batch->arguments as $call) $jobs[] = $this->parallel_job($call, caller_segment: $caller_segment);
+		$this->function->instructions[] = new lowered_parallel_join($output, $jobs, $workers, threaded: $batch->runtime_worker_batch);
 	}
 
 	/** Evaluate a worker's arguments and add its descriptor to the batch. */
-	private function batch_entry(scalar_place $batch, scalar_place $output, ast_call_expression $call): void
+	private function batch_entry(scalar_place $batch, scalar_place $output, ast_call_expression $call, bool $caller_segment): void
 	{
 		if (!$call instanceof ast_inline_job || $call->iteration === null) {
 			$this->function->instructions[] = new lowered_batch_entry($batch, 1, 1);
-			$this->function->instructions[] = new lowered_parallel_join($output, [$this->parallel_job($call)], 0, $batch);
+			$this->function->instructions[] = new lowered_parallel_join($output, [$this->parallel_job($call, caller_segment: $caller_segment)], 0, $batch);
 			return;
 		}
 		$settings = $call->arguments[0];
@@ -168,10 +185,10 @@ trait Lowered_Parallel
 		$index = $this->function->load($position);
 		$this->function->instructions[] = new lowered_branch('slt', $index, $count, $body, $end);
 		$this->function->instructions[] = $body;
-		$this->scoped(function () use ($index, $call, $batch, $output, $position) {
+		$this->scoped(function () use ($index, $call, $batch, $output, $position, $caller_segment) {
 			$id = spl_object_id($call->iteration);
 			$this->locals[$id] = $position;
-			$this->function->instructions[] = new lowered_parallel_join($output, [$this->parallel_job($call, $index)], 0, $batch);
+			$this->function->instructions[] = new lowered_parallel_join($output, [$this->parallel_job($call, $index, $caller_segment)], 0, $batch);
 			unset($this->locals[$id]);
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
 		});
@@ -181,9 +198,9 @@ trait Lowered_Parallel
 
 	/**
 	 * Collect the worker entry, grants and bound scalar arguments.
-	 * @return array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|null,int}>,list<int|string>}
+	 * @return array{scalar_signature,list<array{scalar_place,int|string,int|string,bool,int|string|lowered_hash_grant|null,int}>,list<int|string>}
 	 */
-	private function parallel_job(ast_call_expression $call, ?string $index = null): array
+	private function parallel_job(ast_call_expression $call, ?string $index = null, bool $caller_segment = false): array
 	{
 		$grants = [];
 		$values = [];
@@ -193,21 +210,28 @@ trait Lowered_Parallel
 				continue;
 			}
 			if ($call instanceof ast_inline_job && $call->binding_kinds[$i] === 'value') {
-				$type = $grant->type_def();
-				if ($type === type_float64::instance()) $values[] = $this->float_operand($grant);
-				elseif (Lowered_Declarations::signed_word_integer($type) || $type === type_bool::instance())
-					$values[] = $this->value($grant);
-				else Scalar_Lowering::unsupported($grant);
+				$values[] = $this->word_operand($grant->type_def(), $grant, value_conversion::identity);
 				continue;
 			}
 			if (!$grant instanceof ast_call_expression || $grant->mt_operation !== 'segment' || !in_array(count($grant->arguments), [2, 3], true)) Scalar_Lowering::unsupported($grant);
 			$type = $grant->arguments[0]->type_def();
 			$segment = $grant->type_def();
-			if (!$segment instanceof segment_type || !self::supports_segment($segment)) Scalar_Lowering::unsupported($grant);
+			if (!$segment instanceof segment_type || !self::supports_segment($segment, $caller_segment)) Scalar_Lowering::unsupported($grant);
 			$record = null;
 			$vector = $this->reference($grant->arguments[0]);
 			[$offset, $length] = $this->segment_bounds($grant);
-			if ($type instanceof record_type_definition) {
+			if (($projection = $grant->segment_projection) !== null) {
+				$layout = $this->function->layouts[$vector->type];
+				$value = $segment->element instanceof record_type_definition
+					? $this->sequence_type($segment->element->buffer_type()) : compact_buffer::slot($segment->element);
+				$key = compact_buffer::slot($segment->key);
+				if ($layout->buffer_slot($projection->values) !== $value || $layout->buffer_slot($projection->keys) !== $key
+					|| $layout->sparse_field($projection->keys) || $layout->sparse_field($projection->values)) {
+					throw new \LogicException('Expected verified dense hash segment buffers');
+				}
+				$kind = $projection->text_key ? 2 : 1;
+				$record = new lowered_hash_grant($layout, $projection->values, $projection->keys);
+			} elseif ($type instanceof record_type_definition) {
 				// Keep the owner address until every bound has been evaluated. The
 				// provider resolves the live backing and checks all overlaps at join.
 				if ($segment->key === null) $vector = $this->collection_prefix($vector, $type);
@@ -223,14 +247,14 @@ trait Lowered_Parallel
 			}
 			$grants[] = [$vector, $offset, $length, $segment->read_only, $record, $kind];
 		}
-		$worker = $call instanceof ast_inline_job ? $this->inline_segment_worker($call)
+		$worker = $call instanceof ast_inline_job ? $this->inline_segment_worker($call, $caller_segment)
 			: ($this->signatures[spl_object_id($call->implementation())] ?? Scalar_Lowering::unsupported($call));
 		$this->function->signatures[$worker->name] = $worker;
 		return [$worker, $grants, $values];
 	}
 
 	/** A capture-free job body is emitted as a private callable with explicit grant parameters. */
-	private function inline_segment_worker(ast_inline_job $job): scalar_signature
+	private function inline_segment_worker(ast_inline_job $job, bool $caller_segment): scalar_signature
 	{
 		$lambda = $job->receiver;
 		if ($lambda->captures || array_diff($job->binding_kinds, ['read', 'write', 'value', 'each'])) Scalar_Lowering::unsupported($job);
@@ -238,8 +262,8 @@ trait Lowered_Parallel
 		$count = count($lambda->parameters);
 		$types = [];
 		foreach ($job->binding_kinds as $i => $kind) if ($kind === 'read' || $kind === 'write') $types[$i] = 'segment';
-		$entry = new scalar_signature($name, array_fill(0, $count, 'value'), null, false, $types);
-		$worker = new self($this->signatures, $this->declarations);
+		$entry = new scalar_signature($name, array_fill(0, $count, 'value'), null, false, $types, caller_vector_segment: $caller_segment);
+		$worker = new self($this->signatures, $this->declarations, requirements: $this->requirements);
 		$this->function->closures[] = $worker->closure_body($lambda, $entry);
 		return $entry;
 	}
@@ -247,7 +271,7 @@ trait Lowered_Parallel
 	/** Bind hash entries within the granted worker range. */
 	private function hash_segment_loop(ast_foreach_statement $s, segment_type $type): void
 	{
-		if (!self::supports_segment($type) || $s->conversion !== value_conversion::identity || $s->destination !== $s->value) Scalar_Lowering::unsupported($s);
+		if (!self::supports_segment($type, $this->function->signature->caller_vector_segment) || $s->conversion !== value_conversion::identity || $s->destination !== $s->value) Scalar_Lowering::unsupported($s);
 		$table = $this->reference($s->source_value);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
@@ -263,13 +287,23 @@ trait Lowered_Parallel
 			$cursor = $this->function->load($position);
 			$key = $s->keys_only ? $s->value : $s->key;
 			if ($key !== null && $type->key === type_string::instance()) {
-				$slot = $this->locals[spl_object_id($key)] = $this->string_literal_slot('');
-				$this->function->define(scalar_opcode::segment_string_key, [$slot, $table, $cursor]);
+				if ($this->function->signature->caller_vector_segment) {
+					$slot = $this->locals[spl_object_id($key)] = $this->function->temporary_place('string');
+					$this->function->instructions[] = new lowered_segment_value_slot($table, $cursor, $slot, readonly: true, key: true);
+				} else {
+					$slot = $this->locals[spl_object_id($key)] = $this->string_literal_slot('');
+					$this->function->define(scalar_opcode::segment_string_key, [$slot, $table, $cursor]);
+				}
 			} elseif ($key !== null) $this->initialize($key, $this->function->define(scalar_opcode::segment_key, [$table, $cursor]));
 			if (!$s->keys_only) {
 				if ($type->read_only && $type->element === type_int64::instance()) $this->initialize($s->value, $this->function->define(scalar_opcode::segment_value, [$table, $cursor]));
 				else {
-					$layout = $type->element instanceof record_type_definition ? $this->declarations->layout($type->element, $this->function)->name : ($type->element === type_uint8::instance() ? 'u8' : 'i64');
+					$layout = match (true) {
+						$type->element instanceof record_type_definition => $this->declarations->layout($type->element, $this->function)->name,
+						$this->function->signature->caller_vector_segment => compact_buffer::slot($type->element),
+						$type->element === type_uint8::instance() => 'u8',
+						default => 'i64',
+					};
 					$slot = $this->function->temporary_place($layout);
 					$this->function->instructions[] = new lowered_segment_value_slot($table, $cursor, $slot, $type->read_only);
 					$this->locals[spl_object_id($s->value)] = $slot;
@@ -300,11 +334,19 @@ trait Lowered_Parallel
 		return 'ir_segment_range';
 	}
 
-	/** A native binding or application call can supply the same owned pair of coordinates. */
+	/** Compute an owned pair of coordinates before borrowing the collection. */
 	private function range_place(ast_expression $range): scalar_place
 	{
 		if ($range->type_def() !== type_segment_range::instance()) Scalar_Lowering::unsupported($range);
 		if ($range instanceof ast_name_expression) return $this->reference($range);
+		if ($range instanceof ast_ternary_expression || $range instanceof ast_match_expression) {
+			$place = $this->function->place($this->range_layout());
+			$this->write_conditional($range, function (ast_expression $arm, int $conversion) use ($place) {
+				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
+				$this->write_selected_value($place, $arm);
+			});
+			return $place;
+		}
 		if (!$range instanceof ast_call_expression) Scalar_Lowering::unsupported($range);
 		$place = $this->function->place($this->range_layout());
 		if (($binding = $this->runtime_binding($range, $range->type_def())) !== null) {

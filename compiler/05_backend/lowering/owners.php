@@ -15,11 +15,21 @@ enum owner_opcode: string
 }
 
 /** Construct an ownership slot. Assignment publishes the new control before releasing the old one. */
-final readonly class lowered_owner_write implements lowered_operation
+final class lowered_owner_write implements lowered_operation
 {
-	public function __construct(public scalar_place $slot, public owner_opcode $op, public ?scalar_place $source,
-		public ?lowered_destructor $drop, public bool $initialize, public ?scalar_place $initial_value = null, public ?string $allocated_type = null, public ?lowered_layout $default_layout = null)
+	public function __construct(public private(set) scalar_place $slot, public private(set) owner_opcode $op, public private(set) ?scalar_place $source,
+		public private(set) ?lowered_destructor $drop,
+		public private(set) bool $initialize, public private(set) ?scalar_place $initial_value = null,
+		public private(set) ?string $allocated_type = null, public private(set) ?lowered_layout $default_layout = null,
+		public private(set) bool $constructing = false)
 	{
+	}
+
+	/** Erased consumers need the concrete descriptor through the control prefix. */
+	public function dynamic_record(): bool
+	{
+		return $this->slot->type === 'shared' && $this->allocated_type !== null
+			&& ($this->default_layout !== null || $this->initial_value !== null);
 	}
 
 	public function may_throw(): bool
@@ -28,10 +38,11 @@ final readonly class lowered_owner_write implements lowered_operation
 	}
 }
 
-/** Arm the authored drop only after the constructor returned normally. */
-final readonly class lowered_owner_constructed implements lowered_operation
+/** Publish completion after the entire construction succeeds. */
+final class lowered_owner_constructed implements lowered_operation
 {
-	public function __construct(public scalar_place $owner, public lowered_destructor $drop)
+	public function __construct(public private(set) scalar_place $owner, public private(set) ?lowered_destructor $drop,
+		public private(set) string $allocated_type)
 	{
 	}
 
@@ -206,9 +217,9 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($type === type_vector_int64::instance() || Lowered_Declarations::managed_record($type)) {
+		if ($type instanceof type_vector_int64 || Lowered_Declarations::managed_record($type)) {
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
-				if ($type === type_vector_int64::instance()) {
+				if ($type instanceof type_vector_int64) {
 					$value = $this->function->place('vector');
 					$this->initialize_vector($value, $statement->value);
 					$this->function->define(scalar_opcode::collection_assign, [$destination(), $value]);
@@ -218,7 +229,7 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($type instanceof type_nullable_string || in_array($type, [type_string::instance(), type_vector_string::instance()], true)) {
+		if ($type instanceof type_nullable_string || $type === type_string::instance() || $type instanceof type_vector_string) {
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
 				if ($type instanceof type_nullable_string) {
 					$value = $this->native_value_slot('nullable_string');
@@ -264,6 +275,15 @@ trait Lowered_Owners
 	private function with_field_write_destination(ast_storage_root $target, field_write_selection $selection, \Closure $write, bool $scoped = true): void
 	{
 		$assign = function () use ($target, $selection, $write) {
+			if ($selection === field_write_selection::reproject_after_suspend) {
+				if (!$target instanceof ast_field_expression) throw new \LogicException('Expected a retained instance-field write');
+				$owner = $this->owner_snapshot(builtin_drop::shared, $target->receiver);
+				// Check the selected receiver before the RHS, then use its retained slot after resumption.
+				$this->function->instructions[] = new lowered_owner_require($owner);
+				$layout = $this->declarations->layout($target->field_record, $this->function, true);
+				$write(fn() => $this->function->field($this->function->require_owner($owner, $layout), $target->field));
+				return;
+			}
 			$selected = match ($selection) {
 				field_write_selection::before_rhs => $this->reference($target),
 				field_write_selection::retain_before_rhs => $this->collection_place($target),
@@ -369,6 +389,13 @@ trait Lowered_Owners
 		return $this->owner_snapshot(builtin_drop::shared, $source, $conversion);
 	}
 
+	private function owner_tracks_completion(scalar_place $slot): bool
+	{
+		if ($slot->type !== 'shared' || !$this->requirements?->provides('owner-completion-v2')) return false;
+		$this->requirements->need('owner-completion-v2', 'shared construction');
+		return true;
+	}
+
 	/** Publish the new owner only after its complete payload has been initialized. */
 	private function initialize_owned_fields(scalar_place $slot, record_type_definition $type, lowered_layout $layout, bool $initialize, ast_keyed_collection_expression|ast_collection_expression|null $source = null): void
 	{
@@ -377,13 +404,16 @@ trait Lowered_Owners
 		$this->scoped(function () use ($slot, $layout, $type, $source) {
 			$values = $source === null ? [] : $this->record_arguments($type, $source, $source->record_call);
 			$tmp = $this->function->place($slot->type);
-			$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, allocated_type: $this->allocated_type($type), default_layout: $layout);
+			$tracks_completion = $this->owner_tracks_completion($tmp);
+			$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true,
+				allocated_type: $this->allocated_type($type), default_layout: $layout, constructing: $tracks_completion);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp);
 			++$this->next_guard;
 			$this->initialize_fields($this->function->require_owner($tmp, $layout), $type, $values, heap: true);
-			if (($drop = $this->declarations->destructors[$type->declaration->name()] ?? null) !== null) {
-				$this->function->destructors[$drop->record] = $drop;
-				$this->function->instructions[] = new lowered_owner_constructed($tmp, $drop);
+			$drop = $this->declarations->destructors[$type->declaration->name()] ?? null;
+			if ($drop !== null) $this->function->destructors[$drop->record] = $drop;
+			if ($drop !== null || $tracks_completion) {
+				$this->function->instructions[] = new lowered_owner_constructed($tmp, $drop, $this->allocated_type($type));
 			}
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);
 		});
@@ -497,6 +527,10 @@ trait Lowered_Owners
 		if ($e instanceof ast_call_expression && ($map = $e->receiver?->type_def()) instanceof weak_key_map_type
 			&& $e->runtime_binding() === $map->runtime_method('get')) {
 			if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
+			if ($this->declarations->weak_identity !== []) {
+				$this->weak_identity_call($e, $map, $slot);
+				return;
+			}
 			$this->scoped(function () use ($e, $slot) {
 				$table = $this->collection_place($e->receiver);
 				$key = $this->owner_snapshot(builtin_drop::shared, $e->arguments[0]);
@@ -583,17 +617,18 @@ trait Lowered_Owners
 			}
 			$drop = $this->declarations->destructors[$record->name()] ?? null;
 			if ($drop !== null) $this->function->destructors[$drop->record] = $drop;
-			// A fieldless owner may omit its payload only if no instance call can borrow it.
-			if ($drop === null || $drop->needs_receiver() || array_any($record->methods,
+			// The private unique proof needs the concrete layout even when the payload is fieldless.
+			$private = $slot->type === 'unique' && $this->requirements?->provides('private-exact-unique');
+			if ($private || $drop === null || $drop->needs_receiver() || array_any($record->methods,
 				static fn(ast_function_declaration $method): bool => $method->has_receiver() && !$method->is_destructor())) {
 				$layout ??= $this->declarations->layout($type, $this->function, true);
-				if ($layout->has_native_fields()) {
+				if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
 					$this->initialize_owned_fields($slot, $type, $layout, $initialize);
 					return;
 				}
 				$initial = $this->function->place($layout->name);
 				$layout = $this->function->layouts[$initial->type];
-				if ($drop !== null || in_array('shared', $layout->fields, true)) $this->function->owned_layouts[$layout->name] = $layout;
+				if ($drop !== null) $this->function->owned_layouts[$layout->name] = $layout;
 				$this->initialize_fields($initial, $type, []);
 			}
 			$allocated = $this->allocated_type($record->definition);
@@ -611,7 +646,13 @@ trait Lowered_Owners
 			}
 			if ($op === owner_opcode::observe && self::error_type($operand->type_def()) === 'exception') {
 				if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-				$this->scoped(fn() => $this->function->define(scalar_opcode::error_observe, [$slot, $this->error_value($operand, 'exception')]));
+				$this->scoped(function () use ($slot, $operand) {
+					$source = $this->error_value($operand, 'exception');
+					if ($operand->type_def() instanceof shared_record_type_definition
+						&& $this->requirements?->provides('authored-derived-exception')) {
+						$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::observe, $source, null, false);
+					} else $this->function->define(scalar_opcode::error_observe, [$slot, $source]);
+				});
 				return;
 			}
 			$source = match ($op) {
@@ -645,7 +686,7 @@ trait Lowered_Owners
 	private function write_owner_arm(scalar_place $slot, ast_expression $arm, int $conversion /** uint16 */): void
 	{
 		if ($arm instanceof ast_throw_expression) {
-			$this->function->define(scalar_opcode::error_throw, [$this->error_value($arm->operand, 'exception')]);
+			$this->throw_selected_expression($arm);
 		} elseif (self::requires_owner($conversion)) {
 			$acquired = $this->shared_argument($arm, $conversion);
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $acquired, null, false);

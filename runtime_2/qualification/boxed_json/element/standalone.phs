@@ -1,0 +1,30 @@
+$value mixed = ["id" => 7, "text" => "heap-owned mixed element payload"];
+$alias dynamic = ["id" => 11, "text" => "heap-owned dynamic element payload"];
+$values vector<mixed> = [$value];
+$slots buffer<dynamic>;
+$slots->grow_to(1);
+$slots->construct_next($alias);
+$phase = 0;
+echo "begin|";
+try {
+    $values->resize(19, $values[0]);
+    $phase = 1;
+    $slots->grow_to(19);
+    $phase = 2;
+    $slots->construct_next($slots->read_initialized(0));
+} finally {
+    if ($phase < 2) {
+        $retained = $values[0];
+        $shared = $slots->read_initialized(0);
+        echo $phase, ":", count($values), ":", $slots->initialized_count(), ":",
+            (int)$retained["id"], ":", (int)$shared["id"];
+    }
+}
+$copy = $values[18];
+$copy["id"] = 9;
+$shared = $slots->read_initialized(1);
+$shared["id"] = 13;
+$values->clear();
+$slots->clear();
+echo count($values), ":", $slots->initialized_count(), ":",
+    (int)$value["id"], ":", (int)$copy["id"], ":", (int)$alias["id"];

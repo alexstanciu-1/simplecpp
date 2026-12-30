@@ -1,0 +1,43 @@
+struct R { public int $n = 7; public string $s = "x"; }
+async function observe(shared<R> $v):weak<R> { await async_sleep_ms(1); return weak($v); }
+async function identity(shared<R> $v):shared<R> { await async_sleep_ms(1); return $v; }
+
+struct Delivered {
+    public int $id;
+    public function __destruct() { echo "D", $this->id, "|"; }
+}
+
+async function produce_shared(shared<Delivered> $input, int $mode):shared<Delivered> {
+    await async_sleep_ms(1);
+    try {
+        if ($mode === 0) return $input;
+        if ($mode === 3) return null;
+        $fresh shared<Delivered> = new Delivered();
+        $fresh->id = 4;
+        return move($fresh);
+    } finally {
+        echo "F|";
+        await async_sleep_ms(1);
+        echo "R|";
+        if ($mode === 2) throw new Exception("replacement");
+    }
+}
+
+async function produce_weak(shared<Delivered> $input, int $mode):weak<Delivered> {
+    await async_sleep_ms(1);
+    try {
+        if ($mode < 2) {
+            $observer = weak($input);
+            if ($mode === 0) return $observer;
+            return move($observer);
+        }
+        $fresh shared<Delivered> = new Delivered();
+        $fresh->id = 4;
+        return weak($fresh);
+    } finally {
+        echo "F|";
+        await async_sleep_ms(1);
+        echo "R|";
+        if ($mode === 2) throw new Exception("replacement");
+    }
+}

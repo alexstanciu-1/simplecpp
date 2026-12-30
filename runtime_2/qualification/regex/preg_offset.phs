@@ -1,0 +1,65 @@
+function numbered_text(const vector<regex_offset_capture> &$row): string {
+    $out = "";
+    foreach ($row as $cell) {$out .= "[" . $cell->text . "]@" . (string)$cell->byte_offset . ";";}
+    return $out;
+}
+
+function named_text(const hash<regex_offset_capture,string> &$row): string {
+    $out = "";
+    foreach ($row as $key => $cell) {
+        $out .= $key . ":[" . $cell->text . "]@" . (string)$cell->byte_offset . ";";
+    }
+    return $out;
+}
+
+$n = 0;
+$flags = PREG_OFFSET_CAPTURE;
+$row vector<regex_offset_capture> = [];
+take($n, $ok) = preg_match("/(a)?()(c)?/", "", $row, $flags);
+if (!$ok || $n !== 1 || numbered_text($row) !== "[]@0;[]@-1;[]@0;") {return 1;}
+
+take($n, $ok) = preg_match("/(é)(y)?/u", "ñé", $row, $flags, 2);
+if (!$ok || $n !== 1 || numbered_text($row) !== "[é]@2;[é]@2;") {return 2;}
+$saved = $row;
+
+take($n, $ok) = preg_match("/(é)(y)?/u", "ñé", $row, $flags, 1);
+if ($ok || count($row) !== 0 || numbered_text($saved) !== "[é]@2;[é]@2;") {return 3;}
+
+$row = $saved;
+take($n, $ok) = preg_match("/(z)?a/", "b", $row, $flags);
+if (!$ok || $n !== 0 || count($row) !== 0) {return 4;}
+
+$row = $saved;
+take($n, $ok) = preg_match("/[/", "b", $row, $flags, 10);
+if ($ok || count($row) !== 0) {return 5;}
+
+$held = str_repeat("é", 70);
+$prefix = "a".(string)((byte)0);
+$binary = $prefix.$held;
+take($n, $ok) = preg_match("/(a.)(é+)(z)?/u", $binary, $row, $flags);
+if (!$ok || $n !== 1 || numbered_text($row) !== "[".$binary."]@0;[".$prefix."]@0;[".$held."]@2;") {return 6;}
+
+$map hash<regex_offset_capture,string> = [];
+take($n, $ok) = preg_match("/(?<source>ñac)/u", "ñac", $map, $flags);
+if (!$ok || $n !== 1) {return 7;}
+
+take($n, $ok) = preg_match(subject: $map["source"]->text, matches: $map,
+                          pattern: "/(?J)(?<x>a)(?<x>b)?(?<z>c)(?<other>d)?/u", flags: $flags, offset: 2);
+if (!$ok || $n !== 1 || named_text($map) !== "0:[ac]@2;x:[a]@2;1:[a]@2;2:[]@-1;z:[c]@3;3:[c]@3;") {return 8;}
+
+take($n, $ok) = preg_match("/(?J)(?<x>a)(?<x>b?)(?<z>c)?/", "a", $map, $flags);
+if (!$ok || $n !== 1 || named_text($map) !== "0:[a]@0;x:[]@1;1:[a]@0;2:[]@1;") {return 9;}
+
+take($n, $ok) = preg_match("/(?<hit>.)/u", "ñé", $map, $flags, -2);
+if (!$ok || $n !== 1 || named_text($map) !== "0:[é]@2;hit:[é]@2;1:[é]@2;") {return 10;}
+$copy = $map;
+
+take($n, $ok) = preg_match("/(?<hit>z)/", "a", $map, $flags, 9);
+if (!$ok || $n !== 0 || count($map) !== 0 || named_text($copy) !== "0:[é]@2;hit:[é]@2;1:[é]@2;") {return 11;}
+
+$map = $copy;
+take($n, $ok) = preg_match("/[/", "bad", $map, $flags);
+if ($ok || count($map) !== 0) {return 12;}
+
+echo "verified";
+return 0;

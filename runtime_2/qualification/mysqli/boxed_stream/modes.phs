@@ -1,0 +1,17 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[2]);
+$stmt mysqli_stmt = $db->prepare("SELECT 17");
+if (!$stmt->execute()) { return 61; }
+if ($cli[1] === "typed-next") {
+    $stream mysqli_cursor = $stmt->open_typed_cursor(new mysqli_layout("i"));
+    $row dynamic = null;
+    try { $stream->next($row); }
+    finally { if ($stream->close() && is_null($row)) { echo "prior|drained"; } }
+} else {
+    $stream mysqli_cursor = $stmt->open_cursor();
+    try {
+        if ($cli[1] === "boxed-get") { $stream->get_int(0); }
+        else { $stream->advance(); }
+    } finally { if ($stream->close()) { echo "drained"; } }
+}
+return 62;

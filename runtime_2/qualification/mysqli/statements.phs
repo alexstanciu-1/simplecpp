@@ -1,0 +1,72 @@
+function command(mysqli $db, string $sql): bool {
+    $reply = $db->query($sql);
+    return !is_success($reply) && $db->errno === 0;
+}
+
+function standalone_statement(string $socket): mysqli_stmt {
+    $connection = new mysqli("localhost", "root", "", "", 0, $socket);
+    $statement mysqli_stmt = $connection->prepare("DO 1");
+    return $statement;
+}
+
+$cli = cli_arguments();
+$socket string = $cli[1];
+$db = new mysqli("localhost", "root", "", "", 0, $socket);
+$connection_alias = $db;
+if ($db->connect_errno !== 0 || !command($db, "CREATE DATABASE IF NOT EXISTS scpp_stmt_fixture") ||
+    !command($db, "USE scpp_stmt_fixture") ||
+    !command($db, "CREATE TEMPORARY TABLE stmt_proof (id INT AUTO_INCREMENT PRIMARY KEY, label VARCHAR(30))")) { return 50; }
+
+$insert mysqli_stmt = $db->prepare("INSERT INTO stmt_proof (label) VALUES ('twice')");
+$insert_alias = $insert;
+if (!$insert_alias->execute() || $insert->affected_rows !== 1 || $insert->insert_id !== 1 || $db->insert_id !== 1
+    || $insert->error !== "" || $insert->errno_code !== 0 || !db_statement_execute($insert)) { return 51; }
+if (db_stmt_affected_rows($insert_alias) !== 1 || db_stmt_insert_id($insert_alias) !== 2
+    || db_affected_rows($db) !== 1 || db_insert_id($db) !== 2) { return 52; }
+
+$bad = $connection_alias->prepare("SELECT FROM");
+if (is_success($bad) || $db->errno === 0 || $db->error === "") { return 53; }
+if (take($insert) = $bad) { return 54; }
+if ($insert->insert_id !== 2 || !$insert->execute() || $insert_alias->insert_id !== 3) { return 55; }
+$parameterized mysqli_stmt = db_prepare($db, "SELECT ?");
+if ($parameterized->execute() || $parameterized->errno !== 1 || db_stmt_errno_code($parameterized) !== 1
+    || db_stmt_error($parameterized) !== "bound argument count mismatch") { return 56; }
+$parameterized->close();
+
+$unique mysqli_stmt = db_prepare($db, "INSERT INTO stmt_proof VALUES (42, 'unique')");
+if (!$unique->execute() || $unique->execute() || $unique->errno === 0 || $unique->error === "" ||
+    $unique->insert_id !== 0 || $unique->affected_rows !== 0 || $db->errno !== 0) { return 57; }
+$unavailable = db_transaction_status($db);
+if ($unavailable->available || !command($db, "DELETE FROM stmt_proof WHERE id=42") ||
+    !$unique->execute() || $unique->errno !== 0 || $unique->error !== "") { return 58; }
+
+$reader mysqli_stmt = $db->prepare("SELECT label FROM stmt_proof");
+$reader_alias = $reader;
+if (!$reader->execute()) { return 59; }
+$pending = $db->transaction_status();
+if ($pending->available || !$reader_alias->execute()) { return 60; }
+db_statement_close($reader_alias);
+$reader->close();
+if ($reader->execute() || $reader_alias->error !== "closed statement") { return 61; }
+$rows mysqli_result = $db->query("SELECT label FROM stmt_proof");
+if ($rows->num_rows !== 4) { return 62; }
+
+if (!db_statement_execute(standalone_statement($socket))) { return 67; }
+$retained = standalone_statement($socket);
+if (!$retained->execute()) { return 63; }
+$retained->close();
+$closing mysqli_stmt = $db->prepare("SELECT 1");
+if (!$closing->execute()) { return 64; }
+$closing_alias = $closing;
+$connection_alias->close();
+if ($closing_alias->execute() || $closing->errno_code !== 1 || $closing->error !== "closed statement" ||
+    db_statement_execute($insert_alias) || $insert->error !== "closed statement" || $unique->execute()) { return 65; }
+$closing->close();
+$closing_alias->close();
+$insert->close();
+$unique->close();
+$db->close();
+$after = $db->prepare("SELECT 1");
+if (is_success($after) || $db->error !== "closed connection") { return 66; }
+
+echo "prepare|reexecute|alias-close";

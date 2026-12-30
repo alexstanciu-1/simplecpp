@@ -1,0 +1,15 @@
+function reserve_and_replace(string &$directory): string {
+    $reserved = fs_stage($directory);
+    $directory = "replaced";
+    if (!(take($path) = $reserved)) { return ""; }
+    return $path;
+}
+
+$directory = ".";
+$stage = reserve_and_replace($directory);
+if ($directory !== "replaced" || !$stage || !fs_exists($stage)) { return 1; }
+$owned = $stage;
+if (!fs_remove($stage) || fs_exists($stage)) { return 2; }
+$stage = "other";
+if (!str_starts_with($owned, "./.scpp-stage-") || strlen($owned) !== 20) { return 3; }
+echo "owned|removed";

@@ -1,0 +1,40 @@
+class Input {
+    public vector<string> $words;
+}
+
+function read_selected(function<int(const vector<string>&)> $reader, const vector<string> &$words, bool $direct):int {
+    if ($direct) return read_words($words);
+    return $reader($words);
+}
+
+$direct = cli_argc() === 2;
+$input = new Input();
+$input->words = ["initial heap-backed text\0with counted tail", "second heap-backed text"];
+$reader function<int(const vector<string>&)>;
+if (cli_argc() === 3) {
+    $reader = fn(const &$words):int => read_words($words);
+} else {
+    $reader = read_words(...);
+}
+$alias = $reader;
+unset($reader);
+echo "first:", read_selected($alias, $input->words, $direct), "|";
+
+$input->words[0] = "changed heap-backed text past inline storage";
+$input->words[] = "new element";
+echo "second:", read_selected($alias, $input->words, $direct), "|";
+
+$input->words[0] = "reject";
+try {
+    read_selected($alias, $input->words, $direct);
+    return 1;
+} catch (Exception $error) {
+    if ($error->get_message() !== "stop") return 2;
+    echo "caught|";
+}
+$input->words[0] = "restored heap-backed text after failed callback";
+echo "last:", read_selected($alias, $input->words, $direct), "|";
+
+$values vector<int> = [31, 7];
+$integer function<int(const vector<int>&)> = read_integers(...);
+echo "integer:", $integer($values), "|";

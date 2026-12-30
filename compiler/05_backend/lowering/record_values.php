@@ -84,7 +84,8 @@ trait Lowered_Record_Values
 			$from = new scalar_place('src', $kind);
 			if ($layouts[$kind]->optional_payload !== null) {
 				$target = $this->optional_record_parts($to);
-				$this->function->store($target->present, 0);
+				if ($target->present === null) $this->arm_optional_record($target);
+				else $this->function->store($target->present, 0);
 				$this->copy_optional_record($target, $this->optional_record_parts($from), fresh: true);
 			} else $this->copy_record($to, $from, fresh: true);
 			// Publish all live fields together. Only failure edges run their rollback actions.
@@ -98,34 +99,40 @@ trait Lowered_Record_Values
 		return $fn;
 	}
 
-	private function record_slot(record_type_definition $type): scalar_place
+	private function record_slot(record_type_definition $type, bool $staged_copy = false): scalar_place
 	{
-		return $this->record_layout_slot($this->declarations->layout($type, $this->function, true));
+		return $this->record_layout_slot($this->declarations->layout($type, $this->function, true), $staged_copy);
 	}
 
-	private function record_layout_slot(lowered_layout $layout): scalar_place
+	private function record_layout_slot(lowered_layout $layout, bool $staged_copy = false): scalar_place
 	{
 		if ($layout->has_heap_only_subobjects()) throw new \RuntimeException("Inline record storage is unavailable for {$layout->name}'s owned subobjects");
 		$slot = $this->function->place($layout->name);
 		if ($layout->managed_value) $this->function->instructions[] = new lowered_record_begin($slot);
-		$this->begin_record_members($slot, $layout);
+		$this->begin_record_members($slot, $layout, staged_copy: $staged_copy);
 		return $slot;
 	}
 
 	/** Initialize managed member storage and register cleanup in construction order. */
-	private function begin_record_members(scalar_place $slot, lowered_layout $layout, bool $initialize = true): void
+	private function begin_record_members(scalar_place $slot, lowered_layout $layout, bool $initialize = true, bool $staged_copy = false): void
 	{
+		if ($layout->name === 'ir_bool_text' || $layout->reserved_owner !== null) return;
 		foreach ($layout->fields as $field => $kind) {
 			if (($nested = $this->function->layouts[$kind] ?? null)?->managed_value) {
 				$member = $this->function->field($slot, $field);
-				$this->begin_record_members($member, $nested, $initialize);
+				$this->begin_record_members($member, $nested, $initialize, $staged_copy);
 				if ($initialize && $nested->optional_payload !== null) $this->arm_optional_record($this->optional_record_parts($member));
 				continue;
 			}
 			if ($kind === 'sequence') {
 				$member = $this->function->field($slot, $field);
 				if ($initialize) $this->function->instructions[] = new lowered_member_init($member, $layout->sequence_element($field));
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $member);
+				$buffer = $member->buffer === null ? null : compact_buffer::provider($member->buffer);
+				$child = $buffer === null ? null : ($this->function->layouts[$buffer] ?? null);
+				$unpublished = $staged_copy && $buffer !== null
+					&& (str_starts_with($buffer, 'forward_') || ($child?->composed_range && $child->range_source !== null));
+				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::sequence, $member,
+					unpublished_buffer: $unpublished);
 				++$this->next_guard;
 				continue;
 			}
@@ -133,6 +140,8 @@ trait Lowered_Record_Values
 			if ($record_table === null && !isset(type_registry::NATIVE_STORAGE[$kind]) && !in_array($kind, ['shared', 'weak', 'unique', 'string', 'nullable_string', 'exception', ...lowered_layout::VECTOR_MEMBERS, ...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS, ...array_keys(type_registry::BOXED_STORAGE)], true)) continue;
 			$member = $this->function->field($slot, $field);
 			if ($initialize) $this->function->instructions[] = match (true) {
+				isset($layout->root_exception_fields[$field]),
+				$layout->checked_result_service !== null && $field === 'error' => new lowered_empty_field($member),
 				field_lifetime::guarded($kind) => new lowered_field_lifetime($member, field_lifetime::reserve),
 				in_array($kind, ['shared', 'weak', 'unique'], true) => new lowered_empty_field($member),
 				default => new lowered_member_init($member),
@@ -158,7 +167,7 @@ trait Lowered_Record_Values
 	/** Complete all throwing member copies before touching an existing destination. */
 	private function stage_record(scalar_place $source): scalar_place
 	{
-		$stage = $this->record_layout_slot($this->function->layouts[$source->type]);
+		$stage = $this->record_layout_slot($this->function->layouts[$source->type], staged_copy: true);
 		$this->copy_record($stage, $source, fresh: true);
 		return $stage;
 	}
@@ -259,11 +268,28 @@ trait Lowered_Record_Values
 		else $this->function->store($to, $this->function->load($from));
 	}
 
-	/** Resolve the RHS before a deferred field selection. Only an explicit owned source may transfer. */
+	/** A successful factory produces an independent owner in caller storage. */
+	private static function fresh_collection_result(ast_expression $source): bool
+	{
+		if (!$source instanceof ast_call_expression || !$source->has_direct_signature() || $source->reference_origin() !== null) return false;
+		$target = $source->implementation();
+		return $target instanceof generic_call_binding && isset($target->shared_plan?->record->providers['init']);
+	}
+
+	/** Resolve the RHS before a deferred field selection. Transfer only an owned source. */
 	private function assign_record(ast_assignment_statement|ast_field_assignment $write, scalar_place|\Closure $destination): void
 	{
 		$consume = $write->replacement === replacement_mode::consume;
+		$type = $write->value->type_def();
+		if (!$consume && $write instanceof ast_assignment_statement && $destination instanceof scalar_place
+			&& $type instanceof record_type_definition && ($stage = $this->construct_vector_record_copy($type, $write->value)) !== null) {
+			// The snapshot owns copied members, but the only authored lifetime is the destination's.
+			$this->copy_record($destination, $stage, move_strings: true, transfer_members: true);
+			return;
+		}
 		$value = $consume ? $this->reference($write->value->operand) : $this->record_source($write->value);
+		$consume = $consume || self::fresh_collection_result($write->value)
+			|| ($write->value instanceof ast_call_expression && $write->value->runtime_binding()?->symbol === 'entry.arguments');
 		if (!$consume && $this->function->layouts[$value->type]->has_fallible_copy($this->function->layouts)) {
 			$value = $this->stage_record($value);
 			$consume = true;
@@ -272,9 +298,24 @@ trait Lowered_Record_Values
 		$this->copy_record($slot, $value, move_strings: $consume, transfer_members: $consume);
 	}
 
+	/** Both managed and cooperative record producers write to designated storage. */
+	private function constructs_record_result(ast_call_expression $source): bool
+	{
+		return Lowered_Declarations::managed_record($source->type_def()) || $this->stages_record_result($source);
+	}
+
+	/** Read the prepared direct task result convention. */
+	private function stages_record_result(ast_call_expression $source): bool
+	{
+		$callee = $source->has_direct_signature() ? $source->implementation() : null;
+		return $callee instanceof ast_function_declaration && $callee->is_async
+			&& ($this->published_direct_signature($source)?->staged_task_record ?? false);
+	}
+
 	/** Materialize a prvalue in the destination and copy a selected lvalue. */
 	private function initialize_record_value(scalar_place $slot, ast_expression $source, bool $fresh = false): void
 	{
+		if ($source instanceof ast_new_expression) $source = $source->archive_factory ?? $source;
 		if ($source instanceof ast_throw_expression) {
 			$this->write_selected_value($slot, $source);
 			return;
@@ -284,7 +325,22 @@ trait Lowered_Record_Values
 			return;
 		}
 		$source = $this->awaited_operand($source);
+		if ($lookup = prepared_map_lookup::immediate_for($source)) {
+			$this->map_read($lookup, $slot, fallback: fn() => $this->initialize_record_value($slot, $source->right, $fresh));
+			return;
+		}
 		if ($this->initialize_from_optional_record($slot, $source)) return;
+		if ($fresh && $slot->aggregate === null && !$slot->global && $this->requirements?->provides('composed-elements')
+			&& $source instanceof ast_call_expression && $source->has_direct_signature()
+			&& $source->implementation() instanceof generic_call_binding && !$source->implementation()->receiver
+			&& $this->function->layouts[$slot->type]->subobject_drops
+			&& ($signature = $this->published_direct_signature($source))?->shared && $signature->managed_output
+			&& $signature->output === $slot->type) {
+			$signature = clone $signature;
+			$signature->construct_into($slot);
+			$this->bound_call($source, $signature, $slot);
+			return;
+		}
 		if (($source instanceof ast_call_expression || $source instanceof ast_name_expression) && $source->payload_case !== null) {
 			$this->payload_enum_value($source->payload_case, $source instanceof ast_call_expression ? $source : null, $slot);
 			return;
@@ -296,8 +352,10 @@ trait Lowered_Record_Values
 			});
 		} elseif ($source instanceof ast_call_expression && ($source->runtime_binding() instanceof record_decode_function || $source->mt_operation === 'mt_join'
 			|| ($source->has_direct_signature() && ($source instanceof ast_collection_call || $source->runtime_binding() instanceof Collection_IO || $source->runtime_binding() instanceof prepared_collection_scan
+				|| $source->implementation() instanceof library_function
+				|| self::fresh_collection_result($source)
 				|| ($source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference))))) {
-			if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
+			if ($this->constructs_record_result($source)) $this->call($source, $slot);
 			else $this->function->store($slot, $this->call($source));
 		} elseif ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
 		elseif ($source->constructs_inline_record() || (($source instanceof ast_collection_expression || $source instanceof ast_keyed_collection_expression) && $source->record_call !== null)) $this->initialize_record($slot, $source);
@@ -314,9 +372,9 @@ trait Lowered_Record_Values
 	}
 
 	/** A by-value argument or capture owns its snapshot before evaluating later operands. */
-	private function snapshot_record(record_type_definition $type, ast_expression $source): scalar_place
+	private function snapshot_record(record_type_definition $type, ast_expression $source, bool $staged_copy = false): scalar_place
 	{
-		$slot = $this->record_slot($type);
+		$slot = $this->record_slot($type, $staged_copy);
 		if ($source->constructs_inline_record()) $this->initialize_record($slot, $source);
 		else $this->scoped(fn() => $this->initialize_record_value($slot, $source, fresh: true));
 		$this->complete_record($type, $slot, $source->constructs_inline_record());
@@ -326,7 +384,7 @@ trait Lowered_Record_Values
 	/** Selection yields an owned value even when an arm names an existing place. */
 	private static function selects_record_value(ast_expression $source): bool
 	{
-		return $source instanceof ast_ternary_expression || $source instanceof ast_match_expression
+		return prepared_map_lookup::immediate_for($source) !== null || $source instanceof ast_ternary_expression || $source instanceof ast_match_expression
 			|| ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
 				&& $source->left->type_def() instanceof nullable_record_type_definition);
 	}
@@ -343,6 +401,7 @@ trait Lowered_Record_Values
 	/** The caller owns a direct call's result storage even if argument evaluation unwinds. */
 	private function record_source(ast_expression $source): scalar_place
 	{
+		if ($source instanceof ast_new_expression) $source = $source->archive_factory ?? $source;
 		$source = $this->awaited_operand($source);
 		if (self::plain_record_lookup($source)) {
 			$slot = $this->record_slot($source->type_def());
@@ -359,9 +418,14 @@ trait Lowered_Record_Values
 			? $this->function->place($this->declarations->layout($type, $this->function)->name)
 			: $this->record_slot($type);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof hash_type_definition) $this->hash_read_into($source, $slot);
+		elseif ($source instanceof ast_cast_expression && $source->conversion() === value_conversion::identity
+			&& $source->operand->checked_result?->payload_type === $type
+			&& ($type->declaration->archive_opaque || $source->checked_inline_result)) {
+			$this->scoped(fn() => $this->copy_record($slot, $this->checked_record_payload($source->operand), fresh: true));
+		}
 		elseif ($source instanceof ast_call_expression) {
 			$this->scoped(function () use ($source, $slot) {
-				if (Lowered_Declarations::managed_record($source->type_def())) $this->call($source, $slot);
+				if ($this->constructs_record_result($source)) $this->call($source, $slot);
 				else $this->function->store($slot, $this->call($source));
 			});
 		}

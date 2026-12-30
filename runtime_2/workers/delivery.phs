@@ -1,0 +1,27 @@
+namespace runtime_workers;
+
+// The caller invokes this after acquiring every completion. The release
+// operation is the compiler-owned, nonthrowing tagged-status discard.
+function take_first_failure(buffer<int> &$statuses, callback<void,int> $release): int {
+    $first = 0;
+    $count = $statuses->initialized_count();
+    for ($index = 0; $index < $count; $index++) {
+        $state = $statuses->read_initialized($index);
+        $statuses->replace_initialized($index, 0);
+        if ($state === 0) {continue;}
+        if ($first === 0) { $first = $state; }
+        else { $release($state); }
+    }
+    return $first;
+}
+
+// Called after the statuses are consumed and while the completed values live.
+function batch_values(const buffer<int> &$values): vector<int> {
+    $out vector<int>;
+    $count = $values->initialized_count();
+    $out->reserve($count);
+    for ($index = 0; $index < $count; $index++) {
+        $out[] = $values->read_initialized($index);
+    }
+    return move($out);
+}

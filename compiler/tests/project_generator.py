@@ -44,7 +44,7 @@ for name in json.loads(files.read_text()):
     env = dict(os.environ, SCPP_SOURCE_GENERATORS=json.dumps({'models':str(gen)}),
                SCPP_EXPRESSION_PROVIDERS=json.dumps({'example.openm3':{'executable':str(emulator)}}))
     def build(ok=True):
-        p = subprocess.run(cli+['project',app,facts,out],env=env,capture_output=True,text=True)
+        p = subprocess.run(cli+['project',app,facts,out,'--ir-cpp'],env=env,capture_output=True,text=True)
         assert (p.returncode == 0) == ok, (p.stdout,p.stderr)
         if ok: return json.loads(p.stdout)
 
@@ -82,7 +82,7 @@ body = data[data.index(b'{'):data.index(b'}')+1]
 """)
     cfg['generator']['outputs'].append('rule.js')
     (app/'module.json').write_text(json.dumps(cfg))
-    p = subprocess.run(cli+['project',app,facts,out,'--diagnostics=json'],env=env,capture_output=True)
+    p = subprocess.run(cli+['project',app,facts,out,'--ir-cpp','--diagnostics=json'],env=env,capture_output=True)
     assert p.returncode and (d := json.loads(p.stderr)['diagnostics'][0])
     assert d['path'] == 'billing/generated/rule.js' and d['severity'] == 'error', d
     generated = (link/'rule.js').read_bytes()

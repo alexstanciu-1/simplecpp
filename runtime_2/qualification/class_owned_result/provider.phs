@@ -1,0 +1,42 @@
+data class ResultEnvelope {
+    public int $value;
+    public string $label;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; echo "D", $this->value, "|"; }
+}
+
+class EnvelopeFailure extends Exception {}
+
+function make_envelope(int $value, EnvelopeFailure $reason):result<ResultEnvelope> {
+    echo "M", $value, "|";
+    if ($value < 0) return $reason;
+    $fresh ResultEnvelope = {value: $value, label:"a\0b: long class label lives in heap storage"};
+    return $fresh;
+}
+
+function pass_envelope(ResultEnvelope $input, int $later = 0):result<ResultEnvelope> {
+    echo "P", $later, "|";
+    return $input;
+}
+
+function inspect_root(Exception $input):int { return $input->get_line(); }
+
+function cancel_envelope(EnvelopeFailure $reason):result<ResultEnvelope> {
+    try {
+        return make_envelope(9, $reason);
+    } finally {
+        echo "inner|";
+        throw $reason;
+    }
+}
+
+data class DumpRecord {
+    public mixed $details;
+    public ?string $label;
+}
+
+function read_dump():result<DumpRecord> {
+    $details mixed = ["active" => false];
+    $item DumpRecord = {details: $details, label: "ok"};
+    return $item;
+}

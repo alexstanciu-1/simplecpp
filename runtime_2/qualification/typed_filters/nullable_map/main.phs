@@ -1,0 +1,41 @@
+function make_input(int &$calls):vector<int> {
+    $calls += 1;
+    echo "source|";
+    return [0, 42, -5];
+}
+
+function observe_replacement():void {
+    $words vector<int> = [0, 42, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    $prior vector<?int> = [11, null, 0];
+    echo "arm|";
+    try {
+        $prior = collection_map($words, project_for_growth(...));
+        echo "commit|";
+    } finally {
+        echo "state:", count($prior), ":", $prior[0] ?? -99, ":", $prior[1] ?? -99, ":", $prior[2] ?? -99, "|";
+    }
+}
+
+if (cli_argc() > 1) { observe_replacement(); return 0; }
+
+$calls = 0;
+$dense = sequence_map(make_input($calls), project_nullable(...));
+if ($calls !== 1 || count($dense) !== 3 || ($dense[0] ?? -99) !== 0
+    || $dense[1] !== null || ($dense[2] ?? -99) !== -5) return 1;
+echo "dense|";
+
+$input vector<int> = [0, 42, -5];
+$empty vector<int>;
+if (count(collection_map($empty, project_nullable(...))) !== 0) return 2;
+try {
+    $dense = collection_map($input, stop_after_first(...));
+    return 3;
+} catch (Exception $error) {
+    if ($error->get_message() !== "stop" || count($dense) !== 3 || ($dense[0] ?? -99) !== 0
+        || $dense[1] !== null || ($dense[2] ?? -99) !== -5) return 4;
+    echo "preserved|";
+}
+$selected = collection_map($input, project_nullable(...));
+if (count($selected) !== 3 || ($selected[0] ?? -99) !== 0 || $selected[1] !== null
+    || ($selected[2] ?? -99) !== -5 || $input[0] !== 0 || $input[1] !== 42 || $input[2] !== -5) return 5;
+echo "selected|";

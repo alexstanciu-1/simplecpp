@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/requirements.php';
+
 /** Physical slot dimensions are independent of normalized call words and live assignment. */
 class lowered_slot_layout
 {
@@ -17,7 +19,36 @@ class lowered_slot_layout
 	{
 	}
 
+	/** METHODS */
+	/** The inline optional prefixes the payload with its ordinary presence word. */
+	public function with_record_presence(): self
+	{
+		$alignment = max(8, $this->alignment);
+		$payload = (8 + $this->alignment - 1) & -$this->alignment;
+		return new self(($payload + $this->stride + $alignment - 1) & -$alignment, $alignment);
+	}
+
 	/** STATIC METHODS */
+	/**
+	 * Compose the frame slot from the same words and canonical text used by the inline layout.
+	 * @param list<string> $fields Lowered field types in declaration order.
+	 */
+	public static function cooperative_record(array $fields): self
+	{
+		$size = 0;
+		$alignment = 1;
+		foreach ($fields as $field) {
+			[$stride, $align] = match ($field) {
+				'i64', 'f64' => [8, 8],
+				'string' => [self::TEXT_STRIDE, self::TEXT_ALIGNMENT],
+				default => throw new \LogicException("Unqualified cooperative record field $field"),
+			};
+			$alignment = max($alignment, $align);
+			$size = (($size + $align - 1) & -$align) + $stride;
+		}
+		return new self(max(1, ($size + $alignment - 1) & -$alignment), $alignment);
+	}
+
 	protected static function width(string $word): int
 	{
 		return intdiv((int)substr($word, 1), 8);
@@ -58,8 +89,15 @@ final class structured_unit
 	/** PROPERTIES */
 	/** @var array<string,structured_function_symbol|structured_record_symbol|lowered_global> */
 	public array $symbols = [];
+	/** @var array<string,true> Definitions whose active values retire from app entry. */
+	public array $entry_globals = [];
+	/** @var array<string,lowered_cursor_frame_plan> Plans published before LLVM cursor storage is emitted. */
+	public array $cursor_plans = [];
+	public private(set) Runtime_Requirements $requirements;
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
 	public array $algorithms = [];
+	/** @var string[][] Canonical provider bindings for bounded source-owned loops only. */
+	public array $provider_loops /** array<string,array<string,string>> */ = [];
 	/** @var array<string,scalar_function> Source-owned or optimizer-visible bodies. */
 	public array $operations = [];
 	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|true> Interned physical projections used by this source. */
@@ -72,8 +110,13 @@ final class structured_unit
 	public private(set) array $shared_imports = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(public private(set) ?generic_visibility $visibility = null)
+	/**
+	 * @param array[]|null $primitives Installed physical primitive roles and symbol index.
+	 * @param string[]|null $services Verified provider bindings by service name.
+	 */
+	public function __construct(public private(set) ?generic_visibility $visibility = null, public private(set) ?array $primitives = null, ?array $services = null)
 	{
+		$this->requirements = new Runtime_Requirements($services);
 	}
 
 	/** METHODS */
@@ -81,7 +124,7 @@ final class structured_unit
 	private function descriptor(string $kind): void
 	{
 		if (isset($this->descriptors[$kind])) return;
-		if (str_starts_with($kind, 'key_hash_')) {
+		if (($kind === 'key_equal_word') || str_starts_with($kind, 'key_hash_')) {
 			$this->descriptors[$kind] = true;
 			return;
 		}
@@ -118,6 +161,7 @@ final class structured_unit
 	/** Include nested worker and closure calls in the consuming source. */
 	public function collect_shared(scalar_function $body): void
 	{
+		$this->requirements->body($body);
 		foreach ($body->shared_calls as $call) {
 			if (!$call->forwarded) $this->provider_layouts += $body->layouts;
 			if (!$call->forwarded) foreach ($call->descriptors as $kind) if ($kind !== null && !str_starts_with($kind, 'init_') && !str_starts_with($kind, 'buffer_')) $this->descriptor($kind);

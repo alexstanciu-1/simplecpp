@@ -1,0 +1,57 @@
+function read_keys(read_hash_segment<int,int> $slice): int {
+    $ordered = 0;
+    foreach ($slice as $key => $value) {$ordered = $ordered * 10 + $key;}
+    return $ordered + count($slice) * 1000;
+}
+function change_values(hash_segment<int,int> $slice): int {
+    $total = 0;
+    foreach ($slice as $key => $value) {$value = $value + $key; $total += $value;}
+    return $total;
+}
+
+struct SliceInner { public int $total = 17; }
+struct SliceRow { public byte $tag = 11; public SliceInner $inner; }
+function write_rows(hash_segment<SliceRow,string> $part): int {
+    foreach ($part as $key => $row) {
+        if ($key === "a\0b") {$row->inner->total += 5;}
+        else {$row->inner->total += 7;}
+    }
+    return count($part);
+}
+function read_rows(read_hash_segment<SliceRow,string> $part): int {
+    $total = 0;
+    foreach ($part as $key => $row) {
+        $total *= 10;
+        if ($key === "old") {$total += 1;}
+        if ($key === "other") {$total += 2;}
+        $total += $row->inner->total + $row->tag;
+    }
+    return $total;
+}
+
+function run_record_hash(int $mode): void {
+    $record SliceRow;
+    $rows hash<SliceRow,string> = ["old"=>$record, "a\0b"=>$record, "other"=>$record];
+    $rows->remove("old");
+    $rows["old"] = $record;
+    $copy = $rows;
+    $alias = &$rows;
+    $at = 1;
+    if ($mode === 1) {$at = 0;}
+    $prior vector<int> = [91, 92];
+    try {
+        if ($mode < 2) {
+            $prior = mt_join(write_rows(segment($rows, 0, 1)), read_rows(segment($alias, $at, 2)));
+        } else {
+            $prior = parallel (workers: 2) {
+                job (each: $i in 0 ..< 2, write: $part = segment($alias, balanced_range(3, 2, $i))) {
+                    return write_rows($part);
+                }
+            };
+        }
+    } finally {
+        $changed = $rows["a\0b"];
+        $saved = $copy["a\0b"];
+        echo $prior[0], ":", $prior[1], "|", $changed->inner->total, ":", $saved->inner->total;
+    }
+}

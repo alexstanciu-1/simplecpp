@@ -25,6 +25,12 @@ The isolated consumer excludes the C++ emitter. The gate checks link inputs and 
 
 ## Remaining mysqli calls
 
+The list below records the earlier independent LLVM gate. At Alpha
+candidate `9044e2864`, exact extracted Wide checks cover both calls
+through LLVM 2 in Debug and Release, with the published confinement
+and argument rules.
+[Current installed evidence](runtime_2_alpha_joined_review.md#exact-9044-release-gate-reconciliation)
+
 - [execute_id_slice](../../../tools/api_generator/templates/mysqli/execute_id_slice.cpp.tpl) builds a synchronous tail of tagged scalar values. The [compact provider](../../../runtime_next/string/mysqli.inc) already accepts the projected integer list through `execute_id_slice_binds`. Even the empty tail currently requests an application adapter.
 - [bind_param](../../../tools/api_generator/templates/mysqli/bind_param.cpp.tpl) creates typed slot references. [bind_slots](../../../runtime/src/mysqli/mysqli.cpp) retains the addresses for subsequent executions. Preserve the existing fresh owner and lifetime checks.
 

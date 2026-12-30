@@ -1,0 +1,59 @@
+function exercise():int {
+    $rows buffer<Problem,2>;
+    $copy buffer<Problem,2>;
+    $maybe buffer<?Exception,2>;
+    $required buffer<Exception,1>;
+    {
+        $old = make_error(17);
+        $next = make_error(28);
+        $row Problem;
+        $row->error = $old;
+        $rows->construct_next($row);
+        $copy = $rows;
+        $row->error = $next;
+        $rows->replace_initialized(0, $row);
+        $maybe->construct_next(null);
+        $maybe->construct_next($old);
+        $required->construct_next($old);
+        try {throw $copy->read_initialized(0)->error;}
+        catch (Detail $error) {if ($error->id !== 17) return 1;}
+        catch (Exception $wrong) {return 1;}
+        try {throw $rows->read_initialized(0)->error;}
+        catch (Detail $error) {if ($error->id !== 28) return 1;}
+        catch (Exception $wrong) {return 1;}
+    }
+
+    $rows->grow_to(8);
+    $rows->construct_next($copy->read_initialized(0));
+    echo "erase|";
+    $rows->erase(0);
+    if ($rows->initialized_count() !== 1 || $rows->capacity() < 8) return 2;
+    $rows->replace_initialized(0, $rows->read_initialized(0));
+    $rows->reset();
+    if ($rows->capacity() !== 2 || $rows->initialized_count() !== 0) return 3;
+    $copy->reset();
+
+    $maybe->grow_to(8);
+    if ($maybe->read_initialized(0) !== null) return 4;
+    $maybe->replace_initialized(0, $maybe->read_initialized(1));
+    $maybe->replace_initialized(1, null);
+    $maybe->erase(1);
+    $maybe->reset();
+    if ($maybe->capacity() !== 2 || $maybe->initialized_count() !== 0) return 5;
+
+    try {
+        try {throw first<Exception>($required);}
+        finally {echo "finally|";}
+    }
+    catch (Detail $error) {
+        if ($error->id !== 17) return 6;
+        echo $error->id, "|";
+    }
+    catch (Exception $wrong) {return 7;}
+
+    echo "reset|";
+    $required->reset();
+    echo "done";
+    return 0;
+}
+return exercise();

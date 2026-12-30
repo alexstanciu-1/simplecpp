@@ -181,7 +181,7 @@ final class prepared_program
 	public function require_prepared(): void
 	{
 		if (($this->session !== null) && ((!$this->session->is_current)
-			|| ($this->session->files() !== $this->files) || ($this->session->preparation_work->pending_count() !== 0))) {
+			|| ($this->session->prepared_files() !== $this->files) || ($this->session->preparation_work->pending_count() !== 0))) {
 			throw new \LogicException('Stale module compilation');
 		}
 		foreach ($this->files as $path => $file) {

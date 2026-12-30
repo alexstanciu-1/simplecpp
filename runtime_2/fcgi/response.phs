@@ -1,0 +1,43 @@
+class FcgiResponseHeaders {
+    private string $lines = "";
+    private bool $content_type = false;
+
+    public function append(const string &$name, const string &$value): void {
+        $length = strlen($name);
+        for ($i = 0; $i < $length; ++$i) {
+            $byte = (int)$name[$i];
+            if (!(($byte >= 65 && $byte <= 90) || ($byte >= 97 && $byte <= 122)
+                || ($byte >= 48 && $byte <= 57) || str_contains("!#$%&'*+-.^_`|~", substr($name, $i, 1)))) {
+                fcgi_fail_header_name();
+            }
+        }
+        $normalized = strtolower($name);
+        if ($normalized === "" || $normalized === "status" || $normalized === "content-length"
+            || $normalized === "transfer-encoding" || $normalized === "connection") {
+            fcgi_fail_header_reserved();
+        }
+        $length = strlen($value);
+        for ($i = 0; $i < $length; ++$i) {
+            $byte = (int)$value[$i];
+            if (($byte < 32 && $byte !== 9) || $byte === 127) {
+                fcgi_fail_header_value();
+            }
+        }
+        $sets_content_type = $normalized === "content-type";
+        if ($sets_content_type && $this->content_type) {
+            fcgi_fail_header_content_type();
+        }
+        $next = $this->lines . $name . ": " . $value . "\r\n";
+        $this->lines = move($next);
+        if ($sets_content_type) { $this->content_type = true; }
+    }
+
+    public function render(int $status, int $body_size): string {
+        if ($status < 200 || $status > 599) {
+            fcgi_fail_response_status();
+        }
+        $type = $this->content_type ? "" : "Content-Type: application/json; charset=utf-8\r\n";
+        return "Status: " . (string)$status . "\r\n" . $this->lines . $type
+            . "Content-Length: " . (string)$body_size . "\r\n\r\n";
+    }
+}

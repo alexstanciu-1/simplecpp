@@ -41,8 +41,12 @@ final class cpp_program_output
 	/** @var cpp_partition[] Logical sources eligible for promotion or already assigned to native parts. */
 	public private(set) array $partitions /** array<string,cpp_partition> */;
 
+	/** @var Runtime_Requirements[] Dependencies of each retained source, including its private partitions. */
+	public private(set) array $requirements /** array<string,Runtime_Requirements> */;
+
 	/** CONSTRUCTOR */
 	/**
+	 * @param Runtime_Requirements[] $requirements
 	 * @param string[] $native_models
 	 * @param string[] $source_namespaces
 	 * @param cpp_partition[] $partitions
@@ -54,8 +58,10 @@ final class cpp_program_output
 	 * @param string[] $link_inputs
 	 */
 	public function __construct(string $entry_path, array $source_units /** array<string,string> */,
-		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public private(set) bool $reflection = false, array $partitions /** array<string,cpp_partition> */ = [], public private(set) array $source_namespaces /** array<string,string> */ = [], public private(set) array $native_models /** list<string> */ = [])
+		array $files /** array<string,string> */, array $native_sources /** list<string> */ = [], array $link_inputs /** list<string> */ = [], array $emitted_sources /** list<string> */ = [], string $cpp_namespace = 'App', array $source_adapters /** array<string,list<string>> */ = [], bool $group_async_methods = false, ?string $source_root = null, public private(set) bool $reflection = false, array $partitions /** array<string,cpp_partition> */ = [], public private(set) array $source_namespaces /** array<string,string> */ = [], public private(set) array $native_models /** list<string> */ = [],
+		array $requirements /** array<string,Runtime_Requirements> */ = [])
 	{
+		$this->requirements = $requirements;
 		$this->source_root = $source_root;
 		$this->entry_path = $entry_path;
 		$this->cpp_namespace = $cpp_namespace;

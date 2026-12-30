@@ -1,0 +1,9 @@
+namespace process;
+
+export function peak_rss(): int {
+	return \process_peak_rss_kib() * 1024;
+}
+
+export function peak_rss_flag(bool $real_usage): int {
+	return peak_rss();
+}

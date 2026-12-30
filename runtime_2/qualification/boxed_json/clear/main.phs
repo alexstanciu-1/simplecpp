@@ -1,0 +1,76 @@
+function reset_mixed(mixed &$value, int $flavor): void {
+    if ($flavor === 0) $value->clear();
+    elseif ($flavor === 1) clear_mixed_cpp($value);
+    else clear_mixed_js($value);
+}
+
+function reset_dynamic(dynamic &$value, int $flavor): void {
+    if ($flavor === 0) $value->clear();
+    elseif ($flavor === 1) clear_dynamic_cpp($value);
+    else clear_dynamic_js($value);
+}
+
+$mode=cli_argc()-1;
+if ($mode!==0) {
+    $value mixed=null;
+    $shared dynamic=9;
+    try {
+        if ($mode<=3) reset_mixed($value,$mode-1);
+        else reset_dynamic($shared,$mode-4);
+    } finally { echo "guard|",is_null($value),"|",(int)$shared; }
+    return 0;
+}
+
+for ($flavor=0; $flavor<3; ++$flavor) {
+    echo $flavor,"|";
+    $root mixed=[];
+    $root["late"]="owned value that remains in the previous mixed table";
+    $root["early"]=5;
+    $copy=$root;
+    reset_mixed($root,$flavor);
+    echo json_encode($root),"|",count($copy),"|";
+    foreach ($copy as $key=>$unused) { echo (string)$key,","; }
+    echo "|",(string)$copy["late"],"|";
+    $root[0]=6;
+    $root["late"]=7;
+    reset_mixed($root,$flavor);
+    $root[0]=8;
+    echo json_encode($root),"|";
+
+    $dynamic dynamic=[];
+    $dynamic["z"]=1;
+    $dynamic["a"]=2;
+    $alias=$dynamic;
+    foreach ($dynamic as $activeKey=>$activeValue) {
+        reset_dynamic($alias,$flavor);
+        echo (string)$activeKey,":",(int)$activeValue,"|";
+    }
+    echo count($dynamic),"|",empty($alias),"|";
+    $alias["later"]=12;
+    $alias["first"]=4;
+    foreach ($dynamic as $reusedKey=>$reusedValue) { echo (string)$reusedKey,":",(int)$reusedValue,","; }
+    $dynamic=[];
+    $dynamic[0]=9;
+    reset_dynamic($dynamic,$flavor);
+    echo "|",json_encode($alias),"|",json_encode($dynamic),"|";
+
+    $array mixed=null;
+    take($array,$arrayError,$arrayOk)=json_decode_mixed("[1,\"old array text retained by the copy\"]");
+    $oldArray=$array;
+    reset_mixed($array,$flavor);
+    echo json_encode($array),"|",json_encode($oldArray),"|";
+    $array[0]=11;
+    echo json_encode($array),"|";
+    $object dynamic=null;
+    take($object,$objectError,$objectOk)=json_decode("{\"0\":2,\"member\":3}");
+    $objectAlias=$object;
+    reset_dynamic($object,$flavor);
+    echo json_encode($objectAlias),"|";
+    $object[0]=4;
+    echo json_encode($objectAlias),"|";
+
+    $cycle dynamic=[];
+    $cycle[0]=$cycle;
+    reset_dynamic($cycle,$flavor);
+    echo empty($cycle),"\n";
+}

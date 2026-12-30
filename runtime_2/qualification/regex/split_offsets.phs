@@ -1,0 +1,57 @@
+function trace_offset_fields(const vector<regex_offset_capture> &$fields): string {
+    $trace = "";
+    foreach ($fields as $cell) {
+        $trace .= (string)$cell->byte_offset . "[" . $cell->text . "]";
+    }
+    return $trace;
+}
+
+$out vector<regex_offset_capture> = [];
+take($out, $ok) = preg_split_offsets("/([,])|(;)/", "a;b,c", -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_OFFSET_CAPTURE);
+if (!$ok || trace_offset_fields($out) !== "0[a]-1[]1[;]2[b]3[,]4[c]") {return 1;}
+
+take($out, $ok) = preg_split_offsets("/()(-)/", "a-b", 0, PREG_SPLIT_DELIM_CAPTURE);
+if (!$ok || trace_offset_fields($out) !== "0[a]1[]1[-]2[b]") {return 2;}
+take($out, $ok) = preg_split_offsets("/()(-)/", "a-b", 0, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE);
+if (!$ok || trace_offset_fields($out) !== "0[a]1[-]2[b]") {return 3;}
+
+take($out, $ok) = preg_split_offsets("/(*UTF)/", "é𝄞");
+if (!$ok || trace_offset_fields($out) !== "0[]0[é]2[𝄞]6[]") {return 4;}
+take($out, $ok) = preg_split_offsets("/(?=a)|a/", "ab");
+if (!$ok || trace_offset_fields($out) !== "0[]0[]1[b]") {return 5;}
+take($out, $ok) = preg_split_offsets("/(,)/", ",,a,b,", 2, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_DELIM_CAPTURE);
+if (!$ok || trace_offset_fields($out) !== "0[,]1[,]2[a]3[,]4[b,]") {return 6;}
+
+take($out, $ok) = preg_split_offsets("/,/", "ab");
+if (!$ok || trace_offset_fields($out) !== "0[ab]") {return 7;}
+take($out, $ok) = preg_split_offsets("/,/", "");
+if (!$ok || trace_offset_fields($out) !== "0[]") {return 8;}
+take($out, $ok) = preg_split_offsets("/,/", "", 0, PREG_SPLIT_NO_EMPTY);
+if (!$ok || count($out) !== 0) {return 9;}
+
+$bad_utf = "a";
+$bad_utf[0] = (byte)255;
+take($out, $ok) = preg_split_offsets("/./u", $bad_utf, 1);
+if (!$ok || count($out) !== 1 || $out[0]->text !== $bad_utf || $out[0]->byte_offset !== 0) {return 10;}
+take($out, $ok) = preg_split_offsets("/./u", $bad_utf);
+if ($ok || count($out) !== 1 || $out[0]->text !== $bad_utf) {return 11;}
+take($out, $ok) = preg_split_offsets("/[/", "a", 1);
+if ($ok || count($out) !== 1 || $out[0]->text !== $bad_utf) {return 12;}
+
+$binary = "a\0b";
+$binary[2] = (byte)255;
+take($out, $ok) = preg_split_offsets("/(\\x00)/", $binary, 0, PREG_SPLIT_DELIM_CAPTURE);
+if (!$ok || count($out) !== 3 || $out[0]->text !== "a" || $out[1]->text !== "\0"
+    || $out[1]->byte_offset !== 1 || $out[2]->text !== $bad_utf || $out[2]->byte_offset !== 2) {return 13;}
+
+$long = str_repeat("é", 32);
+take($out, $ok) = preg_split_offsets("/,/", $long . ",tail");
+if (!$ok || count($out) !== 2 || $out[0]->text !== $long || $out[1]->byte_offset !== 65) {return 14;}
+$saved = $out;
+take($out, $ok) = preg_split_offsets("/(*LIMIT_MATCH=100)(a|(?:b+)+$)/", $long . "abbbbbbbbbbbbbbbbbbbbbbbbbb!");
+if ($ok || trace_offset_fields($out) !== trace_offset_fields($saved)) {return 15;}
+$out->clear();
+if (count($saved) !== 2 || $saved[0]->text !== $long || $saved[1]->text !== "tail") {return 16;}
+
+echo "verified";
+return 0;

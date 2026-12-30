@@ -1,0 +1,42 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[2]);
+$statement mysqli_stmt = $db->prepare("SELECT CAST(? AS SIGNED), ?");
+$layout = new mysqli_layout("is");
+$batch = new mysqli_batch();
+$alias = $batch;
+$ids vector<int> = [17,19];
+$texts vector<string> = [str_repeat("a",173), str_repeat("b",199)];
+$retry vector<string> = ["prior","retry"];
+if (!$batch->add_ints($ids)) { return 61; }
+if ($cli[1] === "column") {
+    try {
+        $alias->add_blobs($texts);
+        echo "completed";
+    } finally {
+        if (!$statement->execute_batch_row($batch,0)
+            && $statement->error === "batch column count must match statement parameters"
+            && $batch->add_strings($retry) && $statement->execute_batch_row($alias,1)) {
+            $row mysqli_cursor = $statement->open_typed_cursor($layout);
+            if ($row->advance() === 1 && $row->get_int(0) === 19 && $row->get_string(1) === "retry" && $row->close()) {
+                echo "prior-column|retry";
+            }
+        }
+        $db->close();
+    }
+} else {
+    if (!$batch->add_strings($retry) || !$statement->execute_batch_row($batch,0)) { return 62; }
+    try {
+        $statement->execute_batch_row($alias,1);
+        echo "completed";
+    } finally {
+        $prior mysqli_cursor = $statement->open_typed_cursor($layout);
+        if ($prior->advance() === 1 && $prior->get_int(0) === 17 && $prior->get_string(1) === "prior"
+            && $prior->close() && $statement->execute_batch_row($alias,1)) {
+            $row mysqli_cursor = $statement->open_typed_cursor($layout);
+            if ($row->advance() === 1 && $row->get_int(0) === 19 && $row->get_string(1) === "retry" && $row->close()) {
+                echo "prior-row|retry";
+            }
+        }
+        $db->close();
+    }
+}

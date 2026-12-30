@@ -1,0 +1,57 @@
+function trace_columns(const hash<vector<string>,string> &$columns): string {
+    $trace = "";
+    foreach ($columns as $key => $column) {
+        $trace .= $key . "[";
+        foreach ($column as $cell) {$trace .= $cell . "|";}
+        $trace .= "]";
+    }
+    return $trace;
+}
+
+function mutate_columns(hash<vector<string>,string> &$columns): int {
+    $columns = [];
+    return PREG_PATTERN_ORDER;
+}
+
+$columns hash<vector<string>,string> = [];
+$count = 77;
+take($count, $ok) = preg_match_all("/(?J)(?<x>a)|(?<x>b)/", "ab", $columns);
+if (!$ok || $count !== 2 || trace_columns($columns) !== "0[a|b|]x[|b|]1[a||]2[|b|]") {return 1;}
+
+take($count, $ok) = preg_match_all("/(?<z>a)?(?<b>b)(?<tail>c)?/", "b abc", $columns, PREG_PATTERN_ORDER, 0);
+if (!$ok || $count !== 2 || trace_columns($columns) !== "0[b|abc|]z[|a|]1[|a|]b[b|b|]2[b|b|]tail[|c|]3[|c|]") {return 2;}
+
+take($count, $ok) = preg_match_all("/(?<z>a)?(?<b>b)(?<tail>c)?/", "x", $columns);
+if (!$ok || $count !== 0 || trace_columns($columns) !== "0[]z[]1[]b[]2[]tail[]3[]") {return 3;}
+take($count, $ok) = preg_match_all("/(?<value>a)/", "a", $columns, PREG_PATTERN_ORDER, 9);
+if (!$ok || $count !== 0 || trace_columns($columns) !== "0[]value[]1[]") {return 4;}
+take($count, $ok) = preg_match_all("/(?J)(?<x>a)(?<x>b)?/", "a a", $columns, 0);
+if (!$ok || $count !== 2 || trace_columns($columns) !== "0[a|a|]x[||]1[a|a|]2[||]") {return 5;}
+take($count, $ok) = preg_match_all("/(*UTF)(?<point>)/", "é", $columns, PREG_PATTERN_ORDER);
+if (!$ok || $count !== 2 || trace_columns($columns) !== "0[||]point[||]1[||]") {return 6;}
+take($count, $ok) = preg_match_all("/(a)(b)?/", "aa", $columns, 0);
+if (!$ok || $count !== 2 || trace_columns($columns) !== "0[a|a|]1[a|a|]2[||]") {return 7;}
+
+$held vector<string> = ["held"];
+$columns["prior"] = $held;
+$count = 77;
+take($count, $ok) = preg_match_all("/[/", "bad", $columns, 0, 9);
+if ($ok || $count !== 77 || count($columns) !== 0) {return 8;}
+$columns["prior"] = $held;
+take($count, $ok) = preg_match_all("/(*LIMIT_MATCH=100)(?<value>a|(?:b+)+$)/",
+    "abbbbbbbbbbbbbbbbbbbbbbbbbb!", $columns);
+if ($ok || $count !== 77 || count($columns) !== 0) {return 9;}
+$columns["prior"] = $held;
+take($count, $ok) = preg_match_all("/(?<value>.)/u", "é", $columns, PREG_PATTERN_ORDER, 1);
+if ($ok || $count !== 77 || count($columns) !== 0) {return 10;}
+
+$subject vector<string> = ["ab b"];
+$columns["source"] = $subject;
+take($count, $ok) = preg_match_all(subject: $columns["source"][0], matches: $columns,
+    pattern: "/(?<z>a)?(?<b>b)/", flags: mutate_columns($columns), offset: 1);
+if (!$ok || $count !== 2 || trace_columns($columns) !== "0[b|b|]z[||]1[||]b[b|b|]2[b|b|]") {return 11;}
+$columns["b"][0] = "changed";
+if ($columns["2"][0] !== "b" || $columns["b"][0] !== "changed") {return 12;}
+
+echo "verified";
+return 0;

@@ -1,0 +1,13 @@
+function name_for(string $key): string { echo "key|"; return $key; }
+function replace_for_lookup(dynamic &$source): string {
+    echo "read|";
+    $source = ["entry" => 19];
+    return "entry";
+}
+function replace_path(dynamic &$source, bool $fail): int {
+    echo "rhs|";
+    if ($fail) { throw new Exception("stop"); }
+    $next dynamic = ["id" => 31];
+    $source->child = $next;
+    return 17;
+}

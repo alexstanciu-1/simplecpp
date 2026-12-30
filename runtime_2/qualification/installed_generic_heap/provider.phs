@@ -1,0 +1,2 @@
+export function keep<T>(T $x):T { return $x; }
+export function deep_copy<T>(T $x):T { $first T=$x; $next T=$first; return keep<T>($next); }

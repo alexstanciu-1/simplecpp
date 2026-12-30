@@ -1,0 +1,18 @@
+async function inspect_vector(vector<int> $input, bool $fail): int {
+    echo "start|";
+    await async_sleep_ms(1);
+    echo "seen:", count($input), ":", $input[0], "|";
+    $input->reserve(100);
+    $input[0] = 13;
+    $input[] = 9;
+    try {
+        return $input[0] + $input[2];
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", count($input), ":", $input[0], ":", $input[2], "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+async function relay_vector(vector<int> $input, bool $fail): int {
+    return await inspect_vector($input, $fail);
+}

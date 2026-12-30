@@ -1,0 +1,240 @@
+data struct process_output {
+    public readonly string $stdout_text;
+    public readonly string $stderr_text;
+    public readonly int $exit_code;
+    public readonly int $signal;
+    public readonly bool $timed_out;
+    public readonly bool $stopped;
+}
+
+class ManagedChildState {
+    private int $token = 0;
+    private int $timeout = 0;
+    private bool $signalled = false;
+    private bool $complete = false;
+    private bool $lost_wait = false;
+    private int $exit_code = 0;
+    private int $signal = 0;
+    private bool $timed_out = false;
+    private bool $stopped = false;
+    private ?process_output $snapshot;
+
+    public function acquire(const string &$executable, const string &$cwd, const string &$wire, int $arguments,
+        const string &$input, int $timeout, int &$error): int {
+        $token = 0;
+        $stage = process_child_launch($executable, $cwd, $wire, $arguments, $input, $token, $error);
+        $this->token = $token;
+        $this->timeout = $timeout;
+        return $stage;
+    }
+
+    private function locally_owned(): bool {
+        return $this->token !== 0 && process_child_owned($this->token);
+    }
+
+    public function poll(): result<bool> {
+        if (!$this->locally_owned()) { return process_child_failure("process_poll: invalid, closed or inherited handle"); }
+        if ($this->complete) { return true; }
+        if ($this->lost_wait) { return process_child_failure("process_poll: child wait ownership was lost"); }
+        $status = process_child_observe($this->token, 0);
+        if ($status < 0) {
+            $this->lost_wait = $status === -10;
+            return process_child_failure("process_poll/waitid: " . process_child_error_text(-$status));
+        }
+        if ($status !== 0) {
+            $error = process_child_signal($this->token);
+            if ($error !== 0) { return process_child_failure("process_poll/cleanup: " . process_child_error_text($error)); }
+            $this->signalled = true;
+            $exit_code = 0;
+            $signal = 0;
+            $reaped = process_child_reap($this->token, 0, $exit_code, $signal);
+            if ($reaped < 0) {
+                $this->lost_wait = $reaped === -10;
+                return process_child_failure("process_poll/cleanup: " . process_child_error_text(-$reaped));
+            }
+            if ($reaped !== 0) {
+                $this->exit_code = $exit_code;
+                $this->signal = $signal;
+                $this->complete = true;
+            }
+            return $this->complete;
+        }
+        if (!$this->signalled && $this->timeout > 0) {
+            $elapsed = process_child_elapsed($this->token);
+            if ($elapsed < 0) { return process_child_failure("process_poll/clock: " . process_child_error_text(-$elapsed)); }
+            if ($elapsed >= $this->timeout) {
+                $error = process_child_signal($this->token);
+                if ($error !== 0) { return process_child_failure("process_poll/timeout: " . process_child_error_text($error)); }
+                $this->signalled = true;
+                $this->timed_out = true;
+            }
+        }
+        return false;
+    }
+
+    public function wait(): result<bool> {
+        $complete = false;
+        while (!$complete) {
+            take($complete, $failure, $ok) = $this->poll();
+            if (!$ok) { return $failure; }
+            if ($complete) { break; }
+            if ($this->timeout === 0 || $this->signalled) {
+                $status = process_child_observe($this->token, 1);
+                if ($status < 0) {
+                    $this->lost_wait = $status === -10;
+                    return process_child_failure("process_wait/waitid: " . process_child_error_text(-$status));
+                }
+            } else {
+                process_child_delay();
+            }
+        }
+        return true;
+    }
+
+    public function stop(): result<bool> {
+        take($complete, $failure, $ok) = $this->poll();
+        if (!$ok) { return $failure; }
+        if ($complete) { return true; }
+        if (!$this->signalled) {
+            $error = process_child_signal($this->token);
+            if ($error !== 0) { return process_child_failure("process_stop/kill: " . process_child_error_text($error)); }
+            $this->signalled = true;
+            $this->stopped = true;
+        }
+        return true;
+    }
+
+    public function result(): result<process_output> {
+        if (!$this->locally_owned() || !$this->complete) {
+            return process_child_failure("process_result: requires a complete, open, locally owned handle");
+        }
+        $snapshot = $this->snapshot;
+        if ($snapshot !== null) { return $snapshot; }
+        $error = 0;
+        $out = process_child_capture($this->token, 0, $error);
+        if ($error !== 0) { return process_child_failure("process_result/read: " . process_child_error_text($error)); }
+        $err = process_child_capture($this->token, 1, $error);
+        if ($error !== 0) { return process_child_failure("process_result/read: " . process_child_error_text($error)); }
+        $result process_output = ["stdout_text"=>move($out), "stderr_text"=>move($err), "exit_code"=>$this->exit_code,
+            "signal"=>$this->signal, "timed_out"=>$this->timed_out, "stopped"=>$this->stopped];
+        $this->snapshot = $result;
+        return move($result);
+    }
+
+    public function close(): result<bool> {
+        if ($this->token === 0) { return true; }
+        if (!$this->locally_owned()) { return process_child_failure("process_close: inherited handle is not owned by this process"); }
+        $error = $this->retire();
+        if ($error !== 0) { return process_child_failure("process_close: " . process_child_error_text($error)); }
+        process_child_drop($this->token);
+        $this->token = 0;
+        $this->snapshot = null;
+        return true;
+    }
+
+    private function retire(): int {
+        if ($this->complete || $this->lost_wait) { return 0; }
+        $status = process_child_observe($this->token, 0);
+        if ($status < 0) { return $status === -10 ? 0 : -$status; }
+        $error = process_child_signal($this->token);
+        if ($error !== 0) { return $error; }
+        // Keep the accepted signal even if reaping fails and an alias retries.
+        $this->signalled = true;
+        $exit_code = 0;
+        $signal = 0;
+        $reaped = process_child_reap($this->token, 1, $exit_code, $signal);
+        return $reaped < 0 && $reaped !== -10 ? -$reaped : 0;
+    }
+
+    public function __destruct() {
+        if ($this->token !== 0) { process_child_drop($this->token); }
+    }
+}
+
+struct process_handle {
+    private ?ManagedChildState $state;
+
+    public function adopt(ManagedChildState $state): void { $this->state = $state; }
+    public static function owner(const process_handle &$handle): ?ManagedChildState { return $handle->state; }
+}
+
+function validated_child_arguments(const string &$executable, const vector<string> &$args,
+    int $timeout_ms, const string &$cwd): result<string> {
+    if (!str_starts_with($executable, "/") || str_contains($executable, "\0") || $timeout_ms < 0
+        || ($cwd !== "" && (!str_starts_with($cwd, "/") || str_contains($cwd, "\0")))) {
+        return process_child_failure("process_start: absolute executable/cwd paths without NUL and a nonnegative timeout are required");
+    }
+    $guard = process_child_sigchld();
+    if ($guard < 0) {
+        return process_child_failure("process_start: requires default SIGCHLD disposition and exclusive ownership of child waits");
+    }
+    if ($guard !== 0) { return process_child_failure("process_start/sigaction: " . process_child_error_text($guard)); }
+
+    $wire string = "";
+    foreach ($args as $argument) {
+        if (str_contains($argument, "\0")) { return process_child_failure("process_start: argument contains NUL"); }
+        $wire .= $argument;
+        $wire .= "\0";
+    }
+    return move($wire);
+}
+
+function child_start_message(int $stage, int $error): string {
+    $operation = match ($stage) {
+        1 => "/stderr", 2 => "/tempfile", 3 => "/stdin", 4 => "/rewind",
+        5 => "/pipe", 6 => "/pipe-duplicate", 7 => "/signal-mask", 8 => "/fork",
+        9 => "/exec", 11 => "/socketpair", 12 => "/socket-duplicate", default => "/clock",
+    };
+    return "process_start" . $operation . ": " . process_child_error_text($error);
+}
+
+export function managed_child_start_at(const string &$executable, const vector<string> &$args, const string &$input,
+    int $timeout_ms, const string &$cwd): result<process_handle> {
+    take($wire, $failure, $ok) = validated_child_arguments($executable, $args, $timeout_ms, $cwd);
+    if (!$ok) { return $failure; }
+    $owner = new ManagedChildState();
+    $error = 0;
+    $stage = $owner->acquire($executable, $cwd, $wire, count($args), $input, $timeout_ms, $error);
+    if ($stage !== 0) {
+        return process_child_failure(child_start_message($stage, $error));
+    }
+    $handle process_handle;
+    $handle->adopt($owner);
+    return move($handle);
+}
+
+export function managed_child_start(const string &$executable, const vector<string> &$args, const string &$input,
+    int $timeout_ms): result<process_handle> {
+    $cwd string = "";
+    return managed_child_start_at($executable, $args, $input, $timeout_ms, $cwd);
+}
+
+export function managed_child_poll(const process_handle &$handle): result<bool> {
+    $owner = process_handle::owner($handle);
+    if ($owner === null) { return process_child_failure("process_poll: invalid, closed or inherited handle"); }
+    return $owner->poll();
+}
+
+export function managed_child_wait(const process_handle &$handle): result<bool> {
+    $owner = process_handle::owner($handle);
+    if ($owner === null) { return process_child_failure("process_poll: invalid, closed or inherited handle"); }
+    return $owner->wait();
+}
+
+export function managed_child_stop(const process_handle &$handle): result<bool> {
+    $owner = process_handle::owner($handle);
+    if ($owner === null) { return process_child_failure("process_poll: invalid, closed or inherited handle"); }
+    return $owner->stop();
+}
+
+export function managed_child_result(const process_handle &$handle): result<process_output> {
+    $owner = process_handle::owner($handle);
+    if ($owner === null) { return process_child_failure("process_result: requires a complete, open, locally owned handle"); }
+    return $owner->result();
+}
+
+export function managed_child_close(const process_handle &$handle): result<bool> {
+    $owner = process_handle::owner($handle);
+    if ($owner === null) { return true; }
+    return $owner->close();
+}

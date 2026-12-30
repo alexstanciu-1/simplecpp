@@ -1,0 +1,26 @@
+function add_rows(buffer<?string,128> &$rows, ?string $long):void {
+    $rows->construct_next(null);
+    $rows->construct_next("");
+    $rows->construct_next($long);
+}
+
+function show_text(?string $value):void {
+    if ($value === null) {
+        echo "N";
+        return;
+    }
+    $text string = $value;
+    echo "S:", $text;
+}
+
+function show_rows(const buffer<?string,128> &$rows):void {
+    echo $rows->capacity(), ":", $rows->initialized_count();
+    for ($i = 0; $i < $rows->initialized_count(); $i += 1) {
+        echo "|";
+        show_text($rows->read_initialized($i));
+    }
+}
+
+function update_rows(buffer<?string,128> &$rows, const buffer<?string,128> &$source):void {
+    $rows->grow_and_copy_from(180, 0, $source, 0, 3);
+}

@@ -13,10 +13,25 @@ the runtime archive. The public operation headers do not require PCRE2 headers.
 | regex_quote, regex_jit_available | Quoted string with an optional delimiter, and boolean capability of the linked PCRE2 engine. |
 | regex_match, regex_match_named | Falseable numbered string vector or string-keyed hash containing both numbered and named captures. A miss yields an empty collection. A successful empty match contains the empty full-match string. |
 | regex_match_all, regex_match_all_named | Falseable vectors of capture rows in match order. The optional byte offset on the capture APIs may count backwards from the end. |
-| regex_match_all_pattern_order | Falseable vector of columns indexed by capture number. Missing values in a column are empty strings. |
+| regex_match_all_pattern_order | Falseable vector indexed by observed capture number. Each column has one value per match in encounter order. Earlier or later missing values are empty strings. A miss yields no columns. |
 | regex_grep, regex_filter | Falseable packed string vector. Grep selects matching subjects. Filter returns rewritten subjects for which a replacement occurred, including identity replacements. |
 | regex_split | Falseable packed string vector. Optional limit and flags select the number of parts and whether to drop empty strings or include captured delimiters. |
 | regex_replace, regex_replace_callback, regex_replace_callback_array | Falseable string. Positional references expand in replacement text. Callback text is literal. A typed callback takes an owned vector of numbered strings. A string-keyed callback hash runs in insertion order on successive results. |
+
+General `regex_match_named` inserts decimal capture keys from zero through the
+last participating group, then inserts names in PCRE2 name-table order. An
+unmatched name is present with an empty value, including names for groups
+beyond the last participating capture. Repeated names keep their first
+insertion position and use the value of the last entry in the name table.
+That value can be empty when its group did not participate.
+
+General `regex_match_all` and `regex_match_all_named` collect rows in encounter
+order. Numbered entries in each row end at the last participating capture.
+Named rows use the same insertion order and alias rules as `regex_match_named`.
+After an empty match the repeated search retries at the
+same byte, anchored and requiring a nonempty match. When that retry misses, it
+advances one byte, skipping UTF continuation bytes when the compiled pattern
+uses UTF. An engine error discards any rows already collected.
 
 PHP publishes preg_match, preg_match_all, preg_quote, preg_jit_available,
 preg_grep, preg_filter, preg_split, preg_replace, preg_replace_callback and

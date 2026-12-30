@@ -47,7 +47,7 @@ template<auto Retain, auto Release> inline constexpr sequence_layout handle_elem
     [](const scpp::detail::element_layout*, unsigned char* dest, const unsigned char* src, size_t count) {
         while (count--) {
             auto owner = *reinterpret_cast<const sequence_owner*>(src);
-            if (owner) (owner->*Retain)();
+            if (owner) Retain(owner);
             ::new (scpp::detail::collection_slot{dest}) sequence_owner(owner);
             src += sizeof(owner);
             dest += sizeof(owner);
@@ -60,17 +60,27 @@ template<auto Retain, auto Release> inline constexpr sequence_layout handle_elem
     },
     [](const scpp::detail::element_layout*, unsigned char* data, size_t count) noexcept {
         auto owners = reinterpret_cast<sequence_owner*>(data);
-        while (count) if (auto owner = owners[--count]) (owner->*Release)();
+        while (count) if (auto owner = owners[--count]) Release(&owner);
     },
     [](const scpp::detail::element_layout*, unsigned char* data, size_t suffix) noexcept {
         auto owners = reinterpret_cast<sequence_owner*>(data);
-        if (auto old = *owners) (old->*Release)();
+        if (auto old = *owners) Release(&old);
         __builtin_memmove(owners, owners + 1, suffix * sizeof(sequence_owner));
         owners[suffix] = nullptr;
     }
 };
-inline constexpr auto& shared_elements = handle_elements<&scpp::application_control::retain_strong, &scpp::application_control::release_strong>;
-inline constexpr auto& weak_elements = handle_elements<&scpp::application_control::retain_weak, &scpp::application_control::release_weak>;
+#ifdef SCPP_BUFFER_PHYSICAL_OWNERS
+inline constexpr auto& shared_elements = handle_elements<exact::scpp_owner_retain_shared, exact::scpp_owner_drop_shared>;
+inline constexpr auto& weak_elements = handle_elements<exact::scpp_owner_retain_weak, exact::scpp_owner_drop_weak>;
+#else
+// Named inline operations give each descriptor one identity across translation units.
+inline void retain_strong_element(sequence_owner owner) noexcept { owner->retain_strong(); }
+inline void release_strong_element(sequence_owner* slot) noexcept { (*slot)->release_strong(); }
+inline void retain_weak_element(sequence_owner owner) noexcept { owner->retain_weak(); }
+inline void release_weak_element(sequence_owner* slot) noexcept { (*slot)->release_weak(); }
+inline constexpr auto& shared_elements = handle_elements<retain_strong_element, release_strong_element>;
+inline constexpr auto& weak_elements = handle_elements<retain_weak_element, release_weak_element>;
+#endif
 
 #endif
 #if !__has_include(<scpp/detail/buffer_boot.hpp>)

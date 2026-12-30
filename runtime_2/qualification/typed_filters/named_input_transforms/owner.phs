@@ -1,0 +1,68 @@
+class FilterOwner {
+    public int $n;
+    public bool $seen = false;
+
+    public function __construct(int $n) { $this->n = $n; }
+    public function __destruct() { echo 'D', $this->n, '|'; }
+}
+
+function keep_owner(FilterOwner $source):bool {
+    echo 'owner:', $source->n, '|';
+    if ($source->n < 0) { throw Exception::make('stop owner'); }
+    $source->seen = true;
+    return $source->n > 0;
+}
+
+function same_owner(const vector<FilterOwner> &$values, weak<FilterOwner> $watch):bool {
+    $owner = lock($watch);
+    return $owner !== null && $values[0] === $owner;
+}
+
+function owner_input():vector<FilterOwner> {
+    echo 'owner source|';
+    return [new FilterOwner(2), new FilterOwner(0), new FilterOwner(7)];
+}
+
+function owner_filter():int {
+    $empty vector<FilterOwner>;
+    if (count(sequence_filter($empty, keep_owner(...))) !== 0) return 1;
+    $input = owner_input();
+    $first = weak($input[0]);
+    $rejected = weak($input[1]);
+    $last = weak($input[2]);
+    $dense = sequence_filter($input, keep_owner(...));
+    if (count($dense) !== 2 || !same_owner($dense, $first) || $dense[1] !== $input[2] || !$input[0]->seen) return 2;
+    echo 'owner dense|';
+    $other = collection_filter($input, keep_owner(...));
+    $other->clear();
+    if (count($dense) !== 2 || !same_owner($dense, $first)) return 3;
+    try {
+        $stopping vector<FilterOwner> = [$input[0], new FilterOwner(4), new FilterOwner(-3), new FilterOwner(8)];
+        $dense = collection_filter($stopping, keep_owner(...));
+        return 4;
+    } catch (Exception $error) {
+        if ($error->get_message() !== 'stop owner' || count($dense) !== 2 || !same_owner($dense, $first)) return 5;
+        echo 'owner prior|';
+    }
+    $input->clear();
+    if (lock($rejected) !== null || !same_owner($dense, $first)) return 6;
+    $dense->clear();
+    if (lock($first) !== null || lock($last) !== null) return 7;
+    echo 'owner retired|';
+    return 0;
+}
+
+function owner_allocation():int {
+    $old vector<FilterOwner> = [new FilterOwner(99)];
+    $watch = weak($old[0]);
+    $input vector<FilterOwner>;
+    for ($i = 1; $i <= 11; $i++) { $input[] = new FilterOwner($i); }
+    echo 'arm|';
+    try {
+        $old = collection_filter($input, keep_owner(...));
+        echo 'commit|';
+    } finally {
+        echo 'state:', count($old), ':', $old[0]->n, ':', same_owner($old, $watch), '|';
+    }
+    return 0;
+}

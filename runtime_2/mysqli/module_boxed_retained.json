@@ -1,0 +1,18 @@
+{
+    "name": "runtime-mysqli",
+    "kind": "library",
+    "sources": [
+        "lifecycle.phs",
+        "prepared_rows.phs",
+        "statements.phs",
+        "typed_cursor.phs",
+        "retained_proof.phs",
+        "id_slice.phs",
+        "batch_row.phs",
+        "boxed_rows.phs",
+        "boxed_retained.phs",
+        "boxed_execute.phs",
+        "boxed_stream.phs"
+    ],
+    "general_api": true
+}

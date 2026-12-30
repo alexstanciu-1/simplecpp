@@ -1,0 +1,9 @@
+export function read_checked(int $index): int {
+    $rows buffer<int,1>;
+    $rows->construct_next(9);
+    try {
+        return $rows->read_initialized($index);
+    } catch (Exception $failure) {
+        return -1;
+    }
+}

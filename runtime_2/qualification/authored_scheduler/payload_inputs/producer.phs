@@ -1,0 +1,29 @@
+enum State {
+    case Empty;
+    case Value(int $number);
+    case Pair(float $scale, bool $ready);
+}
+
+function measure(State $value): int {
+    return match ($value) {
+        State::Empty => 0,
+        State::Value($number) => $number,
+        State::Pair($scale, $ready) => $ready && $scale === 3.25 ? 31 : -1,
+    };
+}
+
+async function observe_payload(State $input, bool $fail): int {
+    await async_sleep_ms(1);
+    echo "saved:", measure($input), "|";
+    try {
+        return measure($input);
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", measure($input), "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+
+async function relay_payload(State $input, bool $fail): int {
+    return await observe_payload($input, $fail);
+}

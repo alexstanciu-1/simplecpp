@@ -1,0 +1,19 @@
+async function inspect_box(mixed $input, bool $fail): int {
+    echo "start|";
+    await async_sleep_ms(1);
+    echo "seen:", (int)$input["id"], ":", (string)$input["text"], "|";
+    $input["id"] = 23;
+    $input["extra"] = "new heap-backed frame text\0tail";
+    $retained mixed = $input["extra"];
+    try {
+        return (int)$input["id"];
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", (int)$input["id"], ":", (string)$retained, "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+
+async function relay_box(mixed $input, bool $fail): int {
+    return await inspect_box($input, $fail);
+}

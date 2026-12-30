@@ -27,9 +27,9 @@ final class Llvm_Build
 		if ($config->llvm_independent) {
 			$sdk = $config->sdk;
 		}
-		$sdk = realpath($sdk ?? dirname(__DIR__, 2) . '/build/clang');
+		$sdk = $config->runtime_2 ? null : realpath($sdk ?? dirname(__DIR__, 2) . '/build/clang');
 		$cwd = getcwd();
-		if (!$bundle || !$sdk || !$facts || !$cwd || is_link($directory)
+		if (!$bundle || (!$config->runtime_2 && !$sdk) || !$facts || !$cwd || is_link($directory)
 			|| (!is_dir($directory) && !@mkdir($directory, 0777, true) && !is_dir($directory))
 			|| realpath($directory) === $bundle || !chdir($directory)) {
 			throw new \RuntimeException('Expected layout facts, SDK and separate LLVM build directory');
@@ -37,7 +37,14 @@ final class Llvm_Build
 		try {
 			$lock = Llvm_Store::acquire();
 			$store = new Llvm_Store($config->llvm_independent);
-			$tools = new llvm_toolchain($config, $facts, $sdk);
+			$text = $manifest['runtime_text_archive'] ?? null;
+			$archive = null;
+			if ($text !== null) {
+				if ($config->runtime_text_archive === null) throw new \RuntimeException('Unexpected canonical text archive for this build profile');
+				$archive = Llvm2_Text_Archive::path($text, $config->runtime_text_archive);
+				unset($manifest['sources']['@runtime_2/text']);
+			}
+			$tools = new llvm_toolchain($config, $facts, $sdk, gc_sections: $archive !== null);
 			$qualified = hrtime(true);
 
 			$success = false;
@@ -56,14 +63,34 @@ final class Llvm_Build
 				$compiled = hrtime(true);
 				$cpp = $config->llvm_independent ? [] : Llvm_Objects::cpp($store, $tools, $config, $native, $displacement);
 				$objects = [...array_values($plan->planned), ...$cpp];
-				$libraries = [$tools->support];
-				if ($config->llvm_independent) {
+				$libraries = $config->runtime_2 ? [] : [$tools->support];
+				if ($config->llvm_independent && !$config->runtime_2) {
 					$libraries[] = $sdk . '/independent.a';
 				}
 				array_push($libraries, ...$manifest['link_inputs']);
+				if ($archive !== null) $libraries[] = $archive;
 				$ordered = array_map(static fn(string $path): array => [$path, $store->objects[$path]], $objects);
+				$text_index = count($libraries) - 1;
 				$group = $config->link_group($libraries);
+				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => $_) {
+					if (!isset($manifest[$marker])) continue;
+					if (!$config->runtime_2) throw new \RuntimeException('Expected Runtime 2 system companion link selection');
+					$companion = Llvm2_Target::system_companion($marker, $tools->driver, getcwd());
+					$libraries[] = $companion;
+					array_push($group, '-Wl,--push-state,--as-needed', $companion, '-Wl,--pop-state');
+				}
 				$inputs = $tools->link_plan($ordered, $libraries, $group);
+				if ($text !== null && $inputs['inputs'][$text_index][1] !== $text['sha256']) {
+					throw new \RuntimeException('Canonical text archive changed before link');
+				}
+				if (isset($manifest['private_cooperative_pin']) && !in_array(
+					Llvm2_Cooperative_Archive::archive($manifest['private_cooperative_pin']), $inputs['inputs'], true)) {
+					throw new \RuntimeException('Private Runtime 2 cooperative archive changed before link, retry');
+				}
+				if (isset($manifest['private_worker_pin']) && !in_array(
+					Llvm2_Worker_Archive::archive($manifest['private_worker_pin']), $inputs['inputs'], true)) {
+					throw new \RuntimeException('Private Runtime 2 worker archive changed before link, retry');
+				}
 				$key = llvm_toolchain::key($inputs);
 				$link = !$store->runnable($key);
 				$planned = hrtime(true);

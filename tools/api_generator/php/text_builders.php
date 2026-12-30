@@ -33,9 +33,10 @@ function compilerBuilderCases(array $builders, array $types): array {
             $write = (int)($op['mode'] === 'write');
             $read = (int)($op['mode'] === 'read') | (in_array('string', $op['parameters'], true) ? 2 : 0);
             $member = $create ? 'false' : 'true';
+            $service = $builder['header'] === '' ? ", service_name: '$name'" : '';
             $cases[] = "\t\t\t'general:func:$name' => \$bindings[\$key] ??= new runtime_function('$name', ["
                 . implode(', ', $args) . "], type_$result::instance(), '$symbol', '{$builder['header']}', reference_mask: $write, "
-                . "const_reference_mask: $read, receiver_method: $member, retains_receiver: false, exact_arguments: true),";
+                . "const_reference_mask: $read, receiver_method: $member, retains_receiver: false, exact_arguments: true$service),";
         }
     }
     return $cases;
@@ -53,7 +54,7 @@ function renderTextBuilders(array $plan, array &$files): void {
         $forward = isset($plan['to_string']['builders'][$type])
             ? "inline string to_string(const $type& value) { return value.to_string(); }\n" : '';
         $files['public/' . $builder['header']] = moduleHeaderBody([$plan['string']['header']], 'scpp',
-            template('strings/builder_type', ['type' => $type, 'methods' => $methods]) . $forward);
+            template('strings/builder_type', ['type' => $type, 'methods' => $methods, 'size' => (string)$plan['native_storage'][$type]['size']]) . $forward);
         $files['src/runtime.cpp'] .= includeHeader($builder['header']) . "#include <vector>\n#include <utility>\nnamespace scpp {\n"
             . template("strings/$type") . template('strings/builder_value', ['type' => $type]) . "}\n";
     }

@@ -1,0 +1,276 @@
+data struct function_fragment {
+    public readonly bool $ok;
+    public readonly vector<string> $parameters;
+    public readonly int $body_start;
+    public readonly int $body_end;
+    public readonly int $resume_offset;
+    public readonly string $error_path;
+    public readonly int $error_offset;
+    public readonly string $error_message;
+}
+
+class FragmentWorker {
+    private int $token = 0;
+    private bool $closed = false;
+    private int $sources = 0;
+    private string $pending = "";
+    private int $consumed = 0;
+
+    public function launch(const string &$php, const string &$arguments): void {
+        $error = 0;
+        $token = 0;
+        $stage = process_fragment_launch($php, "", $arguments, 1, $token, $error);
+        if ($stage !== 0) { throw process_child_failure(child_start_message($stage, $error)); }
+        $this->token = $token;
+        if ($this->line() !== "SCPP-FN/1") { $this->fail("unexpected worker version"); }
+    }
+
+    private function require_open(): void {
+        if ($this->closed || $this->token === 0 || !process_child_owned($this->token)) {
+            throw process_child_failure("process_fragment: invalid, inherited or closed session");
+        }
+    }
+
+    private function fail(string $reason): never {
+        $count = process_fragment_stderr($this->token);
+        if ($count > 0) { $reason .= ": " . process_channel_take($this->token, $count); }
+        $this->discard();
+        throw process_child_failure("process_fragment: " . $reason);
+    }
+
+    private function discard(): void {
+        if ($this->token !== 0) {
+            process_child_drop($this->token);
+            $this->token = 0;
+        }
+        $this->closed = true;
+        $this->pending = "";
+        $this->consumed = 0;
+    }
+
+    public function close(): void {
+        if ($this->closed || $this->token === 0) { return; }
+        if (!process_child_owned($this->token)) { throw process_child_failure("process_fragment: inherited worker"); }
+        $this->closed = true;
+        $error = process_child_close_token($this->token);
+        if ($error !== 0) { throw process_child_failure("process_close: " . process_child_error_text($error)); }
+        $this->token = 0;
+        $this->pending = "";
+        $this->consumed = 0;
+    }
+
+    public function __destruct() {
+        if ($this->token !== 0) { process_child_drop($this->token); }
+    }
+
+    private function deadline(): int {
+        $now = process_channel_now();
+        if ($now < 0) { $this->fail("worker clock failed"); }
+        return $now > 9223372036854775807 - 30000000000 ? 9223372036854775807 : $now + 30000000000;
+    }
+
+    private function ready(bool $writing, int $deadline): bool {
+        $ready = 0;
+        while ($ready === 0) {
+            $now = process_channel_now();
+            if ($now < 0 || $now >= $deadline) { return false; }
+            $millis = 1 + ($deadline - $now - 1) / 1000000;
+            $ready = process_fragment_ready($this->token, $writing ? 1 : 0, $millis);
+        }
+        return $ready > 0 && ($ready & 4) === 0;
+    }
+
+    private function send(const string &$text): void {
+        $sent = 0;
+        $length = strlen($text);
+        if ($length === 0) { return; }
+        $deadline = $this->deadline();
+        while ($sent < $length) {
+            if (!$this->ready(true, $deadline)) { $this->fail("worker write failed"); }
+            $count = process_channel_send($this->token, $text, $sent);
+            if ($count === -4 || $count === -11) { continue; }
+            if ($count <= 0) { $this->fail("worker write failed"); }
+            $sent += $count;
+            if ($sent < $length) { $deadline = $this->deadline(); }
+        }
+    }
+
+    private function fill(): bool {
+        $deadline = $this->deadline();
+        while ($this->ready(false, $deadline)) {
+            $count = process_channel_receive($this->token);
+            if ($count === -4 || $count === -11) { continue; }
+            if ($count <= 0) { return false; }
+            $this->pending = process_channel_take($this->token, $count);
+            $this->consumed = 0;
+            return true;
+        }
+        return false;
+    }
+
+    private function line(): string {
+        $line string = "";
+        while (strlen($line) < 127) {
+            $length = strlen($this->pending);
+            if ($this->consumed === $length) {
+                if (!$this->fill()) {
+                    $this->fail($line === "" ? "worker disconnected or timed out" : "invalid worker reply");
+                }
+                $length = strlen($this->pending);
+            }
+            $start = $this->consumed;
+            $end = $start;
+            $remaining = 127 - strlen($line);
+            while ($end < $length && $end - $start < $remaining) {
+                $byte = (int)$this->pending[$end];
+                if ($byte === 0) { $this->fail("invalid worker reply"); }
+                if ($byte === 10) {
+                    $this->consumed = $end + 1;
+                    $line .= substr($this->pending, $start, $end - $start);
+                    return $line;
+                }
+                ++$end;
+            }
+            $line .= substr($this->pending, $start, $end - $start);
+            $this->consumed = $end;
+        }
+        $this->fail("invalid worker reply");
+    }
+
+    private function bytes(int $size): string {
+        if ($size < 0) { $this->fail("invalid reply length"); }
+        $text string = "";
+        while ($size > 0) {
+            $available = strlen($this->pending) - $this->consumed;
+            if ($available === 0) {
+                if (!$this->fill()) { $this->fail("incomplete worker reply"); }
+                $available = strlen($this->pending);
+            }
+            $count = $size < $available ? $size : $available;
+            $text .= substr($this->pending, $this->consumed, $count);
+            $this->consumed += $count;
+            $size -= $count;
+        }
+        return move($text);
+    }
+
+    private function number(const string &$line, int &$offset, bool $last): int {
+        $length = strlen($line);
+        $negative = $offset < $length && (int)$line[$offset] === 45;
+        if ($negative) { ++$offset; }
+        $start = $offset;
+        $word = 0;
+        $limit = $negative ? -9223372036854775807 - 1 : -9223372036854775807;
+        while ($offset < $length) {
+            $digit = (int)$line[$offset] - 48;
+            if ($digit < 0 || $digit > 9) { break; }
+            if ($word < ($limit + $digit) / 10) { $this->fail("invalid worker number"); }
+            $word = $word * 10 - $digit;
+            ++$offset;
+        }
+        if ($offset === $start || ($last ? $offset !== $length : $offset === $length || (int)$line[$offset] !== 32)) {
+            $this->fail("invalid worker number");
+        }
+        if (!$last) { ++$offset; }
+        return $negative ? $word : -$word;
+    }
+
+    public function register(const string &$path, const string &$text): int {
+        $this->require_open();
+        $complete = false;
+        try {
+            $header = "R " . (string)strlen($path) . " " . (string)strlen($text) . "\n";
+            $this->send($header);
+            $this->send($path);
+            $this->send($text);
+            if ($this->line() !== "R " . (string)$this->sources) { $this->fail("unexpected registration reply"); }
+            $id = $this->sources;
+            ++$this->sources;
+            $complete = true;
+            return $id;
+        } finally {
+            if (!$complete) { $this->discard(); }
+        }
+    }
+
+    private function read_fragment(int $offset): function_fragment {
+        $line = $this->line();
+        $field = 2;
+        $names vector<string> = [];
+        if (str_starts_with($line, "D ")) {
+            $at = $this->number($line, $field, false);
+            $path_length = $this->number($line, $field, false);
+            $message_length = $this->number($line, $field, true);
+            $path = $this->bytes($path_length);
+            $message = $this->bytes($message_length);
+            $diagnostic function_fragment = ["ok"=>false, "parameters"=>move($names), "body_start"=>0, "body_end"=>0,
+                "resume_offset"=>0, "error_path"=>move($path), "error_offset"=>$at, "error_message"=>move($message)];
+            return move($diagnostic);
+        }
+        if (!str_starts_with($line, "F ")) { $this->fail("unexpected parse reply"); }
+        $start = $this->number($line, $field, false);
+        $end = $this->number($line, $field, false);
+        $resume = $this->number($line, $field, false);
+        $count = $this->number($line, $field, true);
+        if ($start < $offset || $end <= $start || $resume !== $end || $count < 0) { $this->fail("invalid fragment span or arity"); }
+        for ($i = 0; $i < $count; ++$i) {
+            $size = $this->line();
+            $cursor = 0;
+            $names[] = $this->bytes($this->number($size, $cursor, true));
+        }
+        $fragment function_fragment = ["ok"=>true, "parameters"=>move($names), "body_start"=>$start, "body_end"=>$end,
+            "resume_offset"=>$resume, "error_path"=>"", "error_offset"=>0, "error_message"=>""];
+        return move($fragment);
+    }
+
+    public function parse(int $source, int $offset): function_fragment {
+        $this->require_open();
+        if ($source < 0 || $source >= $this->sources) { throw process_child_failure("process_fragment: unknown source handle"); }
+        $complete = false;
+        try {
+            $header = "P " . (string)$source . " " . (string)$offset . "\n";
+            $this->send($header);
+            $part = $this->read_fragment($offset);
+            $complete = true;
+            return move($part);
+        } finally {
+            if (!$complete) { $this->discard(); }
+        }
+    }
+}
+
+struct fragment_session {
+    private ?FragmentWorker $worker;
+
+    public function adopt(FragmentWorker $worker): void { $this->worker = $worker; }
+    public static function owner(const fragment_session &$session): ?FragmentWorker { return $session->worker; }
+}
+
+export function fragment_open(const string &$php, const string &$script): fragment_session {
+    $args vector<string> = [$script];
+    $cwd string = "";
+    take($arguments, $failure, $ok) = validated_child_arguments($php, $args, 0, $cwd);
+    if (!$ok) { throw $failure; }
+    $worker = new FragmentWorker();
+    $worker->launch($php, $arguments);
+    $session fragment_session;
+    $session->adopt($worker);
+    return move($session);
+}
+
+export function fragment_register(const fragment_session &$session, const string &$path, const string &$text): int {
+    $worker = fragment_session::owner($session);
+    if ($worker === null) { throw process_child_failure("process_fragment: invalid, inherited or closed session"); }
+    return $worker->register($path, $text);
+}
+
+export function fragment_parse(const fragment_session &$session, int $source, int $offset): function_fragment {
+    $worker = fragment_session::owner($session);
+    if ($worker === null) { throw process_child_failure("process_fragment: invalid, inherited or closed session"); }
+    return $worker->parse($source, $offset);
+}
+
+export function fragment_close(const fragment_session &$session): void {
+    $worker = fragment_session::owner($session);
+    if ($worker !== null) { $worker->close(); }
+}

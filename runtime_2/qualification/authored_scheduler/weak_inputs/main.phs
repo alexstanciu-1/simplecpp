@@ -1,0 +1,23 @@
+function later(weak<Captured> &$observer, shared<Captured> &$owner, shared<Captured> $alternate,
+               bool $expire, bool $fail, bool $abort):bool {
+    echo "arg|";
+    $observer = weak($alternate);
+    if ($expire) $owner = $alternate;
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+$owner shared<Captured> = new Captured();
+$owner->id = 3;
+$alternate shared<Captured> = new Captured();
+$alternate->id = 7;
+$observer weak<Captured> = weak($owner);
+$mode = cli_argc() - 1;
+$expire = $mode % 4 >= 2 || $mode >= 8;
+$fail = $mode % 2 === 1;
+$prior = 42;
+try {
+    if ($mode < 4 || $mode === 8)
+        $prior = async_wait(inspect_owner($observer, later($observer, $owner, $alternate, $expire, $fail, $mode === 8)));
+    else $prior = async_wait(relay_owner($observer, later($observer, $owner, $alternate, $expire, $fail, $mode === 9)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":", observe($observer), "|";

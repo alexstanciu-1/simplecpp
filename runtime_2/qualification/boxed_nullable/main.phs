@@ -1,0 +1,15 @@
+$calls int = 0;
+$word ?int16 = -32768;
+$boolean ?bool = false;
+$zero ?float = -0.0;
+$present_empty ?string = "";
+$missing ?string = null;
+$a mixed = $word;
+$b dynamic = $boolean;
+$empty mixed = $present_empty;
+$null dynamic = $missing;
+$r mixed = optional_text($calls, true);
+$saved = $r;
+$r = optional_text($calls, false);
+echo (int)$a, "|", (bool)$b, "|", (string)box_float($zero), "|", is_null($empty), ":", (string)$empty, "|",
+     is_null($null), "|", $calls, ":", is_null($r), "|", (string)$saved, "|", read_box($present_empty);

@@ -1,0 +1,2 @@
+function render(vector<string> $row): string {return $row[1] . "!";}
+function makeRules(): hash<function<string(vector<string>)>,string> {return ["/(a)/" => render(...)];}

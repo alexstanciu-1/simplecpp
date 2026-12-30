@@ -10,15 +10,14 @@ require_once 'compiler/host/llvm_build.php';
 require_once 'compiler/host/library.php';
 
 [, $app, $out, $toolchain] = $argv;
-Generic_Policy::select_compact(true);
-$project = new Incremental_Project($app, "$out/gen", new entry_target(31), llvm: true);
+$project = new Incremental_Project($app, "$out/gen", new entry_target(31));
 while (fgets(STDIN) !== false) {
 	try {
 		$config = Native_Build::configuration($toolchain);
 		$facts = "$config->sdk/native-layout/facts.json";
 		$config->bind_sdk($facts, "$out/bin");
 		$loader = new Library_Build($config, $facts, "$out/gen/dependencies", true);
-		$result = $project->run(candidate: $loader->session($app, "$out/gen"));
+		$result = $config->with_storage(static fn() => $project->run(candidate: $loader->session($app, "$out/gen")));
 		$result['native'] = Llvm_Build::run("$out/gen", "$out/bin", $config, $facts, $project->llvm_identity);
 	} catch (\Throwable $failure) {
 		$result = ['error'=>$failure->getMessage()];

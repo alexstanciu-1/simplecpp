@@ -1,0 +1,35 @@
+struct Marker {
+    public int $id;
+    public function __construct(int $id) {$this->id=$id; echo "N",$id;}
+    public function __destruct() {echo "D",$this->id;}
+}
+
+async function child(int $delay, bool $replace): int {
+    try {throw new Exception("old");}
+    finally {
+        $leaf unique<Marker>=new Marker(2);
+        echo "F";
+        await async_sleep_ms($delay);
+        echo "R",$leaf->id;
+        await async_sleep_ms(11);
+        echo "T";
+        if ($replace) throw new Exception("replacement");
+    }
+}
+
+async function parent(int $delay, bool $replace): int {
+    $branch unique<Marker>=new Marker(1);
+    $answer=await child($delay, $replace);
+    return $answer+$branch->id;
+}
+
+async function nested_wait(): int {
+    echo "O";
+    $word=13;
+    try {$word=async_wait(child(1, false));}
+    catch (Exception $error) {echo "C[",$error->get_message(),"]";}
+    finally {echo "nested-finally:",$word;}
+    await async_sleep_ms(2);
+    echo "P";
+    return 7;
+}

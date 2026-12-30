@@ -1,0 +1,176 @@
+namespace regex;
+
+function append_replacement(text_builder &$output, const string &$replacement, const string &$offsets,
+                                   const string &$subject): void {
+    $size = strlen($replacement);
+    $groups = strlen($offsets) >> 4;
+    $literal = 0;
+    for ($at = 0; $at < $size; ++$at) {
+        $prefix = (int)$replacement[$at];
+        if ($prefix !== 36 && $prefix !== 92) {continue;} // $ or backslash
+        $pos = $at + 1;
+        $braced = $prefix === 36 && $pos < $size && (int)$replacement[$pos] === 123;
+        if ($braced) {++$pos;}
+        $first = $pos;
+        $group = 0;
+        while ($pos < $size) {
+            $digit = (int)$replacement[$pos] - 48;
+            if ($digit < 0 || $digit > 9) {break;}
+            if ($group < $groups) {$group = $group * 10 + $digit;}
+            ++$pos;
+        }
+        if ($pos === $first || ($braced && ($pos === $size || (int)$replacement[$pos] !== 125))) {continue;}
+        text_builder_append_string($output, substr($replacement, $literal, $at - $literal));
+        if ($group < $groups) {text_builder_append_string($output, capture_text($offsets, $subject, $group << 4));}
+        $literal = $braced ? $pos + 1 : $pos;
+        $at = $literal - 1;
+    }
+    text_builder_append_string($output, substr($replacement, $literal, $size - $literal));
+}
+
+function rewrite_row(const string &$subject, const string &$replacement, int $code, int $data, int $options,
+                     int $limit, int &$changed, text_builder &$builder): bool {
+    $offset = 0;
+    $flags = 0;
+    $copied = 0;
+    $size = strlen($subject);
+    while ($changed !== $limit) {
+        $status = 0;
+        $offsets = next_repeated($subject, $size, $code, $data, $options, $offset, $flags, $status);
+        if ($status !== 0) {return false;}
+        if (strlen($offsets) === 0) {break;}
+        $start = capture_offset($offsets, 0);
+        $length = $start < $copied ? $size - $copied : $start - $copied;
+        text_builder_append_string($builder, substr($subject, $copied, $length));
+        append_replacement($builder, $replacement, $offsets, $subject);
+        $copied = $offset;
+        ++$changed;
+    }
+    if ($changed !== 0) {
+        text_builder_append_string($builder, substr($subject, $copied, $size - $copied));
+    }
+    return true;
+}
+
+function open_rewrite(const string &$pattern, int $limit, int &$count, int &$code, int &$data): int {
+    \regex_require_limit($limit >= -1);
+    $count = 0;
+    $offset = 0;
+    return open_repeated($pattern, 0, $offset, $code, $data);
+}
+
+function rewrite_vector_rows(const string &$pattern, const string &$replacement, const vector<string> &$subject, int $limit,
+                        int &$count, vector<string> &$packed, hash<string,int> &$indexed, bool $keep_keys, bool $keep_misses): bool {
+    $code = 0;
+    $data = 0;
+    $options = open_rewrite($pattern, $limit, $count, $code, $data);
+    if ($options < 0) {return false;}
+    try {
+        $size = count($subject);
+        for ($index = 0; $index < $size; ++$index) {
+            $changed = 0;
+            $value = $subject[$index];
+            $builder = text_builder_create();
+            $ok = rewrite_row($value, $replacement, $code, $data, $options, $limit, $changed, $builder);
+            $count += $changed;
+            if (!$ok) {return false;}
+            if ($changed === 0 && !$keep_misses) {continue;}
+            $row = $changed === 0 ? move($value) : text_builder_take_string($builder);
+            if ($keep_keys) {$indexed[$index] = move($row);}
+            else {$packed[] = move($row);}
+        }
+        return true;
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+}
+
+function rewrite_hash_rows<K>(const string &$pattern, const string &$replacement, const hash<string,K> &$subject, int $limit,
+                                int &$count, hash<string,K> &$output, bool $keep_misses): bool where K:HashKey {
+    $code = 0;
+    $data = 0;
+    $options = open_rewrite($pattern, $limit, $count, $code, $data);
+    if ($options < 0) {return false;}
+    try {
+        foreach ($subject as $key => $value) {
+            $changed = 0;
+            $builder = text_builder_create();
+            $ok = rewrite_row($value, $replacement, $code, $data, $options, $limit, $changed, $builder);
+            $count += $changed;
+            if (!$ok) {return false;}
+            if ($changed !== 0) {$output[$key] = text_builder_take_string($builder);}
+            else if ($keep_misses) {$output[$key] = $value;}
+        }
+        return true;
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+}
+
+export function filter_limit(const string &$pattern, const string &$replacement, const vector<string> &$subject,
+                             int $limit): result_or_false<vector<string>> {
+    $count = 0;
+    $packed vector<string> = [];
+    $indexed hash<string,int> = [];
+    if (!rewrite_vector_rows($pattern, $replacement, $subject, $limit, $count, $packed, $indexed, false, false)) {return false_sentinel;}
+    return move($packed);
+}
+
+export function filter(const string &$pattern, const string &$replacement, const vector<string> &$subject): result_or_false<vector<string>> {
+    return filter_limit($pattern, $replacement, $subject, -1);
+}
+
+export function filter_indexed_count(const string &$pattern, const string &$replacement, const vector<string> &$subject,
+                                     int $limit, int &$count): result_or_false<hash<string,int>> {
+    $packed vector<string> = [];
+    $indexed hash<string,int> = [];
+    if (!rewrite_vector_rows($pattern, $replacement, $subject, $limit, $count, $packed, $indexed, true, false)) {return false_sentinel;}
+    return move($indexed);
+}
+
+export function filter_indexed_limit(const string &$pattern, const string &$replacement, const vector<string> &$subject,
+                                     int $limit): result_or_false<hash<string,int>> {
+    $count = 0;
+    return filter_indexed_count($pattern, $replacement, $subject, $limit, $count);
+}
+
+export function filter_indexed(const string &$pattern, const string &$replacement,
+                               const vector<string> &$subject): result_or_false<hash<string,int>> {
+    return filter_indexed_limit($pattern, $replacement, $subject, -1);
+}
+
+export function filter_int_keys_count(const string &$pattern, const string &$replacement, const hash<string,int> &$subject,
+                                      int $limit, int &$count): result_or_false<hash<string,int>> {
+    $output hash<string,int> = [];
+    if (!rewrite_hash_rows<int>($pattern, $replacement, $subject, $limit, $count, $output, false)) {return false_sentinel;}
+    return move($output);
+}
+
+export function filter_int_keys_limit(const string &$pattern, const string &$replacement, const hash<string,int> &$subject,
+                                      int $limit): result_or_false<hash<string,int>> {
+    $count = 0;
+    return filter_int_keys_count($pattern, $replacement, $subject, $limit, $count);
+}
+
+export function filter_int_keys(const string &$pattern, const string &$replacement,
+                                const hash<string,int> &$subject): result_or_false<hash<string,int>> {
+    return filter_int_keys_limit($pattern, $replacement, $subject, -1);
+}
+
+export function filter_string_keys_count(const string &$pattern, const string &$replacement, const hash<string,string> &$subject,
+                                         int $limit, int &$count): result_or_false<hash<string,string>> {
+    $output hash<string,string> = [];
+    if (!rewrite_hash_rows<string>($pattern, $replacement, $subject, $limit, $count, $output, false)) {return false_sentinel;}
+    return move($output);
+}
+
+export function filter_string_keys_limit(const string &$pattern, const string &$replacement, const hash<string,string> &$subject,
+                                         int $limit): result_or_false<hash<string,string>> {
+    $count = 0;
+    return filter_string_keys_count($pattern, $replacement, $subject, $limit, $count);
+}
+
+export function filter_string_keys(const string &$pattern, const string &$replacement,
+                                   const hash<string,string> &$subject): result_or_false<hash<string,string>> {
+    return filter_string_keys_limit($pattern, $replacement, $subject, -1);
+}

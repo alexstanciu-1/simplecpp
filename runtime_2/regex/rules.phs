@@ -1,0 +1,283 @@
+namespace regex;
+
+data struct RewriteSlot {
+    public int $code;
+    public int $data;
+    public int $options;
+}
+
+function prepare_rule(const string &$pattern, vector<RewriteSlot> &$slots, int $index): bool {
+    if ($slots[$index]->code !== 0) {return true;}
+    $offset = 0;
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, 0, $offset, $code, $data);
+    if ($options < 0) {return false;}
+    $published = false;
+    try {
+        $slot RewriteSlot = ["code" => $code, "data" => $data, "options" => $options];
+        $slots[$index] = $slot;
+        $published = true;
+        return true;
+    } finally {
+        if (!$published) {\regex_pcre2_repeat_close($code, $data);}
+    }
+}
+
+function close_rule_slots(const vector<RewriteSlot> &$slots): void {
+    foreach ($slots as $slot) {
+        if ($slot->code !== 0) {\regex_pcre2_repeat_close($slot->code, $slot->data);}
+    }
+}
+
+function validate_empty_subject(const vector<string> &$patterns, vector<RewriteSlot> &$slots): bool {
+    $size = count($patterns);
+    for ($index = 0; $index < $size; ++$index) {
+        $pattern = $patterns[$index];
+        if (!prepare_rule($pattern, $slots, $index)) {return false;}
+    }
+    return true;
+}
+
+function apply_rule_row(const vector<string> &$patterns, const vector<string> &$replacements, const string &$literal,
+                        bool $repeat_literal, vector<RewriteSlot> &$slots, string &$value, int $limit,
+                        int &$total): RewriteStatus {
+    $size = count($patterns);
+    $replacement_size = count($replacements);
+    for ($index = 0; $index < $size; ++$index) {
+        $pattern = $patterns[$index];
+        if (!prepare_rule($pattern, $slots, $index)) {return RewriteStatus::InvalidPattern;}
+        $slot = $slots[$index];
+        $replacement = $repeat_literal ? $literal : ($index < $replacement_size ? $replacements[$index] : "");
+        $builder = text_builder_create();
+        $changed = 0;
+        $ok = rewrite_row($value, $replacement, $slot->code, $slot->data, $slot->options, $limit, $changed, $builder);
+        $total += $changed;
+        if (!$ok) {return RewriteStatus::EngineFailure;}
+        if ($changed !== 0) {$value = text_builder_take_string($builder);}
+    }
+    return RewriteStatus::Success;
+}
+
+function prepare_rule_slots(vector<RewriteSlot> &$slots, int $size, int $limit, int &$total): void {
+    \regex_require_limit($limit >= -1);
+    $blank RewriteSlot = ["code" => 0, "data" => 0, "options" => 0];
+    $slots->resize($size, $blank);
+    $total = 0;
+}
+
+function apply_scalar_rules(const vector<string> &$patterns, const vector<string> &$replacements, const string &$literal,
+                            bool $repeat_literal, const string &$subject, string &$value, int $limit, int &$total): RewriteStatus {
+    $slots vector<RewriteSlot> = [];
+    prepare_rule_slots($slots, count($patterns), $limit, $total);
+    $value = $subject;
+    try {
+        return apply_rule_row($patterns, $replacements, $literal, $repeat_literal, $slots, $value, $limit, $total);
+    } finally {
+        close_rule_slots($slots);
+    }
+}
+
+function apply_vector_rules(const vector<string> &$patterns, const vector<string> &$replacements, const string &$literal,
+                            bool $repeat_literal, const vector<string> &$subject, int $limit, int &$total,
+                            vector<string> &$packed, hash<string,int> &$indexed, bool $filter): bool {
+    $slots vector<RewriteSlot> = [];
+    prepare_rule_slots($slots, count($patterns), $limit, $total);
+    try {
+        $size = count($subject);
+        if ($size === 0) {return validate_empty_subject($patterns, $slots);}
+        for ($index = 0; $index < $size; ++$index) {
+            $before = $total;
+            $value = $subject[$index];
+            if (apply_rule_row($patterns, $replacements, $literal, $repeat_literal, $slots, $value, $limit,
+                               $total) !== RewriteStatus::Success) {return false;}
+            if (!$filter) {$packed[] = move($value);}
+            else if ($total !== $before) {$indexed[$index] = move($value);}
+        }
+        return true;
+    } finally {
+        close_rule_slots($slots);
+    }
+}
+
+function apply_hash_rules<K>(const vector<string> &$patterns, const vector<string> &$replacements, const string &$literal,
+                             bool $repeat_literal, const hash<string,K> &$subject, int $limit, int &$total,
+                             hash<string,K> &$output, bool $filter): bool where K:HashKey {
+    $slots vector<RewriteSlot> = [];
+    prepare_rule_slots($slots, count($patterns), $limit, $total);
+    try {
+        if (count($subject) === 0) {return validate_empty_subject($patterns, $slots);}
+        foreach ($subject as $key => $original) {
+            $before = $total;
+            $value = $original;
+            if (apply_rule_row($patterns, $replacements, $literal, $repeat_literal, $slots, $value, $limit,
+                               $total) !== RewriteStatus::Success) {return false;}
+            if (!$filter || $total !== $before) {$output[$key] = move($value);}
+        }
+        return true;
+    } finally {
+        close_rule_slots($slots);
+    }
+}
+
+function ordered_rule_values<K>(const hash<string,K> &$source, int $stop): vector<string> where K:HashKey {
+    $output vector<string> = [];
+    if ($stop === 0) {return move($output);}
+    $taken = 0;
+    foreach ($source as $value) {
+        $output[] = $value;
+        ++$taken;
+        if ($taken === $stop) {break;}
+    }
+    return move($output);
+}
+
+export function rule_values_int(const hash<string,int> &$source, int $limit, int $stop): vector<string> {
+    \regex_require_limit($limit >= -1);
+    return ordered_rule_values<int>($source, $stop);
+}
+
+export function rule_values_string(const hash<string,string> &$source, int $limit, int $stop): vector<string> {
+    \regex_require_limit($limit >= -1);
+    return ordered_rule_values<string>($source, $stop);
+}
+
+export function filter_scalar_rule_literal(const vector<string> &$pattern, const string &$replacement,
+                              const string &$subject, int $limit, int &$count): ?string {
+    $replacements vector<string> = [];
+    $value = "";
+    $status = apply_scalar_rules($pattern, $replacements, $replacement, true, $subject, $value, $limit, $count);
+    \regex_require_filter_pattern($status !== RewriteStatus::InvalidPattern);
+    \regex_require_filter_match($status === RewriteStatus::Success);
+    if ($count === 0) {return null;}
+    return $value;
+}
+
+export function filter_scalar_rule_list(const vector<string> &$pattern, const vector<string> &$replacement,
+                              const string &$subject, int $limit, int &$count): ?string {
+    $literal = "";
+    $value = "";
+    $status = apply_scalar_rules($pattern, $replacement, $literal, false, $subject, $value, $limit, $count);
+    \regex_require_filter_pattern($status !== RewriteStatus::InvalidPattern);
+    \regex_require_filter_match($status === RewriteStatus::Success);
+    if ($count === 0) {return null;}
+    return $value;
+}
+
+export function filter_vector_rule_literal(const vector<string> &$pattern, const string &$replacement,
+                              const vector<string> &$subject, int $limit, int &$count): result_or_false<hash<string,int>> {
+    $replacements vector<string> = [];
+    $packed vector<string> = [];
+    $indexed hash<string,int> = [];
+    if (!apply_vector_rules($pattern, $replacements, $replacement, true, $subject, $limit, $count, $packed, $indexed, true)) {return false_sentinel;}
+    return move($indexed);
+}
+
+export function filter_vector_rule_list(const vector<string> &$pattern, const vector<string> &$replacement,
+                              const vector<string> &$subject, int $limit, int &$count): result_or_false<hash<string,int>> {
+    $literal = "";
+    $packed vector<string> = [];
+    $indexed hash<string,int> = [];
+    if (!apply_vector_rules($pattern, $replacement, $literal, false, $subject, $limit, $count, $packed, $indexed, true)) {return false_sentinel;}
+    return move($indexed);
+}
+
+export function filter_int_keys_rule_literal(const vector<string> &$pattern, const string &$replacement,
+                              const hash<string,int> &$subject, int $limit, int &$count): result_or_false<hash<string,int>> {
+    $replacements vector<string> = [];
+    $rows hash<string,int> = [];
+    if (!apply_hash_rules<int>($pattern, $replacements, $replacement, true, $subject, $limit, $count, $rows, true)) {return false_sentinel;}
+    return move($rows);
+}
+
+export function filter_int_keys_rule_list(const vector<string> &$pattern, const vector<string> &$replacement,
+                              const hash<string,int> &$subject, int $limit, int &$count): result_or_false<hash<string,int>> {
+    $literal = "";
+    $rows hash<string,int> = [];
+    if (!apply_hash_rules<int>($pattern, $replacement, $literal, false, $subject, $limit, $count, $rows, true)) {return false_sentinel;}
+    return move($rows);
+}
+
+export function filter_string_keys_rule_literal(const vector<string> &$pattern, const string &$replacement,
+                              const hash<string,string> &$subject, int $limit, int &$count): result_or_false<hash<string,string>> {
+    $replacements vector<string> = [];
+    $rows hash<string,string> = [];
+    if (!apply_hash_rules<string>($pattern, $replacements, $replacement, true, $subject, $limit, $count, $rows, true)) {return false_sentinel;}
+    return move($rows);
+}
+
+export function filter_string_keys_rule_list(const vector<string> &$pattern, const vector<string> &$replacement,
+                              const hash<string,string> &$subject, int $limit, int &$count): result_or_false<hash<string,string>> {
+    $literal = "";
+    $rows hash<string,string> = [];
+    if (!apply_hash_rules<string>($pattern, $replacement, $literal, false, $subject, $limit, $count, $rows, true)) {return false_sentinel;}
+    return move($rows);
+}
+
+export function replace_scalar_rule_literal(const vector<string> &$pattern, const string &$replacement,
+                              const string &$subject, int $limit, int &$count): result_or_false<string> {
+    $replacements vector<string> = [];
+    $value = "";
+    $status = apply_scalar_rules($pattern, $replacements, $replacement, true, $subject, $value, $limit, $count);
+    if ($status !== RewriteStatus::Success) {return false_sentinel;}
+    return $value;
+}
+
+export function replace_scalar_rule_list(const vector<string> &$pattern, const vector<string> &$replacement,
+                              const string &$subject, int $limit, int &$count): result_or_false<string> {
+    $literal = "";
+    $value = "";
+    $status = apply_scalar_rules($pattern, $replacement, $literal, false, $subject, $value, $limit, $count);
+    if ($status !== RewriteStatus::Success) {return false_sentinel;}
+    return $value;
+}
+
+export function replace_vector_rule_literal(const vector<string> &$pattern, const string &$replacement,
+                              const vector<string> &$subject, int $limit, int &$count): result_or_false<vector<string>> {
+    $replacements vector<string> = [];
+    $packed vector<string> = [];
+    $indexed hash<string,int> = [];
+    if (!apply_vector_rules($pattern, $replacements, $replacement, true, $subject, $limit, $count, $packed, $indexed, false)) {return false_sentinel;}
+    return move($packed);
+}
+
+export function replace_vector_rule_list(const vector<string> &$pattern, const vector<string> &$replacement,
+                              const vector<string> &$subject, int $limit, int &$count): result_or_false<vector<string>> {
+    $literal = "";
+    $packed vector<string> = [];
+    $indexed hash<string,int> = [];
+    if (!apply_vector_rules($pattern, $replacement, $literal, false, $subject, $limit, $count, $packed, $indexed, false)) {return false_sentinel;}
+    return move($packed);
+}
+
+export function replace_int_keys_rule_literal(const vector<string> &$pattern, const string &$replacement,
+                              const hash<string,int> &$subject, int $limit, int &$count): result_or_false<hash<string,int>> {
+    $replacements vector<string> = [];
+    $rows hash<string,int> = [];
+    if (!apply_hash_rules<int>($pattern, $replacements, $replacement, true, $subject, $limit, $count, $rows, false)) {return false_sentinel;}
+    return move($rows);
+}
+
+export function replace_int_keys_rule_list(const vector<string> &$pattern, const vector<string> &$replacement,
+                              const hash<string,int> &$subject, int $limit, int &$count): result_or_false<hash<string,int>> {
+    $literal = "";
+    $rows hash<string,int> = [];
+    if (!apply_hash_rules<int>($pattern, $replacement, $literal, false, $subject, $limit, $count, $rows, false)) {return false_sentinel;}
+    return move($rows);
+}
+
+export function replace_string_keys_rule_literal(const vector<string> &$pattern, const string &$replacement,
+                              const hash<string,string> &$subject, int $limit, int &$count): result_or_false<hash<string,string>> {
+    $replacements vector<string> = [];
+    $rows hash<string,string> = [];
+    if (!apply_hash_rules<string>($pattern, $replacements, $replacement, true, $subject, $limit, $count, $rows, false)) {return false_sentinel;}
+    return move($rows);
+}
+
+export function replace_string_keys_rule_list(const vector<string> &$pattern, const vector<string> &$replacement,
+                              const hash<string,string> &$subject, int $limit, int &$count): result_or_false<hash<string,string>> {
+    $literal = "";
+    $rows hash<string,string> = [];
+    if (!apply_hash_rules<string>($pattern, $replacement, $literal, false, $subject, $limit, $count, $rows, false)) {return false_sentinel;}
+    return move($rows);
+}

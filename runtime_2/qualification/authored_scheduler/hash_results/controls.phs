@@ -1,0 +1,26 @@
+async function mutate_table(hash<int,int> $copy, bool $replace):hash<int,int> {
+    $input = await int_table($copy);
+    $input[5] += 2;
+    $input[7] = 40;
+    try {
+        return $input;
+    } finally {
+        echo "F|";
+        await async_sleep_ms(2);
+        echo "R|";
+        if ($replace) throw new Exception("replacement");
+    }
+}
+
+async function relay_table(bool $replace):hash<string,string> {
+    $input = await text_table();
+    $input["heap-backed text key containing counted \0 bytes"] = "heap-backed text value containing counted \0 bytes";
+    try {
+        return $input;
+    } finally {
+        echo "F|";
+        await async_sleep_ms(2);
+        echo "R|";
+        if ($replace) throw new Exception("replacement");
+    }
+}

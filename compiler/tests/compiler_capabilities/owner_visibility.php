@@ -4,7 +4,8 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/../../boot.php';
-require_once __DIR__ . '/../../05_backend/emit_llvm/program.php';
+require_once __DIR__ . '/../../05_backend/lowering/scalars.php';
+require_once __DIR__ . '/../../05_backend/emit_llvm/unit.php';
 
 // Compare the same set of references in different orders before optimizing the probe.
 $unit = new Scalar_Llvm();

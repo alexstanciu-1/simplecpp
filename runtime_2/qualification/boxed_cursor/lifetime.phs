@@ -1,0 +1,11 @@
+$m mixed=[1,2,"owned text in the abandoned mixed capture"];
+$c = walk_mixed($m);
+$m[0] = 8;
+foreach ($c as $v) {echo $v;break;}
+$d dynamic=[1,2,3];
+$c2 = walk_dynamic($d);
+$d[0] = 8;
+foreach ($c2 as $v) {
+	echo $v;
+	if ($v === 8) {$d[1] = true; $d[] = 9;}
+}

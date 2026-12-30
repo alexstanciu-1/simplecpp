@@ -1,0 +1,44 @@
+class Tracked {
+    public int $id;
+    public function __construct(set:$id) {}
+    public function __destruct() { echo "drop ", $this->id, "\n"; }
+}
+
+interface VectorSource {
+    public function snapshot(bool $fail): vector<Tracked>;
+}
+
+class CollectionSource implements VectorSource {
+    public vector<Tracked> $items = [];
+    public override function snapshot(bool $fail): vector<Tracked> {
+        try {
+            return $this->items;
+        } finally {
+            echo "vector finally\n";
+            if ($fail) throw new Exception("vector failure");
+        }
+    }
+
+    public virtual function by_name(Tracked $item, bool $fail): hash<Tracked,string> {
+        return ["base" => $item];
+    }
+}
+
+class SpecializedSource extends CollectionSource {
+    public override function by_name(Tracked $item, bool $fail): hash<Tracked,string> {
+        try {
+            return ["child" => $item];
+        } finally {
+            echo "hash finally\n";
+            if ($fail) throw new Exception("hash failure");
+        }
+    }
+}
+
+function call_vector(VectorSource $source, bool $fail): vector<Tracked> {
+    return $source->snapshot($fail);
+}
+
+function call_hash(CollectionSource $source, Tracked $item, bool $fail): hash<Tracked,string> {
+    return $source->by_name($item, $fail);
+}

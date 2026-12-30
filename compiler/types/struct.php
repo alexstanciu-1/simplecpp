@@ -29,7 +29,7 @@ final class applied_type
 {
 	/** @param list<type_definition> $arguments */
 	public function __construct(public private(set) ast_generic_record_declaration $origin,
-		public private(set) array $arguments /** list<type_definition> */)
+		public private(set) array $arguments /** list<type_definition> */, public private(set) bool $weak_cache = false)
 	{
 	}
 
@@ -42,6 +42,7 @@ final class applied_type
 			$identity .= $argument->concrete_identity();
 		}
 		$name = $this->origin->standard_family === null ? $this->origin->short_name : ':sdk:' . $this->origin->standard_family;
+		if ($this->weak_cache) $name = ':sdk:weak_hash';
 		return ':generic_record:' . $name . ':' . hash('sha256', $identity);
 	}
 
@@ -95,6 +96,8 @@ final class record_type_definition extends inheritable_type_definition implement
 	private int $storage /** uint32 */ = 0;
 	/** Prepared fact: semantic guarantees published with this layout, independent of the calling flavor. */
 	private int $capabilities /** uint32 */ = 0;
+	/** Prepared fact: local result payload transport, null for unqualified or pending layouts. */
+	private ?source_result_transport $result_transport = null;
 	/** Prepared fact: fixed-array bytes embedded in this record through bases and inline fields. */
 	private int $array_bytes /** uint32 */ = 0;
 	/** Prepared fact: the base relation and local field names/types have been validated. */
@@ -139,13 +142,18 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Only a contract-equivalent generation may inherit a live application. */
 	public function rebind_application(ast_generic_record_declaration $origin): void
 	{
-		$this->application = new applied_type($origin, $this->application->arguments);
+		$this->application = new applied_type($origin, $this->application->arguments, $this->application->weak_cache);
 		if (isset($this->declaration)) $this->declaration->bind_generic_record($origin, $this->declaration->generic_arguments);
 	}
 
+	/** Render the source spelling of managed and generic record types for diagnostics. */
 	public function diagnostic_name(): string
 	{
 		if ($this->declaration->kind === record_kind::class_type) return 'value<' . $this->name . '>';
+		if ($this->application?->weak_cache) {
+			[$observer, $key] = $this->application->arguments;
+			return 'weak_hash<' . $observer->payload->name . ', ' . $key->diagnostic_name() . '>';
+		}
 		$origin = $this->declaration->generic_origin;
 		return $origin === null ? $this->name
 			: ($origin->standard_family ?? $origin->name()) . '<' . implode(', ', array_map(static fn(type_definition $type): string => $type->diagnostic_name(),
@@ -252,6 +260,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		$this->dependencies?->forget($this);
 		$this->layout_state = record_layout_state::pending;
 		$this->capabilities = 0;
+		$this->result_transport = null;
 		$this->task_binding = null;
 		$this->array_bytes = 0;
 		$this->storage = 0;
@@ -285,6 +294,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		if ($this->layout_state !== record_layout_state::pending) $this->dependencies?->changed($this->symbol);
 		$this->layout_state = record_layout_state::pending;
 		$this->capabilities = 0;
+		$this->result_transport = null;
 		$this->task_binding = null;
 		$this->array_bytes = 0;
 		$this->storage = 0;
@@ -424,6 +434,9 @@ final class record_type_definition extends inheritable_type_definition implement
 				$collection = $initializer instanceof ast_collection_expression || $initializer instanceof ast_keyed_collection_expression;
 				$property->reset_preparation();
 				$type = Type_Resolution::storage($property->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
+				if ($type instanceof inline_box_type_definition && ($initializer !== null || $property->source()->flavor !== flavor::php)) {
+					throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type: ' . $type->name);
+				}
 				if ($initializer !== null && !$collection) {
 					if (!$type?->permits_program_storage(static: true)) {
 						throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type: ' . $property->type_reference->spelling());
@@ -432,6 +445,9 @@ final class record_type_definition extends inheritable_type_definition implement
 					type_registry::prepare_literal($initializer);
 					$property->settle_type($type, $type->prepare_declaration_conversion($initializer, conversion_context::typed_destination));
 					continue;
+				}
+				if ($type instanceof self && $type->static_collection_provider()) {
+					$type->prepare_layout($symbols, $active, $work, $failed);
 				}
 				if (!$type?->supports_default_static_property()) throw new diagnostic($property->source(), $property->byte_start(), 'Unsupported static property type');
 				if ($type instanceof self) $type->prepare_layout($symbols, $active, $work, $failed);
@@ -460,8 +476,11 @@ final class record_type_definition extends inheritable_type_definition implement
 			if ($parameter instanceof ast_field_parameter) $field_inputs[$parameter->short_name] = true;
 		}
 		$state = record_layout_state::ready;
+		$availability = $this->declaration->root()->type_availability;
 		foreach ($this->declaration->fields as $field) {
 			try {
+				$inert_default = false;
+				$default_factory = null;
 				if ($this->declaration->is_readonly && !$field->is_readonly) {
 					throw new diagnostic($field->source(), $field->byte_start(), 'Readonly class requires readonly trait field: ' . $field->short_name);
 				}
@@ -502,8 +521,13 @@ final class record_type_definition extends inheritable_type_definition implement
 						&& $type === ($this->declaration->generic_arguments[$field->type_reference->name] ?? null);
 					$type->prepare_layout($symbols, $active, $work, $failed, generic_argument: $generic_argument);
 					$constructor = $type->constructor();
+					if ($field->initializer === null && !$this->declaration->is_restricted_union) {
+						$inert_default = Library_Inline_Record::installed_json_parse_diagnostic($type, $availability)
+							|| Library_Inline_Record::installed_fcgi_request_default($type, $availability);
+						$default_factory = $availability->json_pull_reader_default($type);
+					}
 					if (!isset($field_inputs[$field->short_name]) && !$type->requires_constructor_inputs()) $constructor?->require_access($this->declaration, $field->type_reference);
-					if (!$data_input && !isset($field_inputs[$field->short_name]) && $type->requires_constructor_inputs()
+					if (!$data_input && !isset($field_inputs[$field->short_name]) && !$inert_default && $default_factory === null && $type->requires_inline_field_initializer()
 						&& (!isset($this->declaration->methods['__construct']) || $type->declaration instanceof ast_payload_enum_declaration)) {
 						throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 							'Inline field requires a zero-argument constructor: ' . $type->name);
@@ -551,8 +575,8 @@ final class record_type_definition extends inheritable_type_definition implement
 					throw new diagnostic($field->source(), $field->byte_start(), 'Record fixed-array storage exceeds uint32 inline payload capacity');
 				}
 				$bytes += $field_bytes;
-				$storage = Value_Storage::member($storage, $type);
-				$field->settle_type($type);
+				$storage = Value_Storage::member($storage, $type, instance_field: true);
+				$field->settle_type($type, $default_factory, $inert_default);
 			} catch (diagnostic|diagnostic_group $error) {
 				diagnostic_group::collect($errors, $error);
 			}
@@ -561,6 +585,7 @@ final class record_type_definition extends inheritable_type_definition implement
 		// Reuse this traversal's cycle checks even for unused binders with no physical field.
 		foreach ($this->pending_arguments as $pending) {
 			$pending->layout->prepare_layout($symbols, $active, $work, $failed, generic_argument: true);
+			if ($pending->sparse && Element_Provider::open_product($pending->argument)) continue;
 			Generic_Capabilities::require_argument($pending->argument, $pending->site, $pending->flags, 'Generic record argument', $pending->flavor);
 			if ($pending->buffer) Element_Provider::require_range($pending->argument, $pending->site);
 		}
@@ -586,6 +611,58 @@ final class record_type_definition extends inheritable_type_definition implement
 	{
 		$this->capabilities = $this->supports_value_copy() ? Generic_Capabilities::COPY : 0;
 		if ($this->layout_ready() && Generic_Capabilities::element_evidence($this)) $this->capabilities |= Generic_Capabilities::ELEMENT;
+		$this->result_transport = $this->prepare_result_transport();
+	}
+
+	/** Select the compact collection record after proving the complete owner layout. */
+	private function prepare_result_transport(): ?source_result_transport
+	{
+		$origin = $this->application?->origin;
+		$family = $origin?->standard_family;
+		if (!in_array($family, ['vector', 'hash'], true) || $origin->root()->type_availability->source_collection !== $family
+			|| !Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers()
+			|| !$this->supports_carrier_storage() || !$this->supports_value_copy() || !Value_Storage::can_replace($this->storage)) return null;
+		$word = type_registry::integer();
+		$text = type_string::instance();
+		$byte = type_uint8::instance();
+		$scalars = [$word, $byte, type_bool::instance(), type_float64::instance()];
+		[$value, $key] = $this->application->arguments + [1 => null];
+		$compound_value = $value instanceof self && self::compact_result_record_element($value, $family);
+		if ($family === 'vector') {
+			if (!in_array($value, $scalars, true) && !$compound_value) return null;
+			$elements = [$value];
+		}
+		else {
+			$qualified = match ($key) {
+				$word => in_array($value, [$word, $text], true),
+				$text => $value === $text || in_array($value, $scalars, true) || $compound_value
+					|| ($value === type_nullable_string::instance() && Element_Provider::range($value)),
+				$byte, type_int16::instance() => $value === $text,
+				default => $value === $text && $key instanceof shared_record_type_definition
+					&& $key->has_hash_policy() && Element_Provider::range($key),
+			};
+			if (!$qualified) return null;
+			$elements = [$key, $value, $word, $word];
+		}
+		$fields = array_values($this->declaration->fields);
+		if (count($fields) !== count($elements)) return null;
+		foreach ($fields as $i => $field) {
+			$owner = $field->storage_type();
+			if (!$owner instanceof buffer_type_definition || $owner->element_type !== $elements[$i] || $owner->wide || $owner->inline !== 0) return null;
+		}
+		return source_result_transport::compact_record;
+	}
+
+	/** Read the completed physical selection without qualifying an archive or task boundary. */
+	public function source_result_transport(string $family): ?source_result_transport
+	{
+		$enabled = match ($family) {
+			'result' => defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') && type_registry::AUTHORED_RECORD_RESULTS,
+			'result_or_false', 'result_or_bool' => defined(type_registry::class . '::AUTHORED_COMPACT_RECORD_SENTINELS')
+				&& type_registry::AUTHORED_COMPACT_RECORD_SENTINELS,
+			default => false,
+		};
+		return $enabled ? $this->result_transport : null;
 	}
 
 	public function layout_capabilities(): int /** uint32 */
@@ -596,6 +673,12 @@ final class record_type_definition extends inheritable_type_definition implement
 	public function storage_facts(): int /** uint32 */
 	{
 		return $this->storage;
+	}
+
+	/** A composed struct records completion of each direct authored subobject. */
+	public function tracks_struct_subobjects(): bool
+	{
+		return $this->declaration->kind === record_kind::structure && ($this->storage & Value_Storage::NESTED_DROP) !== 0;
 	}
 
 	/** Abstract bases contribute subobject storage but cannot be standalone values. */
@@ -659,7 +742,8 @@ final class record_type_definition extends inheritable_type_definition implement
 
 	public function require_carrier_storage(ast_node $site): void
 	{
-		if ($this->layout_ready() && !$this->supports_carrier_storage()) {
+		if ($this->layout_ready() && !$this->supports_carrier_storage()
+			&& !Element_Provider::nullable_inline_nested_payload($this)) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Nullable record requires inert backing and active cleanup: ' . $this->name);
 		}
 	}
@@ -817,13 +901,20 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Default construction must satisfy the effective authored or synthesized contract. */
 	public function requires_constructor_inputs(): bool
 	{
-		if ($this->declaration instanceof ast_payload_enum_declaration) return true;
+		if ($this->declaration->archive_construction_forbidden() || $this->declaration instanceof ast_payload_enum_declaration) return true;
 		$constructor = $this->constructor();
 		if ($constructor !== null) return !$constructor->accepts_argument_count(0);
 		foreach ($this->declaration->data_constructor?->parameters ?? [] as $field) {
 			if ($field->required_data_input()) return true;
 		}
 		return false;
+	}
+
+	/** An enclosing record can initialize a verified provider default without calling a constructor. */
+	public function requires_inline_field_initializer(): bool
+	{
+		return $this->requires_constructor_inputs() && !Library_Opaque_Record::has_inert_inline_default($this)
+			&& !Library_Regex_Offset::has_inline_default($this);
 	}
 
 	/** A concrete allocation must stay un-lockable through its entire constructor chain. */
@@ -1013,6 +1104,40 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->async_task() !== null;
 	}
 
+	/** Cooperative frames can copy flat word records and tagged word payloads without active cleanup. */
+	public function supports_cooperative_word_parameter(): bool
+	{
+		if (!$this->supports_storage() || !$this->supports_inline_layout() || !$this->supports_value_copy()
+			|| $this->base() !== null || $this->application !== null || $this->declaration->kind !== record_kind::structure
+			|| $this->declaration->is_restricted_union
+			|| ($this->storage & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::MANAGED | Value_Storage::IN_PLACE_ONLY))) return false;
+		$words = [type_int64::instance(), type_bool::instance(), type_float64::instance()];
+		if ($this->declaration instanceof ast_payload_enum_declaration) {
+			foreach ($this->declaration->variants as $variant) {
+				foreach ($variant->payloads as $payload) {
+					if (!in_array($payload->type, $words, true)) return false;
+				}
+			}
+			return true;
+		}
+		foreach ($this->declaration->fields as $field) {
+			if (!in_array($field->storage_type(), $words, true)) return false;
+		}
+		return $this->declaration->fields !== [];
+	}
+
+	/** Direct cooperative results use ordinary inline fields and their lexical cleanup. */
+	public function supports_cooperative_inline_result(): bool
+	{
+		$record = $this->declaration;
+		if ($this->application !== null || $this->base() !== null || $this->polymorphic() || $record->is_restricted_union
+			|| $record instanceof ast_payload_enum_declaration || $this->needs_construction_control()
+			|| !in_array($record->kind, [record_kind::structure, record_kind::class_type], true)) return false;
+		$fields = [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()];
+		return array_all($record->fields, static fn(ast_instance_field $field): bool => in_array($field->storage_type(), $fields, true))
+			&& $this->supports_async_storage();
+	}
+
 	/** Ordinary inline records are present. Standard collections retain their source condition contract. */
 	public function prepare_condition(ast_expression $value): void
 	{
@@ -1020,9 +1145,27 @@ final class record_type_definition extends inheritable_type_definition implement
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported condition type: ' . $this->diagnostic_name());
 	}
 
+	/** Qualify source static collections whose compact owners can start in empty storage. */
 	public function supports_default_static_property(): bool
 	{
+		if ($this->static_collection_provider()) {
+			if (!$this->layout_ready() || !$this->supports_value_copy() || !$this->supports_carrier_storage()) return false;
+			return array_all($this->declaration->fields, static function (ast_instance_field $field): bool {
+				$slot = $field->storage_type();
+				return $slot instanceof buffer_type_definition && $slot->inline === 0 && !$slot->wide;
+			});
+		}
 		return Type_Resolution::published_collection($this)?->supports_default_static_property() ?? false;
+	}
+
+	/** Only the installed source providers publish the compact collection fields. */
+	private function static_collection_provider(): bool
+	{
+		$origin = $this->application?->origin;
+		$family = $origin?->standard_family;
+		return Generic_Policy::projected_locals() && Generic_Policy::compact_buffers()
+			&& in_array($family, ['vector', 'hash'], true) && !$this->application->weak_cache
+			&& $origin->root()->type_availability->source_collection === $family;
 	}
 
 	/** Check ownership of every base and embedded field before publishing its task binding. */
@@ -1056,7 +1199,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	public function require_complete_value(ast_node $site, bool $runtime_owned = false): void
 	{
 		if ($this->declaration instanceof ast_generic_record_declaration) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Type requires exactly one argument: ' . $this->name);
+			throw new diagnostic($site->source(), $site->byte_start(), Type_Resolution::arity_message($this->name, count($this->declaration->generic_parameters)));
 		}
 		$this->require_destruction($site, $runtime_owned);
 		if (!$this->declaration->is_abstract) return;
@@ -1139,6 +1282,26 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** STATIC METHODS */
+	/** Qualified children use a plain word or a recursively acquired compact vector owner. */
+	private static function compact_result_record_element(self $type, string $family): bool
+	{
+		$fields = $type->declaration->fields;
+		if (count($fields) !== 1 || !Element_Provider::composed_record($type) || !$type->supports_carrier_storage()
+			|| !$type->supports_value_copy() || !Value_Storage::can_replace($type->storage_facts())) return false;
+		$word = type_registry::integer();
+		$storage = current($fields)->storage_type();
+		$application = $type->application;
+		if ($application === null) {
+			return $type->declaration->kind === record_kind::structure && $storage === $word
+				&& !($type->storage_facts() & Value_Storage::AUTHORED_DROP);
+		}
+		if ($application->origin->standard_family !== 'vector' || !$storage instanceof buffer_type_definition
+			|| $storage->wide || $storage->inline !== 0) return false;
+		$element = $application->arguments[0];
+		return $storage->element_type === $element
+			&& ($element === type_string::instance() || ($family === 'vector' && $element === $word));
+	}
+
 	/** Walk prepared inline storage, including fields inherited by a nested payload. */
 	private static function trivial_union_payload(?type_definition $type): bool
 	{

@@ -1,0 +1,328 @@
+interface UiEventSource {
+    public function next_ui_event(UiEventSource $source, UiWindow $window): ?UiEvent;
+}
+
+class UiWindow {
+    private int $widget = 0;
+    private weak<UiApp> $app;
+    private ?UiEvent $close_event;
+    private weak<UiEventSource> $events;
+
+    public function open(UiApp $app, const string &$title, int $width, int $height): bool {
+        $this->app = weak($app);
+        $this->close_event = new UiEvent();
+        $this->widget = ui_host_window($title, $width, $height);
+        return $this->widget !== 0;
+    }
+
+    public function show(): bool {
+        if (!$this->active()) { return false; }
+        ui_host_show($this->widget);
+        return true;
+    }
+
+    public function close(): void {
+        ui_host_close($this->widget);
+        $this->publish_events();
+    }
+
+    public function claim_events(UiEventSource $events): bool {
+        if (!$this->active() || lock($this->events) !== null) { return false; }
+        $this->events = weak($events);
+        return true;
+    }
+
+    public function release_events(): void { unset($this->events); }
+
+    public function event_source(): ?UiEventSource { return lock($this->events); }
+
+    public function publish_events(): void {
+        $app = lock($this->app);
+        if ($app !== null) { $app->collect_events(); }
+    }
+
+    public function publish_event(UiEvent $event): void {
+        $app = lock($this->app);
+        if ($app !== null) { $app->insert_event($event); }
+    }
+
+    public function live_host_token(): int { return $this->active() ? $this->widget : 0; }
+
+    public function close_order(): int {
+        return $this->widget === 0 ? 0 : ui_host_closed_at($this->widget);
+    }
+
+    public function take_event(): ?UiEvent {
+        $event = $this->close_event;
+        $this->close_event = null;
+        return $event;
+    }
+
+    private function active(): bool { return $this->widget !== 0 && $this->close_order() === 0; }
+
+    public function __destruct() {
+        if ($this->widget !== 0) { ui_host_drop($this->widget); }
+    }
+}
+
+class UiEvent {
+    public private(set) ?UiWindow $window;
+    public private(set) int $order = 0;
+    public private(set) string $type = "";
+    public private(set) string $url = "";
+    public private(set) string $message = "";
+    public private(set) int $request = 0;
+    public private(set) string $command = "";
+    public private(set) string $payload = "null";
+    public private(set) ?UiEventSource $source;
+    public private(set) ?UiEvent $next;
+
+    public function set_close(UiWindow $window, int $order): void {
+        $this->window = $window;
+        $this->order = $order;
+        $this->type = "window_close";
+    }
+
+    public function set_observation(UiWindow $window, UiEventSource $source, int $order, string $type,
+        string $url, string $message, int $request, string $command, string $payload): void {
+        $this->window = $window;
+        $this->source = $source;
+        $this->order = $order;
+        $this->type = move($type);
+        $this->url = move($url);
+        $this->message = move($message);
+        $this->request = $request;
+        $this->command = move($command);
+        $this->payload = move($payload);
+    }
+
+    public function link(?UiEvent $next): void { $this->next = $next; }
+
+    public function __destruct() { ui_host_require_owner(); }
+}
+
+class UiWatch {
+    private weak<UiWindow> $window;
+    public private(set) ?UiWatch $next;
+
+    public function __construct(UiWindow $window, ?UiWatch $next) {
+        $this->window = weak($window);
+        $this->next = $next;
+    }
+
+    public function acquire(): ?UiWindow { return lock($this->window); }
+
+    public function link(?UiWatch $next): void { $this->next = $next; }
+}
+
+class UiApp {
+    public private(set) bool $exited = false;
+    private ?UiWatch $windows;
+    private ?UiEvent $first;
+    private ?UiEvent $last;
+
+    public function watch(UiWindow $window): void {
+        $this->windows = new UiWatch($window, $this->windows);
+    }
+
+    public function collect_events(): void {
+        if ($this->exited) { return; }
+        $current = $this->windows;
+        $previous ?UiWatch = null;
+        while ($current !== null) {
+            $next = $current->next;
+            $window = $current->acquire();
+            if ($window !== null) {
+                $events = $window->event_source();
+                if ($events !== null) {
+                    while (true) {
+                        $event = $events->next_ui_event($events, $window);
+                        if ($event === null) { break; }
+                        $this->insert_event($event);
+                    }
+                }
+            }
+            $closed int = $window === null ? 0 : $window->close_order();
+            if ($window !== null && $closed !== 0) {
+                $event = $window->take_event();
+                if ($event !== null) {
+                    $event->set_close($window, $closed);
+                    $this->insert_event($event);
+                }
+            }
+            if ($window === null || $closed !== 0) {
+                if ($previous === null) { $this->windows = $next; }
+                else { $previous->link($next); }
+                $current->link(null);
+            } else {
+                $previous = $current;
+            }
+            $current = $next;
+        }
+    }
+
+    public function insert_event(UiEvent $event): void {
+        if ($this->exited) { return; }
+        $last = $this->last;
+        if ($last === null) {
+            $this->first = $event;
+            $this->last = $event;
+            return;
+        }
+        if ($last->order < $event->order) {
+            $last->link($event);
+            $this->last = $event;
+            return;
+        }
+        $current = $this->first;
+        $previous ?UiEvent = null;
+        while ($current !== null && $current->order < $event->order) {
+            $previous = $current;
+            $current = $current->next;
+        }
+        $event->link($current);
+        if ($previous === null) { $this->first = $event; }
+        else { $previous->link($event); }
+    }
+
+    public function poll(): bool {
+        if ($this->exited) { return false; }
+        ui_host_poll();
+        $this->collect_events();
+        return $this->first !== null;
+    }
+
+    public function next_event(): ?UiEvent {
+        $this->collect_events();
+        $event = $this->first;
+        if ($event !== null) {
+            $this->first = $event->next;
+            $event->link(null);
+            if ($this->first === null) { $this->last = null; }
+        }
+        return $event;
+    }
+
+    public function exit(): void {
+        $this->exited = true;
+        $this->last = null;
+        while ($this->first !== null) {
+            $event = $this->first;
+            $this->first = $event->next;
+            $event->link(null);
+        }
+        while ($this->windows !== null) {
+            $watch = $this->windows;
+            $this->windows = $watch->next;
+            $watch->link(null);
+        }
+    }
+
+    public function __destruct() {
+        ui_host_require_owner();
+        $this->exit();
+    }
+}
+
+struct ui_app {
+    private ?UiApp $state;
+
+    public function adopt(UiApp $owner): void { $this->state = $owner; }
+    public static function owner(const ui_app &$app): ?UiApp { return $app->state; }
+}
+
+struct ui_window {
+    private ?UiWindow $state;
+
+    public function adopt(UiWindow $owner): void { $this->state = $owner; }
+    public static function owner(const ui_window &$window): ?UiWindow { return $window->state; }
+}
+
+struct ui_event {
+    private ?UiEvent $state;
+
+    public function adopt(UiEvent $owner): void { $this->state = $owner; }
+    public static function owner(const ui_event &$event): ?UiEvent { return $event->state; }
+}
+
+export function ui_app_create(): result<ui_app> {
+    if (!ui_host_initialize()) { return new Exception("GTK display unavailable or called outside UI thread"); }
+    $state = new UiApp();
+    $app ui_app;
+    $app->adopt($state);
+    return move($app);
+}
+
+export function ui_window_create(const ui_app &$app, const string &$title, int $width, int $height): result<ui_window> {
+    $owner = ui_app::owner($app);
+    if (!ui_host_owner() || $owner === null || $owner->exited || $width <= 0 || $height <= 0 || $width > 2147483647
+        || $height > 2147483647 || !ui_host_title_valid($title)) {
+        return new Exception("invalid window parameters or app");
+    }
+    $state = new UiWindow();
+    if (!$state->open($owner, $title, $width, $height)) { return new Exception("cannot create GTK window"); }
+    $owner->watch($state);
+    $window ui_window;
+    $window->adopt($state);
+    return move($window);
+}
+
+export function ui_window_show(const ui_window &$window): result<bool> {
+    $owner = ui_window::owner($window);
+    if (!ui_host_owner() || $owner === null || !$owner->show()) {
+        return new Exception("window is closed or on another thread");
+    }
+    return true;
+}
+
+export function ui_window_close(const ui_window &$window): result<bool> {
+    $owner = ui_window::owner($window);
+    if (!ui_host_owner() || $owner === null) { return new Exception("invalid window"); }
+    $owner->close();
+    return true;
+}
+
+export function ui_app_poll(const ui_app &$app): bool {
+    $owner = ui_app::owner($app);
+    return ui_host_owner() && $owner !== null && $owner->poll();
+}
+
+export function ui_app_next_event(const ui_app &$app): ?ui_event {
+    $owner = ui_app::owner($app);
+    if (!ui_host_owner() || $owner === null) { return null; }
+    $state = $owner->next_event();
+    if ($state === null) { return null; }
+    $event ui_event;
+    $event->adopt($state);
+    return move($event);
+}
+
+export function ui_app_exit(const ui_app &$app): void {
+    $owner = ui_app::owner($app);
+    if (ui_host_owner() && $owner !== null) { $owner->exit(); }
+}
+
+export function ui_event_type(const ui_event &$event): string {
+    $owner = ui_event::owner($event);
+    return $owner === null ? "" : $owner->type;
+}
+
+export function ui_event_window(const ui_event &$event): ?ui_window {
+    $owner = ui_event::owner($event);
+    if ($owner === null) { return null; }
+    $state = $owner->window;
+    if ($state === null) { return null; }
+    $window ui_window;
+    $window->adopt($state);
+    return move($window);
+}
+
+export function ui_event_text(const ui_event &$event): string { return ui_event_message($event); }
+export function ui_event_message(const ui_event &$event): string {
+    $owner = ui_event::owner($event);
+    return $owner === null ? "" : $owner->message;
+}
+export function ui_event_url(const ui_event &$event): string {
+    $owner = ui_event::owner($event);
+    return $owner === null ? "" : $owner->url;
+}

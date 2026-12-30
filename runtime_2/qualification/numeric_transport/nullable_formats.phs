@@ -1,0 +1,28 @@
+function int_text(?int $input): string { return (string)$input; }
+function narrow_text(?int8 $input): string { return (string)$input; }
+function byte_text(?byte $input): string { return (string)$input; }
+function real_text(?float $input): string { return (string)$input; }
+function bool_text(?bool $input): string { return (string)$input; }
+
+function missing_byte(): ?byte { echo 'B'; return null; }
+function missing_real(): ?float { echo 'F'; return null; }
+function missing_bool(): ?bool { echo 'T'; return null; }
+
+$mode = cli_argc();
+if ($mode > 1) {
+    $previous = 'kept';
+    try {
+        if ($mode === 2) { $previous = (string)missing_byte(); }
+        if ($mode === 3) { $previous = (string)missing_real(); }
+        if ($mode === 4) { $previous = (string)missing_bool(); }
+    } finally { echo '|', $previous; }
+    return 90;
+}
+
+$large = 1.0e308;
+$infinity = $large * $large;
+echo int_text(-9223372036854775808), '|', narrow_text((int8)-128), '|';
+echo byte_text((byte)0), '|', byte_text((byte)255), '|';
+echo real_text(-0.0), '|', real_text(0.125), '|', real_text($infinity), '|';
+echo real_text(-$infinity), '|', real_text($infinity - $infinity), '|';
+echo bool_text(false), '|', bool_text(true);

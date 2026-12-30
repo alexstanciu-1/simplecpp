@@ -1,0 +1,51 @@
+// The compiler owns typed input storage and calls these steps synchronously.
+// A step never advances beyond the selected value or a container boundary.
+export function json_reader_record_open(const string &$input): result<json_pull_reader> {
+    $reader = json_pull_reader_create();
+    $file string = "";
+    $started = json_reader_start($reader, $input, $file, 128);
+    if (!is_success($started)) { return $started->error(); }
+    return move($reader);
+}
+
+export function json_reader_record_begin(const json_pull_reader &$reader): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    $document = $owner->depth === 0;
+    $started = $owner->begin(true);
+    if (!is_success($started)) { return $started->error(); }
+    return $document;
+}
+
+export function json_reader_record_next(const json_pull_reader &$reader, const vector<string> &$names, bool $document): result<int> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    $next = $owner->next(true);
+    if (!is_success($next)) { return $next->error(); }
+    $present bool = $next;
+    if (!$present) {
+        if ($document) {
+            $complete = $owner->finish_document();
+            if (!is_success($complete)) { return $complete->error(); }
+        }
+        return -1;
+    }
+    $name string = $owner->property_name();
+    $size = count($names);
+    for ($i = 0; $i < $size; ++$i) {
+        if ($name === $names[$i]) { return $i; }
+    }
+    $message string = "unknown field";
+    $failure = $owner->reject($message);
+    return $failure->error();
+}
+
+export function json_reader_record_take_null(const json_pull_reader &$reader): result<bool> {
+    $owner = json_pull_reader::owner($reader);
+    if ($owner === null) { return new Exception("JSON reader is not initialized"); }
+    $kind = $owner->kind();
+    if (!is_success($kind)) { return $kind->error(); }
+    $token string = $kind;
+    if ($token !== "null") { return false; }
+    return $owner->read_null();
+}

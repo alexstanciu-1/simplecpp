@@ -12,7 +12,7 @@ require $argv[1].'/compiler/boot.php';
 require $argv[1].'/compiler/host/native_build.php';
 use scpp\compiler\Native_Build;
 try {
-    $config = Native_Build::configuration($argv[2]);
+    $config = Native_Build::configuration($argv[2], false);
     $view = Native_Build::run($argv[3], $argv[4], $config, true);
     echo serialize($view);
 } catch (RuntimeException $error) {
@@ -28,7 +28,7 @@ def verify(old, work):
     (app/'module.json').write_text('{}')
     (app/'main.phs').write_text('return 0;')
     bundle, native, config = work/'bundle', work/'native', work/'toolchain.json'
-    subprocess.run(['php', ROOT/'compiler/main.php', 'project', app, FACTS, bundle],
+    subprocess.run(['php', ROOT/'compiler/main.php', 'project', app, FACTS, bundle, '--ir-cpp'],
                    check=True, capture_output=True)
     required = dict(cxx='clang++', flags=['-std=c++23'])
     cases = [

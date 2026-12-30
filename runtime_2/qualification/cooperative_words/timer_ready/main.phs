@@ -1,0 +1,7 @@
+async function test_ready(byte $value, int $delay):int {
+    echo "S";
+    await async_sleep_ms($delay);
+    echo "R";
+    return (int)$value;
+}
+echo async_wait(test_ready((byte)255, cli_argc() - 2));

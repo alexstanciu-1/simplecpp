@@ -1,0 +1,25 @@
+struct Captured {
+    public int $id;
+    public function __destruct() { echo "D", $this->id, "|"; }
+}
+function observe(weak<Captured> $input):int {
+    $live = lock($input);
+    if ($live === null) return 0;
+    return $live->id;
+}
+async function inspect_owner(weak<Captured> $input, bool $fail): int {
+    echo "start|";
+    await async_sleep_ms(1);
+    $seen = observe($input);
+    echo "seen:", $seen, "|";
+    try {
+        return $seen;
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", observe($input), "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+async function relay_owner(weak<Captured> $input, bool $fail): int {
+    return await inspect_owner($input, $fail);
+}

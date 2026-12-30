@@ -1,0 +1,56 @@
+function forward_envelope(int $value, EnvelopeFailure $reason):result<ResultEnvelope> {
+    return make_envelope($value, $reason);
+}
+
+function later():int {
+    echo "late|";
+    throw new Exception("argument failed");
+}
+
+$reason = new EnvelopeFailure();
+if (inspect_root($reason) !== $reason->get_line()) return 13;
+{
+    $packed = forward_envelope(7, $reason);
+    if (!is_success($packed)) return 1;
+    $first ResultEnvelope = $packed;
+    $from_argument = pass_envelope($first);
+    $second ResultEnvelope = $from_argument;
+    if ($first !== $second || $second->value !== 7) return 2;
+    $second->value = 8;
+    if ($first->value !== 8 || $first->label !== "a\0b: long class label lives in heap storage") return 3;
+    echo $first->value, "|";
+    $failed = forward_envelope(-1, $reason);
+    if (is_success($failed) || $failed->error()->get_line() !== $reason->get_line()) return 4;
+    take($second, $held_error, $hit) = $failed;
+    if ($hit || $second !== $first || !$held_error || $held_error->get_message() !== $reason->get_message()) return 5;
+    try {
+        throw $failed->error();
+    } catch (EnvelopeFailure $error) {
+        if ($error !== $reason) return 6;
+        echo "caught-original|";
+    } catch (Exception $wrong) {
+        return 7;
+    }
+    try {
+        take($second, $held_error, $hit) = cancel_envelope($reason);
+        return 8;
+    } catch (EnvelopeFailure $error) {
+        if ($error !== $reason || $second !== $first) return 9;
+        echo "caught-cancel|";
+    } finally {
+        echo "outer|", $second->value, "|";
+    }
+    try {
+        $argument ResultEnvelope = make_envelope(10, $reason);
+        $unused = pass_envelope($argument, later());
+        return 10;
+    } catch (Exception $error) {
+        if ($error->get_message() !== "argument failed" || ResultEnvelope::$drops !== 2) return 11;
+        echo "caught-arg|";
+    }
+}
+$dump DumpRecord = read_dump();
+$active bool = $dump->details["active"];
+if ($active || $dump->label !== "ok") return 14;
+echo "drops=", ResultEnvelope::$drops, "\n";
+return ResultEnvelope::$drops === 3 ? 0 : 12;

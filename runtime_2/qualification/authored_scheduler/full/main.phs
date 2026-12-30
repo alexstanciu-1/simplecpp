@@ -1,0 +1,108 @@
+function observe_value(int $id, bool $replace): void {
+    echo "V", $id, "[", \$old_drops, \$new_drops, "]";
+    if ($replace) {
+        if ($id !== 1 || \$old_drops !== 0 || \$new_drops !== 1) {
+            throw new Exception("failed assignment changed destination");
+        }
+    }
+    elseif ($id !== 2 || \$old_drops !== 1 || \$new_drops !== 0) {
+        throw new Exception("successful assignment did not transfer result");
+    }
+}
+
+async function await_value(bool $replace): void {
+    $old unique<Delivered> = new Delivered(1);
+    try {
+        $old = await produce_value($replace);
+        if ($replace) {
+            throw new Exception("replacement escaped detection");
+        }
+    }
+    catch (Exception $failure) {
+        if (!$replace || $failure->get_message() !== "replacement") {
+            throw $failure;
+        }
+        echo "C[replacement]";
+    }
+    observe_value($old->id, $replace);
+}
+
+function wait_value(bool $replace): void {
+    $old unique<Delivered> = new Delivered(1);
+    try {
+        $old = async_wait(produce_value($replace));
+        if ($replace) {
+            throw new Exception("replacement escaped detection");
+        }
+    }
+    catch (Exception $failure) {
+        if (!$replace || $failure->get_message() !== "replacement") {
+            throw $failure;
+        }
+        echo "C[replacement]";
+    }
+    observe_value($old->id, $replace);
+}
+
+async function await_result(bool $escape): void {
+    $prior int = 41;
+    try {
+        $result = await produce_result($escape);
+        if ($escape || is_success($result) || $result->error()->get_message() !== "returned") {
+            throw new Exception("incorrect returned alternative");
+        }
+        if (take($prior) = $result) {
+            throw new Exception("failed take published a payload");
+        }
+        echo "V[returned]";
+    }
+    catch (Exception $failure) {
+        if (!$escape || $failure->get_message() !== "escaping") {
+            throw $failure;
+        }
+        echo "C[escaping]";
+    }
+    echo "|", $prior;
+}
+
+function wait_result(bool $escape): void {
+    $prior int = 41;
+    try {
+        $result = async_wait(produce_result($escape));
+        if ($escape || is_success($result) || $result->error()->get_message() !== "returned") {
+            throw new Exception("incorrect returned alternative");
+        }
+        if (take($prior) = $result) {
+            throw new Exception("failed take published a payload");
+        }
+        echo "V[returned]";
+    }
+    catch (Exception $failure) {
+        if (!$escape || $failure->get_message() !== "escaping") {
+            throw $failure;
+        }
+        echo "C[escaping]";
+    }
+    echo "|", $prior;
+}
+
+$mode = cli_argc();
+if ($mode === 1 || $mode === 2) {
+    await await_value($mode === 2);
+}
+elseif ($mode === 3 || $mode === 4) {
+    wait_value($mode === 4);
+}
+elseif ($mode === 5 || $mode === 6) {
+    await await_result($mode === 6);
+}
+else {
+    wait_result($mode === 8);
+}
+if ($mode <= 4) {
+    echo "|", \$old_drops, \$new_drops;
+    if (\$old_drops !== 1 || \$new_drops !== 1) {
+        return 1;
+    }
+}
+return 0;

@@ -1,0 +1,8 @@
+$t = roll<int,string,bool>(1,"last",true);
+echo $t->last(), "|";
+$p Packet<int,string,string,int> = {a:1,b:"second",c:"payload",d:7};
+$q Packet<int,string,bool,int> = {a:2,b:"b",c:false,d:9};
+echo $p->third(), "|", $q->third(), "|", $p->current(), "|", $p->extra<string>("fifth"), "|";
+$many Six<int,string,bool,int,int,Triple<bool,int,string>> = {a:1,b:"b",c:true,d:2,e:3,f:$t};
+$nested = $many->last();
+echo $nested->last();

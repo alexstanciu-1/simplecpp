@@ -114,7 +114,7 @@ trait Scalar_Cpp_Record_Decoder
 	/** Publish full-record JSON entry points over the same nominal storage as the structural decoder. */
 	public function nominal_json_codec(lowered_record_decoder $schema): void
 	{
-		$this->module_headers['nominal_json'] = "#include <expected>\n#include <scpp/json/encode_fields.hpp>\n#include <scpp/json/decode_record.hpp>\n";
+		$this->module_headers['nominal_json'] = "#include <expected>\n" . $this->header('scpp/json/encode_fields.hpp') . $this->header('scpp/json/decode_record.hpp');
 		$name = $schema->layout->name;
 		$body = "    out.begin_object();\n";
 		foreach ($schema->fields as $field) {
@@ -143,7 +143,7 @@ trait Scalar_Cpp_Record_Decoder
 	/** A complete document is required before the source bridge can publish success. */
 	private function nominal_json_reader(lowered_record_decoder $schema): void
 	{
-		$this->module_headers['nominal_json_read'] ??= "#include <expected>\n#include <scpp/json/decode_record.hpp>\n";
+		$this->module_headers['nominal_json_read'] ??= "#include <expected>\n" . $this->header('scpp/json/decode_record.hpp');
 		$name = $schema->layout->name;
 		$reader = $schema->borrows_input() ? 'read_leaf_record' : 'read_record';
 		$this->definitions .= "inline std::expected<decoded_$name, scpp::exception> decode_json_$name(const scpp::string& text, scpp_ir::json_owner_factories factories = {}) {\n"
@@ -197,7 +197,7 @@ trait Scalar_Cpp_Record_Decoder
 		$context = $bindings ? '    const scpp_ir::json_owner_binding factories[] = {' . implode(', ', $bindings) . "};\n" : '';
 		if ($decode->cursor) {
 			$reader = type_json_pull_reader::instance();
-			$this->module_headers['json_cursor'] = "#include <{$reader->cpp_headers()[0]}>\n";
+			$this->module_headers['json_cursor'] = $this->header($reader->cpp_headers()[0]);
 			$owners = $bindings ? 'factories' : '{}';
 			$this->definitions .= "$linkage void {$decode->symbol()}(const {$reader->cpp_type()}* reader, $name* out, int64_t* present, scpp::exception*$signature) {\n"
 				. $context . "    struct request { $name* out; scpp_ir::json_owner_factories owners; } state{out, $owners};\n"
@@ -216,13 +216,14 @@ trait Scalar_Cpp_Record_Decoder
 	private function llvm_json_drop(lowered_destructor $drop): string
 	{
 		$body = '';
-		$this->module_headers['decoder_cleanup'] ??= "#include <scpp/output.hpp>\n";
+		$this->module_headers['decoder_cleanup'] ??= $this->header('scpp/output.hpp');
 		if ($drop->callable !== null) {
 			$name = 'fn_' . $drop->callable->name;
 			$this->definitions .= "extern \"C\" void $name(void*);\n";
 			$body .= "$name(&value); ";
 		}
 		foreach ($drop->outputs as $out) {
+			$this->requirements->need($out instanceof lowered_drop_field ? 'integer-output' : 'text-output', 'C++ decoder cleanup');
 			$body .= $out instanceof lowered_drop_field ? 'scpp::echo_int(value.' . self::field_name($out->field) . '); '
 				: 'scpp::echo_bytes(' . self::literal($out) . ', ' . strlen($out) . '); ';
 		}

@@ -1,0 +1,16 @@
+$old string = '{"a deliberately retained old key before replacement": "old document payload with allocated backing"}';
+$source string = '{"a deliberately long outer key before nesting": [{"another long key with a suffix\\u0000": "a lengthy decoded value with escapes\\n\\uD83D\\uDE42"}, {"another long key with a differing suffix": 1e99}], "a second long sibling key deliberately allocated": false}';
+$doc ?json_document_internal\DocumentDraft = null;
+$status = -10;
+$error = -20;
+$initial = new json_reader_internal\Reader();
+json_document_internal\read_document_draft($initial, $old, 128, $doc);
+try {
+    $reader = new json_reader_internal\Reader();
+    $parsed = json_document_internal\read_document_draft($reader, $source, 128, $doc);
+    $status = $reader->error_status;
+    if (!is_success($parsed)) { $error = $reader->error_offset; }
+}
+finally {
+    if ($doc !== null) { echo $status, "|", $error, "|", count($doc->kinds); }
+}

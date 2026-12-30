@@ -1,0 +1,11 @@
+class Receiver {
+    private string $prefix = ">";
+    public function rewrite(): string {
+        $out = "";
+        take($out, $ok) = preg_replace_callback("/a/", fn(vector<string> $row) => $this->prefix . $row[0], "a");
+        return $out;
+    }
+}
+$owner = new Receiver();
+echo $owner->rewrite();
+return 0;

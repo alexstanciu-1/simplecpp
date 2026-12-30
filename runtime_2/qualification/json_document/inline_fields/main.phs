@@ -1,0 +1,72 @@
+function check_fields():void {
+    $initial = inline_readers();
+    $inert = $initial->parsed;
+    echo is_success(json_document_root($inert->document)), "|",
+         is_success(json_node_kind($inert->node)), "|",
+         strlen($inert->detail->category), ":", $inert->detail->byte_offset, ":",
+         strlen($inert->detail->message), "|";
+    $first = $initial->first;
+    $second = $initial->second;
+    $ready bool = $first->start("42", "first.json", 32);
+    echo is_success($second->kind()), "|";
+    $other bool = $second->start("19", "second.json", 32);
+    $copy = $initial;
+    $alias = $copy->first;
+    echo (int)$alias->read_integer(), "|";
+    echo is_success($first->read_integer()), "|", (int)$second->read_integer(), "|";
+    $parsed = $copy->parsed;
+    fill_document($parsed);
+    $copy->parsed = $parsed;
+    $published = resolved($copy->parsed);
+    take($held, $error, $ok) = $published;
+    if (!$ok) throw new Exception("copy");
+    $copy->parsed = $inert;
+    $node json_node = json_node_member($held->node, "saved");
+    echo (int)json_node_int($node), "|", $held->detail->category, "|", $held->detail->byte_offset;
+}
+
+function replace_inline():void {
+    $prior = inline_readers();
+    $ready bool = $prior->first->start("71", "prior.json", 32);
+    echo "arm|";
+    try {
+        $prior = inline_readers();
+        echo "commit|";
+    } finally {
+        echo "observe|", is_success($prior->first->kind()), "|";
+    }
+}
+
+function replace_heap():void {
+    $prior = heap_readers();
+    $ready bool = $prior->first->start("71", "prior.json", 32);
+    echo "arm|";
+    try {
+        $prior = heap_readers();
+        echo "commit|";
+    } finally {
+        echo "observe|", is_success($prior->first->kind()), "|";
+    }
+}
+function replace_document():void {
+    $prior JsonFields;
+    fill_document($prior);
+    $incoming JsonFields;
+    fill_document($incoming, '{"saved":83}');
+    echo "arm|";
+    try {
+        $prior = $incoming;
+        echo "commit|";
+    } finally {
+        echo "observe|";
+        $root json_node = json_document_root($prior->document);
+        $node json_node = json_node_member($root, "saved");
+        echo (int)json_node_int($node), "|", $prior->detail->category, "|";
+    }
+}
+$mode int = cli_argc() - 1;
+if ($mode === 0) check_fields();
+elseif ($mode === 1) replace_inline();
+elseif ($mode === 2) replace_heap();
+else replace_document();
+return 0;

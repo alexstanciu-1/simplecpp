@@ -1,0 +1,28 @@
+class MappedOwner {
+    public int $n;
+
+    public function __construct(int $n) {
+        $this->n = $n;
+        echo 'N', $n, '|';
+    }
+
+    public function __destruct() { echo 'D', $this->n, '|'; }
+
+    public static function from_word(int $word):MappedOwner { return mapped_owner($word); }
+}
+
+function mapped_owner(int $word):MappedOwner {
+    echo 'map:', $word, '|';
+    if ($word < 0) { throw Exception::make('mapped owner failed'); }
+    return new MappedOwner($word);
+}
+
+function source_words():vector<int> {
+    echo 'source|';
+    return [7,0,9];
+}
+
+function has_selected_owner(const vector<MappedOwner> &$items, weak<MappedOwner> $watch):bool {
+    $selected = lock($watch);
+    return $selected !== null && $items[0] === $selected;
+}

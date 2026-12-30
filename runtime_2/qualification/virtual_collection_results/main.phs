@@ -1,0 +1,27 @@
+$source = new SpecializedSource();
+$old = new Tracked(1);
+$new = new Tracked(2);
+$source->items[] = $new;
+$vector vector<Tracked> = [$old];
+try {
+    $vector = call_vector($source, true);
+    return 11;
+} catch (Exception $error) {
+    if ($vector[0] !== $old) { return 12; }
+    echo "vector retained\n";
+}
+$vector = call_vector($source, false);
+$source->items[0] = $old;
+if ($vector[0] !== $new || $source->items[0] !== $old) { return 13; }
+
+$table hash<Tracked,string> = ["old" => $old];
+try {
+    $table = call_hash($source, $new, true);
+    return 21;
+} catch (Exception $error) {
+    if ($table["old"] !== $old || hash_contains($table, "child")) { return 22; }
+    echo "hash retained\n";
+}
+$table = call_hash($source, $new, false);
+if ($table["child"] !== $new || hash_contains($table, "old") || hash_contains($table, "base")) { return 23; }
+echo "owner results\n";

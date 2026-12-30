@@ -1,0 +1,24 @@
+export function stream_csv_full(const file_stream &$stream, const vector<string> &$fields, const string &$separator, const string &$enclosure, const string &$escape, const string &$eol): result_or_false<int> {
+    $row = fields\format_csv_row($fields, $separator, $enclosure, $escape, $eol);
+    return file_stream::write_handle($stream, $row);
+}
+
+export function stream_csv_escape(const file_stream &$stream, const vector<string> &$fields, const string &$separator, const string &$enclosure, const string &$escape): result_or_false<int> {
+    $eol = "\n";
+    return stream_csv_full($stream, $fields, $separator, $enclosure, $escape, $eol);
+}
+
+export function stream_csv_enclosure(const file_stream &$stream, const vector<string> &$fields, const string &$separator, const string &$enclosure): result_or_false<int> {
+    $escape = "\\";
+    return stream_csv_escape($stream, $fields, $separator, $enclosure, $escape);
+}
+
+export function stream_csv_separator(const file_stream &$stream, const vector<string> &$fields, const string &$separator): result_or_false<int> {
+    $enclosure = "\"";
+    return stream_csv_enclosure($stream, $fields, $separator, $enclosure);
+}
+
+export function stream_csv(const file_stream &$stream, const vector<string> &$fields): result_or_false<int> {
+    $separator = ",";
+    return stream_csv_separator($stream, $fields, $separator);
+}

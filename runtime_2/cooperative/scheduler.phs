@@ -1,0 +1,59 @@
+namespace cooperative_scheduler;
+
+// Tokens and failure words are opaque to the scheduler. The frame adapter owns their representation.
+export function timer_ready(int $millis): bool {
+    return $millis <= 0;
+}
+
+export function arm_timer(int &$ready, int &$delay, int $frame, int $millis): bool {
+    if ($ready !== 0 || $delay !== 0 || $frame === 0 || timer_ready($millis)) return false;
+    $delay = $millis;
+    $ready = $frame;
+    return true;
+}
+
+export function queue_child(int &$ready, int &$parent_link, int $child, int $parent): bool {
+    if ($ready !== 0 || $parent_link !== 0 || $child === 0 || $parent === 0) return false;
+    $parent_link = $parent;
+    $ready = $child;
+    return true;
+}
+
+export function complete(int &$ready, int $parent, int &$done, int &$word, int &$status, int $value, int $failure): bool {
+    if ($ready !== 0 || $done !== 0) return false;
+    $word = $value;
+    $status = $failure;
+    $done = 1;
+    $ready = $parent;
+    return true;
+}
+
+export function take_terminal(int &$done, int &$frame_status, int &$output_status): bool {
+    if ($done !== 1) return false;
+    $output_status = $frame_status;
+    $frame_status = 0;
+    $done = 2;
+    return true;
+}
+
+// The waiting call owns the activation storage until drive returns.
+export function drive(int $root, int &$ready, int &$delay, int &$done): int {
+    if ($root === 0 || $ready !== 0 || $delay !== 0 || $done !== 0) return 1;
+    $ready = $root;
+    while ($done === 0) {
+        $frame = $ready;
+        if ($frame === 0) return 1;
+        $ready = 0;
+        while ($delay > 0) {
+            $chunk = $delay > 86400000 ? 86400000 : $delay;
+            if (!\scheduler_wait_chunk($chunk)) {
+                // Leave the selected continuation reachable for the wait owner.
+                $ready = $frame;
+                return 2;
+            }
+            $delay -= $chunk;
+        }
+        \scheduler_resume_frame($frame);
+    }
+    return $done === 1 && $ready === 0 && $delay === 0 ? 0 : 1;
+}

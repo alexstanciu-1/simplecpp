@@ -1,0 +1,25 @@
+$plain = fn(vector<string> $row): string => $row[0] . "!";
+$input vector<string> = ["direct"];
+echo $plain($input), "|";
+$out = "old";
+$ok = false;
+take($out, $ok) = regex_replace_callback("/A.B/s", $plain, "A\0B", 1);
+if (!$ok) { return 1; }
+echo $out, "|";
+
+$suffix = "a captured heap string\0tail";
+$number = 2;
+$enabled = true;
+$render = function(vector<string> $row) use ($suffix, $number, $enabled): string {
+	if (!$enabled || $number !== 2) { throw new Exception("changed captures"); }
+	if ($row[0] === "b") { throw new Exception($suffix); }
+	return $row[0] . $suffix;
+};
+$suffix = "replacement";
+$number = 3;
+$enabled = false;
+take($out, $ok) = regex_replace_callback("/[ab]/", $render, lexical_subject(), 1);
+if (!$ok) { return 2; }
+echo $out, "|";
+try { take($out, $ok) = regex_replace_callback("/[ab]/", $render, "ab"); }
+catch (Exception $error) { echo $error->get_message(), "|", $out; }

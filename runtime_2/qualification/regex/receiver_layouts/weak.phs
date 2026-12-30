@@ -1,0 +1,64 @@
+interface RegexRenderer {
+    public function render(string $text): string;
+}
+
+class RegexWatch implements RegexRenderer {
+    public function __destruct() { echo "drop|"; }
+    public override function render(string $text): string { return "live:" . $text; }
+}
+
+function weak_callback(weak<RegexRenderer> $observer): function<string(vector<string>)> {
+    return function(vector<string> $row) use ($observer): string {
+        $locked = lock($observer);
+        if (!isset($locked)) { return "expired:" . $row[0]; }
+        return $locked->render($row[0]);
+    };
+}
+
+function expire_at_limit(?RegexWatch &$owner): int {
+    $owner = null;
+    return 1;
+}
+
+$owner ?RegexWatch = new RegexWatch();
+$observer weak<RegexRenderer> = weak($owner);
+$callback = weak_callback($observer);
+unset($observer);
+$out = "prior";
+take($out, $ok) = preg_replace_callback("/./", $callback, "a");
+if (!$ok || $out !== "live:a") { return 61; }
+echo $out,"|";
+$owner = null;
+take($out, $ok) = preg_replace_callback("/./", $callback, "b");
+if (!$ok || $out !== "expired:b") { return 62; }
+echo $out,"|";
+unset($callback);
+
+$inline_owner ?RegexWatch = new RegexWatch();
+$inline_observer = weak($inline_owner);
+take($out, $ok) = regex_replace_callback("/./", function(vector<string> $row) use ($inline_observer): string {
+    $locked = lock($inline_observer);
+    if (!isset($locked)) { return "expired:" . $row[0]; }
+    return $locked->render($row[0]);
+}, "ab", expire_at_limit($inline_owner));
+if (!$ok || $out !== "expired:ab") { return 63; }
+echo $out,"|";
+unset($inline_observer);
+
+$fault_owner ?RegexWatch = new RegexWatch();
+$fault_observer = weak($fault_owner);
+$out = str_repeat("prior",20);
+try {
+    take($out, $ok) = regex_replace_callback("/./", function(vector<string> $row) use ($fault_observer): string {
+        $locked = lock($fault_observer);
+        if (!isset($locked)) { return "unexpected"; }
+        if ($row[0] === "b") { throw new Exception("weak callback failed"); }
+        return $locked->render($row[0]);
+    }, "ab");
+    return 64;
+} catch (Exception $error) {
+    if ($out !== str_repeat("prior",20) || $error->get_message() !== "weak callback failed") { return 65; }
+    echo "prior|";
+}
+$fault_owner = null;
+unset($fault_observer);

@@ -1,0 +1,56 @@
+$mode=cli_argc()-1;
+if ($mode!==0) {
+    $old mixed=["group"=>[2147483647=>9]];
+    $shared dynamic=null;
+    $key string="group";
+    try {
+        if ($mode===1) $old[choose_group($key)][]=rhs();
+        elseif ($mode===2) $shared[]=rhs();
+        elseif ($mode===3) $old["missing"][]=rhs();
+        elseif ($mode===4) { $old["group"]=null; $old["group"][]=rhs(); }
+        else { $old=7; $old[]=rhs(); }
+    } finally { echo "|",is_null($shared),"|"; }
+    return 99;
+}
+$empty mixed=null;
+$empty[]=1;
+$empty[]=2;
+echo json_encode($empty),"|";
+$before mixed=["group"=>[7=>91]];
+$root=$before;
+$name string="group";
+$root[choose_group($name)][]=replace_binding($root,$name);
+echo "|",(int)$before["group"][7],(int)$root["group"][4],(int)$root["group"][5],"|";
+$direct mixed=[0=>-2];
+$direct[]=replace_direct($direct);
+echo "|",(int)$direct[3],(int)$direct[4],"|";
+
+$old=new Boxes(["group"=>["field"=>1]],1);
+$next=new Boxes(["group"=>["field"=>2]],2);
+$holder=$old;
+$holder->rows[select_key($holder,$next)][]=change_rows($old,$name);
+echo "|",$holder->id,":",(int)$old->rows["group"][11],":",(int)$next->rows["group"]["field"],":",$name,"|";
+append_field_cpp($old); append_field_js($old); echo (int)$old->rows["group"][12],":",(int)$old->rows["group"][13],"|";
+
+$leaf dynamic=["text-only"=>9];
+$table dynamic=["group"=>$leaf];
+$alias=$table;
+$table["group"][]=7;
+$table["group"][]=8;
+echo (int)$leaf[0],(int)$alias["group"][1],"|";
+$materialized mixed=["text"=>3,"4"=>4,11=>11];
+$materialized->remove(11);
+$materialized[]=5;
+echo json_encode($materialized),"|";
+$max mixed=[2147483646=>17];
+$max[]=18;
+echo (int)$max[2147483647],"|";
+$decoded dynamic=null;
+take($decoded,$error,$ok)=json_decode("[1,2]");
+$decoded->remove(0);
+$decoded[]=3;
+echo json_encode($decoded),"|";
+take($decoded,$error2,$ok2)=json_decode("{\"4\":9}");
+$decoded[]=10;
+echo json_encode($decoded),"|";
+append_cpp(); echo "|"; append_js(); echo "|";

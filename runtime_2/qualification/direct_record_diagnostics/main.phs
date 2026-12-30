@@ -1,0 +1,31 @@
+if (cli_argc() > 1) {
+    try {
+        echo "start|";
+        var_dump(make_point(-1));
+        return 2;
+    } catch (Exception $failure) {
+        echo $failure->get_message(), "|";
+    } finally {
+        echo "end";
+    }
+    return 0;
+}
+
+var_dump(make_point(7));
+$maybe ?Point = null;
+var_dump($maybe);
+$point Point = {n: 12, ok: false};
+$maybe = $point;
+var_dump($maybe);
+$missing ?Child = null;
+var_dump($missing);
+var_dump(make_child());
+{
+    $child = make_child();
+    $as_base Base = $child;
+    var_dump($as_base);
+    $pair Pair = {left: $child, right: $child};
+    var_dump($pair);
+}
+echo "done";
+return 0;

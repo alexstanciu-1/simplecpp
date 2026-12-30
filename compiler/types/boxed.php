@@ -40,6 +40,24 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return $flavor === flavor::php ? text_output_transport::tagged : null;
 	}
 
+	/** The full publication permits contextual table and tuple construction. */
+	public function supports_box_literals(): bool
+	{
+		return true;
+	}
+
+	/** The existing PHP interpolation rule belongs to the mixed family. */
+	public function supports_box_interpolation(flavor $flavor): bool
+	{
+		return $flavor === flavor::php && $this instanceof type_mixed;
+	}
+
+	/** The full publication can normalize a carrier before boxing its active scalar value. */
+	public function supports_box_carrier_input(type_definition $source, flavor $flavor): bool
+	{
+		return true;
+	}
+
 	/** @return string[] */
 	public function output_headers(): array /** list<string> */
 	{
@@ -255,7 +273,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	}
 
 	/** Fixed scalar results are independent of the runtime family. */
-	private function boxed_result(binary_operator $operator): type_definition
+	protected function boxed_result(binary_operator $operator): type_definition
 	{
 		return match ($operator) {
 			binary_operator::equal, binary_operator::not_equal, binary_operator::less, binary_operator::less_equal,
@@ -274,10 +292,15 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return null;
 	}
 
+	protected function supports_scalar_crossing_from(boxed_type_definition $source): bool
+	{
+		return $this->scalar_crossing_factory($source) !== null;
+	}
+
 	/** Reject a known container before requesting checked conversion of an unknown boxed kind. */
 	public function admits_scalar_crossing(ast_expression $value, boxed_type_definition $source): bool
 	{
-		if ($this->scalar_crossing_factory($source) === null) return false;
+		if (!$this->supports_scalar_crossing_from($source)) return false;
 		$operand = $value;
 		while ($operand instanceof ast_cast_expression && $operand->conversion() === value_conversion::identity) $operand = $operand->operand;
 		if ($operand instanceof ast_collection_literal || ($operand instanceof ast_cast_expression
@@ -365,16 +388,22 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 				$this->prepare_scalar_conversion($value->right, conversion_context::typed_destination));
 			return;
 		}
-		if ($peer === type_null::instance() && ($value->operator === binary_operator::identical || $value->operator === binary_operator::not_identical)
-			&& ($box_left ? $value->right : $value->left) instanceof ast_keyword_expression) {
-			$value->settle_binary(type_bool::instance(), $this);
-			return;
-		}
+		if ($this->prepare_boxed_null_comparison($value)) return;
 		$kinds = $this->operation_kinds($value->operator, $peer, $box_left, $value);
 		if (!$kinds) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported boxed binary operands or operator');
 		}
 		$value->settle_binary($this->boxed_result($value->operator), $this, result_kinds: $kinds);
+	}
+
+	/** Strict comparison with the literal null observes the stored kind. */
+	protected function prepare_boxed_null_comparison(ast_binary_expression $value): bool
+	{
+		$peer = $value->left->type_def() === $this ? $value->right : $value->left;
+		if ($peer->type_def() !== type_null::instance() || !$peer instanceof ast_keyword_expression
+			|| ($value->operator !== binary_operator::identical && $value->operator !== binary_operator::not_identical)) return false;
+		$value->settle_binary(type_bool::instance(), $this);
+		return true;
 	}
 
 	/** Complement produces an integer after checking the stored kind. */
@@ -479,5 +508,316 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	public static function integer_input(type_definition $source): bool
 	{
 		return $source->integer_fits_int64() && type_registry::is_numeric_scalar($source);
+	}
+}
+
+/** Scalar calculation cases selected for a boxed expression or compound. */
+final class inline_box_calculation_plan
+{
+	public function __construct(public private(set) binary_operator $operator, public private(set) bool $integer,
+		public private(set) bool $floating, public private(set) bool $text)
+	{
+	}
+}
+
+/** A standalone slot carrying one of the Runtime 2 inline scalar kinds. */
+abstract class inline_box_type_definition extends boxed_type_definition
+{
+	protected function container_output_label(): string
+	{
+		throw new \LogicException('Unpublished box container');
+	}
+
+	protected function bootstraps_null_write(): bool
+	{
+		return self::has_private_tables() && $this->name === 'mixed';
+	}
+
+	/** A packed dynamic alias may change its container through a readonly binding. */
+	public function mutates_referenced_value(): bool
+	{
+		return self::has_private_packed_history() && $this->name === 'dynamic';
+	}
+
+	public function supports_record_export(): bool
+	{
+		return self::has_private_packed_history();
+	}
+
+	/** Match the published structural list's scalar factories and the selected box domain. */
+	public function exports_scalar(type_definition $element): bool
+	{
+		return in_array($element, [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
+			&& $this->accepts_scalar($element);
+	}
+
+	protected function flavor_mask(ast_node $site): int /** uint8 */
+	{
+		return 0;
+	}
+
+	/** Materialized slots have complete range lifetime independent of payload kind. */
+	public function storage_facts(): int /** uint32 */
+	{
+		return Value_Storage::STORABLE | (self::has_private_materialized() ? Value_Storage::MANAGED | Value_Storage::NATIVE : 0);
+	}
+
+	public function supports_generic_binding(): bool
+	{
+		return self::has_private_materialized();
+	}
+
+	/** Transfer an owned slot to its canonical null state when the provider supports it. */
+	public function supports_value_move(): bool
+	{
+		return $this->name === 'mixed' || self::has_private_packed_history();
+	}
+
+	public function supports_box_literals(): bool
+	{
+		return self::has_private_tables();
+	}
+
+	public function supports_box_carrier_input(type_definition $source, flavor $flavor): bool
+	{
+		$payload = Resolved_Value::implicit_nullable_payload($source);
+		return $flavor === flavor::php && self::has_private_packed_history()
+			&& $payload !== null && $this->accepts_scalar($payload);
+	}
+
+	public function structural_encoding(): ?encoding_shape
+	{
+		return self::has_private_packed_history() ? encoding_shape::leaf : null;
+	}
+
+	public function text_output(flavor $flavor): ?text_output_transport
+	{
+		return in_array($flavor->name, type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['echo'], true)
+			? text_output_transport::tagged : null;
+	}
+
+	public function supports_box_interpolation(flavor $flavor): bool
+	{
+		return in_array($flavor->name, type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['interpolation'], true);
+	}
+
+	public function accepts_scalar(type_definition $source): bool
+	{
+		$kind = $source->scalar_kind();
+		return self::integer_input($source) || ($kind !== null && $kind !== value_kind::integer
+			&& ($this->possible_kinds() & $kind->value) !== 0);
+	}
+
+	protected function supports_scalar_crossing_from(boxed_type_definition $source): bool
+	{
+		return self::has_private_packed_history() && $source instanceof self && $source !== $this;
+	}
+
+	/** Apply the packed-history extraction permissions before consulting the general matrix. */
+	public function admits_extraction(type_definition $target, conversion_context $context): bool
+	{
+		if (self::has_private_packed_history()
+			&& in_array($context, [conversion_context::typed_destination, conversion_context::assignment, conversion_context::explicit_cast], true)) {
+			if (in_array($target, [type_bool::instance(), type_float64::instance(), type_int64::instance()], true)) return true;
+			if (self::integer_input($target)) return $context !== conversion_context::assignment;
+			if ($target === type_string::instance()) return true;
+		}
+		return in_array($target->name, type_registry::INLINE_BOXED_SCALARS['extraction'][$context->name] ?? [], true);
+	}
+
+	public function possible_kinds(): int /** uint16 */
+	{
+		return type_registry::INLINE_BOXED_SCALARS['domain']
+			| (self::has_private_materialized() ? value_kind::container->value : 0);
+	}
+
+	/** Check the key against the selected boxed table profile and source flavor. */
+	public function prepare_key(ast_expression $key): void
+	{
+		if (!self::has_private_tables()) throw new diagnostic($key->source(), $key->byte_start(), 'Boxed indexing requires a container provider');
+		if (self::has_cpp_js_tables($key->source()->flavor)) {
+			parent::prepare_key($key);
+			return;
+		}
+		$type = $key->type_def();
+		if ($key->source()->flavor === flavor::php
+			&& ($type === type_int64::instance() || (self::has_private_string_keys() && $type === type_string::instance()))) return;
+		$accepted = self::has_private_string_keys() ? 'integer or string key' : 'integer key';
+		throw new diagnostic($key->source(), $key->byte_start(), "Private boxed table indexing requires a PHP-flavor $accepted");
+	}
+
+	public function cardinality_result(collection_cardinality $operation): type_definition
+	{
+		return $operation === collection_cardinality::count ? type_int64::instance() : type_bool::instance();
+	}
+
+	public function lower_cpp_cardinality(collection_cardinality $operation, string $receiver): string
+	{
+		throw new \LogicException('Inline scalar profile requires LLVM 2');
+	}
+
+	public function membership_error(type_definition $needle): ?string
+	{
+		return 'Boxed membership requires a container provider';
+	}
+
+	public function supports_instance_field(): bool
+	{
+		return self::has_private_materialized();
+	}
+
+	/** A record descriptor can acquire, relocate and retire this field under the v5 profile. */
+	public function supports_composed_element_field(): bool
+	{
+		return self::has_private_materialized();
+	}
+
+	public function supports_static_property(): bool
+	{
+		return false;
+	}
+
+	/** The packed PHP static declaration starts with one inert null box. */
+	public function supports_default_static_property(): bool
+	{
+		return $this->name === 'dynamic' && self::has_private_packed_history();
+	}
+
+	public function supports_update(update_operator $operator): bool
+	{
+		return self::has_private_packed_history() && (type_registry::integer()->supports_update($operator)
+			|| type_float64::instance()->supports_update($operator));
+	}
+
+	public function unary_result(unary_operator $operator): ?type_definition
+	{
+		return self::has_private_packed_history() ? parent::unary_result($operator) : null;
+	}
+
+	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
+	{
+		return null;
+	}
+
+	/** Eager indexed write-back keeps the old tag and uses the ordinary scalar calculations. */
+	public function prepare_compound(ast_assignment_statement $value, type_definition $right): void
+	{
+		if ($value instanceof ast_index_compound && self::has_private_materialized()) {
+			$operator = $value->operator;
+			$flavor = $value->source()->flavor;
+			$possible = kind_support::expression($value->value);
+			$numeric = value_kind::integer->value | value_kind::floating->value;
+			$word = type_registry::integer();
+			$text_type = type_string::instance();
+			$integer = $operator !== null && ($possible & value_kind::integer->value)
+				&& $word->calculation($operator, $word, $flavor, true) === $word;
+			// The boxed provider does not publish floating remainder or power.
+			$floating = ($possible & $numeric) !== 0 && in_array($operator, [binary_operator::add,
+				binary_operator::subtract, binary_operator::multiply, binary_operator::divide], true);
+			$text = $operator !== null && ($possible & value_kind::string->value)
+				&& $text_type->calculation($operator, $text_type, $flavor, true) === $text_type;
+			if ($integer || $floating || $text) {
+				$value->settle_inline_box($this, new inline_box_calculation_plan($operator, $integer, $floating, $text),
+					$this->prepare_scalar_conversion($value->value, conversion_context::typed_destination));
+				return;
+			}
+		}
+		throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported compound operands or write-back type');
+	}
+
+	/** Prepare permitted boxed comparisons and arithmetic before falling back to ordinary scalar rules. */
+	public function prepare_binary(ast_binary_expression $value): void
+	{
+		if (self::has_private_packed_history()) {
+			if ($this->prepare_boxed_null_comparison($value)) return;
+			$word = type_registry::integer();
+			$peer = $value->left->type_def() === $this ? $value->right->type_def() : $value->left->type_def();
+			$equal = $value->operator === binary_operator::equal || $value->operator === binary_operator::not_equal;
+			$comparison = type_registry::INLINE_BOXED_SCALARS['comparisons'][$equal ? 'equal' : $value->operator->name] ?? null;
+			if ($comparison !== null && ($peer === $this || (!$equal && $this->accepts_scalar($peer)))
+				&& $value->source()->flavor !== flavor::python
+				&& kind_support::pair(kind_support::expression($value->left), kind_support::expression($value->right),
+					$comparison['rows']) !== kind_support::unsupported) {
+				$value->settle_binary(type_bool::instance(), $this);
+				return;
+			}
+			if ($this->prepare_boxed_arithmetic($value, $peer)) return;
+			if ($this->boxed_result($value->operator) === $word && ($peer === $this || self::integer_input($peer))
+				&& $word->calculation($value->operator, $word, $value->source()->flavor) === $word) {
+				$value->settle_binary($word, $this, result_kinds: value_kind::integer->value);
+				return;
+			}
+		}
+		throw new diagnostic($value->source(), $value->byte_start(), 'Boxed operators are unavailable in the inline scalar profile');
+	}
+
+	/** Use the published result type and retain the possible payload kinds selected by the scalar table. */
+	private function prepare_boxed_arithmetic(ast_binary_expression $value, type_definition $peer): bool
+	{
+		if ($peer !== $this && (!$this->accepts_scalar($peer)
+			|| ($value->operator === binary_operator::power && $peer !== type_registry::integer()))) return false;
+		$flavor = $value->source()->flavor->name;
+		$left = kind_support::expression($value->left);
+		$right = kind_support::expression($value->right);
+		$possible = 0;
+		foreach (type_registry::INLINE_BOXED_SCALARS['arithmetic'][$value->operator->name][$flavor] ?? [] as $kind => $rows) {
+			if (kind_support::pair($left, $right, $rows) !== kind_support::unsupported) $possible |= $kind;
+		}
+		if (!$possible) return false;
+		$value->settle_binary($this->boxed_result($value->operator), $this, result_kinds: $possible);
+		return true;
+	}
+
+	public function box_cpp(ast_expression $syntax, string $value): string
+	{
+		throw new \LogicException('Inline scalar profile requires LLVM 2');
+	}
+
+	public static function has_private_tables(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_tables'] ?? false;
+	}
+
+	public static function has_private_string_keys(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_string_keys'] ?? false;
+	}
+
+	public static function has_private_owned_text(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['owned_text'] ?? false;
+	}
+
+	public static function has_private_materialized(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_materialized'] ?? false;
+	}
+
+	public static function has_private_packed_history(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_packed_history'] ?? false;
+	}
+
+	public static function has_cpp_js_tables(flavor $flavor): bool
+	{
+		return self::has_private_materialized() && in_array($flavor, [flavor::cpp, flavor::js], true);
+	}
+
+	/** The packed-history catalog also publishes PHP positional table literals. */
+	public static function supports_positional_table(flavor $flavor): bool
+	{
+		return self::has_cpp_js_tables($flavor) || ($flavor === flavor::php && self::has_private_packed_history());
+	}
+
+	/** The packed-history catalog also admits JavaScript keyed literals with literal keys. */
+	public static function supports_keyed_table(flavor $flavor): bool
+	{
+		return ($flavor === flavor::php && self::has_private_materialized())
+			|| ($flavor === flavor::js && self::has_private_packed_history());
+	}
+
+	public static function has_private_json_probe(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['private_json_probe'] ?? false;
 	}
 }

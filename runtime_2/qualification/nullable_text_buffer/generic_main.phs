@@ -1,0 +1,12 @@
+$rows buffer<?string,128>;
+$word ?string = "long nullable text with an embedded\0and retained tail";
+add_rows($rows, $word);
+$empty = generic_read<?string>($rows, 1);
+$present = generic_read<?string>($rows, 2);
+if ($empty === null || $present === null) return 1;
+show_text($empty);
+echo "|";
+show_text($present);
+echo "|";
+generic_write<?string>($rows, $word);
+show_rows($rows);

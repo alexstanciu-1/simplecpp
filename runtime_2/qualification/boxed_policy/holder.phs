@@ -1,0 +1,13 @@
+class Holder { public dynamic $data; }
+function replace_holder(Holder &$holder, Holder $replacement): string {
+    echo "select|";
+    $holder = $replacement;
+    return "id";
+}
+$active Holder = new Holder();
+$next Holder = new Holder();
+$active->data = ["id" => 3];
+$next->data = ["id" => 4];
+$original = $active;
+$active->data->{replace_holder($active, $next)} = 17;
+echo (int)$original->data->id, ":", (int)$active->data->id;

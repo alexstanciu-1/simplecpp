@@ -112,7 +112,7 @@ final class Compiler_Cli
 	}
 
 	/** Keep human-readable diagnostics by default and serialize each collected error separately on request. */
-	private static function report_failure(\RuntimeException $error /** Exception */, bool $structured): void
+	public static function report_failure(\RuntimeException $error /** Exception */, bool $structured): void
 	{
 		if (!$structured) {
 			fwrite(\STDERR, ($error instanceof compiler_diagnostic ? $error->diagnostic_text() : $error->getMessage()) . "\n");
@@ -135,7 +135,7 @@ final class Compiler_Cli
 			. "       php main.php prepare <flavor> <file> <native-facts.json>\n"
 			. "       php main.php cpp <flavor> <file> <native-facts.json> <output.cpp>\n"
 			. "       php main.php build <module> <facts.json> <generated-dir> <native-dir> <toolchain.json> [--ir-cpp|--ir-llvm] [--native-model=NAME ...] [--optimize-function=NAME ...]\n"
-			. "       php main.php project <module-dir|module.json> <facts.json> <output-dir> [--force] [--ir-cpp|--ir-llvm] [--native-model=NAME ...] [--optimize-function=NAME ...]\n"
+			. "       php main.php project <module-dir|module.json> <facts.json> <output-dir> [--native-reference] [--force] [--ir-cpp|--ir-llvm] [--native-model=NAME ...] [--optimize-function=NAME ...]\n"
 			. "       php main.php program <root> <entry-relative> <facts.json> <output-dir> <flavor> <source-relative> [...] [--ir-cpp]\n";
 	}
 

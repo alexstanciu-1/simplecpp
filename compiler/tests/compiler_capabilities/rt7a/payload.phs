@@ -1,0 +1,11 @@
+struct Cell {public int $value; public function observe():int {return $this->value;}}
+
+struct Ticket {
+    public string $text = "a managed field with a long allocation";
+    public int $id;
+    public function __construct(int $id) {
+        $this->id = $id;
+        if ($id === 3) { throw new Exception("rollback"); }
+    }
+    public function __destruct() { echo "D", $this->id; }
+}

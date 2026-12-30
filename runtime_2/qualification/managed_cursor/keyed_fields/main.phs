@@ -1,0 +1,38 @@
+$owner shared<FrameKeyFields> = new FrameKeyFields();
+if (cli_argc() === 2) {
+    $unopened = frame_keyed_fields($owner);
+    echo "open|";
+    $owner = null;
+    return 0;
+}
+if (cli_argc() === 3) {
+    $owner->label = "a prior heap key\0with live bytes";
+    $previous_key = "original";
+    $previous_value = 18;
+    $cursor = keyed_failure($owner);
+    try {
+        foreach ($cursor as $key => $value) {
+            $previous_key = $key;
+            $previous_value = $value;
+            echo "seen|";
+        }
+    } catch (Exception $failure) { echo $failure->get_message(), "|"; }
+    finally { echo $previous_key, ":", $previous_value, "|", $owner->label, "|"; }
+    foreach ($cursor as $value) { return 2; }
+    return 0;
+}
+$cursor = frame_keyed_fields($owner);
+echo "open|";
+$first = "";
+foreach ($cursor as $key => $value) {
+    $first = $key;
+    echo $key, ":", $value, "|";
+    break;
+}
+foreach ($cursor as $value) {
+    echo $value, "|";
+    break;
+}
+foreach ($cursor as $key => $value) { echo $key, ":", $value, "|"; }
+echo "first ", $first, "|";
+return 0;

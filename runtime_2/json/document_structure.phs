@@ -1,0 +1,239 @@
+namespace json_document_internal;
+
+use json_reader_internal\Reader;
+
+// The parser owns this draft until the complete document has been read.
+class DocumentDraft {
+    public vector<int> $parents;
+    public vector<int> $kinds;
+    public vector<string> $keys;
+    public vector<string> $values;
+    public vector<int> $child_offsets;
+    public vector<int> $child_counts;
+    public vector<int> $children;
+    public hash<int,string> $members;
+}
+
+function document_member_key(int $parent, const string &$key): string {
+    return (string)$parent . ":" . $key;
+}
+
+// Kinds are null, false, true, number, string, array, object in that order.
+function append_document_entry(DocumentDraft $draft, int $parent, int $kind,
+    const string &$key, const string &$value): int {
+    $index = count($draft->kinds);
+    $draft->parents[] = $parent;
+    $draft->kinds[] = $kind;
+    $draft->keys[] = $key;
+    $draft->values[] = $value;
+    if ($parent >= 0 && $draft->kinds[$parent] === 6) {
+        $member = document_member_key($parent, $key);
+        $draft->members[$member] = $index;
+    }
+    return $index;
+}
+
+// Pack the direct children of each entry into one contiguous span.
+function index_document_children(DocumentDraft $draft): void {
+    $nodes = count($draft->parents);
+    for ($i = 0; $i < $nodes; ++$i) {
+        $draft->child_counts[] = 0;
+        if ($i > 0) { $draft->children[] = 0; }
+    }
+    for ($i = 1; $i < $nodes; ++$i) {
+        $parent = $draft->parents[$i];
+        ++$draft->child_counts[$parent];
+    }
+    $offset = 0;
+    for ($i = 0; $i < $nodes; ++$i) {
+        $draft->child_offsets[] = $offset;
+        $offset += $draft->child_counts[$i];
+    }
+    $next = $draft->child_offsets;
+    for ($i = 1; $i < $nodes; ++$i) {
+        $parent = $draft->parents[$i];
+        $position = $next[$parent];
+        $draft->children[$position] = $i;
+        ++$next[$parent];
+    }
+}
+
+function document_child(DocumentDraft $draft, int $parent, int $position): int {
+    if ($position < 0 || $position >= $draft->child_counts[$parent]) { return -1; }
+    return $draft->children[$draft->child_offsets[$parent] + $position];
+}
+
+struct DocumentView {
+    public ?DocumentDraft $owner;
+    public int $index;
+}
+
+function document_view_kind(DocumentView $view): result<string> {
+    $owner = $view->owner;
+    if ($owner === null) { return new Exception("json document: null node"); }
+    $kind = $owner->kinds[$view->index];
+    if ($kind < 0 || $kind > 6) { return new Exception("json document: invalid node kind"); }
+    return match ($kind) {
+        0 => "null", 1, 2 => "boolean", 3 => "number", 4 => "string", 5 => "array",
+        default => "object"
+    };
+}
+
+function document_view_size(DocumentView $view): result<int> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] < 5) { return new Exception("json document: expected array or object"); }
+    return $owner->child_counts[$view->index];
+}
+
+function document_view_key(DocumentView $view, int $position): result<string> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 6) { return new Exception("json document: expected object"); }
+    $entry = document_child($owner, $view->index, $position);
+    if ($entry < 0) { return new Exception("json document: object index out of range"); }
+    return $owner->keys[$entry];
+}
+
+function document_view_has(DocumentView $view, const string &$key): result<bool> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 6) { return new Exception("json document: expected object"); }
+    $member = document_member_key($view->index, $key);
+    return isset($owner->members[$member]);
+}
+
+function document_view_member(DocumentView $view, const string &$key, DocumentView &$output): result<bool> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 6) { return new Exception("json document: expected object"); }
+    $member = document_member_key($view->index, $key);
+    if (!isset($owner->members[$member])) { return new Exception("json document: missing object member"); }
+    $entry = $owner->members[$member];
+    $output->owner = $owner;
+    $output->index = $entry;
+    return true;
+}
+
+function document_view_child(DocumentView $parent, int $position, DocumentView &$output): bool {
+    $owner = $parent->owner;
+    if ($owner === null) { return false; }
+    $entry = document_child($owner, $parent->index, $position);
+    if ($entry < 0) { return false; }
+    $output->owner = $owner;
+    $output->index = $entry;
+    return true;
+}
+
+function document_view_string(DocumentView $view): result<string> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 4) { return new Exception("json document: expected string"); }
+    return $owner->values[$view->index];
+}
+
+function document_view_number(DocumentView $view): result<string> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 3) { return new Exception("json document: expected number"); }
+    return $owner->values[$view->index];
+}
+
+function document_view_integer(DocumentView $view): result<int> {
+    $owner = $view->owner;
+    if ($owner === null || $owner->kinds[$view->index] !== 3) { return new Exception("json document: expected number"); }
+    $text string = $owner->values[$view->index];
+    $value = 0;
+    $status = read_signed_integer($text, $value);
+    if ($status === 1) { return new Exception("json document: expected integer spelling"); }
+    if ($status === 2) { return new Exception("json document: integer out of range"); }
+    return $value;
+}
+
+function document_view_boolean(DocumentView $view): result<bool> {
+    $owner = $view->owner;
+    if ($owner !== null) {
+        $kind = $owner->kinds[$view->index];
+        if ($kind === 1 || $kind === 2) { return $kind === 2; }
+    }
+    return new Exception("json document: expected boolean");
+}
+
+// The cursor owns grammar, depth, keys and diagnostics. The document only
+// records the successfully consumed values and indexes the completed arena.
+function append_selected_value(Reader $reader, DocumentDraft $draft, int $parent, const string &$key): result<bool> {
+    $selected = $reader->kind();
+    if (!is_success($selected)) { return $selected->error(); }
+    $kind string = $selected;
+    $value string = "";
+    if ($kind === "array" || $kind === "object") {
+        $object = $kind === "object";
+        $begin = $reader->begin($object);
+        if (!is_success($begin)) { return $begin->error(); }
+        $entry = append_document_entry($draft, $parent, $object ? 6 : 5, $key, $value);
+        while (true) {
+            $next = $reader->next($object);
+            if (!is_success($next)) { return $next->error(); }
+            $present bool = $next;
+            if (!$present) { return true; }
+            $child_key string = "";
+            if ($object) { $child_key = (string)$reader->property_name(); }
+            $child = append_selected_value($reader, $draft, $entry, $child_key);
+            if (!is_success($child)) { return $child->error(); }
+        }
+    }
+    $tag = 0;
+    if ($kind === "string" || $kind === "number") {
+        $token = $kind === "string" ? $reader->read_string() : $reader->read_number();
+        if (!is_success($token)) { return $token->error(); }
+        $value = (string)$token;
+        $tag = $kind === "string" ? 4 : 3;
+    } else {
+        $boolean = $kind === "boolean";
+        $literal = $boolean ? $reader->read_boolean() : $reader->read_null();
+        if (!is_success($literal)) { return $literal->error(); }
+        if ($boolean) {
+            $truth bool = $literal;
+            $tag = $truth ? 2 : 1;
+        }
+    }
+    append_document_entry($draft, $parent, $tag, $key, $value);
+    return true;
+}
+
+function read_document_draft(Reader $reader, const string &$input, int $max_depth, ?DocumentDraft &$output): result<bool> {
+    $file string = "<json>";
+    $started = $reader->start($input, $file, $max_depth);
+    if (!is_success($started)) { return $started->error(); }
+    $key string = "";
+    $draft = new DocumentDraft();
+    $parsed = append_selected_value($reader, $draft, -1, $key);
+    if (!is_success($parsed)) { return $parsed->error(); }
+    $complete = $reader->finish_document();
+    if (!is_success($complete)) { return $complete->error(); }
+    index_document_children($draft);
+    $output = move($draft);
+    return true;
+}
+
+function document_failure_category(int $status): string {
+    return match ($status) {
+        16 => "invalid_limit", 17 => "utf8", 18 => "depth", 23 => "duplicate_key",
+        46, 47, 48, 49, 50 => "unicode_escape",
+        default => "syntax"
+    };
+}
+
+class DocumentParseDetail {
+    public string $category;
+    public int $byte_offset;
+    public string $message;
+}
+
+function read_document_report(const string &$input, int $max_depth, ?DocumentDraft &$output,
+    ?DocumentParseDetail &$detail): result<bool> {
+    $detail = null;
+    $reader = new Reader();
+    $parsed = read_document_draft($reader, $input, $max_depth, $output);
+    if (is_success($parsed)) { return true; }
+    $next = new DocumentParseDetail();
+    $next->category = document_failure_category($reader->error_status);
+    $next->byte_offset = $reader->error_offset;
+    $next->message = $reader->error_detail;
+    $detail = move($next);
+    return $parsed->error();
+}

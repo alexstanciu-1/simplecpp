@@ -1,0 +1,15 @@
+function change_source(string &$suffix):vector<int> {
+    echo "S|";
+    $suffix = "replacement heap-backed suffix";
+    return [1,2];
+}
+
+function managed_label(int $value):string {
+    echo $value, "|";
+    if ($value < 0) { throw Exception::make("mapper failed"); }
+    return $value === 1 ? "one\0heap-backed mapped result" : "two heap-backed mapped result";
+}
+
+function owned_mapper(int $offset):function<string(int)> {
+    return fn(int $value):string => managed_label($value + $offset);
+}

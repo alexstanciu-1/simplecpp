@@ -1,0 +1,14 @@
+function prune_mixed(mixed &$value,string $key): bool {
+    return $value->remove($key);
+}
+
+function prune_dynamic(dynamic $value,string $key): bool {
+    return $value->remove($key);
+}
+
+function replacement_key(mixed &$value): string {
+    $value=[];
+    $value["target"]=19;
+    echo "key|";
+    return "target";
+}

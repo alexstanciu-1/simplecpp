@@ -1,0 +1,14 @@
+$n = cli_argc();
+if ($n === 1) return test_shared_transforms();
+if ($n === 2) return test_record_map();
+if ($n === 3) return test_identity_map();
+if ($n === 4) return allocate_shared_filter();
+if ($n === 5) return allocate_shared_map();
+if ($n === 6) return allocate_identity_map();
+if ($n === 7) return allocate_dense_owner_map();
+if ($n === 8) return allocate_dense_record_map();
+if ($n === 9) return test_text_record_transform();
+if ($n === 10) return test_keyed_owner_result();
+if ($n === 11) return allocate_text_record_transform(true);
+if ($n === 12) return allocate_text_record_transform(false);
+return allocate_keyed_owner_result();

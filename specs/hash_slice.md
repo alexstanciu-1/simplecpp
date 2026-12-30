@@ -139,3 +139,48 @@ contract traces and reviewed donor algorithms rather than using new implementati
 output as its own expected result. Check generated dependency rejection, deterministic
 publication, public include boundaries, Release/UBSan, focused lifetime sanitizers,
 standalone export and allocation/lookup/churn costs.
+
+## Runtime 2 ordered source provider
+
+The installed collections source may supply the map methods through ordinary
+shared generic records. HashKey carries coherent equality and hashing for
+active integer keys and canonical strings. String keys compare the entire
+byte sequence including embedded zeroes. Equal keys have equal nonnegative
+hashes. The hash algorithm and seed are private. Forward only demanded
+operations through generic calls. No native pair registration is required.
+
+The provider owns probing, dense insertion order, capacity policy and index
+reconstruction. Only trusted sources may use the existing checked control
+operations. Group reads require four initialized 64-bit words. Bits 0–31
+mark matching lanes and bits 32–63 empty lanes in address order. First-bit
+on zero returns the width and removing the first bit of zero returns zero.
+An unsuccessful acquisition leaves no new entry, including when a key has
+already been copied. Physical growth may remain. Replacement preserves
+position, removal preserves survivor order and reinsertion appends. Clear
+releases storage. Apply the ordinary duplicate and missing-key rules.
+This qualification covers methods. It does not extend language syntax,
+whole-map descriptor or traversal permissions.
+
+### Runtime 2 source operations
+
+For installed ordered maps apply the standard [collection rules](authored_libraries.md#L532)
+to literals, count, indexed reads and writes, presence, coalescing, updates,
+iteration and integer-key append. Retain all literal operands in source order
+before insertion. Select append storage before evaluating the value. Compute
+the next live integer key after the value succeeds using a validated authored
+operation. Overflow reports hash_append_key_overflow without inserting.
+
+A projected map position is one-based. Zero means absent. Check the current
+dense extent before accessing a value and report hash_missing_key for an
+invalid required position. Re-resolve by key after potentially mutating
+effects. For immediate PHP coalescing of a value that cannot be absent,
+the probe can branch directly to owned delivery or the lazy fallback without
+publishing an intermediate nullable type. Evaluate the receiver and key once.
+A failed copy never selects the fallback. Preserve ordinary optional payload
+rules and require a supported representation for any escaping optional value.
+
+Dense traversal captures the initial size and reloads the current extent at
+each step. Writable traversal borrows the value slot only. Preserve key
+immutability and structural mutation restrictions. Copying an eligible map
+or storing it in another eligible collection follows ordinary independent
+record ownership, including partial acquisition rollback.

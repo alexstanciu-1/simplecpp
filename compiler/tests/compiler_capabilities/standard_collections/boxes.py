@@ -1,5 +1,6 @@
 """Boxing works with the core collections SDK alone. See fields.py for invocation."""
 from pathlib import Path
+import json
 import re
 import sys
 import tempfile
@@ -138,6 +139,11 @@ def verify(work, trial):
         out, _, paths = client.check('policies', policy, policy_output)
         if sanitized:
             client.sanitize(out, paths, sanitized, policy_output)
+        # Optional companion qualification for the legacy boxed callback adapters.
+        if client.target == 'llvm' and '--companion-callbacks' in sys.argv:
+            options = json.loads(client.config.read_text())
+            client.config.write_text(json.dumps(dict(options, llvm_independent=False)))
+            print(client.name, 'explicit boxed callback companion', flush=True)
         out, _, paths = client.build('boxes', BODY)
         assert client.pkg/'modules/json/provider.a' not in paths, paths
         program = out/'bin/program'

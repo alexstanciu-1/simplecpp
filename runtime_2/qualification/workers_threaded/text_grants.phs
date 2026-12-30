@@ -1,0 +1,39 @@
+$mode = cli_argc() - 1;
+$text vector<string> = ["a\0bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "c\0z", ""];
+$alias = &$text;
+$prior vector<int> = [99];
+$calls = 0;
+$late = 1;
+if ($mode === 1) { $late = 3; }
+$last_length = 2;
+if ($mode === 2) { $last_length = 0; }
+$completed = false;
+try {
+    $prior = parallel (workers: 3) {
+        observed(segment($text, 0, 3));
+        independent(segment($alias, 0, 1));
+        job(read: $sub = segment($alias, $late, $last_length)) {
+            return strlen($sub[0]) + $sub[0][2] + strlen($sub[1]);
+        }
+    };
+    $completed = true;
+} finally {
+    echo $text[0][0], ":", $text[0][1], "|", count($prior), ":", $prior[0];
+    if ($completed) { echo ":", $prior[1], ":", $prior[2]; }
+    if ($mode === 3 && !$completed) {
+        $prior = mt_join(observed(segment($text, 0, 3)), independent(segment($alias, 0, 1)));
+        echo "|retry:", $prior[0], ":", $prior[1];
+    }
+    echo "\n";
+}
+if ($mode === 4) {
+    $later = mt_join(observed(segment($text, 0, 3)), independent(segment($alias, replacement($alias,$calls))));
+    echo $calls, "|", $text[0][0], "|", $later[0], ":", $later[1], "\n";
+    $sections = count($text);
+    $each = parallel (workers: 2) {
+        job(each: $i in 0 ..< $sections, read: $sub = segment($alias, balanced_range(3, 3, $i))) {
+            return strlen($sub[0]);
+        }
+    };
+    echo $each[0], ":", $each[1], ":", $each[2], "\n";
+}

@@ -1,0 +1,63 @@
+const int CaptureMode = PREG_OFFSET_CAPTURE;
+
+function read_capture_text(regex_offset_capture $cell): string {
+    return (string)$cell->text . "@" . (string)$cell->byte_offset;
+}
+
+function probe_numbered(int $order): int {
+    $flags = CaptureMode | $order;
+    $rows vector<vector<regex_offset_capture>> = [];
+    take($n, $ok) = preg_match_all("/((?:old)+)/", "_" . str_repeat("old", 24), $rows, $flags);
+    if (!$ok || $n !== 1) {return 1;}
+    $long = str_repeat("é", 70);
+    $subject = $long . "x" . $long;
+    $count = 77;
+    try {
+        take($count, $ok) = preg_match_all("/((?:é)+)(z)?/u", $subject, $rows, $flags);
+        if (!$ok || $count !== 2) {return 2;}
+    } finally {
+        echo read_capture_text($rows[0][0]), ":", count($rows), ":", $count;
+    }
+    return 0;
+}
+
+function probe_named_rows(): int {
+    $flags = CaptureMode | PREG_SET_ORDER;
+    $rows vector<hash<regex_offset_capture,string>> = [];
+    take($n, $ok) = preg_match_all("/(?<prior>(?:old)+)/", "_" . str_repeat("old", 24), $rows, $flags);
+    if (!$ok || $n !== 1) {return 1;}
+    $long = str_repeat("é", 70);
+    $subject = $long . "x" . $long;
+    $count = 77;
+    try {
+        take($count, $ok) = preg_match_all("/(?<replacement>(?:é)+)(?<absent>z)?/u", $subject, $rows, $flags);
+        if (!$ok || $count !== 2) {return 2;}
+    } finally {
+        echo read_capture_text($rows[0]["0"]), ":", count($rows), ":", $count;
+    }
+    return 0;
+}
+
+function probe_named_columns(): int {
+    $flags = CaptureMode | PREG_PATTERN_ORDER;
+    $columns hash<vector<regex_offset_capture>,string> = [];
+    take($n, $ok) = preg_match_all("/(?<prior>(?:old)+)/", "_" . str_repeat("old", 24), $columns, $flags);
+    if (!$ok || $n !== 1) {return 1;}
+    $long = str_repeat("é", 70);
+    $subject = $long . "x" . $long;
+    $count = 77;
+    try {
+        take($count, $ok) = preg_match_all("/(?<replacement>(?:é)+)(?<absent>z)?/u", $subject, $columns, $flags);
+        if (!$ok || $count !== 2) {return 2;}
+    } finally {
+        echo read_capture_text($columns["0"][0]), ":", count($columns), ":", $count;
+    }
+    return 0;
+}
+
+switch (cli_argc()) {
+    case 1: return probe_numbered(PREG_PATTERN_ORDER);
+    case 2: return probe_numbered(PREG_SET_ORDER);
+    case 3: return probe_named_rows();
+    default: return probe_named_columns();
+}

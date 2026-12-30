@@ -1,0 +1,6 @@
+{
+    "name": "curl_headers",
+    "general_api": true,
+    "sources": ["main.phs"],
+    "dependencies": {"runtime": {"modules": ["curl"]}}
+}

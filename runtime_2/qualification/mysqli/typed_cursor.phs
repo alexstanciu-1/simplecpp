@@ -1,0 +1,69 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$sql = "SELECT -12 AS n, CAST(1.25 AS DOUBLE) AS d, CONCAT(_binary 'a', 0x00, REPEAT(_binary 'x', 257), 0xff) AS b, NULL AS z UNION ALL SELECT 7, CAST(-2.5 AS DOUBLE), _binary '', 'present'";
+$stmt mysqli_stmt = $db->prepare($sql);
+$layout = db_cursor_layout("idss");
+$wrong = new mysqli_layout("i");
+if (!$stmt->execute()) { return 20; }
+if (is_success($stmt->open_typed_cursor($wrong)) || $stmt->errno !== 2036 || $stmt->error !== "typed cursor layout must match projection width") { return 21; }
+if (!$stmt->execute()) { return 22; }
+$cursor mysqli_cursor = db_statement_open_typed_cursor($stmt, $layout);
+$alias = $cursor;
+if ($db->transaction_status()->available) { return 23; }
+$blocked = $db->query("SELECT 1");
+if (is_success($blocked) || $db->errno !== 2014 || $db->error !== "connection has an active streaming cursor") { return 24; }
+if ($alias->advance() !== 1 || db_cursor_get_int($cursor, 0) !== -12 || $cursor->get_float(1) !== 1.25
+    || !$cursor->is_null(3) || db_cursor_is_null($cursor, 2)) { return 25; }
+$bytes = db_cursor_get_string($cursor, 2);
+if (strlen($bytes) !== 260 || (int)$bytes[0] !== 97 || (int)$bytes[1] !== 0 || (int)$bytes[259] !== 255) { return 26; }
+if (db_cursor_advance($cursor) !== 1 || $alias->get_int(0) !== 7 || db_cursor_get_float($alias, 1) !== -2.5
+    || $alias->get_string(2) !== "" || $alias->get_string(3) !== "present") { return 27; }
+if ($alias->advance() !== 0 || !$alias->close() || db_cursor_errno($cursor) !== 0 || !$db->transaction_status()->available) { return 28; }
+echo "streamed|";
+
+if (!$stmt->execute()) { return 30; }
+$early mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($early->advance() !== 1 || !db_cursor_close($early) || $early->advance() !== 0 || !$db->transaction_status()->available) { return 31; }
+$available mysqli_result = $db->query("SELECT 1");
+if ($available->num_rows !== 1) { return 32; }
+if (!$stmt->execute()) { return 33; }
+$active mysqli_cursor = $stmt->open_typed_cursor($layout);
+$active_alias = $active;
+$stmt->close();
+if ($active->advance() !== -1 || $active->close() || $active_alias->errno !== 2056 || db_cursor_error($active) !== "statement closed during streaming") { return 34; }
+$after_close mysqli_result = $db->query("SELECT 1");
+if ($after_close->num_rows !== 1) { return 35; }
+echo "drained|alias|";
+
+$bad mysqli_stmt = $db->prepare("SELECT _binary '18446744073709551616' AS n");
+if (!$bad->execute()) { return 36; }
+$range mysqli_cursor = $bad->open_typed_cursor($wrong);
+if ($range->advance() !== -1 || $range->errno !== 1264 || $bad->errno !== 1264 || $range->error !== "value out of range for typed cursor slot") { return 37; }
+$after_range mysqli_result = $db->query("SELECT 1");
+if ($after_range->num_rows !== 1) { return 38; }
+echo "range|";
+
+$final mysqli_stmt = $db->prepare($sql);
+if (!$final->execute()) { return 39; }
+{
+    $temporary mysqli_cursor = $final->open_typed_cursor($layout);
+    if ($temporary->advance() !== 1) { return 40; }
+}
+$after_final mysqli_result = $db->query("SELECT 1");
+if ($after_final->num_rows !== 1 || (int)$bytes[259] !== 255) { return 41; }
+$db->query("CREATE DATABASE IF NOT EXISTS scpp_cursor_test");
+if ($db->errno !== 0) { return 42; }
+$db->query("CREATE OR REPLACE PROCEDURE scpp_cursor_test.stream_results() BEGIN SELECT 1; SELECT 2; END");
+if ($db->errno !== 0) { return 43; }
+$several mysqli_stmt = $db->prepare("CALL scpp_cursor_test.stream_results()");
+if (!$several->execute()) { return 44; }
+$first mysqli_cursor = $several->open_typed_cursor($wrong);
+if ($first->advance() !== 1 || $first->get_int(0) !== 1 || !$first->close()) { return 45; }
+if (!$several->execute()) { return 46; }
+$repeat mysqli_cursor = $several->open_typed_cursor($wrong);
+if ($repeat->advance() !== 1 || $repeat->get_int(0) !== 1 || $repeat->advance() !== 0) { return 47; }
+$db->query("DROP DATABASE scpp_cursor_test");
+if ($db->errno !== 0) { return 48; }
+echo "multi|";
+$db->close();
+echo "final|counted";

@@ -1,0 +1,101 @@
+class OrderedCallbackTrace {
+    public static string $log = "";
+}
+
+function step_numbered(vector<string> $row): string {
+    $text = $row[0];
+    OrderedCallbackTrace::$log .= $text;
+    return match ($text) {"a" => "A", "b" => "B", "A" => "X", "B" => "Y", default => $text};
+}
+
+function step_nullable_offset(hash<regex_nullable_offset_capture,string> $row): string {
+    $full = $row["0"];
+    $text = $full->text;
+    if ((string)$text === "é") {return "αx";}
+    return (string)$full->byte_offset . (isset($row["tail"]->text) ? "bad" : "none");
+}
+
+function ordered_subject(): string {
+    OrderedCallbackTrace::$log .= "S";
+    return "a";
+}
+
+function ordered_pattern(): string {
+    OrderedCallbackTrace::$log .= "P";
+    return "/a/";
+}
+
+function ordered_limit(): int {
+    OrderedCallbackTrace::$log .= "L";
+    return 1;
+}
+
+function fail_ordered_callback(vector<string> $row): string {
+    OrderedCallbackTrace::$log .= $row[0];
+    if ($row[0] === "B") {throw new Exception("ordered callback refused");}
+    return $row[0] === "a" ? "A" : "B";
+}
+
+$patterns vector<string> = ["/[ab]/", "/[AB]/"];
+$v vector<string> = ["aa", "bb", "q"];
+$packed vector<string> = ["prior"];
+$count = 1;
+take($packed, $ok) = preg_replace_callback($patterns, step_numbered(...), $v, $count, $count);
+if (!$ok || $packed[0] !== "Xa" || $packed[1] !== "Yb" || $packed[2] !== "q"
+    || $count !== 4 || OrderedCallbackTrace::$log !== "aAbB") {return 1;}
+
+$ik hash<string,int> = [-3 => "aa", 8 => "bb", 1 => "q"];
+$indexed hash<string,int> = [0 => "prior"];
+$rules_i hash<string,int> = [70 => "/[ab]/", 2 => "/[AB]/"];
+take($indexed, $ok) = preg_replace_callback($rules_i, step_numbered(...), $ik, 1, $count);
+$index_trace = "";
+foreach ($indexed as $k => $value) {$index_trace .= (string)$k . $value;}
+if (!$ok || $index_trace !== "-3Xa8Yb1q" || $count !== 4) {return 2;}
+
+$sk hash<string,string> = ["z" => "aa", "a" => "bb", "q" => ""];
+$keyed hash<string,string> = ["prior" => "value"];
+take($keyed, $ok) = preg_replace_callback(["z" => "/[ab]/", "a" => "/[AB]/"], step_numbered(...), $sk, 1, $count);
+$key_trace = "";
+foreach ($keyed as $k => $value) {$key_trace .= $k . $value;}
+if (!$ok || $key_trace !== "zXaaYbq" || $count !== 4) {return 3;}
+
+$out = "prior";
+$rules_utf hash<string,string> = ["first" => "/(?<original>é)(?<old_tail>q)?/u", "second" => "/(x)(?<tail>r)?/u"];
+take($out, $ok) = preg_replace_callback($rules_utf, step_nullable_offset(...), "πé", -1, $count,
+                                        PREG_UNMATCHED_AS_NULL | PREG_OFFSET_CAPTURE);
+if (!$ok || $out !== "πα4none" || $count !== 2) {return 4;}
+
+OrderedCallbackTrace::$log = "";
+take($out, $ok) = preg_replace_callback(subject: ordered_subject(), pattern: [ordered_pattern()],
+                                       callback: step_numbered(...), limit: ordered_limit(), count: $count);
+if (!$ok || $out !== "A" || $count !== 1 || OrderedCallbackTrace::$log !== "SPLa") {return 5;}
+
+$invalid vector<string> = ["/[ab]/", "/[/", "/[AB]/"];
+OrderedCallbackTrace::$log = "";
+take($out, $ok) = preg_replace_callback($invalid, step_numbered(...), "ab", -1, $count);
+if ($ok || $out !== "A" || $count !== 2 || OrderedCallbackTrace::$log !== "ab") {return 6;}
+$empty vector<string> = [];
+take($packed, $ok) = preg_replace_callback($invalid, step_numbered(...), $empty, 0, $count);
+if ($ok || $packed[0] !== "Xa" || $count !== 0 || OrderedCallbackTrace::$log !== "ab") {return 7;}
+
+$partial vector<string> = ["/z/", "/(*LIMIT_MATCH=100)(a|(?:b+)+$)/"];
+$late vector<string> = ["a", "0abbbbbbbbbbbbbbbbbbbbbbbbbb!", "unused"];
+take($packed, $ok) = preg_replace_callback($partial, step_numbered(...), $late, -1, $count);
+if ($ok || $packed[0] !== "Xa" || $count !== 2) {return 8;}
+
+OrderedCallbackTrace::$log = "";
+try {
+    take($keyed, $ok) = preg_replace_callback($patterns, fail_ordered_callback(...), $sk, 1, $count);
+    return 9;
+} catch (Exception $error) {
+    if ($error->get_message() !== "ordered callback refused" || $count !== 4
+        || $keyed["z"] !== "Xa" || $keyed["a"] !== "Yb" || OrderedCallbackTrace::$log !== "aAbB") {return 10;}
+}
+
+take($out, $ok) = preg_replace_callback($empty, step_numbered(...), "same", -1, $count);
+if (!$ok || $out !== "same" || $count !== 0) {return 11;}
+take($packed, $ok) = preg_replace_callback($patterns, step_numbered(...), $empty, -1, $count);
+if (!$ok || count($packed) !== 0 || $count !== 0) {return 12;}
+
+echo "verified";
+return 0;

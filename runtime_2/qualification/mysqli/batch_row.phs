@@ -1,0 +1,81 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "mysql", 0, $cli[1]);
+$stmt mysqli_stmt = $db->prepare("SELECT CAST(? AS SIGNED), CAST(CAST(? AS DECIMAL(20,4)) AS CHAR), ?, CAST(? AS DOUBLE)");
+$layout = new mysqli_layout("issd");
+$batch = new mysqli_batch();
+$alias = $batch;
+$owners vector<int> = [31,17];
+$amounts vector<string> = ["1234567890123456.7890","-0.0123"];
+$blobs vector<string> = ["a\0" . chr(255),""];
+$weights vector<float> = [1.25,2.5];
+$empty vector<int> = [];
+$short vector<int> = [1];
+if ($alias->add_ints($empty) || !$batch->add_ints($owners) || db_batch_add_ints($alias,$short)
+    || !db_batch_add_strings($alias,$amounts) || !$batch->add_blobs($blobs) || !db_batch_add_floats($alias,$weights)
+    || !db_batch_set_null($alias,2,1) || $batch->set_null(-1,0) || $alias->set_null(0,2)) { return 61; }
+$owners[0] = 999;
+$amounts->clear();
+$blobs[0] = "changed";
+$weights[1] = -9.0;
+if (!$stmt->execute_batch_row($alias,0)) { return 62; }
+$invalid = db_batch();
+if (db_execute_batch_row($stmt,$invalid,0) || $stmt->errno !== 1
+    || $stmt->error !== "batch column count must match statement parameters") { return 63; }
+if ($stmt->execute_batch_row($batch,2) || $stmt->error !== "batch row out of range"
+    || $stmt->execute_batch_row($batch,-1) || $stmt->error !== "batch row out of range") { return 64; }
+$first mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($first->advance() !== 1 || $first->get_int(0) !== 31 || $first->get_string(1) !== "1234567890123456.7890"
+    || $first->get_string(2) !== ("a\0" . chr(255)) || $first->get_float(3) !== 1.25 || !$first->close()) { return 65; }
+if (!db_execute_batch_row($stmt,$batch,1) || $stmt->errno !== 0) { return 66; }
+db_batch_clear($alias);
+$second mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($second->advance() !== 1 || $second->get_int(0) !== 17 || $second->get_string(1) !== "-0.0123"
+    || !$second->is_null(2) || $second->get_float(3) !== 2.5 || !$second->close()) { return 67; }
+if ($stmt->execute_batch_row($batch,0) || $stmt->error !== "batch column count must match statement parameters") { return 68; }
+echo "snapshot|pending|alias|";
+
+$small vector<string> = [""];
+if (!$alias->add_strings($small) || !db_batch_add_blobs($batch,$small)) { return 69; }
+$small[0] = "changed";
+$empties mysqli_stmt = $db->prepare("SELECT ?,?");
+if (!$empties->execute_batch_row($batch,0)) { return 70; }
+$batch->clear();
+$detached mysqli_result = $empties->get_result();
+if ($detached->num_rows !== 1) { return 71; }
+if (!$batch->add_strings($small) || !$batch->add_blobs($small)) { return 72; }
+$small[0] = "";
+if (!$empties->execute_batch_row($batch,0)) { return 73; }
+$rows mysqli_cursor = $empties->open_typed_cursor(new mysqli_layout("ss"));
+if ($rows->advance() !== 1 || $rows->is_null(0) || $rows->get_string(0) !== "changed"
+    || $rows->is_null(1) || $rows->get_string(1) !== "changed" || !$rows->close()) { return 74; }
+$batch->clear();
+if (!$batch->add_strings($small) || !$batch->add_blobs($small) || !$empties->execute_batch_row($batch,0)) { return 75; }
+$zero mysqli_cursor = $empties->open_typed_cursor(new mysqli_layout("ss"));
+if ($zero->advance() !== 1 || $zero->is_null(0) || $zero->get_string(0) !== ""
+    || $zero->is_null(1) || $zero->get_string(1) !== "" || !$zero->close()) { return 76; }
+echo "empty|detached|";
+
+$created = $db->query("CREATE TEMPORARY TABLE scpp_batch_row (owner BIGINT PRIMARY KEY) ENGINE=InnoDB");
+if ($db->errno !== 0 || is_success($created)) { return 77; }
+$owners = [4,5];
+$again = db_batch();
+if (!db_batch_add_ints($again,$owners)) { return 78; }
+$insert mysqli_stmt = $db->prepare("INSERT INTO scpp_batch_row VALUES (?)");
+if (!$db->begin_transaction() || !$insert->execute_batch_row($again,0) || $insert->affected_rows !== 1
+    || $insert->execute_batch_row($again,0) || $insert->errno !== 1062 || !$db->rollback()) { return 79; }
+if (!$db->begin_transaction() || !db_execute_batch_row($insert,$again,1) || $insert->errno !== 0
+    || $db->affected_rows !== 1 || !$db->commit()) { return 80; }
+$committed mysqli_cursor = $db->open_typed_cursor("SELECT owner FROM scpp_batch_row ORDER BY owner", new mysqli_layout("i"));
+if ($committed->advance() !== 1 || $committed->get_int(0) !== 5 || $committed->advance() !== 0) { return 81; }
+
+$shared mysqli_stmt = $db->prepare("SELECT ?");
+$bound int = 11;
+if (!$shared->bind_param("i",$bound) || !$shared->execute_batch_row($again,0)) { return 82; }
+$from_batch mysqli_cursor = $shared->open_typed_cursor(new mysqli_layout("i"));
+if ($from_batch->advance() !== 1 || $from_batch->get_int(0) !== 4 || !$from_batch->close()) { return 83; }
+$bound = 12;
+if (!$shared->execute()) { return 84; }
+$from_bound mysqli_cursor = $shared->open_typed_cursor(new mysqli_layout("i"));
+if ($from_bound->advance() !== 1 || $from_bound->get_int(0) !== 12 || !$from_bound->close()) { return 85; }
+$db->close();
+echo "retry|retained";

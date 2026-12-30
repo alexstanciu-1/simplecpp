@@ -1,0 +1,25 @@
+union Reading {
+    public uint8 $code;
+    public float $rate;
+    public bool $ok;
+}
+
+function change_int(hash_segment<Reading,int> $values): int {
+    foreach ($values as $key => $row) { $row->ok = true; return $key; }
+    return 0;
+}
+
+function inspect_int(read_hash_segment<Reading,int> $values): int {
+    foreach ($values as $row) { if ($row->code == 37) return 7; }
+    return 0;
+}
+
+function change_text(hash_segment<Reading,string> $values): int {
+    foreach ($values as $row) { $row->rate = 3.5; return 1; }
+    return 0;
+}
+
+function inspect_text(read_hash_segment<Reading,string> $values): int {
+    foreach ($values as $key => $row) { if ($key === "key" && $row->code == 37) return 7; }
+    return 0;
+}

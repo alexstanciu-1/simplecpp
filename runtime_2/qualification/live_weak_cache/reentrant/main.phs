@@ -1,0 +1,38 @@
+interface KeyView { public function token():int; }
+class Subject { public int $id = 7; }
+class Registry { public static ?Holder $holder = null; }
+class Key implements KeyView {
+    public int $id;
+    public function __construct(set:$id) {}
+    public override function token():int { return $this->id; }
+    public function __destruct() {
+        if ($this->id !== 1) { echo "second drop|"; return; }
+        $holder = Registry::$holder;
+        if ($holder !== null) {
+            echo "seen:", count($holder->cache), "|";
+            echo "inner:", $holder->cache->prune_expired(), "|";
+        }
+    }
+}
+class Holder { public weak_hash<Subject,KeyView> $cache = []; }
+
+function put_key(weak_hash<Subject,KeyView> &$cache, Subject $value, int $id):weak<KeyView> {
+    $key KeyView = new Key($id);
+    $cache[$key] = weak($value);
+    return weak($key);
+}
+$holder = new Holder();
+Registry::$holder = $holder;
+$value ?Subject = new Subject();
+$watch = put_key($holder->cache, $value, 1);
+$neighbor = cli_argc() > 1;
+$none ?KeyView = null;
+$watched_neighbor = weak($none);
+if ($neighbor) { $watched_neighbor = put_key($holder->cache, $value, 2); }
+echo "seed:", count($holder->cache), ":", lock($watch) !== null, "|";
+$lifetime = weak($value);
+$value = null;
+echo "expire:", count($holder->cache), ":", lock($watch) !== null, "|";
+echo $holder->cache->prune_expired(), "|end\n";
+echo "retired:", lock($watch) === null, ":", lock($lifetime) === null, ":", lock($watched_neighbor) === null, "|";
+Registry::$holder = null;

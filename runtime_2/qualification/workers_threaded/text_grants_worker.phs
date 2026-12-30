@@ -1,0 +1,15 @@
+function observed(read_segment<string> $values): int {
+    return strlen($values[0]) * 100 + $values[0][1];
+}
+
+function independent(read_segment<string> $values): int {
+    $text = $values[0];
+    $text[1] = 42;
+    return strlen($text) * 100 + $text[1];
+}
+
+function replacement(vector<string> &$values, int &$calls): segment_range {
+    $calls += 1;
+    $values = ["k\0ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ", "d\0z", ""];
+    return balanced_range(3, 3, 0);
+}

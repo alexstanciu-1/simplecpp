@@ -41,6 +41,7 @@ final class Scalar_Llvm
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
+	private bool $uses_memcpy = false;
 	/** @var array<string,lowered_destructor> */
 	private array $defined_drops = [];
 	private string $definitions = '';
@@ -66,14 +67,25 @@ final class Scalar_Llvm
 	public private(set) array $provider_calls = [];
 
 	public private(set) bool $source_path = false;
+	public private(set) Runtime_Requirements $requirements;
 
 	/** CONSTRUCTOR */
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol. */
-	public function __construct(private bool $cross_unit = false, private string $literal_failure = 'scpp_cleanup_throw', private array $fixed = [], private bool $independent = false)
+	public function __construct(private bool $cross_unit = false, private string $literal_failure = 'scpp_cleanup_throw', private array $fixed = [], private bool $independent = false,
+		private ?string $exception_failure = null)
 	{
+		$this->requirements = new Runtime_Requirements();
 	}
 
 	/** METHODS */
+	/** Register a selected external target without adding a use for an unused declaration. */
+	public function binding(string $symbol, string $role = ''): string
+	{
+		if ($role !== '') $this->requirements->need($role, $symbol);
+		$this->requirements->need('symbol:' . $symbol, $symbol);
+		return $symbol;
+	}
+
 	/** Read selected fields through a synchronous opaque model borrow. */
 	public function selector(Lowered_Selector $selector): void
 	{
@@ -118,14 +130,16 @@ final class Scalar_Llvm
 		}
 	}
 
-	private function field_buffer_drop(string $owner, int $index): string
+	private function field_buffer_drop(string $owner, int $index /** uint32 */, bool $sparse): string
 	{
-		return '  call ' . $this->owner_operation($owner, 'drop', "ptr %f$index") . "\n";
+		return '  call ' . $this->owner_operation($owner, 'drop', "ptr %f$index", $sparse) . "\n";
 	}
 
 	/** Feed a lowered source unit into the LLVM emitter. */
 	public function unit(structured_unit $unit): void
 	{
+		$this->requirements = $unit->requirements;
+		$this->primitive_index = $unit->primitives['index'] ?? null;
 		if (Generic_Policy::compact_buffers()) {
 			$this->scalar_helpers['buffer_discard_one'] = "declare void @scpp_buffer_discard_one(ptr, ptr) nounwind\n";
 			foreach (['', '64'] as $suffix) {
@@ -179,8 +193,12 @@ final class Scalar_Llvm
 					. "@g_element_required = private constant %g.desc { i64 8, i64 8, ptr @g.copy.required, ptr @g.drop.shared, ptr null }\n";
 				continue;
 			}
+			if ($kind === 'key_equal_word') {
+				$this->scalar_helpers[$kind] = "declare i64 @g_key_equal_word(ptr, ptr) nounwind\n";
+				continue;
+			}
 			if (str_starts_with($kind, 'key_hash_')) {
-				$this->definitions .= "declare i64 @g_$kind(ptr) nounwind\n";
+				$this->scalar_helpers[$kind] = "declare i64 @g_$kind(ptr) nounwind\n";
 				continue;
 			}
 			if (str_starts_with($kind, 'equal_')) {
@@ -316,6 +334,37 @@ final class Scalar_Llvm
 			$params[] = 'ptr %out';
 			$header = "define {$prefix}void @scpp_g_" . Lowered_Declarations::symbol($plan->link_name) . '(' . implode(', ', $params) . ')' . $force;
 			unset($external[$plan->link_name]);
+			$bindings = $unit->provider_loops[$name] ?? [];
+			if ($bindings)
+			{
+				$this->scalar_helpers['key_equal_word'] = "declare i64 @g_key_equal_word(ptr, ptr) nounwind\n";
+				$this->scalar_helpers['sparse_word_equal'] = "define internal i64 @sparse_word_equal(ptr %a, ptr %b) alwaysinline nounwind {
+  %x = load i64, ptr %a, align 1
+  %y = load i64, ptr %b, align 1
+  %same = icmp eq i64 %x, %y
+  %result = zext i1 %same to i64
+  ret i64 %result
+}\n";
+				$id = 'body_' . Lowered_Declarations::symbol($plan->link_name);
+				$dispatch = "$header {\n";
+				$guard = null;
+				$direct = $params;
+				foreach ($bindings as $field => $symbol)
+				{
+					if ($symbol === 'g_key_hash_word') {
+						$this->scalar_helpers['key_hash_word'] = "declare i64 @g_key_hash_word(ptr) nounwind\n";
+					}
+					$direct[array_search("ptr %$field", $params, true)] = $symbol === 'g_key_equal_word'
+						? 'ptr @sparse_word_equal' : "ptr @$symbol";
+					$dispatch .= "  %is.$field = icmp eq ptr %$field, @$symbol\n";
+					if ($guard !== null) $dispatch .= "  %both = and i1 $guard, %is.$field\n";
+					$guard = $guard === null ? "%is.$field" : '%both';
+				}
+				$this->definitions .= $dispatch . "  br i1 $guard, label %direct, label %general\ndirect:\n"
+					. "  call void @$id(" . implode(', ', $direct) . ") alwaysinline\n  ret void\ngeneral:\n"
+					. "  call void @$id(" . implode(', ', $params) . ") noinline\n  ret void\n}\n";
+				$header = "define internal void @$id(" . implode(', ', $params) . ')';
+			}
 			$this->definitions .= $this->definition($unit->operations[$name], $header, $entry);
 		}
 		foreach ($external as $name => [$descriptors, $inputs]) {
@@ -404,8 +453,9 @@ final class Scalar_Llvm
 			elseif ($layout->native_field($previous)) $drop = $this->field_drop($layout, $type);
 			else continue;
 			$j = $layout->indices[$previous];
+			if ($layout->buffer_slot($previous) === null && str_starts_with($drop, "scpp_")) $this->binding($drop);
 			$drops = (($compact = $layout->buffer_slot($previous)) !== null
-				? $this->field_buffer_drop($compact, $j)
+				? $this->field_buffer_drop($compact, $j, $layout->sparse_field($previous))
 				: "  call void @$drop(ptr %f$j)\n") . $drops;
 		}
 		if ($drops === '') return $text . "  call void $call\n";
@@ -436,7 +486,7 @@ final class Scalar_Llvm
 			foreach ($layout->sequence_elements as $field => $slot) {
 				if (!$slot instanceof compact_buffer) continue;
 				$this->buffer_provider($slot->element);
-				$members[$field] = self::owner_storage($slot->element);
+				$members[$field] = $slot->sparse ? '[3 x i64]' : self::owner_storage($slot->element);
 			}
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
 		}
@@ -476,7 +526,7 @@ final class Scalar_Llvm
 						$element = $layout->sequence_elements[$field];
 						$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n";
 						if (($compact = $layout->buffer_slot($field)) !== null) {
-							$text .= $this->empty_owner($compact, "%f$i");
+							$text .= $this->empty_owner($compact, "%f$i", $layout->sparse_field($field));
 							continue;
 						}
 						$text .= $this->initialize_sequence_field($element, "%f$i", "%layout$i");
@@ -513,6 +563,7 @@ final class Scalar_Llvm
 					}
 					if (!in_array($type, ['string', 'vector', 'vector_string'], true)) continue;
 					$i = $layout->indices[$field];
+					if ($type === 'string') $this->binding('scpp_string_default_field');
 					$name = $type === 'vector' ? 'scpp_vec_init' : 'scpp_' . $type . '_default_field';
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$name(ptr %f$i)\n";
 					$this->scalar_helpers[$type === 'vector' ? 'vec_init' : $name] = "declare void @$name(ptr) nounwind\n";
@@ -555,10 +606,11 @@ final class Scalar_Llvm
 				}
 				if (($compact = $layout->buffer_slot($field)) !== null) {
 					$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n"
-						. $this->field_buffer_drop($compact, $i);
+						. $this->field_buffer_drop($compact, $i, $layout->sparse_field($field));
 					continue;
 				}
 				$drop = $this->field_drop($layout, $type);
+				$this->binding($drop);
 				$text .= "  %f$i = getelementptr %$layout->name, ptr %raw, i32 0, i32 $i\n  call void @$drop(ptr %f$i)\n";
 			}
 			$text .= "  ret void\n}\n";
@@ -667,6 +719,7 @@ final class Scalar_Llvm
 			$imports .= "declare $type @fn_{$callee->name}($args)" . ($callee->noreturn ? " noreturn" : "") . "\n";
 		}
 		$pack = $this->uses_pack ? self::PACK_DECLARATIONS : '';
+		if ($this->uses_pack || $this->uses_memcpy) $pack .= "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 		$stack = $this->uses_stack_scopes ? "declare ptr @llvm.stacksave()\ndeclare void @llvm.stackrestore(ptr)\n" : '';
 		$declarations = $this->declarations();
 		$header = $this->task_declarations() . $this->cursor_declarations() . $this->owner_declarations() . $declarations . $this->cleanup_declarations() . $stack . $pack . "declare i64 @scpp_scalar_argc()\ndeclare i32 @scpp_scalar_exit(i64)\n" . $imports;

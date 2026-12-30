@@ -1,0 +1,14 @@
+function exercise():void {
+    $item = create_shared(1);
+    $w = observe($item);
+    $other = lock($w);
+    $item = create_shared(2);
+    echo inspect($other);
+    $other = $item;
+    $expired = lock($w);
+    if ($expired === null) { echo 3; }
+    $unique unique<Resource> = create_unique(4);
+    echo $unique->id;
+}
+exercise();
+return 0;

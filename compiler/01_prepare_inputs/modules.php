@@ -17,6 +17,8 @@ final class compilation_session
 	/** CONSTANTS */
 	public const string REFLECTION_DISABLED = 'Generated reflection is disabled';
 
+	public const array RUNTIME_COLLECTIONS = ['vector'=>'RuntimeVector', 'hash'=>'RuntimeHash'];
+
 	/** PROPERTIES */
 	/** @var module[] Native owning index. */
 	public private(set) array $modules /** array<string,module> */;
@@ -28,17 +30,46 @@ final class compilation_session
 	/** Native shared-owning immutable type export selection for this application. */
 	public private(set) type_availability $type_availability;
 	public private(set) ?native_abi_package $native_abi;
-	/** Non-owning grant for one entry source. */
-	private ?source_unit $runtime_bytes = null;
-	private ?source_unit $runtime_buffer = null;
+	/** @var array[]|null Installed physical roles shared across units of the SDK generation. */
+	public private(set) ?array $primitives = null;
+	/** @var array<string,string>|null Qualified resources of the isolated SDK. */
+	public private(set) ?array $services = null;
+	/** @var array<string,list<string>|null> Requirements of imported implementations by module. */
+	public private(set) array $library_services = [];
+	/** @var source_unit[] Non-owning grants by entry source key. */
+	private array $runtime_bytes /** array<string,source_unit> */ = [];
+	public private(set) ?source_unit $runtime_worker_lifetime = null;
+	/** @var array<string,source_unit> */
+	private array $runtime_buffers = [];
+	private ?source_unit $runtime_sparse_cursor = null;
+	/** @var array<string,string> Source roles belong only to the corresponding trusted unit. */
+	private array $source_collections = [];
+	/** Optional ordinary algorithms need catalogued failures alone. */
+	private ?source_unit $field_functions = null;
+	private ?source_unit $field_value_error = null;
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
+	/** @var array<string,library_package> Verified direct and default archive packages by name. */
+	private array $library_packages = [];
+	/** A verified installed companion can contribute archives only when nominal decoding is emitted. */
+	public private(set) ?library_package $implicit_json_structural = null;
 	/** @var array<string,array{body:string,declarations:array<string,string>,digest:string}> */
 	public private(set) array $optimization = [];
 	/** @var array<string,array> Private fixed operations of the selected SDK archive. */
 	public private(set) array $fixed_operations = [];
+	public private(set) bool $runtime_2 = false;
+	/** The installation-selected scheduler is only a dependency when a lowered unit requests it. */
+	public private(set) ?string $cooperative_archive_pin = null;
+	/** Archive verification waits until a lowered unit requests worker dispatch. */
+	public private(set) ?string $worker_archive_pin = null;
+	public private(set) ?string $runtime_collections_generation = null;
+	public private(set) ?source_unit $runtime_weak_identity = null;
+	public private(set) bool $weak_identity_active = false;
+	public private(set) ?string $sparse_cursor_generation = null;
+	public private(set) ?string $sparse_cursor_archive = null;
 	public private(set) bool $independent_llvm = false;
 
+	public private(set) ?string $sdk_generation = null;
 	private string $value_abi = type_registry::STRING_PROVIDER['fingerprint'];
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
@@ -82,21 +113,154 @@ final class compilation_session
 	}
 
 	/** METHODS */
-	/** @param array<string,library_function|library_generic> $imports @param array<string,string> $providers @param array<string,array> $records */
-	public function configure_library(?string $owner, array $imports, array $providers = [], array $records = []): void
+	/** Configure the verified library closure for preparation.
+	 * @param array<string,library_function|library_generic> $imports
+	 * @param array<string,string> $providers
+	 * @param array<string,array> $records
+	 * @param array<string,list<string>|null> $services
+	 * @param array<string,ast_file_node> $nominal_headers
+	 * @param array<string,library_package> $packages
+	 */
+	public function configure_library(?string $owner, array $imports, array $providers = [], array $records = [], array $services = [], array $nominal_headers = [], array $packages = []): void
 	{
 		$this->library_providers = $providers;
-		$this->type_availability = $this->type_availability->with_library($owner, $imports, $records);
+		$this->library_packages = $packages;
+		$this->library_services = $services;
+		$this->type_availability = $this->type_availability->with_library($owner, $imports, $records, $nominal_headers);
+	}
+
+	/** Preserve every transitive pin still required by an included archive.
+	 * @param array<string,true> $omitted
+	 * @return array<string,string>
+	 */
+	public function library_providers_without(array $omitted): array
+	{
+		if (!$omitted) return $this->library_providers;
+		$providers = [];
+		foreach (array_diff_key($this->library_packages, $omitted) as $package) $providers += $package->providers;
+		ksort($providers);
+		return $providers;
+	}
+
+	/** Keep reused source trees and installed signatures on the same nominal declaration generation. */
+	public function reuse_nominal_interfaces(self $previous): void
+	{
+		if ($this->type_availability->nominal_headers !== [] && $this->type_availability->same_as($previous->type_availability)) {
+			$this->type_availability = $previous->type_availability;
+		}
 	}
 
 	/** @param array<string,array> $fixed Qualified provider operations by link symbol.
 	 * @param array<string,array> $optimization Selected optimizer-visible bodies.
+	 * @param array[]|null $primitives Installed physical primitive inventory.
+	 * @param string[]|null $services Bootstrap resource paths by service key.
 	 */
-	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = []): void
+	public function bind_value_abi(string $fingerprint, array $optimization = [], array $fixed = [], ?string $generation = null, ?array $primitives = null, ?array $services = null): void
 	{
+		$this->primitives = $primitives;
+		$this->services = $services;
+		$this->sdk_generation = $generation;
 		$this->fixed_operations = $fixed;
 		$this->optimization = $optimization;
 		$this->value_abi = $fingerprint;
+	}
+
+	/** Add only installed sources. Keep host grants attached to the original source objects. */
+	public function attach_collections(bool $fields = false, bool $explicit = true): void
+	{
+		$name = 'r2_collections';
+		if (!$this->runtime_2 || isset($this->modules[$name])) throw new \RuntimeException('Invalid runtime source package');
+		$module = new module($name, dirname(__DIR__, 2) . '/runtime_2/collections');
+		$this->runtime_collections_generation = self::runtime_collections_generation($explicit);
+		$this->type_availability->bind_source_collections(self::runtime_collection_profile($explicit), $explicit);
+		foreach (array_keys(self::RUNTIME_COLLECTIONS) as $family) {
+			$unit = new source_unit($module, "$family.phs", flavor::php, true);
+			if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
+			$module->sources[$unit->path] = $unit;
+			$this->runtime_buffers[$unit->key] = $unit;
+			$this->source_collections[$unit->key] = $family;
+		}
+		if ($this->type_availability->library === null && is_file($identity = $module->root . '/weak_identity.phs')) {
+			$digest = hash_file('sha256', $identity);
+			if ($digest === false) throw new \RuntimeException('Unreadable Runtime 2 weak key provider');
+			$unit = new source_unit($module, 'weak_identity.phs', flavor::php, true, $digest);
+			if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
+			$module->sources[$unit->path] = $this->runtime_weak_identity = $unit;
+			$this->runtime_buffers[$unit->key] = $unit;
+			$this->source_collections[$unit->key] = 'weak_identity';
+			$this->sdk_generation = hash('sha256', $this->sdk_generation . ':weak-identity:' . $digest);
+			$this->services[Runtime_Requirements::WEAK_IDENTITY] = 'private-source';
+		}
+		if ($fields) {
+			$unit = new source_unit($module, 'fields.phs', flavor::php, true);
+			if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
+			$module->sources[$unit->path] = $this->field_functions = $unit;
+		}
+		$this->entry->dependencies[$name] = $module;
+		$this->modules[$name] = $module;
+	}
+
+	public function bind_implicit_json_structural(library_package $package): void
+	{
+		$this->type_availability->bind_runtime_json_structural($package);
+		$this->implicit_json_structural = $package;
+	}
+
+	public function select_scalar_target(): void
+	{
+		$this->runtime_2 = true;
+		$this->independent_llvm = true;
+		$this->bind_value_abi(Llvm2_Target::abi(), generation: Llvm2_Target::identity(), services: Llvm2_Target::services());
+	}
+
+	/** The trusted publisher or an installed catalog package selects the file-stream diagnostic extension. */
+	public function bind_io_stream(bool $standard, bool $unix = false): void
+	{
+		if (!$this->runtime_2 || !$this->type_availability->allows('runtime-io')
+			|| isset($this->services[Runtime_Requirements::IO_STREAM])) {
+			throw new \LogicException('Expected an unbound Runtime 2 file stream provider');
+		}
+		Llvm2_Target::io_stream_diagnostics();
+		$this->services[Runtime_Requirements::IO_STREAM] = 'llvm';
+		if ($standard) {
+			Llvm2_Target::io_standard_streams();
+			$this->services[Runtime_Requirements::IO_STDIO] = 'llvm';
+		}
+		if ($unix) {
+			Llvm2_Target::io_unix_diagnostics();
+			$this->services[Runtime_Requirements::IO_UNIX] = 'llvm';
+		}
+	}
+
+	/** Gate only installed applications and pin the selection before preparing declarations. */
+	public function bind_installed_cooperative_words(string $pin): void
+	{
+		if (!$this->runtime_2 || !async_task_binding::cooperative_words() || $this->type_availability->library !== null
+			|| isset($this->services[Runtime_Requirements::COOPERATIVE_WORDS])) {
+			throw new \LogicException('Expected an unbound cooperative Runtime 2 application');
+		}
+		$this->services[Runtime_Requirements::COOPERATIVE_WORDS] = 'private-archive';
+		$this->cooperative_archive_pin = $pin;
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':cooperative-archive:' . $pin);
+	}
+
+	/** Bind the installed worker capability before preparing worker declarations. */
+	public function bind_installed_workers(string $pin): void
+	{
+		$this->type_availability->bind_runtime_worker_batch();
+		$this->worker_archive_pin = $pin;
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':worker-archive:' . $pin);
+	}
+
+	/** Enable the separately linked word-frame runner without publishing an application service. */
+	public function qualify_cooperative_words(): void
+	{
+		if (!$this->runtime_2 || !async_task_binding::cooperative_words() || $this->type_availability->library !== null) {
+			throw new \RuntimeException('Expected an application and the cooperative-word-v1 catalog');
+		}
+		if (isset($this->services[Runtime_Requirements::COOPERATIVE_WORDS])) return;
+		$this->services[Runtime_Requirements::COOPERATIVE_WORDS] = 'qualification';
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':cooperative-word-v1');
 	}
 
 	/** @param array<string,array> $operations Verified prebuilt support for IR consumers. */
@@ -112,34 +276,143 @@ final class compilation_session
 		return $this->value_abi;
 	}
 
+	/** Fingerprint the installed services and source-local grants for generation reuse. */
 	public function binding_digest(): string
 	{
 		$api = $this->type_availability->interface_digest;
-		return $this->value_abi . $api . $this->native_abi?->fingerprint
-			. ($this->runtime_buffer ? "\0runtime-buffer:" . $this->runtime_buffer->key : "")
-			. ($this->runtime_bytes ? "\0runtime-bytes:" . $this->runtime_bytes->key : "");
+		return $this->value_abi . $this->sdk_generation . $api . $this->native_abi?->fingerprint
+			. ($this->field_functions ? "\0runtime-fields:" . $this->field_functions->key : '')
+			. ($this->field_value_error ? "\0runtime-field-value-error:" . $this->field_value_error->key : '')
+			. ($this->runtime_worker_lifetime ? "\0runtime-worker-lifetime:" . $this->runtime_worker_lifetime->key : '')
+			. ($this->runtime_sparse_cursor ? "\0runtime-sparse-cursor:" . $this->runtime_sparse_cursor->key : '')
+			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-buffer:" . $unit->key, $this->runtime_buffers))
+			. implode('', array_map(static fn(source_unit $unit): string => "\0runtime-bytes:" . $unit->key, $this->runtime_bytes));
+	}
+
+	/** Reserve the private nullable pool owner in the trusted worker archive. */
+	public function authorize_worker_lifetime(source_unit $unit): void
+	{
+		if (!$this->runtime_2 || $this->entry->name !== 'runtime-worker-probe' || $this->runtime_worker_lifetime !== null
+			|| ($this->entry->sources['pool_lifetime.phs'] ?? null) !== $unit) {
+			throw new \LogicException('Expected an unbound worker lifetime source');
+		}
+		$this->runtime_worker_lifetime = $unit;
+	}
+
+	/** Trusted publishers grant field diagnostics to the algorithm unit. */
+	public function authorize_field_failures(source_unit $unit): void
+	{
+		$allowed = match ($this->type_availability->library) {
+			'runtime-fields' => in_array($unit->path, ['fields.phs', 'csv_format.phs'], true),
+			'runtime-io' => $unit->path === 'csv_format.phs',
+			default => false,
+		};
+		if (!$this->runtime_2 || $this->field_functions !== null || $unit->module !== $this->entry || !$allowed) {
+			throw new \LogicException('Expected an unbound Runtime 2 fields algorithm unit');
+		}
+		$this->field_functions = $unit;
+	}
+
+	/** Grant the native field value errors only to the installed fields role source. */
+	public function authorize_field_value_error(source_unit $unit): void
+	{
+		if (!$this->runtime_2 || $this->type_availability->library !== 'runtime-fields' || $this->field_value_error !== null
+			|| ($this->entry->sources['roles.phs'] ?? null) !== $unit) {
+			throw new \LogicException('Expected an unbound Runtime 2 fields role unit');
+		}
+		$this->field_value_error = $unit;
 	}
 
 	/** Host-only authorization, with no source or module manifest switch. */
 	public function authorize_byte_operations(source_unit $unit): void
 	{
 		if ($unit->module !== $this->entry) throw new \LogicException('Expected runtime entry unit');
-		$this->runtime_bytes = $unit;
+		$this->runtime_bytes[$unit->key] = $unit;
+		ksort($this->runtime_bytes);
 	}
 
 	/** Only the host can grant private suffix construction to a runtime unit. */
 	public function authorize_buffer_operations(source_unit $unit): void
 	{
 		if ($unit->module !== $this->entry) throw new \LogicException('Expected runtime entry unit');
-		$this->runtime_buffer = $unit;
+		$this->runtime_buffers[$unit->key] = $unit;
+		ksort($this->runtime_buffers);
 	}
 
+	/** Qualification hosts grant this traversal protocol to one trusted provider unit. */
+	public function authorize_sparse_cursor(source_unit $unit): void
+	{
+		if (!$this->runtime_2 || $this->runtime_sparse_cursor !== null
+			|| ($this->runtime_buffers[$unit->key] ?? null) !== $unit) {
+			throw new \LogicException('Expected an authorized sparse provider input');
+		}
+		$this->runtime_sparse_cursor = $unit;
+	}
+
+	/** Attach only the selected source object and its verified physical service to an application. */
+	public function attach_sparse_cursor(string $pin, string $digest): void
+	{
+		$name = Llvm2_Sparse_Provider::MODULE;
+		$module = $this->modules[$name] ?? null;
+		if (!$this->runtime_2 || $this->type_availability->library !== null || !$module || $module->sources
+			|| $module->dependencies || $module->artifacts || $this->sparse_cursor_generation !== null
+			|| isset($this->services[Llvm2_Sparse_Provider::SERVICE])) {
+			throw new \RuntimeException('Expected an application and the installed Runtime 2 sparse cursor provider');
+		}
+		$unit = new source_unit($module, "$pin/table.phs", flavor::php, true, $digest);
+		$module->sources[$unit->path] = $unit;
+		$this->runtime_buffers[$unit->key] = $unit;
+		$this->authorize_sparse_cursor($unit);
+		$this->entry->dependencies[$name] = $module;
+		$this->sparse_cursor_generation = $pin;
+		$this->services[Llvm2_Sparse_Provider::SERVICE] = 'private-source';
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':sparse-cursor:' . $pin);
+	}
+
+	/** Install the verified archive's layout and storage authority before preparation. */
+	public function attach_sparse_archive(library_package $package): void
+	{
+		$name = Llvm2_Sparse_Provider::MODULE;
+		$module = $this->modules[$name] ?? null;
+		$archive = $package->sparse_cursor;
+		$pin = $package->providers[$name] ?? null;
+		if (!$this->runtime_2 || $this->type_availability->library !== null || !$module || $module->sources
+			|| $module->dependencies || $archive === null || $module->artifacts !== [$archive] || $pin === null
+			|| $this->sparse_cursor_generation !== null || !isset($this->type_availability->records[Llvm2_Sparse_Provider::RECORD])) {
+			throw new \RuntimeException('Expected an application and the installed Runtime 2 sparse cursor archive');
+		}
+		$this->entry->dependencies[$name] = $module;
+		$this->sparse_cursor_generation = $pin;
+		$this->sparse_cursor_archive = $archive;
+		$this->services[Llvm2_Sparse_Provider::SERVICE] = $archive;
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':sparse-cursor-archive:' . $pin);
+	}
+
+	/** The hosted publisher alone can export the qualified sparse record. */
+	public function publishes_sparse_cursor(string $record): bool
+	{
+		return $this->runtime_2 && $this->type_availability->library === Llvm2_Sparse_Provider::MODULE
+			&& $this->runtime_sparse_cursor?->module === $this->entry && $record === Llvm2_Sparse_Provider::RECORD;
+	}
+
+	/** Only the publisher can bind an offline-qualified private provider to its own sources. */
+	public function authorize_native_operations(native_abi_package $package): void
+	{
+		if ($this->native_abi || !$this->type_availability->library) throw new \LogicException('Expected a fresh library publisher');
+		$this->native_abi = $package;
+	}
+
+	/** Limit private services to the installed source object authorized by this session. */
 	public function availability_for(source_unit $unit): type_availability
 	{
-		if ($unit === $this->runtime_buffer) return $this->type_availability->with_buffer_operations();
-		if ($unit === $this->runtime_bytes) return $this->type_availability->with_byte_operations();
-		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $this->type_availability->with_native($this->native_abi);
-		return $this->type_availability;
+		$types = $this->type_availability;
+		if ($unit === $this->field_functions) $types = $types->with_catalog_failures();
+		if ($unit === $this->field_value_error) $types = $types->with_field_value_error();
+		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2, $this->source_collections[$unit->key] ?? null);
+		if ($unit === $this->runtime_sparse_cursor) $types = $types->with_sparse_cursor();
+		if (($this->runtime_bytes[$unit->key] ?? null) === $unit) $types = $types->with_byte_operations();
+		if ($this->native_abi && $unit->module === $this->entry && $this->native_abi->allows($unit)) return $types->with_native($this->native_abi);
+		return $types;
 	}
 
 	/** Source keys retain the existing single-module bundle spelling. */
@@ -170,6 +443,12 @@ final class compilation_session
 		return $result;
 	}
 
+	/** Source units handled by the Simple C++ frontend. @return array<string,source_unit> */
+	public function frontend_units(): array /** array<string,source_unit> */
+	{
+		return array_filter($this->units(), static fn(source_unit $unit): bool => $unit->module->type === 'default');
+	}
+
 	/**
 	 * A complete frontend inventory is required before global publication.
 	 *
@@ -180,13 +459,67 @@ final class compilation_session
 	public function files(): array /** array<string,ast_file_node> */
 	{
 		$result = [];
-		foreach ($this->units() as $key => $source) {
-			if ($source->module->type === 'c++') {
-				continue;
-			}
+		foreach ($this->frontend_units() as $key => $source) {
 			$result[$key] = $source->ast ?? throw new \LogicException('Incomplete source frontend: ' . $key);
 		}
 		return $result + $this->library_headers + $this->companions;
+	}
+
+	/** Publish the preparation state of the installed opaque provider, independently of its input identity. */
+	public function select_weak_identity(bool $active): void
+	{
+		$this->weak_identity_active = $active;
+	}
+
+	/** @return array<string,ast_file_node> Source units in the current prepared closure. */
+	public function prepared_files(): array
+	{
+		$files = $this->files();
+		if ($this->runtime_weak_identity !== null && !$this->weak_identity_active) {
+			unset($files[$this->runtime_weak_identity->key]);
+		}
+		return $files;
+	}
+
+	/** STATIC METHODS */
+	/** @return array<string,mixed> Exact declaration and operation policy of this compiler installation. */
+	private static function runtime_collection_profile(bool $explicit): array
+	{
+		return [
+			'bindings'=>self::RUNTIME_COLLECTIONS,
+			'caller_vector_segment'=>in_array('caller-vector-segment', Llvm2_Target::facts()['services'], true),
+			'fill_factories'=>['vector_filled'=>'vector'],
+			'requirements'=>['vector'=>[
+				'element_access'=>true, 'writable_iteration'=>true,
+				'projection'=>['values'=>'items', 'position'=>'index', 'fresh_append'=>true, 'presence'=>'has', 'observe'=>['has', 'capacity']],
+				'operations'=>[
+					'compact'=>['void', 'int'], 'capacity'=>['int'], 'has'=>['bool', 'int'],
+					'reserve'=>['void', 'int'], 'clear'=>['void'], 'resize'=>['void', 'int', 0], 'remove'=>['bool', 'int'],
+				],
+			], 'hash'=>[
+				'element_access'=>true, 'writable_iteration'=>true,
+				'projection'=>[
+					'values'=>'values', 'keys'=>'keys', 'direct_coalesce'=>true, 'copied_lookup_payloads'=>['string'],
+					'ordinal'=>'runtime_hash_next_index', 'position'=>'position', 'observe'=>['position', 'live_has', 'live_count', 'cache_position', 'cache_limit', 'cache_ordinal', 'cache_next'],
+				],
+				'operations'=>[
+					'reserve'=>['void', 'int'], 'remove'=>['bool', 1], 'clear'=>['void'],
+				] + ($explicit ? ['position'=>['int', 1], 'insert_initial'=>['void', 1, 0]] : ['has'=>['bool', 1]]),
+			]],
+		];
+	}
+
+	/** Pin the selected sources and policy before loading consumer imports. */
+	public static function runtime_collections_generation(bool $explicit): string
+	{
+		$source = dirname(__DIR__, 2) . '/runtime_2/collections';
+		$files = [];
+		foreach (array_keys(self::RUNTIME_COLLECTIONS) as $family) {
+			$file = "$source/$family.phs";
+			$files[$family] = @hash_file('sha256', $file)
+				?: throw new \RuntimeException("Missing Runtime 2 collections provider: $family");
+		}
+		return hash('sha256', json_encode([Llvm2_Target::abi(), $explicit, self::runtime_collection_profile($explicit), $files], JSON_THROW_ON_ERROR));
 	}
 }
 
@@ -259,7 +592,9 @@ final class source_unit
 	 */
 	public ?ast_file_node $ast = null;
 
-	public function __construct(module $module, string $path, flavor $flavor, bool $qualified = false)
+	/** @param ?string $content_digest The host's pin for an installed source. */
+	public function __construct(module $module, string $path, flavor $flavor, bool $qualified = false,
+		public private(set) ?string $content_digest = null)
 	{
 		$this->owner = \WeakReference::create($module);
 		$this->key = $qualified ? $module->name . '/' . $path : $path;

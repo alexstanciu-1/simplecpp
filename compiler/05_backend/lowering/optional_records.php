@@ -8,7 +8,7 @@ final class lowered_optional_record
 {
 	public private(set) scalar_place $storage;
 	public private(set) scalar_place $payload;
-	public private(set) scalar_place $present;
+	public private(set) ?scalar_place $present;
 	/** @var list<lowered_cleanup_local> Guards in construction order. */
 	public private(set) array $cleanup;
 	public private(set) ?scalar_place $error;
@@ -16,7 +16,7 @@ final class lowered_optional_record
 
 	/** Bind one success slot and the protocol-specific alternative if present.
 	 * @param list<lowered_cleanup_local> $cleanup */
-	public function __construct(scalar_place $storage, scalar_place $payload, scalar_place $present,
+	public function __construct(scalar_place $storage, scalar_place $payload, ?scalar_place $present,
 		array $cleanup, ?scalar_place $error = null, ?scalar_place $alternate = null)
 	{
 		$this->storage = $storage;
@@ -96,7 +96,8 @@ trait Lowered_Optional_Records
 	/** Activate the presence guard after initializing the backing members. */
 	private function arm_optional_record(lowered_optional_record $slot): void
 	{
-		$this->function->store($slot->present, 0);
+		if ($slot->present === null) $this->function->define(scalar_opcode::error_init, [$slot->storage]);
+		else $this->function->store($slot->present, 0);
 		if ($slot->alternate !== null) $this->function->store($slot->alternate, 0);
 		foreach ($slot->cleanup as $guard) {
 			$this->function->instructions[] = $guard;
@@ -107,6 +108,10 @@ trait Lowered_Optional_Records
 	/** Resolve the presence flag and authored reset operation for any initialized storage. */
 	private function optional_record_parts(scalar_place $storage): lowered_optional_record
 	{
+		if ($storage->type === 'ir_bool_text' || $this->function->layouts[$storage->type]->reserved_owner !== null) {
+			return new lowered_optional_record($storage, $this->function->field($storage, 'payload'), null,
+				[new lowered_cleanup_local(builtin_drop::nullable_owner, $storage)]);
+		}
 		$present = $this->function->field($storage, 'present');
 		$payload = $this->function->field($storage, 'payload');
 		$source = $this->function->layouts[$storage->type]->optional_payload;
@@ -133,7 +138,7 @@ trait Lowered_Optional_Records
 		return $guards;
 	}
 
-	/** Bind the private caller snapshot. Explicit writes can reset it, but scope exit belongs to the caller. */
+	/** Bind the caller snapshot or exact borrowed slot. The caller owns cleanup in both cases. */
 	private function bind_optional_record_parameter(ast_parameter_declaration $parameter, int $index /** uint32 */): void
 	{
 		$type = $parameter->type_def();
@@ -231,7 +236,7 @@ trait Lowered_Optional_Records
 			return;
 		}
 		if (!$source->has_direct_signature() || !($source->implementation() instanceof ast_function_declaration
-			|| $source->implementation() instanceof generic_call_binding)) {
+			|| $source->implementation() instanceof generic_call_binding || $source->implementation() instanceof library_function)) {
 			Scalar_Lowering::unsupported($source);
 		}
 		$this->call($source, $result);
@@ -240,6 +245,12 @@ trait Lowered_Optional_Records
 	/** Lower the prepared schema and publish only a completed decoder result. */
 	private function decode_json_record(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
 	{
+		if ($binding->nominal_text !== null) {
+			if ($binding->record_steps) $this->decode_json_record_steps($source, $binding, $result);
+			elseif ($binding->nominal_tree) $this->decode_json_nominal_tree($source, $binding, $result);
+			else $this->decode_json_nominal_record($source, $binding, $result);
+			return;
+		}
 		$schemas = $drops = $owned_children = $owner_inputs = $inline_inputs = $factories = [];
 		if ($binding->target->declaration->kind === record_kind::structure) $inline_inputs[$binding->target->name] = true;
 		foreach ($binding->schemas as $type) {
@@ -288,6 +299,391 @@ trait Lowered_Optional_Records
 			$input, $slot->payload, $slot->present, $slot->error, $factories, $cursor);
 	}
 
+	/** The private reader stages validated field bytes before constructing a nominal value. */
+	private function decode_json_nominal_record(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
+	{
+		if (!$binding->cursor) $this->requirements?->use_json_structural();
+		$reader = $binding->nominal_text;
+		$type = $binding->target;
+		$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true,
+			lists: $binding->lists, contract: $binding->contract);
+		$input = $binding->cursor ? $this->record_source($source->arguments[0])
+			: $this->string_operand($source->arguments[0], $source->conversion(0));
+		$names = $this->json_schema_vector($reader->parameters[1], array_column($schema->fields, 'name'));
+		$defaults = $this->json_schema_vector($reader->parameters[2], array_map(static fn($field): string => match ($field->reader) {
+			'read_boolean' => $field->default ? '1' : '0',
+			'read_integer' => (string)($field->default ?? 0),
+			default => $field->default ?? '',
+		}, $schema->fields));
+		// The low bit remains the text-only required flag. Kind bits are confined to the newer exports.
+		$descriptors = $this->json_schema_vector($reader->parameters[3], array_map(static fn($field): int => (int)$field->required
+			+ match ($field->reader) {
+				'read_boolean' => 2,
+				'read_integer' => $field->sequence ? 6 : 4,
+				'read_string' => $field->sequence ? 8 : 0,
+				default => Scalar_Lowering::unsupported($source),
+			}, $schema->fields));
+		$stage = $this->optional_record_storage($reader->return_type_def(), $source);
+		$signature = Scalar_Lowering::library_signature($reader);
+		$this->function->define(scalar_opcode::call, [$input, $names, $defaults, $descriptors], $signature, $stage->storage);
+		$slot = $this->optional_record_parts($result);
+		$this->begin_flow();
+		$this->short_selection($this->optional_record_presence($stage), function () use ($schema, $type, $stage, $slot, $reader, $binding) {
+			$payload = $reader->return_type_def()->payload_type;
+			$text = $binding->nominal_sequences ? $this->function->field($stage->payload, 'text') : $stage->payload;
+			$text_type = $binding->nominal_sequences ? $payload->declaration->fields['text']->storage_type() : $payload;
+			[$storage, $buffer] = $this->json_vector_items($text, $text_type);
+			$values = [];
+			foreach ($schema->fields as $index => $field) {
+				if ($field->sequence) {
+					$vector = $type->declaration->fields[$field->name]->storage_type();
+					$values[$field->name] = $this->json_nominal_vector($stage->payload, $payload, $vector, $index, $field->reader === 'read_string');
+					continue;
+				}
+				$element = $this->json_vector_element($storage, $buffer, 'string', $index);
+				if ($field->reader === 'read_string') {
+					$values[$field->name] = $element;
+				} else {
+					$word = $this->function->place();
+					$this->write_decimal_slot(type_int64::instance(), $element, value_conversion::decimal_text, $word);
+					$values[$field->name] = $this->function->load($word);
+				}
+			}
+			$record = $this->record_slot($type);
+			$this->initialize_fields($record, $type, $values);
+			$this->publish_optional_record($slot, $record);
+		}, fn() => $this->function->define(scalar_opcode::error_assign, [$slot->error, $stage->error]));
+	}
+
+	/** Publish the schema graph through the checked staging archive. */
+	private function decode_json_nominal_tree(ast_call_expression $source, record_decode_function $binding, scalar_place $result): void
+	{
+		$reader = $binding->nominal_text;
+		$schemas = [];
+		foreach ($binding->schemas as $type) {
+			$schemas[$type->name] = Record_Decode_Publication::publish($type, $this->declarations,
+				stage_inputs: $type->declaration->kind === record_kind::class_type, source_json: true,
+				lists: $binding->lists, contract: $binding->contract);
+		}
+		$names = $defaults = $offsets = [];
+		$descriptors = [count($schemas[$binding->target->name]->fields)];
+		$this->json_tree_schema($binding->target, $binding->lists, $schemas, $names, $defaults, $descriptors, $offsets);
+		$inputs = [$binding->cursor ? $this->record_source($source->arguments[0])
+			: $this->string_operand($source->arguments[0], $source->conversion(0))];
+		foreach ([$names, $defaults, $descriptors] as $index => $items) {
+			$inputs[] = $this->json_schema_vector($reader->parameters[$index + 1], $items);
+		}
+		$carrier = $reader->return_type_def();
+		$stage = $this->optional_record_storage($carrier, $source);
+		$this->function->define(scalar_opcode::call, $inputs, Scalar_Lowering::library_signature($reader), $stage->storage);
+		$slot = $this->optional_record_parts($result);
+		$this->begin_flow();
+		$this->short_selection($this->optional_record_presence($stage), function () use ($binding, $schemas, $stage, $carrier, $slot) {
+			$builders = $binding->recursive_tree ? $this->publish_json_tree_builders($binding, $schemas, $carrier->payload_type, $stage->payload) : null;
+			$pools = $builders === null ? $this->json_tree_pools($stage->payload, $carrier->payload_type) : [];
+			$record = $this->json_tree_value($binding->target, $binding->lists, $schemas, $pools, 0,
+				$slot->payload->type === 'shared', $builders);
+			$this->publish_optional_record($slot, $record);
+		}, fn() => $this->function->define(scalar_opcode::error_assign, [$slot->error, $stage->error]));
+	}
+
+	/**
+	 * Project the staged collection storage for each reader pool.
+	 * @return array<string,array{scalar_place,buffer_type_definition}> Storage and buffer type by pool name.
+	 */
+	private function json_tree_pools(scalar_place $stage, record_type_definition $type): array
+	{
+		$pools = [];
+		foreach ($type->declaration->fields as $name => $field) {
+			$pools[$name] = $this->json_vector_items($this->function->field($stage, $name), $field->storage_type());
+		}
+		return $pools;
+	}
+
+	/**
+	 * Emit a private typed builder for each used schema and delivery mode.
+	 * @param lowered_record_decoder[] $schemas Checked decoder schemas by record type name.
+	 */
+	private function publish_json_tree_builders(record_decode_function $binding, array $schemas,
+		record_type_definition $stage_type, scalar_place $stage): json_tree_builders
+	{
+		$prefix = 'Q_json_tree_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures) . '_';
+		$root_shared = $binding->target->default_type() instanceof shared_record_type_definition;
+		$modes = [$binding->target->name => [(int)$root_shared => true]];
+		foreach ($binding->schemas as $type) {
+			foreach ($type->declaration->data_constructor->parameters as $parameter) {
+				$input = $parameter->storage_type();
+				$leaf = ($binding->lists[$input->name] ?? null)?->element ?? $input;
+				if ($leaf instanceof shared_record_type_definition) $modes[$leaf->payload->name][1] = true;
+				elseif ($leaf instanceof record_type_definition) $modes[$leaf->name][0] = true;
+			}
+		}
+		$entries = $bodies = [];
+		foreach ($modes as $name => $delivery) {
+			$type = $binding->schemas[$name];
+			foreach (array_keys($delivery) as $shared) {
+				$output = $shared ? 'shared' : $this->declarations->layout($type, $this->function, true)->name;
+				$entry = new scalar_signature($prefix . count($bodies), ['place', 'place', 'value'], null, true,
+					[$output, $stage->type, 'i64'], internal_helper: true);
+				$entries[$name][$shared] = $entry;
+				$bodies[] = [$type, $entry];
+			}
+		}
+		foreach ($bodies as [$type, $entry]) {
+			$worker = new self($this->signatures, $this->declarations, requirements: $this->requirements);
+			$fn = $worker->function = new scalar_function($entry);
+			$fn->layouts = $this->function->layouts;
+			$stage_input = new scalar_place('p1', $stage->type);
+			$builders = new json_tree_builders($entries, $stage_input);
+			$destination = new scalar_place('p0', $entry->parameter_types[0]);
+			$worker->begin_flow();
+			$worker->scoped(function () use ($worker, $fn, $binding, $type, $schemas, $stage_input, $stage_type, $builders, $destination) {
+				$pools = $worker->json_tree_pools($stage_input, $stage_type);
+				$values = $worker->json_tree_fields($type, $binding->lists, $schemas, $pools, 'p2', $builders);
+				if ($destination->type === 'shared') {
+					$owner = $worker->initialize_decoded_owner($type,
+						fn(scalar_place $receiver) => $worker->initialize_fields($receiver, $type, $values, heap: true));
+					$fn->instructions[] = new lowered_owner_write($destination, owner_opcode::take, $owner, null, false);
+				} else $worker->initialize_fields($destination, $type, $values);
+			});
+			$fn->instructions = (new Cleanup_Planner())->body($fn->instructions);
+			$fn->return_kind = scalar_return::absent;
+			$this->function->closures[] = $fn;
+		}
+		return new json_tree_builders($entries, $stage);
+	}
+
+	/**
+	 * Append a record's contiguous schema row before visiting its child types.
+	 * @param structural_collection[] $lists Prepared sequence projections by source type name.
+	 * @param lowered_record_decoder[] $schemas Checked decoder schemas by record type name.
+	 * @param string[] $names Published field names in schema row order.
+	 * @param string[] $defaults Encoded defaults parallel to field names.
+	 * @param int[] $descriptors Contiguous field flags and child spans.
+	 * @param int[] $offsets First schema row by record type name.
+	 */
+	private function json_tree_schema(record_type_definition $type, array $lists, array $schemas,
+		array &$names, array &$defaults, array &$descriptors, array &$offsets): int
+	{
+		if (isset($offsets[$type->name])) return $offsets[$type->name];
+		$start = $offsets[$type->name] = count($names);
+		$fields = $schemas[$type->name]->fields;
+		foreach ($fields as $field) {
+			$names[] = $field->name;
+			$defaults[] = match ($field->reader) {
+				'read_boolean' => $field->default ? '1' : '0',
+				'read_integer' => (string)($field->default ?? 0),
+				default => $field->default ?? '',
+			};
+			$kind = match ($field->reader) {
+				'read_boolean' => 1,
+				'read_integer' => $field->sequence ? 3 : 2,
+				'read_string' => $field->sequence ? 4 : 0,
+				null => $field->sequence ? 6 : ($field->nullable_owner ? 7 : 5),
+			};
+			array_push($descriptors, 2 * $kind + (int)$field->required, 0, 0);
+		}
+		foreach (array_values($type->declaration->data_constructor->parameters) as $index => $parameter) {
+			$field = $fields[$index];
+			if ($field->reader !== null) continue;
+			$input = $parameter->storage_type();
+			$leaf = ($lists[$input->name] ?? null)?->element ?? $input;
+			$child = $leaf instanceof shared_record_type_definition ? $leaf->payload : $leaf;
+			$offset = 1 + 3 * ($start + $index);
+			$descriptors[$offset + 1] = $this->json_tree_schema($child, $lists, $schemas, $names, $defaults, $descriptors, $offsets);
+			$descriptors[$offset + 2] = count($schemas[$child->name]->fields);
+		}
+		return $start;
+	}
+
+	/**
+	 * Construct a typed record or shared owner from one validated staging row.
+	 * @param structural_collection[] $lists Prepared sequence projections by source type name.
+	 * @param lowered_record_decoder[] $schemas Checked decoder schemas by record type name.
+	 * @param array<string,array{scalar_place,buffer_type_definition}> $pools Staged buffers by pool name.
+	 */
+	private function json_tree_value(record_type_definition $type, array $lists, array $schemas, array $pools,
+		int|string $row, bool $shared, ?json_tree_builders $builders): scalar_place
+	{
+		if ($builders !== null) {
+			$record = $shared ? $this->empty_json_tree_owner() : $this->record_slot($type);
+			$this->call_json_tree_builder($type, $record, $row, $builders);
+			return $record;
+		}
+		$values = $this->json_tree_fields($type, $lists, $schemas, $pools, $row, null);
+		if ($shared) return $this->initialize_decoded_owner($type,
+			fn(scalar_place $receiver) => $this->initialize_fields($receiver, $type, $values, heap: true));
+		$record = $this->record_slot($type);
+		$this->initialize_fields($record, $type, $values);
+		return $record;
+	}
+
+	/**
+	 * Recover constructor inputs from the stage and build nested values through the checked schemas.
+	 * @param structural_collection[] $lists Prepared sequence projections by source type name.
+	 * @param lowered_record_decoder[] $schemas Checked decoder schemas by record type name.
+	 * @param array<string,array{scalar_place,buffer_type_definition}> $pools Staged buffers by pool name.
+	 * @return (scalar_place|string)[] Prepared constructor inputs by field name.
+	 */
+	private function json_tree_fields(record_type_definition $type, array $lists, array $schemas, array $pools,
+		int|string $row, ?json_tree_builders $builders): array
+	{
+		[$spans, $span_buffer] = $pools['spans'];
+		[$text, $text_buffer] = $pools['text'];
+		$values = [];
+		$fields = $schemas[$type->name]->fields;
+		foreach (array_values($type->declaration->data_constructor->parameters) as $index => $parameter) {
+			$field = $fields[$index];
+			$input = $parameter->storage_type();
+			$offset = $this->function->define(scalar_opcode::add, [$row, 2 * $index]);
+			$first = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', $offset));
+			if ($field->sequence) {
+				$count_offset = $this->function->define(scalar_opcode::add, [$offset, 1]);
+				$count = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', $count_offset));
+				$child = $field->reader === null ? $lists[$input->name]->element : null;
+				$pool = $pools[$field->reader === 'read_string' ? 'text' : 'words'];
+				$values[$field->name] = $this->json_copy_staged_vector($input, $pool, $first, $count,
+					$child === null ? null : function (scalar_place $item) use ($child, $lists, $schemas, $pools, $builders): scalar_place {
+						$shared = $child instanceof shared_record_type_definition;
+						return $this->json_tree_value($shared ? $child->payload : $child, $lists, $schemas, $pools,
+							$this->function->load($item), $shared, $builders);
+					});
+			} elseif ($input instanceof shared_record_type_definition) {
+				$read = fn(): scalar_place => $this->json_tree_value($input->payload, $lists, $schemas, $pools, $first, true, $builders);
+				if ($input->required) $values[$field->name] = $read();
+				else {
+					$child = $values[$field->name] = $this->empty_json_tree_owner();
+					$this->short_selection($this->missing_json_tree_field($first), null, function () use ($child, $read) {
+						$owner = $read();
+						$this->function->instructions[] = new lowered_owner_write($child, owner_opcode::take, $owner, null, false);
+					});
+				}
+			} elseif ($field->reader === null) {
+				$child = $values[$field->name] = $this->record_slot($input);
+				$read = $builders !== null ? fn() => $this->call_json_tree_builder($input, $child, $first, $builders)
+					: fn() => $this->initialize_fields($child, $input, $this->json_tree_fields($input, $lists, $schemas, $pools, $first, null));
+				if ($field->required) $read();
+				else $this->short_selection($this->missing_json_tree_field($first),
+					fn() => $this->initialize_fields($child, $input, []), $read);
+			} else {
+				$item = $this->json_vector_element($text, $text_buffer, 'string', $first);
+				if ($field->reader === 'read_string') $values[$field->name] = $item;
+				else {
+					$word = $this->function->place();
+					$this->write_decimal_slot(type_int64::instance(), $item, value_conversion::decimal_text, $word);
+					$values[$field->name] = $this->function->load($word);
+				}
+			}
+		}
+		return $values;
+	}
+
+	private function empty_json_tree_owner(): scalar_place
+	{
+		$owner = $this->function->place('shared');
+		$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::empty, null, null, true);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
+		++$this->next_guard;
+		return $owner;
+	}
+
+	private function call_json_tree_builder(record_type_definition $type, scalar_place $destination,
+		int|string $row, json_tree_builders $builders): void
+	{
+		$this->function->define(scalar_opcode::call, [$destination, $builders->stage, $row], $builders->entries[$type->name][(int)($destination->type === 'shared')]);
+	}
+
+	private function missing_json_tree_field(int|string $first): string
+	{
+		$after_missing = $this->function->define(scalar_opcode::add, [$first, 1]);
+		return $this->function->define(scalar_opcode::is_zero, [$after_missing]);
+	}
+
+	/** Copy a validated span into an independently owned field vector. */
+	private function json_nominal_vector(scalar_place $stage, record_type_definition $stage_type,
+		record_type_definition $vector, int $field, bool $text): scalar_place
+	{
+		$fields = $stage_type->declaration->fields;
+		[$spans, $span_buffer] = $this->json_vector_items($this->function->field($stage, 'spans'), $fields['spans']->storage_type());
+		$begin = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', 2 * $field));
+		$count = $this->function->load($this->json_vector_element($spans, $span_buffer, 'i64', 2 * $field + 1));
+		$pool = $text ? 'text' : 'words';
+		$items = $this->json_vector_items($this->function->field($stage, $pool), $fields[$pool]->storage_type());
+		return $this->json_copy_staged_vector($vector, $items, $begin, $count);
+	}
+
+	/**
+	 * Copy a checked scalar span or rebuild its ordinary typed record elements.
+	 * @param array{scalar_place,buffer_type_definition} $pool Staged storage and buffer type for the selected span.
+	 */
+	private function json_copy_staged_vector(record_type_definition $vector, array $pool,
+		int|string $begin, int|string $count, ?\Closure $record = null): scalar_place
+	{
+		[$items, $buffer] = $pool;
+		$element = $buffer->element_type === type_string::instance() ? 'string' : 'i64';
+		$result = $this->record_slot($vector);
+		[$storage, $destination] = $this->json_vector_items($result, $vector);
+		$layout = $this->buffer_layout($destination->element_type);
+		$this->function->instructions[] = new collection_leaf('reserve', $storage, $count, buffer: $layout);
+		$position = $this->function->place();
+		$this->function->store($position, 0);
+		$test = $this->label('json_vector_test');
+		$body = $this->label('json_vector_item');
+		$end = $this->label('json_vector_end');
+		$this->jump($test);
+		$this->function->instructions[] = $test;
+		$index = $this->function->load($position);
+		$this->function->instructions[] = new lowered_branch('slt', $index, $count, $body, $end);
+		$this->function->instructions[] = $body;
+		$append = function () use ($begin, $index, $items, $buffer, $element, $record, $storage, $layout) {
+			$source = $this->function->define(scalar_opcode::add, [$begin, $index]);
+			$item = $this->json_vector_element($items, $buffer, $element, $source);
+			if ($record !== null) $item = $record($item);
+			$this->function->instructions[] = new collection_leaf('append', $storage, input: $item, buffer: $layout);
+		};
+		if ($record === null) $append();
+		else $this->scoped($append);
+		$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+		$this->jump($test);
+		$this->function->instructions[] = $end;
+		return $result;
+	}
+
+	private function json_vector_element(scalar_place $storage, buffer_type_definition $buffer, string $kind, int|string $index): scalar_place
+	{
+		$slot = $this->function->temporary_place($kind);
+		$this->function->instructions[] = new collection_leaf('buffer_index', $storage, $index, buffer: $this->buffer_layout($buffer->element_type));
+		$this->sequence_op(sequence_action::select, $buffer, $storage, $slot, $index);
+		return $slot;
+	}
+
+	/** Materialize an ordered schema through the same provider-owned buffer as an ordinary vector.
+	 * @param list<int|string> $items */
+	private function json_schema_vector(record_type_definition $type, array $items): scalar_place
+	{
+		$slot = $this->record_layout_slot($this->declarations->collect_layout($type, $this->function->layouts));
+		[$storage, $buffer] = $this->json_vector_items($slot, $type);
+		$layout = $this->buffer_layout($buffer->element_type);
+		$this->function->instructions[] = new collection_leaf('reserve', $storage, count($items), buffer: $layout);
+		foreach ($items as $item) {
+			if (is_string($item)) $value = $this->string_literal_slot($item);
+			else {
+				$value = $this->function->place();
+				$this->function->store($value, $item);
+			}
+			$this->function->instructions[] = new collection_leaf('append', $storage, input: $value, buffer: $layout);
+		}
+		return $slot;
+	}
+
+	/** @return array{scalar_place,buffer_type_definition} */
+	private function json_vector_items(scalar_place $slot, record_type_definition $type): array
+	{
+		$member = $type->declaration->root()->type_availability->collection_projections['vector']['values'];
+		$buffer = $type->declaration->fields[$member]->type_def();
+		return [$this->function->field($slot, $member), $buffer];
+	}
+
 	/** @param array<string,lowered_record_decoder> $schemas @param array<string,lowered_destructor> $drops @param array<string,scalar_signature> $factories */
 	private function decode_json_owner(record_decode_function $binding, lowered_optional_record $slot, scalar_place $input,
 		lowered_record_decoder $schema, array $schemas, array $drops, array $factories): void
@@ -330,6 +726,18 @@ trait Lowered_Optional_Records
 	/** Allocate and initialize a fully read class using ordinary ownership and unwind rules. */
 	private function construct_decoded_owner(record_type_definition $type, lowered_record_decoder $schema, scalar_place $stage): scalar_place
 	{
+		return $this->initialize_decoded_owner($type, function (scalar_place $receiver) use ($type, $schema, $stage) {
+			if ($stage->type === $receiver->type) {
+				$this->copy_record($receiver, $stage, move_strings: true, transfer_members: true, heap: true);
+			} else {
+				$this->initialize_fields($receiver, $type, $this->decoded_constructor_inputs($stage, $schema), heap: true);
+			}
+		});
+	}
+
+	/** Guard the allocated owner before initializing its fields and mark authored construction after success. */
+	private function initialize_decoded_owner(record_type_definition $type, \Closure $initialize): scalar_place
+	{
 		$layout = $this->declarations->layout($type, $this->function, true);
 		$this->register_owned_layout($layout);
 		$owner = $this->function->place('shared');
@@ -338,14 +746,10 @@ trait Lowered_Optional_Records
 		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
 		++$this->next_guard;
 		$receiver = $this->function->require_owner($owner, $layout);
-		if ($stage->type === $layout->name) {
-			$this->copy_record($receiver, $stage, move_strings: true, transfer_members: true, heap: true);
-		} else {
-			$this->initialize_fields($receiver, $type, $this->decoded_constructor_inputs($stage, $schema), heap: true);
-		}
+		$initialize($receiver);
 		if (($drop = $this->declarations->destructors[$type->name] ?? null) !== null) {
 			$this->function->destructors[$drop->record] = $drop;
-			$this->function->instructions[] = new lowered_owner_constructed($owner, $drop);
+			$this->function->instructions[] = new lowered_owner_constructed($owner, $drop, $this->allocated_type($type));
 		}
 		return $owner;
 	}
@@ -379,6 +783,13 @@ trait Lowered_Optional_Records
 		$this->copy_optional_record($this->optional_record_parts($result), $this->optional_record_parts($saved), consume: true, fresh: true);
 	}
 
+	/** Read presence through the representation selected by preparation. */
+	private function optional_record_presence(lowered_optional_record $slot): string
+	{
+		return $slot->present === null ? $this->function->define(scalar_opcode::result_present, [$slot->storage])
+			: $this->function->load($slot->present);
+	}
+
 	/** Clear an old value after evaluating its replacement, or handle assignment of null. */
 	private function retire_optional_record(lowered_optional_record $slot): void
 	{
@@ -389,14 +800,17 @@ trait Lowered_Optional_Records
 	/** Reset releases owned payload members without constructing a new source value. */
 	private function reset_optional_record(lowered_optional_record $slot): void
 	{
-		if ($slot->error !== null || $slot->alternate !== null || !$this->function->layouts[$slot->payload->type]->managed_value) {
+		if ($slot->payload->type === 'mixed') {
+			$this->function->instructions[] = new lowered_record_reset(lowered_cleanup_local::owned_storage($slot->payload));
+		}
+		if ($slot->present === null || $slot->error !== null || $slot->alternate !== null || !$this->function->layouts[$slot->payload->type]->managed_value) {
 			$this->retire_optional_record($slot);
 			return;
 		}
 		$this->begin_flow();
 		$done = $this->label('retired');
 		$live = $this->label('live');
-		$this->function->instructions[] = new lowered_branch('eq', $this->function->load($slot->present), 0, $done, $live);
+		$this->function->instructions[] = new lowered_branch('eq', $this->optional_record_presence($slot), 0, $done, $live);
 		$this->function->instructions[] = $live;
 		$this->scoped(function () use ($slot) {
 			$this->retire_optional_record($slot);
@@ -419,6 +833,8 @@ trait Lowered_Optional_Records
 				$this->clear_direct_carrier($this->function->field($target, $field));
 			} elseif ($nested?->managed_value) {
 				$this->reset_record_members($this->function->field($target, $field));
+			} elseif (isset($layout->root_exception_fields[$field])) {
+				$this->function->define(scalar_opcode::error_assign, [$this->function->field($target, $field), $this->native_value_slot('exception')]);
 			} elseif (($reset = inline_member_reset::tryFrom($kind)) !== null) {
 				$this->reset_inline_member($target, $field, $reset);
 			} elseif (field_lifetime::guarded($kind)) {
@@ -452,17 +868,30 @@ trait Lowered_Optional_Records
 			}
 			if ($slot->error !== null && self::error_type($source->type_def()) === 'exception') {
 				$error = $this->error_value($source, 'exception');
-				$this->require_record_result_error($error);
+				$this->function->instructions[] = $this->function->layouts[$slot->storage->type]->checked_result_service !== null
+					? new lowered_root_result_error(root_result_error_operation::validate, $error)
+					: Native_Carrier_Recipes::validate_error($error);
 				$this->reset_optional_record($slot);
 				$this->function->define(scalar_opcode::error_assign, [$slot->error, $error]);
 				return;
 			}
 			if ($conversion === value_conversion::sentinel_carrier) {
+				if ($slot->storage->type === 'ir_bool_text') {
+					$this->function->define(scalar_opcode::result_set_alternate, [$slot->storage, (int)($source->type_def()->state === 'true')]);
+					return;
+				}
+				if (!$fresh && $slot->payload->type === 'mixed') $this->reset_optional_record($slot);
 				$this->function->store($slot->alternate, $source->type_def()->state === 'true' ? 1 : 0);
 				$this->function->store($slot->present, 0);
 				return;
 			}
 			if ($conversion & value_conversion::RESULT_SUCCESS) {
+				if ($slot->storage->type === 'ir_bool_text') {
+					$stage = $this->function->place('string');
+					$this->initialize_string($stage, $source, $conversion & ~value_conversion::RESULT_SUCCESS);
+					$this->publish_optional_record($slot, $stage);
+					return;
+				}
 				$this->construct_success($slot, $source, $conversion & ~value_conversion::RESULT_SUCCESS);
 				$this->function->store($slot->present, 1);
 				return;
@@ -473,7 +902,7 @@ trait Lowered_Optional_Records
 				return;
 			}
 			if ($conversion === (value_conversion::WRAP | value_conversion::identity)) {
-				if ($fresh) {
+				if ($fresh && $slot->present !== null) {
 					$this->construct_payload($slot->payload, $source, true);
 					$this->function->store($slot->present, 1);
 					return;
@@ -511,20 +940,33 @@ trait Lowered_Optional_Records
 		elseif ($layout?->optional_payload !== null) $this->initialize_optional_record($this->optional_record_parts($target), $source, $conversion);
 		elseif (lowered_layout::direct_carrier($kind)) $this->write_direct_carrier($target, $source, $conversion);
 		elseif ($layout !== null) $this->construct_payload($target, $source, false);
+		elseif ($kind === 'mixed') {
+			$payload = $this->boxed_input(type_registry::resolve('mixed'), $source, $conversion);
+			$this->function->define(scalar_opcode::box_assign, [$target, $payload]);
+		}
 		elseif ($kind === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $target, $this->string_operand($source, $conversion));
 		else $this->function->store($target, $this->word_operand($kind === 'f64' ? type_float64::instance() : type_int64::instance(), $source, $conversion));
 	}
 
 	/** Copy or consume one live field through the ordinary value transfer operations. */
-	private function transfer_success(scalar_place $target, lowered_optional_record $from, bool $consume, bool $fresh = false): void
+	private function transfer_success(scalar_place $target, lowered_optional_record $from, bool $consume, bool $fresh = false, bool $heap = false): void
 	{
+		if ($from->storage->type === 'ir_bool_text') {
+			$this->function->define(scalar_opcode::result_copy_payload, [$target, $from->storage]);
+			return;
+		}
 		if ($consume && in_array($target->type, ['shared', 'weak', 'unique'], true)) {
 			$this->function->instructions[] = new lowered_owner_write($target, owner_opcode::take, $from->payload, null, false);
 		} else {
 			$this->copy_field($this->function->layouts[$from->storage->type], 'payload', $target, $from->payload,
-				move_strings: $consume, transfer_members: $consume, fresh: $fresh);
+				move_strings: $consume, transfer_members: $consume, heap: $heap, fresh: $fresh);
 		}
-		if ($consume) $this->function->store($from->present, 0);
+		if ($consume) {
+			if ($from->payload->type === 'mixed') {
+				$this->function->instructions[] = new lowered_record_reset(lowered_cleanup_local::owned_storage($from->payload));
+			}
+			$this->function->store($from->present, 0);
+		}
 	}
 
 	/** Successful inline records are truthy, so a present left arm already selects its payload. */
@@ -532,22 +974,10 @@ trait Lowered_Optional_Records
 	{
 		$source = $this->optional_record_operand($site->condition);
 		$this->begin_flow();
-		$this->short_selection($this->function->load($source->present), function () use ($target, $source) {
+		$this->short_selection($this->optional_record_presence($source), function () use ($target, $source) {
 			if ($source === $target) return;
 			$this->publish_optional_record($target, $this->stage_record($source->payload));
 		}, fn() => $this->write_optional_record($target, $site->when_false, $site->false_conversion));
-	}
-
-	/** Validate the failure before replacing the destination's selected state. */
-	private function require_record_result_error(scalar_place $error): void
-	{
-		$type = type_registry::exception();
-		$recipe = new cpp_inline_adapter('require_record_result_error',
-			[new cpp_adapter_parameter($type, 'error', cpp_adapter_mode::const_reference)], type_void::instance(),
-			'if (!error.has_error()) throw std::invalid_argument("result_requires_real_error");', false,
-			headers: ['stdexcept', ...$type->cpp_headers()]);
-		$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
-			[new lowered_runtime_argument('exception', $error)], null, adapter: new lowered_native_adapter($recipe));
 	}
 
 	/** Copy the live payload before retiring the target, or consume an already staged value. */
@@ -555,8 +985,13 @@ trait Lowered_Optional_Records
 		bool $assign_payload = false, bool $fresh = false): void
 	{
 		if ($from === $slot) return;
+		if ($slot->present === null) {
+			$this->function->define($consume ? scalar_opcode::collection_move_replace : scalar_opcode::error_assign,
+				[$slot->storage, $from->storage]);
+			return;
+		}
 		$this->begin_flow();
-		$this->short_selection($this->function->load($from->present), function () use ($slot, $from, $consume, $assign_payload, $fresh) {
+		$this->short_selection($this->optional_record_presence($from), function () use ($slot, $from, $consume, $assign_payload, $fresh) {
 			if ($fresh || $slot->error !== null || $slot->alternate !== null) {
 				$this->transfer_success($slot->payload, $from, $consume, $fresh);
 				$this->function->store($slot->present, 1);
@@ -574,6 +1009,10 @@ trait Lowered_Optional_Records
 	/** Commit using nonthrowing field transfers. Staging owns no authored cleanup. */
 	private function publish_optional_record(lowered_optional_record $slot, scalar_place $stage, bool $assign_payload = false): void
 	{
+		if ($slot->present === null) {
+			$this->function->define(scalar_opcode::nullable_take, [$slot->storage, $stage]);
+			return;
+		}
 		if (!$assign_payload) $this->reset_optional_record($slot);
 		if ($slot->payload->type === 'shared') {
 			$this->function->instructions[] = new lowered_owner_write($slot->payload, owner_opcode::take, $stage, null, false);
@@ -613,8 +1052,14 @@ trait Lowered_Optional_Records
 	{
 		if (isset($this->staged_operands[spl_object_id($source)])) return $this->staged_operands[spl_object_id($source)];
 		$operand = $this->evaluate_carrier($source, outer: true);
-		$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
+		$this->require_aggregate_success($operand);
 		return $operand->slot->payload;
+	}
+
+	/** Check the outer state before exposing the inline payload. */
+	private function require_aggregate_success(lowered_carrier_operand $operand): void
+	{
+		$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
 	}
 
 	/** A staged operand has already passed any outer result check. Otherwise project at its read site. */
@@ -642,10 +1087,12 @@ trait Lowered_Optional_Records
 	{
 		$operand = $this->evaluate_carrier($source, outer: true);
 		$slot = $operand->slot;
+		$selected = $slot instanceof lowered_optional_record ? $slot->payload : $slot;
+		$error = $slot instanceof lowered_optional_record ? $slot->error : null;
 		$this->begin_flow();
 		$this->short_selection($this->carrier_success($operand),
-			fn() => $this->with_operands([spl_object_id($source) => $slot->payload], fn() => $success($slot->payload)),
-			fn() => $failure($slot->error ?? $this->sentinel_word($operand)), $branches);
+			fn() => $this->with_operands([spl_object_id($source) => $selected], fn() => $success($selected)),
+			fn() => $failure($error ?? $this->sentinel_word($operand)), $branches);
 	}
 
 	/** A fresh output owns authored cleanup only after its first successful take. */

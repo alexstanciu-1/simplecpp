@@ -65,6 +65,10 @@ function publish_generated_modules(Library_Build $builder, string $dir, string $
     }
     if (isset($plan['resource_modules']['mysqli']) && sdk_boxed($plan)) {
         $catalog = $plan['resource_modules']['mysqli'];
+        // Native scalar_bind and db_slot tags are positional in the independent LLVM ABI.
+        check($catalog['ops']['execute_id_slice']['valueTail'] === ['int64','float64','string','null_t']
+            && $catalog['ops']['bind_param']['retainsSlots'] === ['int64','float64','string','mixed'],
+            'Incompatible mysqli pack tags');
         $types = ['mysqli', 'mysqli_batch', 'mysqli_cursor', 'mysqli_layout', 'mysqli_result', 'mysqli_stmt',
             'mysqli_transaction_state'];
         [$files, $keys] = sdk_resource_files($plan, 'mysqli', $types, array_keys($catalog['ops']));
@@ -129,7 +133,6 @@ CPP;
             'standard_input', 'standard_output', 'standard_error', 'error', 'open', 'tell', 'write',
             'read', 'read_line', 'seek', 'rewind', 'flush', 'eof', 'close',
         ]);
-        $native['php:func:fputcsv'] = 'scpp_write_csv';
         $keys[] = 'php:func:fputcsv';
         foreach (['SEEK_SET', 'SEEK_CUR', 'SEEK_END'] as $name) {
             $keys[] = "constant:const:$name";
@@ -139,7 +142,6 @@ CPP;
 #include "boot.hpp"
 #include "io_provider.hpp"
 #include <io/streams.inc>
-#include "csv_writer.inc"
 #include <io/unix_socket.hpp>
 #include "io_values.hpp"
 CPP;

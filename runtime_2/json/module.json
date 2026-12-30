@@ -1,0 +1,6 @@
+{
+    "name": "runtime-json",
+    "kind": "library",
+    "sources": ["writer.phs"],
+    "general_api": true
+}

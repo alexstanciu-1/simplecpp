@@ -42,13 +42,23 @@ function prepareCliHelpers(mixed $publication, array &$plan): void {
 
 function compilerCliCases(array $runtime, array $types): array {
     $cases = [];
+    if ($runtime['private_boxed_packed_history'] ?? false) {
+        foreach (['cli_args', 'cli_argv'] as $alias) $cases[] = "\t\t\t'php:func:$alias' => runtime_factory::entry_mixed_arguments,";
+    }
     foreach ($runtime['cli_helpers'] ?? [] as $name => $op) {
+        if (($op['symbol'] ?? null) === 'entry.arguments') {
+            requireThat($op['result'] === 'vector_string' && $op['parameters'] === [], 'Invalid Runtime 2 argument snapshot signature');
+            foreach ($op['keys'] as $key) $cases[] = "\t\t\t'$key' => runtime_factory::entry_arguments,";
+            continue;
+        }
         $inputs = array_map(static fn($t) => "type_{$types[$t]}::instance()", $op['parameters']);
+        $symbol = $op['symbol'] ?? "::scpp::cli::$name";
+        $service = $symbol === 'entry.environment' ? ", service_name: 'entry-environment'" : '';
         foreach ($op['keys'] as $key) {
             $alias = substr($key, strrpos($key, ':') + 1);
             $cases[] = "\t\t\t'$key' => \$bindings[\$key] ??= new runtime_function('$alias', [" . implode(', ', $inputs)
-                . "], type_{$types[$op['result']]}::instance(), '::scpp::cli::$name', '{$op['header']}', const_reference_mask: "
-                . ((1 << count($inputs)) - 1) . ', exact_arguments: true),';
+                . "], type_{$types[$op['result']]}::instance(), '$symbol', '{$op['header']}', const_reference_mask: "
+                . ((1 << count($inputs)) - 1) . ", exact_arguments: true$service),";
         }
     }
     return $cases;

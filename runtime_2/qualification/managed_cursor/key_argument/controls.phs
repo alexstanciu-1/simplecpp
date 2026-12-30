@@ -1,0 +1,27 @@
+function keyed_success_target(unique<FrameKeyFields> $owner, int $suffix): int {
+    echo "called|";
+    return $owner->n + $suffix;
+}
+
+function keyed_owner_first(unique<FrameKeyFields> $owner): Iterator<int,string> {
+    try {
+        try {
+            yield "a prior heap key\0with live bytes" => 1;
+            yield "a pending heap key\0before arguments" => keyed_success_target(owner: move($owner), suffix: frame_call_word(0));
+        } finally { echo "inner|"; }
+    } finally { echo "outer|"; }
+}
+
+function keyed_suffix_first(unique<FrameKeyFields> $owner): Iterator<int,string> {
+    try {
+        yield "ready" => 1;
+        yield "failed" => keyed_success_target(suffix: frame_call_word(0), owner: move($owner));
+    } finally { echo "P|"; }
+}
+
+function keyed_success(unique<FrameKeyFields> $owner): Iterator<int,string> {
+    try {
+        yield "" => 1;
+        yield "next" => keyed_success_target(suffix: frame_call_word(7), owner: move($owner));
+    } finally { echo "P|"; }
+}

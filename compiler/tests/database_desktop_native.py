@@ -119,7 +119,8 @@ def private_database(work, *, default_endpoint=False, server_env=None):
         if os.getuid() == 0:
             transport.append('--user=root')
     subprocess.run(['mariadb-install-db','--no-defaults','--datadir='+str(work/'data'),
-                    '--auth-root-authentication-method=normal'], stdout=subprocess.DEVNULL,check=True)
+                    '--auth-root-authentication-method=normal'], stdout=subprocess.DEVNULL,check=True,
+                   env=dict(os.environ, TMPDIR=str(work.resolve())))
     with (work/'server.log').open('w') as log:
         proc = subprocess.Popen(['mariadbd','--no-defaults','--datadir='+str(work/'data'),*transport,
                                  '--general-log', '--general-log-file='+str(work/'commands.log'),

@@ -1,0 +1,52 @@
+$argv=cli_arguments();
+$handle curl_handle=curl_request_init();
+$alias=$handle;
+$url mixed=$argv[1];
+$on mixed=true;
+$timeout mixed=5;
+$body mixed="A\0B";
+$headers mixed=[];
+$headers["0"]="X-Curl-Proof-Z: first";
+$headers[1]="X-Curl-Proof-A: second";
+$headers[2]="X-Curl-Proof-Z: third";
+if (!configure($handle,CURLOPT_URL,$url) || !configure($alias,CURLOPT_POST,$on) || !configure($handle,CURLOPT_TIMEOUT,$timeout)
+    || !configure($handle,CURLOPT_POSTFIELDS,$body) || !configure($alias,CURLOPT_HTTPHEADER,$headers)) { return 61; }
+$headers[0]="X-Curl-Proof-Z: caller changed";
+$headers=[];
+$original curl_response=curl_request_exec($alias);
+if ($original->body !== "POST|Z:first|A:second|Z:third|A\0B") { return 62; }
+echo $original->body,"\n";
+
+$null mixed=null;
+$float mixed=1.5;
+$invalid_timeout mixed=-1;
+$invalid_url mixed="bad\0url";
+if (configure($alias,CURLOPT_URL,$null) || curl_errno($handle) !== 43 || curl_error($handle) !== "unsupported curl option value") { return 63; }
+if (is_success(curl_request_getinfo($alias,CURLINFO_RESPONSE_CODE)) || curl_error($handle) !== "no curl response available") { return 64; }
+if (configure($alias,CURLOPT_TIMEOUT,$float) || curl_error($handle) !== "unsupported curl option value") { return 65; }
+if (configure($handle,CURLOPT_TIMEOUT,$invalid_timeout) || curl_error($alias) !== "invalid timeout") { return 66; }
+if (configure($alias,CURLOPT_URL,$invalid_url) || curl_error($handle) !== "curl text option contains NUL") { return 67; }
+
+$packed mixed=[];
+$packed[0]="X-Curl-Proof-Z: uncommitted";
+$packed[1]=7;
+if (configure($alias,CURLOPT_URL,$packed) || curl_error($handle) !== "curl header must be a string") { return 68; }
+$packed[1]="bad\0header";
+if (configure($alias,CURLOPT_HTTPHEADER,$packed) || curl_error($handle) !== "curl header contains NUL") { return 69; }
+if (configure($alias,CURLOPT_URL,$packed) || curl_error($handle) !== "invalid handle or header option") { return 70; }
+$keyed mixed=[];
+$keyed["word"]="X-Curl-Proof-Z: rejected";
+if (configure($alias,CURLOPT_HTTPHEADER,$keyed) || curl_error($handle) !== "unsupported curl option value") { return 71; }
+$history mixed=[];
+$history[0]="X-Curl-Proof-Z: kept";
+$history[2]="X-Curl-Proof-A: prior sparse";
+if (!$history->remove(2) || configure($alias,CURLOPT_HTTPHEADER,$history) || curl_error($handle) !== "unsupported curl option value") { return 72; }
+$preserved curl_response=curl_request_exec($handle);
+if ($preserved->body !== $original->body || curl_errno($alias) !== 0) { return 73; }
+echo "rollback|";
+if (!configure($alias,CURLOPT_HTTPHEADER,$headers) || !configure($alias,CURLOPT_POSTFIELDS,"")) { return 74; }
+$empty string=curl_exec($handle);
+if ($empty !== "POST|none|") { return 75; }
+if (!curl_close($handle) || configure($alias,CURLOPT_URL,$null) || curl_error($handle) !== "unsupported curl option value") { return 76; }
+if (configure($alias,CURLOPT_URL,$url) || curl_error($handle) !== "invalid or closed curl handle") { return 77; }
+echo "empty|closed";

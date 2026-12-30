@@ -30,12 +30,11 @@ mode.add_argument('--check-disabled', action='store_true', help='verify the core
 options = parser.parse_args()
 if not (options.configured or options.check_disabled):
     run('cmake', '--preset', 'default', '-DSCPP_ENABLE_FILESYSTEM=ON')
-    run('cmake', '--build', '--preset', 'default', '--target', 'scpp_filesystem')
+    run('cmake', '--build', '--preset', 'default', '--target', 'scpp_standard_sdk')
 
 out.mkdir(parents=True, exist_ok=True)
 toolchain = out / 'toolchain.json'
-toolchain.write_text(json.dumps({'cxx': 'clang++', 'flags': ['-std=c++23', '-O2', '-stdlib=libc++',
-                                '-I', str(root / 'runtime/generated/public')]}))
+toolchain.write_text(json.dumps({'cxx': 'clang++', 'flags': ['-std=c++23', '-O2', '-stdlib=libc++']}))
 command = ['php', root / 'compiler/main.php', 'build', app, build / 'native-layout/facts.json',
            out / 'generated', out / 'native', toolchain]
 if options.check_disabled:

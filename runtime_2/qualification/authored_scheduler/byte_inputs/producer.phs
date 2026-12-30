@@ -1,0 +1,14 @@
+async function observe_byte(byte $input, bool $fail): int {
+    await async_sleep_ms(1);
+    echo "saved:", (int)$input, "|";
+    try {
+        return (int)$input;
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", (int)$input, "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+async function relay_byte(byte $input, bool $fail): int {
+    return await observe_byte($input, $fail);
+}

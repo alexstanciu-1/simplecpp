@@ -1,0 +1,175 @@
+namespace fields;
+
+// SHA-256 content identity using the preview digest's round constants.
+function initialize_digest_constants(buffer<int,64> &$constants): void {
+    $constants->construct_next(0x428a2f98);
+    $constants->construct_next(0x71374491);
+    $constants->construct_next(0xb5c0fbcf);
+    $constants->construct_next(0xe9b5dba5);
+    $constants->construct_next(0x3956c25b);
+    $constants->construct_next(0x59f111f1);
+    $constants->construct_next(0x923f82a4);
+    $constants->construct_next(0xab1c5ed5);
+    $constants->construct_next(0xd807aa98);
+    $constants->construct_next(0x12835b01);
+    $constants->construct_next(0x243185be);
+    $constants->construct_next(0x550c7dc3);
+    $constants->construct_next(0x72be5d74);
+    $constants->construct_next(0x80deb1fe);
+    $constants->construct_next(0x9bdc06a7);
+    $constants->construct_next(0xc19bf174);
+    $constants->construct_next(0xe49b69c1);
+    $constants->construct_next(0xefbe4786);
+    $constants->construct_next(0x0fc19dc6);
+    $constants->construct_next(0x240ca1cc);
+    $constants->construct_next(0x2de92c6f);
+    $constants->construct_next(0x4a7484aa);
+    $constants->construct_next(0x5cb0a9dc);
+    $constants->construct_next(0x76f988da);
+    $constants->construct_next(0x983e5152);
+    $constants->construct_next(0xa831c66d);
+    $constants->construct_next(0xb00327c8);
+    $constants->construct_next(0xbf597fc7);
+    $constants->construct_next(0xc6e00bf3);
+    $constants->construct_next(0xd5a79147);
+    $constants->construct_next(0x06ca6351);
+    $constants->construct_next(0x14292967);
+    $constants->construct_next(0x27b70a85);
+    $constants->construct_next(0x2e1b2138);
+    $constants->construct_next(0x4d2c6dfc);
+    $constants->construct_next(0x53380d13);
+    $constants->construct_next(0x650a7354);
+    $constants->construct_next(0x766a0abb);
+    $constants->construct_next(0x81c2c92e);
+    $constants->construct_next(0x92722c85);
+    $constants->construct_next(0xa2bfe8a1);
+    $constants->construct_next(0xa81a664b);
+    $constants->construct_next(0xc24b8b70);
+    $constants->construct_next(0xc76c51a3);
+    $constants->construct_next(0xd192e819);
+    $constants->construct_next(0xd6990624);
+    $constants->construct_next(0xf40e3585);
+    $constants->construct_next(0x106aa070);
+    $constants->construct_next(0x19a4c116);
+    $constants->construct_next(0x1e376c08);
+    $constants->construct_next(0x2748774c);
+    $constants->construct_next(0x34b0bcb5);
+    $constants->construct_next(0x391c0cb3);
+    $constants->construct_next(0x4ed8aa4a);
+    $constants->construct_next(0x5b9cca4f);
+    $constants->construct_next(0x682e6ff3);
+    $constants->construct_next(0x748f82ee);
+    $constants->construct_next(0x78a5636f);
+    $constants->construct_next(0x84c87814);
+    $constants->construct_next(0x8cc70208);
+    $constants->construct_next(0x90befffa);
+    $constants->construct_next(0xa4506ceb);
+    $constants->construct_next(0xbef9a3f7);
+    $constants->construct_next(0xc67178f2);
+}
+
+function digest_rotate(int $value, int $bits): int {
+    return ($value >> $bits) | (($value << (32 - $bits)) & 0xffffffff);
+}
+
+function compress_digest_block(buffer<int,8> &$state, buffer<int,64> &$words,
+    const buffer<int,64> &$constants): void {
+    // Words are represented as nonnegative int values and reduced modulo 2^32.
+    for ($index = 16; $index < 64; ++$index) {
+        $x = $words->read_initialized($index - 15);
+        $y = $words->read_initialized($index - 2);
+        $word = $words->read_initialized($index - 16) + $words->read_initialized($index - 7);
+        $word += digest_rotate($x, 7) ^ digest_rotate($x, 18) ^ ($x >> 3);
+        $word += digest_rotate($y, 17) ^ digest_rotate($y, 19) ^ ($y >> 10);
+        $words->construct_next($word & 0xffffffff);
+    }
+    $a = $state->read_initialized(0);
+    $b = $state->read_initialized(1);
+    $c = $state->read_initialized(2);
+    $d = $state->read_initialized(3);
+    $e = $state->read_initialized(4);
+    $f = $state->read_initialized(5);
+    $g = $state->read_initialized(6);
+    $h = $state->read_initialized(7);
+    for ($index = 0; $index < 64; ++$index) {
+        $first = $h + (digest_rotate($e, 6) ^ digest_rotate($e, 11) ^ digest_rotate($e, 25))
+            + (($e & $f) ^ ((~$e) & $g)) + $constants->read_initialized($index) + $words->read_initialized($index);
+        $second = (digest_rotate($a, 2) ^ digest_rotate($a, 13) ^ digest_rotate($a, 22))
+            + (($a & $b) ^ ($a & $c) ^ ($b & $c));
+        $h = $g;
+        $g = $f;
+        $f = $e;
+        $e = ($d + $first) & 0xffffffff;
+        $d = $c;
+        $c = $b;
+        $b = $a;
+        $a = ($first + $second) & 0xffffffff;
+    }
+    $state->replace_initialized(0, ($state->read_initialized(0) + $a) & 0xffffffff);
+    $state->replace_initialized(1, ($state->read_initialized(1) + $b) & 0xffffffff);
+    $state->replace_initialized(2, ($state->read_initialized(2) + $c) & 0xffffffff);
+    $state->replace_initialized(3, ($state->read_initialized(3) + $d) & 0xffffffff);
+    $state->replace_initialized(4, ($state->read_initialized(4) + $e) & 0xffffffff);
+    $state->replace_initialized(5, ($state->read_initialized(5) + $f) & 0xffffffff);
+    $state->replace_initialized(6, ($state->read_initialized(6) + $g) & 0xffffffff);
+    $state->replace_initialized(7, ($state->read_initialized(7) + $h) & 0xffffffff);
+    $words->clear();
+}
+
+function digest_length_byte(int $length, int $position): int {
+    // Read a byte of the 64-bit bit count without multiplying the entire length.
+    if ($position === 0) { return ($length & 31) << 3; }
+    return ($length >> (8 * $position - 3)) & 255;
+}
+
+export function digest_hex(const string &$input): string {
+    $constants buffer<int,64>;
+    initialize_digest_constants($constants);
+    $state buffer<int,8>;
+    $state->construct_next(0x6a09e667);
+    $state->construct_next(0xbb67ae85);
+    $state->construct_next(0x3c6ef372);
+    $state->construct_next(0xa54ff53a);
+    $state->construct_next(0x510e527f);
+    $state->construct_next(0x9b05688c);
+    $state->construct_next(0x1f83d9ab);
+    $state->construct_next(0x5be0cd19);
+    $words buffer<int,64>;
+    $length = strlen($input);
+    $offset = 0;
+    while ($length - $offset >= 64) {
+        for ($index = 0; $index < 16; ++$index) {
+            $start = $offset + 4 * $index;
+            $words->construct_next(((int)$input[$start] << 24) | ((int)$input[$start + 1] << 16)
+                | ((int)$input[$start + 2] << 8) | (int)$input[$start + 3]);
+        }
+        compress_digest_block($state, $words, $constants);
+        $offset += 64;
+    }
+
+    $remaining = $length - $offset;
+    $tail_length = $remaining < 56 ? 64 : 128;
+    $word = 0;
+    for ($index = 0; $index < $tail_length; ++$index) {
+        $value = 0;
+        if ($index < $remaining) { $value = (int)$input[$offset + $index]; }
+        elseif ($index === $remaining) { $value = 128; }
+        elseif ($index >= $tail_length - 8) { $value = digest_length_byte($length, $tail_length - 1 - $index); }
+        $word = ($word << 8) | $value;
+        if (($index & 3) === 3) {
+            $words->construct_next($word);
+            $word = 0;
+        }
+        if (($index & 63) === 63) { compress_digest_block($state, $words, $constants); }
+    }
+
+    $digits = "0123456789abcdef";
+    $output = str_repeat("0", 64);
+    for ($index = 0; $index < 8; ++$index) {
+        $word = $state->read_initialized($index);
+        for ($digit = 0; $digit < 8; ++$digit) {
+            $output[$index * 8 + $digit] = $digits[($word >> (28 - $digit * 4)) & 15];
+        }
+    }
+    return move($output);
+}

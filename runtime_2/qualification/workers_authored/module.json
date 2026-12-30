@@ -1,0 +1,12 @@
+{
+  "name": "admission",
+  "entry": "main.phs",
+  "general_api": true,
+  "sources": [
+    "main.phs",
+    "admission.phs",
+    "schedule.phs",
+    "pool_slots.phs",
+    "delivery.phs"
+  ]
+}

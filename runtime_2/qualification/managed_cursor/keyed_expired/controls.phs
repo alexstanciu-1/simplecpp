@@ -1,0 +1,26 @@
+function fail_expired_key(): void {
+    echo "fail|";
+    throw new Exception("producer failure");
+}
+
+function replace_expired_failure(): void {
+    echo "inner|";
+    throw new Exception("replacement");
+}
+
+function expiry_pending(weak<FrameKeyFields> $watch, int $key): Iterator<weak<FrameKeyFields>,int> {
+    try {
+        try {
+            yield $key => $watch;
+            fail_expired_key();
+            yield 21 => $watch;
+        } finally { replace_expired_failure(); }
+    } finally { echo "outer|"; }
+}
+
+function expiry_drain(weak<FrameKeyFields> $watch, int $key): Iterator<weak<FrameKeyFields>,int> {
+    try {
+        yield $key => $watch;
+        yield 21 => $watch;
+    } finally { echo "done|"; }
+}

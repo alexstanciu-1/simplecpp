@@ -1,0 +1,13 @@
+$input vector<string> = ["a"];
+$output hash<string,int> = [31 => "prior"];
+$count = 97;
+try {
+    try {
+        take($output, $ok) = preg_filter("/[/", "X", $input, -2, $count);
+    } catch (Exception $error) {
+        echo "caught";
+    }
+} finally {
+    echo $output[31], ":", $count;
+}
+return 0;

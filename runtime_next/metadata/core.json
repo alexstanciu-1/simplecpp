@@ -1,5 +1,5 @@
 {
-  "units": ["calls.phs", "leaf.phs"],
+  "units": ["calls.phs", "leaf.phs", "output.phs"],
   "namespace": "scpp\\native\\libc",
   "headers": ["stdlib.h", "unistd.h", "strings.h", "string.h", "time.h"],
   "records": {
@@ -10,11 +10,16 @@
     "memory.release": {"symbol":"free", "parameters":["void*"], "result":"void"}
   },
   "functions": {
+    "read": {
+      "symbol":"read", "inputs":["int","WritableBytes","int"],
+      "arguments":[["int",0],["void*","output_data:1"],["size_t","output_limit:1"]], "result":"ssize_t",
+      "output":{"parameter":1,"limit":2,"written":"return","success":"nonnegative"}
+    },
     "first_bit": {
       "symbol":"ffsll", "inputs":["int"], "arguments":[["long long",0]], "result":"int"
     },
     "write_stdout": {
-      "symbol":"write", "inputs":["string"], "arguments":[["int",{"constant":1}],["const void*","data:0"],["size_t","length:0"]], "result":"ssize_t"
+      "symbol":"write", "inputs":["ReadableBytes"], "arguments":[["int",{"constant":1}],["const void*","data:0"],["size_t","length:0"]], "result":"ssize_t"
     },
     "prefix_length": {
       "symbol":"strnlen", "inputs":["string"], "arguments":[["const char*","data:0"],["size_t","length:0"]], "result":"size_t"

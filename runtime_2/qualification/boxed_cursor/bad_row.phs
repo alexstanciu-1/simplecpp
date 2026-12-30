@@ -1,0 +1,6 @@
+$m mixed=[true,2.875,"owned text in the reached non-numeric row"];
+$v int = 0;
+try {
+	foreach (walk_mixed($m) as $v) { echo $v; }
+} catch (Exception $err) { echo "catch"; }
+finally { echo ":"; echo $v; }

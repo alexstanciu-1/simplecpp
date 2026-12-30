@@ -1,0 +1,58 @@
+namespace json;
+
+export function encode_string(const string &$value): result<string> {
+    $out string = chr(34);
+    $hex string = "0123456789ABCDEF";
+    $begin = 0;
+    $length = strlen($value);
+    for ($i = 0; $i < $length; ++$i) {
+        $code = (int)$value[$i];
+        $escape = match ($code) {
+            34 => 34, 92 => 92, 8 => 98, 9 => 116, 10 => 110, 12 => 102, 13 => 114,
+            default => 0
+        };
+        if ($code >= 32 && $escape === 0) { continue; }
+        if ($i > $begin) { $out .= substr($value, $begin, $i - $begin); }
+        $out .= chr(92);
+        if ($escape !== 0) { $out .= chr($escape); }
+        else { $out .= "u00" . substr($hex, $code >> 4, 1) . substr($hex, $code & 15, 1); }
+        $begin = $i + 1;
+    }
+    if ($begin < $length) { $out .= substr($value, $begin, $length - $begin); }
+    return $out . chr(34);
+}
+
+export function encode_int64(int $value): result<string> {
+    return (string)$value;
+}
+
+export function encode_bool(bool $value): result<string> {
+    return $value ? "true" : "false";
+}
+
+export function encode_nullable_int64(const ?int &$value): result<string> {
+    if (!isset($value)) { return "null"; }
+    return encode_int64((int)$value);
+}
+
+export function encode_nullable_bool(const ?bool &$value): result<string> {
+    if (!isset($value)) { return "null"; }
+    return encode_bool((bool)$value);
+}
+
+export function encode_nullable_string(const ?string &$value): result<string> {
+    if (!isset($value)) { return "null"; }
+    $text string = $value ?? "";
+    return encode_string($text);
+}
+
+export function encode_float64(float $value): result<string> {
+    // Infinity minus itself and every NaN compare unequal to zero.
+    if (($value - $value) !== 0.0) { return new Exception("json_encode: non-finite float is not supported"); }
+    return json_finite_decimal($value);
+}
+
+export function encode_nullable_float64(const ?float &$value): result<string> {
+    if (!isset($value)) { return "null"; }
+    return encode_float64((float)$value);
+}

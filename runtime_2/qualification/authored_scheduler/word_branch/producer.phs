@@ -1,0 +1,16 @@
+struct ObservedWord {
+    public int $n = 31;
+}
+async function read_word_owner(shared<ObservedWord> $value, bool $different, bool $fail):int {
+    echo "L|";
+    await async_sleep_ms(1);
+    if ($fail) throw new Exception("left failed");
+    return $different ? $value->n - 1 : $value->n;
+}
+async function read_word_observer(weak<ObservedWord> $value, bool $fail):int {
+    echo "R|";
+    await async_sleep_ms(2);
+    if ($fail) throw new Exception("right failed");
+    $locked = lock($value);
+    return $locked === null ? 0 : $locked->n;
+}

@@ -1,0 +1,104 @@
+namespace regex;
+
+function prepare_boxed_callback_rules(const vector<string> &$patterns, vector<CallbackRule> &$rules,
+                                      int $limit, int $flags): CallbackRenderers {
+    \regex_require_boxed_callback_flags(($flags & 768) === $flags);
+    $renderers CallbackRenderers;
+    $renderers->uses_names = true;
+    $renderers->capture_flags = $flags;
+    prepare_callback_rules($patterns, $renderers, $rules, $limit, $flags);
+    return move($renderers);
+}
+
+function apply_boxed_callback_rules(const vector<string> &$patterns, const function<string(mixed)> &$callback,
+                                    const CallbackRenderers &$renderers, vector<CallbackRule> &$rules,
+                                    string &$value, int $limit, int &$total): bool {
+    $size = count($patterns);
+    $discarded_count = 0;
+    for ($index = 0; $index < $size; ++$index) {
+        $pattern = $patterns[$index];
+        if (!prepare_callback_rule($pattern, $renderers, $rules, $index)) {return false;}
+        $rule = $rules[$index];
+        $input = $value;
+        $aliases = $rule->aliases;
+        if (!rewrite_boxed_callback_row($input, $callback, $aliases, $rule->declared, $rule->code, $rule->data,
+                                         $rule->options, $limit, $renderers->capture_flags, $total, $discarded_count, $value)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function callback_rules_boxed_scalar(const vector<string> &$pattern, const function<string(mixed)> &$callback,
+                                            const string &$subject, int $limit, int &$count, int $flags): result_or_false<string> {
+    $patterns = $pattern;
+    $rules vector<CallbackRule> = [];
+    $renderers = prepare_boxed_callback_rules($patterns, $rules, $limit, $flags);
+    $total = 0;
+    try {
+        $value = $subject;
+        if (!apply_boxed_callback_rules($patterns, $callback, $renderers, $rules, $value, $limit, $total)) {return false_sentinel;}
+        return $value;
+    } finally {
+        $count = $total;
+        close_callback_rules($rules);
+    }
+}
+
+export function callback_rules_boxed_vector(const vector<string> &$pattern, const function<string(mixed)> &$callback,
+                                            const vector<string> &$subject, int $limit, int &$count, int $flags): result_or_false<vector<string>> {
+    $patterns = $pattern;
+    $rules vector<CallbackRule> = [];
+    $renderers = prepare_boxed_callback_rules($patterns, $rules, $limit, $flags);
+    $total = 0;
+    try {
+        $input = $subject;
+        $output vector<string> = [];
+        if (count($input) === 0 && !validate_empty_callback_subject($patterns, $renderers, $rules)) {return false_sentinel;}
+        foreach ($input as $original) {
+            $value = $original;
+            if (!apply_boxed_callback_rules($patterns, $callback, $renderers, $rules, $value, $limit, $total)) {return false_sentinel;}
+            $output[] = move($value);
+        }
+        return move($output);
+    } finally {
+        $count = $total;
+        close_callback_rules($rules);
+    }
+}
+
+function collect_boxed_callback_rules_hash<K>(const vector<string> &$pattern, const function<string(mixed)> &$callback,
+                                              const hash<string,K> &$subject, int $limit, int &$count, int $flags,
+                                              hash<string,K> &$output): bool where K:HashKey {
+    $patterns = $pattern;
+    $rules vector<CallbackRule> = [];
+    $renderers = prepare_boxed_callback_rules($patterns, $rules, $limit, $flags);
+    $total = 0;
+    try {
+        $input = $subject;
+        if (count($input) === 0) {return validate_empty_callback_subject($patterns, $renderers, $rules);}
+        foreach ($input as $key => $original) {
+            $value = $original;
+            if (!apply_boxed_callback_rules($patterns, $callback, $renderers, $rules, $value, $limit, $total)) {return false;}
+            $output[$key] = move($value);
+        }
+        return true;
+    } finally {
+        $count = $total;
+        close_callback_rules($rules);
+    }
+}
+
+export function callback_rules_boxed_int_keys(const vector<string> &$pattern, const function<string(mixed)> &$callback,
+                                              const hash<string,int> &$subject, int $limit, int &$count, int $flags): result_or_false<hash<string,int>> {
+    $output hash<string,int> = [];
+    if (!collect_boxed_callback_rules_hash<int>($pattern, $callback, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}
+
+export function callback_rules_boxed_string_keys(const vector<string> &$pattern, const function<string(mixed)> &$callback,
+                                                 const hash<string,string> &$subject, int $limit, int &$count, int $flags): result_or_false<hash<string,string>> {
+    $output hash<string,string> = [];
+    if (!collect_boxed_callback_rules_hash<string>($pattern, $callback, $subject, $limit, $count, $flags, $output)) {return false_sentinel;}
+    return move($output);
+}

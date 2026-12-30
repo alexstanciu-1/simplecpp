@@ -38,8 +38,7 @@ final class Cpp_Scalar_Uses
 				$this->body($step->body);
 			} elseif ($step instanceof lowered_callback_view) {
 				foreach ($step->closure->captures as $capture) $this->count($capture);
-			} elseif ($step instanceof lowered_repeat_output) $this->count($step->count);
-			elseif ($step instanceof lowered_hash_slot) $this->count($step->key);
+			} elseif ($step instanceof lowered_hash_slot) $this->count($step->key);
 			elseif ($step instanceof lowered_destination_append) {
 				foreach ($step->fields as $field) $this->count($field);
 			} elseif ($step instanceof lowered_buffer_range) {
@@ -47,7 +46,10 @@ final class Cpp_Scalar_Uses
 				$this->count($step->at);
 				$this->count($step->start);
 				$this->count($step->count);
-			} elseif ($step instanceof collection_leaf) $this->count($step->index);
+			} elseif (($step instanceof runtime_word_operation) || ($step instanceof sparse_mutation)) {
+				foreach ($step->args as $arg) $this->count($arg);
+			}
+			elseif ($step instanceof collection_leaf) $this->count($step->index);
 			elseif ($step instanceof collection_word_result) $this->count($step->word);
 			elseif ($step instanceof lowered_vector_binding || $step instanceof lowered_sequence_op) $this->count($step->index);
 			elseif ($step instanceof lowered_exit || $step instanceof scalar_store) $this->count($step->value);

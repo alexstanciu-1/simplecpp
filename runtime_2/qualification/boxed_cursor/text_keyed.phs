@@ -1,0 +1,21 @@
+$m mixed=[7=>1,"first long key from the mixed capture\0tail"=>2,"last"=>3];
+$c = text_keys($m);
+$m->clear();
+$saved = "";
+foreach ($c as $key => $value) {
+	echo $key, ":", $value, ";";
+	$saved = $key;
+}
+echo "|", $saved, "|";
+$d dynamic=["first long key from the dynamic capture\0tail"=>4,"other"=>5,"last"=>6];
+$c2 = dynamic_text_keys($d);
+foreach ($c2 as $key => $value) {
+	$d["other"] = true;
+	$d[] = 9;
+	$saved = $key;
+	echo $value, ";";
+	break;
+}
+foreach ($c2 as $value) { echo $value; }
+$d->clear();
+echo "|", $saved;

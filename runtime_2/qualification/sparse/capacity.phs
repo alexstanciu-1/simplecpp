@@ -1,0 +1,1 @@
+    public function iteration_capacity():int {return __runtime_sparse_capacity($this->slots);}

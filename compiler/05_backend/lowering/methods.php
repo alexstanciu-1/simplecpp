@@ -86,6 +86,17 @@ trait Lowered_Methods
 		$result = $signature->void || $destination !== null ? null : $this->function->place(
 			$signature->return_origin === null ? $signature->output : 'ref_' . $signature->output);
 		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner, $method) {
+			if ($site->reproject_suspended_receiver) {
+				$handle = $this->owner_snapshot(builtin_drop::shared, $receiver);
+				$this->function->instructions[] = new lowered_owner_require($handle);
+				$arguments = $this->arguments($site, $signature, true);
+				$record = $receiver->member_type()->receiver_record();
+				$payload = $this->function->require_owner($handle, $this->declarations->layout($record, $this->function, true));
+				$payload = $this->function->base_place($payload, $owner);
+				$value = $this->emit_bound_call($site, $signature, $destination, $payload, null, $handle, $arguments);
+				if ($result !== null) $this->function->store($result, $value);
+				return;
+			}
 			$access = $site->receiver_access;
 			if ($access === record_access::checked_inline) {
 				$payload = $this->checked_record_payload($receiver);
@@ -94,6 +105,7 @@ trait Lowered_Methods
 			} else {
 				$handle = $this->record_owner($access ?? Scalar_Lowering::unsupported($receiver), $receiver);
 				if ($method->parent->kind === record_kind::interface_type) {
+					$this->requirements?->require_at('object-identity', $site);
 					$payload = $this->function->require_owner($handle, null);
 					$slot = $this->function->interface_target($handle, $signature);
 					$value = $this->bound_call($site, $signature, $destination, $payload, $slot, control: $handle);
@@ -129,27 +141,30 @@ trait Lowered_Methods
 		$this->scoped(function () use ($slot, $source, $type, $layout, $signature, $constructor, $drop) {
 			$arguments = $this->arguments($source, $signature, true, $constructor);
 			$tmp = $this->function->place($slot->type);
+			$tracks_completion = $this->owner_tracks_completion($tmp);
 			if ($layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
 				$this->register_owned_layout($layout);
 				$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true,
-					allocated_type: $this->allocated_type($type), default_layout: $layout);
+					allocated_type: $this->allocated_type($type), default_layout: $layout, constructing: $tracks_completion);
 			} else {
 				$initial = $this->function->place($layout->name);
 				$this->zero_payload($initial);
-				$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, $initial, $this->allocated_type($type));
+				$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true,
+					$initial, $this->allocated_type($type), constructing: $tracks_completion);
 			}
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp);
 			++$this->next_guard;
 			$receiver = $this->function->require_owner($tmp, $layout);
-			if ($type->needs_construction_control()) {
+			$observed = $type->needs_construction_control();
+			if ($observed && !$tracks_completion) {
 				// Weak locks must fail until every base and derived initializer has returned.
 				$this->scoped(function () use ($tmp, $type, $receiver, $signature, $arguments) {
 					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::construction, $tmp);
 					++$this->next_guard;
 					$this->invoke_constructor($type, $receiver, $signature, $arguments, $tmp);
 				});
-			} else $this->invoke_constructor($type, $receiver, $signature, $arguments);
-			if ($drop !== null) $this->function->instructions[] = new lowered_owner_constructed($tmp, $drop);
+			} else $this->invoke_constructor($type, $receiver, $signature, $arguments, $observed ? $tmp : null);
+			if ($drop !== null || $tracks_completion) $this->function->instructions[] = new lowered_owner_constructed($tmp, $drop, $this->allocated_type($type));
 			$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::take, $tmp, null, false);
 		});
 	}

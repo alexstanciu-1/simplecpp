@@ -1,0 +1,13 @@
+data struct TrackedLabel {
+    public readonly string $label;
+    public function __destruct() { echo "drop:", $this->label, "|"; }
+}
+
+data class Chain {
+    public readonly TrackedLabel $payload;
+    public ?Chain $next = null;
+    public readonly int $end;
+}
+
+function read_chain(const string &$input):result<Chain> {return json_decode_as<Chain>($input);}
+function cursor_chain(const json_pull_reader &$reader):Chain {return Chain::decode($reader);}

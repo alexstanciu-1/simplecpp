@@ -31,8 +31,14 @@ if (!$integer->supports_all($required) || !type_registry::integer()->supports_al
 	throw new RuntimeException('Integer promises differ from the concrete family');
 }
 $list = 'data struct Items<T> implements List<T> { public T $value; public function size():int {return 1;} '
-	. 'public function at(int $index):T {return $this->value;} } $items Items<int>; return 0;';
-$prepared = (new Source_Frontend())->prepare(new source_file('roles', $list, flavor::php), new entry_target(31));
+	. 'public function at(int $index):T {return $this->value;} } $items Items<int>;';
+$alias_list = str_replace(['size():int', 'at(int $index)'], ['size():int64', 'at(int64 $index)'], $list);
+$check($alias_list);
+$check(str_replace('size():int64', 'size():byte', $alias_list), 'Invalid or missing List method: size');
+$check(str_replace('at(int64 $index)', 'at(int64 &$index)', $alias_list), 'Invalid or missing List method: at');
+$check(str_replace('at(int64 $index)', 'at(int64 $index = 0)', $alias_list), 'Invalid or missing List method: at');
+$check(str_replace('at(int64 $index):T', 'at(int64 $index):int64', $alias_list), 'Invalid or missing List method: at');
+$prepared = (new Source_Frontend())->prepare(new source_file('roles', $list . ' return 0;', flavor::php), new entry_target(31));
 $items = $prepared->body()->statements[0]->type_def();
 if (!$items->supports_all(Generic_Capabilities::POSITIONAL | Generic_Capabilities::KEY_ITERABLE | Generic_Capabilities::COLLECTION
 	| Generic_Capabilities::ITERABLE | Generic_Capabilities::COUNTABLE | Generic_Capabilities::ELEMENT)) throw new RuntimeException('Lost List promise');

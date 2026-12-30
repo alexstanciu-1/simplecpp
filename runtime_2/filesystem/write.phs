@@ -1,0 +1,12 @@
+namespace filesystem;
+
+export function write_bytes(const string &$path, const string &$data): result<int> {
+    return filesystem_write_bytes($path, $data);
+}
+
+export function write_bytes_or_false(const string &$path, const string &$data): result_or_false<int> {
+    $count int;
+    take($count, $error, $ok) = write_bytes($path, $data);
+    if (!$ok) { return false_sentinel; }
+    return $count;
+}

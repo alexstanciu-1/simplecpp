@@ -1,0 +1,7 @@
+{
+    "name": "regex_receiver_callback_probe",
+    "entry": "main.phs",
+    "general_api": true,
+    "sources": ["main.phs"],
+    "dependencies": {"runtime": {"modules": ["regex"]}}
+}

@@ -58,6 +58,30 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	}
 }
 
+// Declaration lookahead must leave the EOF location to the source diagnostic.
+foreach ([
+		[flavor::cpp, 'struct Item {', ' };', 'Expected }'],
+		[flavor::php, 'struct Item {', ' }', 'Expected }'],
+		[flavor::js, 'struct Item {', ' }', 'Expected }'],
+		[flavor::php, "class Item {\n\tpublic static", ' function value(): int { return 7; } }', 'Expected record member'],
+		[flavor::php, 'class Item { public function', ' value(): int { return 7; } }', 'Expected identifier'],
+		[flavor::php, 'class Item { public function __construct(', 'int $value) {} }', 'Expected ) (typed parameters)'],
+		[flavor::php, 'function item():', ' int { return 7; }', 'Expected identifier'],
+		[flavor::php, 'class Item { public function value():', ' int { return 7; } }', 'Expected identifier'],
+	] as [$syntax, $incomplete, $suffix, $message]) {
+	$source = new source_file('unfinished', $incomplete, $syntax);
+	try {
+		$frontend->parse($source);
+		throw new RuntimeException('Accepted an incomplete declaration');
+	}
+	catch (diagnostic $error) {
+		verify($error->source === $source && $error->offset === strlen($incomplete)
+			&& $error->message_text === $message, 'Wrong incomplete declaration diagnostic: ' . $error->getMessage());
+	}
+	$completed = $frontend->parse(new source_file('completed', $incomplete . $suffix, $syntax));
+	verify($completed->declaration_nodes !== [] && $completed->diagnostics === [], 'Completed declaration was not parsed');
+}
+
 // Keep the first generation alive while reparsing its tokens and replaying its method body.
 $original = $frontend->parse(new source_file('roots.phs',
 	'namespace N; class Reader { public static function read(): int { return 7; } }', flavor::php));

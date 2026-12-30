@@ -1,0 +1,115 @@
+use json_reader_internal\Reader;
+
+// This checked archive result stages field data. The caller owns the destination layout.
+data struct scpp_json_cursor_sequence_stage {
+    public readonly vector<string> $text;
+    public readonly vector<int> $words;
+    public readonly vector<int> $spans;
+}
+
+function append_cursor_sequence(Reader $cursor, bool $integers, vector<string> &$text, vector<int> &$words): result<bool> {
+    $begin = $cursor->begin(false);
+    if (!is_success($begin)) { return $begin->error(); }
+    while (true) {
+        $next = $cursor->next(false);
+        if (!is_success($next)) { return $next->error(); }
+        $present bool = $next;
+        if (!$present) { return true; }
+        if ($integers) {
+            $number = $cursor->read_integer();
+            if (!is_success($number)) { return $number->error(); }
+            $word int = $number;
+            $words[] = $word;
+        } else {
+            $string = $cursor->read_string();
+            if (!is_success($string)) { return $string->error(); }
+            $item string = $string;
+            $text[] = move($item);
+        }
+    }
+    return true;
+}
+
+export function json_reader_decode_fields(const json_pull_reader &$reader, const vector<string> &$names,
+    const vector<string> &$defaults, const vector<int> &$schema): result<scpp_json_cursor_sequence_stage> {
+    $cursor = json_pull_reader::owner($reader);
+    if ($cursor === null) { return new Exception("JSON reader is not initialized"); }
+    $size = count($names);
+    if ($size !== count($defaults) || $size !== count($schema)) { return new Exception("invalid cursor schema"); }
+    foreach ($schema as $descriptor) {
+        if ($descriptor < 0 || $descriptor > 9) { return new Exception("invalid cursor schema"); }
+    }
+
+    $root = $cursor->depth === 0;
+    $begin = $cursor->begin(true);
+    if (!is_success($begin)) { return $begin->error(); }
+    $text vector<string> = $defaults;
+    $words vector<int> = [];
+    $spans vector<int> = [];
+    $seen vector<int> = [];
+    for ($i = 0; $i < $size; ++$i) {
+        if (($i & 63) === 0) { $seen[] = 0; }
+        $spans[] = -1;
+        $spans[] = 0;
+    }
+    while (true) {
+        $next = $cursor->next(true);
+        if (!is_success($next)) { return $next->error(); }
+        $present bool = $next;
+        if (!$present) { break; }
+        $name string = $cursor->property_name();
+        $index = 0;
+        while ($index < $size && $name !== $names[$index]) { ++$index; }
+        if ($index === $size) {
+            $message string = "unknown field";
+            $failure = $cursor->reject($message);
+            return $failure->error();
+        }
+        $position = $index & 63;
+        $bit = $position === 63 ? (-9223372036854775807 - 1) : 1 << $position;
+        $mask = $index >> 6;
+        $seen[$mask] = $seen[$mask] | $bit;
+
+        $kind = $schema[$index] >> 1;
+        if ($kind === 0) {
+            $string = $cursor->read_string();
+            if (!is_success($string)) { return $string->error(); }
+            $field string = $string;
+            $text[$index] = move($field);
+        } elseif ($kind === 1) {
+            $boolean = $cursor->read_boolean();
+            if (!is_success($boolean)) { return $boolean->error(); }
+            $flag bool = $boolean;
+            $text[$index] = $flag ? "1" : "0";
+        } elseif ($kind === 2) {
+            $number = $cursor->read_integer();
+            if (!is_success($number)) { return $number->error(); }
+            $word int = $number;
+            $text[$index] = (string)$word;
+        } else {
+            $integers = $kind === 3;
+            $start = $integers ? count($words) : count($text);
+            $appended = append_cursor_sequence($cursor, $integers, $text, $words);
+            if (!is_success($appended)) { return $appended->error(); }
+            $end = $integers ? count($words) : count($text);
+            $spans[2 * $index] = $start;
+            $spans[2 * $index + 1] = $end - $start;
+        }
+    }
+    if ($root) {
+        $complete = $cursor->finish_document();
+        if (!is_success($complete)) { return $complete->error(); }
+    }
+    for ($i = 0; $i < $size; ++$i) {
+        if (($schema[$i] & 1) === 0) { continue; }
+        $position = $i & 63;
+        $bit = $position === 63 ? (-9223372036854775807 - 1) : 1 << $position;
+        if (($seen[$i >> 6] & $bit) === 0) {
+            $message = "missing required field: " . $names[$i];
+            $failure = $cursor->reject($message);
+            return $failure->error();
+        }
+    }
+    $result scpp_json_cursor_sequence_stage = {text:move($text),words:move($words),spans:move($spans)};
+    return move($result);
+}

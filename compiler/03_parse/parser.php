@@ -242,7 +242,10 @@ final class Parser
 				};
 				$node->attach($root);
 				if ($export_record) {
-					if (!$node instanceof ast_generic_record_declaration) throw new diagnostic($source, $node->byte_start(), 'Expected generic data struct export');
+					if (!$node instanceof ast_generic_record_declaration
+						&& (!$node instanceof ast_record_declaration || !$node->is_data || $node->kind !== record_kind::structure)) {
+						throw new diagnostic($source, $node->byte_start(), 'Expected data struct export');
+					}
 					$node->mark_exported();
 				}
 				if ($attributes) $this->attach_attributes($node, $attributes);
@@ -1179,9 +1182,9 @@ final class Parser
 			if (!$this->cursor->is(token_kind::rparen)) $this->cursor->take(token_kind::comma, ', after self');
 		}
 		$parameters = [];
-		while (!$this->cursor->is(token_kind::rparen)) {
+		while (!$this->cursor->at_end() && !$this->cursor->is(token_kind::rparen)) {
 			if ($constructor && $this->cursor->tokens->source->flavor === flavor::php
-				&& !$this->cursor->at_end() && in_array($this->cursor->tokens->text_at($this->cursor->position()), ['public', 'protected', 'private', 'readonly'], true)) {
+				&& in_array($this->cursor->tokens->text_at($this->cursor->position()), ['public', 'protected', 'private', 'readonly'], true)) {
 				throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(),
 					'Declare the field in the class body and assign it from a typed constructor parameter');
 			}
@@ -1357,6 +1360,10 @@ final class Parser
 		$args = $this->arguments(allow_labels: true, allow_unpack: true);
 		if ($args->labels !== []) return new ast_named_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $args->labels, $qualifier, $args->unpacked);
 		if ($args->unpacked) return new ast_unpacked_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
+		if (!$receiver && $this->availability->buffer_operations && $qualifier === call_qualifier::ordinary
+			&& ast_probe_word::accepts($name, count($args->operands))) {
+			return new ast_probe_word($start, $this->cursor->position(), $name, $args->operands);
+		}
 		if (!$receiver && $name === '__scpp_key_hash' && count($args->operands) === 1 && $qualifier === call_qualifier::ordinary) {
 			return new ast_key_hash($start, $this->cursor->position(), $args->operands[0]);
 		}
@@ -1452,9 +1459,9 @@ final class Parser
 			$word = 'nullable';
 			$child = $this->type_reference();
 		} else {
-			$word = $this->cursor->tokens->text_at($this->cursor->position());
-			if ($this->cursor->is(token_kind::keyword)
-				&& (($word === 'weak') || ($word === 'function' && $this->cursor->tokens->source->flavor === flavor::php) || (type_registry::resolve($word) !== null) || ($allow_void && $word === 'void'))) {
+			$word = $this->cursor->is(token_kind::keyword) ? $this->cursor->tokens->text_at($this->cursor->position()) : null;
+			if ($word !== null && (($word === 'weak') || ($word === 'function' && $this->cursor->tokens->source->flavor === flavor::php)
+				|| (type_registry::resolve($word) !== null) || ($allow_void && $word === 'void'))) {
 				$this->cursor->take_keyword($word);
 			} else {
 				$word = $this->cursor->tokens->source->flavor === flavor::php
@@ -1706,7 +1713,9 @@ final class Parser
 		if (($type === 'mixed' || $type === 'dynamic') && $kind === token_kind::lbracket) return true;
 		if ($tokens->source->flavor === flavor::python) return false;
 		$historical_cast = $tokens->source->flavor === flavor::php && ($type === 'object' || $type === 'array');
-		if (!$historical_cast && !isset($this->cast_parameters[$type]) && (type_registry::resolve($type) === null) && ($type !== 'void')) {
+		if (!$historical_cast && !isset($this->cast_parameters[$type]) && type_registry::resolve($type) === null && $type !== 'void'
+			&& $this->availability->installed_opaque_value($type) === null
+			&& $this->availability->installed_checked_inline_payload($type) === null) {
 			return false;
 		}
 		$has_operand = in_array($kind, [token_kind::identifier, token_kind::variable, token_kind::keyword,

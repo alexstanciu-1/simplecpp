@@ -1,0 +1,28 @@
+$value = new Reading();
+$value->code = (uint8)37;
+$keys hash<Reading,int> = [4 => $value];
+$text hash<Reading,string> = ["key" => $value];
+$key_alias = &$keys;
+$text_alias = &$text;
+$prior vector<int> = [99];
+$mode = cli_argc() - 1;
+if ($mode === 0) {
+    $prior = parallel { change_int(segment($keys, 0, 1)); inspect_text(segment($text, 0, 1)); };
+    $through_int = $keys[4];
+    echo layout_sizeof(Reading), ":", layout_alignof(Reading), "|", $prior[0], ":", $prior[1], ":", $through_int->ok, "|";
+    $prior = parallel { change_text(segment($text, 0, 1)); };
+    $through_text = $text["key"];
+    echo $prior[0], ":", ($through_text->rate === 3.5);
+} else {
+    try {
+        if ($mode === 1) {
+            $prior = parallel { change_int(segment($keys, 0, 1)); inspect_int(segment($key_alias, 0, 1)); };
+        } else {
+            $prior = parallel { change_text(segment($text, 0, 1)); inspect_text(segment($text_alias, 0, 1)); };
+        }
+    } finally {
+        $unmodified_int = $keys[4];
+        $unmodified_text = $text["key"];
+        echo $unmodified_int->code, ":", $unmodified_text->code, "|", $prior[0];
+    }
+}

@@ -1,0 +1,48 @@
+function parse_from_unit(const fragment_session &$session, int $id, int $offset): function_fragment {
+    return fragment_parse($session, $id, $offset);
+}
+
+$cli = cli_arguments();
+$php string = $cli[1];
+$worker string = $cli[2];
+$mode string = $cli[3];
+if ($mode === "version" || $mode === "partial_header" || $mode === "overlong" || $mode === "nul") {
+    try { $attempt = fragment_open($php, $worker); return 30; }
+    catch (Exception $expected) { echo $expected->get_message(); }
+    return 0;
+}
+$session = fragment_open($php, $worker);
+$alias = $session;
+$id = fragment_register($session, "fixed.phs", "fn(a) { return a; }");
+try {
+    $rejected = fragment_parse($session, $id + 1, 0);
+    return 31;
+} catch (Exception $expected) {
+    if ($expected->get_message() !== "process_fragment: unknown source handle") { return 32; }
+}
+$previous = parse_from_unit($session, $id, 0);
+if (!$previous->ok || $previous->parameters[0] !== "a") { return 33; }
+if ($mode === "valid_split") {
+    $part = parse_from_unit($alias, $id, -9223372036854775807 - 1);
+    if ($part->ok || $part->error_offset !== -9223372036854775807 - 1 ||
+        $part->error_path !== "A\0B" || $part->error_message !== "D\0E" . chr(255)) { return 34; }
+    fragment_close($alias);
+    fragment_close($session);
+    if (!$previous->ok || $previous->parameters[0] !== "a") { return 35; }
+    echo "valid";
+    return 0;
+}
+try {
+    try { $previous = parse_from_unit($alias, $id, 1); return 36; }
+    finally {
+        if ($previous->ok && $previous->parameters[0] === "a") { echo "prior|"; }
+    }
+} catch (Exception $expected) {
+    echo $expected->get_message();
+}
+try { $rejected = fragment_parse($session, $id, 0); return 37; }
+catch (Exception $expected) {
+    if ($expected->get_message() !== "process_fragment: invalid, inherited or closed session") { return 38; }
+}
+fragment_close($alias);
+echo "|closed";

@@ -1,0 +1,17 @@
+function visit_numbered(vector<string> $row): string {
+    echo "called";
+    return "X";
+}
+
+$out = "prior";
+$count = 97;
+try {
+    try {
+        take($out, $ok) = preg_replace_callback("/[/", visit_numbered(...), "a", -2, $count, 256);
+    } catch (Exception $error) {
+        echo "caught";
+    }
+} finally {
+    echo $out, ":", $count;
+}
+return 0;

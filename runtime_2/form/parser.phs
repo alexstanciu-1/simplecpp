@@ -1,0 +1,113 @@
+function form_find(string $haystack, string $needle, int $start, int $fallback): int {
+    $position=$fallback;
+    take($position)=strpos($haystack,$needle,$start);
+    return $position;
+}
+
+function form_root(string $name): string {
+    for ($i=0; $i<strlen($name); ++$i) {
+        $byte=(int)$name[$i];
+        if ($byte===32 || $byte===46 || $byte===91) $name[$i]=(byte)95;
+    }
+    return $name;
+}
+
+function form_require_key(string $key): void {
+    $length=strlen($key);
+    if ($length===0 || $key==="0") return;
+    $negative=(int)$key[0]===45;
+    $start=$negative ? 1 : 0;
+    if ($start===$length || (int)$key[$start]===48) return;
+    for ($i=$start; $i<$length; ++$i) {
+        $byte=(int)$key[$i];
+        if ($byte<48 || $byte>57) return;
+    }
+    $digits=substr($key,$start);
+    $width=$length-$start;
+    $maximum=$negative ? "9223372036854775808" : "9223372036854775807";
+    if ($width>19 || ($width===19 && strcmp($digits,$maximum)>0)) return;
+    if ($negative || $width>10 || ($width===10 && strcmp($digits,"2147483647")>0)) {
+        throw new Exception("parse_str(): integer key outside mixed range");
+    }
+}
+
+function form_set(mixed $table, const vector<string> &$path, int $level, const string &$value, const string &$original): mixed {
+    $component=$path[$level];
+    if ((str_starts_with($component,"__Host-") && !str_starts_with($original,"__Host-"))
+        || (str_starts_with($component,"__Secure-") && !str_starts_with($original,"__Secure-"))) return $table;
+    form_require_key($component);
+    $append=$component==="";
+    $child mixed=[];
+    if ($level+1===count($path)) $child=$value;
+    else {
+        if (!$append) {
+            $candidate=$table[$component];
+            if (is_array($candidate)) $child=$candidate;
+        }
+        $child=form_set($child,$path,$level+1,$value,$original);
+    }
+    if ($append) {
+        if (isset($table[2147483647])) {
+            throw new Exception("parse_str(): integer key outside mixed range");
+        }
+        $table[]=$child;
+    } else $table[$component]=$child;
+    return $table;
+}
+
+function form_field(mixed $table, string $name, const string &$value): mixed {
+    $name=substr($name,0,form_find($name,"\0",0,strlen($name)));
+    $skip=0;
+    while ($skip<strlen($name) && (int)$name[$skip]===32) { ++$skip; }
+    $name=substr($name,$skip);
+    $bracket=form_find($name,"[",0,strlen($name));
+    $root=form_root(substr($name,0,$bracket));
+    if ($root==="") return $table;
+    $path vector<string> = [$root];
+    $pos=$bracket;
+    while ($pos<strlen($name) && (int)$name[$pos]===91) {
+        if (count($path)>64) {
+            form_require_key($root);
+            $table->remove($root);
+            return $table;
+        }
+        $end=form_find($name,"]",$pos+1,-1);
+        if ($end<0) {
+            if (count($path)===1) $path[0]=form_root($name);
+            break;
+        }
+        $component=substr($name,$pos+1,$end-$pos-1);
+        if (strlen($component)===1) {
+            $code=(int)$component[0];
+            if ($code===32 || ($code>=9 && $code<=13)) $component="";
+        }
+        $path[]=$component;
+        $pos=$end+1;
+    }
+    return form_set($table,$path,0,$value,$name);
+}
+
+export function parse_form(const string &$input, mixed &$output): void {
+    $end=form_find($input,"\0",0,strlen($input));
+    $pos=0;
+    $count=0;
+    // Publish the completed table only after parsing succeeds.
+    $result mixed=[];
+    while ($pos<$end) {
+        $next=form_find($input,"&",$pos,$end);
+        if ($next>$end) $next=$end;
+        $field=substr($input,$pos,$next-$pos);
+        $pos=$next+1;
+        if ($field==="") continue;
+        ++$count;
+        if ($count>1000) {
+            form_write_warning("Warning: parse_str(): Input variables exceeded 1000.\n");
+            break;
+        }
+        $equal=form_find($field,"=",0,strlen($field));
+        $name=urldecode(substr($field,0,$equal));
+        $value=$equal===strlen($field) ? "" : urldecode(substr($field,$equal+1));
+        $result=form_field($result,$name,$value);
+    }
+    $output=$result;
+}

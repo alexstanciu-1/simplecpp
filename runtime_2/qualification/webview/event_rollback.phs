@@ -1,0 +1,59 @@
+function kind(?ui_event $event): string {
+    if (!isset($event)) { return "empty"; }
+    $value ui_event = $event;
+    return ui_event_type($value);
+}
+function retire_ready(?ui_event $event): bool {
+    if (!isset($event)) { return false; }
+    $value ui_event = $event;
+    $retained = ui_event_webview($value);
+    if (!isset($retained)) { return false; }
+    $alias webview = $retained;
+    webview_close($alias);
+    return true;
+}
+$args = cli_arguments();
+$app ui_app = ui_app_create();
+$closed_window ui_window = ui_window_create($app, "Previous event", 120, 80);
+ui_window_close($closed_window);
+$prior = ui_app_next_event($app);
+if (kind($prior) !== "window_close") { return 11; }
+$window ui_window = ui_window_create($app, "Event delivery", 120, 80);
+$view webview = webview_create($window);
+$loaded bool = webview_load_html($view, "<!doctype html><title>rollback</title>");
+if (!$loaded) { return 12; }
+echo "PUMP|";
+if ($args[1] === "next") {
+    $finished = false;
+    try {
+        echo "ARM|";
+        $prior = ui_app_next_event($app);
+        $finished = true;
+    } finally {
+        echo "STOP|";
+        echo "prior:", kind($prior), "|";
+        $ready = $finished ? $prior : ui_app_next_event($app);
+        echo "ready:", kind($ready), ":", retire_ready($ready), "|";
+        webview_close($view);
+        webview_close($view);
+        ui_app_exit($app);
+    }
+} else {
+    try {
+        echo "ARM|";
+        webview_close($view);
+    } finally {
+        echo "STOP|";
+        echo "prior:", kind($prior), "|";
+        $ready = ui_app_next_event($app);
+        echo is_success(webview_eval($view, "1")) ? "open|" : "closed|";
+        echo "ready:", kind($ready), ":", retire_ready($ready), "|";
+        $replacement webview = webview_create($window);
+        webview_close($view);
+        webview_close($replacement);
+        webview_close($replacement);
+        echo "replacement|";
+        ui_app_exit($app);
+    }
+}
+return 0;

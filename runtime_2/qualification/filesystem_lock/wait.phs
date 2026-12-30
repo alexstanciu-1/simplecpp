@@ -1,0 +1,7 @@
+$args = cli_arguments();
+$path string = $args[1];
+$token = fs_lock_empty();
+echo "waiting\n";
+$done bool = fs_lock_wait($token, $path, false);
+if (!$done || !(bool)fs_lock_release($token)) { return 1; }
+echo "verified";

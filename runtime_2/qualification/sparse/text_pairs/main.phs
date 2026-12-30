@@ -1,0 +1,83 @@
+$first = "key:" . str_repeat("k", 40) . "\0first";
+$second = "key:" . str_repeat("k", 40) . "\0second";
+$original = "value:" . str_repeat("o", 75) . "\0original";
+$replacement = "value:" . str_repeat("r", 75) . "\0replacement";
+$saved_key = "prior:" . str_repeat("p", 40);
+$mode = cli_argc() - 1;
+$table SparseProbe<string,string>;
+$written = $table->put($first, $original);
+
+if ($mode === 0) {
+    $written = $table->put($second, $replacement);
+    $written = $table->put("i\0k", "v\0t");
+    $snapshot = $table;
+    $written = $table->replace($first, $table->at($second));
+    $written = $table->replace($second, $table->at($second));
+    if (!verify_entry($table, $first, $replacement) || !verify_entry($snapshot, $first, $original)) return 3;
+    if (!verify_entry($snapshot, $second, $replacement)) return 4;
+    $grown = $table->reserve(160);
+    if (!verify_entry($table, $first, $replacement) || !verify_entry($table, $second, $replacement)
+        || !verify_entry($table, "i\0k", "v\0t") || !verify_entry($snapshot, "i\0k", "v\0t")) return 5;
+    $erased = $table->remove($first);
+    if ($table->position($first) !== 0 || !verify_entry($table, $second, $replacement)) return 6;
+    $cleared = $table->clear();
+    if ($table->position($second) !== 0 || !verify_entry($snapshot, $first, $original)) return 7;
+    $reset = $snapshot->reset();
+    if ($snapshot->position($first) !== 0 || $snapshot->position($second) !== 0) return 8;
+    $words SparseProbe<int,int>;
+    $written = $words->put(9,17);
+    $word_copy = $words;
+    $reset = $words->reset();
+    if ($word_copy->at(9) !== 17) return 10;
+    echo "matched|";
+    return 0;
+}
+
+if ($mode === 1) {
+    try {
+        echo "insert|";
+        $written = $table->put($second, $replacement);
+        echo "committed|";
+    } finally {
+        echo verify_entry($table, $first, $original) ? "original|" : "lost-original|";
+        if ($table->position($second) === 0) echo "absent|";
+        else echo verify_entry($table, $second, $replacement) ? "inserted|" : "wrong-value|";
+    }
+    return 0;
+}
+
+if ($mode === 2) {
+    $written = $table->put($second, $replacement);
+    $destination SparseProbe<string,string>;
+    $written = $destination->put($saved_key, $original);
+    try {
+        echo "copy|";
+        $destination = $table;
+        echo "committed|";
+    } finally {
+        echo verify_entry($table, $first, $original) && verify_entry($table, $second, $replacement)
+            ? "source|" : "lost-source|";
+        if (verify_entry($destination, $saved_key, $original)
+            && $destination->position($first) === 0 && $destination->position($second) === 0) echo "prior|";
+        elseif (verify_entry($destination, $first, $original) && verify_entry($destination, $second, $replacement)) echo "copy|";
+        else echo "wrong-destination|";
+    }
+    return 0;
+}
+
+if ($mode === 3) {
+    $written = $table->put($second, $replacement);
+    $before = $table->iteration_capacity();
+    try {
+        echo "grow|";
+        $grown = $table->reserve(160);
+        echo "committed|";
+    } finally {
+        echo verify_entry($table, $first, $original) && verify_entry($table, $second, $replacement)
+            ? "source|" : "lost-source|";
+        echo $table->iteration_capacity() === $before ? "prior-capacity|" : "new-capacity|";
+    }
+    return 0;
+}
+
+return 9;

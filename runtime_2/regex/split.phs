@@ -1,0 +1,91 @@
+namespace regex;
+
+function append_split_field(vector<string> &$fields, vector<\regex_offset_capture> &$offsets, const string &$field,
+                            int $offset, bool $omit_empty, bool $with_offsets): bool {
+    if ($omit_empty && strlen($field) === 0) {return false;}
+    if ($with_offsets) {
+        $cell \regex_offset_capture = ["text" => $field, "byte_offset" => $offset];
+        $offsets[] = $cell;
+    } else {
+        $fields[] = $field;
+    }
+    return true;
+}
+
+function collect_split(const string &$pattern, const string &$subject, int $limit, int $flags, bool $with_offsets,
+                       vector<string> &$fields, vector<\regex_offset_capture> &$offsets): bool {
+    \regex_require_limit($limit >= -1);
+    if (!$with_offsets) {\regex_require_split_flags(($flags & 4) === 0);}
+
+    $size = strlen($subject);
+    $offset = 0;
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false;}
+    $omit_empty = ($flags & 1) !== 0;
+    $capture = ($flags & 2) !== 0;
+    $search_flags = 0;
+    $copied = 0;
+    $pieces = 0;
+    try {
+        while ($limit !== 1) {
+            $status = 0;
+            $pairs = next_repeated($subject, $size, $code, $data, $options, $offset, $search_flags, $status);
+            if ($status !== 0) {return false;}
+            $bytes = strlen($pairs);
+            if ($bytes === 0) {break;}
+            $start = capture_offset($pairs, 0);
+            $length = $start < $copied ? $size - $copied : $start - $copied;
+            $field = substr($subject, $copied, $length);
+            if (append_split_field($fields, $offsets, $field, $copied, $omit_empty, $with_offsets)) {++$pieces;}
+            if ($capture) {
+                for ($at = 16; $at < $bytes; $at += 16) {
+                    $delimiter = capture_text($pairs, $subject, $at);
+                    $start = $with_offsets ? capture_offset($pairs, $at) : 0;
+                    append_split_field($fields, $offsets, $delimiter, $start, $omit_empty, $with_offsets);
+                }
+            }
+            $copied = $offset;
+            if ($limit > 0 && $pieces >= $limit - 1) {break;}
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+    $tail = substr($subject, $copied, $size - $copied);
+    append_split_field($fields, $offsets, $tail, $copied, $omit_empty, $with_offsets);
+    return true;
+}
+
+export function split_flags(const string &$pattern, const string &$subject, int $limit,
+                            int $flags): result_or_false<vector<string>> {
+    $fields vector<string> = [];
+    $offsets vector<\regex_offset_capture> = [];
+    if (!collect_split($pattern, $subject, $limit, $flags, false, $fields, $offsets)) {return false_sentinel;}
+    return move($fields);
+}
+
+export function split_limit(const string &$pattern, const string &$subject, int $limit): result_or_false<vector<string>> {
+    return split_flags($pattern, $subject, $limit, 0);
+}
+
+export function split(const string &$pattern, const string &$subject): result_or_false<vector<string>> {
+    return split_flags($pattern, $subject, -1, 0);
+}
+
+export function split_offsets_flags(const string &$pattern, const string &$subject, int $limit,
+                                    int $flags): result_or_false<vector<\regex_offset_capture>> {
+    $fields vector<string> = [];
+    $offsets vector<\regex_offset_capture> = [];
+    if (!collect_split($pattern, $subject, $limit, $flags, true, $fields, $offsets)) {return false_sentinel;}
+    return move($offsets);
+}
+
+export function split_offsets_limit(const string &$pattern, const string &$subject,
+                                    int $limit): result_or_false<vector<\regex_offset_capture>> {
+    return split_offsets_flags($pattern, $subject, $limit, 0);
+}
+
+export function split_offsets(const string &$pattern, const string &$subject): result_or_false<vector<\regex_offset_capture>> {
+    return split_offsets_flags($pattern, $subject, -1, 0);
+}

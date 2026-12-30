@@ -52,19 +52,36 @@ trait Lowered_Records
 		}
 		$drop = $this->declarations->destructors[$record->name()] ?? null;
 		if (Lowered_Declarations::managed_record($type)) {
+			if (($place = $this->construct_vector_record_copy($type, $local->initializer)) !== null) {
+				$this->locals[spl_object_id($local)] = $place;
+				$this->complete_record($type, $place);
+				return;
+			}
 			$place = $this->locals[spl_object_id($local)] = $this->record_slot($type);
 			if ($local->initializer->constructs_inline_record()) $this->initialize_record($place, $local->initializer);
 			else $this->scoped(fn() => $this->initialize_record_value($place, $local->initializer, fresh: true));
 			$this->complete_record($type, $place, $local->initializer->constructs_inline_record());
 			return;
-		} elseif ($record->fields || $record->base_reference !== null || $type->constructor() !== null || $drop === null) {
+		}
+		$init = $local->initializer;
+		$producer = $this->awaited_operand($init);
+		$task_initializer = $producer instanceof ast_call_expression && $producer->type_def() === $type
+			&& $this->stages_record_result($producer);
+		// A staged empty value still needs its addressable byte and normal completion guard.
+		$signature = $this->function->signature;
+		$task_result_local = $signature->staged_task_record
+			&& ($signature->output === 'r_' . Lowered_Declarations::symbol($record->name())
+				|| $this->optional_record_result?->optional_payload === $type->name);
+		if ($record->fields || $record->base_reference !== null || $type->constructor() !== null || $drop === null
+			|| $task_result_local || $task_initializer) {
 			$layout = $this->declarations->layout($type, $this->function, $drop !== null);
 			if ($layout->has_heap_only_subobjects()) Scalar_Lowering::unsupported($local);
 			if ($drop !== null && in_array('shared', $layout->fields, true)) Scalar_Lowering::unsupported($local);
 			$place = $this->locals[spl_object_id($local)] = $this->function->place($layout->name);
-			$init = $local->initializer;
 			if (self::plain_record_lookup($init)) {
 				$this->coalesce_hash_record($place, $init);
+			} elseif ($task_initializer) {
+				$this->scoped(fn() => $this->call($producer, $place));
 			} else $this->initialize_record($place, $init);
 		} else {
 			if (!$local->initializer->constructs_inline_record()) Scalar_Lowering::unsupported($local);
@@ -74,6 +91,27 @@ trait Lowered_Records
 			if ($this->function->region === null) Scalar_Lowering::unsupported($local);
 			$this->arm_record_destructor($type, $place);
 		}
+	}
+
+	/** Construct a vector element copy in fresh storage. The provider owns partial rollback. */
+	private function construct_vector_record_copy(record_type_definition $type, ast_expression $source): ?scalar_place
+	{
+		if (!$this->requirements?->provides('composed-elements') || !$source instanceof ast_index_expression
+			|| ($read = $source->collection_call)?->name !== 'at') return null;
+		$receiver = $read->receiver?->type_def();
+		if (!$receiver instanceof record_type_definition || $receiver->application?->origin->standard_family !== 'vector') return null;
+		$layout = $this->declarations->layout($type, $this->function, true);
+		if (!$layout->composed_range || $layout->has_heap_only_subobjects() || $layout->has_optional_fields
+			|| $layout->optional_payload !== null || $layout->active_cases || $layout->subobject_drops) return null;
+		$signature = $this->published_direct_signature($read);
+		$physical = $signature?->projected;
+		if (!$physical?->managed_output || $physical->output !== $layout->name) return null;
+		$place = $this->function->place($layout->name);
+		$signature = clone $signature;
+		$signature->construct_into($place);
+		$this->method_call($read, $signature, $place);
+		$this->begin_record_members($place, $layout, initialize: false);
+		return $place;
 	}
 
 	/** The copied subobjects now belong to the destination's lexical scope. */
@@ -170,6 +208,10 @@ trait Lowered_Records
 	/** Construct in local storage or assign a previously snapshotted whole value. */
 	private function initialize_record(scalar_place $place, ast_expression $source): void
 	{
+		if (prepared_map_lookup::immediate_for($source)) {
+			$this->initialize_record_value($place, $source, fresh: true);
+			return;
+		}
 		if ($this->initialize_from_optional_record($place, $source)) return;
 		if ($source instanceof ast_new_expression && $source->type_def() instanceof record_type_definition
 			&& $source->type_def()->declaration->is_restricted_union) {
@@ -210,7 +252,7 @@ trait Lowered_Records
 	{
 		$this->function = new scalar_function($global->initializer);
 		$this->declarations->use_layout($global->type, $this->function);
-		$place = $this->function->globals[$global->name] = new scalar_place($global->name, $global->type, global: true);
+		$place = $this->function->globals[$global->name] = new scalar_place($global->name, $global->type, global: true, collection_global: true);
 		$this->begin_flow();
 		$this->populate_record($place, $construction);
 		$this->function->return_kind = scalar_return::absent;
@@ -317,7 +359,7 @@ trait Lowered_Records
 		return $values;
 	}
 
-	/** Initialize in field order after snapshotting written arguments in their evaluation order. @param array<string,int|string|scalar_place> $values */
+	/** Initialize in field order after snapshotting written arguments in their evaluation order. @param array<string,int|string|scalar_place|lowered_optional_record> $values */
 	private function initialize_fields(scalar_place $base, record_type_definition $type, array $values,
 		bool $heap = false, bool $arm_inline_fields = false): void
 	{
@@ -351,7 +393,7 @@ trait Lowered_Records
 			&& ($heap || $arm_inline_fields || !$this->ordered_inline_cleanup($base))) $this->arm_record_destructor($type, $slot);
 	}
 
-	/** Initialize only the declaring subobject after construction of its base. @param array<string,int|string|scalar_place> $values @param array<string,int|string|scalar_place> $parameters */
+	/** Initialize only the declaring subobject after construction of its base. @param array<string,int|string|scalar_place|lowered_optional_record> $values @param array<string,int|string|scalar_place> $parameters */
 	private function declared_fields(scalar_place $base, record_type_definition $type, array $values, array $parameters = [],
 		bool $heap = true, bool $arm_inline_fields = false): void
 	{
@@ -380,8 +422,16 @@ trait Lowered_Records
 				continue;
 			}
 			if ((self::string_hash($field->type_def()) || self::word_hash_storage($field->type_def()) !== null || self::application_hash_field($field->type_def()) !== null || self::record_hash($field->type_def()) !== null) && Lowered_Declarations::default_hash_storage($field) && !isset($values[$field->short_name])) continue;
-			if ($field->initializer === null && !isset($values[$field->short_name]) && in_array($field->type_def(), [type_string::instance(), type_vector_string::instance(), type_vector_int64::instance()], true)) continue;
+			if ($field->initializer === null && !isset($values[$field->short_name]) && ($field->type_def() === type_string::instance()
+				|| $field->type_def() instanceof type_vector_string || $field->type_def() instanceof type_vector_int64)) continue;
 			$place = $this->function->field($base, $field->short_name);
+			$completed = $values[$field->short_name] ?? null;
+			if ($completed instanceof lowered_optional_record) {
+				// A typed reader stage has already completed this field.
+				$this->transfer_success($place, $completed, consume: true, heap: $heap);
+				$this->mark_owned_subobject($base, $field->short_name, $heap);
+				continue;
+			}
 			if ($field->type_def() instanceof nullable_record_type_definition) {
 				if (isset($values[$field->short_name])) {
 					$this->copy_optional_record($this->optional_record_parts($place),
@@ -473,7 +523,9 @@ trait Lowered_Records
 				$transfer = Lowered_Declarations::collection_record($nested) || ($nested->supports_value_move()
 					&& !$this->function->layouts[$place->type]->subobject_drops && !isset($this->declarations->destructors[$nested->name]));
 				$this->copy_record($place, $values[$field->short_name], true, transfer_members: $transfer, heap: $heap, arm_inline_fields: $arm_inline_fields);
-			} elseif (isset($values[$field->short_name])) $this->function->store($place, $values[$field->short_name]);
+			} elseif ($completed instanceof scalar_place && $field->type_def() instanceof record_type_definition) {
+				$this->copy_field($this->function->layouts[$base->type], $field->short_name, $place, $completed, heap: $heap);
+			} elseif ($completed !== null) $this->function->store($place, $completed);
 			elseif ($field->initializer instanceof ast_collection_literal && $field->initializer->record_call) {
 				$this->populate_record($place, $field->initializer->record_call);
 				$this->complete_subobject($base, $field->short_name, $field->type_def(), $place, $heap, $arm_inline_fields);
@@ -485,8 +537,11 @@ trait Lowered_Records
 			} elseif ($field->type_def() instanceof record_type_definition) {
 				$nested = $field->type_def();
 				if ($field->deferred) continue;
-				if (($constructor = $nested->constructor()) === null) $this->initialize_fields($place, $nested, [], $heap, $arm_inline_fields);
-				else {
+				if ($field->default_factory !== null) {
+					$this->function->define(scalar_opcode::call, [], Scalar_Lowering::library_signature($field->default_factory), $place);
+				} elseif (($constructor = $nested->constructor()) === null) {
+					$this->initialize_fields($place, $nested, [], $heap, $arm_inline_fields);
+				} else {
 					if ($arm_inline_fields) $this->arm_ordered_inline_fields($place);
 					$this->scoped(function () use ($nested, $place, $constructor) {
 						$signature = $this->signatures[spl_object_id($constructor)];

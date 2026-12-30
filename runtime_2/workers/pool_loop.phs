@@ -1,0 +1,202 @@
+namespace runtime_workers;
+
+// These slots match the qualified Linux x86-64 host storage. A live slot stays at its original address.
+data struct WorkerMutex {
+    private int $word0;
+    private int $word1;
+    private int $word2;
+    private int $word3;
+    private int $word4;
+}
+data struct WorkerCondition {
+    private int $word0;
+    private int $word1;
+    private int $word2;
+    private int $word3;
+    private int $word4;
+    private int $word5;
+}
+
+data struct WorkerFrame {
+    public WorkerMutex $mutex;
+    public WorkerCondition $changed;
+    public bool $active;
+    public int $command;
+    public int $input;
+    public int $output;
+}
+
+// The coordinator owns these separately allocated nodes. The thread borrows only the inline frame.
+class WorkerNode {
+    public WorkerFrame $frame;
+}
+
+function synchronization_ok(int $status): void {
+    if ($status !== 0) { host_stop_process(); }
+}
+
+// Commands are idle (0), run (1), and stop (2). Release publication covers the associated frame words.
+// The sleep path holds the mutex across the predicate test and entering its condition wait.
+function wait_command(WorkerFrame &$frame, int $previous): int {
+    if ($frame->active) {
+        $command = host_load($frame);
+        while ($command === $previous) {
+            host_pause();
+            $command = host_load($frame);
+        }
+        return $command;
+    }
+    synchronization_ok(host_mutex_lock($frame));
+    $command = host_load($frame);
+    while ($command === $previous) {
+        synchronization_ok(host_park($frame));
+        $command = host_load($frame);
+    }
+    synchronization_ok(host_mutex_unlock($frame));
+    return $command;
+}
+
+function publish_command(WorkerFrame &$frame, int $command): void {
+    if ($frame->active) {
+        host_store($frame, $command);
+        return;
+    }
+    synchronization_ok(host_mutex_lock($frame));
+    host_store($frame, $command);
+    synchronization_ok(host_wake($frame));
+    synchronization_ok(host_mutex_unlock($frame));
+}
+
+// Command 3 borrows a compiler-owned job table until idle is published.
+function worker_loop(WorkerFrame &$frame): void {
+    $command = wait_command($frame, 0);
+    while ($command !== 2) {
+        if ($command === 1) {
+            $frame->output = $frame->input;
+        } else {
+            host_run_job($frame->input, $frame->output);
+        }
+        publish_command($frame, 0);
+        $command = wait_command($frame, 0);
+    }
+}
+
+function start_worker(WorkerFrame &$frame, bool $active, int &$thread): int {
+    $frame->active = $active;
+    $frame->command = 0;
+    if ($active) { return host_start($thread, $frame); }
+    $status = host_mutex_init($frame);
+    if ($status !== 0) { return $status; }
+    $status = host_condition_init($frame);
+    if ($status !== 0) {
+        synchronization_ok(host_mutex_destroy($frame));
+        return $status;
+    }
+    $status = host_start($thread, $frame);
+    if ($status !== 0) {
+        synchronization_ok(host_condition_destroy($frame));
+        synchronization_ok(host_mutex_destroy($frame));
+    }
+    return $status;
+}
+
+function reserve_workers(PoolSlots &$pool, vector<WorkerNode> &$nodes, int $want, int $limit,
+    bool $active, buffer<int> &$selection): int {
+    $pending = $pool->prepare($want, $limit, $selection);
+    if ($pending === 0) {
+        $pool->publish_leases($selection);
+        return 0;
+    }
+    $nodes->reserve($pool->started_count() + $pending);
+    $prepared vector<WorkerNode>;
+    $prepared->reserve($pending);
+    for ($i = 0; $i < $pending; $i++) {
+        $prepared[] = new WorkerNode();
+    }
+    for ($i = 0; $i < $pending; $i++) {
+        $node = $prepared[$i];
+        $thread = 0;
+        $status = start_worker($node->frame, $active, $thread);
+        if ($status !== 0) {
+            $selection->clear();
+            return $status;
+        }
+        $nodes[] = $node;
+        $pool->record_started($thread, $selection);
+    }
+    $pool->publish_leases($selection);
+    return 0;
+}
+
+function dispatch_word(WorkerFrame &$frame, int $word): void {
+    $frame->input = $word;
+    publish_command($frame, 1);
+}
+
+function collect_word(WorkerFrame &$frame): int {
+    wait_command($frame, 1);
+    return $frame->output;
+}
+
+function dispatch_slot(const vector<WorkerNode> &$nodes, int $slot, int $word): void {
+    $node = $nodes[$slot];
+    dispatch_word($node->frame, $word);
+}
+
+function collect_slot(const vector<WorkerNode> &$nodes, int $slot): int {
+    $node = $nodes[$slot];
+    return collect_word($node->frame);
+}
+
+function join_worker(WorkerFrame &$frame, int $thread): void {
+    synchronization_ok(host_join($thread));
+    if (!$frame->active) {
+        synchronization_ok(host_condition_destroy($frame));
+        synchronization_ok(host_mutex_destroy($frame));
+    }
+}
+
+function stop_workers(PoolSlots &$pool, vector<WorkerNode> &$nodes): void {
+    $count = $pool->started_count();
+    for ($slot = 0; $slot < $count; $slot++) {
+        $node = $nodes[$slot];
+        wait_command($node->frame, 1);
+        wait_command($node->frame, 3);
+        publish_command($node->frame, 2);
+    }
+    for ($slot = 0; $slot < $count; $slot++) {
+        $node = $nodes[$slot];
+        join_worker($node->frame, $pool->thread_at($slot));
+    }
+    $nodes->clear();
+    $pool->retire_started();
+}
+// This entry is called only by compiler-generated code. The table remains on that caller's stack.
+function run_jobs(int $jobs, int $count, int $cap, bool $active): int {
+    $pool = ProcessPool::acquire($active);
+    $lease buffer<int>;
+    $limit = smaller($count, $cap) - 1;
+    $status = reserve_workers($pool->slots, $pool->nodes, $limit, $limit, $pool->active, $lease);
+    if ($status !== 0) { return $status; }
+    $background = $lease->initialized_count();
+    try {
+        for ($i = 0; $i < $background; $i++) {
+            $node = $pool->nodes[$lease->read_initialized($i)];
+            $node->frame->input = $jobs;
+            $node->frame->output = $i + 1;
+            publish_command($node->frame, 3);
+        }
+        host_run_job($jobs, 0);
+        for ($i = $background + 1; $i < $count; $i++) {
+            host_run_job($jobs, $i);
+        }
+    } finally {
+        // The job table stays live until every worker has published completion.
+        for ($i = 0; $i < $background; $i++) {
+            $node = $pool->nodes[$lease->read_initialized($i)];
+            wait_command($node->frame, 3);
+        }
+        $pool->slots->release_leases($lease);
+    }
+    return 0;
+}

@@ -1,0 +1,1 @@
+{"name":"curl_mixed_options","general_api":true,"sources":["main.phs","dispatch.phs"],"dependencies":{"runtime":{"modules":["curl"]}}}

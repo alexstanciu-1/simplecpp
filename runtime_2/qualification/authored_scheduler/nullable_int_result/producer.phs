@@ -1,0 +1,13 @@
+async function produce_optional(int $mode):?int {
+    await async_sleep_ms(1);
+    try {
+        if ($mode === 0) return null;
+        if ($mode === 1) return 0;
+        return -7;
+    } finally {
+        echo "F";
+        await async_sleep_ms(1);
+        echo "R";
+        if ($mode === 3) throw new Exception("replacement");
+    }
+}

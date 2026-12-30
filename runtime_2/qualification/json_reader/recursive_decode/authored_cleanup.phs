@@ -1,0 +1,29 @@
+$input = '{"payload":{"label":"prior root text beyond inline storage"},"end":9}';
+$prior Chain = read_chain($input);
+$mode = count(cli_arguments()) - 1;
+echo "mode:", $mode, "|";
+if ($mode === 0) {
+    try {
+        $source = '{"payload":{"label":"incoming root text beyond inline storage"},"next":{"payload":{"label":"incoming nested text beyond inline storage"},"next":null,"end":2},"end":3}';
+        take($prior, $error, $ok) = read_chain($source);
+        $next = $prior->next;
+        if (!$ok || $prior->end !== 3 || $next === null || $next->end !== 2) { return 1; }
+        echo "new:", $prior->end, ":", $next->end, "|";
+    } finally { echo "selected:", $prior->end, "|"; }
+} else {
+    $source = '{"payload":{"label":"first completed root child"},"next":{"payload":{"label":"second completed nested child"},"end":2},"end":false}';
+    if ($mode === 1) {
+        take($prior, $error, $ok) = read_chain($source);
+        if ($ok || $prior->end !== 9) {return 2;}
+        echo "error:", $error->get_message(), "|prior:", $prior->end, "|";
+    } else {
+        $reader = json_pull_reader_create();
+        $name = "recursive.json";
+        $ready bool = $reader->start($source, $name, 128);
+        if (!$ready) {return 3;}
+        try { $prior = cursor_chain($reader); }
+        finally { echo "prior:", $prior->end, "|"; }
+        return 4;
+    }
+}
+return 0;

@@ -1,0 +1,37 @@
+$cli = cli_arguments();
+if ($cli[1] === "bad") {
+    try {
+        try { $layout = new mysqli_layout("x"); echo "opened|"; }
+        finally { echo "finally|"; }
+    } catch (Exception $expected) {
+        echo "caught:", $expected->get_message(), "|";
+    }
+    echo "completed";
+    return 0;
+}
+if ($cli[1] === "empty") {
+    try {
+        try { $layout = db_cursor_layout(""); echo "opened|"; }
+        finally { echo "finally|"; }
+    } catch (Exception $expected) {
+        echo "caught:", $expected->get_message(), "|";
+    }
+    echo "completed";
+    return 0;
+}
+$db = new mysqli("localhost", "root", "", "", 0, $cli[2]);
+$stmt mysqli_stmt = $db->prepare("SELECT NULL AS n, 5 AS v, 'a' AS s");
+if (!$stmt->execute()) { return 9; }
+$c mysqli_cursor = $stmt->open_typed_cursor(new mysqli_layout("iis"));
+try {
+    try {
+        if ($cli[1] !== "before" && $c->advance() !== 1) { return 10; }
+        if ($cli[1] === "type") { echo $c->get_string(1); }
+        elseif ($cli[1] === "null") { echo $c->get_int(0); }
+        elseif ($cli[1] === "out") { echo $c->is_null(7); }
+        else { echo $c->get_int(1); }
+    } finally { echo "finally|"; }
+} catch (Exception $expected) {
+    echo "caught:", $expected->get_message(), "|";
+}
+echo "completed";

@@ -9,6 +9,8 @@ require_once __DIR__ . '/render_compiler_vectors.php';
 require_once __DIR__ . '/render_compiler_carriers.php';
 require_once __DIR__ . '/render_compiler_hashes.php';
 require_once __DIR__ . '/boxed_dispatch.php';
+require_once __DIR__ . '/inline_boxes.php';
+require_once __DIR__ . '/json_handles.php';
 
 /** Key-preserving subsets retain the source type or specialize a family with the traversed value and key. */
 function compilerSubsetResult(object $result): string {
@@ -296,8 +298,13 @@ function compilerDefaultResetInterface(?object $provider, string $prefix = ', ')
 }
 
 /** Generate the supported core scalar definitions; module membership determines availability. */
-function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): array {
-    // A null plan is the scalar-only generator test surface; production always supplies a validated runtime plan.
+function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?array $kinds = null, array $intrinsics = []): array {
+    $kinds ??= valueKinds();
+    $textBindings = $runtime ?? $intrinsics;
+    $textBuilders = $textBindings['text_builders'] ?? [];
+    $nativeStorage = $textBindings['native_storage'] ?? [];
+    $copyable = $textBindings['copyable'] ?? [];
+    // A null plan publishes fundamental compiler types without installing runtime functions or collections.
     $providers = $runtime['submodules'] ?? submodulePlan($metadata);
     $metadata = compilerProviderMetadata($metadata, $providers);
     $types = registry($metadata, $facts);
@@ -365,13 +372,22 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     $files['types/interfaces.php'] = strtr(readFile(__DIR__ . '/../templates/collections/iterator_contract.php.tpl'), [
         '@name@' => var_export($interface?->name, true), '@method@' => var_export($interface?->method, true),
     ]);
-    $contract = $runtime['to_string'] ?? null;
+    $contract = $textBindings['to_string'] ?? null;
+    if ($contract !== null && $runtime === null) {
+        requireThat($contract['integers'] === 'decimal', 'Unsupported integer formatter');
+        $contract['integers'] = [];
+        foreach ($types as $key => $type) {
+            if (!isset($textBindings['explicit_formatters'][$key]) && ($type['signed'] || digits($type) < 64)) {
+                $contract['integers'][$key] = $textBindings['explicit_formatters']['int64']['symbol'];
+            }
+        }
+    }
     $files['types/interfaces.php'] .= strtr(readFile(__DIR__ . '/../templates/core/stringable_contract.php.tpl'), [
         '@name@' => var_export($contract['interface'] ?? null, true),
         '@method@' => var_export($contract['method'] ?? null, true),
         '@source@' => var_export($contract === null ? null : "interface {$contract['interface']} { {$contract['result']} {$contract['method']}(); };", true),
     ]);
-    $conversions = compilerConversionPlan($metadata, $definitions, $types, $facts, $runtime['explicit_formatters'] ?? []);
+    $conversions = compilerConversionPlan($metadata, $definitions, $types, $facts, $textBindings['explicit_formatters'] ?? []);
     $conditions = compilerConditionPlan($compiler, $definitions);
     $comparisons = compilerComparisonPlan($compiler, $definitions, names(at(at($metadata, 'string'), 'operations')));
     $binary = compilerBinaryPlan($compiler, $definitions, $comparisons, $types, names(at(at($metadata, 'string'), 'operations')));
@@ -394,23 +410,26 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     validateCompilerLoweringSafety($compiler, $binary, $unary);
     $promotions = compilerPromotionPlan($compiler, $conversions, $definitions, $binary);
     $numericPromotion = compilerNumericPromotions($promotions, $definitions, $types, $binary, $conversions);
-    // Transport types participate in declarations and identity passing only. In particular
-    // the PHP host never needs to represent UINT64_MAX or fold a uint64 operation.
+    // The transport domain preserves all bits without exposing arithmetic or literal conversion.
+    // A selected key policy can still observe the original bits in opaque storage.
     $optionalRequires = '';
     foreach (object($compiler->published_transport_types ?? new \stdClass()) as $identity => $module) {
         requireThat(is_string($module) && isset($types[$identity], $compiler->modules->$module) && !isset($definitions[$identity]),
             'Invalid published transport type: ' . $identity);
-        if ($runtime === null || !hasType($runtime, $identity)) continue;
-        $export = typeExport($providers, $identity);
-        $definitions[$identity] = ['class' => $identity, 'cpp' => $export['symbol'],
-            'cpp_header' => providerHeader($providers, $export['provider']), 'aliases' => [$identity],
-            'strategy' => 'transport', 'literal_family' => null, 'literals' => [], 'copy_semantics' => 'trivial',
-            'declarations' => ['inferred_local' => true, 'global_storage' => true, 'instance_field' => true],
-            'required_module' => $module];
+        $standaloneWord = $runtime === null && $identity === 'uint64' && ($intrinsics['numeric_word_fingerprint'] ?? false);
+        if (!$standaloneWord && ($runtime === null || !hasType($runtime, $identity))) continue;
+        $export = $standaloneWord ? null : typeExport($providers, $identity);
+        $declarations = ['inferred_local' => true, 'global_storage' => !$standaloneWord, 'instance_field' => true];
+        // Detached uint64 fields use the existing typed word; process-lifetime storage stays gated.
+        if ($standaloneWord) $declarations['static_property'] = false;
+        $definitions[$identity] = ['class' => $identity, 'cpp' => $export['symbol'] ?? '::scpp::uint64',
+            'aliases' => [$identity], 'strategy' => 'transport', 'literal_family' => null, 'literals' => [],
+            'copy_semantics' => 'trivial', 'required_module' => $module, 'declarations' => $declarations];
+        if ($export !== null) $definitions[$identity]['cpp_header'] = providerHeader($providers, $export['provider']);
         $optionalRequires .= "require_once __DIR__ . '/$identity.php';\n";
     }
     $moduleTypes = ($runtime['regex_records'] ?? []) + ($runtime['json_handles'] ?? []) + ($runtime['resource_types'] ?? []);
-    foreach (($runtime['text_builders'] ?? []) + $moduleTypes as $identity => $builder) {
+    foreach ($textBuilders + $moduleTypes as $identity => $builder) {
         $definitions[$identity] = ['class' => $identity, 'cpp' => "::scpp::$identity",
             'cpp_header' => $builder['header'], 'aliases' => [$identity], 'strategy' => $builder['strategy'] ?? 'builder',
             'literal_family' => null, 'literals' => [], 'copy_semantics' => 'owning', 'required_module' => $builder['module'] ?? null,
@@ -427,7 +446,11 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
         $keyContract = $runtime['hashes']['key_contracts'][$identity] ?? null;
         $typeTraits = $keyContract === null ? '' : "\tuse hash_key_specializations;\n";
+        if ($keyContract === null && in_array($intrinsics['key_policies'][$identity] ?? null, ['bytes', 'word'], true)) {
+            $typeTraits .= "\tuse hash_key_policy;\n";
+        }
         if ($keyContract === null && $definition['strategy'] === 'integer') {
+            // Semantic key eligibility is independent of native collection publication.
             $policy = isset($runtime['hashes']['key_contracts']['int64']) ? 'integer_hash_policy' : 'hash_key_policy';
             $typeTraits .= "\tuse $policy;\n";
         }
@@ -439,8 +462,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
         if (isset($updates[$identity])) $typeTraits .= "\tuse scalar_update_spelling;\n";
         if ($sequence) $typeTraits .= "\tuse collection_specializations;\n";
-        if (isset($runtime['copyable'][$identity])) $typeTraits .= "\tuse copyable_value_type;\n";
-        if (isset($runtime['native_storage'][$identity])) $typeTraits .= "\tuse managed_value_storage;\n\n";
+        if (isset($copyable[$identity])) $typeTraits .= "\tuse copyable_value_type;\n";
+        if (isset($nativeStorage[$identity])) $typeTraits .= "\tuse managed_value_storage;\n\n";
         $phpOutput = $compiler->php_scalar_output->$identity ?? null;
         if ($phpOutput !== null && isset($output['int64'])) {
             requireThat(isset($phpOutputTransport[$phpOutput]), 'Unknown PHP scalar output');
@@ -449,23 +472,32 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
                 'transport' => $phpOutputTransport[$phpOutput]];
         }
         $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity, $fromString[$identity] ?? null) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $binary, $types) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? [], $identity, $definitions, $types);
-        if ($contract !== null && (isset($runtime['explicit_formatters'][$identity]) || $identity === 'string'
+        if ($contract !== null && (isset($textBindings['explicit_formatters'][$identity]) || $identity === 'string'
             || isset($contract['integers'][$identity]) || isset($contract['builders'][$identity]))) {
             $builder = isset($contract['builders'][$identity]);
             $header = $builder ? $contract['builders'][$identity] : 'scpp/to_string.hpp';
             if (isset($contract['integers'][$identity])) $header = 'scpp/numeric/to_string.hpp';
             $symbol = $builder ? $contract['method'] : '::scpp::to_string';
+            if ($runtime === null) {
+                $symbol = $textBindings['explicit_formatters'][$identity]['symbol'] ?? $contract['integers'][$identity] ?? $contract['identity'];
+                $header = '';
+            }
             $mode = $builder ? 'receiver_method: true' : 'free_receiver: true';
+            $service = '';
+            if ($builder && $runtime === null) {
+                $symbol = $identity . '_to_string';
+                $service = ", service_name: '$symbol'";
+            }
             $borrow = $builder || $identity === 'string' ? 1 : 0;
             // Existing scalar conversions retain their constant facts and direct lowering.
-            $existing = isset($runtime['explicit_formatters'][$identity]) || $identity === 'string';
+            $existing = isset($textBindings['explicit_formatters'][$identity]) || $identity === 'string';
             $methods .= "\n\tpublic function native_string_formatter(bool \$fallback = false): ?runtime_function\n\t{\n"
                 . ($existing ? "\t\tif (\$fallback) return null;\n" : '')
                 . "\t\tstatic \$binding = null;\n\t\treturn \$binding ??= new runtime_function('{$contract['method']}', [\$this], type_string::instance(), '$symbol', '$header', "
-                . "const_reference_mask: $borrow, $mode, retains_receiver: false, exact_arguments: true);\n\t}\n";
+                . "const_reference_mask: $borrow, $mode, retains_receiver: false, exact_arguments: true$service);\n\t}\n";
         }
         $kind = isset($types[$identity]) ? 'integer' : $definition['strategy'];
-        if ((valueKinds()[$kind] ?? null) === 'scalar') {
+        if (($kinds[$kind] ?? null) === 'scalar') {
             $methods .= "\n\tpublic function scalar_kind(): ?value_kind { return value_kind::$kind; }\n";
         }
         if (isset($types[$identity])) {
@@ -473,11 +505,12 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             $methods .= "\n\tpublic function integer_value_bits(): ?int /** ?uint8 */ { return $bits; }\n";
             if ($types[$identity]['signed']) $methods .= "\n\tpublic function integer_is_signed(): bool { return true; }\n";
         }
-        if (isset($runtime['structural_encoder'])) {
+        if (isset($runtime['structural_encoder']) || ($intrinsics['authored_result_diagnostics'] ?? false)) {
             $encoding = match (true) {
                 isset($types[$identity]) => $types[$identity]['signed'] ? 'signed_integer' : 'unsigned_integer',
                 $kind === 'null' => 'null_value',
-                isset($runtime['structural_encoder'][$identity]) => 'leaf',
+                isset($runtime['structural_encoder'][$identity]),
+                ($intrinsics['authored_result_diagnostics'] ?? false) && in_array($identity, ['bool_t', 'float64', 'string'], true) => 'leaf',
                 default => null,
             };
             if ($encoding !== null) $methods .= "\n\tpublic function structural_encoding(): ?encoding_shape { return encoding_shape::$encoding; }\n";
@@ -489,7 +522,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if (isset($definition['constant_dispatch'])) {
             $methods .= "\n\tpublic function constant_dispatch(): constant_dispatch { return constant_dispatch::" . $definition['constant_dispatch'] . "; }\n";
         }
-        if (isset($definition['cpp_header'])) {
+        if (($definition['cpp_header'] ?? '') !== '') {
             $header = var_export($definition['cpp_header'], true);
             $methods .= "\n\t/** @return string[] */\n\tpublic function cpp_headers(): array /** list<string> */\n\t{\n\t\treturn [$header];\n\t}\n";
         }
@@ -563,14 +596,14 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             $methods .= "\n\tpublic function runtime_field(string \$name): ?type_definition { return match (\$name) { "
                 . implode(', ', $fields) . ", default => null }; }\n";
         }
-        if ($identity === 'string' && isset($runtime['string_index_read'])) {
-            $read = $runtime['string_index_read'];
+        if ($identity === 'string' && isset($textBindings['string_index_read'])) {
+            $read = $textBindings['string_index_read'];
             requireThat(isset($definitions[$read['key']], $definitions[$read['result']]), 'Compiler string index requires key and result types');
             $indexInterface = ' implements index_read_type';
-            foreach ($runtime['string_functions'] ?? [] as $binding) {
+            foreach ($textBindings['string_functions'] ?? [] as $binding) {
                 if ($binding['implementation'] !== 'byte_length') continue;
                 $indexInterface = ' implements scoped_byte_read_type';
-                $viewHeader = var_export($runtime['string_view']['header'], true);
+                $viewHeader = var_export($textBindings['string_view']['header'], true);
                 $methods .= "\n\tpublic function byte_view_header(): string { return $viewHeader; }\n";
                 $methods .= "\n\tpublic function is_byte_length(runtime_function \$function): bool\n\t{\n"
                     . "\t\treturn \$function->symbol === " . var_export($binding['symbol'], true) . ";\n\t}\n";
@@ -579,8 +612,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             $methods .= "\n" . compilerIndexRead('String', 'type_' . $definitions[$read['key']]['class'],
                 'type_' . $definitions[$read['result']]['class'], $read['name']);
         }
-        if ($identity === 'string' && isset($runtime['string_index_write'])) {
-            $write = $runtime['string_index_write'];
+        if ($identity === 'string' && isset($textBindings['string_index_write'])) {
+            $write = $textBindings['string_index_write'];
             requireThat(isset($definitions[$write['key']], $definitions[$write['value']]), 'Compiler string store requires key and byte types');
             $indexInterface .= $indexInterface === '' ? ' implements index_replace_type' : ', index_replace_type';
             $methods .= "\n" . strtr(readFile(__DIR__ . '/../templates/strings/string_index_write.php.tpl'), [
@@ -589,9 +622,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
                 '@access@' => $write['name'] === 'set_byte' ? 'direct' : 'native_member',
             ]);
         }
-        if ($identity === 'string' && isset($runtime['string'])) {
+        if ($identity === 'string' && (isset($runtime['string']) || ($intrinsics['authored_string_cardinality'] ?? false))) {
             $indexInterface .= $indexInterface === '' ? ' implements counted_collection_type' : ', counted_collection_type';
-            $indexInterface .= compilerAccessInterfaces($metadata->string, isset($runtime['string_index_read']));
+            if (isset($runtime['string'])) $indexInterface .= compilerAccessInterfaces($metadata->string, isset($textBindings['string_index_read']));
             $methods .= "\n" . readFile(__DIR__ . '/../templates/strings/string_cardinality.php.tpl');
         }
         if ($identity === 'string' && ($runtime['string']['private_observation'] ?? false)) {
@@ -628,7 +661,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     }
     [$vectorCode, $vectorCases, $vectorFamily, $applicationVectors, $fillFactories] = compilerVectorTypes($metadata, $runtime, $definitions);
     $files['types/vectors.php'] = $vectorCode;
-    [$carrierCode, $carrierCases, $carrierLiterals, $carrierTypes, $collectionHeaders] = compilerCarrierTypes($runtime, $definitions, $metadata->carriers->payload_writes ?? null);
+    $carrierPolicy = $metadata->carriers ?? $metadata->split_carriers ?? null;
+    [$carrierCode, $carrierCases, $carrierLiterals, $carrierTypes, $collectionHeaders] = compilerCarrierTypes($runtime ?? $intrinsics, $definitions, $carrierPolicy->payload_writes ?? null);
     // Bind only helpers supplied by this publication. A reduced SDK may omit the entire family.
     $precompiled = [];
     $tableValue = null;
@@ -645,11 +679,12 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             if (in_array($carrier['payload'], $provided, true)) $precompiled[$storage] = true;
         }
     }
-    $files['types/carriers.php'] = $carrierCode . compilerPeerEquality($metadata->carriers ?? null, $promotions, $binary);
+    $files['types/carriers.php'] = $carrierCode . compilerPeerEquality(
+        $carrierPolicy, $promotions, $binary, in_array(true, array_column($intrinsics['carriers'] ?? [], 'checked_payload_operators'), true));
     $literalCases = array_merge($literalCases, $carrierLiterals);
     $genericCases = [];
     if ($vectorFamily !== null) $genericCases[$vectorFamily] = $vectorCases;
-    foreach ($runtime['carrier_families'] ?? [] as $family => $policy) {
+    foreach (($runtime ?? $intrinsics)['carrier_families'] ?? [] as $family => $policy) {
         $genericCases[$family] = implode("\n", $carrierCases[$family] ?? []);
     }
     $arity = [];
@@ -700,6 +735,26 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
     if (isset($runtime['boxed_dispatch'])) {
         $files['types/boxed.php'] = compilerBoxedDefinitions($runtime, $cases, $metadata->boxed);
     }
+    $inlineBoxes = null;
+    if (isset($intrinsics['inline_boxed_scalars'])) {
+        requireThat($runtime === null, 'Inline box profile requires a standalone compiler publication');
+        $inlineBoxes = inlineBoxProfile($intrinsics['inline_boxed_scalars'], $definitions, $conversions, $kinds, $intrinsics['private_boxed_text'] ?? false);
+        if ($intrinsics['private_boxed_tables'] ?? false) $inlineBoxes['private_tables'] = true;
+        if ($intrinsics['private_boxed_string_keys'] ?? false) $inlineBoxes['private_string_keys'] = true;
+        if ($intrinsics['private_boxed_materialized'] ?? false) $inlineBoxes['private_materialized'] = true;
+        if ($intrinsics['private_boxed_packed_history'] ?? false) {
+            $inlineBoxes['private_packed_history'] = true;
+            foreach (['equal', 'less', 'less_equal', 'greater', 'greater_equal'] as $operator) {
+                $inlineBoxes['comparisons'][$operator] = inlineBoxComparison($operator,
+                    $inlineBoxes['tags'], $definitions, $promotions, $binary, $kinds);
+            }
+            $inlineBoxes['arithmetic'] = inlineBoxArithmetic($inlineBoxes['tags'], $definitions, $promotions, $binary, $kinds);
+        }
+        if ($intrinsics['private_boxed_json_probe'] ?? false) $inlineBoxes['private_json_probe'] = true;
+        $files['types/boxed.php'] = renderInlineBoxTypes($inlineBoxes['families'], $cases, $inlineBoxes['private_tables'] ?? false,
+            $inlineBoxes['owned_text'] ?? false, $inlineBoxes['private_materialized'] ?? false,
+            sourceKeys: $inlineBoxes['private_packed_history'] ?? false);
+    }
     $runtimeTypes = [];
     foreach ($definitions as $identity => $definition) $runtimeTypes[$identity] = $definition['class'];
     foreach ($runtime['vectors'] ?? [] as $vector) {
@@ -717,9 +772,26 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         foreach ($runtime['boxed']['families'] as $box) $runtimeTypes[$box['name']] = $box['name'];
     }
     $runtimeCases = array_merge(compilerJsonCases($runtime, $runtimeTypes), compilerResourceCases($runtime, $runtimeTypes));
+    if ($inlineBoxes['owned_text'] ?? false) {
+        $allPredicates = $inlineBoxes['private_materialized'] ?? false;
+        foreach (object(at($compiler, 'php_kind_predicates')) as $name => $kind) {
+            requireThat(preg_match('/^is_[a-z]+$/D', $name) === 1 && is_string($kind) && isset($kinds[$kind]),
+                "Invalid PHP kind predicate $name");
+            if (!$allPredicates && !in_array($name, ['is_int', 'is_string'], true)) continue;
+            $runtimeCases[] = "\t\t\t'php:func:$name' => \$bindings[\$key] ??= new php_kind_predicate(value_kind::$kind),";
+            if ($allPredicates) {
+                $function = "new prepared_kind_predicate('$name', type_mixed::instance(), value_kind::$kind, null)";
+                $runtimeCases[] = "\t\t\t'general:func:$name' => \$bindings['mixed:$name'] ??= new runtime_overloads([1 => [type_mixed::class => $function]]),";
+            }
+        }
+    }
     if (isset($runtime['structural_encoder'])) {
         $context = isset($runtimeTypes['mixed']) ? 'type_mixed::instance()' : 'null';
         $runtimeCases[] = "\t\t\t'php:func:var_dump' => \$bindings[\$key] ??= new dump_contract([], list_context: $context),";
+    }
+    if ($intrinsics['authored_result_diagnostics'] ?? false) {
+        $context = ($inlineBoxes['private_packed_history'] ?? false) ? 'type_mixed::instance()' : 'null';
+        $runtimeCases[] = "\t\t\t'php:func:var_dump' => \$bindings[\$key] ??= new dump_contract([], list_context: $context, portable: true),";
     }
     if (isset($runtime['query_builder'])) $runtimeCases[] = compilerQueryBuilder($runtime['query_builder'], $runtimeTypes);
     foreach ($runtime['regex']['callbacks'] ?? [] as $name => $binding) {
@@ -755,7 +827,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
         $runtimeCases[] = "\t\t\t'$key' => \$bindings[\$key] ??= new regex_callback_function('$name', $input, $table, '{$binding['callbackHeader']}', $countOutput),";
     }
-    foreach ($runtime['collection_transforms'] ?? [] as $name) {
+    foreach (($runtime ?? $intrinsics)['collection_transforms'] ?? [] as $name) {
         $surface = in_array($name, ['array_map', 'array_filter', 'in_array'], true) ? 'php' : 'general';
         $runtimeCases[] = "\t\t\t'$surface:func:$name' => runtime_factory::$name,";
     }
@@ -775,6 +847,24 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             if (!isset($visible->$name)) continue;
             $keys = array_map(static fn($flavor) => var_export("$flavor:$source:$name", true), ['php', 'cpp', 'js']);
             $runtimeCases[] = "\t\t\t" . implode(', ', $keys) . " => type_{$collection['name']}::instance()->runtime_method('$name'),";
+        }
+    }
+
+    if ($inlineBoxes['private_tables'] ?? false) {
+        foreach (array_keys($inlineBoxes['families']) as $family) {
+            $clearFlavors = ($inlineBoxes['private_materialized'] ?? false) ? ['php', 'cpp', 'js'] : ['php'];
+            $clearKeys = array_map(static fn($flavor) => var_export("$flavor:$family:clear", true), $clearFlavors);
+            $runtimeCases[] = "\t\t\t" . implode(', ', $clearKeys) . " => \$bindings[\$key] ??= new runtime_function('clear', [type_$family::instance()], type_void::instance(), 'clear', '', reference_mask: 1, receiver_method: true),";
+            if ($inlineBoxes['private_materialized'] ?? false) foreach (['has', 'remove'] as $name) {
+                $keys = array_map(static fn($flavor) => var_export("$flavor:$family:$name", true), ['php', 'cpp', 'js']);
+                $receiverReference = (int)($name === 'remove');
+                $variants = [];
+                foreach (['int64', 'string'] as $keyType) {
+                    $borrow = (1 - $receiverReference) | ($keyType === 'string' ? 2 : 0);
+                    $variants[] = "type_$keyType::class => new runtime_function('$name', [type_$family::instance(), type_$keyType::instance()], type_bool::instance(), 'boxed.$name', '', reference_mask: $receiverReference, const_reference_mask: $borrow, receiver_method: true, php_exact_inputs: 2, service_name: library_value::BOXED_SERVICE)";
+                }
+                $runtimeCases[] = "\t\t\t" . implode(', ', $keys) . " => \$bindings['$family:$name'] ??= new runtime_overloads([2 => [" . implode(', ', $variants) . "]], argument_index: 1, receiver_method: true),";
+            }
         }
     }
 
@@ -808,7 +898,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         }
     }
 
-    foreach ($runtime['string_functions'] ?? [] as $name => $binding) {
+    foreach ($textBindings['string_functions'] ?? [] as $name => $binding) {
         if (!isset($runtimeTypes[$binding['result']])) continue;
         $parameters = [];
         foreach ($binding['parameters'] as $type) {
@@ -843,6 +933,12 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
                             if ($boxed) $constRefs |= 1;
                             $overload = $boxed ? 'false' : 'true';
                             $policy = $project ? compilerPhpAdmission($phpAdmission, $name, $argumentCount, allowPrefix: true) : '';
+                            if (isset($binding['roles'])) {
+                                $role = $binding['roles'][$argumentCount][$input] ?? '';
+                                requireThat(preg_match('/^[a-z][a-z0-9_]*$/D', $role) === 1, "Invalid role for $name/$argumentCount/$input");
+                                $symbol .= '.' . $role;
+                                $policy .= ', service_name: ' . var_export($symbol, true);
+                            }
                             $byType[] = 'type_' . $runtimeTypes[$input] . "::class => new runtime_function('$name', ["
                                 . implode(', ', $params) . "], type_$result::instance(), '$symbol', '$header', '$flavor', overloaded_first: $overload, const_reference_mask: $constRefs$policy)";
                         }
@@ -864,6 +960,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
                 if ($flavor === 'php') $required .= compilerPhpAdmission($phpAdmission, $name, count($types), $adapter['reference_parameters'] ?? []);
                 $symbol = $adapter['symbol'];
                 $header = $adapter['header'];
+                if (isset($binding['roles'])) $required .= ', service_name: ' . var_export($symbol, true);
                 $adapterFlavor = ", '$flavor'";
                 if (isset($binding['direct_header'])) {
                     if (isset($adapter['search_offset']) && !isset($adapter['body'])) {
@@ -900,12 +997,18 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         $keys = [$binding['members'] ? "php:func:$name" : "func:$name"];
         foreach ($binding['members'] as $flavor => $member) $keys[] = "$flavor:string:$member";
         $policy = compilerPhpAdmission($phpAdmission, $name, count($parameters));
+        if (isset($binding['roles'])) $policy .= ', service_name: ' . var_export($binding['symbol'], true);
         $labels = implode(', ', array_map(static fn($key) => var_export($key, true), $keys));
         $runtimeCases[] = "\t\t\t$labels => \$bindings['$name'] ??= new runtime_function('$name', ["
             . implode(', ', $parameters) . "], type_$result::instance(), '{$binding['symbol']}', '{$binding['header']}'$policy),";
     }
-    foreach (compilerBuilderCases($runtime['text_builders'] ?? [], $runtimeTypes) as $case) $runtimeCases[] = $case;
-    foreach (compilerCliCases($runtime ?? [], $runtimeTypes) as $case) $runtimeCases[] = $case;
+    if ($runtime === null && ($intrinsics['numeric_word_fingerprint'] ?? false)) {
+        $runtimeCases[] = "\t\t\t'general:func:stable_hash_string_u64' => \$bindings[\$key] ??= new runtime_function("
+            . "'stable_hash_string_u64', [type_string::instance()], type_uint64::instance(), 'numeric.word_fingerprint', '', "
+            . "const_reference_mask: 1, required_module: 'runtime-numeric', service_name: 'numeric.word_fingerprint'),";
+    }
+    foreach (compilerBuilderCases($textBuilders, $runtimeTypes) as $case) $runtimeCases[] = $case;
+    foreach (compilerCliCases($runtime ?? $intrinsics, $runtimeTypes) as $case) $runtimeCases[] = $case;
     foreach ($runtime['text_helpers'] ?? [] as $name => $binding) {
         $resultModule = $definitions[$binding['result']]['required_module'] ?? null;
         $call = compilerTextBinding($name, $binding, $runtimeTypes, $resultModule);
@@ -960,7 +1063,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
             $constantCases[] = "\t\t\t'const:$name' => \$constants[\$key] ??= new runtime_integer_constant(\$key, $value, '$module'),";
         }
     }
-    foreach ($runtime['php_integer_constants'] ?? [] as $name => $value) {
+    foreach ($textBindings['php_integer_constants'] ?? [] as $name => $value) {
         $constantCases[] = "\t\t\t'const:$name' => \$constants[\$key] ??= new runtime_integer_constant(\$key, $value),";
     }
     $moduleCases = [];
@@ -968,6 +1071,11 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         if ($definition['required_module'] === null) continue;
         $aliases = implode(', ', array_map(static fn(string $name): string => var_export($name, true), $definition['aliases']));
         $moduleCases[] = "\t\t\t$aliases => " . var_export($definition['required_module'], true) . ',';
+    }
+    if ($runtime !== null && isset($metadata->json)) {
+        foreach (array_merge(...array_values(JSON_HANDLE_GROUPS)) as $name) {
+            if (!isset($definitions[$name])) $moduleCases[] = "\t\t\t'$name' => " . var_export(JSON_HANDLE_MODULE, true) . ',';
+        }
     }
     $exception = $runtime === null ? coreExceptionBinding($metadata) : ($runtime['exception'] ?? null);
     $asyncTypes = array_map(static fn(string $name): string => 'type_' . $name . '::class', array_unique($runtimeTypes));
@@ -1013,8 +1121,23 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@generic_implications@' => var_export($implications, true),
         '@native_destructors@' => implode("\n", $nativeDestructors),
         '@value_kinds@' => implode("\n\t", array_map(static fn(string $kind, int $index): string =>
-            "case $kind = " . (1 << $index) . ";", array_keys(valueKinds()), array_keys(array_keys(valueKinds())))),
-        '@all_kinds@' => (1 << count(valueKinds())) - 1,
+            "case $kind = " . (1 << $index) . ";", array_keys($kinds), array_keys(array_keys($kinds)))),
+        '@all_kinds@' => (1 << count($kinds)) - 1,
+        '@nullable_storage@' => var_export($intrinsics['nullable_storage'] ?? [], true),
+        '@aggregate_results@' => var_export(!isset($metadata->split_carriers), true),
+        '@authored_aggregate_results@' => var_export($intrinsics['authored_aggregate_results'] ?? [], true),
+        '@authored_enum_results@' => var_export($intrinsics['authored_enum_results'] ?? false, true),
+        '@authored_record_results@' => var_export($intrinsics['authored_record_results'] ?? false, true),
+        '@authored_compact_record_sentinels@' => var_export($intrinsics['authored_compact_record_sentinels'] ?? false, true),
+        '@authored_nullable_record_sentinels@' => var_export($intrinsics['authored_nullable_record_sentinels'] ?? false, true),
+        '@authored_false_inline_records@' => var_export($intrinsics['authored_false_inline_records'] ?? false, true),
+        '@authored_scalar_vector_reset@' => var_export($intrinsics['authored_scalar_vector_reset'] ?? false, true),
+        '@authored_scalar_hash_reset@' => var_export($intrinsics['authored_scalar_hash_reset'] ?? false, true),
+        '@authored_text_record_reset@' => var_export($intrinsics['authored_text_record_reset'] ?? false, true),
+        '@authored_shared_collection_reset@' => var_export($intrinsics['authored_shared_collection_reset'] ?? false, true),
+        '@authored_composed_collection_reset@' => var_export($intrinsics['authored_composed_collection_reset'] ?? false, true),
+        '@authored_owner_results@' => var_export($intrinsics['authored_owner_results'] ?? false, true),
+        '@authored_unique_results@' => var_export($intrinsics['authored_unique_results'] ?? false, true),
         '@record_result_header@' => isset($runtime['structural_decoder'])
             ? 'public const ?string RECORD_RESULT_HEADER = ' . var_export($runtime['carriers_header'] ?? null, true) . ";\n\t" : '',
         '@mt_result_binding@' => $mtResultBinding,
@@ -1022,10 +1145,12 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@string_provider@' => var_export($providers['value_abi']['string'], true),
         '@boxed_storage@' => var_export(array_map(static fn(array $family): array =>
             ['size'=>$family['size'], 'alignment'=>$family['alignment']],
-            array_column($runtime['boxed']['families'] ?? [], null, 'name')), true),
-        '@native_storage@' => var_export($runtime['native_storage'] ?? [], true),
-        '@builder_operations@' => var_export(array_map(static fn(array $record): array => array_keys($record['operations']), $runtime['text_builders'] ?? []), true),
-        '@builder_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $runtime['text_builders'] ?? []), true),
+            array_column($runtime['boxed']['families'] ?? [], null, 'name')) + ($inlineBoxes === null ? []
+                : array_fill_keys(array_keys($inlineBoxes['families']), $inlineBoxes['geometry'])), true),
+        '@inline_boxed_scalars@' => var_export($inlineBoxes, true),
+        '@native_storage@' => var_export($nativeStorage, true),
+        '@builder_operations@' => var_export(array_map(static fn(array $record): array => array_keys($record['operations']), $textBuilders), true),
+        '@builder_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $textBuilders), true),
         '@module_value_headers@' => var_export(array_map(static fn(array $record): string => $record['header'], $moduleTypes), true),
         '@module_carrier_headers@' => var_export(array_column(array_merge(
             $runtime['resource_carriers'] ?? [], $runtime['json_carriers'] ?? []
@@ -1033,6 +1158,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null): 
         '@resource_handle_headers@' => var_export($handleHeaders, true),
         '@mt_available@' => ($runtime['mt_segments'] ?? false) ? 'true' : 'false',
         '@async_available@' => ($runtime['async_frames'] ?? false) ? 'true' : 'false',
+        '@cooperative_word_frames@' => var_export($intrinsics['cooperative_word_frames'] ?? false, true),
         '@async_value_types@' => implode(', ', [...$asyncTypes, 'type_void::class']),
         '@exception@' => $exception === null ? 'null' : "type_exception::instance("
             . implode(', ', array_map(static fn($value) => var_export($value, true), $exception)) . ')',

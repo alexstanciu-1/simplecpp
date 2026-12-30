@@ -469,6 +469,104 @@ final class ast_unary_expression extends ast_expression
 	}
 }
 
+/** Runtime word operations consume checked integer inputs. Group offsets count elements. */
+final class ast_probe_word extends ast_expression
+{
+	/** CONSTANTS */
+	/** @var array<string,int> */
+	public const array ARITY = [
+		'__runtime_bits'=>3, '__runtime_set_byte'=>3, '__runtime_group_masks'=>3,
+		'__runtime_first64'=>1, '__runtime_rest64'=>1, '__runtime_first32'=>1, '__runtime_rest32'=>1,
+		'__runtime_weak_alive'=>2, '__runtime_weak_identity'=>1,
+	];
+
+	/** @var array<string,string> Owner, word, plan, literal field, value and declaration-order pack. */
+	public const array SPARSE = [
+		'__runtime_sparse_masks'=>'sii', '__runtime_sparse_capacity'=>'s',
+		'__runtime_sparse_count'=>'s', '__runtime_sparse_control'=>'si',
+		'__runtime_sparse_read'=>'sif', '__runtime_sparse_insert'=>'sii*', '__runtime_sparse_replace'=>'sifv',
+		'__runtime_sparse_erase'=>'si', '__runtime_sparse_relocate'=>'sp',
+		'__runtime_sparse_clear'=>'s', '__runtime_sparse_reset'=>'s',
+	];
+
+	/** PROPERTIES */
+	public private(set) string $op;
+	/** @var ast_expression[] */
+	public private(set) array $args /** list<ast_expression> */;
+
+	/** PREP FACTS */
+	/** Prepared fact: byte stride for dense group reads, zero for other operations. */
+	public private(set) int $stride /** uint32 */ = 0;
+	/** Prepared fact: selected field ordinal. Absent for whole values and header operations. */
+	public private(set) ?int $member /** uint32 */ = null;
+	/** Prepared fact: true for a complete element operation. */
+	public private(set) bool $whole = false;
+	/** Prepared fact: only synchronous observations can omit the owned snapshot. */
+	public private(set) bool $borrowed = false;
+
+	/** CONSTRUCTOR */
+	/** @param list<ast_expression> $args */
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $op, array $args)
+	{
+		parent::__construct($start, $end);
+		$this->op = $op;
+		$this->args = $args;
+		foreach ($args as $child) $child->attach($this, observe: true);
+	}
+
+	/** METHODS */
+	public function role(int $i /** uint32 */): string
+	{
+		if ($this->whole && $i >= 2 && $this->op === '__runtime_sparse_replace') return 'v';
+		return self::SPARSE[$this->op][$i] ?? '*';
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->stride = 0;
+		$this->member = null;
+		$this->whole = $this->borrowed = false;
+	}
+
+	public function select_member(int $index /** uint32 */): void
+	{
+		$this->member = $index;
+	}
+
+	public function select_whole(): void
+	{
+		$this->whole = true;
+	}
+
+	public function borrow_read(): void
+	{
+		$this->borrowed = true;
+	}
+
+	public function settle_member(type_definition $type): void
+	{
+		$this->settle_value($type, null);
+	}
+
+	public function settle_word(int $stride /** uint32 */): void
+	{
+		$this->stride = $stride;
+		// Packed masks and bit scans have the same canonical result as a key hash.
+		$this->settle_value(type_registry::integer(), null);
+	}
+
+	/** STATIC METHODS */
+	public static function accepts(string $op, int $arity /** uint32 */): bool
+	{
+		return match ($op) {
+			'__runtime_sparse_insert' => $arity >= 4,
+			'__runtime_sparse_read', '__runtime_sparse_replace' => in_array($arity, [strlen(self::SPARSE[$op]), strlen(self::SPARSE[$op]) - 1], true),
+			default => $arity === (isset(self::SPARSE[$op]) ? strlen(self::SPARSE[$op]) : (self::ARITY[$op] ?? -1)),
+		};
+	}
+}
+
 /** Internal HashKey observation. Its only child supplies the canonical key policy. */
 final class ast_key_hash extends ast_expression
 {
@@ -520,6 +618,8 @@ final class ast_cast_expression extends ast_expression
 	public private(set) array $export_lists = [];
 	/** Prepared fact: selected text strategy for a string cast, null for other casts or before preparation. */
 	public private(set) ?prepared_text_format $text_format = null;
+	/** Prepared fact: extract an exact checked result into a plain installed inline record. */
+	public private(set) bool $checked_inline_result = false;
 	/** Prepared fact: generated conversion decision; null before preparation or after reset. */
 	protected ?int $conversion /** uint16 */ = null;
 
@@ -537,9 +637,11 @@ final class ast_cast_expression extends ast_expression
 	/** METHODS */
 	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior.
 	 * @param array<string,structural_collection> $lists */
-	public function settle_cast(type_definition $type, int $conversion /** uint16 */, array $lists /** array<string,structural_collection> */ = []): void
+	public function settle_cast(type_definition $type, int $conversion /** uint16 */,
+		array $lists /** array<string,structural_collection> */ = [], bool $checked_inline_result = false): void
 	{
 		$this->export_lists = $lists;
+		$this->checked_inline_result = $checked_inline_result;
 		$this->settle_value($type, $type->evaluate_constant($conversion, $this->operand), true);
 		$this->conversion = $conversion;
 		$protocol = $this->operand->checked_result ?? $this->operand->type_def()->result_protocol();
@@ -559,6 +661,7 @@ final class ast_cast_expression extends ast_expression
 		return $this->conversion ?? throw new \LogicException('Cast conversion is not settled');
 	}
 
+	/** Clear conversions and collection projections so the cast can be prepared again. */
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
@@ -566,6 +669,7 @@ final class ast_cast_expression extends ast_expression
 		$this->alternative_conversion = null;
 		$this->export_lists = [];
 		$this->text_format = null;
+		$this->checked_inline_result = false;
 	}
 }
 

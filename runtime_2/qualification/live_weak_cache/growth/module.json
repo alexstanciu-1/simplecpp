@@ -1,0 +1,1 @@
+{"name":"ordinal_growth","general_api":true,"entry":"main.phs","sources":["main.phs"],"dependencies":{"runtime":{"modules":["numeric"]}}}

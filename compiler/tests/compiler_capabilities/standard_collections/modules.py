@@ -168,6 +168,9 @@ def verify_profile(client):
         api['collections']['native']['php:mysqli_stmt:execute_id_slice'] = 'another_tail'
         reject(api, 'Incompatible collection ABI signature')
         api = json.loads(profile)
+        api['modules']['mysqli']['php:mysqli_stmt:bind_param']['pack']['tags'].reverse()
+        reject(api, 'Incompatible SDK module profile')
+        api = json.loads(profile)
     if 'regex' in api['modules']:
         native = api['collections']['native']
         # The same arity and scalar operands can still write incompatible list and map layouts.

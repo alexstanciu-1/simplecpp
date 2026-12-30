@@ -10,6 +10,22 @@ function exercise_nullable_widths(int $mode): void {
     if ($mode === 3) { $w = null; }
     echo (int)narrow($n), ':', (int)dec($d), ':', (int)word($w);
 }
+function narrow_value(float $x): int8 { return $x; }
+function convert_value(float $x): int { return $x; }
+function as_truth(float $x): bool { return $x; }
+function flip(float $x): float { return -$x; }
+function as_byte(float $x): byte { return $x; }
+if (cli_argc() >= 12) {
+    if (as_truth(flip(0.0)) || !as_truth(-0.2)) { return 61; }
+    if ((int)narrow_value(-128.99) !== -128 || (int)narrow_value(127.99) !== 127) { return 62; }
+    if ((int)as_byte(-0.99) !== 0 || (int)as_byte(255.99) !== 255) { return 63; }
+    if (convert_value(-9223372036854775808.0) !== -9223372036854775808) { return 64; }
+    if (cli_argc() === 13) { echo convert_value(9223372036854775808.0); }
+    if (cli_argc() === 14) { echo (int)narrow_value(-129.0); }
+    if (cli_argc() === 15) { echo (int)as_byte(-1.0); }
+    echo 'conversion edges';
+    return 0;
+}
 if (cli_argc() >= 8) {
     exercise_nullable_widths(cli_argc() - 8);
     return 0;

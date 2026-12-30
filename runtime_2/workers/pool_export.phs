@@ -1,0 +1,19 @@
+namespace runtime_workers;
+
+// The private installed witness exposes ordinary scalars. The publisher binds the internal host unit.
+export function worker_word_probe(int $count, bool $active): int {
+    if ($count <= 0) { return 1; }
+    $pool = ProcessPool::acquire($active);
+    $lease buffer<int>;
+    $status = reserve_workers($pool->slots, $pool->nodes, $count, $count, $pool->active, $lease);
+    if ($status !== 0) { return $status; }
+    if ($lease->initialized_count() !== $count) { return 1; }
+    for ($i = 0; $i < $count; $i++) {
+        dispatch_slot($pool->nodes, $lease->read_initialized($i), $i);
+    }
+    for ($i = 0; $i < $count; $i++) {
+        if (collect_slot($pool->nodes, $lease->read_initialized($i)) !== $i) { return 1; }
+    }
+    $pool->slots->release_leases($lease);
+    return 0;
+}

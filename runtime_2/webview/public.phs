@@ -1,0 +1,82 @@
+struct webview {
+    private ?WebviewState $state;
+
+    public function adopt(WebviewState $owner): void { $this->state = $owner; }
+    public static function owner(const webview &$view): ?WebviewState { return $view->state; }
+}
+
+export function webview_create(const ui_window &$window): result<webview> {
+    $parent = ui_window::owner($window);
+    if ($parent === null) { return new Exception("window unavailable"); }
+    $owner = WebviewState::open($parent);
+    if ($owner === null) { return new Exception("window unavailable"); }
+    $view webview;
+    $view->adopt($owner);
+    return move($view);
+}
+
+export function webview_load_url(const webview &$view, const string &$url): result<bool> {
+    $owner = webview::owner($view);
+    if ($owner === null) { return new Exception("expected HTTP or HTTPS URL"); }
+    return $owner->load($url);
+}
+
+export function webview_load_html(const webview &$view, const string &$html): result<bool> {
+    $owner = webview::owner($view);
+    if ($owner === null) { return new Exception("invalid view or HTML"); }
+    return $owner->load_html($html);
+}
+
+export function webview_load_app(const webview &$view, const string &$folder): result<bool> {
+    $owner = webview::owner($view);
+    if ($owner === null) { return new Exception("invalid view or app folder"); }
+    return $owner->load_folder($folder);
+}
+
+export function webview_eval(const webview &$view, const string &$script): result<bool> {
+    $owner = webview::owner($view);
+    if ($owner === null) { return new Exception("evaluation requires an app page"); }
+    return $owner->evaluate($script);
+}
+
+export function webview_close(const webview &$view): void {
+    $owner = webview::owner($view);
+    if ($owner !== null) { $owner->close(); }
+}
+
+export function ui_event_webview(const ui_event &$event): ?webview {
+    $owner = ui_event::owner($event);
+    if ($owner === null || $owner->source === null) { return null; }
+    $state = object_cast($owner->source, WebviewState::class);
+    if ($state === null) { return null; }
+    $view webview;
+    $view->adopt($state);
+    return move($view);
+}
+
+export function webview_reply_ok(const webview &$view, int $id, const string &$json): result<bool> {
+    $owner = webview::owner($view);
+    if ($owner === null) { return new Exception("invalid reply"); }
+    return $owner->reply_ok($id, $json);
+}
+
+export function webview_reply_error(const webview &$view, int $id, const string &$code, const string &$message): result<bool> {
+    $owner = webview::owner($view);
+    if ($owner === null) { return new Exception("invalid reply"); }
+    return $owner->reply_error($id, $code, $message);
+}
+
+export function webview_message_id(const ui_event &$event): int {
+    $owner = ui_event::owner($event);
+    return $owner === null ? 0 : $owner->request;
+}
+
+export function webview_message_command(const ui_event &$event): string {
+    $owner = ui_event::owner($event);
+    return $owner === null ? "" : $owner->command;
+}
+
+export function webview_message_payload_json(const ui_event &$event): string {
+    $owner = ui_event::owner($event);
+    return $owner === null ? "null" : $owner->payload;
+}

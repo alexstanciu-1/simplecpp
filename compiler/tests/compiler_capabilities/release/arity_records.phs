@@ -1,0 +1,31 @@
+data struct Triple<A,B,C> {
+    public A $first;
+    public B $second;
+    public C $third;
+    public function last():C { return $this->third; }
+}
+
+data struct Packet<A,B,C,D> where D:Integer, C:Element {
+    public A $a;
+    public B $b;
+    public C $c;
+    public D $d;
+    public function third():C { return $this->c; }
+    public function extra<E>(E $x):E { return $x; }
+    public function current():D { return $this->d; }
+}
+
+data struct Six<A,B,C,D,E,F> {
+    public A $a;
+    public B $b;
+    public C $c;
+    public D $d;
+    public E $e;
+    public F $f;
+    public function last():F { return $this->f; }
+}
+
+function roll<A,B,C>(A $a,B $b,C $c):Triple<C,A,B> {
+    $out Triple<C,A,B> = {third:$b,first:$c,second:$a};
+    return $out;
+}

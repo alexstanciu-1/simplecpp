@@ -178,7 +178,7 @@ if (($argv[4] ?? '') === '--slots' || ($argv[4] ?? '') === '--buffers') {
 				}
 			}
 			$files=$read("$root/resident-$ext");
-			$expected=$type==='missing'?'exchange':($type==='Small' && $ext!=='py'?'Unavailable reference storage conversion':null);
+			$expected=$type==='missing'?'exchange':null;
 			if ($expected!==null) {
 				if (count($errors)!==2 || $errors[0]!==$errors[1] || !str_contains($errors[0],$expected) || $before!==$files)
 					throw new RuntimeException("Unexpected $ext $type $backend diagnostic or publication ".implode(' ',$errors));

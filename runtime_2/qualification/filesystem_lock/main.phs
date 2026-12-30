@@ -1,0 +1,26 @@
+
+$args=cli_arguments();
+$path string=$args[1];
+$link string=$args[2];
+$owner=fs_lock_empty();
+$emptyAlias=$owner;
+$other=fs_lock_empty();
+$ok bool=fs_lock_try($owner,$path);
+$heldAlias=$owner;
+$busy bool=fs_lock_try($other,$path);
+if (!$ok || $busy || is_success(relay_lock($emptyAlias)) || is_success(fs_lock_try($heldAlias,$path))) { return 1; }
+$transferred file_lock_handle=relay_lock($heldAlias);
+$released bool=fs_lock_release($owner);
+$still_busy bool=fs_lock_try($other,$path);
+if (!$released || $still_busy || is_success(relay_lock($heldAlias))) { return 2; }
+$released = (bool)fs_lock_release($transferred);
+$ok = (bool)fs_lock_try($other,$link,true);
+$peer=fs_lock_empty();
+$shared bool=fs_lock_try($peer,$path,true);
+if (!$released || !$ok || !$shared) { return 3; }
+$ok = (bool)fs_lock_release($peer);
+$shared = (bool)fs_lock_release($other);
+if (!$ok || !$shared || is_success(fs_lock_wait($other,$link,false))) { return 4; }
+$ok = (bool)fs_lock_wait($other,$path,false);
+if (!$ok || !(bool)fs_lock_release($other) || !(bool)fs_lock_release($other)) { return 5; }
+echo "verified";

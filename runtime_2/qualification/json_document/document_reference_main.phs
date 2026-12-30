@@ -1,0 +1,14 @@
+$detail ?json_parse_error = null;
+$doc json_document = forward_parse('{"kept":73}', $detail);
+take($doc, $error, $ok) = forward_parse('{"é":0,"é":1}', $detail);
+if ($ok || $detail === null) { return 1; }
+$seen json_parse_error = $detail;
+if ($seen->category !== "duplicate_key" || $seen->byte_offset !== 8) { return 2; }
+$root json_node = json_document_root($doc);
+$kept json_node = json_node_member($root, "kept");
+$value int = json_node_int($kept);
+if (!is_success(forward_parse("[]", $detail)) || isset($detail)) { return 3; }
+if (is_success(forward_parse("{", $detail)) || !isset($detail)) { return 4; }
+clear_parse_detail($detail);
+if (isset($detail)) { return 5; }
+echo $value, "|", $seen->category, "|", $seen->byte_offset;

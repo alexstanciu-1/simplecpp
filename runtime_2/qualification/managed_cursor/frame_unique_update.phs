@@ -1,0 +1,18 @@
+$slot unique<FrameWriteFields> = new FrameWriteFields();
+if (cli_argc() === 2) {
+    $cursor = frame_unique_update(move($slot));
+    echo "unopened|";
+    return $slot === null ? 0 : 1;
+}
+$prior = 17;
+try {
+    foreach (frame_unique_update(move($slot)) as $value) {
+        $prior = $value;
+        echo $value, "|";
+    }
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+} finally {
+    echo "prior ", $prior, "|";
+}
+return $slot === null ? 0 : 1;

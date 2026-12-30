@@ -1,0 +1,25 @@
+namespace datetime;
+
+function strtotime_realtime_seconds(): int {
+    $seconds = 0;
+    $nanos = 0;
+    $status = \datetime_realtime_parts($seconds, $nanos);
+    if ($status === 1) {throw \datetime_strtotime_failure("datetime host clock read failed");}
+    if ($status !== 0) {throw \datetime_strtotime_failure("datetime host clock sample is invalid");}
+    return $seconds;
+}
+
+function strtotime_text(const string &$datetime, int $base): result_or_false<int> {
+    if (strlen($datetime) === 0) {return false_sentinel;}
+    $timestamp = 0;
+    if (!\datetime_strtotime_native($datetime, $base, $timestamp)) {return false_sentinel;}
+    return $timestamp;
+}
+
+export function strtotime_current(const string &$datetime): result_or_false<int> {
+    return strtotime_text($datetime, strtotime_realtime_seconds());
+}
+
+export function strtotime_at(const string &$datetime, const ?int &$base_timestamp): result_or_false<int> {
+    return strtotime_text($datetime, $base_timestamp ?? strtotime_realtime_seconds());
+}

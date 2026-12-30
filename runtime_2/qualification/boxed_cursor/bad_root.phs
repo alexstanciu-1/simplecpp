@@ -1,0 +1,4 @@
+$m mixed=null;
+try { foreach (walk_mixed($m) as $v) { echo $v; } }
+catch (Exception $err) { echo "catch"; }
+finally { echo "caller"; }

@@ -1,0 +1,31 @@
+function first(int &$calls): int { echo "L"; ++$calls; return $calls; }
+function later(int &$calls): string { echo "R"; ++$calls; return "a heap-backed item\0ending"; }
+function cancel_item(): int { echo "X"; throw new Exception("cancel"); }
+$calls=0;
+$items mixed=[first($calls),later($calls),false,null,[1,2]];
+$as_dynamic dynamic=[1,2];
+$alias=$as_dynamic;
+$alias[]=3;
+$copy=$items;
+$copy[0]=99;
+echo "|",$calls,"|",(int)$items[0],"|",count($as_dynamic),"|",json_encode($items),"|";
+try { $items=[first($calls),cancel_item(),later($calls)]; }
+catch (Exception $error) { echo $error->get_message(),":",$calls,":",count($items),"|"; }
+
+$orig vector<int>=[-7,9223372036854775807];
+$ints mixed=(mixed)$orig;
+$orig[0]=91;
+$texts vector<string>=["a heap-backed original value","b\0yte"];
+$strings dynamic=jsList($texts);
+$strings_alias=$strings;
+$texts[0]="changed in source";
+$strings_alias[1]="changed through alias";
+$flags vector<bool>=[true,false];
+$reals vector<float>=[1.25,-2.5];
+$empty vector<int>=[];
+echo json_encode($ints),"|",json_encode($strings),"|",$texts[0],"|";
+echo json_encode((mixed)$flags),"|",json_encode((dynamic)$reals),"|",json_encode((mixed)$empty),"|";
+$exported=mixedList();
+$export_copy=$exported;
+$export_copy[]=7;
+echo json_encode($exported),"|",json_encode($export_copy),"|",json_encode(cppList($orig));

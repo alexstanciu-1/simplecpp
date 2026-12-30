@@ -1,0 +1,7 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$prior mysqli_stmt = $db->prepare("DO 1");
+try { take($prior) = $db->prepare("DO 2"); }
+finally {
+    if ($prior->execute() && $prior->errno === 0) { echo "prior"; }
+}

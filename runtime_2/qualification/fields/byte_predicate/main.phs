@@ -1,0 +1,41 @@
+class Scan {
+    public static string $text = "";
+    public static int $calls = 0;
+}
+function replace_subject(int $byte): bool {
+    Scan::$text = "replacement";
+    ++Scan::$calls;
+    return $byte === 0;
+}
+function zero(int $value): bool { return $value === 0; }
+function fail(int $value): bool { throw new Exception("predicate"); }
+function nested(int $value): bool {
+    try { string_byte_find_if("a", fail(...)); }
+    catch (Exception $error) { return $error->get_message() === "predicate" && $value === 66; }
+    return false;
+}
+function relay(string $text, callback<bool,int> $predicate): int {
+    $result int = string_byte_find_if($text, $predicate, 0);
+    return $result;
+}
+function offset_of(string &$text): int {
+    $text = "replacement";
+    echo "start|";
+    return 0;
+}
+$args = cli_arguments();
+if (count($args) > 1) {
+    $prior = 17;
+    try { $prior = (int)string_byte_find_if("x", zero(...), 2); }
+    finally { echo $prior; }
+    return 90;
+}
+Scan::$text = "aB\0a counted input longer than inline";
+$offset int = string_byte_find_if(Scan::$text, replace_subject(...));
+echo $offset, ":", Scan::$calls, ":", Scan::$text, "|";
+$subject = "\0B";
+$start int = string_byte_find_if($subject, zero(...), offset_of($subject));
+$first int = relay("\0B", fn(int $value):bool => $value === 0);
+$again int = string_byte_find_if("aB", nested(...));
+$absent = string_byte_find_if("a", zero(...), 1);
+echo $start, ":", $subject, "|", $first, ":", $again, ":", is_success($absent);

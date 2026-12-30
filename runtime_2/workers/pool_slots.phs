@@ -1,0 +1,66 @@
+namespace runtime_workers;
+
+data struct WorkerSlot {
+    public int $thread;
+    public bool $leased;
+}
+
+data struct PoolSlots {
+    private buffer<WorkerSlot> $workers;
+
+    public function started_count(): int {
+        return $this->workers->initialized_count();
+    }
+
+    public function thread_at(int $slot): int {
+        return $this->workers->read_initialized($slot)->thread;
+    }
+
+    // The caller holds the pool lock through selection, startup and lease publication.
+    // Allocate all bookkeeping before starting anything and keep existing workers idle.
+    public function prepare(int $requested, int $limit, buffer<int> &$selection): int {
+        $selection->clear();
+        $want = smaller($requested, $limit);
+        $selection->grow_to($want);
+        $started = $this->started_count();
+        for ($slot = 0; $slot < $started && $selection->initialized_count() < $want; $slot++) {
+            $entry = $this->workers->read_initialized($slot);
+            if (!$entry->leased) { $selection->construct_next($slot); }
+        }
+        if ($started >= $limit) { return 0; }
+        $pending = smaller($want - $selection->initialized_count(), $limit - $started);
+        $this->workers->grow_to($started + $pending);
+        return $pending;
+    }
+
+    // A native start publishes just the idle slot. Later start failure can discard the selection.
+    public function record_started(int $thread, buffer<int> &$selection): void {
+        $slot = $this->started_count();
+        $entry WorkerSlot;
+        $entry->thread = $thread;
+        $this->workers->construct_next($entry);
+        $selection->construct_next($slot);
+    }
+
+    public function publish_leases(const buffer<int> &$selection): void {
+        $this->set_leases($selection, true);
+    }
+
+    public function release_leases(const buffer<int> &$selection): void {
+        $this->set_leases($selection, false);
+    }
+
+    // The coordinator calls this after every idle worker has stopped and joined.
+    public function retire_started(): void {
+        $this->workers->clear();
+    }
+
+    private function set_leases(const buffer<int> &$selection, bool $leased): void {
+        for ($i = 0; $i < $selection->initialized_count(); $i++) {
+            $slot = $selection->read_initialized($i);
+            $entry = $this->workers->read_initialized($slot);
+            $entry->leased = $leased;
+            $this->workers->replace_initialized($slot, $entry);
+        }
+    }
+}

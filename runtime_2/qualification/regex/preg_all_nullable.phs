@@ -1,0 +1,94 @@
+function cells_text(vector<?string> $cells): string {
+    $out = "";
+    foreach ($cells as $cell) {
+        $out .= (isset($cell) ? "[" . (string)$cell . "]" : "<null>") . ";";
+    }
+    return $out;
+}
+
+function row_text(hash<?string,string> $row): string {
+    $out = "";
+    foreach ($row as $key => $cell) {
+        $out .= $key . ":" . (isset($cell) ? "[" . (string)$cell . "]" : "<null>") . ";";
+    }
+    return $out;
+}
+
+function columns_text(const hash<vector<?string>,string> &$columns): string {
+    $out = "";
+    foreach ($columns as $key => $column) {$out .= $key . ":{" . cells_text($column) . "};";}
+    return $out;
+}
+
+$n = 0;
+$flags = PREG_UNMATCHED_AS_NULL;
+$pattern = "/(?J)(?<x>a)|(?<x>b)(?<empty>)(?<tail>c)?/";
+$matrix vector<vector<?string>> = [];
+take($n, $ok) = preg_match_all($pattern, "_ab", $matrix, $flags | PREG_SET_ORDER, 1);
+if (!$ok || $n !== 2 || count($matrix) !== 2 || cells_text($matrix[0]) !== "[a];[a];<null>;<null>;<null>;"
+    || cells_text($matrix[1]) !== "[b];<null>;[b];[];<null>;") {return 1;}
+
+take($n, $ok) = preg_match_all($pattern, "ab", $matrix, $flags);
+if (!$ok || $n !== 2 || count($matrix) !== 5 || cells_text($matrix[0]) !== "[a];[b];"
+    || cells_text($matrix[1]) !== "[a];<null>;" || cells_text($matrix[2]) !== "<null>;[b];"
+    || cells_text($matrix[3]) !== "<null>;[];" || cells_text($matrix[4]) !== "<null>;<null>;") {return 2;}
+
+take($n, $ok) = preg_match_all("/(*UTF)()|(é)/", "é𝄞", $matrix, $flags | PREG_PATTERN_ORDER);
+if (!$ok || $n !== 4 || count($matrix) !== 3 || cells_text($matrix[0]) !== "[];[é];[];[];"
+    || cells_text($matrix[1]) !== "[];<null>;[];[];" || cells_text($matrix[2]) !== "<null>;[é];<null>;<null>;") {
+    return 3;
+}
+$saved = $matrix;
+
+take($n, $ok) = preg_match_all("/(x)(y)?/", "ab", $matrix, $flags, 9);
+if (!$ok || $n !== 0 || count($matrix) !== 3 || count($matrix[0]) !== 0
+    || count($matrix[1]) !== 0 || count($matrix[2]) !== 0 || count($saved[0]) !== 4) {return 4;}
+
+take($n, $ok) = preg_match_all("/(z)/", "ab", $matrix, $flags | PREG_SET_ORDER);
+if (!$ok || $n !== 0 || count($matrix) !== 0) {return 5;}
+
+$rows vector<hash<?string,string>> = [];
+take($n, $ok) = preg_match_all($pattern, "_ab", $rows, $flags | PREG_SET_ORDER, 1);
+if (!$ok || $n !== 2 || count($rows) !== 2 || row_text($rows[0]) !== "0:[a];x:[a];1:[a];2:<null>;empty:<null>;3:<null>;tail:<null>;4:<null>;"
+    || row_text($rows[1]) !== "0:[b];x:[b];1:<null>;2:[b];empty:[];3:[];tail:<null>;4:<null>;") {return 6;}
+
+take($n, $ok) = preg_match_all("/(?J)(?<x>a)(?<x>b?)|(?<z>c)/", "ac", $rows, $flags | PREG_SET_ORDER);
+if (!$ok || $n !== 2 || row_text($rows[0]) !== "0:[a];x:[];1:[a];2:[];z:<null>;3:<null>;"
+    || row_text($rows[1]) !== "0:[c];x:<null>;1:<null>;2:<null>;z:[c];3:[c];") {return 7;}
+
+take($n, $ok) = preg_match_all("/(?<hit>z)/", "a", $rows, $flags | PREG_SET_ORDER);
+if (!$ok || $n !== 0 || count($rows) !== 0) {return 8;}
+
+$columns hash<vector<?string>,string> = [];
+take($n, $ok) = preg_match_all($pattern, "_ab", $columns, $flags, 1);
+if (!$ok || $n !== 2 || columns_text($columns) !== "0:{[a];[b];};x:{<null>;[b];};1:{[a];<null>;};"
+    . "2:{<null>;[b];};empty:{<null>;[];};3:{<null>;[];};tail:{<null>;<null>;};4:{<null>;<null>;};") {return 9;}
+
+take($n, $ok) = preg_match_all("/(?<point>.)/u", "ñé", $columns, $flags | PREG_PATTERN_ORDER, -2);
+if (!$ok || $n !== 1 || columns_text($columns) !== "0:{[é];};point:{[é];};1:{[é];};") {return 10;}
+$copy = $columns;
+
+take($n, $ok) = preg_match_all(subject: (string)$columns["0"][0], matches: $columns,
+                              pattern: "/(?<old>.)/u", flags: $flags);
+if (!$ok || $n !== 1 || columns_text($columns) !== "0:{[é];};old:{[é];};1:{[é];};") {return 11;}
+
+take($n, $ok) = preg_match_all("/(?<point>z)/", "a", $columns, $flags | PREG_PATTERN_ORDER);
+if (!$ok || $n !== 0 || columns_text($columns) !== "0:{};point:{};1:{};"
+    || columns_text($copy) !== "0:{[é];};point:{[é];};1:{[é];};") {return 12;}
+
+$columns = $copy;
+take($n, $ok) = preg_match_all("/[/", "bad", $columns, $flags);
+if ($ok || count($columns) !== 0) {return 13;}
+
+$columns = $copy;
+take($n, $ok) = preg_match_all("/(?<point>.)/u", "ñé", $columns, $flags, 1);
+if ($ok || count($columns) !== 0) {return 14;}
+
+$matrix = $saved;
+$subject = "ac" . str_repeat("b", 48) . "!";
+take($n, $ok) = preg_match_all("/(*LIMIT_MATCH=100)(*NO_AUTO_POSSESS)(*NO_START_OPT)(a|(b+)+$)/",
+                              $subject, $matrix, $flags | PREG_SET_ORDER);
+if ($ok || count($matrix) !== 0) {return 15;}
+
+echo "verified";
+return 0;

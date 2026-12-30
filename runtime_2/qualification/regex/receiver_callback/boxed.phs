@@ -1,0 +1,32 @@
+class BoxedLifetime {
+    public static int $drops = 0;
+}
+class BoxedReceiver {
+    private int $calls = 0;
+    public function __destruct() {++BoxedLifetime::$drops;}
+    private function render(string $text, int $offset, bool $missing): string {
+        ++$this->calls;
+        return (string)$this->calls . $text . "@" . (string)$offset . ($missing ? "/n" : "/v");
+    }
+    public function callback(): function<string(mixed)> {
+        $receiver BoxedReceiver = $this;
+        return fn($row) => $receiver->render((string)$row[0][0], (int)$row[0][1], is_null($row["tail"][0]));
+    }
+}
+function make_boxed_callback(): function<string(mixed)> {
+    $owner = new BoxedReceiver();
+    return $owner->callback();
+}
+$callback = make_boxed_callback();
+$rules hash<function<string(mixed)>,string> = ["/é(?<tail>x)?/u" => $callback];
+unset($callback);
+if (BoxedLifetime::$drops !== 0) {return 1;}
+$out = "prior";
+$count = 77;
+take($out, $ok) = preg_replace_callback_array($rules, "αééx", -1, $count,
+                                              PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+if (!$ok || $out !== "α1é@2/n2éx@4/v" || $count !== 2 || BoxedLifetime::$drops !== 0) {return 2;}
+$rules = [];
+if (BoxedLifetime::$drops !== 1) {return 3;}
+echo $out, ":", $count, ":", BoxedLifetime::$drops;
+return 0;

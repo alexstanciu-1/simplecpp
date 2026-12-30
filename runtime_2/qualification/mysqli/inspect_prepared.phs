@@ -1,0 +1,26 @@
+export function inspect_detached_prepared(const mysqli_result &$result): string {
+    $rows = mysqli_result::owner($result);
+    if ($rows === null) { throw new Exception("missing buffered result"); }
+    $prepared = $rows->prepared;
+    if ($prepared === null || $prepared->row_count !== 1 || count($prepared->columns) !== 4
+        || count($prepared->cells) !== 4) { throw new Exception("missing prepared row"); }
+
+    $payload = $prepared->columns[0];
+    $absent = $prepared->columns[1];
+    $exact = $prepared->columns[2];
+    $number = $prepared->columns[3];
+    if ($payload->name !== "payload" || $absent->name !== "absent" || $exact->name !== "exact_value"
+        || $number->name !== "number" || $absent->type !== 6 || $exact->type !== 5
+        || ($number->type !== 3 && $number->type !== 8)) { throw new Exception("unexpected column metadata"); }
+
+    $raw = $prepared->cells[0];
+    $null = $prepared->cells[1];
+    $bits = $prepared->cells[2];
+    $integer = $prepared->cells[3];
+    if ($raw->is_null || $raw->bytes !== "a\0" . str_repeat("x", 257) . chr(255)
+        || !$null->is_null || $null->bytes !== "" || $bits->is_null
+        || $bits->real_bits !== 4608308318706860032 || $integer->is_null || $integer->bytes !== "-12") {
+        throw new Exception("unexpected prepared cell bytes");
+    }
+    return $raw->bytes . "|null|1.25|" . $integer->bytes;
+}

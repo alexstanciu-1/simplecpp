@@ -1,0 +1,38 @@
+async function relay_ticket(int $mode):result<unique<Ticket>> {
+    try {
+        $staged = await deliver_ticket($mode);
+        return move($staged);
+    } finally {
+        echo "C|";
+        await async_sleep_ms(2);
+        echo "A|";
+        if ($mode >= 6) throw new CheckedUniqueFailure(4);
+    }
+}
+
+$scenario = cli_argc() - 1;
+if ($scenario === 16) {
+    $frozen = async_wait(attempt(false));
+    if (take($value) = $frozen) echo $value->n;
+    $bad = async_wait(attempt(true));
+    if (!(take($value) = $bad)) echo $bad->error()->get_message();
+    return 0;
+}
+$mode = $scenario % 8;
+$destination unique<Ticket> = new Ticket();
+$destination->n = 90;
+try {
+    $checked = $scenario >= 8 ? async_wait(relay_ticket($mode)) : async_wait(deliver_ticket($mode));
+    if (take($destination, $error) = $checked) echo "success|";
+    else {
+        echo "returned|", $checked->error()->get_message(), "|";
+        try { throw $error; }
+        catch (CheckedUniqueFailure $original) { echo "error:", $original->marker->id, "|"; }
+    }
+} catch (CheckedUniqueFailure $failure) {
+    echo "caught:", $failure->marker->id, "|";
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+}
+if ($destination === null) echo "empty|";
+else echo $destination->n, "|";

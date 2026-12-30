@@ -345,7 +345,7 @@ def verify_literal_returns(work, exe, cxx, linker, adapter, radix):
                          caller + '()), std::bit_cast<unsigned long long>(' + rounded + '())); }')
         binary = work/'probe'
         subprocess.run([cxx, '-std=c++23', '-stdlib=libc++', '-Werror', f'--ld-path={linker}', '-I',
-                        ROOT/'runtime/generated/public', *units, probe, '-o', binary], check=True)
+                        ROOT/'runtime/generated/public', *units, probe, *(manifest['link_inputs'] if production else []), '-o', binary], check=True)
         return subprocess.check_output([binary], text=True)
 
     def decimal_edits(request):

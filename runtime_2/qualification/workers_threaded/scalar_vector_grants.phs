@@ -1,0 +1,29 @@
+$costs vector<float> = [2.5, 1.5, 4.5];
+$flags vector<bool> = [true, true, true];
+$small vector<int16> = [-1024, 17, -33];
+$octets vector<byte> = [255, 7, 17];
+$mode = cli_argc() - 1;
+$short_at = 1;
+if ($mode === 1) {$short_at = 0;}
+$result vector<int> = [91, 92, 93];
+try {
+    if ($mode < 2) {
+        $result = parallel (workers: 2) {
+            job (write: $value = segment($costs, 1, 1), write: $flag = segment($flags, 1, 1)) {
+                return adjust($value, $flag);
+            }
+            job (write: $number = segment($small, 0, 1), read: $byte = segment($octets, 0, 1)) {
+                return update($number, $byte);
+            }
+            job (read: $number = segment($small, $short_at, 1)) {return inspect($number);}
+        };
+    } else {
+        $result = parallel (workers: 2) {
+            job (each: $i in 0 ..< 3, write: $value = segment($costs, balanced_range(3, 3, $i)),
+                 write: $flag = segment($flags, $i, 1)) {return adjust($value, $flag);}
+        };
+    }
+} finally {
+    echo $result[0], ":", $result[1], ":", $result[2], "|", $costs[0] === 5.0, $costs[1] === 3.0, $costs[2] === 9.0,
+        "|", $flags[0], $flags[1], $flags[2], "|", $small[0], ":", $small[1], ":", $small[2], "|", $octets[0];
+}

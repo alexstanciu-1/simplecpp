@@ -1,0 +1,10 @@
+{
+  "options": 0,
+  "capture_count": 4,
+  "utf": 524288,
+  "anchored": 2147483648,
+  "not_empty_at_start": 8,
+  "external": {
+    "regex_pattern_info": ["pcre2_pattern_info_8", "i32", ["ptr", "i32", "ptr"]]
+  }
+}

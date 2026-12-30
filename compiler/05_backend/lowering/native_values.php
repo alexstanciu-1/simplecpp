@@ -22,8 +22,16 @@ trait Lowered_Native_Values
 	/** Spelling of a published storage type in the lowered ABI. */
 	public static function native_value_name(type_definition $type): string
 	{
+		if (self::reserved_text_sentinel($type)) return 'nullable_string';
 		if ($type instanceof published_collection_optional) return $type->storage;
 		return substr(ltrim(self::native_storage_type($type)->cpp_type(), ':'), strlen('scpp::'));
+	}
+
+	/** The false-only protocol keeps its source identity and reuses the reserved text state privately. */
+	public static function reserved_text_sentinel(type_definition $type): bool
+	{
+		return carrier_storage::reserved_layout('nullable_string') !== null && $type instanceof carrier_type_definition
+			&& $type->family === 'result_or_false' && $type->payload_type === type_string::instance();
 	}
 
 	/** Published carriers use their native hash payload at the carrier boundary. */
@@ -68,7 +76,7 @@ trait Lowered_Native_Values
 		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance()) $element = $type->value_type;
 		elseif ($type instanceof vector_type_definition) $element = $type->element_type;
 		else return false;
-		if ($element instanceof vector_type_definition) return $element === type_vector_string::instance() || self::flagged_capture($element->element_type);
+		if ($element instanceof vector_type_definition) return $element instanceof type_vector_string || self::flagged_capture($element->element_type);
 		if ($type instanceof vector_type_definition && $element instanceof hash_type_definition && $element->key_type === type_string::instance()) {
 			return $element->value_type === type_string::instance() || self::flagged_capture($element->value_type);
 		}
@@ -96,7 +104,7 @@ trait Lowered_Native_Values
 	/** Published, owning result types whose by-value call arguments need independent storage. */
 	public static function text_result(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && ($type->payload_type === type_vector_string::instance()
+		return $type instanceof carrier_type_definition && ($type->payload_type instanceof type_vector_string
 			|| ($type->result_protocol() !== null && $type->payload_type === type_string::instance()));
 	}
 
@@ -121,14 +129,14 @@ trait Lowered_Native_Values
 
 	private static function falseable_string_vector(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && $type->family === 'result_or_false' && $type->payload_type === type_vector_string::instance();
+		return $type instanceof carrier_type_definition && $type->family === 'result_or_false' && $type->payload_type instanceof type_vector_string;
 	}
 
 	/** These result-or-false carriers use the published native constructors and payload accessors. */
 	private static function opaque_falseable(type_definition $type): bool
 	{
 		return $type instanceof carrier_type_definition && $type->family === 'result_or_false'
-			&& ($type->payload_type instanceof type_mixed || in_array($type->payload_type, [type_string::instance(), type_vector_string::instance()], true) || self::native_handle($type->payload_type));
+			&& ($type->payload_type instanceof type_mixed || $type->payload_type === type_string::instance() || $type->payload_type instanceof type_vector_string || self::native_handle($type->payload_type));
 	}
 
 	/** Published wrappers use their provider's native slot for forwarding, wrapping and extraction.
@@ -162,7 +170,8 @@ trait Lowered_Native_Values
 	{
 		$source = $this->awaited_operand($source);
 		$type = $source->type_def();
-		if (self::error_type($type) === 'result_int64') return $this->error_value($source, 'result_int64');
+		if (($boxed = self::boxed_result_slot($type)) !== null) return $this->error_value($source, $boxed);
+		if (($slot = self::error_type($type)) !== null && lowered_word_result::tryFrom($slot) !== null) return $this->error_value($source, $slot);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof application_vector_type
 			&& self::nullable_native_vector($type) && self::optional_collection_element($type) !== null) return $this->sequence_source($source);
 		if ($source instanceof ast_index_expression && self::native_optional_hash_read($source)) {
@@ -185,7 +194,12 @@ trait Lowered_Native_Values
 			return $slot;
 		}
 		if (!$source instanceof ast_call_expression) return $this->reference($source);
-		if (self::string_result_carrier($type) && $source->implementation() instanceof ast_function_declaration) return $this->error_value($source, 'result_string');
+		$encoder = $source->runtime_binding();
+		if (self::string_result_carrier($type) && ($source->implementation() instanceof ast_function_declaration
+			|| ($this->authored_text_result() && ($source->implementation() instanceof library_function
+				|| ($encoder instanceof record_encode_function && $encoder->installed))))) {
+			return $this->error_value($source, 'result_string');
+		}
 		if (self::native_value($type) && $source->implementation() instanceof ast_function_declaration) {
 			$slot = $this->opaque_slot($type);
 			$this->call($source, $slot);
@@ -221,6 +235,12 @@ trait Lowered_Native_Values
 		if ($source instanceof ast_call_expression && $source->has_direct_signature() && $source->implementation() instanceof generic_call_binding) {
 			$slot = $this->function->place($name);
 			if ($this->construct_shared_result($source, $slot, type_registry::native_destructor($name))) return $slot;
+		}
+		if (Generic_Policy::projected_locals() && in_array($name, ['text_builder', 'string_parts_builder'], true) && $source instanceof ast_call_expression
+			&& ($fn = $source->runtime_binding())?->service_name === $name . '_create') {
+			$slot = $this->function->place($name);
+			$this->function->instructions[] = lowered_runtime_call::construct($fn, $slot);
+			return $this->guard_native_slot($slot);
 		}
 		if (!field_lifetime::guarded($name)) return null;
 		if ($source instanceof ast_match_expression || ($source instanceof ast_ternary_expression && $source->when_true !== null)) {
@@ -264,6 +284,11 @@ trait Lowered_Native_Values
 	/** Initialize an opaque native value before registering its cleanup. */
 	private function opaque_slot(type_definition $type, ?scalar_place $copy = null): scalar_place
 	{
+		if (self::reserved_text_sentinel($type)) {
+			$place = $this->native_value_slot('nullable_string');
+			if ($copy !== null) $this->function->instructions[] = new lowered_nullable_string_write($place, $copy);
+			return $place;
+		}
 		$type = self::native_storage_type($type);
 		$name = self::native_value_name($type);
 		$place = $this->function->place($name);
@@ -364,15 +389,20 @@ trait Lowered_Native_Values
 		if ($target instanceof carrier_type_definition && $target->family === 'result' && self::error_type($source->type_def()) === 'exception') {
 			$error = $this->error_value($source, 'exception');
 			if (self::boxed_carrier($target)) {
-				$recipe = new cpp_inline_adapter('fail_' . $slot->type,
-					[new cpp_adapter_parameter(type_registry::exception(), 'error', cpp_adapter_mode::const_reference)],
-					$target, "return {$target->cpp_type()}(error);", false, headers: $target->cpp_headers());
+				$recipe = Native_Carrier_Recipes::failure($target, $slot->type);
 				$this->numeric_recipe($recipe, [new lowered_runtime_argument('exception', $error)], $slot);
 			} else $this->function->define(scalar_opcode::result_failure, [$slot, $error]);
 			return;
 		}
 		if (self::boxed_carrier($target) && ($conversion & value_conversion::EXTRACT)) {
 			$this->write_carrier_conversion($slot, $target, $source, $conversion);
+			return;
+		}
+		if (self::reserved_text_sentinel($target) && $conversion !== value_conversion::identity) {
+			if ($conversion === value_conversion::sentinel_carrier) $value = null;
+			elseif ($conversion & value_conversion::WRAP) $value = $this->string_operand($source, $conversion & ~value_conversion::WRAP);
+			else Scalar_Lowering::unsupported($source);
+			$this->function->instructions[] = new lowered_nullable_string_write($slot, $value);
 			return;
 		}
 		if (self::native_payload_carrier($target) && $conversion !== value_conversion::identity) {
@@ -477,7 +507,7 @@ trait Lowered_Native_Values
 		$type = $source->type_def();
 		if ($source instanceof ast_call_expression && $type === $target) {
 			$target_call = $source->has_direct_signature() ? $source->implementation() : null;
-			$direct = $target_call instanceof ast_function_declaration
+			$direct = $target_call instanceof ast_function_declaration || $target_call instanceof library_function
 				|| ($target_call instanceof generic_call_binding && $target_call->shared_plan !== null);
 			$binding = $source->callable_binding();
 			$callback = $binding?->type_def() instanceof owned_callable_type

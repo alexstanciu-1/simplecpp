@@ -1,0 +1,63 @@
+function verify_typed_filters():int {
+    $words vector<string> = ["", "0", "A\0B"];
+    $truth = array_filter($words);
+    if (count($truth) !== 1 || $truth[2] !== "A\0B") { return 1; }
+
+    $calls int = 0;
+    $input = make_values($calls);
+    $sparse = array_filter($input);
+    $dense = sequence_filter(make_values($calls), fn(int $value): bool => $value !== 0);
+    $negative = collection_filter($input, fn(int $value): bool => $value < 0);
+    $positive = keyed_filter($sparse, keep_positive(...));
+    if ($calls !== 2 || count($sparse) !== 2 || $sparse[1] !== -5 || $sparse[3] !== 9
+        || count($dense) !== 2 || $dense[0] !== -5 || $dense[1] !== 9
+        || count($negative) !== 1 || $negative[0] !== -5
+        || count($positive) !== 1 || $positive[3] !== 9) { return 2; }
+
+    try {
+        $dense = sequence_filter($input, reject_negative(...));
+        return 3;
+    } catch (Exception $error) {
+        if (count($dense) !== 2 || $dense[0] !== -5 || $error->get_message() !== "negative item") { return 4; }
+    }
+
+    $empty vector<int>;
+    $none = collection_filter($empty, reject_negative(...));
+    if (count($none) !== 0) { return 5; }
+
+    $text hash<string,string> = ["two\0key"=>"heap-backed value beyond inline limit", "empty"=>"", "zero"=>"0", "last"=>"yes"];
+    $nonempty = array_filter($text);
+    $heap = keyed_filter($nonempty, keep_heap(...));
+    if (count($heap) !== 1 || $heap["two\0key"] !== $text["two\0key"]) { return 6; }
+    foreach ($nonempty as $key => $value) { echo $key, ":", $value, "|"; }
+    $visits int = 0;
+    $limit int = 16;
+    try {
+        $heap = collection_filter($text, function(string $value) use ($limit, &$visits): bool {
+            $visits += 1;
+            if ($value === "yes") { throw Exception::make("stop"); }
+            return strlen($value) > $limit;
+        });
+        return 7;
+    } catch (Exception $error) {
+        echo $visits, ":", count($heap), ":", $heap["two\0key"], ":", $error->get_message();
+    }
+    return 0;
+}
+
+function filter_replacement():void {
+    $table hash<string,string> = ["incoming long key past inline"=>"incoming long value past the inline threshold",
+                                 "next long key past inline"=>"next long value past the inline threshold"];
+    $output hash<string,string> = ["before"=>"previous value beyond inline storage"];
+    echo "arm|";
+    try {
+        $output = keyed_filter($table, keep_heap(...));
+        echo "commit|";
+    } finally {
+        echo "observe|";
+        foreach ($output as $key => $value) { echo $key, ":", $value, "|"; }
+    }
+}
+
+if (cli_argc() > 1) { filter_replacement(); return 0; }
+return verify_typed_filters();

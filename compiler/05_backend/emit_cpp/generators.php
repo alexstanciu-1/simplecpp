@@ -77,7 +77,7 @@ CPP;
 	{
 		$this->uses_cursors = $this->uses_owners = true;
 		$this->module_headers['new'] = "#include <new>\n";
-		if (in_array('string', $contract->capture_types, true) || $contract->value_type === 'string' || $contract->key_type === 'string') $this->uses_repeat = true;
+		if (in_array('string', $contract->capture_types, true) || $contract->value_type === 'string' || $contract->key_type === 'string') $this->uses_string_storage = true;
 		if (in_array($contract->capture_type, ['mixed', 'dynamic'], true)) $this->uses_box_cursor = true;
 		if ($contract->capture_type === 'hash') $this->uses_hash_cursor = true;
 		if ($contract->capture_type === 'vector') $this->uses_vector_cursor = true;
@@ -129,7 +129,7 @@ CPP;
 		}
 		if ($value instanceof generator_word_call) return $this->cursor_call($value, $text, $serial);
 		if ($value instanceof generator_integer_division) {
-			$this->module_headers['scpp/arithmetic.hpp'] = "#include <scpp/arithmetic.hpp>\n";
+			$this->module_headers['scpp/arithmetic.hpp'] = $this->header('scpp/arithmetic.hpp');
 			[$left, $right] = $this->cursor_word_pair($value->left, $value->right, $text, $serial);
 			$name = $value->remainder ? 'remainder' : 'divide';
 			return "scpp::int64_$name($left, $right)";
@@ -310,7 +310,7 @@ CPP;
 			$text .= "    delete static_cast<$storage*>(frame.capture); frame.capture = nullptr;\n";
 		}
 		if ($generator->text_count()) {
-			$this->uses_repeat = true;
+			$this->uses_string_storage = true;
 			$text .= "    delete[] static_cast<scpp::string*>(frame.strings); frame.strings = nullptr;\n";
 		}
 		if ($generator->owner_count()) $text .= "    delete[] frame.owners; frame.owners = nullptr;\n";
@@ -369,7 +369,7 @@ CPP;
 				} elseif ($step === generator_exit::complete) $text .= "            $finish(frame); return 0;\n";
 				elseif ($step instanceof generator_handle_slot) {
 					$header = lowered_layout::NATIVE_POINTER_FIELDS[$step->storage];
-					$this->module_headers[$header] = "#include <$header>\n";
+					$this->module_headers[$header] = $this->header($header);
 					++$active;
 					$bytes = "frame.words[{$step->word->index}].storage";
 					$text .= "            static_assert(sizeof(scpp::$step->storage) <= sizeof(cursor_cell) && alignof(scpp::$step->storage) <= alignof(cursor_cell));\n"
@@ -414,9 +414,11 @@ CPP;
 					} else $text .= "            scpp_ir::replace($slot, $acquired, scpp_ir::drop_$kind);\n";
 					if (!$write) $text .= "            frame.resume = " . ($i + 1) . ";\n            return 1;\n";
 				} elseif ($step instanceof lowered_output) {
-					$this->uses_output = true;
-					$text .= '            scpp::echo_bytes(' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . ");\n";
-				} elseif ($step instanceof lowered_destructor) $text .= "            frame.live = " . ++$active . ";\n";
+					$text .= $this->output('text-output', '            scpp::echo_bytes(' . self::literal($step->bytes) . ', ' . strlen($step->bytes) . ");\n");
+				} elseif ($step instanceof generator_guard_activation) {
+					$active = $step->live;
+					$text .= "            frame.live = $active;\n";
+				}
 				elseif ($step instanceof generator_key) {
 					if ($step->value instanceof generator_string_value) {
 						$this->cursor_text_write($step->value, 'key', $text, $serial);

@@ -1,0 +1,15 @@
+$rows buffer<int,1>;
+$rows->construct_next(9);
+try {
+    if (cli_argc() === 1) {
+        $rows->construct_next(11);
+    } elseif (cli_argc() === 2) {
+        $rows->grow_to(-1);
+    } else {
+        $rows->truncate(2);
+    }
+} catch (Exception $failure) {
+    echo "caught|", $failure->get_message(), "|";
+} finally {
+    echo "finally|", $rows->read_initialized(0), "|";
+}

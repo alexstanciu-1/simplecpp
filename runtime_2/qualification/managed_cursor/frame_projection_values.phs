@@ -1,0 +1,17 @@
+if (cli_argc() === 2) {
+    $unopened = frame_projection_values(7);
+    echo "unopened|";
+    return 0;
+}
+$prior = 18;
+try {
+    foreach (frame_projection_values(7) as $value) {
+        $prior = $value;
+        echo $value, "|";
+    }
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+} finally {
+    echo "prior ", $prior, "|";
+}
+return 0;

@@ -1,0 +1,232 @@
+function unix_endpoint_path(const string &$path): bool {
+    return strlen($path) > 0 && strlen($path) < 108 && !str_contains($path, "\0");
+}
+
+class UnixListenerState {
+    private int $descriptor = -1;
+    private string $path = "";
+    private int $device = 0;
+    private int $inode = 0;
+
+    public function listen(const string &$path): bool {
+        $this->path = $path;
+        $device = 0;
+        $inode = 0;
+        $fd = unix_host_listen($this->path, $device, $inode);
+        if ($fd < 0) { return false; }
+        $this->device = $device;
+        $this->inode = $inode;
+        $this->descriptor = $fd;
+        return true;
+    }
+
+    public function descriptor(): int { return $this->descriptor; }
+
+    public function close(): void {
+        if ($this->descriptor < 0) { return; }
+        $fd = $this->descriptor;
+        $this->descriptor = -1;
+        unix_host_unlink($this->path, $this->device, $this->inode);
+        unix_host_close($fd);
+    }
+
+    public function __destruct() { $this->close(); }
+}
+
+class UnixConnectionState {
+    private int $descriptor = -1;
+    private string $pending = "";
+    private int $cursor = 0;
+
+    public function adopt(int $fd): void { $this->descriptor = $fd; }
+    public function active(): bool { return $this->descriptor >= 0; }
+
+    public function close(): void {
+        if (!$this->active()) { return; }
+        $fd = $this->descriptor;
+        $this->descriptor = -1;
+        unix_host_close($fd);
+        $this->pending = "";
+        $this->cursor = 0;
+    }
+
+    public function __destruct() { $this->close(); }
+
+    public function read_line(int $width): ?string {
+        if (!$this->active() || $width < 1) { return null; }
+        $line = "";
+        $remaining = $width - 1;
+        while ($remaining > 0) {
+            $available = strlen($this->pending);
+            if ($this->cursor === $available) {
+                $status = 0;
+                $next = unix_host_receive($this->descriptor, $status);
+                if ($status === 4) { continue; }
+                $available = strlen($next);
+                if ($status !== 0 || $available === 0) {
+                    if (strlen($line) === 0) { return null; }
+                    break;
+                }
+                $this->pending = move($next);
+                $this->cursor = 0;
+            }
+
+            $start = $this->cursor;
+            $end = $available;
+            if ($end - $start > $remaining) { $end = $start + $remaining; }
+            $newline = false;
+            for ($i = $start; $i < $end; ++$i) {
+                if ((int)$this->pending[$i] === 10) {
+                    $end = $i + 1;
+                    $newline = true;
+                    break;
+                }
+            }
+            $length = $end - $start;
+            $line .= substr($this->pending, $start, $length);
+            $this->cursor = $end;
+            if ($end === $available) {
+                $this->pending = "";
+                $this->cursor = 0;
+            }
+            $remaining -= $length;
+            if ($newline) { break; }
+        }
+        return $line;
+    }
+
+    public function set_timeout(int $seconds): void {
+        unix_host_require_timeout($this->active() && $seconds >= 0);
+        $updated = unix_host_set_timeout($this->descriptor, $seconds);
+        unix_host_require_updated($updated);
+    }
+
+    public function write_all(const string &$bytes): void {
+        unix_host_require_write($this->active());
+        $offset = 0;
+        $length = strlen($bytes);
+        while ($offset < $length) {
+            $sent = unix_host_send($this->descriptor, $bytes, $offset);
+            if ($sent === -4) { continue; }
+            unix_host_require_write($sent > 0);
+            $offset += $sent;
+        }
+    }
+}
+
+struct unix_listener {
+    private ?UnixListenerState $state;
+
+    public function listen(const string &$path): void {
+        $owner = new UnixListenerState();
+        if ($owner->listen($path)) { $this->state = move($owner); }
+    }
+
+    public static function descriptor(const unix_listener &$listener): int {
+        return $listener->state === null ? -1 : $listener->state->descriptor();
+    }
+
+    public static function close(const unix_listener &$listener): void {
+        if ($listener->state !== null) { $listener->state->close(); }
+    }
+}
+
+struct unix_connection {
+    private ?UnixConnectionState $state;
+
+    public function connect(const string &$path): void {
+        $owner = new UnixConnectionState();
+        $fd = unix_host_connect($path);
+        if ($fd >= 0) {
+            $owner->adopt($fd);
+            $this->state = move($owner);
+        }
+    }
+
+    public function accept(int $listener, float $seconds): void {
+        $owner = new UnixConnectionState();
+        $fd = unix_host_accept($listener, $seconds);
+        if ($fd >= 0) {
+            $owner->adopt($fd);
+            $this->state = move($owner);
+        }
+    }
+
+    public static function active(const unix_connection &$stream): bool {
+        return $stream->state !== null && $stream->state->active();
+    }
+
+    public static function close(const unix_connection &$stream): void {
+        if ($stream->state !== null) { $stream->state->close(); }
+    }
+
+    public static function read_line(const unix_connection &$stream, int $width): ?string {
+        if ($stream->state === null) { return null; }
+        return $stream->state->read_line($width);
+    }
+
+    public static function set_timeout(const unix_connection &$stream, int $seconds): void {
+        if ($stream->state === null) {
+            unix_host_require_timeout(false);
+            return;
+        }
+        $stream->state->set_timeout($seconds);
+    }
+
+    public static function write_all(const unix_connection &$stream, const string &$bytes): void {
+        if ($stream->state === null) {
+            unix_host_require_write(false);
+            return;
+        }
+        $stream->state->write_all($bytes);
+    }
+}
+
+export function endpoint_listen(const string &$path): unix_listener {
+    $listener unix_listener;
+    if (unix_endpoint_path($path)) { $listener->listen($path); }
+    return move($listener);
+}
+
+export function endpoint_listening(const unix_listener &$listener): bool {
+    return unix_listener::descriptor($listener) >= 0;
+}
+
+export function endpoint_close_listener(const unix_listener &$listener): void {
+    unix_listener::close($listener);
+}
+
+export function endpoint_connect(const string &$path): unix_connection {
+    $stream unix_connection;
+    if (unix_endpoint_path($path)) { $stream->connect($path); }
+    return move($stream);
+}
+
+export function endpoint_accept(const unix_listener &$listener, float $seconds): unix_connection {
+    $stream unix_connection;
+    $descriptor = unix_listener::descriptor($listener);
+    if ($descriptor >= 0 && unix_host_valid_seconds($seconds)) {
+        $stream->accept($descriptor, $seconds);
+    }
+    return move($stream);
+}
+
+export function endpoint_connected(const unix_connection &$stream): bool {
+    return unix_connection::active($stream);
+}
+
+export function endpoint_close_connection(const unix_connection &$stream): void {
+    unix_connection::close($stream);
+}
+
+export function endpoint_read_line(const unix_connection &$stream, int $width): ?string {
+    return unix_connection::read_line($stream, $width);
+}
+
+export function endpoint_set_timeout(const unix_connection &$stream, int $seconds): void {
+    unix_connection::set_timeout($stream, $seconds);
+}
+
+export function endpoint_write_all(const unix_connection &$stream, const string &$bytes): void {
+    unix_connection::write_all($stream, $bytes);
+}

@@ -19,7 +19,7 @@ final class Incremental_Project
 	private array $routes = [];
 	/** Native owning; last successfully published text, not a second AST or preparation model. */
 	private cpp_program_output|llvm_program_output|null $output = null;
-	private bool $llvm;
+	private ?bool $llvm;
 	public private(set) ?string $llvm_identity = null;
 	/** Executable builds confirm recent same-size edits against the last adopted frontend generation. */
 	private ?int $previous_read /** int64 */ = null;
@@ -36,11 +36,10 @@ final class Incremental_Project
 	/** CONSTRUCTOR */
 	/** @param string[] $native_models */
 	public function __construct(string $application, string $directory, entry_target $target, ?string $runtime = null,
-		array $native_models = [], bool $llvm = false)
+		array $native_models = [], ?bool $llvm = null)
 	{
 		if ($llvm && $native_models) throw new \InvalidArgumentException('Native model exports require C++ emission');
-		if ($llvm) require_once __DIR__ . '/../05_backend/emit_llvm/program.php';
-		$this->llvm = $llvm;
+		$this->llvm = $native_models ? false : $llvm;
 		$this->application = $application;
 		$this->directory = $directory;
 		$this->target = $target;
@@ -55,8 +54,13 @@ final class Incremental_Project
 	 */
 	public function run(array $optimize_functions /** list<string> */ = [], ?compilation_session $candidate = null): array /** array<string,mixed> */
 	{
+		// Bind once. An installed consumer follows its session, while a standalone
+		// checkout-only coordinator retains the development reference convention.
+		$this->llvm ??= $candidate?->independent_llvm ?? false;
+		if ($candidate?->independent_llvm && !$this->llvm) throw new \LogicException('Independent LLVM requires LLVM emission');
+		if ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/program.php';
 		$started = time();
-		$sharing = Generic_Policy::cache_key(Generic_Policy::route());
+		$sharing = Generic_Policy::cache_key(Generic_Policy::route()) . $candidate?->sdk_generation;
 		$previous = $this->sharing === $sharing ? $this->session : null;
 		$this->session = $this->compiler->frontend($this->application, $previous, $this->directory,
 			$this->provider_sites, $this->previous_read, $candidate);
@@ -82,7 +86,7 @@ final class Incremental_Project
 	private function compile(compilation_session $session, array $optimize_functions /** list<string> */): incremental_build_report
 	{
 		$report = Incremental_Preparation::prepare($session, $this->target);
-		$files = $session->files();
+		$files = $session->prepared_files();
 		$entry = $session->entry_key();
 		$program = new prepared_program($entry, $files, new prepared_entry($files[$entry], $this->target), $session);
 		$changed = $session->preparation_work->emission_sources();

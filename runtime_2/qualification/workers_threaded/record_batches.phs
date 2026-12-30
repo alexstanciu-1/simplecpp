@@ -1,0 +1,27 @@
+$first Fields;
+$next Fields;
+$next->value = 20;
+$rows vector<Fields> = [$first,$next];
+$alias = &$rows;
+$prior vector<int> = [99];
+$mode = cli_argc()-1;
+try {
+    if ($mode < 2) {
+        $at = 1;
+        $amount = 0;
+        if ($mode === 0) { $at = 0; $amount = 1; }
+        $prior = mt_join(increment(segment($rows,0,1)),observe(segment($alias,$at,$amount)));
+    } else {
+        $prior = parallel (workers: 2) {
+            job (each: $i in 0 ..< 2, write: $one = segment($alias, balanced_range(2,2,$i))) {
+                $one[0]->enabled = !$one[0]->enabled;
+                $one[0]->value = $one[0]->value + 2;
+                $one[0]->rate = 2.0;
+                return $one[0]->value;
+            }
+        };
+    }
+} finally {
+    echo count($prior),":",$prior[0],"|",$rows[0]->value,":",$rows[1]->value,"|",
+         $rows[0]->enabled,":",$rows[1]->enabled,"|",$rows[1]->rate === 2.0,"|",(int)$rows[1]->prefix;
+}

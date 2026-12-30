@@ -1,0 +1,26 @@
+data struct Entry {
+    public int $id;
+    public string $text;
+    public static int $drops = 0;
+    public function __destruct() { self::$drops++; echo "D", $this->id, "|"; }
+}
+
+function inspect_entries(bool $fail): int {
+    $record Entry = {id: 7, text:"a\0b: heap-backed text within a copied record"};
+    $vector vector<Entry> = [$record];
+    if ($fail) throw new Exception("producer failed");
+    $before = Entry::$drops;
+    echo "V|";
+    var_dump($vector);
+    if (Entry::$drops !== $before) return 1;
+    echo "stored|", $record->id, "|";
+    return 0;
+}
+try {
+    if (inspect_entries(cli_argc() > 1) !== 0) return 1;
+} catch (Exception $failure) {
+    echo $failure->get_message(), "|";
+} finally {
+    echo "end|", Entry::$drops;
+}
+return 0;

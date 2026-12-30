@@ -1,0 +1,49 @@
+global $old_drops int = 0;
+global $new_drops int = 0;
+
+struct Delivered {
+    public int $id;
+
+    public function __construct(int $id) {
+        $this->id = $id;
+        echo "N", $id;
+    }
+
+    public function __destruct() {
+        if ($this->id === 1) {
+            \$old_drops++;
+        }
+        else {
+            \$new_drops++;
+        }
+        echo "D", $this->id;
+    }
+}
+
+async function produce_value(bool $replace): unique<Delivered> {
+    try {
+        return new Delivered(2);
+    }
+    finally {
+        echo "F", \$old_drops, \$new_drops;
+        await async_sleep_ms(2);
+        echo "R", \$old_drops, \$new_drops;
+        if ($replace) {
+            throw new Exception("replacement");
+        }
+    }
+}
+
+async function produce_result(bool $escape): result<int> {
+    try {
+        if ($escape) {
+            throw new Exception("escaping");
+        }
+        return new Exception("returned");
+    }
+    finally {
+        echo "F";
+        await async_sleep_ms(2);
+        echo "R";
+    }
+}

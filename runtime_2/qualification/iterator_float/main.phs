@@ -1,0 +1,78 @@
+struct FractionIterator implements Iterator<float> {
+    public int $position = 0;
+    public bool $fail = false;
+
+    public function next(float &$value):bool {
+        if ($this->position === 0) {
+            $this->position++;
+            $value = -0.0;
+            return true;
+        }
+        if ($this->position === 1) {
+            $this->position++;
+            $value = 2.5;
+            return true;
+        }
+        $value = 91.5;
+        if ($this->fail) {
+            echo "advance|";
+            throw new Exception("iterator failure");
+        }
+        return false;
+    }
+}
+
+struct IntIterator implements Iterator<int> {
+    public bool $ready = true;
+
+    public function next(int &$value):bool {
+        $value = 7;
+        if (!$this->ready) return false;
+        $this->ready = false;
+        return true;
+    }
+}
+
+struct TextIterator implements Iterator<string,int> {
+    public bool $ready = true;
+
+    public function next(string &$value, int &$key):bool {
+        if (!$this->ready) return false;
+        $this->ready = false;
+        $value = "iterator text stored outside the inline capacity";
+        $key = -3;
+        return true;
+    }
+}
+
+function controls():void {
+    $direct FractionIterator;
+    $direct_value float = 5.0;
+    if ($direct->next($direct_value)) echo "direct:", $direct_value, "|";
+    $ints IntIterator;
+    foreach ($ints as $word) { echo "int:", $word, "|"; }
+    $texts TextIterator;
+    foreach ($texts as $key => $text) { echo "text:", $key, ":", $text, "|"; }
+}
+
+controls();
+$cursor FractionIterator;
+foreach ($cursor as $fresh) {
+    echo "fresh:", $fresh, "|";
+    break;
+}
+$existing float = 18.5;
+foreach ($cursor as $existing) { echo "resume:", $existing, "|"; }
+echo "exhausted:", $existing, "|";
+foreach ($cursor as $existing) { echo "unexpected|"; }
+echo "repeat:", $existing, "|";
+
+$failing FractionIterator;
+$failing->position = 2;
+$failing->fail = true;
+$prior float = 17.25;
+try {
+    foreach ($failing as $prior) { echo "unexpected|"; }
+} catch (Exception $error) {
+    echo $error->get_message(), ":", $prior;
+}

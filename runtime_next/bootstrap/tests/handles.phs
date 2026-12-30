@@ -1,0 +1,23 @@
+function hold():void {
+    $owners buffer<shared<Resource>>;
+    $observers buffer<weak<Resource>>;
+    $owners->grow_to(1);
+    $observers->grow_to(1);
+    {
+        $item = create_shared(4);
+        $owners->construct_next($item);
+        $observers->construct_next(observe($item));
+    }
+    $owners->grow_to(8);
+    $observers->grow_to(8);
+    {
+        $live = lock($observers->read_initialized(0));
+        echo inspect($live);
+    }
+    echo 5;
+    $owners->clear();
+    if (lock($observers->read_initialized(0)) === null) { echo 6; }
+    $observers->clear();
+}
+hold();
+return 0;

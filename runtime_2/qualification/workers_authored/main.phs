@@ -1,0 +1,82 @@
+function append_grant(buffer<runtime_workers\Grant> &$grants, int $backing,
+    int $offset, int $length, int $size, bool $read): void {
+    $grant runtime_workers\Grant;
+    $grant->backing = $backing;
+    $grant->offset = $offset;
+    $grant->length = $length;
+    $grant->size = $size;
+    $grant->read_only = $read;
+    $grants->construct_next($grant);
+}
+$grants buffer<runtime_workers\Grant>;
+echo runtime_workers\admission_failure($grants), "|";
+$grants->grow_to(8);
+append_grant($grants, 17, 0, 4, 8, false);
+append_grant($grants, 17, 4, 4, 8, false);
+append_grant($grants, 17, 3, 0, 8, false);
+append_grant($grants, 87, 0, 8, 8, false);
+echo runtime_workers\admission_failure($grants), "|";
+append_grant($grants, 17, 0, 1, 8, true);
+append_grant($grants, 17, -1, 2, 8, true);
+echo runtime_workers\admission_failure($grants), "|";
+$grants->truncate(4);
+append_grant($grants, 17, 3, 2, 8, false);
+echo runtime_workers\admission_failure($grants), "|";
+$grants->truncate(4);
+append_grant($grants, 17, 9223372036854775807, 1, 9223372036854775807, true);
+echo runtime_workers\admission_failure($grants);
+function append_entry(buffer<runtime_workers\Entry> &$entries, int $jobs, int $limit): void {
+    $entry runtime_workers\Entry;
+    $entry->jobs = $jobs;
+    $entry->limit = $limit;
+    $entries->construct_next($entry);
+}
+$entries buffer<runtime_workers\Entry>;
+$entries->grow_to(3);
+append_entry($entries, 12, 3);
+append_entry($entries, 1, 1);
+append_entry($entries, 1, 1);
+$units = runtime_workers\scheduler_units($entries, 5);
+echo "|", $units;
+for ($unit = 0; $unit <= $units; $unit++) {
+    echo ":", runtime_workers\job_boundary($entries, $unit, 5);
+}
+echo "|", runtime_workers\partition(9223372036854775807, 3, 3);
+$pool runtime_workers\PoolSlots;
+$lease buffer<int>;
+$other buffer<int>;
+echo "|", $pool->prepare(2, 2, $lease);
+$pool->record_started(101, $lease);
+// Simulate an interrupted startup. The selection has not published any lease.
+$lease->clear();
+echo ":", $pool->started_count(), ":", $pool->prepare(2, 2, $lease);
+echo ":", $pool->thread_at($lease->read_initialized(0));
+$pool->record_started(102, $lease);
+$pool->publish_leases($lease);
+$pool->prepare(2, 2, $other);
+if ($other->initialized_count() !== 0) {return 1;}
+$pool->release_leases($lease);
+$pool->prepare(1, 2, $other);
+echo ":", $other->initialized_count(), ":", $pool->thread_at($other->read_initialized(0));
+echo ":", $pool->thread_at(1);
+function record_release(int $state): void {echo "r", $state;}
+$statuses buffer<int>;
+$statuses->grow_to(3);
+$statuses->construct_next(0); $statuses->construct_next(0); $statuses->construct_next(0);
+$statuses->replace_initialized(2, 303);
+$statuses->replace_initialized(1, 202);
+$statuses->replace_initialized(0, 101);
+echo "|";
+$winning = runtime_workers\take_first_failure($statuses, record_release(...));
+echo "s", $winning, ":", $statuses->read_initialized(0), $statuses->read_initialized(1), $statuses->read_initialized(2);
+$values buffer<int>;
+$values->grow_to(2);
+$values->construct_next(21);
+$values->construct_next(34);
+$delivered vector<int> = [90];
+try {
+    $delivered = runtime_workers\batch_values($values);
+} finally {
+    echo "|writes:", $values->read_initialized(0), ":", $values->read_initialized(1);
+    echo "|destination:", $delivered[0], ":", count($delivered);
+}

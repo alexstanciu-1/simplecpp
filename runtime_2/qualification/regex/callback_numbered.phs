@@ -1,0 +1,51 @@
+function render_numbered(vector<string> $row): string {
+    $out = "";
+    foreach ($row as $cell) {$out .= "[" . $cell . "]";}
+    return $out;
+}
+
+$value = "prior";
+take($value, $ok) = regex_replace_callback("/(?<lead>a)?(b)(c)?/", render_numbered(...), "b abc");
+if (!$ok || $value !== "[b][][b] [abc][a][b][c]") {return 1;}
+take($value, $ok) = regex_replace_callback("/(*UTF)/", fn($row) => "[" . $row[0] . "]", "é𝄞");
+if (!$ok || $value !== "[]é[]𝄞[]") {return 2;}
+take($value, $ok) = regex_replace_callback("/(a)/", fn(vector<string> $row): string => '$1', "aa", 1);
+if (!$ok || $value !== '$1a') {return 3;}
+take($value, $ok) = regex_replace_callback("/[/", render_numbered(...), "a", 0);
+if ($ok || $value !== '$1a') {return 4;}
+take($value, $ok) = regex_replace_callback("/a/", render_numbered(...), "miss", 0);
+if (!$ok || $value !== "miss") {return 5;}
+
+function capture_limit(string &$text, int &$amount, bool &$show): int {
+    $text = "changed";
+    $amount = 19;
+    $show = false;
+    return 1;
+}
+
+$text = str_repeat("hé", 70);
+$amount = 7;
+$show = true;
+take($value, $ok) = regex_replace_callback("/(a)/",
+    fn(vector<string> $row): string => $show ? $text . ":" . (string)$amount . ":" . $row[1] : "",
+    "aa", capture_limit($text, $amount, $show));
+if (!$ok || $value !== str_repeat("hé", 70) . ":7:aa"
+    || $text !== "changed" || $amount !== 19 || $show) { return 6; }
+
+$text = str_repeat("owned", 17);
+$amount = 7;
+$show = true;
+$value = str_repeat("prior", 20);
+try {
+    take($value, $ok) = regex_replace_callback("/(a|b)/",
+        function(vector<string> $row) use ($text, $amount, $show): string {
+            if ($show && $row[1] === "b") { throw new Exception($text . ":" . (string)$amount); }
+            return $text . $row[0];
+        }, "ab");
+    return 7;
+} catch (Exception $error) {
+    if ($value !== str_repeat("prior", 20) || $error->get_message() !== $text . ":7") { return 8; }
+}
+
+echo "verified";
+return 0;

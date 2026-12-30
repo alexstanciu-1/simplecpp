@@ -176,9 +176,83 @@ def consumer(flavor, rows):
         'cpp': 'if (join("a,b".split(","), "-") != "a-b") {return 2;}',
         'js': 'if ("a,b".split(",").join("-") != "a-b") {return 2;}',
     }
-    lines.extend(['    return [];', '}', main, nested[flavor],
+    # A later argument replaces the source. The reader must still observe
+    # the value selected at the earlier operand, including a method receiver.
+    mutations = {
+        'php': ("""
+function change_separator(string &$sep):string { $sep = "!"; return "aaa,bbb"; }
+function delimiter(string &$text):string { $text = "bad"; return ","; }
+""", """
+$sep = ",";
+$parts = explode($sep, change_separator($sep));
+if ($sep !== "!" || implode("-", $parts) !== "aaa-bbb") {return 4;}
+$text = "aaa,bbb";
+$csv = str_getcsv($text, delimiter($text));
+if ($text !== "bad" || implode("=", $csv) !== "aaa=bbb") {return 5;}
+$parts = explode("=", implode("=", $parts));
+if (implode("+", $parts) !== "aaa+bbb") {return 6;}
+$numbered hash<string,int> = [9 => "nine", 2 => "two"];
+$named hash<string,string> = ["y" => "yes", "n" => "no"];
+if (implode("-", $numbered) !== "nine-two" || implode("-", $named) !== "yes-no") {return 7;}
+"""),
+        'cpp': ("""
+string change(vector<string>& values) { values[0] = "changed"; return "-"; }
+string delimiter(string& text) { text = "changed"; return ","; }
+""", """
+string text = "a,b";
+vector<string> parts = text.split(delimiter(text));
+if (text != "changed" || join(parts, change(parts)) != "a-b" || parts[0] != "changed") {return 4;}
+"""),
+        'js': ("""
+function change(&values:vector<string>):string { values[0] = "changed"; return "-"; }
+function delimiter(&text:string):string { text = "changed"; return ","; }
+""", """
+let text:string = "a,b";
+let parts:vector<string> = text.split(delimiter(text));
+if (text != "changed" || parts.join(change(parts)) != "a-b" || parts[0] != "changed") {return 4;}
+"""),
+    }
+    declarations, checks = mutations[flavor]
+    lines.extend(['    return [];', '}', declarations, main, nested[flavor], checks,
                   f'foreach ({prefix}items as {prefix}item) {{ echo {prefix}item, "|"; }}', 'return 0;'])
     return '\n'.join(lines) + '\n'
+
+
+HASH_JOINS = ('overload:2:hash<string,int64>:php:func:implode', 'overload:2:hash<string,string>:php:func:implode')
+
+
+def field_imports(package, profile, out, roles):
+    """Match consumer object imports to the pinned exports, before the final link."""
+    interface = package / 'runtime-fields' / profile['fields'] / 'interface.json'
+    exports = json.loads(interface.read_text())['functions']
+    expected = {exports['fields\\' + name]['symbol'] for key in roles for name in profile['aliases'][key]}
+    objects = list((out / 'bin').rglob('*.o'))
+    assert objects
+    lines = run('nm', '-u', *objects).stdout.splitlines()
+    imports = {line.split()[-1] for line in lines if line.strip().startswith('U ')}
+    published = {entry['symbol'] for entry in exports.values()}
+    assert expected <= imports, (out, expected - imports)
+    return imports, imports & published, expected
+
+
+def check_imports(package, out, flavor):
+    profile = json.loads((package / 'interface.json').read_text())['collections']
+    if 'fields' not in profile:
+        # Legacy SDKs publish native operations. The same behavior checks still apply.
+        assert 'aliases' not in profile
+        return
+    roles = {
+        'php': ('php:func:explode', 'php:func:str_getcsv', 'overload:2:vector<string>:php:func:implode'),
+        'cpp': ('cpp:string:split', 'cpp:func:join'),
+        'js': ('js:string:split', 'js:vector<string>:join'),
+    }
+    joins = tuple(key for key in HASH_JOINS if flavor == 'php' and key in profile['aliases'])
+    imports, actual, expected = field_imports(package, profile, out, roles[flavor] + joins)
+    assert len(expected) == (7 + len(joins) if flavor == 'php' else 3), expected
+    assert actual == expected, (out, actual ^ expected)
+    retired = {'scpp_join_strings', 'scpp_split_php', 'scpp_split_cpp', 'scpp_split_js', 'scpp_csv'}
+    assert not imports & retired, (out, imports & retired)
+    assert ('scpp_join_hash' in imports) == (flavor == 'php' and len(joins) < len(HASH_JOINS)), out
 
 
 def check(client, flavor, rows, expected, sanitized):
@@ -187,6 +261,8 @@ def check(client, flavor, rows, expected, sanitized):
 
     def verify(label, code, edit=False):
         out, _, paths = client.build(label, code, suffix=suffix)
+        if label == flavor and not edit:
+            check_imports(client.pkg, out, flavor)
         program = out / 'bin/program'
         if sanitized and label == flavor and not (out / 'instrument').exists():
             program = client.instrument(out, paths, sanitized)

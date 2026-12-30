@@ -1,0 +1,15 @@
+namespace io_proof;
+
+export function write_stdout(const string &$bytes): result_or_false<int> {
+    $count = \io_host_stdout_write($bytes);
+    if ($count < 0) { return false_sentinel; }
+    return $count;
+}
+
+export function flush_stdout(): bool {
+    return \io_host_stdout_flush();
+}
+
+export function error_stdout(): bool {
+    return \io_host_stdout_error();
+}

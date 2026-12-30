@@ -53,6 +53,9 @@ final class Program_Preparation
 			self::admit($file, $path === $entry_path && $file->type_availability->library === null);
 			if ($file->type_availability->interface_digest !== null) {
 				foreach ($file->declaration_nodes as $decl) {
+					if ($decl instanceof ast_global_declaration && $session?->runtime_worker_lifetime?->ast === $file
+						&& $decl->parent instanceof ast_record_declaration && $decl->parent->name() === 'runtime_workers\\ProcessPool'
+						&& $decl->short_name === 'instance' && $decl->initializer instanceof ast_keyword_expression && $decl->initializer->word === 'null') continue;
 					if ($file->type_availability->library !== null && ($decl instanceof ast_global_declaration || $decl instanceof ast_file_body)) {
 						throw new diagnostic($file->source(), $decl->byte_start(), 'Unsupported library initialization');
 					}
@@ -73,7 +76,7 @@ final class Program_Preparation
 		Source_Frontend::prepare_core_interfaces($symbols, $files);
 		Literal_Declaration_Preparation::declarations($symbols, $dependencies);
 		$method_families = self::declaration_contracts($files, $symbols, $dependencies, reflection: $session?->reflection ?? false);
-		$exports = $session?->type_availability->library !== null ? Library_Exports::validate($files) : [];
+		$exports = $session?->type_availability->library !== null ? Library_Exports::validate($files, $session->runtime_2, $session->runtime_collections_generation) : [];
 		Import_Preparation::files($files, $symbols);
 		foreach ($files as $file) {
 			$main = $file->main();
@@ -84,7 +87,9 @@ final class Program_Preparation
 		if ($session !== null) {
 			$session->dependency_watches = $dependencies;
 		}
+		$weak_provider = $session?->runtime_weak_identity;
 		foreach ($files as $file) {
+			if ($file === $weak_provider?->ast) continue;
 			try {
 				Function_Preparation::bodies($file, $symbols, $dependencies);
 			} catch (diagnostic|diagnostic_group $error) {
@@ -97,7 +102,14 @@ final class Program_Preparation
 			diagnostic_group::collect($errors, $error);
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
+		self::prepare_weak_identity($session, $symbols, $dependencies);
 		self::requested_implementations($method_families, $symbols, $dependencies, exports: $exports);
+		// Completing a concrete generic or static body can discover the first provider call.
+		if ($weak_provider !== null && $dependencies->needs_weak_identity() !== $session->weak_identity_active) {
+			self::prepare_weak_identity($session, $symbols, $dependencies);
+			self::requested_implementations($method_families, $symbols, $dependencies, exports: $exports);
+		}
+		if ($weak_provider !== null && !$session->weak_identity_active) unset($files[$weak_provider->key]);
 		$dependencies->validate_reference_calls();
 		$dependencies->validate_workers();
 		Receiver_Ownership::settle($files, $dependencies);
@@ -129,6 +141,7 @@ final class Program_Preparation
 					if (!$record instanceof ast_generic_record_declaration) $layouts[] = $record->definition;
 					else {
 						if ($record->adoptions) Collection_Roles::bind($record, $record->adoptions, $record->source(), $record->byte_start());
+						if ($file->type_availability->source_collection !== null) Collection_Roles::bind_source($record);
 						$method_families[] = $record;
 					}
 				}
@@ -155,6 +168,7 @@ final class Program_Preparation
 				diagnostic_group::collect($errors, $error);
 			}
 		}
+		if ($errors === []) foreach ($layouts as $layout) Library_Projection::verify_declaration($layout->declaration);
 		if ($errors === [] && $reflection) {
 			require_once __DIR__ . '/reflection.php';
 			Reflection_Preparation::bind($files);
@@ -204,6 +218,30 @@ final class Program_Preparation
 			$functions->publish_graph($graph, $work);
 		}
 		return $total;
+	}
+
+	/** Activate only the installed body owner. Retire its generic call edges when the last consumer disappears. */
+	public static function prepare_weak_identity(?compilation_session $session, scope $symbols, Dependency_Watches $dependencies,
+		?preparation_work $work = null): int
+	{
+		$provider = $session?->runtime_weak_identity;
+		if ($provider === null) return 0;
+		$active = $dependencies->needs_weak_identity();
+		$prepared = 0;
+		foreach ($provider->ast->functions() as $function) {
+			$body = $function->optional_body();
+			if ($body === null) continue;
+			if ($active && !$body->is_prepared()) {
+				(new Preparation())->function_body($body, $symbols, null, $dependencies);
+				$prepared++;
+			} elseif (!$active) {
+				$dependencies->forget($body);
+				if ($body->is_prepared()) Function_Preparation::reset_body($body);
+				$work?->complete($provider->key, $body);
+			}
+		}
+		$session->select_weak_identity($active);
+		return $prepared;
 	}
 
 	/** Only the explicitly selected entry may contain executable statements. */
@@ -312,10 +350,13 @@ final class Receiver_Ownership
 final class Library_Exports
 {
 	/** @param array<string,ast_file_node> $files @return list<ast_function_declaration> */
-	public static function validate(array $files): array
+	public static function validate(array $files, bool $runtime_2, ?string $collections): array
 	{
-		$roots = [];
+		$roots = $projections = $reachable = [];
 		foreach ($files as $file) foreach ($file->declaration_nodes as $fn) {
+			if ($fn instanceof ast_record_declaration && !$fn instanceof ast_generic_record_declaration && $fn->exported) {
+				$projections[$fn->name()] = $fn;
+			}
 			if (!$fn instanceof ast_function_declaration || !$fn->exported) continue;
 			$name = $fn->name();
 			if ($fn->generic_parameters) {
@@ -332,14 +373,65 @@ final class Library_Exports
 				$roots[] = $fn;
 				continue;
 			}
+			$trusted_owner = $file->type_availability->publishes_preg_matches() || $file->type_availability->publishes_unix_endpoints()
+				|| $file->type_availability->publishes_mysqli_cursor()
+				? $file->type_availability->library : null;
+			$projection = Library_Projection::prepare($fn, $runtime_2, $collections);
+			if ($projection !== null) {
+				$fn->settle_projection_export($projection);
+				$reachable += $projection->records;
+			}
+			$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 			if ($fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
-				|| $fn->return_type_def() !== type_registry::integer()) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
-			foreach ($fn->parameters as $p) {
-				if ($p->mode !== passing_mode::value || $p->effective_default() !== null || $p->type_def() !== type_registry::integer()) {
+				|| $fn->return_type_def() instanceof text_builder_type
+				|| ($fn->return_type_def() === type_void::instance() && !self::allows_void($fn, $runtime_2))
+				|| (!library_function::admits_result($result, $trusted_owner, $name, $runtime_2)
+					&& $projection === null
+					&& Library_Inline_Record::result($fn->return_type_def(), $file->type_availability->library, $runtime_2) === null
+					&& Library_Inline_Record::direct_result($fn, $file->type_availability->library, $runtime_2) === null
+					&& Library_Regex_Offset::result($fn, $runtime_2) === null
+					&& Library_Opaque_Record::result($fn->return_type_def(), $file->type_availability->library, $runtime_2) === null)) throw new diagnostic($file->source(), $fn->byte_start(), "Unsupported export: $name");
+			foreach ($fn->parameters as $index => $p) {
+				$writable = $file->type_availability->publishes_preg_matches()
+					? library_function::regex_preg_matches_slot($file->type_availability->library, $name, $index, $runtime_2) : null;
+				$callback = Library_Regex_Callback::slot($trusted_owner, $name, $index, $runtime_2);
+				$table = Library_Regex_Callback::table_slot($trusted_owner, $name, $index, $runtime_2);
+				$lock = library_function::filesystem_lock_output_slot($file->type_availability->library, $name, $index, $runtime_2);
+				if ($p->type_def() instanceof text_builder_type || library_function::prepared_input($p, $file->type_availability->library,
+						$runtime_2, $writable, lock_output: $lock, regex_callback: $callback, regex_table: $table,
+						batch_float: library_function::readonly_float_vector_slot($file->type_availability->library, $name, $index, $runtime_2)) === null
+					|| $p->effective_default() !== null) {
 					throw new diagnostic($file->source(), $p->byte_start(), "Unsupported export parameter: $name");
 				}
 			}
 		}
+		foreach (array_diff_key($projections, $reachable) as $record) {
+			throw new diagnostic($record->source(), $record->byte_start(), 'Readonly record export requires a checked projection endpoint');
+		}
 		return $roots;
+	}
+
+	/** Check whether an installed endpoint or its parameter provider permits an exported void return. */
+	private static function allows_void(ast_function_declaration $fn, bool $runtime_2): bool
+	{
+		if (array_any($fn->parameters, static fn($p) => library_value::provider($p->type_def()) !== null)) return true;
+		$types = array_map(static fn($p) => $p->type_def(), $fn->parameters);
+		$names = array_map(static fn($p) => $p->name(), $fn->parameters);
+		$modes = array_column($fn->parameters, 'mode');
+		$module = $fn->root()->type_availability->library;
+		if (library_function::form_void_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)
+			|| library_function::process_void_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)
+			|| library_function::fcgi_void_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)
+			|| library_function::mysqli_close_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)
+			|| library_function::desktop_void_endpoint($module, $fn->name(), $runtime_2, $types, $names, $modes)) return true;
+		if ($runtime_2 && $fn->root()->type_availability->publishes_unix_endpoints()) {
+			return library_function::unix_void_endpoint($fn->name(),
+				array_map(static fn($p) => $p->type_def(), $fn->parameters),
+				array_map(static fn($p) => $p->mode, $fn->parameters));
+		}
+		$parameter = $fn->parameters[0] ?? null;
+		return library_function::datetime_sleep_endpoint($fn->root()->type_availability->library, $fn->name(), $runtime_2)
+			&& count($fn->parameters) === 1 && $parameter->name() === 'millis'
+			&& $parameter->mode === passing_mode::value && $parameter->type_def() === type_int64::instance();
 	}
 }

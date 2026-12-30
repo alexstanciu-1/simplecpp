@@ -16,7 +16,7 @@ final class generator_target
 /** The cleanup chain is already resolved at the source transfer. */
 final readonly class generator_jump
 {
-	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer> $drops */
+	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer|generator_record_guard> $drops */
 	public function __construct(public generator_target $target, public array $drops)
 	{
 	}
@@ -31,7 +31,15 @@ final readonly class generator_test
 	}
 }
 
-/** Activate a sibling finalizer. Pop its entry before invoking code that can throw. */
+/** A receiver-free lexical guard activates a distinct cleanup index at each declaration. */
+final class generator_guard_activation
+{
+	public function __construct(public private(set) lowered_destructor $drop, public private(set) int $live /** uint32 */)
+	{
+	}
+}
+
+/** Activation of a source finally block, with the prepared parent link. */
 final class generator_finalizer
 {
 	public function __construct(public private(set) generator_operation $operation,
@@ -67,7 +75,7 @@ trait Generator_Control
 
 	/**
 	 * Collect live frame cleanups crossed by a generator transfer.
-	 * @return list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer>
+	 * @return list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer|generator_record_guard>
 	 */
 	private function drops_to(int $parent, int $live): array
 	{

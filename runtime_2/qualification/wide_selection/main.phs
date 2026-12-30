@@ -1,0 +1,18 @@
+function wide_callback(vector<string> $row): string {
+    return $row[0] === "a" ? "b" : "c";
+}
+
+$patterns vector<string> = ["/a/", "/b/"];
+$output = "prior";
+$count = 0;
+take($output, $ok) = preg_replace_callback($patterns, wide_callback(...), "a", -1, $count);
+if (!$ok || $output !== "c" || $count !== 2) { return 1; }
+
+$app ui_app = ui_app_create();
+$window ui_window = ui_window_create($app, "Wide selection", 80, 60);
+$view webview = webview_create($window);
+$ready ui_event = ui_app_next_event($app);
+if (ui_event_type($ready) !== "webview_ready") { return 2; }
+webview_close($view);
+ui_app_exit($app);
+echo "wide selection verified";

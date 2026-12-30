@@ -1,0 +1,66 @@
+function trace_matrix(const vector<vector<string>> &$matrix): string {
+    $trace = "";
+    foreach ($matrix as $row) {
+        $trace .= "[";
+        foreach ($row as $cell) {$trace .= $cell . "|";}
+        $trace .= "]";
+    }
+    return $trace;
+}
+
+function set_order(vector<vector<string>> &$matches): int {
+    $matches = [["replaced"]];
+    return PREG_SET_ORDER;
+}
+
+$matrix vector<vector<string>> = [["prior"]];
+$prior = $matrix;
+$count = -1;
+take($count, $ok) = preg_match_all("/(a)?(b)(c)?/", "b abc b", $matrix);
+if (!$ok || $count !== 3 || trace_matrix($matrix) !== "[b|abc|b|][|a||][b|b|b|][|c||]"
+    || trace_matrix($prior) !== "[prior|]") {return 1;}
+
+take($count, $ok) = preg_match_all("/(a+)(b)?/", "aa aaa", $matrix, PREG_PATTERN_ORDER);
+if (!$ok || $count !== 2 || trace_matrix($matrix) !== "[aa|aaa|][aa|aaa|][||]") {return 2;}
+
+take($count, $ok) = preg_match_all("/(a)?(b)(c)?/", "b abc b", $matrix, PREG_SET_ORDER);
+if (!$ok || $count !== 3 || trace_matrix($matrix) !== "[b||b|][abc|a|b|c|][b||b|]") {return 3;}
+
+take($count, $ok) = preg_match_all("/(z)(w)?/", "a", $matrix);
+if (!$ok || $count !== 0 || trace_matrix($matrix) !== "[][][]") {return 4;}
+take($count, $ok) = preg_match_all("/(z)(w)?/", "a", $matrix, PREG_SET_ORDER);
+if (!$ok || $count !== 0 || count($matrix) !== 0) {return 5;}
+take($count, $ok) = preg_match_all("/z/", "a", $matrix);
+if (!$ok || $count !== 0 || trace_matrix($matrix) !== "[]") {return 6;}
+take($count, $ok) = preg_match_all("/(z)(w)?/", "a", $matrix, PREG_PATTERN_ORDER, 9);
+if (!$ok || $count !== 0 || trace_matrix($matrix) !== "[][][]") {return 7;}
+
+take($count, $ok) = preg_match_all("/((?=a))|a/", "a", $matrix, PREG_SET_ORDER);
+if (!$ok || $count !== 2 || trace_matrix($matrix) !== "[||][a|]") {return 8;}
+take($count, $ok) = preg_match_all("/(*UTF)/", "é𝄞", $matrix);
+if (!$ok || $count !== 3 || trace_matrix($matrix) !== "[|||]") {return 9;}
+take($count, $ok) = preg_match_all("//", "", $matrix);
+if (!$ok || $count !== 1 || trace_matrix($matrix) !== "[|]") {return 10;}
+take($count, $ok) = preg_match_all("/(a.)/", "abac", $matrix, 0, -2);
+if (!$ok || $count !== 1 || trace_matrix($matrix) !== "[ac|][ac|]") {return 11;}
+
+$matrix = [["prior"]];
+$count = 77;
+take($count, $ok) = preg_match_all("/[/", "bad", $matrix, 0, 9);
+if ($ok || $count !== 77 || count($matrix) !== 0) {return 12;}
+$matrix = [["prior"]];
+take($count, $ok) = preg_match_all("/(.)/u", "é", $matrix, PREG_SET_ORDER, 1);
+if ($ok || $count !== 77 || count($matrix) !== 0) {return 13;}
+$matrix = [["prior"]];
+take($count, $ok) = preg_match_all("/(*LIMIT_MATCH=100)(a|(?:b+)+$)/", "abbbbbbbbbbbbbbbbbbbbbbbbbb!", $matrix);
+if ($ok || $count !== 77 || count($matrix) !== 0) {return 14;}
+
+$matrix = [["ab b"]];
+take($count, $ok) = preg_match_all("/(a)?(b)/", $matrix[0][0], $matrix, set_order($matrix), 1);
+if (!$ok || $count !== 2 || trace_matrix($matrix) !== "[b||b|][b||b|]") {return 15;}
+$binary = "a_b";
+$binary[1] = (byte)0;
+take($count, $ok) = preg_match_all("/(a.b)/", $binary . $binary, $matrix);
+if (!$ok || $count !== 2 || count($matrix) !== 2 || $matrix[0][1] !== $binary || $matrix[1][0] !== $binary) {return 16;}
+echo "verified";
+return 0;

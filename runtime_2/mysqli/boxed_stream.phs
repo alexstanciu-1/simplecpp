@@ -1,0 +1,54 @@
+export function db_statement_open_cursor(const mysqli_stmt &$stmt): result_or_false<mysqli_cursor> {
+    $statement = mysqli_stmt::owner($stmt);
+    if ($statement === null || !$statement->cursor_ready()) { return false_sentinel; }
+    $connection = $statement->owning_connection();
+    if ($connection === null) { return false_sentinel; }
+
+    $owner = new MySqliTypedCursor();
+    $codes = "";
+    $owner->adopt($connection, $statement, $statement->native_token(), $codes);
+    $statement->consume_cursor_rows();
+    $connection->attach_cursor($owner);
+    $ready = false;
+    try {
+        $ready = $owner->bind_stream();
+        if (!$ready) { return false_sentinel; }
+        $cursor mysqli_cursor;
+        $cursor->adopt($owner);
+        return move($cursor);
+    } finally {
+        if (!$ready) { $owner->close(); }
+    }
+}
+
+export function db_cursor_next(const mysqli_cursor &$cursor, dynamic &$row): int {
+    $owner = mysqli_cursor::owner($cursor);
+    if ($owner === null) { return -1; }
+    $state = $owner->advance(true);
+    if ($state !== 1) { return $state; }
+
+    $reader = $owner->stream_reader();
+    $width = db_native_stmt_reader_width($reader);
+    $next dynamic = [];
+    for ($i = 0; $i < $width; ++$i) {
+        $value dynamic = null;
+        if (db_native_stmt_reader_null($reader, $i) === 0) {
+            $type = db_native_stmt_reader_type($reader, $i);
+            if ($type === 4 || $type === 5) {
+                $value = db_native_boxed_real(db_native_stmt_reader_real_bits($reader, $i));
+            } else {
+                $error = 0;
+                $bytes = db_native_stmt_reader_bytes($reader, $i, $error);
+                if ($error !== 0) { return $owner->fail_stream(); }
+                $bits = 0;
+                $kind = db_native_buffered_classify($type, $bytes, $bits);
+                if ($kind === 1) { $value = $bits; }
+                elseif ($kind === 2) { $value = db_native_boxed_real($bits); }
+                else { $value = $bytes; }
+            }
+        }
+        $next[$i] = $value;
+    }
+    $row = $next;
+    return 1;
+}

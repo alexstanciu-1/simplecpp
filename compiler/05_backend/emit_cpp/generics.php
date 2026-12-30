@@ -29,6 +29,68 @@ final class Cpp_Generics
 		$input = $s->input?->name ?? 'nullptr';
 		$out = $s->output?->name;
 		$slot = $s->slot?->name;
+		if ($s->op === 'sparse_word') {
+			return "    __builtin_memcpy(&$out, $base, sizeof($out));\n";
+		}
+		$limit = $s->op === 'sparse_count' ? sparse_header::LIVE : sparse_header::LIMIT;
+		$controls = sparse_header::CONTROLS;
+		$empty = sparse_header::EMPTY;
+		if (str_starts_with($s->op, 'sparse_') && ($s->op !== 'sparse_masks'))
+		{
+			$read = "const auto* h=static_cast<const unsigned char*>($base);
+        uint32_t n; __builtin_memcpy(&n,h+$limit,4);\n";
+			if ($s->op === 'sparse_count' || $s->op === 'sparse_capacity') return "    { $read        $out=n; }\n";
+			$read .= "        if (uint64_t($index)>=n) scpp_ir::buffer_failure(1);
+        const unsigned char* c; __builtin_memcpy(&c,h+$controls,8);\n";
+			if ($s->op === 'sparse_control') return "    { $read        $out=c[$index]; }\n";
+			if ($s->op !== 'sparse_slot') throw new \LogicException($s->op);
+			$data = sparse_header::DATA;
+			$offset = '';
+			if ($s->member !== null) {
+				$fields = sparse_header::FIELDS;
+				$pos = sparse_header::FIELD_BYTES * $s->member;
+				$read .= "        const unsigned char* fields; uint64_t offset;
+        __builtin_memcpy(&fields,reinterpret_cast<const unsigned char*>($s->buffer)+$fields,8);
+        __builtin_memcpy(&offset,fields+$pos,8);\n";
+				$offset = ' + offset';
+			}
+			return "    const auto* $slot = [&](){
+        $read        if (c[$index]>=$empty) scpp_ir::buffer_failure(1);
+        const unsigned char* p; __builtin_memcpy(&p,h+$data,8);
+        return p+uint64_t($index)*{$s->buffer}->width$offset;
+    }();\n";
+		}
+		if ($s->op === 'sparse_masks')
+		{
+			$deleted = sparse_header::DELETED;
+			return "    {
+				const unsigned char* c; uint32_t limit;
+				__builtin_memcpy(&c,static_cast<const unsigned char*>($base)+$controls,8);
+				__builtin_memcpy(&limit,static_cast<const unsigned char*>($base)+$limit,4);
+				const uint64_t tag=$input;
+				if (!limit || uint64_t($index)>limit || tag>=$empty) scpp_ir::buffer_failure(1);
+				using Bytes=unsigned char __attribute__((ext_vector_type(16)));
+				using Bits=bool __attribute__((ext_vector_type(16)));
+				Bytes x; __builtin_memcpy(&x,c+$index,16);
+				auto mask=[](auto v){return uint64_t(__builtin_bit_cast(uint16_t,__builtin_convertvector(v,Bits)));};
+				$out=__builtin_bit_cast(int64_t,mask(x==uint8_t(tag)) | (mask(x==uint8_t($empty))<<16) | (mask(x==uint8_t($deleted))<<32) | (mask(x<uint8_t($empty))<<48));
+			}\n";
+		}
+		if ($s->op === 'group_masks') {
+			$tail = intdiv(32, (int)$s->stride) - 1;
+			return "    {
+				const auto& buf=*static_cast<const scpp_ir::buffer_header*>($base);
+				const uint64_t start=uint64_t($index);
+				if (start >= (buf.live > $tail ? buf.live-$tail : 0)) scpp_ir::buffer_failure(1);
+				using Bytes=unsigned char __attribute__((ext_vector_type(32)));
+				using Mask=bool __attribute__((ext_vector_type(32)));
+				Bytes block;
+				__builtin_memcpy(&block,buf.data+start*$s->stride,32);
+				const auto candidates=__builtin_convertvector(block==static_cast<unsigned char>($input), Mask);
+				const auto empty=__builtin_convertvector(block==static_cast<unsigned char>(0), Mask);
+				$out=__builtin_bit_cast(int64_t, (uint64_t(__builtin_bit_cast(uint32_t,empty))<<32) | __builtin_bit_cast(uint32_t,candidates));
+			}\n";
+		}
 		if ($s->policy !== null) {
 			$op = array_search($s->op, table_provider::OPS, true);
 			$key = $s->key?->name ?? 'nullptr';
@@ -122,11 +184,16 @@ final class Cpp_Generics
 		return "    $expr;\n";
 	}
 
-	/** Select the private transport for one required physical projection. */
-	private static function parameter(generic_projection $projection): string
+	/** Select the private transport for one required physical projection.
+	 * @param array<string,string> $headers */
+	private static function parameter(generic_projection $projection, array &$headers): string
 	{
+		// A forwarding unit can use layout parameters without owning any concrete buffer.
+		if ($projection === generic_projection::buffer || $projection === generic_projection::transfer) {
+			$headers['dense_vector'] = "#include <scpp/detail/shared_vector_storage.hpp>\n";
+			return 'const scpp::detail::element_layout*';
+		}
 		return match ($projection) {
-			generic_projection::buffer, generic_projection::transfer => 'const scpp::detail::element_layout*',
 			generic_projection::initialize => 'scpp_generic::init_fn',
 			generic_projection::hashing => 'scpp_generic::hash_fn',
 			generic_projection::equality => 'scpp_generic::equal_fn',
@@ -136,18 +203,56 @@ final class Cpp_Generics
 	}
 
 	/** Declare the same descriptor-first boundary for application and private module callers.
-	 * @param array<string,array{int|string,generic_projection}> $descriptors */
-	public static function import_declaration(string $symbol, array $descriptors, int $inputs): string
+	 * @param array<string,array{int|string,generic_projection}> $descriptors
+	 * @param array<string,string> $headers */
+	public static function import_declaration(string $symbol, array $descriptors, int $inputs, array &$headers = []): string
 	{
-		$params = [...array_map(static fn(array $d): string => self::parameter($d[1]), array_values($descriptors)), ...array_fill(0, $inputs, 'const void*'), 'void*'];
+		$params = [];
+		foreach ($descriptors as [, $projection]) $params[] = self::parameter($projection, $headers);
+		$params = [...$params, ...array_fill(0, $inputs, 'const void*'), 'void*'];
 		return 'extern "C" void ' . $symbol . '(' . implode(', ', $params) . ");\n";
 	}
 
-	/** Emit source-owned definitions and the declarations for forwarded calls. */
-	public static function algorithms(structured_unit $unit, \Closure $definition): string
+	/**
+	 * Specialize only the guarded call. The other call keeps the original descriptor ABI.
+	 * @param string[] $params
+	 * @param string[] $bindings
+	 */
+	private static function guarded_body(shared_generic_plan $plan, array $params /** list<string> */,
+		array $bindings /** array<string,string> */, string &$header): string
+	{
+		$id = 'body_' . Lowered_Declarations::symbol($plan->link_name);
+		$args = array_keys($plan->projections());
+		foreach ($plan->inputs as $i => $slot) $args[] = $slot < 0 ? "raw$i" : "p$i";
+		$args[] = 'out';
+		$guards = [];
+		foreach ($bindings as $field => $symbol) $guards[] = "$field == &$symbol";
+		$direct = array_map(static fn(string $arg): string => match ($bindings[$arg] ?? null) {
+			'g_key_equal_word' => '&sparse_word_equal',
+			'g_key_hash_word' => '&g_key_hash_word',
+			default => $arg,
+		}, $args);
+		$dispatch = $header . '    if (' . implode(' && ', $guards) . ") {\n"
+			. "        [[clang::always_inline]] $id(" . implode(', ', $direct) . ");\n"
+			. "    } else {\n        [[clang::noinline]] $id(" . implode(', ', $args) . ");\n    }\n}\n";
+		$header = "static void $id(" . implode(', ', $params) . ") {\n";
+		return $dispatch;
+	}
+
+	/** Emit source-owned definitions and the declarations for forwarded calls.
+	 * @param array<string,string> $headers */
+	public static function algorithms(structured_unit $unit, \Closure $definition, array &$headers): string
 	{
 		$text = '';
 		$kinds = $unit->descriptors;
+		if ($unit->provider_loops || isset($kinds['key_equal_word'])) {
+			$text .= "extern \"C\" int64_t g_key_equal_word(const void*, const void*) noexcept;\n";
+		}
+		if ($unit->provider_loops) {
+			$text .= "extern \"C\" int64_t g_key_hash_word(const void*) noexcept;\n"
+				. "static inline int64_t sparse_word_equal(const void* a, const void* b) noexcept {\n"
+				. "    return __builtin_memcmp(a, b, sizeof(uint64_t)) == 0;\n}\n";
+		}
 		if (isset($kinds['word'])) {
 			$text .= "static constexpr scpp_generic::descriptor g_word{8, 8,\n"
 				. "    [](auto*, void* dst, const void* src) { __builtin_memcpy(dst, src, 8); },\n"
@@ -158,7 +263,7 @@ final class Cpp_Generics
 				$text .= "extern \"C\" int64_t g_$kind(const void*) noexcept;\n";
 				continue;
 			}
-			if (str_starts_with($kind, 'equal_')) continue;
+			if (($kind === 'key_equal_word') || str_starts_with($kind, 'equal_')) continue;
 			if ($projection instanceof table_provider) {
 				$arguments = match ($projection->kind) {
 					'hash_vector' => 'scpp_ir::vector_hash, int64_t, scpp::vector_int64, true',
@@ -253,11 +358,14 @@ final class Cpp_Generics
 		$visible = $unit->visibility?->plans ?? [];
 		$bodies = $unit->algorithms + $visible;
 		foreach ($imports as $name => [$descriptors, $inputs]) {
-			$text .= self::import_declaration('scpp_g_' . Lowered_Declarations::symbol($name), $descriptors, $inputs);
+			$text .= self::import_declaration('scpp_g_' . Lowered_Declarations::symbol($name), $descriptors, $inputs, $headers);
 		}
 		foreach ($bodies as $plan) {
 			$params = [];
-			foreach ($plan->projections() as $name => [, $projection]) $params[] = self::parameter($projection) . " $name";
+			$unused = $plan->record?->has_sparse() ? '[[maybe_unused]] ' : '';
+			foreach ($plan->projections() as $name => [, $projection]) {
+				$params[] = $unused . self::parameter($projection, $headers) . " $name";
+			}
 			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($slot < 0 ? "raw$i" : "p$i");
 			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);
@@ -265,10 +373,12 @@ final class Cpp_Generics
 			$prefix = $foreign ? 'extern "C" { extern inline __attribute__((gnu_inline)) ' : 'extern "C" ';
 			if ($force) $prefix .= '__attribute__((always_inline)) ';
 			$header = $prefix . 'void scpp_g_' . Lowered_Declarations::symbol($plan->link_name) . '(' . implode(', ', $params) . ") {\n";
+			$bindings = $unit->provider_loops[$plan->name] ?? [];
+			$dispatch = $bindings ? self::guarded_body($plan, $params, $bindings, $header) : '';
 			foreach ($plan->inputs as $i => $slot) {
 				if ($slot < 0) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
 			}
-			$text .= $definition($unit->operations[$plan->name], $header) . ($foreign ? "}\n" : '');
+			$text .= $definition($unit->operations[$plan->name], $header) . $dispatch . ($foreign ? "}\n" : '');
 		}
 		return $text;
 	}
@@ -283,6 +393,7 @@ final class Cpp_Generics
 		$args = $forward ? $step->callee->descriptors : array_map(static function (?string $provider): string {
 			if ($provider === null) return 'nullptr';
 			if (str_starts_with($provider, 'buffer_')) return '&' . Scalar_Cpp::buffer_layout(substr($provider, 7));
+			if (str_starts_with($provider, 'init_r_')) return '&scpp_generic::construct_owner<' . substr($provider, 5) . '>';
 			if (str_starts_with($provider, 'init_')) return '&scpp_generic::construct<' . generic_collection_layout::from(substr($provider, 5))->cpp() . '>';
 			return "&g_$provider";
 		}, $step->callee->descriptors);

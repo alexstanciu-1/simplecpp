@@ -38,4 +38,10 @@ $bool_sentinel result<bool> = false;
 $false_sentinel_result result_or_bool<int> = false_sentinel;
 echo "|", $ok, "[", $bool_result, $false_result, $false_text, $bool_sentinel, $false_sentinel_result, "]", $falseable_zero,
     $true_result, $true_text, "|", $float_result, "|", $text_result, "|", failure();
+// These use the same pair of words, with different inactive alternatives.
+$empty_value result<?int> = null;
+$number_value result<?int> = 19;
+$absent_flag ?bool = null;
+$sentinel_flag result_or_bool<int> = false_sentinel;
+echo "|(", $empty_value, ":", $number_value, ":", $absent_flag, ":", $sentinel_flag, ")";
 return 0;

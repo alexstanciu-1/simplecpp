@@ -1,0 +1,26 @@
+if (cli_argc() === 2) {
+    $absent weak<FrameKeyFields>;
+    foreach (frame_expired_key($absent) as $key => $value) { return 24; }
+    return 25;
+}
+$owner shared<FrameKeyFields> = new FrameKeyFields();
+$owner->label = "a prior heap key\0with live bytes";
+if (cli_argc() === 3) {
+    $unopened = expiry_after_yield(weak($owner));
+    $owner = null;
+    echo "unopened|";
+    return 0;
+}
+$previous_key = "original";
+$previous_value = 18;
+$cursor = expiry_after_yield(weak($owner));
+try {
+    foreach ($cursor as $key => $value) {
+        $previous_key = $key;
+        $previous_value = $value;
+        echo "seen|";
+        if (cli_argc() === 1) { $owner = null; }
+    }
+} finally { echo $previous_key, ":", $previous_value, "|"; }
+foreach ($cursor as $value) { return 3; }
+return 0;

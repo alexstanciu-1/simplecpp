@@ -1,0 +1,5 @@
+{
+    "name": "runtime-filesystem",
+    "kind": "library",
+    "sources": ["lexical.phs", "read.phs", "write.phs", "predicates.phs", "metadata.phs", "mutation.phs", "realpath.phs", "platform.phs", "scan.phs", "scan_names.phs", "snapshot.phs", "stamp.phs", "stage.phs", "pin.phs", "lock.phs"]
+}

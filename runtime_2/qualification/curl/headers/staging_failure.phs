@@ -1,0 +1,16 @@
+$argv = cli_arguments();
+$handle curl_handle = curl_request_init($argv[1]);
+$alias = $handle;
+if (!curl_setopt($handle, CURLOPT_HTTPHEADER, ["X-Curl-Proof-Z: prior"])) { return 61; }
+$proposed vector<string> = [
+    "X-Curl-Proof-Z: first staged header with enough bytes to require its own allocation",
+    "X-Curl-Proof-A: second staged header with enough bytes to grow the previous staging buffer",
+];
+echo "stage-arm\n";
+try {
+    if (!curl_setopt($alias, CURLOPT_HTTPHEADER, $proposed)) { return 62; }
+    echo "unexpected commit\n";
+} finally {
+    $body string = curl_exec($handle);
+    echo $body;
+}

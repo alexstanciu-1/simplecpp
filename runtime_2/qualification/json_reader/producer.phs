@@ -1,0 +1,13 @@
+function open_reader(): json_pull_reader {
+    $source = '{"a":[1e+009,false,null,"a\u0000b"],"b":-9223372036854775808,"empty":{}}';
+    $file = "fixture.json";
+    $reader = json_pull_reader_create();
+    $started bool = $reader->start($source, $file, 128);
+    $source = "different input";
+    $file = "different file";
+    return move($reader);
+}
+
+function expect(bool $condition, string $test): void {
+    if (!$condition) { throw new Exception($test); }
+}

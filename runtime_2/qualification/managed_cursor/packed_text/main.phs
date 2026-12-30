@@ -1,0 +1,59 @@
+if (cli_argc() === 1) { return check_packed_frame_text(); }
+$label = "a prior heap key\0with live bytes";
+$next = "a replacement heap key\0with live bytes and a much longer suffix to force growth";
+$left shared<PackedFrameItem> = new PackedFrameItem(1);
+$right unique<PackedFrameItem> = new PackedFrameItem(2);
+$watch = weak($left);
+if (cli_argc() === 2) {
+    $original = packed_frame_text(next: $next, right: move($right), left: $left, label: $label);
+    $cursor = relay_packed_text(move($original));
+    $left = null;
+    $label = "caller first";
+    $next = "caller next";
+    $previous_key = "original";
+    $previous_value = 18;
+    try {
+        foreach ($cursor as $key => $value) {
+            if (lock($watch)->id !== 1) { return 1; }
+            $previous_key = $key;
+            $previous_value = $value;
+            echo $key, ":", $value, "|";
+        }
+    } finally { echo "prior ", $previous_key, ":", $previous_value, "|", $label, ":", $next, "|"; }
+    if ($watch->is_empty() || lock($watch) !== null || $right !== null) { return 2; }
+    echo "expired|";
+    return 0;
+}
+if (cli_argc() === 3) {
+    try {
+        $never = packed_frame_text(next: $next, label: $label, left: fail_packed_capture(), right: move($right));
+        return 3;
+    } catch (Exception $failure) { echo $failure->get_message(), "|", $right->id, "|", $label, ":", $next, "|"; }
+    return 0;
+}
+if (cli_argc() === 4) {
+    try {
+        $never = packed_frame_text(next: $next, right: move($right), label: $label, left: fail_packed_capture());
+        return 4;
+    } catch (Exception $failure) {
+        if ($right !== null) { return 5; }
+        echo $failure->get_message(), "|", $label, ":", $next, "|";
+    }
+    return 0;
+}
+if (cli_argc() === 5) {
+    $unused = packed_frame_text(next: $next, label: $label, left: $left, right: move($right));
+    $left = null;
+    echo "unopened|";
+    return 0;
+}
+$spent = move($right);
+$prior_key = "previous destination";
+$prior_value = 18;
+try {
+    foreach (packed_frame_text(label: $label, left: $left, right: move($right)) as $key => $value) {
+        $prior_key = $key;
+        $prior_value = $value;
+    }
+} finally { echo $prior_key, ":", $prior_value, "|"; }
+return 6;

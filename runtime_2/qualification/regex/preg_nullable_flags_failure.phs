@@ -1,0 +1,17 @@
+function invalid_capture_flags(int &$trace): int {
+    ++$trace;
+    return PREG_OFFSET_CAPTURE;
+}
+$row hash<?string,string> = [];
+$row["prior"] = "held";
+$count = 77;
+$trace = 0;
+try {
+    take($count, $ok) = preg_match("/[/", "bad", $row, invalid_capture_flags($trace), 7);
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo (string)$row["prior"], ":", $count, ":", $trace;
+}
+return 0;

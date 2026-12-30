@@ -1,0 +1,22 @@
+$flags hash<bool,string> = ["old"=>true, "a\0b"=>true];
+$bytes hash<byte,int> = [7=>255, 9=>3];
+$wide hash<uint32,string> = ["a\0b"=>4000000000, "last"=>1];
+$results = parallel (workers: 2) {
+    job (write: $part = segment($flags, 1, 1)) {
+        foreach ($part as $key => $value) {
+            if ($key === "a\0b" && $value === true) {$value = false; return 3;}
+        }
+        return 0;
+    }
+    job (write: $part = segment($bytes, 0, 1), read: $words = segment($wide, 0, 1)) {
+        $total = 0;
+        foreach ($part as $key => $value) {
+            if ($value == 255) {$replacement byte = 7; $value = $replacement; $total += $key;}
+        }
+        foreach ($words as $key => $value) {
+            if ($key === "a\0b" && $value == 4000000000) {$total += 8;}
+        }
+        return $total;
+    }
+};
+echo $results[0], ":", $results[1], "|", $flags["old"], ":", $flags["a\0b"], "|", $bytes[7], ":", $bytes[9];

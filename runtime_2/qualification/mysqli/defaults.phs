@@ -1,0 +1,43 @@
+function verify(mysqli $db): void {
+    if ($db->connect_errno !== 2002 || $db->connect_error !== "injected connection failure"
+        || $db->errno !== 2002 || $db->error !== $db->connect_error) {
+        throw new Exception("missing constructor diagnostics");
+    }
+}
+function missing_checked(bool $success, const string &$message): void {
+    if ($success || $message !== "injected connection failure") { throw new Exception("missing checked connection diagnostics"); }
+}
+
+verify(new mysqli());
+verify(new mysqli("host"));
+verify(new mysqli("host", "user"));
+verify(new mysqli("host", "user", "password"));
+verify(new mysqli("host", "user", "password", "db"));
+verify(new mysqli("host", "user", "password", "db", 3456));
+verify(new mysqli("host", "user", "password", "db", 3456, "/test.sock"));
+
+$reply0 = db_connect();
+$message = $reply0->error()->get_message();
+missing_checked(is_success($reply0), $message);
+$reply1 = db_connect("host");
+$message = $reply1->error()->get_message();
+missing_checked(is_success($reply1), $message);
+$reply2 = db_connect("host", "user");
+$message = $reply2->error()->get_message();
+missing_checked(is_success($reply2), $message);
+$reply3 = db_connect("host", "user", "password");
+$message = $reply3->error()->get_message();
+missing_checked(is_success($reply3), $message);
+$reply4 = db_connect("host", "user", "password", "db");
+$message = $reply4->error()->get_message();
+missing_checked(is_success($reply4), $message);
+$reply5 = db_connect("host", "user", "password", "db", 3456);
+$message = $reply5->error()->get_message();
+missing_checked(is_success($reply5), $message);
+$reply6 = db_connect("host", "user", "password", "db", 3456, "/test.sock");
+$message = $reply6->error()->get_message();
+missing_checked(is_success($reply6), $message);
+
+$wrong = new mysqli("host\0hidden", "", "", "", 0, "");
+if ($wrong->connect_errno !== 1 || $wrong->connect_error !== "invalid connection arguments") { return 20; }
+echo "defaults|invalid";

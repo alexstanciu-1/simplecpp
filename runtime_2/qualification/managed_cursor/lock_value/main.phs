@@ -1,0 +1,76 @@
+if (cli_argc() === 3) {
+    $empty weak<CapturedOwner>;
+    foreach (frame_lock_value($empty) as $item) {
+        if ($item !== null || !$empty->is_empty()) return 1;
+        echo "empty|";
+    }
+    return 0;
+}
+$source shared<CapturedOwner> = new CapturedOwner();
+$watch = weak($source);
+if (cli_argc() === 6) {
+    try {
+        foreach (frame_lock_value($watch) as $item) {
+            if ($item !== $source) return 2;
+            $source = null;
+            $item = null;
+            if (lock($watch) === null) return 3;
+            echo "first|";
+            throw new Exception("consumer");
+        }
+    } catch (Exception $failure) { echo "|caught ", $failure->get_message(), "|"; }
+    finally { echo "caller finally"; }
+    if (lock($watch) !== null || $watch->is_empty()) return 4;
+    return 0;
+}
+if (cli_argc() === 5) {
+    if (true) {
+        $cursor = frame_lock_value($watch);
+        foreach ($cursor as $item) {
+            if ($item !== $source) return 5;
+            $source = null;
+            $item = null;
+            echo "break|";
+            break;
+        }
+        if (lock($watch) === null) return 6;
+        echo "held|";
+    }
+    if (lock($watch) !== null || $watch->is_empty()) return 7;
+    echo "|abandoned";
+    return 0;
+}
+$cursor = frame_lock_value($watch);
+if (cli_argc() === 2) {
+    $source = null;
+    if (lock($watch) !== null || $watch->is_empty()) return 8;
+    echo "|unresumed|";
+    foreach ($cursor as $item) {
+        if ($item !== null) return 9;
+        echo "expired|";
+    }
+    return 0;
+}
+$saved shared<CapturedOwner>;
+foreach ($cursor as $item) {
+    if ($item !== $source) return 10;
+    if (cli_argc() === 4) $saved = $item;
+    $source = null;
+    $item = null;
+    if (lock($watch)->n !== 9) return 11;
+    echo "first|";
+    break;
+}
+foreach ($cursor as $item) {
+    if ($item !== $saved) return 12;
+    echo $item === null ? "|expired|" : "again|";
+}
+foreach ($cursor as $item) { return 13; }
+if ($saved !== null) {
+    if (lock($watch) !== $saved) return 14;
+    echo "held|";
+    $saved = null;
+}
+if (lock($watch) !== null || $watch->is_empty()) return 15;
+echo "|done";
+return 0;

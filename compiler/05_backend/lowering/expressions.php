@@ -4,11 +4,12 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/numeric.php';
+require_once __DIR__ . '/sparse.php';
 
 /** Scalar operands and direct calls evaluated in the current function. */
 trait Scalar_Expressions
 {
-	use Lowered_Numeric;
+	use Lowered_Numeric, Lowered_Sparse;
 	/** Carry the exact binary64 immediate in the IR's integer operand. */
 	public static function float_bits(float $value): int
 	{
@@ -29,12 +30,17 @@ trait Scalar_Expressions
 		if (($moved = self::moved_source($argument)) !== null)
 			return $this->reference($moved);
 		if ($this->guarded_receivers && ($selected = $this->guarded_receivers[spl_object_id($argument)] ?? null) !== null) return $selected;
-		if ($argument instanceof ast_index_expression && ($segment = $argument->receiver->type_def()) instanceof segment_type && ($segment->element instanceof record_type_definition || in_array($segment->element, [type_float64::instance(), type_bool::instance()], true)) && $segment->key === null) {
-			$slot = $this->function->temporary_place(match ($segment->element) {
-				type_bool::instance() => 'bool',
-				type_float64::instance() => 'f64',
-				default => $this->declarations->layout($segment->element, $this->function)->name,
-			});
+		if ($argument instanceof ast_index_expression && ($segment = $argument->receiver->type_def()) instanceof segment_type
+			&& $segment->key === null && ($this->function->signature->caller_vector_segment
+				|| $segment->element instanceof record_type_definition || in_array($segment->element, [type_float64::instance(), type_bool::instance()], true))) {
+			$element = $segment->element;
+			$kind = match (true) {
+				$element instanceof record_type_definition => $this->declarations->layout($element, $this->function)->name,
+				$this->function->signature->caller_vector_segment => compact_buffer::slot($element),
+				$element === type_bool::instance() => 'bool',
+				default => 'f64',
+			};
+			$slot = $this->function->temporary_place($kind);
 			$this->function->instructions[] = new lowered_segment_slot($this->reference($argument->receiver), $this->value($argument->index), $segment->read_only, $slot);
 			return $slot;
 		}
@@ -53,7 +59,12 @@ trait Scalar_Expressions
 			if ($argument instanceof ast_qualified_data) $this->discard_static_qualifier($argument->receiver);
 			$name = 'g_' . Lowered_Declarations::symbol($global->name());
 			if ($global->type_def() instanceof record_type_definition) $this->declarations->layout($global->type_def(), $this->function);
-			$place = $this->function->globals[$name] ??= new scalar_place($name, Lowered_Declarations::storage($global, $this->declarations)->type, global: true);
+			$place = $this->function->globals[$name] ?? null;
+			if ($place === null) {
+				$storage = Lowered_Declarations::storage($global, $this->declarations);
+				$place = $this->function->globals[$name] = new scalar_place($name, $storage->type, global: true,
+					owner_global_service: $storage->owner_global_service, collection_global: $storage->collection_layout() !== null);
+			}
 			if (lowered_layout::carrier_layout_name($place->type)) $this->carrier_layout($place->type);
 			return $place;
 		}
@@ -97,6 +108,7 @@ trait Scalar_Expressions
 		} elseif ($access === record_access::inline) {
 			$base = match (true) {
 				self::selects_record_value($receiver),
+				$receiver instanceof ast_cast_expression && $receiver->checked_inline_result,
 				$receiver instanceof ast_call_expression && $receiver->reference_origin() === null => $this->record_source($receiver),
 				$retain_shared => $this->collection_place($receiver),
 				default => $this->reference($receiver),
@@ -130,6 +142,38 @@ trait Scalar_Expressions
 	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
 	private function value(ast_expression $value): int|string
 	{
+		if ($value instanceof ast_field_expression) $value = $value->archive_read ?? $value;
+		if ($lookup = prepared_map_lookup::immediate_for($value)) return $this->map_word($value, $lookup);
+		if (($value instanceof ast_probe_word) && in_array($value->op, ['__runtime_group_masks', '__runtime_sparse_masks'], true)) {
+			[$base, $offset, $tag] = $value->args;
+			$owner = $this->reference($base);
+			$index = $this->value($offset);
+			$byte = $this->function->place();
+			$this->function->store($byte, $this->value($tag));
+			$out = $this->function->place();
+			$this->function->instructions[] = new collection_leaf(substr($value->op, strlen('__runtime_')), $owner, $index, input: $byte, output: $out, stride: (string)$value->stride);
+			return $this->function->load($out);
+		}
+		if ($value instanceof ast_probe_word && $value->op === '__runtime_weak_identity') {
+			$out = $this->function->place();
+			$this->function->instructions[] = new lowered_weak_control_word($this->reference($value->args[0]), $out);
+			return $this->function->load($out);
+		}
+		if ($value instanceof ast_probe_word && $value->op === '__runtime_weak_alive') {
+			[$base, $position] = $value->args;
+			$owner = $this->reference($base);
+			return $this->weak_buffer_alive($owner, $this->value($position), $base->type_def()->element_type);
+		}
+		if (($value instanceof ast_probe_word) && isset(ast_probe_word::SPARSE[$value->op])) {
+			return $this->sparse_operation($value);
+		}
+		if ($value instanceof ast_probe_word) {
+			$out = $this->function->place();
+			$args = [];
+			foreach ($value->args as $arg) $args[] = $this->value($arg);
+			$this->function->instructions[] = new runtime_word_operation($value->op, $args, $out);
+			return $this->function->load($out);
+		}
 		if ($value instanceof ast_key_hash) {
 			$out = $this->function->place();
 			$this->scoped(function () use ($value, $out) {
@@ -191,7 +235,8 @@ trait Scalar_Expressions
 			return $this->function->load($present);
 		}
 		if ($value instanceof ast_isset_expression && ($probe = $value->indexed_entry?->collection_call)) {
-			if ($value->indexed_entry->position_probe || $probe->name === 'at') {
+			if ($value->indexed_entry->position_probe || $probe->name === 'at'
+				|| $value->indexed_entry->type_def() instanceof owned_callable_type) {
 				return $this->projected_entry_observation($value->indexed_entry);
 			}
 			if ($probe->receiver_access !== record_access::checked_inline) return $this->value($probe);
@@ -319,6 +364,7 @@ trait Scalar_Expressions
 				&& $value->function_def() === $enum->type_def()->helper_function(dependency_use::enum_value)) return $this->value($enum);
 		}
 		if ($value instanceof ast_cast_expression) {
+			if ($value->checked_inline_result) return $this->function->load($this->record_source($value));
 			if (Lowered_Declarations::scalar_storage($value->type_def()) !== null
 				&& Lowered_Declarations::scalar_storage($value->operand->type_def()) !== null) {
 				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
@@ -333,6 +379,7 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_keyword_expression && $value->word === 'null') return 0;
 		if ($value instanceof ast_keyword_expression && in_array($value->word, ['true', 'false'], true)) return (int)($value->word === 'true');
+		if ($value->type_def() === type_segment_range::instance()) return $this->function->load($this->range_place($value));
 		if ($value instanceof ast_comparison_chain || $value instanceof ast_binary_expression && $value->operator->membership()) return $this->truth_word($value);
 		if ($value instanceof ast_match_expression || $value instanceof ast_ternary_expression || $value instanceof ast_not_expression
 			|| ($value instanceof ast_binary_expression && ($value->operator->lazy() || self::predicate($value->operator) !== null))) {
@@ -340,7 +387,6 @@ trait Scalar_Expressions
 			if (!Lowered_Declarations::word_value($type) && !$type instanceof record_type_definition) Scalar_Lowering::unsupported($value);
 			return $this->selection($value);
 		}
-		if ($value->type_def() === type_segment_range::instance()) return $this->function->load($this->range_place($value));
 		if (Lowered_Declarations::managed_record($value->type_def())) Scalar_Lowering::unsupported($value);
 		if (($value instanceof ast_keyed_collection_expression || $value instanceof ast_collection_expression || $value->constructs_inline_record())
 			&& $value->type_def() instanceof record_type_definition) {
@@ -361,7 +407,9 @@ trait Scalar_Expressions
 		if (!Lowered_Declarations::word_value($value->type_def()) && !$value->type_def() instanceof type_uint64
 			&& $value->type_def() !== type_null::instance()) Scalar_Lowering::unsupported($value);
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof segment_type) {
-			if ($value->type_def() === type_bool::instance()) return $this->function->load($this->reference($value));
+			if ($this->function->signature->caller_vector_segment || $value->type_def() === type_bool::instance()) {
+				return $this->function->load($this->reference($value));
+			}
 			return $this->function->define(scalar_opcode::segment_read, [$this->reference($value->receiver), $this->value($value->index)]);
 		}
 		if ($value::class === ast_index_expression::class || $value instanceof ast_destructure_read) {

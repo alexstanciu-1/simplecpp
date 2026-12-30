@@ -1,0 +1,18 @@
+function invalid_columns_order(int &$trace): int {
+    ++$trace;
+    return PREG_SET_ORDER;
+}
+$columns hash<vector<string>,string> = [];
+$prior vector<string> = ["value"];
+$columns["held"] = $prior;
+$count = 77;
+$trace = 0;
+try {
+    take($count, $ok) = preg_match_all("/[/", "bad", $columns, invalid_columns_order($trace), 7);
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $columns["held"][0], ":", $count, ":", $trace;
+}
+return 0;

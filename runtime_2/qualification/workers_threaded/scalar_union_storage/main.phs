@@ -1,0 +1,32 @@
+$row = new Row();
+$row->n = 7;
+$unset = new Row();
+$rows vector<Row> = [];
+$rows[] = $row;
+$rows[] = $unset;
+$snapshot = $rows;
+for ($i = 0; $i < 9; $i += 1) { $rows[] = $row; }
+$hash hash<Row,int> = [17 => $row, 41 => $unset];
+$hash_snapshot = $hash;
+for ($i = 0; $i < 9; $i += 1) { $hash[200 + $i] = $row; }
+echo count($rows), ":", count($snapshot), ":", count($hash), ":", count($hash_snapshot), "|";
+$mode = cli_argc() - 1;
+if ($mode === 2) {
+    $from_snapshot = $snapshot[1];
+    echo $from_snapshot->n;
+} else {
+    try {
+        $replacement = swap_arm($mode === 1);
+        $rows[0] = $replacement;
+        $hash[17] = $replacement;
+    } finally {
+        $first = $rows[0];
+        $saved = $snapshot[0];
+        $at = $hash[17];
+        $old = $hash_snapshot[17];
+        if ($mode === 1) echo $first->n, ":", $at->n;
+        else echo $first->ok, ":", $at->ok;
+        $tail = $rows[10];
+        echo "|", $saved->n, ":", $old->n, ":", $tail->n;
+    }
+}

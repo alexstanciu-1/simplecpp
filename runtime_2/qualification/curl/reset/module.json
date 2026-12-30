@@ -1,0 +1,6 @@
+{
+    "name": "curl_general_reset",
+    "general_api": true,
+    "sources": ["main.phs", "alias.phs"],
+    "dependencies": {"runtime": {"modules": ["curl"]}}
+}

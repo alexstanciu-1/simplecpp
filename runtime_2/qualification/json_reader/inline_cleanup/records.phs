@@ -1,0 +1,18 @@
+data struct TrackedChild {
+    public readonly string $label;
+    public function __destruct() { echo "drop:", $this->label, "|"; }
+}
+
+data class Envelope {
+    public readonly TrackedChild $first;
+    public readonly TrackedChild $second;
+    public readonly int $tail;
+}
+
+function read_envelope(const string &$input): result<Envelope> {
+    return json_decode_as<Envelope>($input);
+}
+
+function cursor_envelope(const json_pull_reader &$reader): Envelope {
+    return Envelope::decode($reader);
+}

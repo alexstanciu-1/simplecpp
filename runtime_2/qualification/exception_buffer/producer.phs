@@ -1,0 +1,27 @@
+struct Problem {
+    public Exception $error;
+}
+
+final class Marker {
+    public readonly int $id;
+    public function __construct(int $id) {$this->id = $id;}
+    public function __destruct() {echo "D", $this->id, "|";}
+}
+
+final class Detail extends Exception {
+    public readonly int $id;
+    public readonly Marker $marker;
+    public function __construct(int $id) {
+        $this->id = $id;
+        $this->marker = new Marker($id);
+    }
+}
+
+function make_error(int $id):Exception {
+    $root Exception = new Detail($id);
+    return $root;
+}
+
+function first<T>(const buffer<T,1> &$items):T {
+    return $items->read_initialized(0);
+}

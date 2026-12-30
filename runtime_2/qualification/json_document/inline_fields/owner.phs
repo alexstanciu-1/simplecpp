@@ -1,0 +1,32 @@
+struct JsonFields {
+    public json_document $document;
+    public json_node $node;
+    public json_parse_error $detail;
+}
+
+class Readers {
+    public JsonFields $parsed;
+    public json_pull_reader $first;
+    public json_pull_reader $second;
+}
+
+function inline_readers():value<Readers> {
+    $source value<Readers> = new Readers();
+    return move($source);
+}
+
+function heap_readers():Readers {return new Readers();}
+
+function fill_document(JsonFields &$fields, string $input = '{"saved":47}'):void {
+    $detail ?json_parse_error = null;
+    $document json_document = json_document_parse($input, $detail);
+    $node json_node = json_document_root($document);
+    $fields->document = $document;
+    $fields->node = $node;
+    $bad = json_document_parse('{"same":0,"same":1}', $detail);
+    if (is_success($bad) || !isset($detail)) throw new Exception("expected diagnostic");
+    $owned json_parse_error = $detail;
+    $fields->detail = $owned;
+}
+
+function resolved(JsonFields $fields):result<JsonFields> {return $fields;}

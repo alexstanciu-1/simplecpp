@@ -1,0 +1,48 @@
+$prior = open_packet_reader('{"name":"previous heap-backed record field","numbers":[-7],"words":["prior text"]}', "prior.json");
+$record = decode_packet($prior);
+if ($record->name !== "previous heap-backed record field" || $record->numbers[0] !== -7
+    || $record->words[0] !== "prior text" || !$record->active || $record->limit !== 17) { return 1; }
+
+$stream = open_packet_reader('[{"words":["a\u0000b","heap-backed authored text"],"limit":-8,"name":"nested","active":false,"numbers":[1,-2]},true]', "nested.json");
+$alias = $stream;
+$begun bool = $stream->begin_array();
+$selected bool = $alias->next_element();
+$nested = decode_packet($alias);
+$second bool = $stream->next_element();
+$value bool = $stream->read_boolean();
+$closed bool = $alias->next_element();
+$done bool = $stream->finish_document();
+if (!$begun || !$selected || !$second || !$value || $closed || !$done || $nested->name !== "nested"
+    || $nested->active || $nested->limit !== -8 || $nested->numbers[1] !== -2
+    || $nested->words[0] !== "a\0b" || $nested->words[1] !== "heap-backed authored text") { return 2; }
+
+$args = cli_arguments();
+if (count($args) > 1) {
+    $mode = $args[1];
+    if ($mode === "replace") {
+        $replaced = false;
+        try {
+            try {
+                $cursor = open_packet_reader('{"name":false,"numbers":[],"words":[]}', "replace.json");
+                decode_packet($cursor);
+            } finally { throw new Exception("replacement"); }
+        } catch (Exception $error) { $replaced = $error->get_message() === "replacement"; }
+        if (!$replaced) { return 3; }
+        echo "replaced";
+        return 0;
+    }
+    $failed = match ($mode) {
+        "field" => open_packet_reader('{"name":"discarded heap-backed candidate","numbers":[0,1e1],"words":[]}', "bad.json"),
+        "trailing" => open_packet_reader('{"name":"x","numbers":[],"words":[]} false', "trailing.json"),
+        default => open_packet_reader('{"name":"x","numbers":[]}', "missing.json")
+    };
+    try {
+        try { $record = decode_packet($failed); }
+        finally { echo $record->name, "|", $record->numbers[0]; }
+    } catch (Exception $error) { echo "unexpected language catch"; }
+    return 4;
+}
+
+$manual = Manual::decode(42);
+if ($manual->value !== 42) { return 7; }
+echo "verified";

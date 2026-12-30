@@ -1,0 +1,307 @@
+namespace fields;
+
+export function byte_predicate_first(const string &$input, callback<bool,int> $predicate): result_or_false<int> {
+    return byte_predicate_from($input, $predicate, 0);
+}
+
+export function byte_predicate_from(const string &$input, callback<bool,int> $predicate, int $offset): result_or_false<int> {
+    $length = strlen($input);
+    if ($offset < 0 || $offset > $length) {
+        throw \runtime_fields_value_error("string_byte_find_if offset outside subject");
+    }
+    $snapshot string = $input;
+    for ($index = $offset; $index < $length; ++$index) {
+        if ($predicate((int)$snapshot[$index])) { return $index; }
+    }
+    return false_sentinel;
+}
+
+export function split_php(const string &$separator, const string &$string): vector<string> {
+    return \explode($separator, $string);
+}
+
+export function split_php_limit(const string &$separator, const string &$string, int $limit): vector<string> {
+    return \explode($separator, $string, $limit);
+}
+
+export function implode_strings(const string &$separator, const vector<string> &$array): string {
+    return \implode($separator, $array);
+}
+
+export function split(const string &$input, const string &$separator): vector<string> {
+    return \runtime_fields_split($separator, $input, 9223372036854775807, false);
+}
+
+export function split_limit(const string &$input, const string &$separator, int $limit): vector<string> {
+    return \runtime_fields_split($separator, $input, $limit, false);
+}
+
+export function split_js(const string &$input, const string &$separator, int $limit): vector<string> {
+    return \runtime_fields_split($separator, $input, $limit & 4294967295, false);
+}
+
+export function join_strings(const vector<string> &$values, const string &$separator): string {
+    return \implode($separator, $values);
+}
+
+export function csv(const string &$input): vector<string> {
+    return \str_getcsv($input);
+}
+
+export function csv_separator(const string &$input, const string &$separator): vector<string> {
+    return \str_getcsv($input, $separator);
+}
+
+export function csv_enclosure(const string &$input, const string &$separator, const string &$enclosure): vector<string> {
+    return \str_getcsv($input, $separator, $enclosure);
+}
+
+export function csv_fields(const string &$input, const string &$separator, const string &$enclosure,
+    const string &$escape): vector<string> {
+    return \str_getcsv($input, $separator, $enclosure, $escape);
+}
+
+function implode_hash<K>(const string &$separator, const hash<string,K> &$values): string where K:HashKey {
+    $out string = "";
+    $first = true;
+    foreach ($values as $value) {
+        if (!$first) { $out .= $separator; }
+        $out .= $value;
+        $first = false;
+    }
+    return move($out);
+}
+
+export function implode_integer_keys(const string &$separator, const hash<string,int> &$array): string {
+    return implode_hash<int>($separator, $array);
+}
+
+export function implode_string_keys(const string &$separator, const hash<string,string> &$array): string {
+    return implode_hash<string>($separator, $array);
+}
+
+function hex_digit(int $byte): int {
+    if ($byte >= 48 && $byte <= 57) { return $byte - 48; }
+    $folded = $byte | 32;
+    if ($folded >= 97 && $folded <= 102) { return $folded - 87; }
+    return -1;
+}
+
+export function decode_hex(const string &$input): result_or_false<string> {
+    $length = strlen($input);
+    if (($length & 1) !== 0) { return false_sentinel; }
+
+    $count = $length / 2;
+    $output = str_repeat("\0", $count);
+    for ($i = 0; $i < $count; ++$i) {
+        $offset = $i * 2;
+        $high = hex_digit((int)$input[$offset]);
+        $low = hex_digit((int)$input[$offset + 1]);
+        if ($high < 0 || $low < 0) { return false_sentinel; }
+        $output[$i] = (byte)($high * 16 + $low);
+    }
+    return move($output);
+}
+
+function decrement_alphabet_start(int $byte): int {
+    if ($byte >= 48 && $byte <= 57) { return 48; }
+    if ($byte >= 65 && $byte <= 90) { return 65; }
+    if ($byte >= 97 && $byte <= 122) { return 97; }
+    return 0;
+}
+
+export function decrement_ascii(const string &$string): string {
+    $length = strlen($string);
+    if ($length === 0) {
+        throw \runtime_fields_value_error('str_decrement(): Argument #1 ($string) must not be empty');
+    }
+    for ($i = 0; $i < $length; ++$i) {
+        if (decrement_alphabet_start((int)$string[$i]) === 0) {
+            throw \runtime_fields_value_error('str_decrement(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters');
+        }
+    }
+
+    $leading = (int)$string[0];
+    if ($leading === 48 || ($length === 1 && ($leading === 65 || $leading === 97))) {
+        throw \runtime_fields_value_error('str_decrement(): Argument #1 ($string) "' . $string . '" is out of decrement range');
+    }
+
+    $output = $string;
+    for ($i = $length - 1; $i >= 0; --$i) {
+        $current = (int)$string[$i];
+        $first = decrement_alphabet_start($current);
+        // A borrow reaching leading 1, A or a removes it from a multi-byte input.
+        if ($i === 0 && $length > 1 && ($current === 49 || $current === $first)) {
+            return substr($output, 1);
+        }
+        if ($current !== $first) {
+            $output[$i] = (byte)($current - 1);
+            break;
+        }
+        $output[$i] = (byte)($first + ($first === 48 ? 9 : 25));
+    }
+    return move($output);
+}
+
+function check_html_options(int $flags, bool $double_encode): void {
+    if ($flags < 0 || $flags > 15 || ($flags & 3) === 1) {
+        throw \runtime_fields_value_error("htmlspecialchars(): unsupported flags for HTML 4.01");
+    }
+    if (!$double_encode) {
+        throw \runtime_fields_value_error("htmlspecialchars(): double_encode must be true");
+    }
+}
+
+function html_entity(int $byte, int $flags): string {
+    if ($byte === 38) { return "&amp;"; }
+    if ($byte === 60) { return "&lt;"; }
+    if ($byte === 62) { return "&gt;"; }
+    if ($byte === 34 && ($flags & 2) !== 0) { return "&quot;"; }
+    if ($byte === 39 && ($flags & 1) !== 0) { return "&#039;"; }
+    return "";
+}
+
+function html_invalid_width(const string &$input, int $offset, int $length, int $lead): int {
+    if ($lead < 194 || $lead > 244) { return 1; }
+    $width = $lead < 224 ? 2 : ($lead < 240 ? 3 : 4);
+    $used = 1;
+    // HTML recovery stops before ASCII or a possible new lead, even when a rejected suffix is longer.
+    while ($used < $width && $used < $length - $offset) {
+        $next = (int)$input[$offset + $used];
+        if ($next < 128 || ($next >= 194 && $next <= 244)) { break; }
+        ++$used;
+    }
+    return $used;
+}
+
+function html_bytes(const string &$input, int $flags): string {
+    $out string = "";
+    $length = strlen($input);
+    $run = 0;
+    $offset = 0;
+    while ($offset < $length) {
+        $byte = (int)$input[$offset];
+        $replacement string = "";
+        $width = 1;
+        if ($byte < 128) {
+            $replacement = html_entity($byte, $flags);
+            if ($replacement === "") {
+                ++$offset;
+                continue;
+            }
+        } else {
+            $width = \json_document_internal\validated_width($input, $offset, $length);
+            if ($width !== 0) {
+                $offset += $width;
+                continue;
+            }
+            if (($flags & 12) === 0) { return ""; }
+            $replacement = ($flags & 4) !== 0 ? "" : "�";
+            $width = html_invalid_width($input, $offset, $length, $byte);
+        }
+        if ($offset > $run) { $out .= substr($input, $run, $offset - $run); }
+        $out .= $replacement;
+        $offset += $width;
+        $run = $offset;
+    }
+    if ($run === 0) { return $input; }
+    if ($run < $length) { $out .= substr($input, $run); }
+    return move($out);
+}
+
+export function html_escaped(const string &$input, int $flags, const ?string &$encoding, bool $double_encode): string {
+    check_html_options($flags, $double_encode);
+    $name = $encoding ?? "UTF-8";
+    if (strcasecmp($name, "UTF-8") !== 0) {
+        throw \runtime_fields_value_error("htmlspecialchars(): encoding must be UTF-8");
+    }
+    return html_bytes($input, $flags);
+}
+
+export function html_encoding(const string &$input, int $flags, const ?string &$encoding): string {
+    return html_escaped($input, $flags, $encoding, true);
+}
+
+export function html_flags(const string &$input, int $flags): string {
+    check_html_options($flags, true);
+    return html_bytes($input, $flags);
+}
+
+export function html_default(const string &$input): string {
+    return html_bytes($input, 11);
+}
+
+export function replace_one_php(const string &$pattern, const string &$replacement, const string &$input): string {
+    $width = strlen($pattern);
+    if ($width === 0) { return $input; }
+    $position = 0;
+    if (!(take($position) = strpos($input, $pattern))) { return $input; }
+    return substr_replace($input, $replacement, $position, $width);
+}
+
+function match_slice(const string &$haystack, int $position, bool $before_needle): string {
+    return $before_needle ? substr($haystack, 0, $position) : substr($haystack, $position);
+}
+
+export function substring_part_folded(const string &$haystack, const string &$needle, bool $before_needle): result_or_false<string> {
+    $position = 0;
+    if (!(take($position) = stripos($haystack, $needle))) { return false_sentinel; }
+    return match_slice($haystack, $position, $before_needle);
+}
+
+export function substring_tail_folded(const string &$haystack, const string &$needle): result_or_false<string> {
+    return substring_part_folded($haystack, $needle, false);
+}
+
+export function fingerprint_hex(const string &$input): string {
+    $high = 0xcbf29ce4;
+    $low = 0x84222325;
+    $mask = 0xffffffff;
+    $length = strlen($input);
+    for ($offset = 0; $offset < $length; ++$offset) {
+        $low ^= (int)$input[$offset];
+        // The FNV prime is 435 + 2^40. Keep both halves in the signed int range.
+        $product = $low * 435;
+        $high = ($high * 435 + ($low << 8) + ($product >> 32)) & $mask;
+        $low = $product & $mask;
+    }
+
+    $digits = "0123456789abcdef";
+    $hex = str_repeat("\0", 16);
+    for ($index = 0; $index < 16; ++$index) {
+        $word = $index < 8 ? $high : $low;
+        $shift = (7 - ($index & 7)) * 4;
+        $hex[$index] = $digits[($word >> $shift) & 15];
+    }
+    return move($hex);
+}
+
+export function substring_part(const string &$haystack, const string &$needle, bool $before_needle): result_or_false<string> {
+    $position = 0;
+    if (!(take($position) = strpos($haystack, $needle))) { return false_sentinel; }
+    return match_slice($haystack, $position, $before_needle);
+}
+
+export function substring_tail(const string &$haystack, const string &$needle): result_or_false<string> {
+    return substring_part($haystack, $needle, false);
+}
+
+export function last_byte_part(const string &$haystack, const string &$needle, bool $before_needle): result_or_false<string> {
+    $first = strlen($needle) === 0 ? "\0" : substr($needle, 0, 1);
+    $position = 0;
+    if (!(take($position) = strrpos($haystack, $first))) { return false_sentinel; }
+    return match_slice($haystack, $position, $before_needle);
+}
+
+export function last_byte_tail(const string &$haystack, const string &$needle): result_or_false<string> {
+    return last_byte_part($haystack, $needle, false);
+}
+
+export function byte_set_tail(const string &$string, const string &$characters): result_or_false<string> {
+    if (strlen($characters) === 0) {
+        throw \runtime_fields_value_error("strpbrk(): characters must be non-empty");
+    }
+    $position = strcspn($string, $characters);
+    if ($position === strlen($string)) { return false_sentinel; }
+    return substr($string, $position);
+}

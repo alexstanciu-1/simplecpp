@@ -23,6 +23,40 @@ final readonly class generator_box_integer implements generator_word
 	}
 }
 
+/** Get the initial traversal bound from the captured boxed table. */
+final class generator_boxed_limit implements generator_word
+{
+	public private(set) string $kind;
+
+	public function __construct(string $kind)
+	{
+		$this->kind = $kind;
+	}
+}
+
+/** Retain the reached boxed row or branch to the traversal's end. */
+final class generator_boxed_advance
+{
+	public private(set) string $kind;
+	public private(set) generator_word_slot $position;
+	public private(set) generator_word_slot $limit;
+	public private(set) generator_target $body;
+	public private(set) generator_target $end;
+	public private(set) bool $keyed;
+
+	/** Bind cursor position and limit slots to the body and exhaustion continuations. */
+	public function __construct(string $kind, generator_word_slot $position, generator_word_slot $limit, generator_target $body,
+		generator_target $end, bool $keyed)
+	{
+		$this->kind = $kind;
+		$this->position = $position;
+		$this->limit = $limit;
+		$this->body = $body;
+		$this->end = $end;
+		$this->keyed = $keyed;
+	}
+}
+
 /** Addresses in the suspended producer. The scalar capture is part of the fixed frame. */
 final class generator_word_slot implements generator_word
 {
@@ -61,11 +95,54 @@ final readonly class generator_word_binary implements generator_word
 }
 
 /** Arguments retain evaluation order. Their keys identify the destination parameters. */
-final readonly class generator_word_call implements generator_word
+final class generator_word_call implements generator_word
 {
 	/** @param array<int,int|generator_word> $arguments */
-	public function __construct(public scalar_signature $signature, public array $arguments)
+	public function __construct(public private(set) scalar_signature $signature, public private(set) array $arguments)
 	{
+	}
+
+	/** A direct resume call takes only ordinary word arguments using qualified frame storage. */
+	public function fits_scalar_resume(bool $integer_capture, int $local_words): bool
+	{
+		$fn = $this->signature;
+		if ($fn->return_origin !== null || $fn->indirect_result() || $fn->shared || $fn->async || $fn->noreturn
+			|| ($fn->output !== 'i64' && !$fn->void) || $fn->owner_payloads || $fn->callbacks
+			|| count($this->arguments) !== count($fn->inputs)) return false;
+		foreach ($fn->inputs as $position => $mode) {
+			if ($mode !== 'value' || ($fn->parameter_types[$position] ?? 'i64') !== 'i64') return false;
+		}
+		foreach ($this->arguments as $argument) {
+			if (!self::fits_scalar_argument($argument, $integer_capture, $local_words)) return false;
+		}
+		return true;
+	}
+
+	/** Verify the storage behind each expression before rendering the call in written order. */
+	private static function fits_scalar_argument(int|generator_word $argument, bool $integer_capture, int $local_words): bool
+	{
+		if (is_int($argument)) return true;
+		if ($argument instanceof generator_word_slot) {
+			return !$argument->parameter && $argument->storage === 'i64'
+				&& ($argument->index === null ? $integer_capture : $argument->index >= 0 && $argument->index < $local_words);
+		}
+		if ($argument instanceof generator_word_binary) {
+			return in_array($argument->op, [scalar_opcode::add, scalar_opcode::subtract, scalar_opcode::multiply], true)
+				&& self::fits_scalar_argument($argument->left, $integer_capture, $local_words)
+				&& self::fits_scalar_argument($argument->right, $integer_capture, $local_words);
+		}
+		if ($argument instanceof self) return !$argument->signature->void && $argument->fits_scalar_resume($integer_capture, $local_words);
+		if (!$argument instanceof generator_operation) return false;
+		$helper = $argument->signature;
+		$parameters = array_fill(0, count($argument->arguments), 'i64');
+		if ($helper->void || $helper->output !== 'i64' || $helper->return_origin !== null || $helper->indirect_result()
+			|| $helper->shared || $helper->async || $helper->noreturn || $helper->owner_payloads || $helper->callbacks
+			|| $helper->parameter_types !== $parameters || $helper->inputs !== array_fill(0, count($parameters), 'place')) return false;
+		foreach ($argument->arguments as $slot) {
+			if ($slot === null ? !$integer_capture : (!$slot instanceof generator_word_slot
+				|| $slot->index === null || !self::fits_scalar_argument($slot, $integer_capture, $local_words))) return false;
+		}
+		return true;
 	}
 }
 
@@ -160,9 +237,34 @@ trait Generator_Words
 		return true;
 	}
 
+	/** Recognize a full word expression that finishes a unique temporary before publication. */
+	private function temporary_word_projection(ast_expression $expression, ?ast_parameter_declaration $capture): bool
+	{
+		if ($this->contract->capture_types !== ['i64'] || $this->contract->key_type !== null
+			|| $this->contract->value_type !== 'i64' || $capture === null) return false;
+		$field = $expression;
+		$field_type = type_bool::instance();
+		if ($expression::class === ast_binary_expression::class && $expression->operator === binary_operator::add
+			&& ($expression->left_conversion | $expression->right_conversion) === value_conversion::identity
+			&& $expression->left instanceof ast_name_expression && $expression->left->local_binding() === $capture) {
+			$field = $expression->right;
+			$field_type = type_int64::instance();
+		}
+		return $field instanceof ast_field_expression && $field->type_def() === $field_type
+			&& $field->field_access === record_access::temporary_unique
+			&& ($call = $field->receiver) instanceof ast_call_expression && $call->has_direct_signature()
+			&& ($callee = $call->implementation()) instanceof ast_function_declaration && !$callee->is_async
+			&& !$callee->has_receiver() && !$callee->returns_reference && $callee->variadic_slot() === null
+			&& count($callee->parameters) === 1 && count($call->arguments) === 1
+			&& $callee->parameters[0]->mode === passing_mode::reference && $callee->parameters[0]->type_def() === type_int64::instance()
+			&& $call->arguments[0] instanceof ast_name_expression && $call->arguments[0]->local_binding() === $capture;
+	}
+
 	/** Resolve a suspended expression against its parameters and frame locals. */
 	private function word_expression(ast_expression $e, ?ast_parameter_declaration $capture): int|generator_word
 	{
+		if ($this->temporary_word_projection($e, $capture))
+			return $this->computed_operation($e, value_conversion::identity, $capture, temporary_word_projection: true);
 		if (Lowered_Declarations::word_value($e->type_def()) && ($this->uses_frame_operation($e) || $this->scalar_operation($e)))
 			return $this->computed_operation($e, value_conversion::identity, $capture);
 		if ($e->type_def() === type_bool::instance() && self::owner_condition($e))
@@ -310,6 +412,7 @@ trait Generator_Words
 		}
 		if ($v instanceof generator_word_slot) return $v->name();
 		if (is_int($v)) return (string)$v;
+		if ($v instanceof generator_boxed_limit) return 'capture.' . $v->kind . '.limit';
 		if ($v instanceof generator_box_integer) return $v->kind . ($v->assignment ? '.assign.i64' : '.cast.i64');
 		if ($v instanceof generator_word_call) return 'call ' . $v->signature->name . '(' . implode(', ', array_map(self::dump_word(...), $v->arguments)) . ')';
 		return $v->op->value . '(' . self::dump_word($v->left) . ', ' . self::dump_word($v->right) . ')';

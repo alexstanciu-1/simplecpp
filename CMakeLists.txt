@@ -23,6 +23,43 @@ execute_process(COMMAND ${PHP_EXECUTABLE} -r "exit(PHP_VERSION_ID >= 80500 && PH
 if(NOT php_supported EQUAL 0)
   message(FATAL_ERROR "v0.2 tools require 64-bit PHP 8.5+; set PHP_EXECUTABLE to a supported PHP binary")
 endif()
+# Independent migration SDK. Its layout probe excludes optional provider definitions.
+option(SCPP_BOOTSTRAP_ONLY "Configure only the independent runtime migration SDK" OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+  add_subdirectory(compiler/06_native/llvm)
+endif()
+if(TARGET scpp_llvm_visibility)
+  set(bootstrap_root "${CMAKE_CURRENT_BINARY_DIR}/bootstrap-sdk")
+  add_custom_target(scpp_bootstrap_sdk
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/layout_probe/probe.py
+      --cxx ${CMAKE_CXX_COMPILER} --flag=-stdlib=libc++ --flag=-DSCPP_SCALAR_LAYOUT
+      --cross-compiling ${CMAKE_CROSSCOMPILING} --out ${bootstrap_root}/layout
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR} -DOUT=${bootstrap_root}
+      -DPHP=${PHP_EXECUTABLE} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/BootstrapCompiler.cmake
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/primitives.py
+      ${CMAKE_CXX_COMPILER} $<TARGET_FILE:scpp_llvm_visibility> ${bootstrap_root}
+    COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/publish.php
+      ${bootstrap_root}/sdk ${bootstrap_root}/layout/facts.json ${CMAKE_CXX_COMPILER} ${bootstrap_root}
+    VERBATIM)
+  add_custom_target(scpp_bootstrap_strings
+    COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/publish.php
+      ${bootstrap_root}/text-cpp ${bootstrap_root}/layout/facts.json ${CMAKE_CXX_COMPILER} ${bootstrap_root} cpp
+    COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/publish.php
+      ${bootstrap_root}/text-llvm ${bootstrap_root}/layout/facts.json ${CMAKE_CXX_COMPILER} ${bootstrap_root} llvm
+    DEPENDS scpp_bootstrap_sdk VERBATIM)
+  add_custom_target(scpp_bootstrap_strings_verify
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/tests/verify_strings.py ${bootstrap_root}
+    DEPENDS scpp_bootstrap_strings VERBATIM)
+  add_custom_target(scpp_bootstrap_verify
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/bootstrap/tests/verify.py ${bootstrap_root}
+    DEPENDS scpp_bootstrap_sdk VERBATIM)
+elseif(SCPP_BOOTSTRAP_ONLY)
+  message(FATAL_ERROR "Physical primitives publication requires the LLVM 18 SDK")
+endif()
+if(SCPP_BOOTSTRAP_ONLY)
+  return()
+endif()
+
 set(php_generator_source ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/generate.php)
 # Track PHP renderers and both template languages recursively across the owning-area folders.
 file(GLOB_RECURSE generator_sources CONFIGURE_DEPENDS
@@ -31,12 +68,14 @@ file(GLOB_RECURSE generator_sources CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/templates/*.php.tpl
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/templates/*.concrete.json)
 list(APPEND generator_sources ${php_generator_source}
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime_next/metadata/storage.json
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/position_index_impl.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/position_index.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/concrete_index.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/hash_storage.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/hash/weak_identity_table.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/boxed/value_kinds.def
+  ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/element_layout.inc
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/shared_vector_storage.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/vector_element_layout.hpp
   ${CMAKE_CURRENT_SOURCE_DIR}/runtime/src/sequence/trivial_append_cursor.hpp
@@ -102,6 +141,7 @@ foreach(helper argument_count arguments mixed_arguments)
 endforeach()
 list(APPEND runtime_outputs
   ${runtime_generated}/public/scpp/arithmetic.hpp
+  ${runtime_generated}/public/scpp/detail/physical_storage.hpp
   ${runtime_generated}/public/scpp/owner_access.hpp
   ${runtime_generated}/public/scpp/fixed_array.hpp
   ${runtime_generated}/public/scpp/exception.hpp
@@ -213,9 +253,6 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
   if("${runtime_generated}/public/scpp/string.hpp" IN_LIST runtime_outputs)
     include(cmake/AuthoredString.cmake)
   endif()
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
-    add_subdirectory(compiler/06_native/llvm)
-  endif()
   # The LLVM SDK owns the same archive input list as the emitted bundle.
   set(llvm_native_dir "${CMAKE_CURRENT_SOURCE_DIR}/compiler/05_backend/emit_llvm/native")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${llvm_native_dir}/sources.txt")
@@ -305,6 +342,7 @@ if(SCPP_ENABLE_REGEX)
   file(CREATE_LINK "${PCRE2_LIBRARY}" "${CMAKE_CURRENT_BINARY_DIR}/regex-deps/libpcre2-8.so" SYMBOLIC)
   # Installed SDK modules compile against the same selected private PCRE2 header.
   configure_file("${PCRE2_INCLUDE_DIR}/pcre2.h" "${CMAKE_CURRENT_BINARY_DIR}/regex-deps/pcre2.h" COPYONLY)
+  list(APPEND sdk_dependencies "${PCRE2_LIBRARY}" "${CMAKE_CURRENT_BINARY_DIR}/regex-deps/pcre2.h")
   add_library(scpp_regex STATIC runtime/src/regex/regex.cpp runtime/src/regex/graphemes.cpp)
   target_link_libraries(scpp_regex PUBLIC scpp_runtime ${PCRE2_LIBRARY})
   target_include_directories(scpp_regex PRIVATE ${runtime_generated}/private ${PCRE2_INCLUDE_DIR})
@@ -340,8 +378,10 @@ function(scpp_attach_sdk family)
   file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${family}-deps")
   foreach(lib IN LISTS SDK_LIBRARIES)
     find_library(SCPP_LIB_${lib} NAMES lib${lib}.so REQUIRED)
+    list(APPEND sdk_dependencies "${SCPP_LIB_${lib}}")
     file(CREATE_LINK "${SCPP_LIB_${lib}}" "${CMAKE_CURRENT_BINARY_DIR}/${family}-deps/lib${lib}.so" SYMBOLIC)
   endforeach()
+  set(sdk_dependencies ${sdk_dependencies} "${CMAKE_CURRENT_BINARY_DIR}/${family}-deps/provider-flags.txt" PARENT_SCOPE)
   # Recompile the private provider with the same configured package headers for SDK publication.
   set(provider_flags ${SDK_${family}_CFLAGS_OTHER})
   foreach(dir IN LISTS SDK_${family}_INCLUDE_DIRS)
@@ -370,6 +410,7 @@ function(scpp_attach_library family include_dir library linker_name)
   target_link_libraries(scpp_${family} PRIVATE "${library}")
   set(deps "${CMAKE_CURRENT_BINARY_DIR}/${family}-deps")
   file(MAKE_DIRECTORY "${deps}")
+  set(sdk_dependencies ${sdk_dependencies} "${library}" "${deps}/provider-flags.txt" PARENT_SCOPE)
   file(CREATE_LINK "${library}" "${deps}/${linker_name}" SYMBOLIC)
   set(flags "")
   if(NOT include_dir IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
@@ -405,6 +446,8 @@ if(SCPP_ENABLE_FILESYSTEM)
   file(GENERATE OUTPUT "${decimal_adapter}/module.json" CONTENT
     "{\"name\":\"compiler-private-frontend\",\"type\":\"c++\",\"artifacts\":[\"$<TARGET_FILE:scpp_compiler_binary64>\"]}\n")
 endif()
+
+include(cmake/StandardSdk.cmake)
 
 add_executable(scpp_runtime_demo examples/runtime_demo.cpp)
 target_link_libraries(scpp_runtime_demo PRIVATE scpp_runtime)
@@ -513,7 +556,20 @@ if(BUILD_TESTING)
   add_test(NAME compiler_style COMMAND ${CMAKE_COMMAND} -E env PHP_EXECUTABLE=${PHP_EXECUTABLE}
     ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_style.py)
   add_test(NAME compiler_native_abi_access COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/native_abi/access.php)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+    add_executable(physical_storage_test compiler/tests/compiler_capabilities/rt6/storage.cpp)
+    target_compile_features(physical_storage_test PRIVATE cxx_std_23)
+    target_compile_options(physical_storage_test PRIVATE -UNDEBUG)
+    target_include_directories(physical_storage_test PRIVATE runtime_next/string compiler/05_backend/native)
+    target_link_libraries(physical_storage_test PRIVATE scpp_runtime)
+    foreach(symbol _Znwm _Znam _ZnwmSt11align_val_t _ZdlPv _ZdaPv _ZdlPvSt11align_val_t)
+      target_link_options(physical_storage_test PRIVATE "-Wl,--wrap=${symbol}")
+    endforeach()
+    add_test(NAME physical_storage COMMAND physical_storage_test)
+  endif()
   add_test(NAME compiler_library_visibility COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/libraries/visibility.php)
+  add_test(NAME compiler_sparse_backend COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/rt2/backend/check.php)
+  add_test(NAME compiler_sparse_frontend COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/rt2/frontend/check.php ${CMAKE_CURRENT_BINARY_DIR})
   add_test(NAME compiler_scopes COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scopes.php)
   add_test(NAME compiler_ast_file COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/ast_file.php)
   add_test(NAME compiler_list_initialization COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/list_initialization.php ${CMAKE_CURRENT_BINARY_DIR}/list-fixtures.json)
@@ -1013,6 +1069,9 @@ if(BUILD_TESTING)
       --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
   endforeach()
   add_test(NAME compiler_unique_preparation COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/unique_preparation.php)
+  add_test(NAME compiler_exact_unique COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/rt7a/check.py --php ${PHP_EXECUTABLE}
+    --clang ${CMAKE_CXX_COMPILER} --build ${CMAKE_BINARY_DIR})
   add_test(NAME compiler_lowered_ir_unique_calls COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/lowered_ir_string_calls.py --unique --php ${PHP_EXECUTABLE}
     --clang ${CMAKE_CXX_COMPILER} --archive $<TARGET_FILE:scpp_runtime>)
@@ -1583,7 +1642,8 @@ if(BUILD_TESTING)
   add_test(NAME compiler_translated_quotes COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_quotes.py ${CMAKE_CXX_COMPILER} ${SCPP_MOLD_LINKER})
   add_test(NAME compiler_translated_source_utf8 COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_source_utf8.py)
   add_test(NAME compiler_translated_synchronous_accumulators COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_synchronous_accumulators.py)
-  add_test(NAME compiler_translated_nominal_dispatch COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_nominal_dispatch.py)
+  add_test(NAME compiler_translated_nominal_dispatch COMMAND ${CMAKE_COMMAND} -E env PHP_EXECUTABLE=${PHP_EXECUTABLE}
+    ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_nominal_dispatch.py)
   add_test(NAME compiler_translated_header_expansion COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_header_expansion.py)
   add_test(NAME compiler_translated_callable_signatures COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/translated_callable_signatures.py)
   set_tests_properties(compiler_translated_closure_dependencies compiler_translated_callable_signatures PROPERTIES TIMEOUT 60 ENVIRONMENT "XDEBUG_MODE=off")
@@ -1664,6 +1724,8 @@ if(BUILD_TESTING)
   set_tests_properties(compiler_incremental_equivalence PROPERTIES TIMEOUT 120 ENVIRONMENT "PHP_EXECUTABLE=${PHP_EXECUTABLE}")
   add_test(NAME compiler_dependency_watches COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/dependency_watches.php)
   add_test(NAME compiler_namespaces COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/namespaces.php)
+  add_test(NAME compiler_source_diagnostics COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/source_diagnostics.php)
+  add_test(NAME compiler_developer_cli COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/developer_cli.py)
   add_test(NAME compiler_imports COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/imports.php)
   add_test(NAME compiler_globals COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/globals.php)
   add_test(NAME compiler_scalars_native COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/scalars_native.py)

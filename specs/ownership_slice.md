@@ -7,6 +7,59 @@ for inline class values and destination-driven construction.
 The [carrier capability responsibilities](type_use_modifiers.md#carrier-capability-responsibilities)
 distinguish handle operations from access to the underlying record.
 
+## Ownership policy and optimization
+
+Preparation establishes the source ownership contract. Lowering places acquisitions, transfers and releases on normal and exceptional paths. The runtime implements counting and weak locking through the [runtime boundary](authored_libraries.md#runtime-implementation-and-authority). A confined implementation may use ordinary counts only where confinement is guaranteed. Preserve synchronization and memory ordering wherever concurrent access is permitted. This grants no additional worker permissions.
+
+An optimizer may omit redundant count operations, a control block or an allocation independently when it proves equivalent observable behavior. Keep the resolved type, source permissions and published ABI. Preserve construction and call effects, identity, aliases, weak observation and expiry, address stability where required, failure behavior, destruction order and exactly-once final release. Preserve returned values and the lifetime of any storage they depend on. Unknown effects require conservative handling.
+
+For example, returning a scalar field of a local shared object may permit local storage or elimination of the object. Prove that construction and intervening calls do not expose the owner in a way that requires shared storage. A returned reference, escaping capture or published weak observer can invalidate that proof. A managed field returned by value must acquire or transfer its own required lifetime before receiver cleanup. These permissions do not require an optimization pass.
+
+A private physical provider may implement shared, weak and unique operations. The compiler selects the provider only after representation qualification. It supplies payload-specific initialization, rollback and completed destruction through typed lifecycle targets. A provider must never import an application type. Keep direct unique free of count traffic. Reject unsupported representation boundaries in a reduced SDK before linking. Count overflow traps and must never wrap or unwind through cleanup.
+
+A private closed-group proof cannot cross an unqualified call, return or field boundary. Use the existing general representation consistently across every escaping alias, including weak observers and collection slots. Preserve the general unique disposal contract on transfer. All units must agree on identity-sensitive operations. Keep payload callbacks in the owning application and physical control operations in the provider. Preserve construction visibility, weak expiry before reentrant finalization and field-only rollback. Physical publication grants no new source permissions.
+
+### Physical ownership
+
+Carry the [physical disposal obligation](native_abi.md#allocation-and-call-boundaries) through the existing factory, rollback and final release paths. Static layout evidence or the retained provider contract must suffice at the last release, including a weak release after payload death. Keep control and payload dispositions distinct when stored separately. Never consult retired payload fields for release evidence.
+
+Ordinary application shared and weak slots carry one control address.
+All aliases, including separately compiled views, must agree on its physical
+contract. An exact owner may use a pair of 32-bit counts followed by aligned
+payload storage when every access, replacement and release can obtain the
+matching lifetime evidence. Supply it statically or through the existing
+descriptor context. A dynamic owner may retain one immutable descriptor
+pointer alongside the counts. Allow a provider's existing representation
+where this proof is unavailable. Never reinterpret one representation as
+another or change identity on a view conversion.
+
+Check size and alignment before allocation. Hide unfinished payloads from
+weak locking. On construction failure unwind initialized resources without
+calling the completed object's authored destructor. On final strong release
+expire weak locking before destruction, preserve an implicit weak hold
+through destruction and dispose storage on final weak release. Surviving
+weak references may retain co-allocated storage but no live payload.
+Preserve overflow checks, publication before release, confinement and
+provider-specific synchronization. Physical optimization grants no new
+source permissions.
+
+### Exact unique storage
+
+An exact unique handle may point directly at its aligned payload when the
+compiler proves a single layout and matching disposal for every allocation,
+move, borrow and cleanup in the connected group. Empty is null. A scoped
+payload borrow may cross a call while the owner stays private. Keep ordinary
+transport throughout any group with unproved uses, escaping handles or ABI
+boundaries. Equal pointer widths do not establish interoperability.
+
+Acquire fresh storage before replacing a live value. Failed construction
+releases initialized fields and the allocation without completed destruction.
+Move clears its source, then replacement publishes the incoming address before
+retiring the old payload. Clear a retiring slot before final destruction.
+Preserve checked access before argument effects, stable payload addresses and
+exactly one matching deallocation. These rules leave source permissions,
+shared and weak ownership and published interfaces unchanged.
+
 ## Application struct ownership
 
 The source compiler also supports `unique<T>` for an exact concrete application struct. A typed unique local, value parameter or result selects unique construction for `new T()` in that destination. Inferred construction retains its existing shared semantics. A fresh unique result can initialize another unique destination. Transferring a named owner by value, including returning it, requires `move($owner)`. Moving empties the source slot. Reference parameters borrow the slot; a readonly reference cannot be moved from. Field access on an empty owner raises `ownership_empty_access`.

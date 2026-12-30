@@ -430,6 +430,7 @@ final class ast_local_alias extends ast_local_declaration
 enum reset_intent
 {
 	case restore_default;
+	case restore_collection_before_release;
 	case absence;
 	case release;
 }
@@ -463,7 +464,34 @@ final class ast_clean_statement extends ast_reset_statement
 	public function prepare_reset(ast_local_binding $local): void
 	{
 		$type = $local->type_def();
-		if (!$type instanceof default_reset_type && !Type_Resolution::published_collection($type) instanceof default_reset_type) {
+		$application = $type instanceof record_type_definition ? $type->application : null;
+		$origin = $application?->origin;
+		$family = $origin?->standard_family;
+		$authored_collection = $family !== null && $origin->root()->type_availability->source_collection === $family;
+		if ($authored_collection && defined(type_registry::class . '::AUTHORED_SHARED_COLLECTION_RESET')
+			&& type_registry::AUTHORED_SHARED_COLLECTION_RESET && Element_Provider::shared_collection_reset($type)) {
+			$this->settle_reset($local, reset_intent::restore_collection_before_release);
+			return;
+		}
+		$scalar_reset = match ($family) {
+			'vector' => defined(type_registry::class . '::AUTHORED_SCALAR_VECTOR_RESET') && type_registry::AUTHORED_SCALAR_VECTOR_RESET,
+			'hash' => defined(type_registry::class . '::AUTHORED_SCALAR_HASH_RESET') && type_registry::AUTHORED_SCALAR_HASH_RESET,
+			default => false,
+		};
+		// The whole hash retires unsigned word keys through their qualified buffer.
+		$authored = $authored_collection
+			&& (($scalar_reset && array_all($application->arguments,
+				static fn(type_definition $part, int $position /** uint32 */): bool => $part->scalar_kind() !== null
+					&& ($part instanceof default_reset_type || ($family === 'hash' && $position === 1 && $part === type_uint64::instance()))))
+				|| (defined(type_registry::class . '::AUTHORED_TEXT_RECORD_RESET') && type_registry::AUTHORED_TEXT_RECORD_RESET
+					&& ($family === 'vector' || ($family === 'hash' && $application->arguments[1] === type_string::instance()))
+					&& Element_Provider::text_record_reset($application->arguments[0])));
+		if (!$authored && $authored_collection && defined(type_registry::class . '::AUTHORED_COMPOSED_COLLECTION_RESET')
+			&& type_registry::AUTHORED_COMPOSED_COLLECTION_RESET && Element_Provider::callback_free_collection_reset($type)) {
+			$this->settle_reset($local, reset_intent::restore_collection_before_release);
+			return;
+		}
+		if (!$authored && !$type instanceof default_reset_type && !Type_Resolution::published_collection($type) instanceof default_reset_type) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->diagnostic_name());
 		}
 		$this->settle_reset($local, $type instanceof owned_callable_type ? reset_intent::release : reset_intent::restore_default);
@@ -612,7 +640,10 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		$left_payload = $storage->update_operand($flavor, $direct);
 		if ($checked_rhs) {
 			$right = $this->value->project_result_payload();
-			$right_payload = $right->operator_operand($this->value);
+			if ($this->operator === binary_operator::concatenate && $right instanceof type_result_string) {
+				$right->require_extraction($this->value, conversion_context::assignment);
+				$right_payload = $right->operand_payload();
+			} else $right_payload = $right->operator_operand($this->value);
 		} else $right_payload = $right->update_operand($flavor, $direct);
 		if ($left_payload === null || $right_payload === null || $storage instanceof boxed_type_definition
 			|| ($left_payload !== $storage && $this instanceof ast_index_compound)) {

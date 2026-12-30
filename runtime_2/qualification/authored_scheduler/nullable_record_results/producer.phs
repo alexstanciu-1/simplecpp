@@ -1,0 +1,25 @@
+struct R { public int $n = 7; public string $s = "x"; }
+async function optional():?R { $x R; return $x; }
+
+struct OptionalReceipt {
+    public int $id;
+    public string $text;
+    public function __construct(int $id, string $text) {
+        $this->id = $id;
+        $this->text = $text;
+    }
+    public function __destruct() { echo "D", $this->id, "|"; }
+}
+
+async function make_optional(int $mode):?OptionalReceipt {
+    await async_sleep_ms(1);
+    try {
+        if ($mode === 1 || $mode === 3) return null;
+        return new OptionalReceipt(7, "returned:" . str_repeat("x", 40));
+    } finally {
+        echo "F|";
+        await async_sleep_ms(1);
+        echo "R|";
+        if ($mode === 2 || $mode === 3) throw new Exception("producer");
+    }
+}

@@ -1,0 +1,18 @@
+data struct DefaultChild {
+    public readonly string $label = "default inline child with heap-backed text";
+    public function __destruct() { echo "default:", $this->label, "|"; }
+}
+
+data struct InlineChildren {
+    public DefaultChild $child;
+    public readonly string $label;
+}
+
+data class WithDefaults {
+    public readonly InlineChildren $inline;
+    public readonly int $tail;
+}
+
+function read_defaults(const string &$input): result<WithDefaults> {
+    return json_decode_as<WithDefaults>($input);
+}

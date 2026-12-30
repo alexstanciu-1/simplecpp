@@ -1,0 +1,6 @@
+function make_list(): vector<string> {
+    echo "V";
+    $text vector<string>=["returned heap-backed vector item","binary\0leaf"];
+    return $text;
+}
+function mixedList(): mixed { return (mixed)make_list(); }

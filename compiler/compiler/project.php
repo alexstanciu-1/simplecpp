@@ -41,6 +41,7 @@ final class Project_Compiler
 		$selection_changed = $previous !== null && (!$candidate->type_availability->same_as($previous->type_availability)
 			|| $candidate->native_abi?->fingerprint !== $previous->native_abi?->fingerprint
 			|| $candidate->independent_llvm !== $previous->independent_llvm
+			|| $candidate->sdk_generation !== $previous->sdk_generation
 			|| $candidate->value_abi() !== $previous->value_abi()
 			|| $candidate->generated_target !== $previous->generated_target);
 		// Providers may depend on any prepared model in their module.
@@ -197,21 +198,26 @@ final class Project_Compiler
 	 * @param string[] $functions
 	 */
 	public static function llvm_report(string $path, string $facts, string $directory, bool $force,
-		array $functions /** list<string> */, ?compilation_session $session = null): project_build_report
+		array $functions /** list<string> */, ?compilation_session $session = null, ?string $runtime_text_archive = null): project_build_report
 	{
 		require_once __DIR__ . '/../05_backend/emit_llvm/program.php';
 		$session ??= (new Module_Loader())->load($path, $directory);
 		if ($session->type_availability->library !== null) throw new \RuntimeException('Use build to publish a library');
 		$bundle = new Llvm_Bundle($directory, independent: $session->independent_llvm);
-		$key = self::llvm_inputs($session, $facts, $directory, $functions);
+		$archive = $runtime_text_archive !== null ? Llvm2_Text_Archive::selection($runtime_text_archive) : null;
+		$key = self::llvm_inputs($session, $facts, $directory, $functions, $archive);
 		$target = Native_Target::load($facts);
-		if (!$force && ($cached = $bundle->reuse($key)) !== null) return $cached;
+		if (!$force) {
+			if (($cached = $bundle->reuse($key)) !== null) return $cached;
+			$bundle->restore_sites($session);
+		}
 		$program = (new Program_Frontend())->prepare($session, $target);
 		$output = new llvm_program_output($program, null, [], Destination_Plan::select($program, $functions));
-		if (self::llvm_inputs($session, $facts, $directory, $functions) !== $key) {
+		if (($runtime_text_archive !== null && Llvm2_Text_Archive::selection($runtime_text_archive) !== $archive)
+			|| self::llvm_inputs($session, $facts, $directory, $functions, $archive) !== $key) {
 			throw new \RuntimeException('Project inputs changed during LLVM emission; retry');
 		}
-		$bundle->publish($program, $output, $key);
+		$bundle->publish($program, $output, $key, $archive);
 		return new project_build_report($bundle->manifest, count($output->sources),
 			count($output->sources) + (int)($output->bindings !== null), true, llvm_identity: $bundle->identity);
 	}
@@ -220,21 +226,23 @@ final class Project_Compiler
 	 * @param string[] $functions
 	 */
 	private static function llvm_inputs(compilation_session $session, string $facts, string $directory,
-		array $functions /** list<string> */): string
+		array $functions /** list<string> */, ?string $archive): string
 	{
 		$state = Project_Changes::capture($session, $facts, $directory, $functions);
 		// The shared input scan covers compiler PHP. LLVM also embeds IR and support header text.
 		$backend = __DIR__ . '/../05_backend';
-		$digests = [array_column($session->optimization, 'digest'), Project_Changes::digest($facts), Project_Changes::digest($backend . '/emit_llvm/owner_fast_paths.json')];
+		$digests = [array_column($session->optimization, 'digest'), Project_Changes::digest($facts),
+			($session->runtime_2 || $session->primitives !== null) ? $session->sdk_generation : Project_Changes::digest($backend . '/emit_llvm/owner_fast_paths.json')];
 		if ($session->independent_llvm) {
 			$digests[] = ['installed-ir-only-v1', $session->fixed_operations];
+			if ($archive !== null) $digests[] = ['runtime-text-archive', $archive];
 		}
 		else {
 			foreach (glob($backend . '/native/*.hpp') as $header) {
 				$digests[$header] = Project_Changes::digest($header);
 			}
 		}
-		foreach ($session->entry->sources as $unit) $digests[] = Project_Changes::digest($unit->disk_path);
+		foreach ($session->units() as $unit) $digests[] = Project_Changes::digest($unit->disk_path);
 		foreach ($session->modules as $module) {
 			if ($module->manifest !== null) $digests[] = Project_Changes::digest($module->manifest);
 		}

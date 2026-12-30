@@ -1,0 +1,19 @@
+$args = cli_arguments();
+$input string = $args[1];
+$selected mixed = ["previous" => "heap-backed destination longer than inline"];
+$why Exception;
+$ok = false;
+$finished = false;
+try {
+    take($selected, $why, $ok) = project_customer($input);
+    $finished = true;
+} finally {
+    if (!$finished) { echo "prior|", $selected["previous"]; }
+}
+$input = "";
+if (!$ok) {
+    echo "error|", $why->get_message(), "|", $why->get_file(), "|", $why->get_line(), "|", $selected["previous"];
+    return 0;
+}
+echo "ok|", json_encode($selected);
+return 0;

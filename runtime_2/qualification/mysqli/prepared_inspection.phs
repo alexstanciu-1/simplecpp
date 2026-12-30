@@ -1,0 +1,20 @@
+$cli = cli_arguments();
+$socket string = $cli[1];
+$host string = "localhost";
+$user string = "root";
+$empty string = "";
+$db mysqli = db_connect($host, $user, $empty, $empty, 0, $socket);
+$initial string = "SET @scpp_cell_number=-12";
+$setup = db_query($db, $initial);
+if (is_success($setup) || db_errno_code($db) !== 0) { return 93; }
+$sql string = "SELECT CONCAT(_binary 'a', 0x00, REPEAT(_binary 'x', 257), 0xff) AS payload, NULL AS absent, CAST(1.25 AS DOUBLE) AS exact_value, CAST(@scpp_cell_number AS SIGNED) AS number";
+$reader mysqli_stmt = db_prepare($db, $sql);
+if (!db_statement_execute($reader)) { return 83; }
+$snapshot mysqli_result = db_statement_get_result($reader);
+$changed string = "SET @scpp_cell_number=25";
+$updated = db_query($db, $changed);
+if (is_success($updated) || db_errno_code($db) !== 0) { return 94; }
+if (!db_statement_execute($reader)) { return 84; }
+db_statement_close($reader);
+db_close($db);
+echo inspect_detached_prepared($snapshot);

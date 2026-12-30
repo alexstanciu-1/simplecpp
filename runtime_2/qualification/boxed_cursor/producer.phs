@@ -1,0 +1,38 @@
+function walk_mixed(mixed $items): Iterator<int> {
+	try {
+		foreach ($items as $item) { yield (int)$item; }
+	} finally { echo "m"; }
+}
+function walk_dynamic(dynamic $items): Iterator<int> {
+	try {
+		foreach ($items as $item) { yield (int)$item; }
+	} finally { echo "d"; }
+}
+
+function numbered(mixed $items): Iterator<int,int> {
+	$key = -7;
+	try {
+		foreach ($items as $item) {
+			yield $key => (int)$item;
+			$key = $key - 1;
+		}
+	} finally { echo "m"; }
+}
+
+function repeated_key(dynamic $items): Iterator<int,int> {
+	try {
+		foreach ($items as $item) { yield 11 => (int)$item; }
+	} finally { echo "d"; }
+}
+
+function text_keys(mixed $items): Iterator<int,string> {
+	try {
+		foreach ($items as $key => $item) { yield (string)$key => (int)$item; }
+	} finally { echo "m"; }
+}
+
+function dynamic_text_keys(dynamic $items): Iterator<int,string> {
+	try {
+		foreach ($items as $key => $item) { yield (string)$key => (int)$item; }
+	} finally { echo "d"; }
+}

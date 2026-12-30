@@ -1,0 +1,527 @@
+{
+    "managed-v1": {
+        "php:func:explode": [
+            "split_php",
+            "split_php_limit"
+        ],
+        "cpp:string:split": [
+            "split",
+            "split_limit"
+        ],
+        "js:string:split": [
+            "split",
+            "split_js"
+        ],
+        "php:func:str_getcsv": [
+            "csv",
+            "csv_separator",
+            "csv_enclosure",
+            "csv_fields"
+        ],
+        "overload:2:vector<string>:php:func:implode": [
+            "implode_strings"
+        ],
+        "cpp:func:join": [
+            "join_strings"
+        ],
+        "js:vector<string>:join": [
+            "join_strings"
+        ],
+        "php:func:strrev": [
+            "reverse_bytes"
+        ],
+        "php:func:urlencode": [
+            "encode_form"
+        ],
+        "php:func:rawurlencode": [
+            "encode_raw"
+        ],
+        "php:func:urldecode": [
+            "decode_form"
+        ],
+        "php:func:rawurldecode": [
+            "decode_raw"
+        ],
+        "php:func:str_rot13": [
+            "rotate_ascii"
+        ],
+        "php:func:fputcsv": [
+            "csv_row",
+            "csv_row_separator",
+            "csv_row_enclosure",
+            "csv_row_escape",
+            "csv_row_full"
+        ],
+        "php:func:strtolower": [
+            "lower_ascii"
+        ],
+        "cpp:string:to_lower": [
+            "lower_ascii"
+        ],
+        "js:string:toLowerCase": [
+            "lower_ascii"
+        ],
+        "php:func:strtoupper": [
+            "upper_ascii"
+        ],
+        "cpp:string:to_upper": [
+            "upper_ascii"
+        ],
+        "js:string:toUpperCase": [
+            "upper_ascii"
+        ],
+        "php:func:lcfirst": [
+            "lower_initial"
+        ],
+        "php:func:ucfirst": [
+            "upper_initial"
+        ],
+        "php:func:ucwords": [
+            "capitalize_words",
+            "capitalize_separated"
+        ],
+        "php:func:trim": [
+            "trim_php",
+            "trim_mask"
+        ],
+        "php:func:ltrim": [
+            "trim_php_start",
+            "trim_mask_start"
+        ],
+        "php:func:rtrim": [
+            "trim_php_end",
+            "trim_mask_end"
+        ],
+        "php:func:chop": [
+            "trim_php_end",
+            "trim_mask_end"
+        ],
+        "cpp:string:trim": [
+            "trim_ascii"
+        ],
+        "js:string:trim": [
+            "trim_ascii"
+        ],
+        "cpp:string:trim_start": [
+            "trim_ascii_start"
+        ],
+        "js:string:trimStart": [
+            "trim_ascii_start"
+        ],
+        "cpp:string:trim_end": [
+            "trim_ascii_end"
+        ],
+        "js:string:trimEnd": [
+            "trim_ascii_end"
+        ],
+        "php:func:strcmp": [
+            "compare_bytes"
+        ],
+        "php:func:strcasecmp": [
+            "compare_folded"
+        ],
+        "php:func:strncmp": [
+            "compare_prefix"
+        ],
+        "php:func:strncasecmp": [
+            "compare_prefix_folded"
+        ],
+        "php:func:strnatcmp": [
+            "compare_natural"
+        ],
+        "php:func:strnatcasecmp": [
+            "compare_natural_folded"
+        ],
+        "php:func:substr": [
+            "slice_tail",
+            "slice_length"
+        ],
+        "cpp:string:substr": [
+            "slice_tail",
+            "slice_length"
+        ],
+        "js:string:slice": [
+            "slice_tail",
+            "slice_until"
+        ],
+        "php:func:substr_replace": [
+            "insert_at",
+            "replace_window"
+        ],
+        "cpp:string:find": [
+            "find_first",
+            "find_from"
+        ],
+        "cpp:string:rfind": [
+            "find_last",
+            "find_before"
+        ],
+        "js:string:indexOf": [
+            "find_first",
+            "index_of"
+        ],
+        "js:string:lastIndexOf": [
+            "find_last",
+            "last_index_of"
+        ],
+        "cpp:string:count_matches": [
+            "count_bytes",
+            "count_from",
+            "count_range"
+        ],
+        "js:string:countMatches": [
+            "count_bytes",
+            "count_from",
+            "count_range"
+        ],
+        "php:func:substr_count": [
+            "count_bytes",
+            "count_from",
+            "count_range"
+        ],
+        "cpp:string:replace_first": [
+            "replace_one"
+        ],
+        "js:string:replace": [
+            "replace_one"
+        ],
+        "cpp:string:replace_all": [
+            "replace_every"
+        ],
+        "js:string:replaceAll": [
+            "replace_every"
+        ],
+        "php:func:str_replace_first": [
+            "replace_one_php"
+        ],
+        "php:func:strtr": [
+            "translate_bytes"
+        ],
+        "cpp:string:pad_start": [
+            "pad_left_space",
+            "pad_left"
+        ],
+        "cpp:string:pad_end": [
+            "pad_right_space",
+            "pad_right"
+        ],
+        "js:string:padStart": [
+            "pad_left_space",
+            "pad_left"
+        ],
+        "js:string:padEnd": [
+            "pad_right_space",
+            "pad_right"
+        ],
+        "php:func:str_pad": [
+            "pad_right_space",
+            "pad_php_right",
+            "pad_php"
+        ],
+        "php:func:chunk_split": [
+            "chunk_default",
+            "chunk_lines",
+            "chunk_bytes"
+        ],
+        "php:func:ord": [
+            "first_byte"
+        ],
+        "php:func:chr": [
+            "low_byte"
+        ],
+        "php:func:bin2hex": [
+            "hex_bytes"
+        ],
+        "php:func:addslashes": [
+            "escape_slashes"
+        ],
+        "php:func:stripslashes": [
+            "unescape_slashes"
+        ],
+        "php:func:quoted_printable_encode": [
+            "encode_quoted"
+        ],
+        "php:func:quoted_printable_decode": [
+            "decode_quoted"
+        ],
+        "php:func:str_increment": [
+            "increment_ascii"
+        ]
+    },
+    "ordinary-v2": {
+        "php:func:str_starts_with": [
+            "has_prefix"
+        ],
+        "cpp:string:starts_with": [
+            "has_prefix"
+        ],
+        "js:string:startsWith": [
+            "has_prefix"
+        ],
+        "php:func:str_ends_with": [
+            "has_suffix"
+        ],
+        "cpp:string:ends_with": [
+            "has_suffix"
+        ],
+        "js:string:endsWith": [
+            "has_suffix"
+        ],
+        "php:func:str_contains": [
+            "contains_bytes"
+        ],
+        "cpp:string:contains": [
+            "contains_bytes"
+        ],
+        "js:string:includes": [
+            "contains_bytes"
+        ],
+        "php:func:nl2br": [
+            "newline_xhtml",
+            "newline_breaks"
+        ],
+        "php:func:wordwrap": [
+            "wrap_default",
+            "wrap_width",
+            "wrap_separator",
+            "wrap_words"
+        ],
+        "php:func:substr_compare": [
+            "compare_rest",
+            "compare_range",
+            "compare_window"
+        ],
+        "php:func:strpos": [
+            "position",
+            "position_from"
+        ],
+        "php:func:stripos": [
+            "position_folded",
+            "position_folded_from"
+        ],
+        "php:func:strrpos": [
+            "position_last",
+            "position_last_from"
+        ],
+        "php:func:strripos": [
+            "position_last_folded",
+            "position_last_folded_from"
+        ],
+        "php:func:strstr": [
+            "substring_tail",
+            "substring_part"
+        ],
+        "php:func:strchr": [
+            "substring_tail",
+            "substring_part"
+        ],
+        "php:func:stristr": [
+            "substring_tail_folded",
+            "substring_part_folded"
+        ],
+        "php:func:strrchr": [
+            "last_byte_tail",
+            "last_byte_part"
+        ],
+        "php:func:strpbrk": [
+            "byte_set_tail"
+        ],
+        "php:func:hex2bin": [
+            "decode_hex"
+        ],
+        "php:func:strspn": [
+            "span_prefix",
+            "span_from",
+            "span_window"
+        ],
+        "php:func:strcspn": [
+            "skip_prefix",
+            "skip_from",
+            "skip_window"
+        ],
+        "php:func:htmlspecialchars": [
+            "html_default",
+            "html_flags",
+            "html_encoding",
+            "html_escaped"
+        ],
+        "php:func:str_replace": [
+            "replace_php",
+            "replace_counted"
+        ],
+        "php:func:str_ireplace": [
+            "replace_folded_php",
+            "replace_folded_counted"
+        ],
+        "php:func:str_decrement": [
+            "decrement_ascii"
+        ]
+    },
+    "collections-v3": {
+        "overload:2:hash<string,int64>:php:func:implode": [
+            "implode_integer_keys"
+        ],
+        "overload:2:hash<string,string>:php:func:implode": [
+            "implode_string_keys"
+        ],
+        "overload:1:vector<bool_t>:php:func:http_build_query": [
+            "query_bools"
+        ],
+        "overload:2:vector<bool_t>:php:func:http_build_query": [
+            "query_bools_prefix"
+        ],
+        "overload:3:vector<bool_t>:php:func:http_build_query": [
+            "query_bools_separator"
+        ],
+        "overload:4:vector<bool_t>:php:func:http_build_query": [
+            "query_bools_mode"
+        ],
+        "overload:1:vector<int64>:php:func:http_build_query": [
+            "query_ints"
+        ],
+        "overload:2:vector<int64>:php:func:http_build_query": [
+            "query_ints_prefix"
+        ],
+        "overload:3:vector<int64>:php:func:http_build_query": [
+            "query_ints_separator"
+        ],
+        "overload:4:vector<int64>:php:func:http_build_query": [
+            "query_ints_mode"
+        ],
+        "overload:1:vector<string>:php:func:http_build_query": [
+            "query_strings"
+        ],
+        "overload:2:vector<string>:php:func:http_build_query": [
+            "query_strings_prefix"
+        ],
+        "overload:3:vector<string>:php:func:http_build_query": [
+            "query_strings_separator"
+        ],
+        "overload:4:vector<string>:php:func:http_build_query": [
+            "query_strings_mode"
+        ],
+        "overload:1:hash<string,int64>:php:func:http_build_query": [
+            "query_text_by_int"
+        ],
+        "overload:2:hash<string,int64>:php:func:http_build_query": [
+            "query_text_by_int_prefix"
+        ],
+        "overload:3:hash<string,int64>:php:func:http_build_query": [
+            "query_text_by_int_separator"
+        ],
+        "overload:4:hash<string,int64>:php:func:http_build_query": [
+            "query_text_by_int_mode"
+        ],
+        "overload:1:hash<string,string>:php:func:http_build_query": [
+            "query_text_by_text"
+        ],
+        "overload:2:hash<string,string>:php:func:http_build_query": [
+            "query_text_by_text_prefix"
+        ],
+        "overload:3:hash<string,string>:php:func:http_build_query": [
+            "query_text_by_text_separator"
+        ],
+        "overload:4:hash<string,string>:php:func:http_build_query": [
+            "query_text_by_text_mode"
+        ],
+        "overload:1:hash<int64,int64>:php:func:http_build_query": [
+            "query_int_by_int"
+        ],
+        "overload:2:hash<int64,int64>:php:func:http_build_query": [
+            "query_int_by_int_prefix"
+        ],
+        "overload:3:hash<int64,int64>:php:func:http_build_query": [
+            "query_int_by_int_separator"
+        ],
+        "overload:4:hash<int64,int64>:php:func:http_build_query": [
+            "query_int_by_int_mode"
+        ],
+        "overload:1:hash<int64,string>:php:func:http_build_query": [
+            "query_int_by_text"
+        ],
+        "overload:2:hash<int64,string>:php:func:http_build_query": [
+            "query_int_by_text_prefix"
+        ],
+        "overload:3:hash<int64,string>:php:func:http_build_query": [
+            "query_int_by_text_separator"
+        ],
+        "overload:4:hash<int64,string>:php:func:http_build_query": [
+            "query_int_by_text_mode"
+        ],
+        "overload:1:hash<uint8,int64>:php:func:http_build_query": [
+            "query_byte_by_int"
+        ],
+        "overload:2:hash<uint8,int64>:php:func:http_build_query": [
+            "query_byte_by_int_prefix"
+        ],
+        "overload:3:hash<uint8,int64>:php:func:http_build_query": [
+            "query_byte_by_int_separator"
+        ],
+        "overload:4:hash<uint8,int64>:php:func:http_build_query": [
+            "query_byte_by_int_mode"
+        ]
+    },
+    "numeric-v4": {
+        "overload:1:int64:php:func:number_format": [
+            "format_int"
+        ],
+        "overload:2:int64:php:func:number_format": [
+            "format_int_precision"
+        ],
+        "overload:4:int64:php:func:number_format": [
+            "format_int_full"
+        ],
+        "overload:1:float64:php:func:number_format": [
+            "format_float"
+        ],
+        "overload:2:float64:php:func:number_format": [
+            "format_float_precision"
+        ],
+        "overload:4:float64:php:func:number_format": [
+            "format_float_full"
+        ],
+        "overload:1:vector<float64>:php:func:http_build_query": [
+            "query_floats"
+        ],
+        "overload:2:vector<float64>:php:func:http_build_query": [
+            "query_floats_prefix"
+        ],
+        "overload:3:vector<float64>:php:func:http_build_query": [
+            "query_floats_separator"
+        ],
+        "overload:4:vector<float64>:php:func:http_build_query": [
+            "query_floats_mode"
+        ]
+    },
+    "runtime-2-json-scalars": {
+        "php:func:json_encode": {
+            "string": "json\\encode_string",
+            "int64": "json\\encode_int64",
+            "bool": "json\\encode_bool",
+            "float64": "json\\encode_float64",
+            "nullable<int64>": "json\\encode_nullable_int64",
+            "nullable<bool_t>": "json\\encode_nullable_bool",
+            "nullable<float64>": "json\\encode_nullable_float64",
+            "nullable<string>": "json\\encode_nullable_string"
+        }
+    },
+    "runtime-2-json-boxed-encoders": {
+        "mixed": "json_boxed_mixed\\encode",
+        "dynamic": "json_boxed_dynamic\\encode"
+    },
+    "runtime-2-json-boxed": {
+        "json_decode": ["json_boxed_dynamic\\decode", "result<dynamic>"],
+        "json_decode_mixed": ["json_boxed_mixed\\decode", "result<mixed>"]
+    },
+    "builders-v5": {
+        "php:func:str_repeat": [
+            "repeat_bytes"
+        ],
+        "cpp:string:repeat": [
+            "repeat_bytes"
+        ],
+        "js:string:repeat": [
+            "repeat_bytes"
+        ]
+    }
+}

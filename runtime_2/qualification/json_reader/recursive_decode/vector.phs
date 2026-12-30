@@ -1,0 +1,14 @@
+data class NodeList {
+    public readonly string $label;
+    public vector<NodeList> $children;
+}
+
+$input = '{"label":"root","children":[{"label":"second level","children":[{"label":"leaf owner with heap text"}]},{"label":"sibling"}]}';
+$reader = json_pull_reader_create();
+$filename string = "vector.json";
+$started bool = $reader->start($input, $filename, 128);
+$root = NodeList::decode($reader);
+if (!$started || count($root->children) !== 2 || count($root->children[0]->children) !== 1
+    || $root->children[0]->children[0]->label !== "leaf owner with heap text"
+    || count($root->children[1]->children) !== 0) { return 1; }
+echo "verified";

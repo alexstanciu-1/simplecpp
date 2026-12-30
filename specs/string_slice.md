@@ -196,6 +196,17 @@ All three validate the complete input. A malformed sequence anywhere switches
 the whole operation to unsigned byte units. U+0000 counts as one scalar and
 decomposed combining marks count individually. No normalization is performed.
 
+## Repetition
+
+PHP `str_repeat` and the C++ and JS flavor `repeat` bindings share one
+authored operation in the SDK. Preserve the original argument labels and
+evaluate supplied arguments once in written order. Reject a negative count
+with invalid argument `negative_string_repeat` even for empty input. Zero
+count or empty input then yields an empty string. Check the physical output
+limit divided by the nonzero input length before multiplying. Excess raises
+length error `string_repeat_too_large`. Repeat the exact bytes, including
+NUL. Finish construction before echo publishes any bytes of the result.
+
 ## Text builders
 
 The general API publishes two owning value types. Prefix each operation below
@@ -234,6 +245,8 @@ owns its bytes independently, and take additionally empties the text builder
 for reuse. Capacity after take is unspecified.
 
 ## PHP scalar byte helpers
+
+The authored SDK supplies byte reversal, ASCII ROT13 and both form and raw URL encoding and decoding through ordinary library exports. Preserve the existing PHP names, labels and byte rules below. Private helpers may share policy across these exports. Native internal consumers may retain their own dependencies until migrated.
 
 `ord(s)` reads the first unsigned byte and yields zero for an empty string.
 `chr(n)` writes the low eight bits of the integer as a single byte, including

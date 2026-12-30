@@ -1,0 +1,1 @@
+{"name": "real_lock", "sources": ["main.phs", "relay.phs"], "general_api": true, "dependencies": {"runtime": {"modules": ["filesystem"]}}}

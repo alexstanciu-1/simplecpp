@@ -6,6 +6,11 @@ namespace scpp\compiler;
 /** Static promises. Slot numbers refer to the adoption's arguments, never the record's binder order. */
 final class Collection_Roles
 {
+	/** Result type followed by positional parameter types in each checked traversal method. */
+	private const array SPARSE_TRAVERSAL = [
+		'iteration_capacity'=>['int'], 'next_live'=>['int', 'int'], 'key_at'=>['K', 'int'], 'value_at'=>['V', 'int'],
+	];
+
 	private const array ROLES = [
 		'Collection' => [1, ['size'=>['int'], 'value_at'=>[0, 'int']]],
 		'List' => [1, ['size'=>['int'], 'at'=>[0, 'int']]],
@@ -41,17 +46,111 @@ final class Collection_Roles
 				throw new diagnostic($source, $offset, 'Conflicting collection capabilities');
 			}
 			foreach (self::ROLES[$name][1] as $method => $signature) {
-				$target = $family->method($method);
-				$actual = [$target?->return_type_reference?->spelling()];
-				foreach ($target?->parameters ?? [] as $parameter) {
-					$actual[] = $parameter->mode === passing_mode::reference || $parameter->default_value ? null : $parameter->type_reference->spelling();
-				}
-				if (!$target || $target->generic_parameters || $actual !== array_map(static fn($t) => is_int($t) ? $args[$t] : $t, $signature))
-					throw new diagnostic($source, $offset, "Invalid or missing $name method: $method");
+				self::require_method($family, $name, $method, $args, $signature);
 			}
 			$roles[$name] = $args;
 		}
 		$family->adopt($roles);
+	}
+
+	/** @param list<string> $args @param list<int|string> $signature */
+	private static function require_method(ast_generic_record_declaration $family, string $name, string $method, array $args, array $signature): void
+	{
+		$target = $family->method($method);
+		$actual = [$target?->return_type_reference?->spelling()];
+		foreach ($target?->parameters ?? [] as $parameter) {
+			$actual[] = $parameter->mode === passing_mode::reference || $parameter->default_value ? null : $parameter->type_reference->spelling();
+		}
+		// Primitive aliases resolve to one type. A binder still has to name the adoption's exact argument.
+		$canonical = static fn(?string $type): type_definition|string|null => $type === null || isset($family->generic_parameters[$type])
+			? $type : (type_registry::resolve($type) ?? $type);
+		$expected = array_map(static fn($type) => $canonical(is_int($type) ? $args[$type] : $type), $signature);
+		if (!$target || $target->generic_parameters || array_map($canonical, $actual) !== $expected) {
+			throw new diagnostic($family->source(), $family->byte_start(), "Invalid or missing $name method: $method");
+		}
+	}
+
+	/** Validate the selected source before granting direct access to private storage. */
+	public static function bind_source(ast_generic_record_declaration $family): void
+	{
+		$types = $family->root()->type_availability;
+		$name = $types->source_collection;
+		$args = array_keys($family->generic_parameters);
+		$projection = $types->collection_projections[$name];
+		$map = isset($projection['keys']);
+		$fields = [$projection['values']=>$args[0] ?? null];
+		if ($map) $fields[$projection['keys']] = $args[1] ?? null;
+		foreach ($fields as $field => $type) {
+			$member = $family->fields[$field] ?? null;
+			if (!$member?->is_private || $member->type_reference->spelling() !== "buffer<$type>") {
+				throw new diagnostic($family->source(), $family->byte_start(), "Invalid source collection contract: $name");
+			}
+		}
+		if ($family->name() !== $types->standard_collections[$name] || count($args) !== ($map ? 2 : 1)
+			|| Generic_Capabilities::closure($family->generic_parameters[$args[0]]) !== Generic_Capabilities::closure(Generic_Capabilities::ELEMENT)
+			|| ($map && Generic_Capabilities::closure($family->generic_parameters[$args[1]]) !== Generic_Capabilities::closure(Generic_Capabilities::HASH_KEY))
+			|| (!$map && count($family->fields) !== count($fields))
+			|| ($family->roles[$map ? 'Map' : 'List'] ?? null) !== $args
+			|| ($family->roles[$map ? 'IndexInsertable' : 'Appendable'] ?? null) !== $args
+			|| ($family->roles['IndexReplaceable'] ?? null) !== [$args[0], $args[1] ?? 'int']) {
+			throw new diagnostic($family->source(), $family->byte_start(), "Invalid source collection contract: $name");
+		}
+		foreach ($family->methods as $method) {
+			if ($method->is_static || $method->is_private || $method->returns_reference || $method->is_async) {
+				throw new diagnostic($method->source(), $method->byte_start(), 'Expected public synchronous value method');
+			}
+			foreach ($method->parameters as $parameter) {
+				if ($parameter->mode !== passing_mode::value) throw new diagnostic($method->source(), $method->byte_start(), 'Expected value parameter');
+			}
+		}
+		foreach ($types->collection_methods[$name] as $method => $signature) self::require_method($family, $name, $method, $args, $signature);
+		$family->bind_collection($name, $types->collection_access[$name]);
+	}
+
+	/** Validate promised effects again once the abstract body has been prepared. */
+	public static function source_observation(ast_generic_record_declaration $family, string $name): bool
+	{
+		if (!$family->standard_family || $family->installed) return false;
+		foreach ($family->roles as $role => $_) if (self::observation($role, $name)) return true;
+		return in_array($name, $family->root()->type_availability->collection_projections[$family->standard_family]['observe'] ?? [], true);
+	}
+
+	/** Match the declaration in the exact source unit authorized by the host. */
+	public static function is_sparse_cursor_provider(ast_generic_record_declaration $family): bool
+	{
+		return $family->name() === 'SparseProbe' && $family->root()->type_availability->sparse_cursor;
+	}
+
+	/** The verified source provider promises observations for its synthetic traversal operations. */
+	public static function sparse_traversal_observation(ast_generic_record_declaration $family, string $name): bool
+	{
+		return isset(self::SPARSE_TRAVERSAL[$name]) && self::is_sparse_cursor_provider($family);
+	}
+
+	/** Sparse traversal is a checked provider protocol, independent of dense collection roles. */
+	public static function sparse_cursor(record_type_definition $type): bool
+	{
+		$family = $type->application?->origin;
+		$integer = type_int64::instance();
+		if ($family === null || !self::is_sparse_cursor_provider($family)
+			|| $type->application->arguments !== [$integer, $integer]) return false;
+		$fields = $type->declaration->fields;
+		$slots = $fields['slots'] ?? null;
+		$plan = $fields['plan'] ?? null;
+		if (count($fields) !== 2 || !$slots?->is_private || !$plan?->is_private
+			|| !($storage = $slots->type_def()) instanceof sparse_buffer_type_definition
+			|| !($dense = $plan->type_def()) instanceof buffer_type_definition || $dense->element_type !== $integer || $dense->wide || $dense->inline
+			|| !($entry = $storage->element_type) instanceof record_type_definition) return false;
+		if (array_keys($entry->declaration->fields) !== ['key', 'value'] || $storage->components() !== [$integer, $integer]) return false;
+		foreach (self::SPARSE_TRAVERSAL as $name => $signature) {
+			$method = $family->method($name);
+			if (!$method || $method->is_private || $method->is_protected || $method->is_static || $method->is_async || $method->returns_reference) return false;
+			foreach ($method->parameters as $parameter) {
+				if ($parameter->mode !== passing_mode::value) return false;
+			}
+			self::require_method($family, 'sparse cursor', $name, [], $signature);
+		}
+		return true;
 	}
 
 	/** Only explicit adoptions dispatch through authored methods. */

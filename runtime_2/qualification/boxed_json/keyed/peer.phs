@@ -1,0 +1,11 @@
+function value(int $n):int { echo $n; return $n; }
+function replace_snapshot(mixed &$original):int {
+    echo "M";
+    $original=["changed"=>6];
+    return 7;
+}
+function make_keyed():mixed {
+    $source mixed=["kept"=>"a heap-backed value captured by the first entry"];
+    return ["snapshot"=>$source,"trigger"=>replace_snapshot($source),"new"=>$source];
+}
+function fail_value(mixed $source):int { echo "F"; return (int)$source; }

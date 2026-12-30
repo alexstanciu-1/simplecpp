@@ -12,6 +12,7 @@ require_once dirname(__DIR__, 2) . '/compiler/host/sdk_text.php';
 function publish_scalar_text(string $dir, string $root): array
 {
     [$plan] = sdk_runtime_plan($root);
+    $plan = sdk_native_text($plan);
     $groups = [];
     [$header, $body] = \Scpp\Api\renderStringOperations($plan, $groups);
     $facade = "#define SCPP_SDK_SCALAR_TEXT 1\n" . file_get_contents("$dir/scpp/string.hpp");
@@ -27,8 +28,22 @@ function publish_scalar_text(string $dir, string $root): array
         $plan[$family] = array_filter($plan[$family],
             static fn(array $binding): bool => in_array($binding['header'], Sdk_Text::HEADERS, true));
     }
+    \Scpp\Api\renderStringAdapters($plan, $files);
     \Scpp\Api\renderTextHelpers($plan, $files);
-    \Scpp\Api\renderTextBuilders($plan, $files);
+    // The exported implementation and installed C++ consumers share the very
+    // same aggregate. Its implicit special members use ordinary buffer owners.
+    require_once "$root/compiler/05_backend/emit_cpp/unit.php";
+    $files['public/scpp/detail/builder_storage.hpp'] = "#pragma once\n#include <scpp/string.hpp>\n#include <scpp/detail/buffer_boot.hpp>\n"
+        . file_get_contents("$root/compiler/05_backend/native/compact_buffer.hpp");
+    foreach ($plan['text_builders'] as $name => $builder) {
+        $members = '';
+        foreach (library_value::from($name)->fields() as $field => $slot) {
+            $type = $slot === 'i64' ? 'int64_t' : Scalar_Cpp::owner_type($slot);
+            $members .= "    $type f_$field{};\n";
+        }
+        $files['public/' . $builder['header']] = "#pragma once\n#include <scpp/detail/builder_storage.hpp>\n"
+            . "\nnamespace scpp {\nstruct $name {\n$members};\n}\n" . lowered_layout::storage_checks($name);
+    }
     \Scpp\Api\renderStringable($plan, $files);
     foreach (Sdk_Text::HEADERS as $name) {
         if (!is_dir(dirname("$dir/$name"))) mkdir(dirname("$dir/$name"), 0777, true);

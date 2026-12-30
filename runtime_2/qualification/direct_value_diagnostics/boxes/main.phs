@@ -1,0 +1,19 @@
+var_dump([]);
+var_dump(["second" => "x\0y", "first" => 3]);
+var_dump(packed());
+var_dump(shared());
+$scalar mixed = null;
+var_dump($scalar);
+$scalar = "v\0x";
+var_dump($scalar);
+$node dynamic = [];
+$leaf dynamic = ["label" => "x"];
+try {
+    $node["self"] = $node;
+    $node["first"] = $leaf;
+    $node["second"] = $leaf;
+    var_dump($node);
+} finally {
+    $node->clear();
+}
+return 0;

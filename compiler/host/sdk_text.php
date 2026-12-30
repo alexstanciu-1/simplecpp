@@ -25,6 +25,6 @@ final class Sdk_Text
 		'scpp/str/string_utf8_is_valid.hpp', 'scpp/str/string_utf8_codepoint_at.hpp',
 		'scpp/str/string_utf8_codepoint_count.hpp', 'scpp/str/string_utf8_slice_codepoints.hpp',
 		'scpp/str/hash_string.hpp', 'scpp/str/content_sha256.hpp',
-		'scpp/str/text_builder.hpp', 'scpp/str/string_parts_builder.hpp',
+		'scpp/detail/builder_storage.hpp', 'scpp/str/text_builder.hpp', 'scpp/str/string_parts_builder.hpp',
 	];
 }

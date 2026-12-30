@@ -3,6 +3,12 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Prepared physical transport for a collection payload used by a source-local result. */
+enum source_result_transport
+{
+	case compact_record;
+}
+
 /** Shared carrier transport; e.g. nullable<int> wraps an approved int conversion or checks one payload extraction. */
 abstract class carrier_type_definition extends type_definition implements presence_test_type
 {
@@ -184,7 +190,8 @@ abstract class carrier_type_definition extends type_definition implements presen
 			$type instanceof shared_record_type_definition => '!' . $type->lower_cpp_condition('r.checked_ref()'),
 			default => throw new \LogicException('Expected a null-capable result payload'),
 		};
-		return '([](const auto& r) { return r.has_value() && (' . $null . '); }(' . $value . '))';
+		$present = $this->has_error_alternative() ? '' : 'r.has_value() && ';
+		return '([](const auto& r) { return ' . $present . '(' . $null . '); }(' . $value . '))';
 	}
 
 	/** Compare only active payloads and negate the completed equality once.
@@ -240,6 +247,11 @@ abstract class carrier_type_definition extends type_definition implements presen
 		}
 		$this->require_extraction($site, conversion_context::assignment);
 		return $payload;
+	}
+
+	public function checked_payload_operators(): bool
+	{
+		return false;
 	}
 
 	public function update_operand(flavor $flavor, bool $direct = true): ?type_definition
@@ -349,6 +361,15 @@ abstract class carrier_type_definition extends type_definition implements presen
 	}
 }
 
+/** Published eager operators check this result before reading its payload. */
+trait checked_payload_operators
+{
+	public function checked_payload_operators(): bool
+	{
+		return true;
+	}
+}
+
 /** An exact wrapper fallback is published separately from plain payload fallback. */
 trait homogeneous_coalescing
 {
@@ -392,6 +413,16 @@ abstract class nullable_type_definition extends carrier_type_definition implemen
 	final public function operand_payload(): type_definition
 	{
 		return $this->resolved_payload();
+	}
+
+	/** Read installed physical storage without requiring a refreshed reference SDK catalog.
+	 * @return array<string,mixed>|null
+	 */
+	public static function reserved_layout(string $slot): ?array
+	{
+		static $layouts;
+		$layouts ??= defined(type_registry::class . '::NULLABLE_STORAGE') ? type_registry::NULLABLE_STORAGE : [];
+		return $layouts[$slot] ?? null;
 	}
 }
 
@@ -600,14 +631,16 @@ final class nullable_record_type_definition extends application_optional_type im
 	use composed_async_task;
 	use collection_specializations;
 
+	/** CONSTRUCTOR */
 	public function __construct(record_type_definition $payload)
 	{
 		parent::__construct($payload);
 	}
 
+	/** METHODS */
 	public function storage_facts(): int /** uint32 */
 	{
-		$facts = $this->payload_type->storage_facts();
+		$facts = $this->payload_lifetime();
 		return Value_Storage::MANAGED | ($facts & ~(Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::OPTIONAL_ELEMENT));
 	}
 
@@ -622,7 +655,7 @@ final class nullable_record_type_definition extends application_optional_type im
 	/** Ordinary assignment must handle both possible states of an existing destination. */
 	public function require_write(ast_node $site, bool $clear): void
 	{
-		$facts = $this->payload_type->storage_facts();
+		$facts = $this->payload_lifetime();
 		if ($clear ? ($facts & Value_Storage::RETIRE) : Value_Storage::can_replace($facts)) return;
 		$operation = $clear ? 'retirement' : 'replacement';
 		throw new diagnostic($site->source(), $site->byte_start(), "Nullable $operation unavailable for " . $this->payload_type->name);
@@ -630,24 +663,106 @@ final class nullable_record_type_definition extends application_optional_type im
 
 	public function supports_copy_assignment(): bool
 	{
-		return Value_Storage::can_replace($this->payload_type->storage_facts()) && parent::supports_copy_assignment();
+		return Value_Storage::can_replace($this->payload_lifetime()) && parent::supports_copy_assignment();
 	}
 
 	public function supports_move_assignment(): bool
 	{
-		return Value_Storage::can_replace($this->payload_type->storage_facts()) && parent::supports_move_assignment();
+		return Value_Storage::can_replace($this->payload_lifetime()) && parent::supports_move_assignment();
 	}
 
 	/** The native optional container copies its payload directly and cannot retain raw handles. */
 	public function supports_collection_copy(): bool
 	{
-		$facts = $this->payload_type->storage_facts();
-		return ($facts & Value_Storage::OPTIONAL_ELEMENT) && !($facts & Value_Storage::OWNER) && $this->payload_type->supports_collection_copy();
+		$facts = $this->payload_lifetime();
+		return self::reserved_owner($this->payload_type) === null && ($facts & Value_Storage::OPTIONAL_ELEMENT)
+			&& !($facts & Value_Storage::OWNER) && $this->payload_type->supports_collection_copy();
 	}
 
 	public function lower_cpp_condition(string $value, bool $negated = false): string
 	{
 		return ($negated ? '!' : '') . $this->lower_cpp_presence($value);
+	}
+
+	/** Apply the guarded range proof only to this nullable wrapper. */
+	private function payload_lifetime(): int /** uint32 */
+	{
+		$facts = $this->payload_type->storage_facts();
+		return Element_Provider::nullable_inline_nested_payload($this->payload_type)
+			? $facts | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT : $facts;
+	}
+
+	/** STATIC METHODS */
+	/** Target-selected state for the authorized authored collection. @return array<string,mixed>|null */
+	public static function authored_reserved_owner(record_type_definition $type): ?array
+	{
+		$origin = $type->application?->origin;
+		$family = $origin?->standard_family;
+		if (!Generic_Policy::compact_buffers() || $family === null
+			|| $origin->root()->type_availability->source_collection !== $family) return null;
+		$layout = self::reserved_layout('nullable_' . $family);
+		return ($layout['payload'] ?? null) === $family ? $layout : null;
+	}
+
+	/** Check that the selected compact layout supports each argument's cleanup. */
+	public static function supports_reserved_owner(record_type_definition $type): bool
+	{
+		$arguments = $type->application?->arguments;
+		if ($arguments === null) return false;
+		$layout = self::authored_reserved_owner($type);
+		$key = $arguments[1] ?? null;
+		if (($layout['payload'] ?? null) === 'hash' && Generic_Policy::projected_locals()
+			&& $key instanceof shared_record_type_definition && $key->has_hash_policy()
+			&& Generic_Capabilities::supports_element($key) && Element_Provider::range($key)) {
+			unset($arguments[1]);
+		}
+		// In both canonical collections the first argument is the stored value.
+		$value = $arguments[0] ?? null;
+		$nested_hash_value = ($layout['payload'] ?? null) === 'hash' && $key === type_string::instance()
+			&& $value instanceof self
+			&& $value->payload_type->application?->arguments === [type_string::instance(), type_string::instance()]
+			&& Element_Provider::nullable_reserved_element($value);
+		if ((($layout['shared_value'] ?? false) && $value instanceof shared_record_type_definition)
+			|| ($layout !== null && self::qualified_scalar_value($value)) || $nested_hash_value) {
+			$arguments = array_slice($arguments, 1);
+		}
+		return array_all($arguments, self::reserved_owner_child(...));
+	}
+
+	/** Select physical storage after the element lifetime has been qualified. @return array<string,mixed>|null */
+	public static function reserved_owner(record_type_definition $type): ?array
+	{
+		$layout = self::authored_reserved_owner($type);
+		return $layout !== null && self::supports_reserved_owner($type) ? $layout : null;
+	}
+
+	/** A qualified scalar or nominal slot retains its own lifetime inside the reserved owner. */
+	private static function qualified_scalar_value(?type_definition $type): bool
+	{
+		if (!Generic_Policy::projected_locals() || $type === null) return false;
+		$optional = $type instanceof nullable_type_definition;
+		$payload = $optional ? $type->operand_payload() : $type;
+		$known = $payload instanceof enum_type_definition
+			? $payload->prepared() && $payload->backing()->integer_fits_int64()
+			: $optional && ($payload === type_string::instance() || $payload === type_bool::instance()
+				|| (type_registry::is_numeric_scalar($payload)
+					&& ($payload->scalar_kind() === value_kind::floating || $payload->integer_fits_int64())));
+		return $known && Element_Provider::range($type);
+	}
+
+	/** The pilot qualifies recursive storage cleanup without authored or shared-release callbacks. */
+	private static function reserved_owner_child(type_definition $type): bool
+	{
+		if ($type instanceof buffer_type_definition) return self::reserved_owner_child($type->element_type);
+		if ($type instanceof generic_parameter_type || $type instanceof nullable_type_definition
+			|| $type instanceof record_handle_definition || $type instanceof owned_callable_type) return false;
+		if ($type instanceof record_type_definition) {
+			return $type->layout_ready() && $type->base() === null && !$type->declaration instanceof ast_payload_enum_declaration
+				&& !($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+				&& array_all($type->declaration->fields, static fn(ast_instance_field $field) => self::reserved_owner_child($field->type_def()));
+		}
+		return $type->scalar_kind() === value_kind::string || $type->scalar_kind() === value_kind::boolean
+			|| $type->scalar_kind() === value_kind::floating || $type->integer_value_bits() !== null;
 	}
 }
 
@@ -663,6 +778,18 @@ final class aggregate_result_type_definition extends result_type_definition
 	}
 
 	/** METHODS */
+	/** The inline text sentinel uses the published scalar string protocols. */
+	public function has_reserved_text_alternatives(): bool
+	{
+		return $this->family === 'result_or_bool' && $this->payload_type === type_string::instance()
+			&& isset(type_registry::NULLABLE_STORAGE['ir_bool_text']);
+	}
+
+	public function checked_payload_operators(): bool
+	{
+		return $this->has_reserved_text_alternatives();
+	}
+
 	public function supports_coalescing(): bool
 	{
 		return false;
@@ -705,6 +832,13 @@ final class aggregate_result_type_definition extends result_type_definition
 		return [type_registry::RECORD_RESULT_HEADER];
 	}
 
+	/** The cooperative slice uses the existing checked, source-only unique carrier. */
+	public function supports_cooperative_unique_result(): bool
+	{
+		return $this->family === 'result' && self::authored_unique($this->family, $this->payload_type)
+			&& async_task_binding::cooperative_words();
+	}
+
 	/** STATIC METHODS */
 	/** Intern by protocol and exact success type without keeping old revisions alive. */
 	public static function of(string $family, type_definition $payload): self
@@ -718,6 +852,73 @@ final class aggregate_result_type_definition extends result_type_definition
 			$types[$payload] = \WeakReference::create($type);
 		}
 		return $type;
+	}
+
+	/** An ordinary result can carry a nominal enum using the qualified signed-word storage. */
+	public static function supports_word_enum(string $family, type_definition $payload): bool
+	{
+		if ($family !== 'result' || !defined(type_registry::class . '::AUTHORED_ENUM_RESULTS') || !type_registry::AUTHORED_ENUM_RESULTS) return false;
+		$enum = $payload instanceof nullable_enum_type_definition ? $payload->payload_type : $payload;
+		return $enum instanceof enum_type_definition && $enum->prepared() && $enum->backing()->integer_fits_int64();
+	}
+
+	/** The staged owner result supports copyable strong and weak handles to authored structs. */
+	public static function authored_owner(type_definition $type): bool
+	{
+		return ($type instanceof shared_record_type_definition || $type instanceof weak_record_type_definition)
+			&& $type->payload->declaration->kind === record_kind::structure
+			&& $type->payload->application?->origin->standard_family === null
+			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
+	}
+
+	/** A required authored data-class value uses the same checked shared-owner result. */
+	public static function authored_checked_class(type_definition $type): bool
+	{
+		return $type instanceof shared_record_type_definition && $type->required
+			&& $type->payload->declaration->kind === record_kind::class_type && $type->payload->declaration->is_data
+			&& $type->payload->application === null && !$type->payload->exception_descendant()
+			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
+	}
+
+	/** Source-only unique results deliver a general owner through the tagged aggregate. */
+	public static function authored_unique(string $family, type_definition $type): bool
+	{
+		return ($family === 'result' || $family === 'result_or_bool') && $type instanceof unique_record_type_definition
+			&& $type->payload->declaration->kind === record_kind::structure && $type->payload->application === null
+			&& defined(type_registry::class . '::AUTHORED_UNIQUE_RESULTS') && type_registry::AUTHORED_UNIQUE_RESULTS;
+	}
+
+	/** Select the staged sentinel capability for the exact authored inline payload. */
+	public static function authored_inline_record_sentinel(string $family, type_definition $payload): ?string
+	{
+		if ($family === 'result_or_bool' && Library_Opaque_Record::mysqli_query_payload($payload)) return 'mysqli-query-result';
+		$record = $payload instanceof nullable_record_type_definition ? $payload->payload_type : $payload;
+		if (!$record instanceof record_type_definition || $record->declaration->kind !== record_kind::structure
+			|| $record->application !== null) return null;
+		if ($family === 'result_or_false' && $record === $payload
+			&& defined(type_registry::class . '::AUTHORED_FALSE_INLINE_RECORDS') && type_registry::AUTHORED_FALSE_INLINE_RECORDS) {
+			return 'authored-false-inline-record';
+		}
+		if ($family === 'result_or_bool' && $payload instanceof nullable_record_type_definition
+			&& defined(type_registry::class . '::AUTHORED_NULLABLE_RECORD_SENTINELS') && type_registry::AUTHORED_NULLABLE_RECORD_SENTINELS) {
+			return 'authored-sentinel-nullable-record';
+		}
+		return null;
+	}
+
+	/** Check the published result shape without replacing the applied collection identity. */
+	public static function authored_collection(string $family, type_definition $type): bool
+	{
+		$collection = library_collection::authored($type);
+		return $collection !== null && defined(type_registry::class . '::AUTHORED_AGGREGATE_RESULTS')
+			&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $collection->name . '>']);
+	}
+
+	/** The packed-history catalog supplies a complete managed false-only box carrier. */
+	public static function authored_boxed_sentinel(string $family, type_definition $type): bool
+	{
+		return $family === 'result_or_false' && $type instanceof inline_box_type_definition && $type->name === 'mixed'
+			&& inline_box_type_definition::has_private_packed_history();
 	}
 
 	/** Source publication requires a complete transfer strategy for the success slot. */

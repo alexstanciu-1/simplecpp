@@ -1,0 +1,301 @@
+namespace json_reader_internal;
+
+use function json_document_internal\consume_space;
+use function json_document_internal\document_failure_detail;
+use function json_document_internal\invalid_utf8_offset;
+use function json_document_internal\is_digit;
+use function json_document_internal\read_signed_integer;
+use function json_document_internal\scan_number;
+use function json_document_internal\scan_quoted;
+
+class ReaderFrame {
+    public readonly bool $object;
+    public readonly ?ReaderFrame $parent;
+    public bool $first = true;
+    public int $index = 0;
+    public int $key_start = 0;
+    public int $key_width = 0;
+    public hash<int,string> $keys;
+
+    public function __construct(bool $object, ?ReaderFrame $parent) {
+        $this->object = $object;
+        $this->parent = $parent;
+    }
+}
+
+class Reader {
+    private string $input = "";
+    private string $file = "";
+    private string $key = "";
+    private int $length = 0;
+    private int $offset = 0;
+    private int $limit = 0;
+    public private(set) int $depth = 0;
+    private ?ReaderFrame $top;
+    private bool $started = false;
+    private bool $initialized = false;
+    private bool $pending = true;
+    private bool $selected = false;
+    private bool $failed = false;
+    private bool $finished = false;
+
+    public private(set) int $error_status = 0;
+    public private(set) int $error_offset = 0;
+    public private(set) string $error_detail = "";
+
+    public function start(const string &$input, const string &$file, int $limit): result<bool> {
+        if ($this->started) { return new Exception("JSON reader cannot be restarted"); }
+        $this->started = true;
+        $this->file = $file;
+        if ($limit < 1 || $limit > 256) { return new Exception($this->failure(0, "max_depth must be 1..256", 16)); }
+        $invalid = invalid_utf8_offset($input);
+        if ($invalid >= 0) { return new Exception($this->failure($invalid, "invalid UTF-8", 17)); }
+        $this->input = $input;
+        $this->length = strlen($input);
+        $this->limit = $limit;
+        $this->initialized = true;
+        return true;
+    }
+
+    private function failure(int $offset, string $message, int $status = 25): string {
+        $this->failed = true;
+        $this->error_status = $status;
+        $this->error_offset = $offset;
+        $this->error_detail = $message;
+        return $this->file . ": byte " . (string)$offset . " at " . $this->error_path() . ": " . $message;
+    }
+
+    // An open child keeps its ancestors on their selected members. Decode the
+    // path from those frame positions only when formatting a diagnostic.
+    private function error_path(): string {
+        $frame = $this->top;
+        if ($frame !== null && !$this->selected) { $frame = $frame->parent; }
+        $suffix string = "";
+        while ($frame !== null) {
+            $component = $frame->object
+                ? substr($this->input, $frame->key_start, $frame->key_width)
+                : (string)($frame->index - 1);
+            $suffix = "[" . $component . "]" . $suffix;
+            $frame = $frame->parent;
+        }
+        return "$" . $suffix;
+    }
+
+    // The diagnostic identifies the offending byte. The cursor may already
+    // have consumed that byte when it reports the terminal state on a later call.
+    private function lexical_failure(int $error, int $status): string {
+        $cursor = match ($status) {
+            42, 43, 45, 47 => $error + 1,
+            49, 50 => $error + 4,
+            51 => $this->length,
+            31 => $error === $this->offset && $this->peek() === 45 ? $error + 1 : $error,
+            default => $error
+        };
+        $this->offset = $cursor;
+        $empty string = "";
+        return $this->failure($error, document_failure_detail($status, $empty), $status);
+    }
+
+    private function ready(): result<bool> {
+        if (!$this->initialized) { return new Exception("JSON reader is not initialized"); }
+        if ($this->failed) { return new Exception($this->failure($this->offset, "JSON reader is failed")); }
+        return true;
+    }
+
+    private function peek(): int {
+        return $this->offset < $this->length ? (int)$this->input[$this->offset] : -1;
+    }
+
+    private function skip_space(): void {
+        $offset = $this->offset;
+        consume_space($this->input, $offset, $this->length);
+        $this->offset = $offset;
+    }
+
+    public function kind(): result<string> {
+        $ready = $this->ready();
+        if (!is_success($ready)) { return $ready->error(); }
+        if (!$this->pending || $this->finished) { return new Exception($this->failure($this->offset, "no selected JSON value")); }
+        $this->skip_space();
+        $byte = $this->peek();
+        $kind = match ($byte) {
+            123 => "object", 91 => "array", 34 => "string", 116, 102 => "boolean", 110 => "null",
+            default => ""
+        };
+        if ($kind !== "") { return move($kind); }
+        if ($byte === 45 || is_digit($byte)) { return "number"; }
+        return new Exception($this->failure($this->offset, "unexpected character", 19));
+    }
+
+    private function require_kind(string $expected): result<bool> {
+        $selection = $this->kind();
+        if (!is_success($selection)) { return $selection->error(); }
+        $kind string = $selection;
+        if ($kind !== $expected) { return new Exception($this->failure($this->offset, "expected " . $expected)); }
+        return true;
+    }
+
+    public function begin(bool $object): result<bool> {
+        $kind = $this->require_kind($object ? "object" : "array");
+        if (!is_success($kind)) { return $kind->error(); }
+        if ($this->depth >= $this->limit) { return new Exception($this->failure($this->offset, "nesting limit exceeded", 18)); }
+        $frame = new ReaderFrame($object, $this->top);
+        $this->top = move($frame);
+        $this->selected = false;
+        ++$this->depth;
+        ++$this->offset;
+        $this->pending = false;
+        return true;
+    }
+
+    public function next(bool $object): result<bool> {
+        $ready = $this->ready();
+        if (!is_success($ready)) { return $ready->error(); }
+        $top = $this->top;
+        if ($this->pending || $top === null || $top->object !== $object) {
+            return new Exception($this->failure($this->offset, "consume selected value before advancing the matching container"));
+        }
+        $this->selected = false;
+        $this->skip_space();
+        $close = $object ? 125 : 93;
+        if ($this->peek() === $close) {
+            ++$this->offset;
+            --$this->depth;
+            $this->top = $top->parent;
+            $this->selected = $this->top !== null;
+            return false;
+        }
+        if (!$top->first) {
+            if ($this->peek() !== 44) { return new Exception($this->failure($this->offset, "expected comma or container end", 22)); }
+            ++$this->offset;
+            $this->skip_space();
+        }
+        $top->first = false;
+        if ($object) {
+            $start = $this->offset;
+            $end = $start;
+            $error = $start;
+            $reason = 0;
+            $key string = scan_quoted($this->input, $start, $end, $error, $reason);
+            if ($reason !== 0) { return new Exception($this->lexical_failure($error, 40 + $reason)); }
+            $this->offset = $end;
+            $top->key_start = $start;
+            $top->key_width = $end - $start;
+            $this->selected = true;
+            if (isset($top->keys[$key])) {
+                $raw = substr($this->input, $start, $end - $start);
+                return new Exception($this->failure($start, "duplicate object key " . $raw, 23));
+            }
+            $top->keys[$key] = $start;
+            $this->key = move($key);
+            $this->skip_space();
+            $delimiter = $this->peek();
+            if ($delimiter === -1) { return new Exception($this->failure($this->offset, "unexpected end of input", 41)); }
+            ++$this->offset;
+            if ($delimiter !== 58) { return new Exception($this->failure($this->offset - 1, "expected ':'", 24)); }
+        } else {
+            ++$top->index;
+            $this->selected = true;
+        }
+        $this->pending = true;
+        return true;
+    }
+
+    public function property_name(): result<string> {
+        $ready = $this->ready();
+        if (!is_success($ready)) { return $ready->error(); }
+        $top = $this->top;
+        if (!$this->pending || $top === null || !$top->object) {
+            return new Exception($this->failure($this->offset, "no selected object property"));
+        }
+        return $this->key;
+    }
+
+    public function read_string(): result<string> {
+        $kind = $this->require_kind("string");
+        if (!is_success($kind)) { return $kind->error(); }
+        $start = $this->offset;
+        $end = $start;
+        $error = $start;
+        $reason = 0;
+        $text string = scan_quoted($this->input, $start, $end, $error, $reason);
+        if ($reason !== 0) { return new Exception($this->lexical_failure($error, 40 + $reason)); }
+        $this->offset = $end;
+        $this->pending = false;
+        return move($text);
+    }
+
+    private function number_token(): result<string> {
+        $start = $this->offset;
+        $end = $start;
+        $error = $start;
+        $reason = scan_number($this->input, $start, $end, $error);
+        if ($reason !== 0) { return new Exception($this->lexical_failure($error, 30 + $reason)); }
+        $this->offset = $end;
+        return substr($this->input, $start, $end - $start);
+    }
+
+    public function read_number(): result<string> {
+        $kind = $this->require_kind("number");
+        if (!is_success($kind)) { return $kind->error(); }
+        $number = $this->number_token();
+        if (is_success($number)) { $this->pending = false; }
+        return $number;
+    }
+
+    public function read_integer(): result<int> {
+        $kind = $this->require_kind("number");
+        if (!is_success($kind)) { return $kind->error(); }
+        $start = $this->offset;
+        $number = $this->number_token();
+        if (!is_success($number)) { return $number->error(); }
+        $text string = $number;
+        $value = 0;
+        if (read_signed_integer($text, $value) !== 0) {
+            return new Exception($this->failure($start, "expected signed 64-bit integer spelling"));
+        }
+        $this->pending = false;
+        return $value;
+    }
+
+    private function literal(string $expected): result<bool> {
+        $width = strlen($expected);
+        if ($this->length - $this->offset < $width || substr($this->input, $this->offset, $width) !== $expected) {
+            return new Exception($this->failure($this->offset, "invalid literal", 20));
+        }
+        $this->offset += $width;
+        $this->pending = false;
+        return true;
+    }
+
+    public function read_boolean(): result<bool> {
+        $kind = $this->require_kind("boolean");
+        if (!is_success($kind)) { return $kind->error(); }
+        $value = $this->peek() === 116;
+        $read = $this->literal($value ? "true" : "false");
+        if (!is_success($read)) { return $read->error(); }
+        return $value;
+    }
+
+    public function read_null(): result<bool> {
+        $kind = $this->require_kind("null");
+        if (!is_success($kind)) { return $kind->error(); }
+        return $this->literal("null");
+    }
+
+    public function finish_document(): result<bool> {
+        $ready = $this->ready();
+        if (!is_success($ready)) { return $ready->error(); }
+        if ($this->pending || $this->top !== null) { return new Exception($this->failure($this->offset, "unconsumed JSON value")); }
+        $this->skip_space();
+        if ($this->offset !== $this->length) { return new Exception($this->failure($this->offset, "trailing non-whitespace after JSON value", 21)); }
+        $this->finished = true;
+        return true;
+    }
+
+    public function reject(const string &$message): result<bool> {
+        $ready = $this->ready();
+        if (!is_success($ready)) { return $ready->error(); }
+        return new Exception($this->failure($this->offset, $message));
+    }
+}

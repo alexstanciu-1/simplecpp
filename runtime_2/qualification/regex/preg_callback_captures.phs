@@ -1,0 +1,59 @@
+function captured_limit(string &$text): int {
+    $text = "modified";
+    return 1;
+}
+
+$owned = str_repeat("é", 70);
+$out = "prior";
+$n = 0;
+take($out, $ok) = preg_replace_callback("/a/", fn(vector<string> $row): string => $owned . $row[0],
+                                       "aa", captured_limit($owned), $n);
+if (!$ok || $out !== str_repeat("é", 70) . "aa" || $owned !== "modified" || $n !== 1) {return 1;}
+
+$delta = 3;
+$show = true;
+take($out, $ok) = preg_replace_callback("/b/", fn(vector<string> $row): string => $show ? $row[0] . (string)$delta : "",
+                                       "bb", -1, $n);
+if (!$ok || $out !== "b3b3" || $n !== 2) {return 2;}
+
+$flags = PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL;
+$rules vector<string> = ["/(?<utf>é)/u", "/(?<next>x)(?<tail>r)?/u"];
+$pad = "αx";
+take($out, $ok) = preg_replace_callback($rules, function(hash<regex_nullable_offset_capture,string> $row) use ($pad, $delta): string {
+    $cell = $row["0"];
+    $text = $cell->text;
+    if ((string)$text === "é") {return $pad;}
+    return (string)($cell->byte_offset + $delta);
+}, "πé", -1, $n, $flags);
+if (!$ok || $out !== "πα7" || $n !== 2) {return 3;}
+
+$replacement = "b";
+$tail = str_repeat("中", 60);
+$v vector<string> = ["aa", "a", "m"];
+$packed vector<string> = ["prior"];
+take($packed, $ok) = preg_replace_callback_array([
+    "/a/" => fn(vector<string> $row): string => $replacement,
+    "/b/" => fn($row): string => $tail,
+], $v, 1, $n);
+if (!$ok || count($packed) !== 3 || $packed[0] !== $tail . "a" || $packed[1] !== $tail
+    || $packed[2] !== "m" || $n !== 4) {return 4;}
+
+$expected = 97;
+$n = $expected;
+try {
+    take($packed, $ok) = preg_replace_callback_array([
+        "/a/" => fn(vector<string> $row): string => $replacement,
+        "/b/" => function(vector<string> $row) use ($tail): string {throw new Exception($tail);},
+    ], $v, 1, $n);
+    return 5;
+} catch (Exception $error) {
+    if ($error->get_message() !== $tail || $n !== $expected || $packed[0] !== $tail . "a" || $packed[1] !== $tail) {return 6;}
+}
+
+$invalid vector<string> = ["/a/", "/[/"];
+take($out, $ok) = preg_replace_callback($invalid, fn(vector<string> $row): string => $replacement,
+                                       "aa", -1, $n);
+if ($ok || $out !== "πα7" || $n !== 2) {return 7;}
+
+echo "verified";
+return 0;

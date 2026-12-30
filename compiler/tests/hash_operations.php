@@ -158,7 +158,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		. $v . "[] = $k / $item;" . $h . "[$k % $item] = $k / $item; echo "
 		. $v . '[0], ' . $h . "[$k % $item]; return 8;";
 	$cpp = Lowered_Cpp_Program::standalone($prepare($checked));
-	verify(substr_count($cpp, 'scpp::int64_divide(') === 2 && substr_count($cpp, 'scpp::int64_remainder(') === 2,
+	verify(substr_count($cpp, 'std::domain_error("division_by_zero")') === 2 && substr_count($cpp, 'std::domain_error("modulo_by_zero")') === 2,
 		'Collection arguments must use checked arithmetic once per expression');
 	$fixtures[$flavor->name . '-checked-arguments'] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('22')];
 

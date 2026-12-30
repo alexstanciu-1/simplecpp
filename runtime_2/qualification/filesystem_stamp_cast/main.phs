@@ -1,0 +1,7 @@
+$args = cli_arguments();
+$before string = $args[1];
+$selected string = $args[2];
+$stamp = (file_stamp)fs_file_stamp($before);
+$visits = 0;
+try { $stamp = (file_stamp)fs_file_stamp(observed_path($visits, $selected)); }
+finally { echo $visits, ":", $stamp->mtime, ":", $stamp->size; }

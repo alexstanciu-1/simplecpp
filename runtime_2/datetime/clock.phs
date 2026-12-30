@@ -1,0 +1,73 @@
+namespace datetime;
+
+function check_clock_status(int $status): void {
+	if ($status === 1) {
+		throw \datetime_clock_failure("datetime host clock read failed");
+	}
+	if ($status === 2) {
+		throw \datetime_clock_failure("datetime host clock sample is invalid");
+	}
+	if ($status !== 0) {
+		throw \datetime_clock_failure("datetime duration is outside target range");
+	}
+}
+
+export function now_unix_seconds(): int {
+	$status = 0;
+	$value = \datetime_clock_now_unix_seconds($status);
+	check_clock_status($status);
+	return $value;
+}
+
+export function now_unix_millis(): int {
+	$status = 0;
+	$value = \datetime_clock_now_unix_millis($status);
+	check_clock_status($status);
+	return $value;
+}
+
+export function monotonic_millis(): int {
+	$status = 0;
+	$value = \datetime_clock_monotonic_millis($status);
+	check_clock_status($status);
+	return $value;
+}
+
+export function monotonic_micros(): uint64 {
+	$status = 0;
+	$value = \datetime_clock_monotonic_micros($status);
+	check_clock_status($status);
+	return $value;
+}
+
+export function monotonic_nanos(): uint64 {
+	$status = 0;
+	$value = \datetime_clock_monotonic_nanos($status);
+	check_clock_status($status);
+	return $value;
+}
+
+export function sleep_millis(int $millis): void {
+	while ($millis > 0) {
+		$chunk = $millis > 86400000 ? 86400000 : $millis;
+		if (!\datetime_sleep_chunk($chunk)) {
+			throw \datetime_clock_failure("datetime host sleep failed");
+		}
+		$millis -= $chunk;
+	}
+}
+
+export function microtime(): string {
+	$seconds = 0;
+	$nanos = 0;
+	$status = \datetime_realtime_parts($seconds, $nanos);
+	check_clock_status($status);
+	// The normalized sample already holds floored seconds and a nonnegative fraction.
+	$fraction = $nanos / 1000;
+	$text = "0.00000000 ";
+	for ($i = 7; $i >= 2; --$i) {
+		$text[$i] = (byte)(48 + $fraction % 10);
+		$fraction = $fraction / 10;
+	}
+	return $text . (string)$seconds;
+}

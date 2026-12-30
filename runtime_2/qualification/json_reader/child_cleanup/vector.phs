@@ -1,0 +1,32 @@
+data class TrackedRow {
+    public readonly string $label;
+    public function __destruct() { echo "row:", $this->label, "|"; }
+}
+
+data class Rows {
+    public readonly vector<TrackedRow> $items;
+    public readonly vector<int> $numbers;
+    public readonly vector<string> $words;
+}
+
+$input = '{"items":[{"label":"saved"},{"label":"retained"}],"numbers":[-7,0,42],"words":["a\u0000b","heap-backed word past inline size"]}';
+$previous Rows = json_decode_as<Rows>($input);
+if ($previous->items[0]->label !== "saved" || $previous->numbers[0] !== -7 || $previous->numbers[2] !== 42
+    || $previous->words[0] !== "a\0b" || $previous->words[1] !== "heap-backed word past inline size") { return 1; }
+
+$args = cli_arguments();
+if (count($args) < 2) {
+    echo "verified|";
+    return 0;
+}
+
+$reader = json_pull_reader_create();
+$file = "rows.json";
+$text = '{"words":[],"numbers":[],"items":[{"label":"first"},{"label":"second"},{"label":false}]}';
+$ready bool = $reader->start($text, $file, 128);
+if (!$ready) { return 2; }
+try {
+    try { $previous = Rows::decode($reader); }
+    finally { echo "prior:", $previous->items[0]->label, "|"; }
+} catch (Exception $error) { echo "unexpected catch|"; }
+return 3;

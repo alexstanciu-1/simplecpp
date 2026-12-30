@@ -1,0 +1,7 @@
+function optional_text(int &$calls, bool $present): ?string {
+    ++$calls;
+    if (!$present) { return null; }
+    return "managed optional content with binary\0tail";
+}
+function box_float(?float $value): dynamic { return $value; }
+function read_box(mixed $value): string { return (string)$value; }

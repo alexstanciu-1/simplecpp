@@ -1,0 +1,115 @@
+namespace regex;
+
+function append_preg_boxed_plain_columns(const string &$pairs, const string &$subject, int $count,
+                                         const string &$names, int $stride, int $hits, int &$widest,
+                                         mixed &$output): void {
+    // Unflagged columns appear as captures are reported, even after an earlier alias.
+    for ($group = 0; $group < $count; ++$group) {
+        if ($group >= $widest) {
+            $output[$group] = [];
+            for ($previous = 0; $previous < $hits; ++$previous) {$output[$group][] = "";}
+        }
+        $output[$group][] = capture_text($pairs, $subject, $group << 4);
+    }
+    for ($group = $count; $group < $widest; ++$group) {$output[$group][] = "";}
+    if ($count > $widest) {$widest = $count;}
+
+    // Each duplicate name-table entry appends a cell to its shared column.
+    $size = strlen($names);
+    for ($at = 0; $at < $size; $at += $stride) {
+        $group = capture_name_group($names, $at);
+        $name = capture_name($names, $at, $stride);
+        if (!isset($output[$name])) {$output[$name] = [];}
+        $output[$name][] = $group < $count ? capture_text($pairs, $subject, $group << 4) : "";
+    }
+}
+
+function collect_preg_all_boxed(const string &$pattern, const string &$subject, int $offset, int $order,
+                               int $flags, mixed &$output): result_or_false<int> {
+    $size = strlen($subject);
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+
+    $retry = 0;
+    $hits = 0;
+    $declared = 0;
+    $widest = 0;
+    $aliases hash<string,int> = [];
+    $columns mixed = [];
+    try {
+        $stride = 0;
+        $status = 0;
+        $names = \regex_pcre2_repeat_names($code, $stride, $status);
+        if ($status !== 0) {return false_sentinel;}
+        if ($flags !== 0) {
+            $aliases = capture_names_by_group($names, 0, $stride);
+            $groups = \regex_pcre2_repeat_capture_count($code);
+            if ($groups < 0) {return false_sentinel;}
+            $declared = $groups + 1;
+            if ($order !== 2) {
+                $empty mixed = [];
+                for ($group = 0; $group < $declared; ++$group) {$columns[] = $empty;}
+            }
+        }
+        for (;;) {
+            $pairs = next_repeated($subject, $size, $code, $data, $options, $offset, $retry, $status);
+            if ($status !== 0) {return false_sentinel;}
+            $bytes = strlen($pairs);
+            if ($bytes === 0) {break;}
+            $count = $bytes >> 4;
+            if ($flags === 0) {
+                if ($order === 2) {
+                    $output[] = make_preg_boxed_plain_row($pairs, $subject, $bytes, $names, 0, $stride);
+                } else {
+                    append_preg_boxed_plain_columns($pairs, $subject, $count, $names, $stride, $hits, $widest, $output);
+                }
+            } else if ($order === 2) {
+                $width = ($flags & 512) !== 0 ? $declared : $count;
+                $output[] = make_preg_boxed_flagged_row($pairs, $subject, $bytes, $width, $aliases, $flags);
+            } else {
+                for ($group = 0; $group < $declared; ++$group) {
+                    $at = $group << 4;
+                    $start = $at >= $bytes ? -1 : capture_offset($pairs, $at);
+                    $columns[$group][] = preg_boxed_cell($pairs, $subject, $at, $start, $flags);
+                }
+            }
+            ++$hits;
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+    if ($flags !== 0 && $order !== 2) {
+        for ($group = 0; $group < $declared; ++$group) {
+            $column = $columns[$group];
+            if ($aliases->has($group)) {$output[$aliases[$group]] = $column;}
+            $output[$group] = $column;
+        }
+    }
+    return $hits;
+}
+
+export function preg_all_boxed_from(const string &$pattern, const string &$subject, mixed &$matches,
+                                    int $flags, int $offset): result_or_false<int> {
+    $modifier = $flags & 768;
+    $order = $flags ^ $modifier;
+    \regex_require_plain_match_flags($order === 0 || $order === 1 || $order === 2);
+    $output mixed = [];
+    take($hits, $present) = collect_preg_all_boxed($pattern, $subject, $offset, $order, $modifier, $output);
+    if (!$present) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = move($output);
+    return $hits;
+}
+
+export function preg_all_boxed_flags(const string &$pattern, const string &$subject, mixed &$matches,
+                                     int $flags): result_or_false<int> {
+    return preg_all_boxed_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_all_boxed(const string &$pattern, const string &$subject, mixed &$matches): result_or_false<int> {
+    return preg_all_boxed_from($pattern, $subject, $matches, 0, 0);
+}

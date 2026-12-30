@@ -1,0 +1,3 @@
+function configure(const curl_handle &$handle, int $option, mixed $value): bool {
+    return curl_setopt($handle, $option, $value);
+}

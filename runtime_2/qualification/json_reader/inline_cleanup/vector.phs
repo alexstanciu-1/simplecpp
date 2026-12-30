@@ -1,0 +1,53 @@
+data struct TrackedRow {
+    public readonly string $label;
+    public readonly int $weight = 7;
+    public readonly string $note = "";
+    public function __destruct() { echo "row:", $this->label, ":", $this->weight, "|"; }
+}
+
+data class Rows {
+    public readonly vector<TrackedRow> $items;
+    public readonly int $tail;
+}
+
+function read_rows(const string &$input): result<Rows> {
+    return json_decode_as<Rows>($input);
+}
+
+$mode = count(cli_arguments()) - 1;
+$input = '{"items":[{"label":"saved row with heap-backed text"},{"label":"retained row with heap-backed text","weight":-5}],"tail":9}';
+$previous Rows = read_rows($input);
+echo "mode:", $mode, "|";
+if ($mode === 0) {
+    try {
+        $incoming = '{"items":[{"label":"first row with heap-backed text","note":"first note with heap-backed text"},{"label":"second row with heap-backed text","note":"second note with heap-backed text"},{"label":"third row with heap-backed text"},{"label":"fourth row with escaped\u0000null"}],"tail":10}';
+        take($previous, $error, $ok) = read_rows($incoming);
+        if (!$ok || count($previous->items) !== 4 || $previous->tail !== 10) return 4;
+    } finally { echo "selected:", count($previous->items), ":", $previous->tail, "|"; }
+} elseif ($mode === 1) {
+    $incoming = '{"items":[{"label":"first row with heap-backed text","note":"first note with heap-backed text"},{"label":"second row with heap-backed text","note":"second note with heap-backed text"},{"label":"partial row with heap-backed text","note":false}],"tail":10}';
+    take($previous, $error, $ok) = read_rows($incoming);
+    if ($ok || count($previous->items) !== 2 || $previous->tail !== 9) return 5;
+    echo $error->get_message(), "|";
+} elseif ($mode === 2) {
+    $incoming = '{"items":[{"label":"first row with heap-backed text","note":"first note with heap-backed text"},{"label":"second row with heap-backed text","note":"second note with heap-backed text"}],"tail":10} trailing';
+    take($previous, $error, $ok) = read_rows($incoming);
+    if ($ok || count($previous->items) !== 2 || $previous->tail !== 9) return 6;
+    echo $error->get_message(), "|";
+} elseif ($mode === 4) {
+    $incoming = '{"items":[{"label":"first row with heap-backed text","note":"first note with heap-backed text"},{"label":"second row with heap-backed text","note":"second note with heap-backed text"}],"tail":false}';
+    take($previous, $error, $ok) = read_rows($incoming);
+    if ($ok || count($previous->items) !== 2 || $previous->tail !== 9) return 6;
+    echo $error->get_message(), "|";
+} else {
+    $incoming = '{"items":[{"label":"first row with heap-backed text","note":"first note with heap-backed text"},{"label":"second row with heap-backed text","note":"second note with heap-backed text"},{"label":"partial row with heap-backed text","note":false}],"tail":10}';
+    $reader = json_pull_reader_create();
+    $file = "rows.json";
+    $ready bool = $reader->start($incoming, $file, 128);
+    if (!$ready) return 7;
+    try { $previous = Rows::decode($reader); }
+    finally { echo "previous:", count($previous->items), ":", $previous->tail, "|"; }
+    return 8;
+}
+echo "kept:", count($previous->items), ":", $previous->tail, "|";
+return 0;

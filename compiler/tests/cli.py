@@ -74,6 +74,10 @@ with tempfile.TemporaryDirectory() as directory:
     output = project / 'out'
     result = run('project', project, facts, output)
     assert result.returncode == 0, result.stderr
+    bundle = json.loads(Path(json.loads(result.stdout)['manifest']).read_text())
+    assert bundle['format'] == 'scpp-llvm-text-v1' and not bundle['bindings']
+    for flags in [('--ir-llvm', '--ir-cpp'), ('--ir-llvm', '--ir-llvm'), ('--native-model=Example',)]:
+        assert run('project', project, facts, output, *flags).returncode == 2
     inventory = json.loads((project / 'module.sources.json').read_text())
     assert list(inventory['modules'][project.name]) == ['helper.phs', 'main.phs'], inventory
     assert subprocess.check_output([php, classic]) == b'classic'

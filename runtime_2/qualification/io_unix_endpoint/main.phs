@@ -1,0 +1,26 @@
+
+$args = cli_arguments();
+$path string = $args[1];
+$listener = io_unix_listen($path);
+if (!io_unix_listening($listener) || io_unix_listening(io_unix_listen($path))) { return 1; }
+$none = io_unix_accept($listener,0.0);
+if (io_unix_connected($none)) { return 2; }
+$sender = io_unix_connect($path);
+$receiver = accept_peer($listener);
+if (!io_unix_connected($sender) || !io_unix_connected($receiver)) { return 3; }
+io_unix_set_timeout($receiver,1);
+$tail = str_repeat("x",7000);
+io_unix_write_all($sender,"A\0B\n" . $tail);
+io_unix_close_connection($sender);
+$width_one string = io_unix_read_line($receiver,1);
+$prefix string = io_unix_read_line($receiver,3);
+$suffix string = io_unix_read_line($receiver,8000);
+$long string = io_unix_read_line($receiver,8000);
+if ($width_one !== "" || $prefix !== "A\0" || $suffix !== "B\n" || $long !== $tail) { return 4; }
+if (io_unix_read_line($receiver,10) !== null) { return 5; }
+$alias = $receiver;
+io_unix_close_connection($alias);
+$other = $listener;
+io_unix_close_listener($other);
+if (io_unix_connected($receiver) || io_unix_listening($listener)) { return 6; }
+echo "verified";

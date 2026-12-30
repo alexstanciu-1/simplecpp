@@ -1,0 +1,81 @@
+namespace json_document_internal;
+
+function is_digit(int $byte): bool {
+    return $byte >= 48 && $byte <= 57;
+}
+
+function scan_digit_run(const string &$input, int $offset, int $length): int {
+    while ($offset < $length && is_digit((int)$input[$offset])) {
+        ++$offset;
+    }
+    return $offset;
+}
+
+// A successful scan publishes the end only. A failed scan publishes the error offset only.
+// Failure codes identify invalid number, leading zero, invalid fraction, or invalid exponent.
+function scan_number(const string &$input, int $start, int &$end, int &$error_offset): int {
+    $length = strlen($input);
+    $offset = $start;
+    if ($offset >= 0 && $offset < $length && (int)$input[$offset] === 45) { ++$offset; }
+    if ($offset < 0 || $offset >= $length) {
+        $error_offset = $start;
+        return 1;
+    }
+
+    if ((int)$input[$offset] === 48) {
+        ++$offset;
+        if ($offset < $length && is_digit((int)$input[$offset])) {
+            $error_offset = $offset;
+            return 2;
+        }
+    } else {
+        $digits = scan_digit_run($input, $offset, $length);
+        if ($digits === $offset) {
+            $error_offset = $offset;
+            return 1;
+        }
+        $offset = $digits;
+    }
+
+    if ($offset < $length && (int)$input[$offset] === 46) {
+        ++$offset;
+        $digits = scan_digit_run($input, $offset, $length);
+        if ($digits === $offset) {
+            $error_offset = $offset;
+            return 3;
+        }
+        $offset = $digits;
+    }
+
+    if ($offset < $length && ((int)$input[$offset] === 69 || (int)$input[$offset] === 101)) {
+        ++$offset;
+        if ($offset < $length && ((int)$input[$offset] === 43 || (int)$input[$offset] === 45)) { ++$offset; }
+        $digits = scan_digit_run($input, $offset, $length);
+        if ($digits === $offset) {
+            $error_offset = $offset;
+            return 4;
+        }
+        $offset = $digits;
+    }
+    $end = $offset;
+    return 0;
+}
+
+// 1 denotes a noninteger spelling, 2 an unrepresentable signed word.
+function read_signed_integer(const string &$text, int &$output): int {
+    $length = strlen($text);
+    if ($length === 0) { return 1; }
+    $negative = (int)$text[0] === 45;
+    $start = $negative ? 1 : 0;
+    if ($start === $length || scan_digit_run($text, $start, $length) !== $length) { return 1; }
+    $edge = -922337203685477580;
+    $last = $negative ? 8 : 7;
+    $value = 0;
+    for ($i = $start; $i < $length; ++$i) {
+        $digit = (int)$text[$i] - 48;
+        if ($value < $edge || ($value === $edge && $digit > $last)) { return 2; }
+        $value = $value * 10 - $digit;
+    }
+    $output = $negative ? $value : -$value;
+    return 0;
+}

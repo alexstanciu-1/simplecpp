@@ -1,0 +1,1 @@
+{"name":"process_channel_probe","sources":["main.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["process"]}}}

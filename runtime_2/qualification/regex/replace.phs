@@ -1,0 +1,16 @@
+$out string = "prior";
+take($out, $ok) = regex_replace("/(a)(b)?/", '$0|$1|${2}|\\1|$99', "aba", 1);
+if (!$ok || $out !== "ab|a|b|a|a") {return 1;}
+take($out, $ok) = regex_replace("/a/", "Z", "x");
+if (!$ok || $out !== "x") {return 2;}
+take($out, $ok) = regex_replace("/a/", "", "a");
+if (!$ok || $out !== "") {return 3;}
+take($out, $ok) = regex_replace("/(*UTF)/", "X", "é𝄞");
+if (!$ok || $out !== "XéX𝄞X") {return 4;}
+take($out, $ok) = regex_replace("/[/", "Z", "a", 0);
+if ($ok || $out !== "XéX𝄞X") {return 5;}
+take($out, $ok) = regex_replace("/(*LIMIT_MATCH=100)(a|(?:b+)+$)/", "X", "0abbbbbbbbbbbbbbbbbbbbbbbbbb!");
+if ($ok || $out !== "XéX𝄞X") {return 6;}
+
+echo "verified";
+return 0;

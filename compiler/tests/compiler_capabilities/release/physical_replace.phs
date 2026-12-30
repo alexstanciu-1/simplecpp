@@ -1,0 +1,28 @@
+struct Block {
+    public buffer<string,50> $items;
+}
+function exchange<T>(T &$out,T $next):T {
+    $old T=$out;
+    $out=$next;
+    return $old;
+}
+$row vector<string> = ["original row retained after replacement"];
+$rows vector<vector<string>> = [$row];
+$next vector<vector<string>> = [["new row retained after clear"]];
+$saved=exchange<vector<vector<string>>>($rows,$next);
+$next->clear();
+$retained=keep<vector<vector<string>>>($rows);
+echo $saved[0][0],"|",$retained[0][0],"|";
+$map hash<string,int> = [2=>"original map"];
+$other hash<string,int> = [2=>"new map"];
+$before=exchange<hash<string,int>>($map,$other);
+$other->clear();
+echo $before[2],"|",$map[2],"|";
+$left Block;
+$right Block;
+$left->items->construct_next("left");
+$right->items->construct_next("right");
+$before_block=exchange<Block>($left,$right);
+$right->items->clear();
+echo $before_block->items->read_initialized(0),"|",$left->items->read_initialized(0);
+return 0;

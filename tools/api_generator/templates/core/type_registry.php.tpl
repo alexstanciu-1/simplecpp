@@ -28,6 +28,7 @@ final class type_registry
 	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;
 	public const array STRING_PROVIDER = @string_provider@;
 	public const array BOXED_STORAGE = @boxed_storage@;
+	public const ?array INLINE_BOXED_SCALARS = @inline_boxed_scalars@;
 	public const array PRECOMPILED_OPTIONALS = @precompiled_optionals@;
 	public const ?string OPTIONAL_TABLE_VALUE = @optional_table_value@;
 	public const array OPTIONAL_COLLECTION_HEADERS = @collection_headers@;
@@ -37,8 +38,27 @@ final class type_registry
 	public const array MODULE_VALUE_HEADERS = @module_value_headers@;
 	public const array MODULE_CARRIER_HEADERS = @module_carrier_headers@;
 	public const array RESOURCE_HANDLE_HEADERS = @resource_handle_headers@;
+	/** @var array<string,array{payload:string,kind:string,size:int,alignment:int,offset:int,null:int}> */
+	public const array NULLABLE_STORAGE = @nullable_storage@;
+
+	public const bool HAS_AGGREGATE_RESULTS = @aggregate_results@;
+	/** @var array<string,true> Exact authored aggregate result identities. */
+	public const array AUTHORED_AGGREGATE_RESULTS = @authored_aggregate_results@;
+	public const bool AUTHORED_ENUM_RESULTS = @authored_enum_results@;
+	public const bool AUTHORED_RECORD_RESULTS = @authored_record_results@;
+	public const bool AUTHORED_COMPACT_RECORD_SENTINELS = @authored_compact_record_sentinels@;
+	public const bool AUTHORED_NULLABLE_RECORD_SENTINELS = @authored_nullable_record_sentinels@;
+	public const bool AUTHORED_FALSE_INLINE_RECORDS = @authored_false_inline_records@;
+	public const bool AUTHORED_SCALAR_VECTOR_RESET = @authored_scalar_vector_reset@;
+	public const bool AUTHORED_SCALAR_HASH_RESET = @authored_scalar_hash_reset@;
+	public const bool AUTHORED_TEXT_RECORD_RESET = @authored_text_record_reset@;
+	public const bool AUTHORED_SHARED_COLLECTION_RESET = @authored_shared_collection_reset@;
+	public const bool AUTHORED_COMPOSED_COLLECTION_RESET = @authored_composed_collection_reset@;
+	public const bool AUTHORED_OWNER_RESULTS = @authored_owner_results@;
+	public const bool AUTHORED_UNIQUE_RESULTS = @authored_unique_results@;
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;
+	public const bool COOPERATIVE_WORD_FRAMES = @cooperative_word_frames@;
 
 	/** Destruction of a fully constructed native storage slot. */
 	public static function native_destructor(string $storage): ?native_destructor
@@ -78,7 +98,7 @@ final class type_registry
 		};
 	}
 
-	/** Optional module owner of a known scalar name; null keeps default and unregistered names unchanged. */
+	/** Source module ownership also identifies omitted exports for diagnostics. Only resolve() grants a definition. */
 	public static function required_module(string $name): ?string
 	{
 		return match ($name) {

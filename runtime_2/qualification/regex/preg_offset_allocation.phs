@@ -1,0 +1,33 @@
+function probe_numbered(): int {
+    $flags = PREG_OFFSET_CAPTURE;
+    $row vector<regex_offset_capture> = [];
+    take($n, $ok) = preg_match("/((?:old)+)/", "_" . str_repeat("old", 24), $row, $flags);
+    if (!$ok || $n !== 1) {return 1;}
+    $long = str_repeat("é", 70);
+    $count = 77;
+    try {
+        take($count, $ok) = preg_match("/((?:é)+)(())?()/u", $long, $row, $flags);
+        if (!$ok || $count !== 1) {return 2;}
+    } finally {
+        echo (string)$row[0]->text, "@", $row[0]->byte_offset, ":", count($row), ":", $count;
+    }
+    return 0;
+}
+
+function probe_named(): int {
+    $flags = PREG_OFFSET_CAPTURE;
+    $row hash<regex_offset_capture,string> = [];
+    take($n, $ok) = preg_match("/(?<prior>(?:old)+)/", "_" . str_repeat("old", 24), $row, $flags);
+    if (!$ok || $n !== 1) {return 1;}
+    $long = str_repeat("é", 70);
+    $count = 77;
+    try {
+        take($count, $ok) = preg_match("/(?<replacement>(?:é)+)(?<second>(?<nested>))?(?<empty>)/u", $long, $row, $flags);
+        if (!$ok || $count !== 1) {return 2;}
+    } finally {
+        echo (string)$row["0"]->text, "@", $row["0"]->byte_offset, ":", count($row), ":", $count;
+    }
+    return 0;
+}
+
+return cli_argc() === 1 ? probe_numbered() : probe_named();

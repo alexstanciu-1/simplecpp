@@ -1,0 +1,9 @@
+data struct regex_offset_capture {
+    public readonly string $text;
+    public readonly int $byte_offset;
+}
+
+data struct regex_nullable_offset_capture {
+    public readonly ?string $text;
+    public readonly int $byte_offset;
+}

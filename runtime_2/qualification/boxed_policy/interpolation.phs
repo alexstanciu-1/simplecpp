@@ -1,0 +1,4 @@
+$box mixed = ["present" => null];
+echo "[{$box['present']}]|";
+try { echo "{$box['missing']}"; }
+finally { echo "finally"; }

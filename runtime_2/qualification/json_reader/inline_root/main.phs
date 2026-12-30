@@ -1,0 +1,28 @@
+function decode_row(const string &$input): result<Row> { return json_decode_as<Row>($input); }
+function decode_cursor(const json_pull_reader &$reader): Row { return Row::decode($reader); }
+$starting = '{"label":"previous heap label beyond inline space","id":82}';
+$row Row = decode_row($starting);
+$valid = '{"label":"incoming heap label beyond inline space","id":9,"flag":true}';
+$invalid = '{"label":"rejected heap label beyond inline space","flag":true,"id":false}';
+$mode = count(cli_arguments()) - 1;
+echo "mode:", $mode, "|";
+if ($mode === 0) {
+    try {
+        $fresh Row = decode_row($valid);
+        echo "accepted:", $fresh->label, ":", $fresh->id, ":", (int)$fresh->flag, "|";
+    } finally { echo "prior:", $row->label, "|"; }
+} elseif ($mode === 1) {
+    take($row, $error, $ok) = decode_row($invalid);
+    if ($ok) return 3;
+    echo "prior:", $row->label, "|", $error->get_message(), "|";
+} else {
+    $reader = json_pull_reader_create();
+    $file = "inline-root.json";
+    $input = $mode === 2 ? $valid : $invalid;
+    if (!$reader->start($input, $file, 128)) return 4;
+    try {
+        $read Row = decode_cursor($reader);
+        echo "accepted:", $read->label, ":", $read->id, ":", (int)$read->flag, "|";
+    } finally { echo "prior:", $row->label, "|"; }
+}
+return 0;

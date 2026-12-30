@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix='scpp-manifest-native-') as temporary:
     success(run('clang++', '-std=c++23', '-stdlib=libc++', '-c', native/'helper.cpp', '-o', native/'helper.o'))
     output = work/'bundle'
     command = [php, root/'compiler/main.php', 'project', app,
-               root/'build/clang/native-layout/facts.json', output]
+               root/'build/clang/native-layout/facts.json', output, '--ir-cpp']
     success(run(*command))
     bundle = json.loads((output/'manifest.json').read_text())
     assert len(bundle['sources']) == 2

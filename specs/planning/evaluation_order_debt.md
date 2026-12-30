@@ -26,6 +26,44 @@ execute in either order, including when one throws. Bounds checking and mutation
 remain inside the member, after both arguments succeed. See the
 [native lowering inventory](native_cpp_lowering.md).
 
+## Generic equality across an operand mutation
+
+Decision on 2026-12-29 (B05). Keep the current eager evaluation contract. Revisit
+this case when reviewing evaluation order for a future language version.
+
+In this Simple C++ PHP-flavor example, the right operand changes the caller's
+variable and returns its previous value.
+
+```php
+function replace<T>(T &$key, T $next): T {
+    $old = $key;
+    $key = $next;
+    return $old;
+}
+
+function compare<T>(T &$key, T $next): bool where T: Element, Equatable {
+    return $key === replace<T>($key, $next);
+}
+
+$key = "before";
+echo compare<string>($key, "after"), "|", $key;
+```
+
+On joined Alpha `e004042c1`, the generic comparison observed the rebound
+left slot and returned false. The equivalent concrete string comparison
+observed the original left value and returned true in the paired Debug and
+Release witness. Explicit separate statements reproduced each outcome by
+choosing when to read the left operand. In each case the variable ended with
+the replacement value. Both eager orders are permitted by the current contract.
+
+A future review should decide whether to sequence value reads across backends
+and whether overlapping read and write borrows need a separate rule.
+`Equatable` grants comparison without copy permission. Any proposed value
+snapshot needs an existing copy capability and a defined failure and cleanup
+path. [Current eager operand order](../expression_evaluation.md#current-eager-operand-order-2026-11-08)
+· [Generic capability contract](../metaprogramming_contract.md)
+· [Audited lowering](https://github.com/alexstanciu-1/simplecpp/blob/e004042c1fb3a6f213b33c4e367ada74a2d4e019/compiler/05_backend/lowering/elements.php#L443)
+
 ## Alternative to evaluate later: GNU statement expressions
 
 GCC/Clang statement expressions could replace sequencing lambdas without moving

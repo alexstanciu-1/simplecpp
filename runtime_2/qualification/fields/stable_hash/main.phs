@@ -1,0 +1,20 @@
+function hash_arguments(): string {
+    $input = "";
+    for ($i = 0; $i < 256; ++$i) {
+        $input .= chr($i);
+    }
+    return move($input);
+}
+
+function hash_input(int &$calls): string {
+    ++$calls;
+    return "A\0B";
+}
+
+$calls = 0;
+$binary = chr(233) . "\0" . chr(255) . chr(194);
+$long = str_repeat("xé\0😀", 15);
+$hex = hash_string(hash_input($calls));
+if ($calls !== 1 || $hex !== "fb029919a1274bf2") { return 1; }
+echo hash_string(""), "|", hash_string("abc"), "|", hash_string("10"), "|", $hex, "|",
+    hash_string($binary), "|", hash_string(hash_arguments()), "|", hash_string($long), "\n";

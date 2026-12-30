@@ -1,0 +1,18 @@
+$args = cli_arguments();
+if (count($args) < 2) { return 64; }
+$path string = $args[1];
+if (count($args) > 2) { $path = $path . chr(0) . "ignored"; }
+$text string = "keep";
+try {
+    take($text, $error, $ok) = fs_get($path);
+    if ($ok) {
+        echo "ok:", strlen($text), ":";
+        echo $text;
+    } else {
+        if (!$error || $error->get_file() !== "" || $error->get_line() !== 0) { return 65; }
+        echo "error:", $text, ":", $error->get_message();
+    }
+} finally {
+    echo "|done|", $text === "keep" ? "keep" : "delivered";
+}
+return 0;

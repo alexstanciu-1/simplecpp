@@ -1,0 +1,21 @@
+data struct SparseNote { public string $text; public int $code; }
+$word SparseValues<int>;
+$seed = $word->seed(42);
+$old = $word;
+$changed = $word->change(13);
+if ($word->read() !== 13 || $old->read() !== 42) { return 61; }
+$products SparseProducts<int,string>;
+$text = "original managed sparse product payload";
+$insert = $products->seed(37, $text, 73);
+$copy = $products;
+$update = $products->change("changed managed sparse product payload");
+if ($products->first() === $text || $products->original() !== $text) { return 62; }
+if ($copy->first() !== $text || $copy->second() !== 37 || $products->stamp() !== 73) { return 63; }
+if ($copy->nested_count() !== 0) { return 64; }
+$note SparseNote = {text: $text, code: 91};
+$notes SparseValues<SparseNote>;
+$created = $notes->seed($note);
+$backup = $notes;
+$removed = $notes->clear();
+$kept = $backup->read();
+if ($kept->text !== $text || $kept->code !== 91) { return 65; }

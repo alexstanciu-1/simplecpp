@@ -1,0 +1,41 @@
+struct Cell {
+    public int $id;
+    public function __destruct() { echo $this->id; }
+}
+class Handle {
+    public int $id;
+    public function __destruct() { echo $this->id; }
+}
+function aliases(int $id): int {
+    $a shared<Cell> = new Cell();
+    $a->id = $id;
+    $w = weak($a);
+    $w2 = $w;
+    $b = lock($w);
+    $a = $b;
+    $a = new Cell();
+    $a->id = 2;
+    $b = $a;
+    $c = lock($w2);
+    if ($c === null) { echo 9; }
+    return 3;
+}
+function direct(int $id): int {
+    $a unique<Cell> = new Cell();
+    $a->id = $id;
+    $b unique<Cell> = new Cell();
+    $b->id = 5;
+    $b = move($a);
+    return $b->id;
+}
+function implicit_owner(int $id): int {
+    $a = new Handle();
+    $a->id = $id;
+    $w = weak($a);
+    $b = lock($w);
+    return $b->id;
+}
+echo aliases(1);
+echo direct(4);
+echo implicit_owner(6);
+return 0;

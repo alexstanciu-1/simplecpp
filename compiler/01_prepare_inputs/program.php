@@ -9,6 +9,8 @@ final class module_definition
 	public private(set) string $root;
 	/** @var array<string,flavor> */
 	public array $sources /** array<string,flavor> */;
+	/** @var array<string,string> Verified generated source digests by logical path. */
+	public array $source_digests /** array<string,string> */ = [];
 	/** @var list<string> */
 	public array $dependencies /** list<string> */;
 	public ?string $entry;
@@ -160,7 +162,8 @@ final class Program_Loader
 			$path = (string) $path;
 			self::require_relative($path);
 			flavor::require_source_path($path, $flavor);
-			$unit = new source_unit($module, $path, $flavor, $qualified || $module->dependencies !== []);
+			$unit = new source_unit($module, $path, $flavor, $qualified || $module->dependencies !== [],
+				$input->source_digests[$path] ?? null);
 			if ($disk) {
 				$resolved = self::disk_path($unit);
 				if (isset($physical[$resolved])) {
@@ -206,6 +209,7 @@ final class Program_Loader
 
 	public static function load(source_unit $unit): source_file
 	{
-		return File_Loader::load(self::disk_path($unit), $unit->flavor, $unit->module->name . '/' . $unit->path, $unit->module->expressions);
+		return File_Loader::load(self::disk_path($unit), $unit->flavor, $unit->module->name . '/' . $unit->path,
+			$unit->module->expressions, $unit->content_digest);
 	}
 }

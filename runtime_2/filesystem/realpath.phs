@@ -1,0 +1,12 @@
+namespace filesystem;
+
+export function resolve_path(const string &$path): result<string> {
+    return filesystem_resolve_path($path);
+}
+
+export function resolve_path_or_false(const string &$path): result_or_false<string> {
+    $resolved string;
+    take($resolved, $error, $ok) = resolve_path($path);
+    if (!$ok) { return false_sentinel; }
+    return move($resolved);
+}

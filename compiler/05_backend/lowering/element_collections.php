@@ -46,14 +46,17 @@ final class lowered_buffer_range implements lowered_operation
 final class collection_leaf implements lowered_operation
 {
 	public private(set) ?scalar_place $window = null;
+	public private(set) ?int $member /** uint32 */;
 
 	public function __construct(public private(set) string $op, public private(set) scalar_place $receiver,
 		public private(set) int|string $index = 0, public private(set) ?scalar_place $key = null,
 		public private(set) ?scalar_place $input = null, public private(set) ?scalar_place $output = null,
 		public private(set) ?scalar_place $slot = null, public private(set) string $stride = 'd0',
 		public private(set) ?string $policy = null, public private(set) ?scalar_place $word = null,
-		public private(set) ?string $buffer = null, public private(set) ?string $delivery = null)
+		public private(set) ?string $buffer = null, public private(set) ?string $delivery = null,
+		?int $member /** uint32 */ = null)
 	{
+		$this->member = $member;
 	}
 
 	public function bind_window(scalar_place $index): void
@@ -100,13 +103,21 @@ trait Element_Collections
 	}
 
 	/** Concrete layouts live in static storage. Symbolic layouts travel with the call. */
-	private function buffer_layout(type_definition $element): ?string
+	private function buffer_layout(type_definition $element, bool $inline = false): ?string
 	{
 		if (!Generic_Policy::compact_buffers()) return null;
 		$plan = $this->function->signature->shared;
-		if (!$plan) return 'buffer_' . compact_buffer::slot($element);
-		return 'layout' . (record_projection::position($element, $this->binders)
+		if (!$plan) return 'buffer_' . ($inline && $element === type_nullable_string::instance() ? 'shared' : compact_buffer::slot($element));
+		$prefix = $inline && Generic_Policy::projected_locals() ? 'inline_layout' : 'layout';
+		return $prefix . (record_projection::position($element, $this->binders)
 			?? throw new \LogicException("Unbound buffer layout $element->name"));
+	}
+
+	/** An inline buffer can have an independent slot-to-value transport. */
+	private function buffer_codec(type_definition $element): string
+	{
+		return 'inline_codec' . (record_projection::position($element, $this->binders)
+			?? throw new \LogicException("Unbound inline buffer codec $element->name"));
 	}
 
 	/** Vector slots can be wider than their standalone values, in particular integer enums. */
@@ -176,6 +187,36 @@ trait Element_Collections
 		$this->function->instructions[] = new lowered_element(element_action::replace, $slot, $input, $this->slot_stride($element));
 	}
 
+	/** Observe a weak slot without acquiring a strong owner. */
+	private function weak_buffer_alive(scalar_place $buffer, int|string $index, type_definition $element): string
+	{
+		$out = $this->function->place();
+		$this->function->instructions[] = new collection_leaf('weak_alive', $buffer, $index, output: $out,
+			buffer: $this->buffer_layout($element));
+		return $this->function->load($out);
+	}
+
+	/** A reduced provider publishes independent permissions for physical element slots. */
+	private function require_buffer_element(buffer_type_definition $type, ast_node $site): void
+	{
+		if ($this->requirements?->provides('dense-element-contracts')) {
+			while ($type->element_type instanceof buffer_type_definition
+				&& compact_buffer::dense_child(compact_buffer::slot($type->element_type)) !== null) {
+				$this->requirements->require_at('composed-elements', $site);
+				$type = $type->element_type;
+			}
+			$slot = compact_buffer::slot($type->element_type);
+			if ($this->requirements->provides('composed-elements')) {
+				if ($type->element_type instanceof record_type_definition) {
+					$this->declarations->layout($type->element_type, $this->function, true);
+				} elseif ($type->element_type instanceof nullable_record_type_definition || lowered_layout::carrier_layout_name($slot)) {
+					$this->sequence_type($type);
+				}
+			}
+			$this->requirements->require_at(isset($this->function->layouts[$slot]) ? 'composed-elements' : "buffer-element:$slot", $site);
+		}
+	}
+
 	/** Evaluate once in source order. The physical receiver can be an ordinary place or a projected address. */
 	private function buffer_operation(ast_call_expression $call, ?scalar_place $destination): int|string|scalar_place
 	{
@@ -183,6 +224,8 @@ trait Element_Collections
 		$base = $shared ? $this->reference($call->receiver) : $this->sequence_source($call->receiver);
 		$type = $call->receiver->type_def();
 		$element = $type->element_type;
+		$compact_text = Physical_Storage::compact_nullable_text($type);
+		$this->require_buffer_element($type, $call);
 		$base->bind_policy($type->wide, $type->inline);
 		$compare = $call->name === 'compare_range';
 		if ($compare) {
@@ -190,10 +233,11 @@ trait Element_Collections
 			$slot = compact_buffer::slot($element);
 			if ($slot !== 'u8') throw new \LogicException('Invalid byte range layout');
 			$layout = Generic_Policy::compact_buffers() ? 'buffer_' . $slot : null;
-		} else $layout = $this->buffer_layout($element);
+		} else $layout = $this->buffer_layout($element, $type->inline > 0);
 		$append = $call->name === 'construct_next';
 		$index = $call->arguments && !$append ? $this->word_operand(type_int64::instance(), $call->arguments[0], $call->conversion(1)) : 0;
 		if ($compare || $call->name === 'copy_from' || $call->name === 'grow_and_copy_from') {
+			$this->requirements?->need('buffer-ranges');
 			$i = 1;
 			$minimum = null;
 			if ($call->name === 'grow_and_copy_from') {
@@ -203,6 +247,8 @@ trait Element_Collections
 			}
 			$peer = $call->arguments[$i];
 			$source = $shared ? $this->reference($peer) : $this->sequence_source($peer);
+			// The prepared range signature requires both operands to have the same buffer policy.
+			if ($shared) $source->bind_policy($type->wide, $type->inline);
 			$start = $this->word_operand(type_int64::instance(), $call->arguments[$i + 1], $call->conversion($i + 2));
 			$count = $this->word_operand(type_int64::instance(), $call->arguments[$i + 2], $call->conversion($i + 3));
 			$result = $compare ? $this->function->fresh_word() : null;
@@ -219,11 +265,17 @@ trait Element_Collections
 				$this->function->instructions[] = new collection_leaf('construct_repeated', $base, $index, input: $input, buffer: $layout);
 				return 0;
 			}
+			if ($compact_text) {
+				$this->function->instructions[] = new collection_leaf($append ? 'append_compact_text' : 'replace_compact_text',
+					$base, $index, input: $input, buffer: $layout);
+				return 0;
+			}
 			// Positive-N append checks the active alternative and publishes in the same operation.
 			if (!$append || !$type->inline) $this->function->instructions[] = new collection_leaf($append ? 'buffer_spare' : 'buffer_index', $base, $index, buffer: $layout);
 			if ($layout !== null) {
 				$delivery = $shared && $call->parent instanceof ast_call_statement ? $call->parent->private_delivery : null;
-				$this->function->instructions[] = new collection_leaf($append ? 'append' : 'replace', $base, $index, input: $input, delivery: $delivery, buffer: $layout);
+				$this->function->instructions[] = new collection_leaf($append ? 'append' : 'replace', $base, $index,
+					input: $input, delivery: $delivery, buffer: $layout);
 			} elseif (!$shared) $this->sequence_op($append ? sequence_action::append : sequence_action::set, $type, $base, $input, $index);
 			elseif ($append) $this->function->instructions[] = new collection_leaf('append', $base, input: $input, buffer: $layout);
 			else {
@@ -235,6 +287,12 @@ trait Element_Collections
 		}
 		if ($call->name === 'read_initialized') {
 			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $layout);
+			if ($compact_text) {
+				$out = $destination ?? $this->native_value_slot('nullable_string');
+				$this->function->instructions[] = new collection_leaf('read_compact_text', $base, $index, output: $out,
+					slot: $this->function->place('nullable_string'), buffer: $layout);
+				return $out;
+			}
 			if (!$shared && $element instanceof native_snapshot_value && $destination) {
 				$slot = $this->function->temporary_place($destination->type);
 				$this->sequence_op(sequence_action::select, $type, $base, $slot, $index);

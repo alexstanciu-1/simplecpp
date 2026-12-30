@@ -1,0 +1,11 @@
+namespace process;
+
+export function current_rss(): int {
+	$page_size = 0;
+	$pages = \process_current_rss_pages($page_size);
+	return $pages * $page_size;
+}
+
+export function current_rss_flag(bool $real_usage): int {
+	return current_rss();
+}

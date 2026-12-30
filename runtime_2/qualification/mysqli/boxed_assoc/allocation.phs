@@ -1,0 +1,18 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "test", 0, $cli[1]);
+if ($db->connect_errno !== 0) { return 61; }
+$result mysqli_result = $db->query("SELECT id AS `0`, id + 20 AS second, _binary 'payload' AS bytes FROM (SELECT 17 AS id UNION ALL SELECT 18) AS numbers ORDER BY id");
+$alias = $result;
+$prior dynamic = "prior";
+$db->close();
+try {
+    $prior = $alias->fetch_assoc();
+    echo "unexpected";
+} finally {
+    echo (string)$prior, "|";
+    $next = db_fetch_assoc($result);
+    if (!is_array($next) || (int)$next["second"] !== 38 || !is_null($alias->fetch_row())) {
+        throw new Exception("failed associative fetch did not advance exactly once");
+    }
+    echo (int)$next["second"];
+}

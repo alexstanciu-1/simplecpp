@@ -1,0 +1,200 @@
+class StreamState {
+    private int $token = 0;
+    private bool $writable = false;
+    private bool $readable = false;
+    private bool $borrowed = false;
+
+    public function acquire(const string &$path, const string &$mode): bool {
+        $this->token = io_host_stream_open($path, $mode);
+        $update = str_contains($mode, "+");
+        $reader = str_starts_with($mode, "r");
+        $this->writable = !$reader || $update;
+        $this->readable = $reader || $update;
+        return $this->token !== 0;
+    }
+
+    public function borrow(int $token, bool $readable): void {
+        $this->token = $token;
+        $this->readable = $readable;
+        $this->writable = !$readable;
+        $this->borrowed = true;
+    }
+
+    public function __destruct() {
+        if (!$this->borrowed && $this->token !== 0) { $this->close(); }
+    }
+
+    public function active(): bool { return $this->token !== 0; }
+
+    public function token(): int {
+        return $this->token;
+    }
+
+    public function read_token(): int {
+        io_host_stream_require_open($this->token);
+        io_host_stream_require_readable($this->readable);
+        return $this->token;
+    }
+
+    public function write(const string &$bytes): result_or_false<int> {
+        io_host_stream_require_open($this->token);
+        io_host_stream_require_writable($this->writable);
+        $count = io_host_stream_write($this->token, $bytes);
+        if ($count === 0 && strlen($bytes) !== 0 && io_host_stream_error($this->token)) {
+            return false_sentinel;
+        }
+        return $count;
+    }
+
+    public function close(): bool {
+        $token = $this->token;
+        $this->token = 0;
+        if (!$this->borrowed) { return io_host_stream_close($token); }
+        io_host_stream_require_open($token);
+        return !$this->writable || io_host_stream_flush($token);
+    }
+}
+
+struct file_stream {
+    private ?StreamState $state;
+
+    public function acquire(const string &$path, const string &$mode): bool {
+        $owner = new StreamState();
+        if (!$owner->acquire($path, $mode)) { return false; }
+        $this->state = $owner;
+        return true;
+    }
+
+    public function borrow(int $token, bool $readable): void {
+        $owner = new StreamState();
+        $owner->borrow($token, $readable);
+        $this->state = move($owner);
+    }
+
+    public function active(): bool {
+        return $this->state !== null && $this->state->active();
+    }
+
+    public function close(): bool {
+        if ($this->state === null) { return io_host_stream_close(0); }
+        return $this->state->close();
+    }
+
+    public static function open_token(const file_stream &$stream): int {
+        $token = $stream->state === null ? 0 : $stream->state->token();
+        io_host_stream_require_open($token);
+        return $token;
+    }
+
+    public static function read_token(const file_stream &$stream): int {
+        if ($stream->state === null) {
+            io_host_stream_require_open(0);
+            return 0;
+        }
+        return $stream->state->read_token();
+    }
+
+    public static function write_handle(const file_stream &$stream, const string &$bytes): result_or_false<int> {
+        if ($stream->state === null) {
+            io_host_stream_require_open(0);
+            return false_sentinel;
+        }
+        return $stream->state->write($bytes);
+    }
+
+    public static function close_handle(const file_stream &$stream): bool {
+        if ($stream->state === null) { return io_host_stream_close(0); }
+        return $stream->state->close();
+    }
+}
+
+export function stream_open(const string &$path, const string &$mode): result_or_false<file_stream> {
+    $base = str_starts_with($mode, "r") || str_starts_with($mode, "w") || str_starts_with($mode, "a");
+    $suffix = substr($mode, 1);
+    $accept = $base && ($suffix === "" || $suffix === "+" || $suffix === "b" || $suffix === "+b" || $suffix === "b+");
+    io_host_stream_require_mode($accept);
+    if (str_contains($path, "\0")) { return false_sentinel; }
+
+    $stream file_stream;
+    if (!$stream->acquire($path, $mode)) { return false_sentinel; }
+    return move($stream);
+}
+
+export function stream_close(const file_stream &$stream): bool {
+    return file_stream::close_handle($stream);
+}
+
+export function stream_write(const file_stream &$stream, const string &$bytes): result_or_false<int> {
+    return file_stream::write_handle($stream, $bytes);
+}
+
+export function stream_tell(const file_stream &$stream): result_or_false<int> {
+    $position = io_host_stream_tell(file_stream::open_token($stream));
+    if ($position < 0) { return false_sentinel; }
+    return $position;
+}
+
+export function stream_flush(const file_stream &$stream): bool {
+    return io_host_stream_flush(file_stream::open_token($stream));
+}
+
+export function stream_eof(const file_stream &$stream): bool {
+    return io_host_stream_eof(file_stream::open_token($stream));
+}
+
+export function stream_error(const file_stream &$stream): bool {
+    return io_host_stream_error(file_stream::open_token($stream));
+}
+
+export function stream_seek_at(const file_stream &$stream, int $offset, int $origin): ?int {
+    $token = file_stream::open_token($stream);
+    if ($origin < 0 || $origin > 2 || !io_host_stream_seek($token, $offset, $origin)) { return null; }
+    io_host_stream_clear($token);
+    return 0;
+}
+
+export function stream_seek_default(const file_stream &$stream, int $offset): ?int {
+    return stream_seek_at($stream, $offset, 0);
+}
+
+export function stream_rewind(const file_stream &$stream): bool {
+    return stream_seek_default($stream, 0) !== null;
+}
+
+export function stream_read(const file_stream &$stream, int $length): result_or_false<string> {
+    $token = file_stream::read_token($stream);
+    io_host_stream_require_count($length >= 0);
+    $bytes = io_host_stream_read($token, $length);
+    if ($length !== 0 && strlen($bytes) === 0 && io_host_stream_error($token)) {
+        return false_sentinel;
+    }
+    return move($bytes);
+}
+
+function stream_read_line(int $token, int $remaining): result_or_false<string> {
+    $builder = text_builder_create();
+    $cell string = "\0";
+    $seen = false;
+    while ($remaining > 0) {
+        --$remaining;
+        $character = io_host_stream_getc($token);
+        if ($character < 0) {
+            if (!$seen) { return false_sentinel; }
+            break;
+        }
+        $seen = true;
+        $cell[0] = (byte)$character;
+        text_builder_append_string($builder, $cell);
+        if ($character === 10) { break; }
+    }
+    return text_builder_take_string($builder);
+}
+
+export function stream_read_line_default(const file_stream &$stream): result_or_false<string> {
+    return stream_read_line(file_stream::read_token($stream), 9223372036854775807);
+}
+
+export function stream_read_line_width(const file_stream &$stream, int $width): result_or_false<string> {
+    io_host_stream_require_width($width > 0);
+    return stream_read_line(file_stream::read_token($stream), $width - 1);
+}

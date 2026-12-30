@@ -1,0 +1,9 @@
+// Count digits without negating the most negative signed word.
+export function decimal_digits(int $value): int {
+    $digits = 1;
+    while ($value <= -10 || $value >= 10) {
+        $value = $value / 10;
+        $digits++;
+    }
+    return $digits;
+}

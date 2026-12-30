@@ -1,0 +1,6 @@
+{
+    "service": "curl-lifecycle-companion",
+    "target": "x86_64-pc-linux-gnu",
+    "soname": "libcurl.so.4",
+    "elf": [2, 1, 3, 62]
+}

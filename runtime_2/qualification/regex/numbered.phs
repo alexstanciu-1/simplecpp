@@ -1,0 +1,37 @@
+$row vector<string> = ["prior"];
+take($row, $ok) = regex_match("/(?<first>a)(b)/i", "_AB");
+if (!$ok || count($row) !== 3 || $row[0] !== "AB" || $row[1] !== "A" || $row[2] !== "B") {return 1;}
+take($row, $ok) = regex_match("/(a)?(b)(c)?/", "b");
+if (!$ok || count($row) !== 3 || $row[0] !== "b" || $row[1] !== "" || $row[2] !== "b") {return 2;}
+take($row, $ok) = regex_match("//", "");
+if (!$ok || count($row) !== 1 || $row[0] !== "") {return 3;}
+take($row, $ok) = regex_match("/(a?)(b)?/", "");
+if (!$ok || count($row) !== 2 || $row[0] !== "" || $row[1] !== "") {return 4;}
+take($row, $ok) = regex_match("/z/", "a");
+if (!$ok || count($row) !== 0) {return 5;}
+
+$row = ["prior"];
+take($row, $ok) = regex_match("/[/", "a", 9);
+if ($ok || count($row) !== 1 || $row[0] !== "prior") {return 6;}
+take($row, $ok) = regex_match("/./u", "é", 1);
+if ($ok || count($row) !== 1 || $row[0] !== "prior") {return 7;}
+take($row, $ok) = regex_match("/a/z", "a");
+if ($ok || count($row) !== 1 || $row[0] !== "prior") {return 8;}
+take($row, $ok) = regex_match("/a/", "a", 9);
+if (!$ok || count($row) !== 0) {return 9;}
+take($row, $ok) = regex_match("/$/", "a", 1);
+if (!$ok || count($row) !== 1 || $row[0] !== "") {return 10;}
+take($row, $ok) = regex_match("/(a.)/", "abac", -2);
+if (!$ok || count($row) !== 2 || $row[0] !== "ac" || $row[1] !== "ac") {return 11;}
+take($row, $ok) = regex_match("/(a.)/", "abac", -9223372036854775807 - 1);
+if (!$ok || count($row) !== 2 || $row[0] !== "ab" || $row[1] !== "ab") {return 12;}
+take($row, $ok) = regex_match("/(a.)/", "abac", 1);
+if (!$ok || count($row) !== 2 || $row[0] !== "ac") {return 13;}
+$binary = "a_b";
+$binary[1] = (byte)0;
+take($row, $ok) = regex_match("/(a.b)/", $binary);
+if (!$ok || count($row) !== 2 || $row[0] !== $binary || $row[1] !== $binary) {return 14;}
+take($row, $ok) = regex_match("/(abcdefghijklmnopqrstuvwx)/", "abcdefghijklmnopqrstuvwx");
+if (!$ok || count($row) !== 2 || $row[0] !== $row[1] || strlen($row[1]) !== 24) {return 15;}
+echo "verified";
+return 0;

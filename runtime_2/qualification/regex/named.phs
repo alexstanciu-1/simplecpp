@@ -1,0 +1,47 @@
+function key_order(const hash<string,string> &$row): string {
+    $order = "";
+    foreach ($row as $key => $value) {$order .= $key . ",";}
+    return $order;
+}
+
+$row hash<string,string> = [];
+take($row, $ok) = regex_match_named("/(?<z>a)?(?<b>b)(?<tail>c)?/", "b");
+if (!$ok || key_order($row) !== "0,1,2,b,tail,z," || $row["0"] !== "b" || $row["1"] !== ""
+    || $row["2"] !== "b" || $row["b"] !== "b" || $row["tail"] !== "" || $row["z"] !== "") {return 1;}
+
+take($row, $ok) = regex_match_named("/(?J)(?<x>a)|(?<x>b)/", "a");
+if (!$ok || key_order($row) !== "0,1,x," || $row["1"] !== "a" || $row["x"] !== "") {return 2;}
+take($row, $ok) = regex_match_named("/(?J)(?<x>a)|(?<x>b)/", "b");
+if (!$ok || key_order($row) !== "0,1,2,x," || $row["1"] !== "" || $row["2"] !== "b" || $row["x"] !== "b") {return 3;}
+take($row, $ok) = regex_match_named("/(?J)(?<x>a)(?<x>b)/", "ab");
+if (!$ok || key_order($row) !== "0,1,2,x," || $row["x"] !== "b") {return 4;}
+take($row, $ok) = regex_match_named("/(?<x>a?)(?<y>b)?/", "");
+if (!$ok || key_order($row) !== "0,1,x,y," || $row["0"] !== "" || $row["x"] !== "" || $row["y"] !== "") {return 5;}
+
+take($row, $ok) = regex_match_named("/(a)(b)/", "ab");
+if (!$ok || key_order($row) !== "0,1,2," || $row["2"] !== "b") {return 6;}
+take($row, $ok) = regex_match_named("/(?<name>z)/", "a");
+if (!$ok || count($row) !== 0) {return 7;}
+
+$row["prior"] = "held";
+take($row, $ok) = regex_match_named("/[/", "a", 9);
+if ($ok || key_order($row) !== "prior," || $row["prior"] !== "held") {return 8;}
+take($row, $ok) = regex_match_named("/(?<utf>.)/u", "é", 1);
+if ($ok || key_order($row) !== "prior," || $row["prior"] !== "held") {return 9;}
+take($row, $ok) = regex_match_named("/(?<name>a)/", "a", 9);
+if (!$ok || count($row) !== 0) {return 10;}
+take($row, $ok) = regex_match_named("/(?<name>a.)/", "abac", -2);
+if (!$ok || key_order($row) !== "0,1,name," || $row["name"] !== "ac") {return 11;}
+take($row, $ok) = regex_match_named("/(?<name>a.)/", "abac", 1);
+if (!$ok || key_order($row) !== "0,1,name," || $row["name"] !== "ac") {return 12;}
+
+$binary = "a_b";
+$binary[1] = (byte)0;
+take($row, $ok) = regex_match_named("/(?<long_name>a.b)/", $binary);
+if (!$ok || key_order($row) !== "0,1,long_name," || $row["long_name"] !== $binary) {return 13;}
+$copied = $row;
+$row["long_name"] = "other";
+if ($copied["long_name"] !== $binary) {return 14;}
+
+echo "verified";
+return 0;

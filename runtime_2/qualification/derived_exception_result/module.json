@@ -1,0 +1,5 @@
+{
+    "name": "derived_exception_result",
+    "sources": ["main.phs", "producer.phs"],
+    "general_api": true
+}

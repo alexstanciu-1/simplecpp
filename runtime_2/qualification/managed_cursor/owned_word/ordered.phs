@@ -1,0 +1,22 @@
+$owner unique<CapturedOwner> = new CapturedOwner();
+$cursor = unique_capture_with_word(suffix: 5, owner: move($owner));
+if ($owner !== null) return 1;
+foreach ($cursor as $val) { echo $val; }
+echo "|";
+$owner = new CapturedOwner();
+try {
+    $unused = unique_capture_with_word(owner: move($owner), suffix: rejected_suffix());
+    return 2;
+} catch (Exception $failure) {
+    if ($owner !== null) return 3;
+    echo "H", $failure->get_message(), "|";
+}
+$owner = new CapturedOwner();
+try {
+    $unused = unique_capture_with_word(suffix: rejected_suffix(), owner: move($owner));
+    return 4;
+} catch (Exception $failure) {
+    if ($owner === null) return 5;
+    echo "K", $failure->get_message(), "|";
+}
+return 0;

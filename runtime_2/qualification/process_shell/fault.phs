@@ -1,0 +1,11 @@
+function command_once(): string {
+    echo "once|";
+    return "printf 'fixed command'";
+}
+$out string = "prior";
+try {
+    take($out, $ok) = shell_exec(command_once());
+    echo $ok, "|";
+} finally {
+    echo $out;
+}

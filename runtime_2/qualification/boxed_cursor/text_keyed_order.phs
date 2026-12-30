@@ -1,0 +1,19 @@
+function arm_key_order(int &$marker): void {
+	echo "ARM";
+}
+
+function ordered_key(dynamic $items): Iterator<int,string> {
+	$marker = 0;
+	try {
+		foreach ($items as $key => $item) {
+			arm_key_order($marker);
+			yield (string)$key => (int)$item;
+		}
+	} finally { echo "d"; }
+}
+$d dynamic=["a long text key that forces an allocation before the bad value\0tail"=>"cannot become an int"];
+$value int = 17;
+try {
+	foreach (ordered_key($d) as $value) { echo $value; }
+} catch (Exception $err) { echo "catch"; }
+finally { echo ":", $value; }

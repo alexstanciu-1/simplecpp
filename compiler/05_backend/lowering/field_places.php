@@ -3,6 +3,20 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Address a member of an erased owner using its statically qualified physical offset. */
+final class lowered_owner_member implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $owner, public private(set) int $offset,
+		public private(set) scalar_place $address)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** Independent field addresses in otherwise ordinary functions and lexical scopes. */
 trait Lowered_Field_Places
 {
@@ -34,10 +48,53 @@ trait Lowered_Field_Places
 		return 'eq' . record_projection::position($type, $this->binders);
 	}
 
+	/** Arm the private owner before any of its prepared initializer calls can fail. */
+	private function fresh_owner(type_definition $type, ?ast_expression $initializer): scalar_place
+	{
+		$slot = $this->function->place('element');
+		$d = $this->descriptor_for($type);
+		$this->function->forwarded_storage[$slot->name] = $d;
+		if ($initializer instanceof ast_call_expression) $this->construct_leaf($slot, $initializer);
+		else $this->function->instructions[] = new lowered_owner_construct($slot, owner: $type);
+		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
+		++$this->next_guard;
+		if ($initializer instanceof ast_collection_expression && $initializer->record_call->initializers) {
+			$fields = $this->owner_fields($type, $slot);
+			foreach ($initializer->record_call->initializers as $call) {
+				$this->scoped(fn() => $this->forward_places($call, [], null, $fields));
+			}
+		}
+		return $slot;
+	}
+
+	/** Borrow fields from a live canonical owner. The enclosing scope owns its cleanup.
+	 * @return array<string,scalar_place> */
+	private function owner_fields(type_definition $type, scalar_place $owner): array
+	{
+		$fields = [];
+		$offsets = Physical_Storage::owner_offsets($type) ?? throw new \LogicException('Unqualified owner projection');
+		foreach ($offsets as $name => $offset) {
+			$address = $fields[$name] = $this->function->temporary_place('element');
+			$this->function->instructions[] = new lowered_owner_member($owner, $offset, $address);
+		}
+		return $fields;
+	}
+
 	/** @return array<string,scalar_place> */
 	private function field_source(ast_expression $base): array
 	{
+		if (($base instanceof ast_index_expression && $base->collection_call)
+			|| ($base instanceof ast_call_expression && Collection_Roles::mask($base->type_def())))
+			return $this->owner_fields($base->type_def(), $this->element_acquire($base));
 		if ($base instanceof ast_call_expression || isset($base->record_call)) return $this->acquire_fields($base);
+		if ($base instanceof ast_field_expression) {
+			$fields = [];
+			$prefix = $base->field . '/';
+			foreach ($this->field_source($base->receiver) as $name => $place) {
+				if (str_starts_with($name, $prefix)) $fields[substr($name, strlen($prefix))] = $place;
+			}
+			return $fields;
+		}
 		return $this->field_places[$base instanceof ast_this_expression ? 'this' : spl_object_id($base->local_binding())] ?? [];
 	}
 
@@ -45,6 +102,8 @@ trait Lowered_Field_Places
 	private function construct_leaf(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
 		$target ??= $value->type_def();
+		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call)
+			$value = $value->collection_call;
 		if ($target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER)
 			&& ($value->type_def() !== $target || $value instanceof ast_binary_expression || $value instanceof ast_cast_expression)) {
 			$this->checked_element($to, $value, $this->descriptor_for($target));
@@ -89,7 +148,7 @@ trait Lowered_Field_Places
 	}
 
 	/** Acquire in written order and bind each successful acquisition to its canonical field. @return array<string,scalar_place> */
-	private function acquire_fields(ast_expression $source): array
+	private function acquire_fields(ast_expression $source, bool $scoped_result = false): array
 	{
 		$fields = $source->type_def()->declaration->fields;
 		$result = [];
@@ -106,8 +165,11 @@ trait Lowered_Field_Places
 			$names = array_keys($fields);
 			foreach ($call->arguments as $i => $arg) {
 				// A member copied into another struct field keeps the field's own absence policy.
-				$result[$names[$call->named->slots[$i] ?? $i]] = $arg instanceof ast_field_expression
+				$slot = $arg instanceof ast_field_expression
 					? $this->copy_leaf($this->reference($arg), $arg->type_def()) : $this->element_acquire($arg);
+				$result[$names[$call->named->slots[$i] ?? $i]] = $slot;
+				if ($scoped_result && $arg instanceof ast_field_expression && $arg->receiver instanceof ast_this_expression
+					&& $arg->type_def() instanceof generic_parameter_type) $this->function->allow_scratch_reuse($slot);
 			}
 		} else {
 			foreach ($this->field_source($source) as $name => $place) $result[$name] = $this->copy_leaf($place, $fields[$name]->type_def());
@@ -137,7 +199,7 @@ trait Lowered_Field_Places
 			return;
 		}
 		$fields = $value->type_def()->declaration->fields;
-		$source = isset($value->record_call) ? $this->acquire_fields($value) : $this->field_source($value);
+		$source = isset($value->record_call) ? $this->acquire_fields($value, scoped_result: true) : $this->field_source($value);
 		// A partially delivered result is private until all fields have been acquired.
 		$result = new scalar_place('out', 'element');
 		$this->scoped(function () use ($out, $fields, $source, $result) {
@@ -151,34 +213,50 @@ trait Lowered_Field_Places
 		}, $result);
 	}
 
-	/** Rebind the existing prepared call in declaration order after evaluation in written order. @param array<string,scalar_place> $out */
-	private function forward_places(ast_call_expression $site, array $out, ?scalar_place $to): void
+	/** Rebind the existing prepared call in declaration order after evaluation in written order.
+	 * @param array<string,scalar_place> $out
+	 * @param array<string,scalar_place>|null $receiver
+	 */
+	private function forward_places(ast_call_expression $site, array $out, ?scalar_place $to, ?array $receiver = null): void
 	{
 		$fn = $site->implementation();
 		$name = $fn instanceof generic_call_binding ? $fn->name() : ($fn->generic_method_origin ?? $fn->generic_origin)->name();
 		$owner = $this->shared_owners[$name] ?? $fn->generic_family->declaration();
 		$plan = $owner->shared_plan;
-		$types = $fn instanceof generic_call_binding ? $fn->generic_arguments : record_projection::binders($fn);
+		$types = record_projection::body_binders($fn);
 		$providers = [];
 		foreach ($plan->value_projections() as [$slot, $kind]) {
+			if ($kind === generic_projection::hashing || $kind === generic_projection::equality || $kind === generic_projection::transfer) {
+				$types[$slot] ??= record_projection::provider_type($fn, $slot, $kind);
+			}
 			if ($kind === generic_projection::table || $kind === generic_projection::entry) {
 				if (!$plan->record) $policy = $this->table_policy($site->arguments[0]);
 				elseif (is_int($slot)) $policy = $this->table_policy($site->arguments[$slot]);
 				else $policy = $this->function->signature->shared->record->tables[$slot];
 				$providers[] = $kind === generic_projection::table ? $policy : "entry_$policy";
+			} elseif ($kind === generic_projection::initialize) {
+				$providers[] = $types[$slot] === ($this->binders['result'] ?? null) ? 'init' : $this->descriptor_for($types[$slot]);
 			} elseif ($kind === generic_projection::delivery && is_int($slot)) {
 				$index = record_projection::position($types[$slot], $this->binders);
 				$providers[] = (is_int($index) ? 'read' : 'd') . $index;
 			} elseif ($kind === generic_projection::hashing) $providers[] = 'hash' . record_projection::position($types[$slot], $this->binders);
 			elseif ($kind === generic_projection::equality) $providers[] = $this->equality_for($types[$slot]);
 			elseif ($kind === generic_projection::transfer) $providers[] = 'transfer' . record_projection::position($types[$slot], $this->binders);
-			elseif ($kind === generic_projection::buffer) $providers[] = $this->buffer_layout(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind));
+			elseif (($kind === generic_projection::buffer) && $plan->record?->is_sparse($slot)) {
+				$providers[] = 'layout' . $slot;
+			}
+			elseif (in_array($kind, [generic_projection::buffer, generic_projection::inline_buffer], true))
+				$providers[] = $this->buffer_layout(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind),
+					$kind === generic_projection::inline_buffer);
+			elseif ($kind === generic_projection::inline_codec)
+				$providers[] = $this->buffer_codec(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind));
 			elseif ($kind === generic_projection::stride) $providers[] = $this->slot_stride(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind));
 			elseif (!$plan->record && $fn instanceof generic_call_binding) $providers[] = $this->descriptor_for($fn->descriptor_type($plan, $slot));
-			else $providers[] = is_int($slot) ? $this->descriptor_for($types[$slot]) : "d$slot";
+			else $providers[] = isset($types[$slot]) ? $this->descriptor_for($types[$slot]) : "d$slot";
 		}
-		$ordered = [];
-		if ($site->receiver) $ordered['this'] = $this->field_source($site->receiver);
+		$ordered = $owners = [];
+		if ($receiver !== null) $ordered['this'] = $receiver;
+		elseif ($site->receiver) $ordered['this'] = $this->field_source($site->receiver);
 		foreach ($site->arguments as $i => $argument) {
 			$slot = $site->named->slots[$i] ?? $i;
 			if (in_array($owner->parameters[$slot]->type_def(), [type_bool::instance(), type_registry::integer()], true)) {
@@ -188,13 +266,25 @@ trait Lowered_Field_Places
 				continue;
 			}
 			$borrow = $owner->parameters[$slot]->mode !== passing_mode::value;
+			if ($borrow && $argument instanceof ast_name_expression && Collection_Roles::mask($argument->type_def())) {
+				$owners[$slot] = $this->locals[spl_object_id($argument->local_binding())] ?? null;
+			}
 			if ($argument->type_def() instanceof record_type_definition) $ordered[$slot] = $borrow ? $this->field_source($argument) : $this->acquire_fields($argument);
-			else $ordered[$slot] = $borrow ? $this->reference($argument) : $this->element_acquire($argument, forwarding: true);
+			else {
+				$staged = $this->function->signature->shared?->record?->staged_iteration && $site instanceof ast_collection_call && $to === null
+					&& $argument instanceof ast_name_expression && $argument->local_binding() instanceof ast_produced_binding;
+				$ordered[$slot] = $borrow ? $this->reference($argument)
+					: $this->element_acquire($argument, forwarding: true, staged_iteration: $staged);
+				if (!$borrow && !$staged && $argument instanceof ast_field_expression
+					&& $argument->receiver instanceof ast_this_expression) {
+					$this->function->allow_scratch_reuse($ordered[$slot]);
+				}
+			}
 		}
 		if ($plan->record) {
 			$ordered['out'] = $out;
 			$inputs = [];
-			foreach ($plan->record->places as [$index, $name]) $inputs[] = $name === null ? $ordered[$index] : $ordered[$index][$name];
+			foreach ($plan->record->places as [$index, $name]) $inputs[] = $name === null ? ($owners[$index] ?? $ordered[$index]) : $ordered[$index][$name];
 		} else {
 			ksort($ordered);
 			$inputs = array_values($ordered);

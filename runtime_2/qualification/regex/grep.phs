@@ -1,0 +1,29 @@
+function trace_grep(const vector<string> &$values): string {
+    $trace = "";
+    foreach ($values as $value) {$trace .= "[" . $value . "]";}
+    return $trace;
+}
+
+$input vector<string> = ["aba", "x", "aa", "", "ba"];
+$out vector<string> = ["prior"];
+take($out, $ok) = regex_grep("/a/", $input);
+if (!$ok || trace_grep($out) !== "[aba][aa][ba]") {return 1;}
+take($out, $ok) = regex_grep(input: $input, pattern: "/^$/");
+if (!$ok || trace_grep($out) !== "[]") {return 2;}
+take($out, $ok) = regex_grep("/z/", $input);
+if (!$ok || count($out) !== 0) {return 3;}
+
+$invalid = "a";
+$invalid[0] = (byte)255;
+$tail vector<string> = ["hit", $invalid];
+$out = ["prior"];
+take($out, $ok) = regex_grep("/./u", $tail);
+if ($ok || trace_grep($out) !== "[prior]") {return 4;}
+$empty vector<string> = [];
+take($out, $ok) = regex_grep("/[/", $empty);
+if ($ok || trace_grep($out) !== "[prior]") {return 5;}
+take($out, $ok) = regex_grep("/./", $tail);
+if (!$ok || count($out) !== 2 || $out[1] !== $invalid) {return 6;}
+
+echo "verified";
+return 0;

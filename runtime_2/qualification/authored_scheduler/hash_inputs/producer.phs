@@ -1,0 +1,22 @@
+async function inspect_hash(hash<string,int> $input, bool $fail): int {
+    echo "start|";
+    await async_sleep_ms(1);
+    echo "seen:", count($input), ":", $input[9], ":", $input[-2], "|";
+    $i = 100;
+    while ($i < 140) {
+        $input[$i] = "added";
+        ++$i;
+    }
+    $input[9] = "producer";
+    try {
+        return count($input);
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", count($input), ":", $input[9], ":", $input[139], "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+
+async function relay_hash(hash<string,int> $input, bool $fail): int {
+    return await inspect_hash($input, $fail);
+}

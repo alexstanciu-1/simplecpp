@@ -1,0 +1,30 @@
+function mutate(SparseProbe<int,int> &$table, bool $grow):void {
+    $prior = $table->position(1);
+    if ($prior === 0 || $table->remove(1) !== 1 || $table->remove(5) !== 1) {echo "missing"; return;}
+    $table->put(1,88);
+    if ($table->position(1) !== $prior) {echo "missed reuse"; return;}
+    if ($grow) {$table->reserve(1000);}
+    echo "M";
+}
+
+function seed():shared<SyncSparseHolder> {
+    $owner = new SyncSparseHolder();
+    $owner->table->put(0,10);
+    $owner->table->put(1,11);
+    $owner->table->put(5,15);
+    return $owner;
+}
+
+$mode = cli_argc() - 1;
+$owner = seed();
+if ($mode === 0) {
+    print_snapshot($owner->table, $owner);
+    echo "|", $owner->table->at(1);
+} elseif ($mode === 3) {
+    $owner->table->put(1,300);
+    checked_live($owner->table);
+} elseif ($mode >= 6) {
+    print_const($owner->table, $owner->table, $mode === 7, $mode === 8);
+} else {
+    print_live($owner, $mode === 2, $mode === 4, $mode === 5);
+}

@@ -1,0 +1,63 @@
+struct SyncSparseHolder {
+    public SparseProbe<int,int> $table;
+    public function __destruct() {echo "H";}
+}
+
+struct SyncRowGuard {
+    public function __destruct() {echo "D";}
+}
+
+function print_snapshot(SparseProbe<int,int> $table, shared<SyncSparseHolder> $owner):void {
+    try {
+        foreach ($table as $key => $value) {
+            $guard SyncRowGuard;
+            if ($key === 0) {
+                mutate($owner->table, false);
+                continue;
+            }
+            echo "[", $key, ":", $value, "]";
+        }
+    } finally {echo "P";}
+}
+
+function print_live(shared<SyncSparseHolder> $owner, bool $grow, bool $stop, bool $reset):void {
+    try {
+        foreach ($owner->table as $key => $value) {
+            $guard SyncRowGuard;
+            echo "[", $key, ":", $value, "]";
+            if ($stop) {break;}
+            if ($key === 0) {
+                if ($reset) {$owner->table->reset(); echo "R";}
+                else {mutate($owner->table, $grow);}
+            }
+        }
+    } finally {echo "L";}
+}
+
+function print_const(const SparseProbe<int,int> &$view, SparseProbe<int,int> &$writer, bool $grow, bool $reset):void {
+    try {
+        foreach ($view as $key => $value) {
+            $guard SyncRowGuard;
+            if ($key === 0) {
+                if ($reset) {$writer->reset(); echo "R";}
+                else {
+                    mutate($writer, $grow);
+                    $writer->remove(0);
+                }
+            }
+            echo "[", $key, ":", $value, "]";
+        }
+    } finally {echo "C";}
+}
+
+function checked_live(const SparseProbe<int,int> &$table):void {
+    $prior uint8 = 7;
+    $value = 12;
+    try {
+        foreach ($table as $value) {
+            $guard SyncRowGuard;
+            $prior = (uint8)$value;
+            echo "[", $prior, "]";
+        }
+    } finally {echo "F", $prior;}
+}

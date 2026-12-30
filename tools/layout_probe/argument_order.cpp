@@ -5,6 +5,7 @@
 #include <scpp/detail/qualification_scalar.hpp>
 #endif
 #include <cstdio>
+#include <initializer_list>
 #include <cstring>
 
 struct operands {

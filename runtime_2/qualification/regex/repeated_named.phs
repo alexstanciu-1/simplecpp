@@ -1,0 +1,60 @@
+function key_order(hash<string,string> $row): string {
+    $order = "";
+    foreach ($row as $key => $value) {$order .= $key . ",";}
+    return $order;
+}
+
+$rows vector<hash<string,string>> = [];
+take($rows, $ok) = regex_match_all_named("/(?<z>a)?(?<b>b)(?<tail>c)?/", "b abc ab");
+if (!$ok || count($rows) !== 3 || key_order($rows[0]) !== "0,1,2,b,tail,z,"
+    || $rows[0]["0"] !== "b" || $rows[0]["1"] !== "" || $rows[0]["tail"] !== ""
+    || key_order($rows[1]) !== "0,1,2,3,b,tail,z," || $rows[1]["0"] !== "abc" || $rows[1]["tail"] !== "c"
+    || key_order($rows[2]) !== "0,1,2,b,tail,z," || $rows[2]["0"] !== "ab" || $rows[2]["z"] !== "a") {return 1;}
+
+take($rows, $ok) = regex_match_all_named("/(?J)(?<x>a)|(?<x>b)/", "abba");
+if (!$ok || count($rows) !== 4 || key_order($rows[0]) !== "0,1,x," || $rows[0]["1"] !== "a"
+    || $rows[0]["x"] !== "" || key_order($rows[1]) !== "0,1,2,x," || $rows[1]["1"] !== "" || $rows[1]["x"] !== "b"
+    || $rows[2]["x"] !== "b" || $rows[3]["x"] !== "") {return 2;}
+
+take($rows, $ok) = regex_match_all_named("/(?<empty>(?=a))|(?<byte>a)/", "a");
+if (!$ok || count($rows) !== 2 || key_order($rows[0]) !== "0,1,byte,empty," || $rows[0]["0"] !== ""
+    || key_order($rows[1]) !== "0,1,2,byte,empty," || $rows[1]["byte"] !== "a" || $rows[1]["empty"] !== "") {return 3;}
+
+take($rows, $ok) = regex_match_all_named("/(*UTF)(?<point>)/", "é𝄞");
+if (!$ok || count($rows) !== 3 || key_order($rows[0]) !== "0,1,point," || $rows[2]["point"] !== "") {return 4;}
+take($rows, $ok) = regex_match_all_named("/(a)(b)/", "abab");
+if (!$ok || count($rows) !== 2 || key_order($rows[0]) !== "0,1,2," || $rows[1]["2"] !== "b") {return 5;}
+take($rows, $ok) = regex_match_all_named("/(?<value>a.)/", "abac", -2);
+if (!$ok || count($rows) !== 1 || $rows[0]["value"] !== "ac") {return 6;}
+take($rows, $ok) = regex_match_all_named("/(?<value>a.)/", "abac", 1);
+if (!$ok || count($rows) !== 1 || $rows[0]["value"] !== "ac") {return 7;}
+
+take($rows, $ok) = regex_match_all_named("/(?<value>z)/", "a");
+if (!$ok || count($rows) !== 0) {return 8;}
+take($rows, $ok) = regex_match_all_named("/(?<value>a)/", "a", 9);
+if (!$ok || count($rows) !== 0) {return 9;}
+
+$prior hash<string,string> = [];
+$prior["prior"] = "held";
+$rows[] = $prior;
+take($rows, $ok) = regex_match_all_named("/[/", "a", 9);
+if ($ok || count($rows) !== 1 || $rows[0]["prior"] !== "held") {return 10;}
+take($rows, $ok) = regex_match_all_named("/(?<value>.)/u", "é", 1);
+if ($ok || count($rows) !== 1 || $rows[0]["prior"] !== "held") {return 11;}
+take($rows, $ok) = regex_match_all_named("/(*LIMIT_MATCH=100)(?<value>a|(?:b+)+$)/", "abbbbbbbbbbbbbbbbbbbbbbbbbb!");
+if ($ok || count($rows) !== 1 || $rows[0]["prior"] !== "held") {return 12;}
+
+$binary = "a_b";
+$binary[1] = (byte)0;
+take($rows, $ok) = regex_match_all_named("/(?<long_name>a.b)/", $binary . $binary);
+if (!$ok || count($rows) !== 2 || key_order($rows[0]) !== "0,1,long_name," || $rows[1]["long_name"] !== $binary) {return 13;}
+$saved = $rows;
+$rows[0]["long_name"] = "changed";
+if ($saved[0]["long_name"] !== $binary || $rows[0]["long_name"] !== "changed") {return 14;}
+
+take($rows, $ok) = regex_match_all_named("/(?J)(?<x>a)(?<x>b)?(?<after>c)/", "ac abc");
+if (!$ok || count($rows) !== 2 || key_order($rows[0]) !== "0,1,2,3,after,x,"
+    || $rows[0]["2"] !== "" || $rows[0]["after"] !== "c" || $rows[0]["x"] !== "" || $rows[1]["x"] !== "b") {return 15;}
+
+echo "verified";
+return 0;

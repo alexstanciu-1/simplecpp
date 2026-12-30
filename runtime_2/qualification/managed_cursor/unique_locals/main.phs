@@ -1,0 +1,35 @@
+if (cli_argc() === 1) { return check_frame_unique_locals(); }
+if (cli_argc() === 6) { echo private_unique_local(), "|"; return 0; }
+$source unique<LocalCursorOwner> = new LocalCursorOwner();
+if (cli_argc() === 2) {
+    $original = frame_unique_locals(move($source));
+    $unopened = relay_unique_locals(move($original));
+    echo "unopened|";
+    return 0;
+}
+if (cli_argc() === 3) {
+    $cursor = frame_unique_locals(move($source));
+    foreach ($cursor as $id) { echo "first ", $id, "|"; break; }
+    $forwarded = relay_unique_locals(move($cursor));
+    foreach ($forwarded as $id) { echo "second ", $id, "|"; break; }
+    echo "abandon|";
+    return 0;
+}
+if (cli_argc() === 4) {
+    $unopened = frame_unique_locals(move($source));
+    $already_moved = frame_unique_locals(move($source));
+    $prior = 18;
+    try {
+        foreach ($already_moved as $id) { $prior = $id; return 2; }
+    } finally { echo "prior ", $prior, "|"; }
+    return 3;
+}
+$prior = 0;
+$cursor = guarded_unique_locals(move($source));
+try {
+    foreach ($cursor as $id) {
+        $prior = $id;
+        echo "item ", $id, "|";
+    }
+} finally { echo "prior ", $prior, "|"; }
+return 0;

@@ -149,9 +149,12 @@ final class Value_Storage
 	}
 
 	/** Compose source copy permission without turning a source promise into native evidence. */
-	public static function member(int $facts /** uint32 */, type_definition $member): int /** uint32 */
+	public static function member(int $facts /** uint32 */, type_definition $member, bool $instance_field = false): int /** uint32 */
 	{
 		$operations = $member->storage_facts() & ~self::SOURCE_COPY;
+		if ($instance_field && $member instanceof inline_box_type_definition && $member->supports_composed_element_field()) {
+			$operations |= self::NATIVE;
+		}
 		if ($member->supports_value_copy()) $operations |= self::SOURCE_COPY;
 		return self::compose($facts, $operations);
 	}
@@ -1258,7 +1261,7 @@ enum default_construction
 			$type instanceof shared_record_type_definition && $type->required => self::deferred,
 			$type instanceof record_handle_definition, $type instanceof owned_callable_type, $type instanceof type_exception, $type instanceof text_builder_type => self::empty,
 			$type instanceof record_type_definition => match (true) {
-				$type->declaration instanceof ast_payload_enum_declaration => self::unavailable,
+				$type->declaration->archive_construction_forbidden() || $type->declaration instanceof ast_payload_enum_declaration => self::unavailable,
 				$type->requires_constructor_inputs() => self::deferred,
 				default => self::record,
 			},
@@ -1383,8 +1386,15 @@ abstract class type_definition
 	{
 		static $bindings = [];
 		if (isset($bindings[$this::class])) return $bindings[$this::class];
-		if (!type_registry::HAS_ASYNC_FRAMES || !type_registry::async_value($this)) return null;
-		return $bindings[$this::class] = new async_task_binding($this->concrete_identity());
+		$cooperative = async_task_binding::cooperative_words();
+		$split_scalar = $cooperative && ($this instanceof type_nullable_int64
+			|| $this instanceof type_result_or_false_int64 || $this instanceof type_result_or_bool_int64);
+		$direct = $cooperative && ($split_scalar || $this === type_int64::instance() || $this === type_bool::instance() || $this === type_float64::instance()
+			|| $this === type_void::instance() || $this === type_string::instance()
+			|| $this instanceof type_nullable_string || $this instanceof type_result_int64 || $this instanceof type_result_string);
+		$available = type_registry::HAS_ASYNC_FRAMES || $direct;
+		if (!$available || !type_registry::async_value($this)) return null;
+		return $bindings[$this::class] = new async_task_binding($this->concrete_identity(), $split_scalar);
 	}
 
 	/** Exact label domain for a single constant selection. */
@@ -1449,6 +1459,12 @@ abstract class type_definition
 		if ($kind === null) return 0;
 		if ($kind === value_kind::null) return Value_Storage::STORABLE;
 		return Value_Storage::STORABLE | Value_Storage::NATIVE | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT | ($kind === value_kind::string ? Value_Storage::MANAGED : 0);
+	}
+
+	/** Local by-value copy alone does not require the generic value transport. */
+	public function supports_generic_binding(): bool
+	{
+		return true;
 	}
 
 	/** Concrete providers require published copy evidence unless a layout supplies its own proof. */
@@ -1914,6 +1930,16 @@ abstract class type_definition
 		}
 		$transport = 0;
 		if ($source instanceof carrier_type_definition) {
+			if ($source->payload_type === $this
+				&& (($context === conversion_context::explicit_cast && $source->family === 'result')
+					|| ($source instanceof aggregate_result_type_definition && aggregate_result_type_definition::authored_boxed_sentinel($source->family, $this)))
+				&& $this instanceof inline_box_type_definition && inline_box_type_definition::has_private_json_probe()) {
+				$source->require_extraction($value, $context);
+				return value_conversion::EXTRACT | value_conversion::identity;
+			}
+			if ($this instanceof boxed_type_definition && !$this->supports_box_carrier_input($source, $value->source()->flavor)) {
+				throw new diagnostic($value->source(), $value->byte_start(), 'Boxing a carrier requires a box carrier-input provider');
+			}
 			if ($source === $this) return $this->prepare_identity($value);
 			if ($value->source()->flavor === flavor::php && $this instanceof boxed_type_definition
 				&& ($payload = Resolved_Value::implicit_nullable_payload($source)) !== null && $this->accepts_scalar($payload)) {
@@ -1922,7 +1948,10 @@ abstract class type_definition
 			$source->require_extraction($value, $context);
 			$transport = value_conversion::EXTRACT;
 			if ($source instanceof aggregate_result_type_definition && $source->payload_type === $this) return $transport | value_conversion::identity;
-			if ($value->source()->flavor === flavor::php && $context !== conversion_context::inference) {
+			if ($source instanceof type_result_string && $context === conversion_context::explicit_cast
+				&& $this->from_string_policy($value->source()->flavor, $context) !== null) {
+				$source = $source->operand_payload();
+			} elseif ($value->source()->flavor === flavor::php && $context !== conversion_context::inference) {
 				$source = carrier_operand_payload($source)
 					?? throw new diagnostic($value->source(), $value->byte_start(), 'Carrier does not participate in payload conversion');
 				if ($source === $this) return $transport | value_conversion::identity;

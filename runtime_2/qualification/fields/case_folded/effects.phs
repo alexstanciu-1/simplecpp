@@ -1,0 +1,9 @@
+function observed_word(string $mark, string $word): string {
+    echo $mark;
+    return $word;
+}
+
+function observed_offset(int &$calls, int $offset): int {
+    ++$calls;
+    return $offset;
+}

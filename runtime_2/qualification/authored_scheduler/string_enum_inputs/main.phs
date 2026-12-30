@@ -1,0 +1,19 @@
+function later(Label &$source, bool $fail, bool $abort): bool {
+    $source = Label::Rebound;
+    echo "arg|";
+    if ($abort) throw new Exception("operand");
+    return $fail;
+}
+$mode = cli_argc() - 1;
+$fail = $mode % 2 === 1;
+$kind = $mode % 6;
+$source = Label::Empty;
+if ($kind >= 4) $source = Label::Long;
+elseif ($kind >= 2) $source = Label::Binary;
+$prior = 42;
+try {
+    if ($mode < 6 || $mode === 12)
+        $prior = async_wait(observe_string_enum($source, later($source, $fail, $mode === 12)));
+    else $prior = async_wait(relay_string_enum($source, later($source, $fail, $mode === 13)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":", enum_value($source), "|";

@@ -1,0 +1,287 @@
+class CurlLifecycleState {
+    private bool $closed = false;
+    public private(set) string $url = "";
+    public private(set) string $method = "";
+    public private(set) string $agent = "simplecpp-curl/1.0";
+    public private(set) ?string $postfields;
+    private string $request_headers = "";
+    public private(set) int $timeout = 0;
+    public private(set) int $connect_timeout = 0;
+    public private(set) bool $post = false;
+    public private(set) bool $follow = false;
+    public private(set) bool $verify_peer = true;
+    public private(set) int $verify_host = 2;
+    public private(set) int $code = 0;
+    public private(set) string $message = "";
+    private ?curl_response $response;
+
+    private function clear_error(): void {
+        $this->code = 0;
+        $this->message = "";
+    }
+
+    public function record_failure(int $code, const string &$message): void {
+        $this->code = $code;
+        $this->message = $message;
+        $this->response = null;
+    }
+
+    private function invalid(string $message): result<bool> {
+        $this->record_failure(43, $message);
+        return curl_lifecycle_failure($message);
+    }
+
+    private function transfer_failure(int $code, string $message): result<curl_response> {
+        $this->record_failure($code, $message);
+        return curl_lifecycle_failure($message);
+    }
+
+    public function execute(): result<curl_response> {
+        if ($this->closed) { return $this->transfer_failure(43, "invalid or closed curl handle"); }
+        if ($this->url === "") { return $this->transfer_failure(43, "curl URL is required"); }
+
+        $capture = new CurlTransferCapture();
+        $url = $this->url;
+        $method = $this->method;
+        $agent = $this->agent;
+        $body = $this->postfields ?? "";
+        $headers = $this->request_headers;
+        $capture->capture($url, $method, $agent, $body, $headers,
+            $this->post || $this->postfields !== null ? 1 : 0, $this->timeout, $this->connect_timeout,
+            $this->follow ? 1 : 0, $this->verify_peer ? 1 : 0, $this->verify_host);
+        $status = $capture->word(0);
+        if ($status !== 0) { return $this->transfer_failure($status, $capture->text(0)); }
+
+        $response curl_response = [
+            "status_code"=>$capture->word(1),
+            "headers"=>response_headers($capture->text(2)),
+            "body"=>$capture->text(1),
+            "effective_url"=>$capture->text(3),
+            "content_type"=>$capture->text(4),
+            "total_time_ms"=>$capture->word(5),
+            "header_size"=>$capture->word(2),
+            "request_size"=>$capture->word(3),
+            "redirect_count"=>$capture->word(4),
+        ];
+        $this->response = $response;
+        $this->clear_error();
+        return move($response);
+    }
+
+    public function information_word(int $selector): result<int> {
+        $message = "no curl response available";
+        if (!$this->closed && $this->response !== null) {
+            $this->clear_error();
+            if ($selector === 101) { return $this->response->status_code; }
+            if ($selector === 104) { return $this->response->total_time_ms; }
+            if ($selector === 105) { return $this->response->header_size; }
+            if ($selector === 106) { return $this->response->request_size; }
+            if ($selector === 107) { return $this->response->redirect_count; }
+            $message = "unknown curl info selector";
+        }
+        $this->record_failure(43, $message);
+        return curl_lifecycle_failure($message);
+    }
+
+    public function information_text(int $selector): result<string> {
+        $message = "no curl response available";
+        if (!$this->closed && $this->response !== null) {
+            $this->clear_error();
+            if ($selector === 102) { return $this->response->effective_url; }
+            if ($selector === 103) { return $this->response->content_type; }
+            $message = "unknown curl info selector";
+        }
+        $this->record_failure(43, $message);
+        return curl_lifecycle_failure($message);
+    }
+
+    public function set_text(int $option, const string &$value): result<bool> {
+        if ($this->closed) { return $this->invalid("invalid or closed curl handle"); }
+        if ($option === 5) { $this->postfields = $value; }
+        else {
+            if (str_contains($value, "\0")) { return $this->invalid("curl text option contains NUL"); }
+            if ($option === 1) { $this->url = $value; }
+            elseif ($option === 6) { $this->method = $value; }
+            elseif ($option === 10) { $this->agent = $value; }
+            else { return $this->invalid("option does not accept a string"); }
+        }
+        $this->clear_error();
+        return true;
+    }
+
+    public function set_headers(int $option, const vector<string> &$values): result<bool> {
+        if ($this->closed || $option !== 3) { return $this->invalid("invalid handle or header option"); }
+        $staged = text_builder_create();
+        foreach ($values as $line) {
+            if (str_contains($line, "\0")) { return $this->invalid("curl header contains NUL"); }
+            text_builder_append_string($staged, $line);
+            text_builder_append_string($staged, "\0");
+        }
+        $this->request_headers = text_builder_take_string($staged);
+        $this->clear_error();
+        return true;
+    }
+
+    public function set_integer(int $option, int $value): result<bool> {
+        if ($this->closed) { return $this->invalid("invalid or closed curl handle"); }
+        if ($option === 2) {
+            // Both source surfaces always return the captured body.
+        } elseif ($option === 4) { $this->post = $value !== 0; }
+        elseif ($option === 7 || $option === 8) {
+            if ($value < 0) { return $this->invalid("invalid timeout"); }
+            if ($option === 7) { $this->timeout = $value; }
+            else { $this->connect_timeout = $value; }
+        } elseif ($option === 9) { $this->follow = $value !== 0; }
+        elseif ($option === 11) { $this->verify_peer = $value !== 0; }
+        elseif ($option === 12) {
+            if ($value !== 0 && $value !== 2) { return $this->invalid("verify host requires 0 or 2"); }
+            $this->verify_host = $value;
+        } else { return $this->invalid("option does not accept an integer"); }
+        $this->clear_error();
+        return true;
+    }
+
+    private function reset_options(): void {
+        $this->url = "";
+        $this->method = "";
+        $this->agent = "simplecpp-curl/1.0";
+        $this->postfields = null;
+        $this->request_headers = "";
+        $this->timeout = 0;
+        $this->connect_timeout = 0;
+        $this->post = false;
+        $this->follow = false;
+        $this->verify_peer = true;
+        $this->verify_host = 2;
+        $this->response = null;
+        $this->clear_error();
+    }
+
+    public function reset(): result<bool> {
+        if ($this->closed) { return $this->invalid("invalid or closed curl handle"); }
+        $this->reset_options();
+        return true;
+    }
+
+    public function close(): result<bool> {
+        if ($this->closed) { return $this->invalid("invalid or closed curl handle"); }
+        $this->reset_options();
+        $this->closed = true;
+        return true;
+    }
+}
+
+struct curl_handle {
+    private ?CurlLifecycleState $state;
+
+    public function prepare(): void {
+        $this->state = new CurlLifecycleState();
+    }
+
+    public static function owner(const curl_handle &$handle): ?CurlLifecycleState {
+        return $handle->state;
+    }
+
+}
+
+export function lifecycle_open(): result<curl_handle> {
+    $status = curl_native_global_init();
+    if ($status !== 0) { return curl_lifecycle_failure(curl_native_error($status)); }
+    $handle curl_handle;
+    $handle->prepare();
+    return $handle;
+}
+
+export function lifecycle_open_url(const string &$url): result<curl_handle> {
+    take($handle, $failure, $ok) = lifecycle_open();
+    if (!$ok) { return $failure; }
+    take($stored, $failure, $ok) = option_text($handle, 1, $url);
+    if (!$ok) { return $failure; }
+    return $handle;
+}
+
+export function lifecycle_php_open(): result_or_false<curl_handle> {
+    take($handle, $failure, $ok) = lifecycle_open();
+    if (!$ok) { return false_sentinel; }
+    return $handle;
+}
+
+export function lifecycle_php_open_url(const string &$url): result_or_false<curl_handle> {
+    take($handle, $failure, $ok) = lifecycle_open_url($url);
+    if (!$ok) { return false_sentinel; }
+    return $handle;
+}
+
+export function lifecycle_close(const curl_handle &$handle): result<bool> {
+    $state = curl_handle::owner($handle);
+    if ($state === null) { return curl_lifecycle_failure("invalid or closed curl handle"); }
+    return $state->close();
+}
+
+export function lifecycle_php_close(const curl_handle &$handle): bool {
+    return is_success(lifecycle_close($handle));
+}
+
+export function option_text(const curl_handle &$handle, int $option, const string &$value): result<bool> {
+    $state = curl_handle::owner($handle);
+    if ($state === null) { return curl_lifecycle_failure("invalid or closed curl handle"); }
+    return $state->set_text($option, $value);
+}
+
+export function option_integer(const curl_handle &$handle, int $option, int $value): result<bool> {
+    $state = curl_handle::owner($handle);
+    if ($state === null) { return curl_lifecycle_failure("invalid or closed curl handle"); }
+    return $state->set_integer($option, $value);
+}
+
+export function option_boolean(const curl_handle &$handle, int $option, bool $value): result<bool> {
+    return option_integer($handle, $option, $value ? 1 : 0);
+}
+
+export function option_headers(const curl_handle &$handle, int $option, const vector<string> &$value): result<bool> {
+    $state = curl_handle::owner($handle);
+    if ($state === null) { return curl_lifecycle_failure("invalid handle or header option"); }
+    return $state->set_headers($option, $value);
+}
+
+export function option_php_text(const curl_handle &$handle, int $option, const string &$value): bool {
+    return is_success(option_text($handle, $option, $value));
+}
+
+export function option_php_integer(const curl_handle &$handle, int $option, int $value): bool {
+    return is_success(option_integer($handle, $option, $value));
+}
+
+export function option_php_boolean(const curl_handle &$handle, int $option, bool $value): bool {
+    return is_success(option_boolean($handle, $option, $value));
+}
+
+export function option_php_headers(const curl_handle &$handle, int $option, const vector<string> &$value): bool {
+    return is_success(option_headers($handle, $option, $value));
+}
+
+export function diagnostic_code(const curl_handle &$handle): int {
+    $state = curl_handle::owner($handle);
+    return $state === null ? 0 : $state->code;
+}
+
+export function diagnostic_text(const curl_handle &$handle): string {
+    $state = curl_handle::owner($handle);
+    return $state === null ? "" : $state->message;
+}
+
+export function lifecycle_reset(const curl_handle &$handle): result<bool> {
+    $state = curl_handle::owner($handle);
+    if ($state === null) { return curl_lifecycle_failure("invalid or closed curl handle"); }
+    return $state->reset();
+}
+
+export function lifecycle_php_reset(const curl_handle &$handle): bool {
+    $state = curl_handle::owner($handle);
+    return $state !== null && is_success($state->reset());
+}
+
+export function lifecycle_php_strerror(int $code): string {
+    if ($code < 0 || $code >= curl_native_code_limit()) { return "Unknown error"; }
+    return curl_native_error($code);
+}

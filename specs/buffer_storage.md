@@ -2,6 +2,49 @@
 
 Doc Status: normative
 
+Dense storage, inline spill and sparse backing regions use the [qualified allocation pair](native_abi.md#allocation-and-call-boundaries). Each region has independent rollback. Failure to acquire a subsequent region releases earlier unpublished regions and preserves the original storage. Element lifetime, capacity policy and occupancy remain independent of provider selection.
+
+## Private sparse storage
+
+Only compiler-authorized runtime units may declare or operate on `sparse_buffer<T>`.
+Keep the intrinsic private when a library publishes a record containing it.
+Require ordinary physical Element evidence for T. A sparse owner has independent
+slots. It has no initialized prefix. The LP64 header contains data and control
+pointers followed by unsigned 32-bit live count and limit, in 24 bytes. Borrow
+the matching layout from the operation. Empty storage needs no allocation.
+The dense buffer rules below continue to apply to dense owners.
+
+Only storage operations publish occupancy. Each live original slot owns one
+value and an opaque seven-bit tag. Vacancies, tombstones, sentinels and any
+mirrored controls own none. A checked group observation is a snapshot. Check
+the current original index and liveness again before access. Neither raw
+addresses nor writable control bytes can escape. Bounds, sizes, alignment,
+count arithmetic and control padding must be valid before use.
+
+Evaluate operands once in order. Construct only into vacancies, acquire all
+members before publication and restore the old state on failure. Replace
+only live values. Use the same alias-safe replacement rules as dense storage.
+Erase withdraws occupancy before retiring the value. Clear retires live
+values and resets tombstones while retaining storage. Reset detaches and
+releases storage. Retire in reverse physical order on bulk cleanup. Copy
+independently, preserving positions and tombstones. Move empties the source.
+Unpublished copies and relocated shells use internal discard, including
+genuine owner releases. Preserve cleanup on exceptional exit.
+
+A relocation plan uses zero for vacancy and one plus the source index for
+each occupied destination. Verify complete unique coverage of live sources
+and finish allocation before nonthrowing relocation. Preserve original tags.
+Failure leaves the owner unchanged. Placement, probing and growth are
+authored policy.
+
+Preparation may permit a checked projection to borrow for a stable visit
+only when all uses are nonescaping, synchronous, cannot invalidate the slot
+and removing acquisition and release is unobservable. Otherwise preserve
+the source snapshot. A physical provider guard must retain equivalent
+shared execution when evidence differs.
+
+## Dense storage
+
 The lowercase type constructor `buffer<T, N, W>` takes one [Element](metaprogramming_contract.md#L150), an optional nonnegative inline element count N (default 0) and an optional counter width W in bits (default 32, supported 32 and 64). Policy arguments are integer literals. Omitted and explicit defaults denote the same type. Different policies are distinct even for the same T. Exact reference binding, substitution and range operands preserve the policy.
 
 Preserve the resolved element identity, including explicit inline class
@@ -225,3 +268,121 @@ independent binding. Relocation transfers the binding without observing its
 payload kind. Preserve the family’s alias semantics on replacement, aliased
 growth and repeated construction. Release completed private acquisitions
 on rollback and retire only published values on erase or clear.
+
+## Runtime 2 dense byte qualification
+
+The standalone target qualifies dense unsigned byte owners with either counter width and checked inline policies. The target advertises this subset independently of general Element support. Reuse prepared operations, layout evidence, argument ordering and planned cleanup. Neither an optional collection catalog nor a public allocator binding is a prerequisite. Unsupported element contracts must fail before linking.
+
+The physical owner uses the descriptor-free layout above. Keep the live count independent of capacity and of any string terminator. For a small inline extent the trailing byte holds the inline discriminator and count. Larger extents store the full counter immediately before that discriminator. The wide heap representation may share the discriminator with the high capacity bit because the signed address limit excludes that bit. Compact counters retain all 32 bits. No inline owner contains an interior pointer. A move preserves the selected capacity. Borrowed slots refer to the authoritative owner, including across failure and finalization.
+
+Checked bounds, full storage and unsupported capacity produce owned built-in exceptions under the [synchronous return protocol](native_abi.md#runtime-2-synchronous-returns-r2-2). Preserve the stable diagnostic identity independently of language string construction. Use the native diagnostic origin when no authored origin is supplied. Materializing a message and matching typed catches require the corresponding language services. Allocation failure, including failure to acquire the exception itself, remains an allocation-independent diagnostic. No write or partial allocation becomes visible on failure. Keep the original owner live until all alias-sensitive reads complete.
+
+## Runtime 2 dense managed qualification
+
+The standalone target admits dense byte and canonical string elements through
+the same physical element evidence. Check each element dependency even for
+unused fields and signatures. Keep the descriptor outside the owner. Statically
+known operations use the resolved stride, alignment, copy, nonthrowing
+relocation and retirement requirements. A string element requires the
+verified canonical text provider. An independent copy owns its contents.
+Relocation transfers ownership without allocating a new text payload.
+
+Qualify the R2-3 operations for managed storage except byte-only comparisons.
+Use element counts for bounds and checked byte sizes for allocations and
+addressing. Never publish an incomplete copy. Preserve the original live
+values and allocation on failed range acquisition, including overlapping
+self-copy. Retire completed internal acquisitions on rollback. Destroy retired
+elements on truncation and clear, retain capacity, and release storage on
+reset and final cleanup. Preserve the source and capacity rules for whole
+owner moves. The initial static qualification excluded erase, compact, repeated construction,
+sparse storage and general descriptor forwarding.
+
+In Runtime 2 an exact-root `Exception` or `?Exception` slot uses the
+8-byte retained strong control reference. A record containing only one such
+field has the same stride. Range copies retain the original object, including
+a derived object stored through the root type. Relocation transfers the
+reference, and retirement releases it. The largest inline capacity for
+these 8-byte elements is 255 with compact counters and 254 with wide
+counters. The original compact capacity-127 case still fits. Capacity 128
+also fits with the Runtime 2 layout.
+
+An inline Runtime 2 `buffer<nullable<string>,N>` uses an 8-byte slot
+aligned to eight. A null reference represents absence. A present slot
+retains a private immutable text cell, including when its value is
+the empty string. The element enters and leaves the buffer through
+the ordinary nullable text carrier. Range copies retain cells,
+relocation transfers them, and retirement releases them. A read
+acquires its own canonical text value. Growing the buffer preserves
+the slot representation. The zero-extent buffer and ordinary
+nullable text retain their existing layouts.
+
+### Runtime 2 shared dense storage
+
+Qualify the published basic scalar representations and canonical string for
+dense storage through the same physical layout evidence. An unsigned
+eight-bit slot uses a single byte. Preserve normalized value transport at
+calls and exact slot width in storage. A symbolic buffer receives the physical
+operations needed by its prepared body, including owner geometry when inline
+storage depends on the element. Keep counter width and inline count attached
+to the owner policy. Apply the same range, aliasing, rollback, cleanup and
+capacity rules as for statically bound operations. Retain the local frame
+bound and require proof of sufficient space for any shared scratch.
+
+For a whole authored collection with a shared-element reset grant,
+`clean($collection)` publishes the fresh empty owner in the existing binding
+before retiring its previous buffers. A destructor invoked by retirement sees
+the empty collection on its first observation. Writes it makes to that
+binding remain in effect. Reference aliases observe the same binding and
+value copies retain their independent contents.
+
+### Runtime 2 dense mutation
+
+Static and projected dense owners share checked erase and compaction. Retire
+the erased value exactly once. Relocate its successors without copying or
+retiring moved resources a second time. Compaction may return to inline
+storage. Allocate before relinquishing the old block and preserve the original
+owner on failure. Only the trusted runtime unit may construct a repeated
+suffix. Evaluate the input once, validate the count and remaining capacity,
+and acquire into disjoint spare slots. Roll back only completed acquisitions
+on failure. Publish the new count once on success. A prior successful reserve
+is a separate operation and may have changed capacity.
+
+### Runtime 2 composed physical elements
+
+A physical descriptor is immutable and shared. Its operations receive the
+descriptor as context. Composition describes child storage and offsets outside
+the value. A compact vector remains a 16-byte owner. Use the actual target
+stride and alignment for each element. The 24-byte, alignment-eight bound
+applies only to operations requiring fixed generic scratch. Reject unsupported
+physical paths before execution, independently of semantic Element admission.
+
+Copy dense owners into independent storage. Inline records compose field
+operations in declaration order. Retain exact strong handles and preserve
+object identity. On failure release completed acquisitions in reverse order
+without publishing partial values. Acquire replacements before retiring the
+old value, including aliases. Relocation transfers ownership without releasing
+the transferred resources. Preserve real final strong release. No descriptor
+or field operation may depend on the address of an enclosing value.
+
+### Runtime 2 collection factory delivery
+
+A prepared default construction of an empty compact collection and an
+explicit empty literal have the same physical requirements. This rule
+requires evidence of empty construction. It grants no default constructor
+to an arbitrary element.
+
+Pass immutable physical descriptors for the constructed owner and its
+required children through the ordinary shared call convention. Bind each
+projection to the declared type even when generic arguments are reordered.
+A compact owner consists solely of qualified non-inline dense buffer fields.
+Initialize each field empty. A consuming transfer into fresh storage preserves
+capacity and the live prefix and leaves the source empty and safe to retire.
+A borrowed source instead requires an independent acquisition.
+
+An output address denotes inactive storage until successful delivery. Keep
+an existing destination alive through argument evaluation and construction.
+Select the result before finally, preserve subsequent observations of the
+source, and release a pending result if a later failure supersedes it.
+Forward output storage only when no alias, cleanup or failure can expose
+partial publication. Caller-provided output space does not count as a
+fixed-size generic temporary.

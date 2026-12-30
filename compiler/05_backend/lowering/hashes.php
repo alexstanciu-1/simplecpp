@@ -276,10 +276,10 @@ trait Lowered_Hashes
 	}
 
 	/** Use the prepared copied lookup once. An absent key leaves the returned carrier empty. */
-	private function map_read(prepared_map_lookup $lookup, scalar_place $out, bool $presence = false): void
+	private function map_read(prepared_map_lookup $lookup, scalar_place $out, bool $presence = false, ?\Closure $fallback = null): void
 	{
 		$this->begin_flow();
-		$this->scoped(function () use ($lookup, $out, $presence) {
+		$this->scoped(function () use ($lookup, $out, $presence, $fallback) {
 			$receiver = $lookup->probe->receiver;
 			$checked = $lookup->probe->receiver_access === record_access::checked_inline;
 			$this->declarations->require_generic_layout($receiver->member_type());
@@ -296,7 +296,8 @@ trait Lowered_Hashes
 			$done = $this->label('lookup_done');
 			$this->function->instructions[] = new lowered_branch('eq', $position, 0, $miss, $hit);
 			$this->function->instructions[] = $miss;
-			if ($presence) $this->function->store($out, 0);
+			if ($fallback) $this->scoped($fallback);
+			elseif ($presence) $this->function->store($out, 0);
 			elseif (self::record_carrier($lookup->return_type_def())) {
 				$this->scoped(fn() => $this->function->store($this->function->field($out, 'present'), 0));
 			}
@@ -307,6 +308,10 @@ trait Lowered_Hashes
 			$this->scoped(function () use ($lookup, $position, $owner, $out, $presence) {
 				$read = $lookup->read;
 				$index = $this->function->define(scalar_opcode::add, [$position, -1]);
+				if ($lookup->erase_expired !== null) {
+					$this->lock_cache_entry($lookup, $owner, $index, $out);
+					return;
+				}
 				if ($presence) {
 					// The provider returned a live ordinal. No user operation intervenes before this observation.
 					$type = $lookup->values->type_def();
@@ -321,18 +326,24 @@ trait Lowered_Hashes
 				$id = spl_object_id($read->arguments[0]);
 				$this->locals[$id] = $index;
 				$signature = $this->published_direct_signature($read);
-				if ($read->type_def() instanceof nullable_type_definition || $out->type === 'shared') {
+				if ($lookup->immediate) {
+					if ($read->type_def() instanceof record_type_definition || $out->type === 'string') {
+						$this->bound_call($read, $signature, $out, $owner);
+					} else $this->function->store($out, $this->bound_call($read, $signature, null, $owner));
+				} elseif ($read->type_def() instanceof nullable_type_definition || $out->type === 'shared') {
 					$this->bound_call($read, $signature, $out, $owner);
 				} elseif ($read->type_def() instanceof record_type_definition) {
 					$this->bound_call($read, $signature, $this->function->field($out, 'payload'), $owner);
 					$this->function->store($this->function->field($out, 'present'), 1);
 				} elseif ($out->type === 'nullable_string') {
 					$text = $this->function->place('string');
-					$this->function->instructions[] = new lowered_string_init($text, '', null);
+					$this->function->instructions[] = new lowered_string_init($text, '');
 					$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
 					++$this->next_guard;
 					$this->bound_call($read, $signature, $text, $owner);
-					$this->function->instructions[] = new lowered_nullable_string_write($out, $text);
+					if (carrier_storage::reserved_layout($out->type) !== null) {
+						$this->function->define(scalar_opcode::nullable_take, [$out, $text]);
+					} else $this->function->instructions[] = new lowered_nullable_string_write($out, $text);
 				} else {
 					$word = $this->bound_call($read, $signature, null, $owner);
 					$this->function->store($this->function->field($out, 'payload'), $word);
@@ -343,6 +354,42 @@ trait Lowered_Hashes
 			$this->jump($done);
 			$this->function->instructions[] = $done;
 		});
+	}
+
+	/** Consume one prepared position. Expiry removes that slot without searching or copying its key again. */
+	private function lock_cache_entry(prepared_map_lookup $lookup, scalar_place $owner, int|string $index, scalar_place $out): void
+	{
+		$type = $lookup->values->type_def();
+		$values = $this->function->field($owner, $lookup->values->short_name);
+		$weak = $this->function->temporary_place($this->sequence_type($type));
+		$this->sequence_op(sequence_action::select, $type, $values, $weak, $index);
+		$selected = $this->function->place('shared');
+		$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::lock, $weak, null, true);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
+		++$this->next_guard;
+		$expired = $this->label('expired');
+		$deliver = $this->label('deliver_lock');
+		$this->function->instructions[] = new lowered_branch('eq', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $expired, $deliver);
+		$this->function->instructions[] = $expired;
+		$remove = $lookup->erase_expired;
+		$id = spl_object_id($remove->arguments[0]);
+		$this->locals[$id] = $index;
+		$this->bound_call($remove, $this->published_direct_signature($remove), null, $owner);
+		unset($this->locals[$id]);
+		$this->jump($deliver);
+		$this->function->instructions[] = $deliver;
+		$this->function->instructions[] = new lowered_owner_write($out, owner_opcode::take, $selected, null, false);
+	}
+
+	/** Deliver one scalar word from the selected entry or its lazy fallback. */
+	private function map_word(ast_binary_expression $source, prepared_map_lookup $lookup): string
+	{
+		$out = $this->function->place();
+		$this->map_read($lookup, $out, fallback: function () use ($source, $out) {
+			if ($source->right instanceof ast_throw_expression) $this->write_selected_value($out, $source->right);
+			else $this->function->store($out, $this->word_operand($source->type_def(), $source->right, $source->right_conversion));
+		});
+		return $this->function->load($out);
 	}
 
 	private function copied_hash_binding(ast_call_expression $call): ?runtime_function
@@ -429,7 +476,7 @@ trait Lowered_Hashes
 			$slot = $this->coalescing_hash_lookup($source->left);
 			$this->function->store($out, $this->function->load($this->function->field($slot, 'payload')));
 			$this->write_absent_carrier($slot, function () use ($source, $out) {
-				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				if ($source->right instanceof ast_throw_expression) $this->throw_selected_expression($source->right);
 				else $this->function->store($out, $this->word_operand($source->type_def(), $source->right, $source->right_conversion));
 			});
 		});
@@ -460,7 +507,7 @@ trait Lowered_Hashes
 			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $done, $fallback);
 			$this->function->instructions[] = $fallback;
 			$this->scoped(function () use ($source, $selected) {
-				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				if ($source->right instanceof ast_throw_expression) $this->throw_selected_expression($source->right);
 				else $this->write_owner($selected, $source->right, false);
 			});
 			$this->jump($done);
@@ -865,8 +912,8 @@ trait Lowered_Hashes
 				new lowered_runtime_argument('string', $text)], null, native_access::method);
 	}
 
-	/** Evaluate the key once in the representation required by lookup. */
-	private function hash_key(ast_expression $e): scalar_place|int|string
+	/** Borrow a text key only for a synchronous lookup with no intervening operand effects. */
+	private function hash_key(ast_expression $e, bool $borrow_text = false): scalar_place|int|string
 	{
 		$type = $e->operand_type();
 		if (Lowered_Declarations::owner_kind($type) === builtin_drop::shared) return $this->owner_snapshot(builtin_drop::shared, $e);
@@ -879,6 +926,7 @@ trait Lowered_Hashes
 		}
 		if ($word !== null) return $this->value($e);
 		if ($type !== type_string::instance()) Scalar_Lowering::unsupported($e);
+		if ($borrow_text) return $this->string_operand($e, $e->operand_conversion());
 		$slot = $this->function->place('string');
 		$this->initialize_string($slot, $e, $e->operand_conversion());
 		return $slot;
@@ -1197,7 +1245,7 @@ trait Lowered_Hashes
 			++$this->next_guard;
 		}
 		if ($key->type === 'string') {
-			$this->function->instructions[] = new lowered_string_init($key, '', null);
+			$this->function->instructions[] = new lowered_string_init($key, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($key);
 			++$this->next_guard;
 		}
@@ -1224,7 +1272,7 @@ trait Lowered_Hashes
 			++$this->next_guard;
 		}
 		if ($out->type === 'string' && !$borrow) {
-			$this->function->instructions[] = new lowered_string_init($out, '', null);
+			$this->function->instructions[] = new lowered_string_init($out, '');
 			$this->function->instructions[] = lowered_cleanup_local::owned_storage($out);
 			++$this->next_guard;
 		}

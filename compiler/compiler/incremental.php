@@ -45,20 +45,17 @@ final class Incremental_Frontend
 		if ($previous !== null && !$candidate->type_availability->same_as($previous->type_availability)) {
 			throw new \LogicException('Module availability changed; a full frontend rebuild is required');
 		}
-		/** @var array<string,source_unit> $old Prior units by filesystem path; unmatched units retire in traversal order. */
-		$old = [];
-		foreach ($previous?->entry->sources ?? [] as $unit) {
-			$old[$unit->disk_path] = $unit;
-		}
-		$units = $candidate->entry->sources;
-		foreach ($units as $unit) {
-			if (($unit->ast !== null) || (($old[$unit->disk_path] ?? null) === $unit)) {
+		$old = $previous?->frontend_units() ?? [];
+		$units = $candidate->frontend_units();
+		foreach ($units as $key => $unit) {
+			if (($unit->ast !== null) || (($old[$key] ?? null) === $unit)) {
 				throw new \LogicException('Candidate source units must be fresh; reuse occurs at the AST root');
 			}
 		}
 		if (($previous !== null) && (($previous->scope === null) || (!$previous->is_current))) {
 			throw new \LogicException('Previous frontend generation must be complete and current');
 		}
+		if ($previous !== null) $candidate->reuse_nominal_interfaces($previous);
 		$candidate->previous = $previous;
 		$candidate->companions = $previous?->companions ?? [];
 		$candidate->removed_sources = [];
@@ -71,16 +68,17 @@ final class Incremental_Frontend
 		$has_traits = false;
 		try
 		{
-			foreach ($units as $unit)
+			foreach ($units as $key => $unit)
 			{
 				$path = $unit->disk_path;
 				$stat = self::stat($path);
 				$unit->mtime = $stat->mtime;
 				$unit->size = $stat->size;
-				$prior = $old[$path] ?? null;
-				unset($old[$path]);
+				$prior = $old[$key] ?? null;
+				unset($old[$key]);
 				$unit->status = $prior === null ? change_status::added : change_status::changed;
-				if (($prior !== null) && ($prior->ast !== null) && $prior->ast->type_availability->same_as($candidate->availability_for($unit)) && ($prior->mtime === $unit->mtime)
+				if (($prior !== null) && ($prior->disk_path === $path) && ($prior->ast !== null)
+					&& $prior->ast->type_availability->same_as($candidate->availability_for($unit)) && ($prior->mtime === $unit->mtime)
 					&& ($prior->size === $unit->size) && ($prior->flavor === $unit->flavor)
 					&& ($prior->module->name === $unit->module->name) && ($prior->module->type === $unit->module->type)
 					&& ($previous_read === null || !Project_Changes::needs_confirmation($unit->mtime, $previous_read)
@@ -90,7 +88,7 @@ final class Incremental_Frontend
 				}
 				else {
 					$unit->ast = $frontend->collect(Program_Loader::load($unit), availability: $candidate->availability_for($unit));
-					$changed[$candidate->source_key($unit)] = $unit->ast;
+					$changed[$key] = $unit->ast;
 					if ($prior?->ast !== null) {
 						$retired[] = $prior->ast;
 					}

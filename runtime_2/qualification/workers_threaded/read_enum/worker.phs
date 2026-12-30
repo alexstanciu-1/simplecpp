@@ -1,0 +1,45 @@
+enum Reading {
+    case Missing;
+    case Measured(int);
+    case Enabled(bool);
+}
+
+function read_count(read_segment<Reading> $values): int {
+    return count($values);
+}
+
+function mark(segment<int> $values): int {
+    $values[0] = 9;
+    return $values[0];
+}
+
+function write_count(segment<Reading> $values): int {
+    return count($values);
+}
+
+function read_keys(read_hash_segment<Reading,int> $values): int {
+    $digits = 0;
+    foreach ($values as $key => $unused) { $digits = $digits * 100 + $key; }
+    return $digits;
+}
+
+function write_count_hash(hash_segment<Reading,int> $values): int {
+    return count($values);
+}
+
+function read_text_hash(read_hash_segment<Reading,string> $values): int {
+    return count($values);
+}
+
+function write_text_hash(hash_segment<Reading,string> $values): int {
+    return count($values);
+}
+
+function copy_hash(hash_segment<Reading,int> $target, read_hash_segment<Reading,int> $source): int {
+    foreach ($target as $write) {
+        foreach ($source as $read) {
+            $write = $read;
+        }
+    }
+    return count($target);
+}

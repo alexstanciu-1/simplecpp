@@ -47,5 +47,31 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 	} catch (diagnostic|diagnostic_group $error) {
 		verify(str_contains($error->getMessage(), 'literal true'), $error->getMessage());
 	}
+
+	$text = $flavor === flavor::php ? '$text' : 'text';
+	$local = match ($flavor) {
+		flavor::php => '$text string="owned";',
+		flavor::cpp => 'string text="owned";',
+		flavor::js => 'let text:string="owned";',
+	};
+	$move = "move($text)";
+	foreach ([
+		"echo match(1){1=>$move,default=>$move};",
+		"echo match(true){default=>$move,false=>$move,$text === \"owned\"=>$move};",
+	] as $source) {
+		(new Source_Frontend())->prepare(new source_file('exclusive_move', $local . $source . 'return 0;', $flavor), new entry_target(31));
+	}
+	foreach ([
+		"echo match(true){{$move} === \"owned\"=>$move,default=>\"other\"};",
+		"echo match(true){default=>$move,$move === \"owned\"=>\"selected\"};",
+		"echo match(1){1=>$move,default=>\"other\"};echo $text;",
+	] as $source) {
+		try {
+			(new Source_Frontend())->prepare(new source_file('repeated_move', $local . $source . 'return 0;', $flavor), new entry_target(31));
+			throw new RuntimeException('Expected a move on a reachable path to make the value unavailable');
+		} catch (diagnostic|diagnostic_group $error) {
+			verify(str_contains($error->getMessage(), 'Value may already be moved: text'), $error->getMessage());
+		}
+	}
 }
 echo "Match conditions: ownership, single-pass preparation, pure emission and reset passed\n";

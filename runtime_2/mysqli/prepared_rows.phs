@@ -1,0 +1,89 @@
+data struct PreparedMySqliColumn {
+    public readonly string $name;
+    public readonly int $type;
+}
+
+data struct PreparedMySqliCell {
+    public readonly bool $is_null;
+    public readonly string $bytes;
+    public readonly int $real_bits;
+    public readonly int $boxed_kind;
+    public readonly int $boxed_bits;
+}
+
+// The column type selects counted bytes or a binary64 word. NULL occupies either kind of column.
+class PreparedMySqliRows {
+    private int $fetch_position = 0;
+    public private(set) vector<PreparedMySqliColumn> $columns = [];
+    public private(set) vector<PreparedMySqliCell> $cells = [];
+    public private(set) int $row_count = 0;
+
+    public function claim_row(): int {
+        if ($this->fetch_position >= $this->row_count) { return -1; }
+        $row = $this->fetch_position;
+        ++$this->fetch_position;
+        return $row;
+    }
+
+    public function capture(int $reader): bool {
+        $width = db_native_stmt_reader_width($reader);
+        for ($i = 0; $i < $width; ++$i) {
+            $name = db_native_stmt_reader_name($reader, $i);
+            $type = db_native_stmt_reader_type($reader, $i);
+            $column PreparedMySqliColumn = ["name"=>move($name), "type"=>$type];
+            $this->columns[] = $column;
+        }
+        $next = db_native_stmt_reader_next($reader);
+        while ($next > 0) {
+            for ($i = 0; $i < $width; ++$i) {
+                $column = $this->columns[$i];
+                $null = db_native_stmt_reader_null($reader, $i) !== 0;
+                $bytes string = "";
+                $real_bits = 0;
+                if (!$null) {
+                    if ($column->type === 4 || $column->type === 5) {
+                        $real_bits = db_native_stmt_reader_real_bits($reader, $i);
+                    } else {
+                        $error = 0;
+                        $bytes = db_native_stmt_reader_bytes($reader, $i, $error);
+                        if ($error !== 0) { return false; }
+                    }
+                }
+                $this->append_cell($column->type, $null, move($bytes), $real_bits, true);
+            }
+            ++$this->row_count;
+            $next = db_native_stmt_reader_next($reader);
+        }
+        return $next === 0;
+    }
+
+    public function capture_buffered(int $result): void {
+        $width = db_native_buffered_width($result);
+        for ($i = 0; $i < $width; ++$i) {
+            $name = db_native_buffered_name($result, $i);
+            $column PreparedMySqliColumn = ["name"=>move($name), "type"=>db_native_buffered_type($result, $i)];
+            $this->columns[] = $column;
+        }
+        for ($row = db_native_buffered_next($result); $row !== 0; $row = db_native_buffered_next($result)) {
+            for ($i = 0; $i < $width; ++$i) {
+                $column = $this->columns[$i];
+                $null = 0;
+                $bytes = db_native_buffered_bytes($result, $row, $i, $null);
+                $this->append_cell($column->type, $null !== 0, move($bytes), 0, false);
+            }
+            ++$this->row_count;
+        }
+    }
+
+    private function append_cell(int $type, bool $null, string $bytes, int $real_bits, bool $prepared): void {
+        $kind = 0;
+        $bits = $real_bits;
+        if (!$null && db_native_boxed_result_mode()) {
+            if ($prepared && ($type === 4 || $type === 5)) { $kind = 2; }
+            else { $kind = db_native_buffered_classify($type, $bytes, $bits); }
+        }
+        $cell PreparedMySqliCell = ["is_null"=>$null, "bytes"=>move($bytes), "real_bits"=>$real_bits,
+            "boxed_kind"=>$kind, "boxed_bits"=>$bits];
+        $this->cells[] = $cell;
+    }
+}

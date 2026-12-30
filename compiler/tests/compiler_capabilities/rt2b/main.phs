@@ -1,0 +1,118 @@
+struct Tiny { public int $n; }
+class Simple { public int $n; }
+struct Large {
+    public int $a; public int $b; public int $c; public int $d;
+    public int $e; public int $f; public int $g; public int $h;
+    public int $i; public int $j; public int $k; public int $l;
+    public int $m; public int $n; public int $o; public int $p;
+}
+
+class ParentView { public int $base; public virtual function number(): int { return $this->base; } }
+class Actual extends ParentView { public int $tail; public override function number(): int { return $this->tail; } }
+struct HeapText { public string $text; public int $n; }
+
+function tiny_local(int $n): int {
+    $a shared<Tiny> = new Tiny();
+    $a->n = $n;
+    return $a->n;
+}
+
+function class_local(int $n): int {
+    $a = new Simple();
+    $a->n = $n;
+    return $a->n;
+}
+
+function copied_local(int $n): int {
+    $a shared<Tiny> = new Tiny();
+    $other = $a;
+    $a->n = $n;
+    $a = null;
+    return $other->n;
+}
+
+function lock_local(int $n): int {
+    $a shared<Tiny> = new Tiny();
+    $a->n = $n;
+    $watch = weak($a);
+    $other = lock($watch);
+    $a = null;
+    return $other->n;
+}
+
+function managed_local(int $n): int {
+    $a shared<HeapText> = new HeapText();
+    $a->n = $n;
+    $a->text = "a managed allocation which cannot fit inline";
+    $other = $a;
+    $a = null;
+    if ($other->text !== "a managed allocation which cannot fit inline") { return -1; }
+    return $other->n;
+}
+
+function cast_local(int $n): int {
+    $a ?Actual = new Actual();
+    $a->tail = $n;
+    $base ?ParentView = object_cast($a, ParentView::class);
+    $a = null;
+    if (!($base instanceof Actual)) { return -1; }
+    $typed = object_cast($base, Actual::class);
+    if ($typed->tail !== $base->number()) { return -2; }
+    return $typed->tail;
+}
+
+function weak_tail(int $n): int {
+    $a shared<Large> = new Large();
+    $a->p = $n;
+    $watch = weak($a);
+    $saved = $a->p;
+    $a = null;
+    $result = sample_retained($saved);
+    if (lock($watch) !== null || $watch->is_empty()) { return -1; }
+    return $result;
+}
+
+class Observer { public weak<Observed> $watch; }
+class Observed {
+    public int $n;
+    public string $label = "a managed field with a long initial value";
+    public function __construct(Observer $holder, int $n) {
+        $this->n = $n;
+        $holder->watch = weak($this);
+        if (lock($holder->watch) !== null) { throw new Exception("early"); }
+    }
+    public function __destruct() { echo "B", $this->n; }
+}
+class Derived extends Observed {
+    public function __construct(Observer $holder, int $n, bool $fail) {
+        parent::__construct($holder, $n);
+        if (lock($holder->watch) !== null) { throw new Exception("early derived"); }
+        if ($fail) { throw new Exception("rollback"); }
+    }
+    public function __destruct() { echo "D", $this->n; }
+}
+
+function publication(): int {
+    $holder = new Observer();
+    $owner ?Derived = new Derived($holder, 1, false);
+    $watch = $holder->watch;
+    if (lock($watch) !== $owner) { return 11; }
+    try { $owner = new Derived($holder, 2, true); }
+    catch (Exception $failure) {
+        if ($failure->get_message() !== "rollback") { return 12; }
+        echo "R";
+    }
+    if ($owner !== lock($watch) || lock($holder->watch) !== null) { return 13; }
+    $base ?Observed = object_cast($owner, Observed::class);
+    $owner = null;
+    if (lock($watch) !== $base) { return 14; }
+    echo "X";
+    $base = null;
+    if (lock($watch) !== null) { return 15; }
+    echo "Y";
+    return 0;
+}
+
+if (tiny_local(1) !== 1 || class_local(2) !== 2 || copied_local(3) !== 3 ||
+    lock_local(4) !== 4 || managed_local(5) !== 5 || cast_local(6) !== 6 || weak_tail(7) !== 7) { return 1; }
+return publication();

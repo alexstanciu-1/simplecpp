@@ -200,7 +200,7 @@ def exercise(work, full):
         print('equivalent generations',count)
     finally:
         session.close()
-    project = [*CLI,app,facts,work/'cli','--ir-llvm']
+    project = [*CLI,app,facts,work/'cli', '--native-reference','--ir-llvm']
     assert json.loads(command(*project))['rebuilt']
     assert not json.loads(command(*project))['rebuilt']
     assert json.loads(command(*project,'--force'))['rebuilt']

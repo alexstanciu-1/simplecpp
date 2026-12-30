@@ -47,6 +47,7 @@ final class Llvm_Control
 	public function buffer_call(scalar_place $place, string $op, string $args): string
 	{
 		$suffix = $place->wide_header ? '64' : '';
+		$this->unit->binding("scpp_buffer{$suffix}_$op", 'compact-buffers');
 		if (!isset($this->private_headers[spl_object_id($place)])) return "void @scpp_buffer{$suffix}_$op($args)";
 		$header = $place->wide_header ? sequence_header::wide : sequence_header::compact;
 		if (!$this->header_scratch || $header->size() > $this->header_scratch->size()) $this->header_scratch = $header;
@@ -58,6 +59,7 @@ final class Llvm_Control
 	public function checked_integer(string $value, string $low, string $high, array $actions): string
 	{
 		$id = $this->name('range');
+		$this->unit->binding('scpp_generic_integer_error', 'checked-word');
 		$error = $this->call('void @scpp_generic_integer_error(i32 0)', '', $actions);
 		return self::integer_range($id, $value, $low, $high, $error);
 	}

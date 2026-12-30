@@ -1,0 +1,21 @@
+struct Input {
+    public int $id;
+    public float $scale;
+    public bool $ready;
+}
+
+async function observe_record(Input $input, bool $fail): int {
+    await async_sleep_ms(1);
+    echo "saved:", $input->id, ":", $input->scale, ":", $input->ready ? "yes" : "no", "|";
+    try {
+        return $input->id;
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", $input->id, ":", $input->scale, ":", $input->ready ? "yes" : "no", "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+
+async function relay_record(Input $input, bool $fail): int {
+    return await observe_record($input, $fail);
+}

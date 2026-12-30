@@ -1,0 +1,39 @@
+function append_customer_rows(const CustomerProjection &$input, const SelectorBatch &$prior, int $root, int $fail_at):SelectorBatch {
+    $sink = new SelectorSink($prior, $root, $fail_at, false);
+    traverse_customer_0($input, $sink, "", -1);
+    return $sink->finish();
+}
+
+function visit_customer(string $mode, string $wire):SelectorBatch {
+    $input CustomerProjection = typed_customer_projection($wire);
+    $prior SelectorBatch;
+    if ($mode === "trace") {
+        $trace = new SelectorSink($prior, 0, 0, true);
+        traverse_customer_0($input, $trace, "", -1);
+        return $prior;
+    }
+    $first = append_customer_rows($input, $prior, 17, 0);
+    if ($mode === "reuse") return append_customer_rows($input, $first, 29, 0);
+    return $first;
+}
+
+$args = cli_arguments();
+$mode string = $args[1];
+$wire string = $args[2];
+$batch = visit_customer($mode, $wire);
+if ($mode === "trace") return 0;
+if ($mode === "reuse") { dump_batch($batch); return 0; }
+$observe = $mode === "alloc" || $mode === "alloc_fail";
+$fail_at = $mode === "fail" || $mode === "alloc_fail" ? 4 : 0;
+try {
+    $input CustomerProjection = typed_customer_projection($wire);
+    if ($observe) echo "ARM|";
+    $batch = append_customer_rows($input, $batch, 29, $fail_at);
+    if ($observe) echo "GOT|";
+} catch (Exception $failure) {
+    if ($observe) echo "GOT|";
+    echo $failure->get_message(), "\n";
+} finally {
+    if ($observe) echo "FIN|";
+    dump_batch($batch);
+}

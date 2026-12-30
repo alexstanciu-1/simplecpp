@@ -375,8 +375,12 @@ final class Pipe_Provider implements expression_provider
 		}
 		try {
 			/** @var array<string,ast_file_node> $discovery */
-			$discovery = [];
-			foreach ($files as $key => $file) $discovery[$key] = (new Parser($file->tokens,availability:$session->type_availability))->parse();
+			// Recollect installed declarations with their physical plans. Parsing their
+			// signature stubs as source would turn them into empty method bodies.
+			$discovery = $session->library_headers ? Library_Record::collect($session) : [];
+			foreach (array_diff_key($files, $discovery) as $key => $file) {
+				$discovery[$key] = (new Parser($file->tokens,availability:$file->type_availability))->parse();
+			}
 			Program_Preparation::prepare($session->entry_key(),$discovery,$target);
 			$companions = [];
 			foreach ($providers as $provider) $provider->generate_bodies($companions);

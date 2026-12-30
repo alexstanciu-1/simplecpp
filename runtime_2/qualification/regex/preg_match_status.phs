@@ -1,0 +1,19 @@
+$n = 0;
+take($n, $ok) = preg_match("/(?<named>a)(b)(c)?/", "ab");
+if (!$ok || $n !== 1) {return 1;}
+take($n, $ok) = preg_match(subject: "z", pattern: "/a/");
+if (!$ok || $n !== 0) {return 2;}
+take($n, $ok) = preg_match("/(?:)/", "");
+if (!$ok || $n !== 1) {return 3;}
+take($n, $ok) = preg_match("/[/", "bad");
+if ($ok) {return 4;}
+$invalid = "a";
+$invalid[0] = (byte)255;
+take($n, $ok) = preg_match("/./u", $invalid);
+if ($ok) {return 5;}
+$binary = "axb";
+$binary[1] = (byte)0;
+take($n, $ok) = preg_match("/a.b/", $binary);
+if (!$ok || $n !== 1) {return 6;}
+echo "verified";
+return 0;

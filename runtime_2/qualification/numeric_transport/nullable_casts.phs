@@ -1,0 +1,48 @@
+function narrow_integer(?int $input): int8 { return (int8)$input; }
+function narrow_real(?float $input): int8 { return (int8)$input; }
+function narrow_unsigned(?float $input): byte { return (byte)$input; }
+function narrow_short(?uint16 $input): int8 { return (int8)$input; }
+function word_truth(?int $input): bool { return (bool)$input; }
+function real_truth(?float $input): bool { return (bool)$input; }
+
+function integer_input(bool $missing): ?int {
+    echo "I";
+    if ($missing) { return null; }
+    return 128;
+}
+
+function float_input(int $mode): ?float {
+    echo "F";
+    if ($mode === 0) { return null; }
+    if ($mode === 1) { return 128.0; }
+    if ($mode === 2) { return -1.0; }
+    $large = 1.0e308;
+    $infinity = $large * $large;
+    return $mode === 3 ? $infinity - $infinity : $infinity;
+}
+
+$mode = cli_argc();
+if ($mode === 2 || $mode === 3) {
+    $previous int8 = (int8)-9;
+    try { $previous = (int8)integer_input($mode === 2); }
+    finally { echo "|retained:", (int)$previous; }
+    return 90;
+}
+if ($mode === 4 || $mode === 5) {
+    $previous int8 = (int8)-11;
+    try { $previous = (int8)float_input($mode - 4); }
+    finally { echo "|retained:", (int)$previous; }
+    return 91;
+}
+if ($mode >= 6) {
+    $previous byte = (byte)221;
+    try { $previous = (byte)float_input($mode - 4); }
+    finally { echo "|retained:", (int)$previous; }
+    return 92;
+}
+
+echo (int)narrow_integer(-128), "|", (int)narrow_integer(127), "|";
+echo (int)narrow_real(-128.99), "|", (int)narrow_real(127.99), "|";
+echo (int)narrow_unsigned(-0.99), "|", (int)narrow_unsigned(255.99), "|";
+echo (int)narrow_short((uint16)17), "|";
+echo (int)word_truth(0), (int)word_truth(-1), (int)real_truth(-0.0), (int)real_truth(-0.1);

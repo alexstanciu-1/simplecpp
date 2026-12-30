@@ -1,0 +1,48 @@
+function bad(const curl_handle &$handle, string $message): bool {
+    return curl_errno($handle) === 43 && curl_request_errno($handle) === 43
+        && curl_error($handle) === $message && curl_request_error($handle) === $message;
+}
+
+function cleared(const curl_handle &$handle): bool {
+    return curl_errno($handle) === 0 && curl_error($handle) === "";
+}
+
+function first(const curl_handle &$handle): curl_handle { echo "1"; return $handle; }
+function second(): int { echo "2"; return CURLOPT_URL; }
+function third(): string { echo "3"; return "literal"; }
+
+$handle curl_handle = curl_request_init("preview validates the bytes only");
+$alias = $handle;
+$other curl_handle = curl_init();
+if (!cleared($handle)) { return 1; }
+take($stored, $error, $ok) = curl_request_setopt(first($alias), second(), third());
+if (!$ok || !$stored || !cleared($handle)) { return 2; }
+take($stored, $error, $ok) = curl_request_setopt($handle, CURLOPT_URL, "bad\0suffix");
+if ($ok || $error->get_message() !== "curl text option contains NUL"
+    || $error->get_file() !== "" || $error->get_line() !== 0
+    || !bad($alias, "curl text option contains NUL") || !cleared($other)) { return 3; }
+$previous string = curl_error($alias);
+if (!curl_setopt($alias, CURLOPT_CUSTOMREQUEST, "request") || !cleared($handle)
+    || $previous !== "curl text option contains NUL") { return 4; }
+if (!curl_setopt($handle, CURLOPT_USERAGENT, "agent") || !curl_setopt($handle, CURLOPT_POSTFIELDS, "\0first\0last\0")
+    || !curl_setopt($handle, CURLOPT_POSTFIELDS, "")) { return 5; }
+$positive_timeout bool = curl_request_setopt($alias, CURLOPT_CONNECTTIMEOUT, 1);
+if (!$positive_timeout || !curl_setopt($alias, CURLOPT_TIMEOUT, 9223372036854775807)
+    || curl_setopt($handle, CURLOPT_TIMEOUT, -1) || !bad($alias, "invalid timeout")) { return 6; }
+$accepted_follow bool = curl_request_setopt($handle, CURLOPT_FOLLOWLOCATION, true);
+if (!$accepted_follow || !curl_setopt($alias, CURLOPT_RETURNTRANSFER, false) || !cleared($alias)
+    || !curl_setopt($handle, CURLOPT_POST, -9)
+    || !curl_setopt($handle, CURLOPT_SSL_VERIFYPEER, false)
+    || !curl_setopt($handle, CURLOPT_SSL_VERIFYHOST, 2)) { return 7; }
+if (curl_setopt($handle, CURLOPT_SSL_VERIFYHOST, true) || !bad($alias, "verify host requires 0 or 2")
+    || !curl_setopt($alias, CURLOPT_SSL_VERIFYHOST, false) || !cleared($handle)) { return 8; }
+if (curl_setopt($handle, 999, 1) || !bad($alias, "option does not accept an integer")
+    || curl_setopt($handle, CURLOPT_TIMEOUT, "1") || !bad($alias, "option does not accept a string")
+    || curl_setopt($handle, 999, "\0") || !bad($alias, "curl text option contains NUL")
+    || curl_setopt($handle, CURLOPT_URL, 0) || !bad($alias, "option does not accept an integer")
+    || curl_setopt($handle, CURLOPT_POSTFIELDS, false) || !bad($alias, "option does not accept an integer")) { return 9; }
+if (!curl_close($handle) || !cleared($alias)) { return 10; }
+if (curl_setopt($alias, 999, "\0") || !bad($handle, "invalid or closed curl handle")
+    || curl_close($handle) || !bad($alias, "invalid or closed curl handle")
+    || !cleared($other) || !curl_close($other)) { return 11; }
+echo "|options";

@@ -1,0 +1,10 @@
+$prior string = "prior";
+try {
+    take($prior, $error, $ok) = fs_read_snapshot("snapshot", 1000000000, 9000);
+    if ($ok) { echo "success:", strlen($prior), "|"; }
+    else { echo $error->get_message(), "|"; }
+} catch (Exception $expected) {
+    echo "caught|";
+} finally {
+    echo "finally:", $prior === "prior" ? "prior" : "new";
+}

@@ -1,0 +1,230 @@
+namespace fields;
+
+// Copy unchanged spans in one operation, including the suffix of an initial-only conversion.
+function convert_case(const string &$input, bool $upper, bool $initial):string {
+    $out string = "";
+    $bytes = __scpp_bytes($input);
+    $n = __scpp_length($bytes);
+    $limit = $initial && $n > 0 ? 1 : $n;
+    $base = $upper ? 97 : 65;
+    $run = 0;
+    for ($i = 0; $i < $limit; ++$i) {
+        $b = (int)$bytes[$i];
+        if ($b < $base || $b >= $base + 26) { continue; }
+        if ($i > $run) { __scpp_append($out, $input, $run, $i - $run); }
+        __scpp_push($out, (byte)($b ^ 32));
+        $run = $i + 1;
+    }
+    if ($run < $n) { __scpp_append($out, $input, $run, $n - $run); }
+    return move($out);
+}
+
+export function lower_ascii(const string &$input):string {
+    return convert_case($input, false, false);
+}
+
+export function upper_ascii(const string &$input):string {
+    return convert_case($input, true, false);
+}
+
+export function lower_initial(const string &$input):string {
+    return convert_case($input, false, true);
+}
+
+export function upper_initial(const string &$input):string {
+    return convert_case($input, true, true);
+}
+
+// PHP trim includes NUL instead of form feed. ucwords uses the ASCII set.
+function whitespace_mask(bool $php):string {
+    $mask string = " \t\r\n";
+    __scpp_push($mask, (byte)11);
+    __scpp_push($mask, (byte)($php ? 0 : 12));
+    return move($mask);
+}
+
+export function capitalize_words(const string &$input):string {
+    $mask = whitespace_mask(false);
+    return capitalize_separated($input, $mask);
+}
+
+export function capitalize_separated(const string &$input, const string &$separators):string {
+    $out string = "";
+    $bytes = __scpp_bytes($input);
+    $mask = __scpp_bytes($separators);
+    $n = __scpp_length($bytes);
+    $members fixed_array<byte,256>;
+    $count = __scpp_length($mask);
+    for ($k = 0; $k < $count; ++$k) { $members[(int)$mask[$k]] = 1; }
+    $start = true;
+    $run = 0;
+    for ($i = 0; $i < $n; ++$i) {
+        $b = (int)$bytes[$i];
+        if ($start && $b >= 97 && $b <= 122) {
+            $b -= 32;
+            if ($i > $run) { __scpp_append($out, $input, $run, $i - $run); }
+            __scpp_push($out, (byte)$b);
+            $run = $i + 1;
+        }
+        // Membership uses the byte after capitalization.
+        $start = (int)$members[$b] === 1;
+    }
+    if ($run < $n) { __scpp_append($out, $input, $run, $n - $run); }
+    return move($out);
+}
+
+function trim_edges(const string &$input, const string &$characters, bool $left, bool $right):string {
+    $bytes = __scpp_bytes($input);
+    $mask = __scpp_bytes($characters);
+    $members fixed_array<byte,256>;
+    $count = __scpp_length($mask);
+    for ($k = 0; $k < $count; ++$k) { $members[(int)$mask[$k]] = 1; }
+    $start = 0;
+    $end = __scpp_length($bytes);
+    if ($left) {
+        while ($start < $end && (int)$members[(int)$bytes[$start]] === 1) { ++$start; }
+    }
+    if ($right) {
+        while ($end > $start && (int)$members[(int)$bytes[$end - 1]] === 1) { --$end; }
+    }
+    return string_byte_slice($input, $start, $end - $start);
+}
+
+export function trim_mask(const string &$input, const string &$mask):string {
+    return trim_edges($input, $mask, true, true);
+}
+
+export function trim_mask_start(const string &$input, const string &$mask):string {
+    return trim_edges($input, $mask, true, false);
+}
+
+export function trim_mask_end(const string &$input, const string &$mask):string {
+    return trim_edges($input, $mask, false, true);
+}
+
+export function trim_php(const string &$input):string {
+    $mask = whitespace_mask(true);
+    return trim_mask($input, $mask);
+}
+
+export function trim_php_start(const string &$input):string {
+    $mask = whitespace_mask(true);
+    return trim_mask_start($input, $mask);
+}
+
+export function trim_php_end(const string &$input):string {
+    $mask = whitespace_mask(true);
+    return trim_mask_end($input, $mask);
+}
+
+export function trim_ascii(const string &$input):string {
+    $mask = whitespace_mask(false);
+    return trim_mask($input, $mask);
+}
+
+export function trim_ascii_start(const string &$input):string {
+    $mask = whitespace_mask(false);
+    return trim_mask_start($input, $mask);
+}
+
+export function trim_ascii_end(const string &$input):string {
+    $mask = whitespace_mask(false);
+    return trim_mask_end($input, $mask);
+}
+
+function byte_order(const string &$left, const string &$right, int $limit, bool $fold):int {
+    check_comparison_limit($limit);
+    $a = __scpp_bytes($left);
+    $b = __scpp_bytes($right);
+    $m = __scpp_length($a);
+    $n = __scpp_length($b);
+    if ($m > $limit) { $m = $limit; }
+    if ($n > $limit) { $n = $limit; }
+    for ($i = 0; $i < $m && $i < $n; ++$i) {
+        $x = (int)$a[$i];
+        $y = (int)$b[$i];
+        if ($fold) {
+            if ($x >= 65 && $x <= 90) { $x += 32; }
+            if ($y >= 65 && $y <= 90) { $y += 32; }
+        }
+        if ($x !== $y) { return $x - $y; }
+    }
+    return $m <=> $n;
+}
+
+export function compare_bytes(const string &$left, const string &$right):int {
+    return byte_order($left, $right, 9223372036854775807, false);
+}
+
+export function compare_folded(const string &$left, const string &$right):int {
+    return byte_order($left, $right, 9223372036854775807, true);
+}
+
+export function compare_prefix(const string &$left, const string &$right, int $limit):int {
+    return byte_order($left, $right, $limit, false);
+}
+
+export function compare_prefix_folded(const string &$left, const string &$right, int $limit):int {
+    return byte_order($left, $right, $limit, true);
+}
+
+// Compare digit runs without parsing an integer. Only the leading run loses redundant zeroes.
+function natural_order(const string &$left, const string &$right, bool $fold):int {
+    $a = __scpp_bytes($left);
+    $b = __scpp_bytes($right);
+    $m = __scpp_length($a);
+    $n = __scpp_length($b);
+    $i = 0;
+    $j = 0;
+    while ($i + 1 < $m && (int)$a[$i] === 48 && (int)$a[$i + 1] >= 48 && (int)$a[$i + 1] <= 57) { ++$i; }
+    while ($j + 1 < $n && (int)$b[$j] === 48 && (int)$b[$j + 1] >= 48 && (int)$b[$j + 1] <= 57) { ++$j; }
+    while ($i < $m && $j < $n) {
+        while ($i < $m) {
+            $c = (int)$a[$i];
+            if ($c !== 32 && ($c < 9 || $c > 13)) { break; }
+            ++$i;
+        }
+        while ($j < $n) {
+            $d = (int)$b[$j];
+            if ($d !== 32 && ($d < 9 || $d > 13)) { break; }
+            ++$j;
+        }
+        $x = $i < $m ? (int)$a[$i] : 0;
+        $y = $j < $n ? (int)$b[$j] : 0;
+        if ($x >= 48 && $x <= 57 && $y >= 48 && $y <= 57) {
+            $start = $i;
+            $other = $j;
+            while ($i < $m && (int)$a[$i] >= 48 && (int)$a[$i] <= 57) { ++$i; }
+            while ($j < $n && (int)$b[$j] >= 48 && (int)$b[$j] <= 57) { ++$j; }
+            $lengths = ($i - $start) <=> ($j - $other);
+            if ($x !== 48 && $y !== 48 && $lengths !== 0) { return $lengths; }
+            while ($start < $i && $other < $j) {
+                $difference = (int)$a[$start] <=> (int)$b[$other];
+                if ($difference !== 0) { return $difference; }
+                ++$start;
+                ++$other;
+            }
+            if ($lengths !== 0) { return $lengths; }
+            if ($i === $m || $j === $n) { break; }
+            // Equal runs resume at the immediate suffix, even if it is whitespace.
+            $x = (int)$a[$i];
+            $y = (int)$b[$j];
+        }
+        if ($fold) {
+            if ($x >= 97 && $x <= 122) { $x -= 32; }
+            if ($y >= 97 && $y <= 122) { $y -= 32; }
+        }
+        if ($x !== $y) { return $x <=> $y; }
+        if ($i < $m) { ++$i; }
+        if ($j < $n) { ++$j; }
+    }
+    return ($m - $i) <=> ($n - $j);
+}
+
+export function compare_natural(const string &$left, const string &$right):int {
+    return natural_order($left, $right, false);
+}
+
+export function compare_natural_folded(const string &$left, const string &$right):int {
+    return natural_order($left, $right, true);
+}

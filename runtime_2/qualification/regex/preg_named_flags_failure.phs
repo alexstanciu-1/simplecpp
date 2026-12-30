@@ -1,0 +1,17 @@
+function invalid_flags(int &$trace): int {
+    ++$trace;
+    return 512;
+}
+$row hash<string,string> = [];
+$row["prior"] = "held";
+$count = 77;
+$trace = 0;
+try {
+    take($count, $ok) = preg_match("/[/", "bad", $row, invalid_flags($trace), 7);
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $row["prior"], ":", $count, ":", $trace;
+}
+return 0;

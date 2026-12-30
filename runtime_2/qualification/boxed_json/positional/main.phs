@@ -1,0 +1,4 @@
+$n=cli_argc()-1;
+cpp_boxed($n);
+echo "|";
+js_boxed($n);

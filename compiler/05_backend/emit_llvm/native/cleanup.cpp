@@ -14,8 +14,6 @@ extern "C" void scpp_output_php_bool(int64_t value) {
     scpp::echo_php_bool(value != 0);
 }
 
-#include "output_repeat.inc"
-
 extern "C" [[noreturn]] void scpp_byte_bounds_failure() {
     throw std::out_of_range("sequence_index_out_of_range");
 }

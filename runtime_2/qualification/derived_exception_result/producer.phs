@@ -1,0 +1,26 @@
+final class ReservationLifetime {
+    public readonly int $offset;
+
+    public function __construct(int $offset) { $this->offset = $offset; }
+    public function __destruct() { echo "destroy:", $this->offset, "|"; }
+}
+
+final class ReservationFailure extends Exception {
+    public readonly int $offset;
+    public readonly int $tag;
+    public readonly ReservationLifetime $lifetime;
+
+    public function __construct(int $offset, int $tag) {
+        $this->offset = $offset;
+        $this->tag = $tag;
+        $this->lifetime = new ReservationLifetime($offset);
+    }
+}
+
+final class UnrelatedFailure extends Exception {}
+
+function failed_reservation(weak<ReservationFailure> &$observed): result<int> {
+    $original ?ReservationFailure = new ReservationFailure(37, -71);
+    $observed = weak($original);
+    return $original;
+}

@@ -1,0 +1,3 @@
+        function valueAt(string $k):int {return (int)Registry::$data[$k];}
+        function key(string $k):string {echo "K";return $k;}
+        function install(dynamic $next):int {echo "R";Registry::$data=$next;return 3;}

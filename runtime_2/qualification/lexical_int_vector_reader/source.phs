@@ -1,0 +1,5 @@
+function make_input(int &$calls):vector<int> {
+    $calls += 1;
+    echo "source|";
+    return [4, 5];
+}

@@ -1,0 +1,12 @@
+function weak_clearer(): function<bool(weak<CapturedOwner>)> {
+    $clear function<bool(weak<CapturedOwner>)> = function($observer): bool {
+        unset($observer);
+        return $observer->is_empty();
+    };
+    return $clear;
+}
+
+function weak_argument(weak<CapturedOwner> $watch): weak<CapturedOwner> {
+    echo "argument|";
+    return $watch;
+}

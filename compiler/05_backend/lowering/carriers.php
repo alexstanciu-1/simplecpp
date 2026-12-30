@@ -38,6 +38,64 @@ final class lowered_nullable_string_write implements lowered_operation
 	}
 }
 
+/** Logical slots for a tagged result carrying one exact payload word. */
+enum lowered_word_result: string
+{
+	case integer = 'result_int64';
+	case int32 = 'result_int32';
+	case uint8 = 'result_uint8';
+	case uint16 = 'result_uint16';
+	case uint32 = 'result_uint32';
+	case boolean = 'result_bool_t';
+	case floating = 'result_float64';
+
+	/** Return the canonical scalar type for the tagged result payload. */
+	public function payload(): type_definition
+	{
+		return match ($this) {
+			self::integer => type_int64::instance(),
+			self::int32 => type_int32::instance(),
+			self::uint8 => type_uint8::instance(),
+			self::uint16 => type_uint16::instance(),
+			self::uint32 => type_uint32::instance(),
+			self::boolean => type_bool::instance(),
+			self::floating => type_float64::instance(),
+		};
+	}
+
+	/** Name the authored provider service for this result payload. */
+	public function service(): string
+	{
+		return match ($this) {
+			self::integer => 'authored-result-int',
+			self::int32 => 'authored-result-int32',
+			self::uint8 => 'authored-result-uint8',
+			self::uint16 => 'authored-result-uint16',
+			self::uint32 => 'authored-result-uint32',
+			self::boolean => 'authored-result-bool',
+			self::floating => 'authored-result-float',
+		};
+	}
+
+	/** Select a supported exact-word result layout under the active generic policy. */
+	public static function of(type_definition $type): ?self
+	{
+		if (!$type instanceof carrier_type_definition || $type instanceof aggregate_result_type_definition || $type->family !== 'result') return null;
+		$payload = $type->payload_type;
+		if ($payload->scalar_kind() === value_kind::integer && $payload->integer_value_bits() === 63) return self::integer;
+		if (!Generic_Policy::projected_locals()) return null;
+		return match ($payload) {
+			type_int32::instance() => self::int32,
+			type_uint8::instance() => self::uint8,
+			type_uint16::instance() => self::uint16,
+			type_uint32::instance() => self::uint32,
+			type_bool::instance() => self::boolean,
+			type_float64::instance() => self::floating,
+			default => null,
+		};
+	}
+}
+
 /** Shared physical operations for admitted values. Layout names stay on slots and signatures. */
 enum carrier_storage
 {
@@ -47,7 +105,7 @@ enum carrier_storage
 	case native_scalar;
 	/** Native publications outside the direct scalar and structured result layouts. */
 	case opaque;
-	case result_integer;
+	case result_word;
 	case result_text;
 	case owner;
 	case exception;
@@ -58,6 +116,11 @@ enum carrier_storage
 		if (type_exception::uses_handle($type)) return self::exception;
 		if ($type instanceof record_handle_definition) return self::owner;
 		if (!$type instanceof carrier_type_definition) return null;
+		if (lowered_word_result::of($type) !== null) return self::result_word;
+		if (Generic_Policy::projected_locals() && in_array($type->family, ['result_or_false', 'result_or_bool'], true)
+			&& ($type->payload_type === type_float64::instance()
+				|| ($type->family === 'result_or_false' && in_array($type->payload_type,
+					[type_int32::instance(), type_uint8::instance(), type_uint32::instance()], true)))) return self::split;
 		// Weak keys cannot retain old generations. Owner ancestry and use-site proofs stay outside this cache.
 		/** @var \WeakMap<carrier_type_definition,self|null> $storage */
 		static $storage = new \WeakMap();
@@ -79,7 +142,6 @@ enum carrier_storage
 			return match ($kind) {
 				value_kind::string => self::result_text,
 				value_kind::boolean, value_kind::floating => self::native_scalar,
-				value_kind::integer => $payload->integer_value_bits() === 63 ? self::result_integer : null,
 				default => null,
 			};
 		}
@@ -100,13 +162,23 @@ enum carrier_storage
 		};
 	}
 
+	/** Read the storage described by the installed target. @return array<string,mixed>|null */
+	public static function reserved_layout(string $slot): ?array
+	{
+		return nullable_type_definition::reserved_layout($slot);
+	}
+
 	/** Preserve the existing split ABI, including enum identity and exact narrow integer width. */
 	private static function word_layout(carrier_type_definition $type): string
 	{
 		$payload = $type->operand_payload();
 		if (!$type->accepts_empty()) {
 			$prefix = $type->false_only_sentinel() ? 'ir_false_' : 'ir_bool_sentinel_';
-			return $prefix . ($payload->scalar_kind() === value_kind::boolean ? 'bool' : 'int64');
+			return $prefix . match ($payload->scalar_kind()) {
+				value_kind::boolean => 'bool',
+				value_kind::floating => 'float64',
+				default => Lowered_Declarations::subword_integer($payload) ? $payload->name : 'int64',
+			};
 		}
 		if ($payload instanceof enum_type_definition) return 'ir_nullable_int64';
 		return 'ir_nullable_' . match ($payload->scalar_kind()) {
@@ -117,11 +189,11 @@ enum carrier_storage
 	}
 
 	/** Only these slots use the structured error assignment operations. */
-	public function error_slot(): ?string
+	public function error_slot(type_definition $type): ?string
 	{
 		return match ($this) {
 			self::exception => 'exception',
-			self::result_integer => 'result_int64',
+			self::result_word => lowered_word_result::of($type)?->value,
 			default => null,
 		};
 	}
@@ -156,6 +228,13 @@ final class lowered_carrier_descriptor
 	public function split(): ?string
 	{
 		return $this->storage === carrier_storage::split ? $this->direct : null;
+	}
+
+	/** STATIC METHODS */
+	/** Layouts with a checked native box-to-parameter delivery convention. */
+	public static function boxed_argument(?string $layout): bool
+	{
+		return in_array($layout, ['nullable_string', 'ir_nullable_int64', 'ir_nullable_bool_t'], true);
 	}
 }
 
@@ -289,7 +368,8 @@ trait Lowered_Carriers
 
 	public static function boxed_carrier(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && in_array($type->family, ['result', 'result_or_false'], true)
+		return $type instanceof carrier_type_definition && !$type instanceof aggregate_result_type_definition
+			&& in_array($type->family, ['result', 'result_or_false'], true)
 			&& self::box_kind($type->payload_type) !== null;
 	}
 
@@ -306,7 +386,7 @@ trait Lowered_Carriers
 		if ($read === carrier_storage::aggregate || $read === carrier_storage::split) {
 			return $this->carrier_word($this->evaluate_carrier($source, $read), $source->nullable_present);
 		}
-		if ($read === carrier_storage::result_integer) return $this->observe_result($source, payload: true);
+		if ($read === carrier_storage::result_word) return $this->observe_result($source, payload: true);
 		$out = $this->function->place();
 		$this->scoped(fn() => $this->write_carrier_conversion($out, $source->value_type(), $source,
 			value_conversion::EXTRACT | value_conversion::identity, $read));
@@ -320,9 +400,49 @@ trait Lowered_Carriers
 		$type = $source->type_def();
 		if (!$type instanceof carrier_type_definition || !($conversion & value_conversion::EXTRACT)) Scalar_Lowering::unsupported($source);
 		$operand = $this->evaluate_carrier($source, $read);
+		$payload_conversion = $conversion & ~value_conversion::EXTRACT;
+		if ($operand->slot instanceof lowered_optional_record && $target instanceof inline_box_type_definition
+			&& $target === $type->payload_type && $payload_conversion === value_conversion::identity) {
+			$this->require_aggregate_success($operand);
+			$this->transfer_success($out, $operand->slot, false);
+			return;
+		}
+		if (self::boxed_result_slot($type) !== null && $target === $type->payload_type && $payload_conversion === value_conversion::identity) {
+			$this->function->define(scalar_opcode::result_copy_payload, [$out, $operand->place()]);
+			return;
+		}
+		$formatter = $target === type_string::instance() ? match ($payload_conversion) {
+			value_conversion::format_bool_t => 'bool',
+			value_conversion::format_uint8 => 'uint8',
+			value_conversion::format_int64 => 'int64',
+			value_conversion::format_float64 => 'binary64',
+			default => null,
+		} : null;
+		if ($operand->storage === carrier_storage::result_word && $this->authored_word_result($operand->place()->type)
+			&& ($formatter !== null || in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true))) {
+			$word = $this->carrier_word($operand, false);
+			if ($formatter !== null) {
+				if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
+				$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
+			} else $this->function->store($out, $this->convert_word($target, $type->payload_type, $payload_conversion, $word));
+			return;
+		}
 		if ($operand->storage === carrier_storage::split) {
 			$input = $type->payload_type;
 			$word = $this->carrier_word($operand, $source->nullable_present);
+			$nullable = $type instanceof nullable_type_definition;
+			$split_sentinel = $this->split_sentinel($type);
+			if ($formatter !== null && ($nullable || $split_sentinel)) {
+				if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
+				$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
+				return;
+			}
+			$nullable_scalar = $nullable && ($input === type_int64::instance() || self::word_scalar($input));
+			if (($split_sentinel || $nullable_scalar)
+				&& in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true)) {
+				$this->function->store($out, $this->convert_word($target, $input, $payload_conversion, $word));
+				return;
+			}
 			if ($target === type_int64::instance() && $conversion === (value_conversion::EXTRACT | value_conversion::boolean_integer)) {
 				$this->function->store($out, $word);
 				return;
@@ -337,15 +457,16 @@ trait Lowered_Carriers
 			$argument = new lowered_runtime_argument($slot->type, $slot);
 			$mode = cpp_adapter_mode::const_reference;
 		}
-		$expression = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
-		$recipe = new cpp_inline_adapter('convert_carrier', [new cpp_adapter_parameter($input, 'input', $mode)],
-			$target, "return $expression;", false, headers: [...$input->cpp_headers(), ...$target->conversion_headers($conversion)], variant: (string)$conversion);
+		$recipe = Native_Carrier_Recipes::conversion($input, $target, $mode, $conversion, $source);
 		$this->numeric_recipe($recipe, [$argument], $out, $target === type_float64::instance());
 	}
 
 	/** Extract a checked scalar payload or apply the prepared cast recipe. */
 	private function converted_carrier_word(ast_cast_expression $cast): string
 	{
+		if (($cast->conversion() & value_conversion::OPERATION_MASK) === value_conversion::decimal_text) {
+			return $this->from_string($cast->type_def(), $cast->operand, $cast->conversion());
+		}
 		if ($cast->alternative_conversion === null) return $this->word_operand($cast->type_def(), $cast->operand, $cast->conversion());
 		// Split integer results store the active integer or the sentinel's normalized 0/1 word.
 		$conversion = $cast->conversion();
@@ -361,14 +482,23 @@ trait Lowered_Carriers
 		return $this->function->load($out);
 	}
 
+	/** Only split carriers with a boolean alternative can format that alternative as text. */
+	private function split_sentinel(type_definition $type): bool
+	{
+		return ($type->result_protocol()?->projection->has_sentinel() ?? false) && $this->carrier_name($type) !== null;
+	}
+
 	/** Apply the explicit conversion of the active boolean alternative. */
-	private function convert_sentinel(scalar_place $out, ast_cast_expression $cast, string $word): void
+	private function convert_sentinel(scalar_place $out, ast_cast_expression $cast, int|string $word): void
 	{
 		$target = $cast->type_def();
-		$bool = type_bool::instance();
-		$body = $target->lower_cpp_conversion($cast->alternative_conversion, 'input', source_type: $bool);
-		$recipe = new cpp_inline_adapter('convert_alternative', [new cpp_adapter_parameter($bool, 'input', cpp_adapter_mode::value)],
-			$target, "return $body;", false, headers: $target->conversion_headers($cast->alternative_conversion));
+		if ($cast->alternative_conversion === value_conversion::format_bool_t
+			&& ($this->split_sentinel($cast->operand->type_def())
+				|| ($cast->operand->has_projected_sentinel() && $this->requirements?->provides('canonical-string')))) {
+			$this->function->instructions[] = new lowered_string_format($out, 'bool', $word);
+			return;
+		}
+		$recipe = Native_Carrier_Recipes::alternative($target, $cast->alternative_conversion);
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument('bool', $word)], $out, $target === type_float64::instance());
 	}
 
@@ -381,22 +511,14 @@ trait Lowered_Carriers
 		$bool = type_bool::instance();
 		$conversion = $cast->conversion();
 		$alternate = $cast->alternative_conversion;
-		if ($source->has_projected_sentinel()) {
+		if ($source->has_projected_sentinel() || $this->split_sentinel($type)) {
 			$this->active_result($source, fn() => $this->function->store($out, $this->word_operand($target, $source, $conversion)),
 				fn($word) => $this->function->store($out, $this->convert_word($target, $bool, $alternate, $word)));
 			return;
 		}
 		$parameters = $args = [];
 		$split = $this->bind_input($type, $this->native_payload_operand($source), $parameters, $args);
-		$input = $split ? $type->payload_type : $type;
-		if ($split) $conversion &= ~value_conversion::EXTRACT;
-		$present = $split ? 'present' : 'input.has_value()';
-		$sentinel = $type->false_only_sentinel() ? 'false' : ($split ? 'bool(input)' : 'input.is_true()');
-		$value = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
-		$other = $target->lower_cpp_conversion($alternate, $sentinel, source_type: $bool);
-		$headers = [...$input->cpp_headers(), ...$target->conversion_headers($conversion), ...$target->conversion_headers($alternate)];
-		$recipe = new cpp_inline_adapter('convert_active', $parameters, $target,
-			"return $present ? $value : $other;", false, headers: array_unique($headers));
+		$recipe = Native_Carrier_Recipes::active($type, $target, $parameters, $split, $conversion, $alternate, $source);
 		$this->numeric_recipe($recipe, $args, $out, $target === type_float64::instance());
 	}
 
@@ -409,10 +531,14 @@ trait Lowered_Carriers
 		$this->function->instructions[] = new lowered_nullable_string_write($target, $value);
 	}
 
+	/** Borrow stable nullable text storage or materialize the operand in a fresh slot. */
 	private function nullable_string_operand(ast_expression $source): scalar_place
 	{
 		if (($selected = $this->selected_operand($source)) !== null) return $selected;
-		if ($source instanceof ast_name_expression) return $this->reference($source);
+		if ($source instanceof ast_name_expression || (carrier_storage::reserved_layout('nullable_string') !== null
+			&& $source instanceof ast_field_expression && !self::published_field($source))) {
+			return $this->reference($source);
+		}
 		$slot = $this->native_value_slot('nullable_string');
 		$this->write_nullable_string($slot, $source, value_conversion::identity);
 		return $slot;
@@ -445,6 +571,11 @@ trait Lowered_Carriers
 	private function write_nullable_string(scalar_place $destination, ast_expression $source, int $conversion): void
 	{
 		$source = $this->awaited_operand($source);
+		if ($conversion === value_conversion::identity && carrier_storage::reserved_layout($destination->type) !== null
+			&& ($moved = self::moved_source($source)) !== null) {
+			$this->function->define(scalar_opcode::collection_move_replace, [$destination, $this->reference($moved)]);
+			return;
+		}
 		if ($source instanceof ast_call_expression && ($lookup = $source->runtime_binding()) instanceof prepared_map_lookup) {
 			$this->map_read($lookup, $destination);
 			return;
@@ -485,7 +616,8 @@ trait Lowered_Carriers
 			}
 			if ($source instanceof ast_call_expression && $source->reference_origin() === null
 				&& ($source->callable_binding() !== null || ($source->has_direct_signature()
-					&& ($source->implementation() instanceof ast_function_declaration || $source->implementation() instanceof generic_call_binding)))) {
+					&& ($source->implementation() instanceof ast_function_declaration || $source->implementation() instanceof generic_call_binding
+						|| $source->implementation() instanceof library_function)))) {
 				$this->call($source, $destination);
 				return;
 			}
@@ -546,7 +678,7 @@ trait Lowered_Carriers
 		$storage ??= carrier_storage::of($type) ?? carrier_storage::opaque;
 		$slot = $outer || $storage === carrier_storage::aggregate ? null : $this->selected_operand($source);
 		$slot ??= match ($storage) {
-			carrier_storage::result_integer => $this->error_value($source, 'result_int64'),
+			carrier_storage::result_word => $this->error_value($source, self::error_type($type)),
 			carrier_storage::result_text, carrier_storage::native_scalar, carrier_storage::opaque => $this->runtime_carrier_operand($source),
 			carrier_storage::split => $this->carrier_operand($source),
 			carrier_storage::nullable_text => $this->nullable_string_operand($source),
@@ -565,7 +697,8 @@ trait Lowered_Carriers
 	/** Some published wrappers provide their observation through a native recipe. */
 	private static function native_observation(type_definition $type, bool $success): bool
 	{
-		return self::text_result($type) || ($type instanceof carrier_type_definition && ($success || $type->family === 'result')
+		if ($type instanceof aggregate_result_type_definition && $type->has_reserved_text_alternatives()) return false;
+		return self::text_result($type) || self::reserved_text_sentinel($type) || ($type instanceof carrier_type_definition && ($success || $type->family === 'result')
 			&& (self::native_handle($type->payload_type) || self::boxed_carrier($type)));
 	}
 
@@ -579,7 +712,7 @@ trait Lowered_Carriers
 	/** A comparison already owns its snapshot. Read it without evaluating the source again. */
 	private function snapshot_success(lowered_carrier_operand $operand): string
 	{
-		return $operand->storage === carrier_storage::split ? $this->carrier_success($operand)
+		return in_array($operand->storage, [carrier_storage::split, carrier_storage::aggregate], true) ? $this->carrier_success($operand)
 			: $this->native_carrier_presence($operand->source, $operand->place(), success: true);
 	}
 
@@ -591,7 +724,10 @@ trait Lowered_Carriers
 			return $this->native_carrier_presence($source);
 		}
 		$storage = carrier_storage::of($type);
-		if ($storage === carrier_storage::result_integer) return $this->observe_result($source);
+		if ($storage === carrier_storage::result_word) return $this->observe_result($source);
+		if ($storage === carrier_storage::nullable_text && carrier_storage::reserved_layout('nullable_string') !== null) {
+			return $this->observe_presence($source);
+		}
 		if ($storage === carrier_storage::split) return $this->carrier_presence($this->carrier_operand($source), value_projection::resolve($type) === value_projection::bool_sentinel);
 		if (self::native_nullable_handle_signature($type) || ($type->result_protocol()?->family === 'result' && self::native_scalar_result($type))) {
 			return $this->observe_presence($source);
@@ -612,7 +748,11 @@ trait Lowered_Carriers
 	private function sentinel_word(lowered_carrier_operand $operand): int|string
 	{
 		$slot = $operand->slot;
-		if ($slot instanceof lowered_optional_record) return $this->function->load($slot->alternate);
+		if ($slot instanceof lowered_optional_record) {
+			return $slot->storage->type === 'ir_bool_text'
+				? $this->function->define(scalar_opcode::result_alternate, [$slot->storage])
+				: $this->function->load($slot->alternate);
+		}
 		if ($operand->source->type_def()->false_only_sentinel()) return 0;
 		return $operand->storage === carrier_storage::split ? $this->function->load($this->function->field($slot, 'payload'))
 			: $this->native_carrier_presence($operand->source, $slot);
@@ -623,10 +763,13 @@ trait Lowered_Carriers
 	{
 		$slot = $operand->slot;
 		if ($slot instanceof lowered_optional_record) {
-			if (!$proven) $this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
+			if (!$proven) $this->require_aggregate_success($operand);
 			return $this->function->load($slot->payload);
 		}
-		if ($operand->storage !== carrier_storage::split) return $this->function->define(scalar_opcode::result_payload, [$slot]);
+		if ($operand->storage !== carrier_storage::split) {
+			return $this->function->define(scalar_opcode::result_payload,
+				$proven && $operand->storage === carrier_storage::result_word && $this->authored_word_result($slot->type) ? [$slot, 1] : [$slot]);
+		}
 		return $proven ? $this->function->load($this->function->field($slot, 'payload')) : $this->checked_payload($slot);
 	}
 
@@ -634,9 +777,9 @@ trait Lowered_Carriers
 	private function slot_presence(scalar_place|lowered_optional_record $slot, carrier_storage $read): string
 	{
 		return match ($read) {
-			carrier_storage::aggregate => $this->function->load($slot->present),
+			carrier_storage::aggregate => $this->optional_record_presence($slot),
 			carrier_storage::split => $this->carrier_presence($slot, false),
-			carrier_storage::nullable_text, carrier_storage::native_scalar, carrier_storage::opaque, carrier_storage::result_integer, carrier_storage::result_text => $this->function->define(scalar_opcode::result_present, [$slot]),
+			carrier_storage::nullable_text, carrier_storage::native_scalar, carrier_storage::opaque, carrier_storage::result_word, carrier_storage::result_text => $this->function->define(scalar_opcode::result_present, [$slot]),
 			carrier_storage::owner => $this->function->define(scalar_opcode::owner_present, [$slot]),
 			carrier_storage::exception => $this->function->define(scalar_opcode::error_present, [$slot]),
 		};
@@ -668,7 +811,7 @@ trait Lowered_Carriers
 	}
 
 	/** Transport scalar arguments and split payloads without losing floating-point bits. */
-	private static function payload_argument(type_definition $payload, string $integer = 'int'): string
+	public static function payload_argument(type_definition $payload, string $integer = 'int'): string
 	{
 		return match ($payload->scalar_kind()) {
 			value_kind::floating => 'float64_bits',
@@ -686,6 +829,15 @@ trait Lowered_Carriers
 	private function native_carrier_presence(ast_expression $source, ?scalar_place $slot = null, bool $success = false): string
 	{
 		$type = $source->type_def();
+		if (self::reserved_text_sentinel($type)) {
+			return $this->function->define(scalar_opcode::result_present, [$slot ?? $this->runtime_carrier_operand($source)]);
+		}
+		if (carrier_storage::of($type) === carrier_storage::nullable_text && carrier_storage::reserved_layout('nullable_string') !== null) {
+			return $this->function->define(scalar_opcode::result_present, [$slot ?? $this->nullable_string_operand($source)]);
+		}
+		if (self::boxed_result_slot($type) !== null || ($this->authored_text_result() && self::string_result_carrier($type))) {
+			return $this->function->define(scalar_opcode::result_present, [$slot ?? $this->runtime_carrier_operand($source)]);
+		}
 		$out = $this->function->place();
 		$this->scoped(function () use ($source, $type, $out, $slot, $success) {
 			$slot ??= $this->runtime_carrier_operand($source);
@@ -823,9 +975,76 @@ trait Lowered_Carriers
 		$this->function->instructions[] = new lowered_branch('ne', $this->function->load($out), 0, $yes, $no);
 	}
 
+	/** Compare only present, byte-compatible payloads. Null observes the state without copying. */
+	private function nullable_text_comparison(ast_binary_expression $site, string $predicate, lowered_label $yes, lowered_label $no): bool
+	{
+		$left = value_projection::comparison_type($site->left);
+		$right = value_projection::comparison_type($site->right);
+		$text = type_string::instance();
+		$null = type_null::instance();
+		$nullable = static fn(type_definition $type): bool => carrier_storage::of($type) === carrier_storage::nullable_text;
+		if (!$nullable($left) && !$nullable($right)) return false;
+		if ((!$nullable($left) && !in_array($left, [$text, $null], true))
+			|| (!$nullable($right) && !in_array($right, [$text, $null], true))) return false;
+		if ($left === $null || $right === $null) {
+			$presence = fn(ast_expression $operand, type_definition $type) =>
+				$type === $null ? $this->value($operand) : $this->observe_presence($operand);
+			$this->function->instructions[] = new lowered_branch($predicate,
+				$presence($site->left, $left), $presence($site->right, $right), $yes, $no);
+			return true;
+		}
+		$peer = $site->peer_equality;
+		if ($peer?->execution !== $text || $peer->left_conversion !== value_conversion::identity
+			|| $peer->right_conversion !== value_conversion::identity) return false;
+		$states = $slots = [];
+		foreach (['left' => $left, 'right' => $right] as $side => $type) {
+			$operand = $site->$side;
+			if (!$nullable($type)) {
+				$slots[] = $this->comparison_snapshot($operand, $text);
+				continue;
+			}
+			$slot = $this->comparison_snapshot($operand, $type, $peer->$side, $side === 'left' ? $site->right : null);
+			$states[] = [$this->function->define(scalar_opcode::result_present, [$slot]), null];
+			$slots[] = new scalar_place($slot->name, 'string');
+		}
+		if ($this->comparison_states($states, null, $predicate, $yes, $no)) {
+			$word = $this->function->define(scalar_opcode::string_compare, $slots);
+			$this->function->instructions[] = new lowered_branch($predicate, $word, 0, $yes, $no);
+		}
+		return true;
+	}
+
+	/** Check and retain authored result text before evaluating the other operand. */
+	private function checked_text_comparison(ast_binary_expression $site, string $predicate, lowered_label $yes, lowered_label $no): bool
+	{
+		$peer = $site->peer_equality;
+		$text = type_string::instance();
+		if ($peer?->execution !== $text || $peer->left_conversion !== value_conversion::identity
+			|| $peer->right_conversion !== value_conversion::identity) return false;
+		$left = $site->left->type_def();
+		$right = $site->right->type_def();
+		$left_checked = $left instanceof type_result_string && $peer->left === value_projection::checked;
+		$right_checked = $right instanceof type_result_string && $peer->right === value_projection::checked;
+		if ((!$left_checked && !$right_checked) || (!$left_checked && $left !== $text) || (!$right_checked && $right !== $text)) return false;
+		$checked = value_conversion::EXTRACT | value_conversion::identity;
+		$conversion = $left_checked ? $checked : value_conversion::identity;
+		if ($site->right instanceof ast_string_expression) $first = $this->string_operator_operand($site->left, $conversion);
+		else {
+			$first = $this->function->place('string');
+			$this->initialize_string_operator_operand($first, $site->left, $conversion);
+		}
+		$second = $this->string_operator_operand($site->right, $right_checked ? $checked : value_conversion::identity);
+		$order = $this->function->define(scalar_opcode::string_compare, [$first, $second]);
+		$this->function->instructions[] = new lowered_branch($predicate, $order, 0, $yes, $no);
+		return true;
+	}
+
 	/** Compare two-state carriers. Snapshot each operand before its sibling can mutate its slot. */
 	private function carrier_comparison(ast_binary_expression $e, string $predicate, lowered_label $yes, lowered_label $no): bool
 	{
+		if ($this->authored_text_result() && $this->checked_text_comparison($e, $predicate, $yes, $no)) return true;
+		if (carrier_storage::reserved_layout('nullable_string') !== null
+			&& $this->nullable_text_comparison($e, $predicate, $yes, $no)) return true;
 		$left = value_projection::comparison_type($e->left);
 		$right = value_projection::comparison_type($e->right);
 		if ((self::owner_optional($left) !== null && $right === type_null::instance()) || (self::owner_optional($right) !== null && $left === type_null::instance())) {
@@ -843,40 +1062,98 @@ trait Lowered_Carriers
 			return true;
 		}
 		$peer = $e->peer_equality;
-		if ($peer === null || $peer->observation !== null) return false;
-		// Decide eligibility before either operand can have effects.
+		if ($peer === null) return false;
 		$execution = $peer->execution;
-		if ($execution === null) {
-			$sentinel = $left === type_bool::instance() ? $right : ($right === type_bool::instance() ? $left : null);
-			if ($sentinel === null || $this->carrier_name($sentinel) === null || !$sentinel->result_protocol()?->projection->has_sentinel()) return false;
-		} else {
+		// Complete both checked operands in source order before emitting the fixed strict result.
+		if ($execution === null && $peer->observation === null && $peer->left === value_projection::checked
+			&& $peer->right === value_projection::checked && $this->authored_text_result()) {
+			$first = $e->left->type_def();
+			$second = $e->right->type_def();
+			if ((self::string_result_carrier($first) && $this->authored_word_result(self::error_type($second)))
+				|| (self::string_result_carrier($second) && $this->authored_word_result(self::error_type($first)))) {
+				foreach ([$e->left, $e->right] as $source) {
+					$operand = $this->evaluate_carrier($source);
+					$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
+				}
+				$this->jump($predicate === 'eq' ? $no : $yes);
+				return true;
+			}
+		}
+		if ($peer->observation === result_observation::null_payload) {
+			$carrier_first = $right === type_null::instance();
+			$result = $carrier_first ? $left : $right;
+			if (($slot = self::boxed_result_slot($result)) !== null) {
+				if (!$carrier_first) $this->value($e->left);
+				$source = $carrier_first ? $e->left : $e->right;
+				$carrier = $this->error_value($source, $slot);
+				$payload = new scalar_place($this->function->define(scalar_opcode::result_payload, [$carrier]), $result->payload_type->name);
+				$present = $this->boxed_present($result->payload_type, $payload);
+				if ($carrier_first) $this->value($e->right);
+				$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
+				return true;
+			}
+			// A split sentinel and its scalar payload are both distinct from null.
+			if ($this->carrier_name($result) === null || $result->can_hold_null_payload()) return false;
+			$execution = null;
+		}
+		if ($execution !== null) {
 			if (!value_conversion::predicate_inputs($peer->left_conversion, $peer->right_conversion)) return false;
 			if (!$execution instanceof enum_type_definition && !$execution->integer_fits_int64()
 				&& !in_array($execution->scalar_kind(), [value_kind::floating, value_kind::boolean], true)) return false;
-			foreach ([$left, $right] as $type) {
-				if ($type instanceof carrier_type_definition && carrier_storage::of($type) !== carrier_storage::split) return false;
-			}
 		}
-		$states = $words = [];
+		foreach ([$left, $right] as $type) {
+			$storage = carrier_storage::of($type);
+			if ($type instanceof carrier_type_definition && !in_array($storage,
+				[carrier_storage::split, carrier_storage::native_scalar, carrier_storage::nullable_text], true)
+				&& !($storage === carrier_storage::result_word && $this->authored_word_result(self::error_type($type)))) return false;
+			if ($type === type_string::instance()) return false;
+		}
+		$states = $words = $native = [];
+		$boolean = null;
+		$boolean_peer = $execution === null && ($peer->left->has_sentinel() || $peer->right->has_sentinel());
 		foreach (['left' => $left, 'right' => $right] as $name => $type) {
 			$operand = $e->$name;
 			if (!$type instanceof carrier_type_definition) {
-				$words[] = $this->comparison_word($operand, $type);
+				$words[$name] = $type === type_null::instance() ? $this->value($operand) : $this->comparison_word($operand, $type);
+				if ($boolean_peer && $type === type_bool::instance()) $boolean = $words[$name];
 				continue;
 			}
-			$input = $this->evaluate_carrier($operand);
-			$words[] = $word = $this->carrier_word($input, true);
-			$states[] = [$this->carrier_success($input), match ($peer->$name) {
-				value_projection::bool_sentinel => $word,
-				value_projection::false_sentinel => 0,
-				default => null,
-			}];
+			$storage = carrier_storage::of($type);
+			if ($storage === carrier_storage::result_word) {
+				$words[$name] = $this->carrier_word($this->evaluate_carrier($operand), false);
+				continue;
+			}
+			if ($storage === carrier_storage::split) {
+				$input = $this->evaluate_carrier($operand);
+				$words[$name] = $this->carrier_word($input, true);
+				$present = $this->carrier_success($input);
+			} else {
+				// Freeze the left value before any mutating RHS. Extract only on the payload edge.
+				$slot = $this->comparison_snapshot($operand, $type, $peer->$name, $name === 'left' ? $e->right : null);
+				$input = new lowered_carrier_operand($operand, $storage, $slot);
+				$native[$name] = $slot;
+				$present = $storage === carrier_storage::nullable_text
+					? $this->native_carrier_presence($operand, $slot) : $this->snapshot_success($input);
+			}
+			if ($boolean_peer && $type->operand_payload() === type_bool::instance()) {
+				// A present optional boolean can match the other operand's boolean alternative.
+				$states[] = [$this->function->define(scalar_opcode::is_zero, [$present]), $words[$name]];
+			} else $states[] = [$present, $peer->$name->has_sentinel() ? $this->sentinel_word($input) : null];
 		}
-		$boolean = $execution === null ? $words[$left === type_bool::instance() ? 0 : 1] : null;
-		if ($this->comparison_states($states, $boolean, $predicate, $yes, $no)) {
-			$this->function->instructions[] = new lowered_branch(self::predicate($e->operator, $execution),
-				$this->promote_word($words[0], $peer->left_conversion), $this->promote_word($words[1], $peer->right_conversion), $yes, $no);
+		if (!$this->comparison_states($states, $boolean, $predicate, $yes, $no)) return true;
+		if ($execution === null) {
+			$this->jump($predicate === 'eq' ? $no : $yes);
+			return true;
 		}
+		foreach ($native as $name => $slot) {
+			$operand = $e->$name;
+			$out = $this->function->place();
+			$this->with_operands([spl_object_id($operand) => $slot], fn() => $this->write_carrier_conversion(
+				$out, $operand->value_type(), $operand, value_conversion::EXTRACT | value_conversion::identity));
+			$words[$name] = $this->function->load($out);
+		}
+		$this->function->instructions[] = new lowered_branch(self::predicate($e->operator, $execution),
+			$this->promote_word($words['left'], $peer->left_conversion), $this->promote_word($words['right'], $peer->right_conversion), $yes, $no);
 		return true;
 	}
 
@@ -907,12 +1184,17 @@ trait Lowered_Carriers
 		if ($slot instanceof lowered_optional_record) {
 			$type = $operand->source->type_def();
 			if ($type->payload_type instanceof record_type_definition) {
-				if ($fresh) $this->copy_record($out, $slot->payload);
+				// A direct checked call owns a fresh carrier. Transfer its payload before retiring the carrier.
+				if (Generic_Policy::projected_locals() && $type->family === 'result' && $operand->source instanceof ast_call_expression
+					&& $type->payload_type->supports_value_move() && Value_Storage::can_replace($type->payload_type->storage_facts())
+					&& !isset($this->staged_operands[spl_object_id($operand->source)])) {
+					$this->transfer_success($out, $slot, consume: true, fresh: $fresh);
+				} elseif ($fresh) $this->copy_record($out, $slot->payload);
 				else $this->replace_record($out, $slot->payload);
 			} elseif ($fresh && $type->payload_type instanceof nullable_record_type_definition) {
 				$this->copy_optional_record($this->optional_record_parts($out), $this->optional_record_parts($slot->payload), fresh: true);
 			} else $this->transfer_success($out, $slot, $type->consumes_payload());
-		} elseif ($operand->storage === carrier_storage::split || $operand->storage === carrier_storage::result_integer) {
+		} elseif ($operand->storage === carrier_storage::split || $operand->storage === carrier_storage::result_word) {
 			$this->function->store($out, $this->carrier_word($operand, true));
 		} else $this->function->define(scalar_opcode::result_copy_payload, [$out, $slot]);
 	}
@@ -941,13 +1223,14 @@ trait Lowered_Carriers
 	/** Take evaluates its input once and preserves an existing destination on a miss. */
 	private function take_value(ast_take_expression $take): string
 	{
+		// Branching materializes SSA locals. Capture the writable places afterwards.
+		$this->begin_flow();
 		$slots = [];
 		foreach ($take->slots as $binding) {
 			$id = spl_object_id($binding);
 			$slots[] = $this->aliases[$binding->declaration_key()] ?? $this->locals[$id] ?? $this->optional_records[$id]->storage
 				?? Scalar_Lowering::unsupported($take);
 		}
-		$this->begin_flow();
 		$status = $this->function->place();
 		$this->scoped(function () use ($take, $slots, $status) {
 			$source = $this->evaluate_carrier($take->input);

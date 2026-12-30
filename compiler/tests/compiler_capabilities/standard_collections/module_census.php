@@ -14,7 +14,12 @@ $dir = Installed_Sdk::resolve(['root' => $root, 'sha256' => $pin]);
 $modules = json_decode(file_get_contents("$dir/interface.json"), true, flags: JSON_THROW_ON_ERROR)['modules'];
 $active = array_map(static fn($alias) => "runtime-$alias", array_keys($modules));
 $available = new type_availability($active, true);
-$available->bind_standard_collections(Installed_Sdk::collections($dir), false);
+$collections = Installed_Sdk::collections($dir);
+if (isset($collections['fields'])) {
+	$fields = Installed_Sdk::validate_fields("$dir/runtime-fields", $collections);
+	$available = $available->with_library(null, $fields->exports);
+}
+$available->bind_standard_collections($collections, false);
 foreach ($modules as $alias => $profile) $available->bind_partial_module("runtime-$alias", $profile);
 
 $registry = file_get_contents('compiler/generated/types/registry.php');

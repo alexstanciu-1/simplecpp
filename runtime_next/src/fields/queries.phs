@@ -1,0 +1,212 @@
+namespace fields;
+
+// A nonempty output always contains a complete pair, even for an empty
+// string key and an empty value. Copy separators and numeric prefixes verbatim.
+function query_integer_key(string &$out, const string &$separator, const string &$prefix, int $key):void {
+    if (strlen($out) !== 0) { $out .= $separator; }
+    $out .= $prefix;
+    $out .= (string)$key;
+    $out .= "=";
+}
+
+function query_string_key(string &$out, const string &$separator, const string &$key, bool $raw):void {
+    if (strlen($out) !== 0) { $out .= $separator; }
+    $out .= encode_url_bytes($key, $raw);
+    $out .= "=";
+}
+
+export function query_bools_mode(const vector<bool> &$data, const string &$prefix, const ?string &$separator, int $mode):string {
+    $out string = "";
+    $sep = $separator ?? "&";
+    foreach ($data as $key => $value) {
+        query_integer_key($out, $sep, $prefix, $key);
+        $out .= ($value ? "1" : "0");
+    }
+    return move($out);
+}
+
+export function query_bools_separator(const vector<bool> &$data, const string &$prefix, const ?string &$separator):string {
+    return query_bools_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_bools_prefix(const vector<bool> &$data, const string &$prefix):string {
+    $separator ?string = null;
+    return query_bools_separator($data, $prefix, $separator);
+}
+
+export function query_bools(const vector<bool> &$data):string {
+    $prefix = "";
+    return query_bools_prefix($data, $prefix);
+}
+
+export function query_ints_mode(const vector<int> &$data, const string &$prefix, const ?string &$separator, int $mode):string {
+    $out string = "";
+    $sep = $separator ?? "&";
+    foreach ($data as $key => $value) {
+        query_integer_key($out, $sep, $prefix, $key);
+        $out .= (string)$value;
+    }
+    return move($out);
+}
+
+export function query_ints_separator(const vector<int> &$data, const string &$prefix, const ?string &$separator):string {
+    return query_ints_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_ints_prefix(const vector<int> &$data, const string &$prefix):string {
+    $separator ?string = null;
+    return query_ints_separator($data, $prefix, $separator);
+}
+
+export function query_ints(const vector<int> &$data):string {
+    $prefix = "";
+    return query_ints_prefix($data, $prefix);
+}
+
+export function query_strings_mode(const vector<string> &$data, const string &$prefix, const ?string &$separator, int $mode):string {
+    $out string = "";
+    $sep = $separator ?? "&";
+    $raw = $mode === PHP_QUERY_RFC3986;
+    foreach ($data as $key => $value) {
+        query_integer_key($out, $sep, $prefix, $key);
+        $out .= encode_url_bytes($value, $raw);
+    }
+    return move($out);
+}
+
+export function query_strings_separator(const vector<string> &$data, const string &$prefix, const ?string &$separator):string {
+    return query_strings_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_strings_prefix(const vector<string> &$data, const string &$prefix):string {
+    $separator ?string = null;
+    return query_strings_separator($data, $prefix, $separator);
+}
+
+export function query_strings(const vector<string> &$data):string {
+    $prefix = "";
+    return query_strings_prefix($data, $prefix);
+}
+
+export function query_text_by_int_mode(const hash<string,int> &$data, const string &$prefix, const ?string &$separator, int $mode):string {
+    $out string = "";
+    $sep = $separator ?? "&";
+    $raw = $mode === PHP_QUERY_RFC3986;
+    foreach ($data as $key => $value) {
+        query_integer_key($out, $sep, $prefix, $key);
+        $out .= encode_url_bytes($value, $raw);
+    }
+    return move($out);
+}
+
+export function query_text_by_int_separator(const hash<string,int> &$data, const string &$prefix, const ?string &$separator):string {
+    return query_text_by_int_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_text_by_int_prefix(const hash<string,int> &$data, const string &$prefix):string {
+    $separator ?string = null;
+    return query_text_by_int_separator($data, $prefix, $separator);
+}
+
+export function query_text_by_int(const hash<string,int> &$data):string {
+    $prefix = "";
+    return query_text_by_int_prefix($data, $prefix);
+}
+
+export function query_text_by_text_mode(const hash<string,string> &$data, const string &$prefix, const ?string &$separator, int $mode):string {
+    $out string = "";
+    $sep = $separator ?? "&";
+    $raw = $mode === PHP_QUERY_RFC3986;
+    foreach ($data as $key => $value) {
+        query_string_key($out, $sep, $key, $raw);
+        $out .= encode_url_bytes($value, $raw);
+    }
+    return move($out);
+}
+
+export function query_text_by_text_separator(const hash<string,string> &$data, const string &$prefix, const ?string &$separator):string {
+    return query_text_by_text_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_text_by_text_prefix(const hash<string,string> &$data, const string &$prefix):string {
+    $separator ?string = null;
+    return query_text_by_text_separator($data, $prefix, $separator);
+}
+
+export function query_text_by_text(const hash<string,string> &$data):string {
+    $prefix = "";
+    return query_text_by_text_prefix($data, $prefix);
+}
+
+export function query_int_by_int_mode(const hash<int,int> &$data, const string &$prefix, const ?string &$separator, int $mode):string {
+    $out string = "";
+    $sep = $separator ?? "&";
+    foreach ($data as $key => $value) {
+        query_integer_key($out, $sep, $prefix, $key);
+        $out .= (string)$value;
+    }
+    return move($out);
+}
+
+export function query_int_by_int_separator(const hash<int,int> &$data, const string &$prefix, const ?string &$separator):string {
+    return query_int_by_int_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_int_by_int_prefix(const hash<int,int> &$data, const string &$prefix):string {
+    $separator ?string = null;
+    return query_int_by_int_separator($data, $prefix, $separator);
+}
+
+export function query_int_by_int(const hash<int,int> &$data):string {
+    $prefix = "";
+    return query_int_by_int_prefix($data, $prefix);
+}
+
+export function query_int_by_text_mode(const hash<int,string> &$data, const string &$prefix, const ?string &$separator, int $mode):string {
+    $out string = "";
+    $sep = $separator ?? "&";
+    $raw = $mode === PHP_QUERY_RFC3986;
+    foreach ($data as $key => $value) {
+        query_string_key($out, $sep, $key, $raw);
+        $out .= (string)$value;
+    }
+    return move($out);
+}
+
+export function query_int_by_text_separator(const hash<int,string> &$data, const string &$prefix, const ?string &$separator):string {
+    return query_int_by_text_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_int_by_text_prefix(const hash<int,string> &$data, const string &$prefix):string {
+    $separator ?string = null;
+    return query_int_by_text_separator($data, $prefix, $separator);
+}
+
+export function query_int_by_text(const hash<int,string> &$data):string {
+    $prefix = "";
+    return query_int_by_text_prefix($data, $prefix);
+}
+
+export function query_byte_by_int_mode(const hash<byte,int> &$data, const string &$prefix, const ?string &$separator, int $mode):string {
+    $out string = "";
+    $sep = $separator ?? "&";
+    foreach ($data as $key => $value) {
+        query_integer_key($out, $sep, $prefix, $key);
+        $out .= (string)(int)$value;
+    }
+    return move($out);
+}
+
+export function query_byte_by_int_separator(const hash<byte,int> &$data, const string &$prefix, const ?string &$separator):string {
+    return query_byte_by_int_mode($data, $prefix, $separator, PHP_QUERY_RFC1738);
+}
+
+export function query_byte_by_int_prefix(const hash<byte,int> &$data, const string &$prefix):string {
+    $separator ?string = null;
+    return query_byte_by_int_separator($data, $prefix, $separator);
+}
+
+export function query_byte_by_int(const hash<byte,int> &$data):string {
+    $prefix = "";
+    return query_byte_by_int_prefix($data, $prefix);
+}

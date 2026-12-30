@@ -1,0 +1,25 @@
+data class Link {
+    public readonly string $label;
+    public ?Link $next = null;
+    public ?Arc $branch = null;
+}
+
+data class Arc {
+    public readonly int $direction = 17;
+    public readonly ?Link $tail;
+}
+
+function read_link(const string &$text): result<Link> {
+    return json_decode_as<Link>($text);
+}
+
+function decode_link(const json_pull_reader &$reader): Link {
+    return Link::decode($reader);
+}
+
+function link_reader(const string &$input): json_pull_reader {
+    $reader = json_pull_reader_create();
+    $file string = "recursive.json";
+    $ok bool = $reader->start($input, $file, 128);
+    return move($reader);
+}

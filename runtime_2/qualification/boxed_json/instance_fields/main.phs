@@ -1,0 +1,28 @@
+$default=new EmptyBoxes();
+echo is_null($default->value),is_null($default->shared),"|";
+$value mixed=[];
+$value["item"]="initial mixed text retained after detachment";
+$shared dynamic=[];
+$shared["item"]=2;
+$row=make_row($value,$shared,"initial heap text for the record snapshot");
+$copy=$row;
+$owned=new OwnedBoxes($value,$shared,9);
+$detached=$row->value;
+$detached["item"]="new mixed text";
+replace_box($row,$detached);
+$rowAlias=$row->shared;
+$rowAlias["item"]=3;
+$heapAlias=$owned->shared;
+$heapAlias["next"]=4;
+$owned->shared=null;
+$owned->value="replacement heap text";
+echo (string)$copy->value["item"],"|",(string)$row->value["item"],"|",(string)$value["item"],"|",
+     (int)$copy->shared["item"],(int)$shared["next"],is_null($owned->shared),"|",(string)$owned->value,"|";
+if (cli_argc()>1) {
+    $bad mixed=null;
+    try { replace_box($row,(int)$bad); }
+    finally { echo (string)$row->value["item"],"|"; }
+    return 17;
+}
+replace_row($copy,$row);
+echo (string)$copy->value["item"],"|",$copy->label,"|",(string)heap_snapshot(),"|";

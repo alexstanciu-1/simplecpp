@@ -1,0 +1,4 @@
+function lexical_subject(): string {
+	echo "subject|";
+	return "ab";
+}

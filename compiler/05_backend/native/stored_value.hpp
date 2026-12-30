@@ -1,7 +1,11 @@
 #ifndef SCPP_IR_STORED_VALUE_HPP
 #define SCPP_IR_STORED_VALUE_HPP
 
+#if __has_include(<scpp/detail/buffer_boot.hpp>)
+#include <scpp/detail/buffer_boot.hpp>
+#else
 #include <scpp/detail/vector_application_storage.hpp>
+#endif
 
 namespace scpp_ir {
 // An authored destructor runs while the native members are still alive.

@@ -1,0 +1,72 @@
+function numbered_offsets(vector<regex_offset_capture> $row): string {
+    $out = "";
+    foreach ($row as $cell) {
+        $out .= "[" . $cell->text . "@" . (string)$cell->byte_offset . "]";
+    }
+    return $out;
+}
+
+function throw_on_b(vector<regex_offset_capture> $row): string {
+    if ($row[0]->text === "b") {throw new Exception("offset callback refused");}
+    return "A";
+}
+
+$flags = PREG_OFFSET_CAPTURE;
+$output = "prior";
+$count = 1;
+take($output, $ok) = preg_replace_callback(callback: numbered_offsets(...), subject: "αé",
+    pattern: "/(?<lead>x)?(?<empty>)(é)(?<tail>z)?/u", flags: $flags, count: $count, limit: $count);
+if (!$ok || $output !== "α[é@2][@-1][@2][é@2]" || $count !== 1) {return 1;}
+
+take($output, $ok) = preg_replace_callback("/()/u", numbered_offsets(...), "αé", -1, $count, $flags);
+if (!$ok || $output !== "[@0][@0]α[@2][@2]é[@4][@4]" || $count !== 3) {return 2;}
+take($output, $ok) = preg_replace_callback("/(é)/u", numbered_offsets(...), "éαé", -1, $count, $flags);
+if (!$ok || $output !== "[é@0][é@0]α[é@4][é@4]" || $count !== 2) {return 3;}
+take($output, $ok) = preg_replace_callback("/[/", numbered_offsets(...), "a", 0, $count, $flags);
+if ($ok || $output !== "[é@0][é@0]α[é@4][é@4]" || $count !== 0) {return 4;}
+take($output, $ok) = preg_replace_callback("/(a)/", numbered_offsets(...), "é", -1, $count, $flags);
+if (!$ok || $output !== "é" || $count !== 0) {return 5;}
+
+$vector vector<string> = ["αé", "éé", ""];
+$list vector<string> = ["prior"];
+take($list, $ok) = preg_replace_callback("/(é)/u", numbered_offsets(...), $vector, 1, $count, $flags);
+if (!$ok || count($list) !== 3 || $list[0] !== "α[é@2][é@2]" || $list[1] !== "[é@0][é@0]é"
+    || $list[2] !== "" || $count !== 2) {return 6;}
+
+$integers hash<string,int> = [-7 => "xé", 2 => "x", 31 => "éé"];
+$int_result hash<string,int> = [9 => "prior"];
+$renderer function<string(vector<regex_offset_capture>)> =
+    fn(vector<regex_offset_capture> $row): string => (string)$row[0]->byte_offset;
+take($int_result, $ok) = preg_replace_callback("/é/u", $renderer, $integers, 1, $count, $flags);
+if (!$ok || count($int_result) !== 3 || $count !== 2) {return 7;}
+$trace = "";
+foreach ($int_result as $key => $value) {$trace .= (string)$key . ":" . $value . ";";}
+if ($trace !== "-7:x1;2:x;31:0é;") {return 8;}
+
+$strings hash<string,string> = ["z" => "xé", "skip" => "x", "a" => "éé"];
+$string_result hash<string,string> = ["prior" => "value"];
+take($string_result, $ok) = preg_replace_callback("/é/u", $renderer, $strings, 1, $count, $flags);
+if (!$ok || count($string_result) !== 3 || $count !== 2) {return 9;}
+$trace = "";
+foreach ($string_result as $key => $value) {$trace .= $key . ":" . $value . ";";}
+if ($trace !== "z:x1;skip:x;a:0é;") {return 10;}
+
+$failure = "0abbbbbbbbbbbbbbbbbbbbbbbbbb!";
+$partial = "/(*LIMIT_MATCH=100)(a|(?:b+)+$)/";
+$late vector<string> = ["aa", $failure, "aaa"];
+take($list, $ok) = preg_replace_callback($partial, numbered_offsets(...), $late, -1, $count, $flags);
+if ($ok || count($list) !== 3 || $list[0] !== "α[é@2][é@2]" || $list[1] !== "[é@0][é@0]é"
+    || $list[2] !== "" || $count !== 3) {return 11;}
+
+$throwing hash<string,string> = ["z" => "aa", "a" => "ab", "unused" => "aa"];
+try {
+    take($string_result, $ok) = preg_replace_callback("/[ab]/", throw_on_b(...), $throwing, -1, $count, $flags);
+    return 12;
+} catch (Exception $error) {
+    if ($error->get_message() !== "offset callback refused" || $count !== 4
+        || count($string_result) !== 3 || $string_result["z"] !== "x1"
+        || $string_result["skip"] !== "x" || $string_result["a"] !== "0é") {return 13;}
+}
+
+echo "verified";
+return 0;

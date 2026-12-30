@@ -46,13 +46,18 @@ final class lowered_element_layout extends lowered_slot_layout
 		$bytes = $collection?->stride() ?? ($word === 'string' ? self::TEXT_STRIDE : self::width($word));
 		parent::__construct($bytes, $word === 'string' ? self::TEXT_ALIGNMENT : min(8, $bytes));
 		$this->copy = $this->native ? $word : self::physical_copy($bytes);
-		[$this->low, $this->high] = $this->native || $word === 'f64' ? [0, 0] : Lowered_Declarations::integer_bounds($word);
+		// Full unsigned words are opaque Element slots outside the shared Integer domain.
+		[$this->low, $this->high] = $this->native || in_array($word, ['f64', 'u64'], true)
+			? [0, 0] : Lowered_Declarations::integer_bounds($word);
 	}
 
 	/** STATIC METHODS */
 	/** Physical facts for native values reused by both emitters. @return array<string,int|bool>|null */
 	public static function native_profile(string $kind): ?array
 	{
+		if ($kind === 'nullable_string' && ($layout = carrier_storage::reserved_layout($kind)) !== null) {
+			return ['size'=>$layout['size'], 'alignment'=>$layout['alignment']];
+		}
 		if (isset(type_registry::OPTIONAL_COLLECTION_HEADERS[$kind])) return ['size'=>8, 'alignment'=>8];
 		if ($kind !== 'hash_vector_string_string' && str_starts_with($kind, 'hash_') && !generic_collection_layout::tryFrom($kind)) return ['size'=>8, 'alignment'=>8];
 		return type_registry::NATIVE_STORAGE[$kind] ?? type_registry::BOXED_STORAGE[$kind] ?? match ($kind) {
@@ -83,11 +88,18 @@ final class lowered_callback_invoke implements lowered_operation
 	}
 }
 
-/** Construct empty storage or transfer an independent vector into an inactive destination. */
-final class lowered_vector_construct implements lowered_operation
+/** Construct empty storage or transfer an independent owner into an inactive destination. */
+final class lowered_owner_construct implements lowered_operation
 {
-	public function __construct(public private(set) scalar_place $to, public private(set) ?scalar_place $source = null)
+	public private(set) ?int $width;
+
+	/** Compact headers have fixed geometry even with an abstract element. */
+	public function __construct(public private(set) scalar_place $to, public private(set) ?scalar_place $source = null,
+		?type_definition $owner = null, public private(set) bool $terminal = false)
 	{
+		$width = null;
+		if ($owner) Physical_Storage::owner_offsets($owner, $width);
+		$this->width = $width;
 	}
 
 	public function may_throw(): bool
@@ -153,6 +165,20 @@ final class integer_quotient implements lowered_operation
 	}
 }
 
+/** Pure bit operations on already materialized words. */
+final class runtime_word_operation implements lowered_operation
+{
+	/** @param list<int|string> $args */
+	public function __construct(public private(set) string $op, public private(set) array $args, public private(set) scalar_place $out)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** Observe a live key using the policy supplied by its caller. */
 final class element_key_hash implements lowered_operation
 {
@@ -195,11 +221,11 @@ trait Lowered_Elements
 	{
 		$this->shared_owners = $owners;
 		$plan = $fn->shared_plan ?? $fn->generic_summary;
-		$this->binders = record_projection::binders($fn);
+		$this->binders = record_projection::body_binders($fn) + ($plan->record?->temporaries ?? []);
 		foreach ($plan->shapes as $slot => $_) $this->binders[$slot] = $fn->parameters[array_search($slot, $plan->inputs, true)]->type_def();
 		$element = $this->binders[$plan->result] ?? null;
 		$this->integer_element = $plan->record
-			? array_any($this->binders, static fn($type) => $type->promises(Generic_Capabilities::INTEGER))
+			? array_any($this->binders, static fn($type) => $type instanceof generic_parameter_type && $type->promises(Generic_Capabilities::INTEGER))
 			: !$plan->whole && ($element?->promises(Generic_Capabilities::INTEGER) ?? false);
 		$signature = new scalar_signature($plan->name, array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
 		$signature->forward_element($plan);
@@ -270,24 +296,38 @@ trait Lowered_Elements
 		$storage = $destination ?? $this->iteration_destination($local);
 		$provider = $storage ?? $this->element_descriptor($type);
 		$value = $statement->value;
+		if ($input = self::integer_cast_source($value, $type)) {
+			$this->checked_element($target, $input, $this->element_descriptor($type), $storage, $destination !== null);
+			return;
+		}
 		if ($value instanceof ast_name_expression && $value->type_def() === $type) {
 			$source = $this->reference($value);
 			if ($storage) $source = $this->slot_input($source, $type, $storage);
 			$this->function->instructions[] = new lowered_element(element_action::replace, $target, $source, $provider, $destination !== null);
 			return;
 		}
-		$this->scoped(function () use ($value, $type, $target, $provider, $storage, $destination) {
-			$temp = $this->function->place('element');
-			$this->function->forwarded_storage[$temp->name] = $this->element_descriptor($type);
+		$temp = $this->function->place('element');
+		$descriptor = $this->element_descriptor($type);
+		$receiver_copy = $storage === null && $this->function->signature->shared?->record
+			&& $type instanceof generic_parameter_type && $value->type_def() === $type
+			&& $value instanceof ast_field_expression && $value->receiver instanceof ast_this_expression;
+		$this->scoped(function () use ($value, $type, $target, $provider, $storage, $destination, $temp, $descriptor, $receiver_copy) {
+			$this->function->forwarded_storage[$temp->name] = $descriptor;
 			$this->element_construct($temp, $value, $type);
+			if ($receiver_copy) {
+				// Transfer the checked copy into the local before leaving this scope.
+				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $temp);
+				++$this->next_guard;
+				$this->function->allow_scratch_reuse($temp);
+			}
 			if ($storage) $temp = $this->slot_input($temp, $type, $storage);
 			$this->function->instructions[] = new lowered_element(element_action::commit, $target, $temp, $provider, $destination !== null);
-		});
+		}, $receiver_copy ? $temp : null);
 	}
 
 	/** Arm managed cleanup only after acquisition succeeds. */
 	private function element_acquire(ast_expression $value, string $descriptor = 'd0', ?type_definition $target = null,
-		bool $vector_slot = false, ?scalar_place &$staged_word = null, bool $forwarding = false): scalar_place
+		bool $vector_slot = false, ?scalar_place &$staged_word = null, bool $forwarding = false, bool $staged_iteration = false): scalar_place
 	{
 		$slot = $this->function->place('element');
 		$plan = $this->function->signature->shared;
@@ -315,6 +355,14 @@ trait Lowered_Elements
 		if ($this->integer_element && ($plan->record ? $target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER) : $descriptor === 'd0')) return $slot;
 		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
 		if (!$retained) $this->function->forwarded_storage[$slot->name] = $descriptor;
+		if ($plan->staged_scratch || $staged_iteration) {
+			if (($plan->projections()[$descriptor][1] ?? null) !== generic_projection::element
+				|| !($value::class === ast_name_expression::class || $value::class === ast_call_expression::class
+				|| ($staged_iteration && $value instanceof ast_collection_call))) {
+				throw new \LogicException('Unqualified shared scratch acquisition');
+			}
+			$this->function->staged_storage[$slot->name] = true;
+		}
 		// Forwarding a private argument is an acquisition, not a new source local.
 		$range = null;
 		if ($forwarding && $plan->record && $target instanceof generic_parameter_type) {
@@ -326,9 +374,25 @@ trait Lowered_Elements
 		return $vector_slot && !$retained ? $this->slot_input($slot, $target, staged_word: $staged_word) : $slot;
 	}
 
+	/** Check the live prefix before taking the address for a copy or a prepared loop borrow. */
+	private function checked_buffer_slot(scalar_place $base, int|string $index, type_definition $type, bool $inline = false): scalar_place
+	{
+		$layout = $this->buffer_layout($type, $inline);
+		$slot = $this->function->temporary_place('element');
+		$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $layout);
+		$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot,
+			stride: $this->slot_stride($type), buffer: $layout);
+		return $slot;
+	}
+
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
+		if (($value instanceof ast_probe_word) && ($value->op === '__runtime_sparse_read')) {
+			$this->function->instructions[] = new lowered_element(element_action::copy, $to,
+				$this->sparse_slot($value), $this->element_descriptor($value->type_def()));
+			return;
+		}
 		if ($value instanceof ast_call_expression && ($callback = $value->callable_binding())) {
 			$this->scoped(function () use ($callback, $value, $to) {
 				$arg = $value->arguments[0];
@@ -340,14 +404,18 @@ trait Lowered_Elements
 			$base = $this->reference($value->receiver);
 			$policy = $value->receiver->type_def();
 			$base->bind_policy($policy->wide, $policy->inline);
-			$slot = $this->function->temporary_place('element');
+			$type = $value->type_def();
 			$index = $this->value($value->arguments[0]);
-			$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $this->buffer_layout($value->type_def()));
-			$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot,
-				stride: $this->slot_stride($value->type_def()), buffer: $this->buffer_layout($value->type_def()));
-			$this->function->instructions[] = new lowered_element(element_action::copy, $to, $slot, $this->element_descriptor($value->type_def()));
+			$layout = $this->buffer_layout($type, $policy->inline > 0);
+			if ($layout !== null && str_starts_with($layout, 'inline_layout')) {
+				$this->function->instructions[] = new collection_leaf('read_inline_buffer', $base, $index,
+					output: $to, stride: $this->element_descriptor($type), buffer: $layout);
+			} else {
+				$slot = $this->checked_buffer_slot($base, $index, $type, $policy->inline > 0);
+				$this->function->instructions[] = new lowered_element(element_action::copy, $to, $slot, $this->element_descriptor($type));
+			}
 		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {
-			$this->function->instructions[] = new lowered_vector_construct($to, $this->reference($value));
+			$this->function->instructions[] = new lowered_owner_construct($to, $this->reference($value));
 		} elseif ($this->function->signature->shared?->record) {
 			$this->construct_leaf($to, $value, $target);
 		} elseif ($value instanceof ast_index_expression && $this->function->signature->shared?->collection) {
@@ -362,15 +430,24 @@ trait Lowered_Elements
 			$this->function->instructions[] = new lowered_element($this->integer_element ? element_action::bytes : element_action::copy, $to,
 				$this->locals[spl_object_id($value->local_binding())]);
 		} else {
-			$this->checked_element($to, $value, 'd0');
+			$this->checked_element($to, self::integer_cast_source($value, $target ?? $value->type_def()) ?? $value, 'd0');
 		}
 	}
 
-	private function checked_element(scalar_place $to, ast_expression $value, string $descriptor): void
+	/** Fuse a prepared canonical-to-binder cast with delivery to that same binder. */
+	private static function integer_cast_source(ast_expression $value, type_definition $target): ?ast_expression
+	{
+		return Generic_Policy::projected_locals() && $target instanceof generic_parameter_type
+			&& $value instanceof ast_cast_expression && $value->type_def() === $target
+			&& $value->conversion() === value_conversion::integer_checked && $value->operand->type_def() === type_registry::integer()
+			? $value->operand : null;
+	}
+
+	private function checked_element(scalar_place $to, ast_expression $value, string $descriptor, ?string $storage = null, bool $destination = false): void
 	{
 		$word = $this->function->place();
 		$this->function->store($word, $this->value($value));
-		$this->function->instructions[] = new lowered_element(element_action::checked, $to, $word, $descriptor);
+		$this->function->instructions[] = new lowered_element(element_action::checked, $to, $word, $descriptor, $destination, storage: $storage);
 	}
 
 	/** The enclosing method can use arithmetic and equality on different binders. */
@@ -383,8 +460,15 @@ trait Lowered_Elements
 	/** Equality observes the field as stored, even when another read must check presence. */
 	private function comparison_input(ast_expression $value): scalar_place
 	{
+		if (($value instanceof ast_probe_word) && $value->borrowed) {
+			return $this->sparse_slot($value);
+		}
 		if ($value instanceof ast_name_expression) return $this->reference($value);
-		if ($value instanceof ast_field_expression) return $this->copy_leaf($this->reference($value), $value->type_def());
+		if ($value instanceof ast_field_expression) {
+			$slot = $this->copy_leaf($this->reference($value), $value->type_def());
+			if ($value->receiver instanceof ast_this_expression) $this->function->allow_scratch_reuse($slot);
+			return $slot;
+		}
 		return $this->element_acquire($value);
 	}
 
@@ -406,9 +490,7 @@ trait Lowered_Elements
 	private function element_calculation(binary_operator $op, int|string $left, int|string $right, type_definition $execution): string
 	{
 		if ($op === binary_operator::divide || $op === binary_operator::remainder) {
-			$out = $this->function->place();
-			$this->function->instructions[] = new integer_quotient($left, $right, $out, $op === binary_operator::remainder);
-			$value = $this->function->load($out);
+			$value = $this->function->quotient($left, $right, $op === binary_operator::remainder);
 		} else $value = $this->function->define(match ($op) {
 			binary_operator::add => scalar_opcode::wrapping_add,
 			binary_operator::subtract => scalar_opcode::wrapping_subtract,

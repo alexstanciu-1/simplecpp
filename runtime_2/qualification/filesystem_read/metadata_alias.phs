@@ -1,0 +1,23 @@
+function lookup(const string &$path, bool $size): result_or_false<int> {
+    if ($size) { return filesize($path); }
+    return filemtime($path);
+}
+
+$args = cli_arguments();
+if (count($args) < 3) { return 64; }
+$path string = $args[1];
+if (count($args) > 3) { $path .= "\0ignored"; }
+$prior = -37;
+try {
+    $observed = lookup($path, $args[2] === "size");
+    take($prior, $present) = $observed;
+    if (($observed === false) === $present || is_success($observed) !== $present) {return 65;}
+    if ($present) {
+        echo "ok:", $prior;
+    } else {
+        if ($prior !== -37) { return 66; }
+        echo "false";
+    }
+} finally {
+    echo "|done|", $prior;
+}

@@ -1,0 +1,16 @@
+function selected_probe(bool $choose): bool { echo "Q|"; return $choose; }
+
+function rejected_observer(weak<YieldedFieldOwner> $empty): weak<YieldedFieldOwner> {
+    echo "X|";
+    throw new Exception("observer failed");
+}
+
+function guarded_observer(bool $choose, weak<YieldedFieldOwner> $watch,
+    weak<YieldedFieldOwner> $empty): Iterator<weak<YieldedFieldOwner>> {
+    try {
+        try {
+            yield match (true) { selected_probe($choose) => $watch, default => rejected_observer($empty) };
+            yield match (true) { !$choose => $watch, default => rejected_observer($empty) };
+        } finally { echo "inner|"; }
+    } finally { echo "outer|"; }
+}

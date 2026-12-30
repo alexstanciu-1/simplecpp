@@ -1,0 +1,69 @@
+function key(): string {
+    echo "key|";
+    return "a\0b";
+}
+
+function invalid_key(): int {
+    echo "key|";
+    return -1;
+}
+
+function replace_mixed_receiver(mixed &$value): string {
+    echo "replace|";
+    $value=[];
+    return "owned";
+}
+
+function edit_dynamic_alias(dynamic $alias): string {
+    echo "edit|";
+    $alias["added"]="added through the selected alias";
+    return "added";
+}
+
+function table(): mixed {
+    echo "table|";
+    $value mixed=[];
+    $value["a\0b"]="heap-backed present sentinel value";
+    return $value;
+}
+
+$mode=cli_argc()-1;
+if ($mode!==0) {
+    try {
+        $scalar mixed=1;
+        $missing dynamic=null;
+        if ($mode===1) echo isset($scalar[invalid_key()]);
+        elseif ($mode===2) echo $scalar[invalid_key()] === undefined;
+        elseif ($mode===3) echo isset($missing[invalid_key()]);
+        elseif ($mode===4) echo $missing[invalid_key()] === undefined;
+        elseif ($mode===5) echo isset($scalar[key()]);
+        elseif ($mode===6) echo $scalar[key()] !== undefined;
+    } finally {
+        echo "finally|";
+    }
+    return 0;
+}
+
+$value mixed=[];
+$value["0"]=null;
+$value["zero"]=0;
+$value["false"]=false;
+$value["empty"]="";
+$value["a\0b"]="heap-backed key presence value";
+echo isset($value[0]),"|",$value[0] !== undefined,"|";
+echo isset($value["0"]),"|",$value["0"] === undefined,"|";
+echo isset($value["zero"]),"|",isset($value["false"]),"|",isset($value["empty"]),"|";
+echo isset($value["missing"]),"|",$value["missing"] === undefined,"|";
+echo isset($value[key()]),"|",table()[key()] !== undefined,"|";
+if ($value["missing"] === undefined && isset($value["zero"])) echo "condition|";
+
+$null mixed=null;
+echo isset($null[key()]),"|",$null[key()] === undefined,"|";
+$alias dynamic=[];
+$dynamic=$alias;
+echo isset($dynamic[edit_dynamic_alias($alias)]),"|",$dynamic["added"] !== undefined,"|";
+$snapshot mixed=[];
+$snapshot["owned"]="heap-backed content held by a snapshot";
+echo isset($snapshot[replace_mixed_receiver($snapshot)]),"|",$snapshot["owned"] === undefined,"|";
+$snapshot["owned"]="heap-backed content held by a snapshot";
+echo $snapshot[replace_mixed_receiver($snapshot)] !== undefined,"|",$snapshot["owned"] === undefined;

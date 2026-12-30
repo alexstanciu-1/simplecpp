@@ -1,0 +1,68 @@
+function named_digit(vector<string> $row): string {return "fallback";}
+
+$long = str_repeat("é", 70);
+$size = 3;
+$stored function<string(vector<string>)> = fn(vector<string> $row): string => $long . (string)$size;
+$copy = $stored;
+$long = "modified";
+$size = 9;
+$stored = fn($row) => $long . (string)$size;
+
+$out = "prior";
+$n = 0;
+take($out, $ok) = preg_replace_callback("/a/", $copy, "a", -1, $n);
+if (!$ok || $out !== str_repeat("é", 70) . "3" || $n !== 1) {return 1;}
+
+$rules hash<function<string(vector<string>)>,string> = ["/a/" => $copy, "/3/" => $stored];
+$copy = named_digit(...);
+$stored = named_digit(...);
+$long = "new";
+$size = 11;
+take($out, $ok) = preg_replace_callback_array($rules, "a", -1, $n);
+if (!$ok || $out !== str_repeat("é", 70) . "modified9" || $n !== 2) {return 2;}
+
+$rules->remove("/3/");
+take($out, $ok) = preg_replace_callback_array($rules, "a", -1, $n);
+if (!$ok || $out !== str_repeat("é", 70) . "3" || $n !== 1) {return 3;}
+
+$from_other_unit = make_stored_callback("α", true);
+$row vector<string> = ["k"];
+if ($from_other_unit($row) !== str_repeat("α", 70) . "k") {return 4;}
+take($out, $ok) = preg_replace_callback("/é/u", $from_other_unit, "é", -1, $n);
+if (!$ok || $out !== str_repeat("α", 70) . "é" || $n !== 1) {return 5;}
+
+take($out, $ok) = preg_replace_callback("/é/u", return_offset_callback("position", 3), "αé",
+                                       -1, $n, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+if (!$ok || $out !== "αposition5" || $n !== 1) {return 6;}
+
+$original_message = str_repeat("retained ", 30);
+$throwing function<string(vector<string>)> = return_throwing_callback($original_message);
+$table hash<function<string(vector<string>)>,string> = ["/[ab]/" => $throwing];
+$throwing = named_digit(...);
+$input vector<string> = ["a", "b"];
+$prior = str_repeat("preserved", 20);
+$destination vector<string> = [$prior];
+$n = 97;
+try {
+    take($destination, $ok) = preg_replace_callback_array($table, $input, 1, $n);
+    return 7;
+} catch (Exception $error) {
+    if ($error->get_message() !== $original_message || $n !== 97
+        || count($destination) !== 1 || $destination[0] !== $prior) {return 8;}
+}
+
+try {
+    $from_other_unit = return_discarded_callback($original_message);
+    return 9;
+} catch (Exception $error) {
+    if ($error->get_message() !== $original_message) {return 10;}
+}
+$out = $prior;
+$n = 98;
+take($out, $ok) = preg_replace_callback("/[/", $from_other_unit, "a", -1, $n);
+if ($ok || $out !== $prior || $n !== 0) {return 11;}
+take($out, $ok) = preg_replace_callback("/a/", $from_other_unit, "a", -1, $n);
+if (!$ok || $out !== str_repeat("α", 70) . "a" || $n !== 1) {return 12;}
+
+echo "verified";
+return 0;

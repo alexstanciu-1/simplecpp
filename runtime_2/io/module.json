@@ -1,0 +1,6 @@
+{
+    "name": "runtime-io",
+    "kind": "library",
+    "general_api": true,
+    "sources": ["stream.phs", "csv_format.phs", "csv.phs", "standard.phs", "unix_endpoint.phs"]
+}

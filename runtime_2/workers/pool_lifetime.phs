@@ -1,0 +1,26 @@
+namespace runtime_workers;
+
+// The entry thread owns the pool. Background workers borrow only their stable frame.
+class ProcessPool {
+    private static ?ProcessPool $instance = null;
+    public PoolSlots $slots;
+    public vector<WorkerNode> $nodes;
+    public bool $active;
+
+    public function __construct(bool $active) {
+        $this->active = $active;
+    }
+
+    public static function acquire(bool $active): ProcessPool {
+        $pool = self::$instance;
+        if ($pool === null) {
+            $pool = new ProcessPool($active);
+            self::$instance = $pool;
+        }
+        return $pool;
+    }
+
+    public function __destruct() {
+        stop_workers($this->slots, $this->nodes);
+    }
+}

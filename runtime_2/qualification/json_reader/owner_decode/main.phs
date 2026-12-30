@@ -1,0 +1,33 @@
+$prior_text = '{"first":{"label":"prior heap-backed child"},"secondary":null,"case_name":"prior"}';
+$prior OwnedBatch = decode_owned_text($prior_text);
+if ($prior->first->label !== "prior heap-backed child" || $prior->first->weight !== 7
+    || $prior->optional !== null || $prior->secondary !== null
+    || $prior->tag !== 11) { return 1; }
+
+$stream = open_owned_batch('[{"first":{"label":"new child"},"secondary":{"label":"second heap-backed child","weight":-5},"optional":null,"tag":-4,"case_name":"cursor"},true]', "nested.json");
+$begin bool = $stream->begin_array();
+$selected bool = $stream->next_element();
+$row = decode_owned_cursor($stream);
+$next bool = $stream->next_element();
+$tail bool = $stream->read_boolean();
+$closed bool = $stream->next_element();
+$finished bool = $stream->finish_document();
+$secondary = $row->secondary;
+if (!$begin || !$selected || !$next || !$tail || $closed || !$finished || $secondary === null
+    || $secondary->weight !== -5 || $row->optional !== null || $row->tag !== -4) { return 2; }
+
+$checked_failure = '{"first":{"label":"unpublished heap-backed child"},"case_name":"unpublished"}';
+take($prior, $error, $ok) = decode_owned_text($checked_failure);
+if ($ok || $prior->first->label !== "prior heap-backed child"
+    || $error->get_message() !== ': byte 77 at $: missing required field: secondary') { return 3; }
+
+$args = cli_arguments();
+if (count($args) > 1) {
+    $bad = open_owned_batch('{"first":{"label":"staged heap-backed child"},"secondary":{"label":false},"case_name":"unpublished"}', "bad.json");
+    try {
+        try { $prior = decode_owned_cursor($bad); }
+        finally { echo $prior->first->label, "|"; }
+    } catch (Exception $error) { echo "unexpected language catch"; }
+    return 4;
+}
+echo "verified|";

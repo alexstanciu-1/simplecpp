@@ -1,0 +1,23 @@
+$mode = cli_argc() - 1;
+$source ?hash<string,string> = null;
+if ($mode === 1) {
+    $empty hash<string,string> = [];
+    $source = $empty;
+} elseif ($mode !== 2) {
+    $rows hash<string,string> = ["first long key beyond inline storage" => "first long value beyond inline storage", "second" => "other long value beyond inline storage"];
+    $source = $rows;
+}
+$prior hash<string,string> = ["prior" => "previous long value beyond inline storage"];
+$destination ?hash<string,string> = $prior;
+try {
+    echo "copy|";
+    if ($mode === 3) $destination = snapshot_optional_hash($source);
+    else $destination = copy_optional_hash($source);
+    if ($source !== null && $mode !== 1) $source["first long key beyond inline storage"] = "changed";
+} finally {
+    if ($destination === null) echo "absent";
+    else {
+        echo "count:", count($destination), "|";
+        foreach ($destination as $key => $value) { echo $key, "=", $value, "|"; }
+    }
+}

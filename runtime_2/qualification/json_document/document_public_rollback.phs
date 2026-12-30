@@ -1,0 +1,14 @@
+$prior = '{"retained heap-backed member name":"previous document value before replacement"}';
+$replacement = '{"a long replacement key":[{"nested key with a long UTF escape suffix\u0000":"long payload with\nescaped bytes and a smiling face \uD83D\uDE42"},false,1e99]}';
+$diagnostic ?json_parse_error = null;
+$document json_document = json_document_parse($prior, $diagnostic);
+$before json_node = json_document_root($document);
+try {
+    $candidate json_document = json_document_parse($replacement, $diagnostic);
+    $document = move($candidate);
+} finally {
+    $current json_node = json_document_root($document);
+    $old_size int = json_node_size($before);
+    $current_key string = json_node_key($current, 0);
+    echo $old_size, "|", $current_key;
+}

@@ -1,0 +1,22 @@
+enum Label:string {
+    case Empty = "";
+    case Binary = "left\0right";
+    case Long = "this string needs heap-backed text";
+    case Rebound = "changed";
+}
+
+async function observe_string_enum(Label $input, bool $fail): int {
+    await async_sleep_ms(1);
+    echo "saved:", enum_value($input), "|";
+    try {
+        return $input === Label::Empty ? 0 : ($input === Label::Binary ? 7 : 31);
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", enum_value($input), "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+
+async function relay_string_enum(Label $input, bool $fail): int {
+    return await observe_string_enum($input, $fail);
+}

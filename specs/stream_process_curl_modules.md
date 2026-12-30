@@ -43,6 +43,8 @@ columns, doubled enclosures, embedded line breaks and NUL bytes.
 
 `fputcsv` accepts a writable file stream and a `vector<string>`. It writes fields
 in order and returns the byte count including the ending (a newline by default).
+Evaluate all supplied arguments before control validation. Validate separator, enclosure and escape in that order. Format the complete row before checking stream writability and issuing one ordinary byte write. Propagate its count (including zero or a short write) or failure without retry. A formatting failure writes nothing. An explicit empty ending contributes no bytes. Quote fields containing space, tab, CR, LF, separator, enclosure or an enabled escape. Within quotes double an enclosure unless it is itself the active escape or the immediately preceding byte was the active escape. Repeated escapes do not cancel.
+
 Both helpers use single-byte separators and enclosures, defaulting to comma
 and double quote. The default escape is backslash. An empty escape disables it.
 CSV scanning uses byte comparisons and ASCII whitespace. For round trips of

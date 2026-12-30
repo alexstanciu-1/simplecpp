@@ -199,6 +199,10 @@ def check_program(exe, mode, work=None, out=None, units=None):
             (3, b'R:65535', b'integer_cast_out_of_range\n'),
             (4, b'', b'hash_missing_key\n'),
             (5, b'X:0', b'hash_missing_key\n'),
+            (6, b'', b'sequence_index_out_of_range\n'),
+            (7, b'', b'sequence_index_out_of_range\n'),
+            (8, b':65535', b'shift_count_out_of_range\n'),
+            (9, b'', b'shift_count_out_of_range\n'),
         ]:
             failed = subprocess.run([exe, *['arg'] * count], capture_output=True, timeout=5)
             assert (failed.returncode, failed.stdout, failed.stderr) == (1, b'65535:-12345:32768:9' + suffix, error), (mode, failed)

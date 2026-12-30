@@ -1,0 +1,1 @@
+function accept_peer(const unix_listener &$listener): unix_connection { return io_unix_accept($listener,1.0); }

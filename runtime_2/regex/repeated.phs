@@ -1,0 +1,135 @@
+namespace regex;
+
+function open_repeated(const string &$pattern, int $size, int &$offset, int &$code, int &$data): int {
+    $length = 0;
+    $options = pattern_body($pattern, $length);
+    if ($options < 0) {return -1;}
+    if ($offset < 0) {
+        $offset += $size;
+        if ($offset < 0) {$offset = 0;}
+    }
+    return \regex_pcre2_repeat_open($pattern, $length, $options, $code, $data);
+}
+
+function next_repeated(const string &$subject, int $size, int $code, int $data, int $options,
+                       int &$offset, int &$flags, int &$status): string {
+    $utf = ($options & 524288) !== 0; // PCRE2_UTF includes a pattern's (*UTF).
+    $retry = 2147483648 | 8; // PCRE2_ANCHORED | PCRE2_NOTEMPTY_ATSTART.
+    while ($offset <= $size) {
+        $offsets = \regex_pcre2_repeat_next($subject, $code, $data, $offset, $flags, $status);
+        if ($status !== 0) {return "";}
+        if (strlen($offsets) !== 0) {
+            $start = capture_offset($offsets, 0);
+            $offset = capture_offset($offsets, 8);
+            $flags = $start === $offset ? $retry : 0;
+            return move($offsets);
+        }
+        if ($flags === 0 || $offset === $size) {break;}
+        ++$offset;
+        while ($utf && $offset < $size && ((int)$subject[$offset] & 192) === 128) {
+            ++$offset;
+        }
+        $flags = 0;
+    }
+    return "";
+}
+
+export function preg_all_without_output(const string &$pattern, const string &$subject): result_or_false<int> {
+    $size = strlen($subject);
+    $offset = 0;
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+
+    $retry = 0;
+    $status = 0;
+    $hits = 0;
+    try {
+        for (;;) {
+            $pairs = next_repeated($subject, $size, $code, $data, $options, $offset, $retry, $status);
+            if ($status !== 0) {return false_sentinel;}
+            if (strlen($pairs) === 0) {break;}
+            ++$hits;
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+    return $hits;
+}
+
+function initialize_declared_columns(int $code, vector<vector<string>> &$columns): bool {
+    $groups = \regex_pcre2_repeat_capture_count($code);
+    if ($groups < 0) {return false;}
+    $empty vector<string> = [];
+    for ($group = 0; $group <= $groups; ++$group) {$columns[] = $empty;}
+    return true;
+}
+
+function append_numbered_columns(const string &$offsets, const string &$subject, int $count, int $hits,
+                                 vector<vector<string>> &$columns): void {
+    // In General pattern order, a higher capture number can appear on a later hit.
+    $width = count($columns);
+    for (; $width < $count; ++$width) {
+        $column vector<string> = [];
+        $column->resize($hits, "");
+        $columns[] = $column;
+    }
+    for ($index = 0; $index < $width; ++$index) {
+        $columns[$index][] = $index < $count ? capture_text($offsets, $subject, $index << 4) : "";
+    }
+}
+
+function collect_numbered(const string &$pattern, const string &$subject, int $offset, bool $column_order,
+                          bool $declared, vector<vector<string>> &$output): result_or_false<int> {
+    $size = strlen($subject);
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+    $flags = 0;
+    $hits = 0;
+    try {
+        if ($declared && !initialize_declared_columns($code, $output)) {return false_sentinel;}
+        for (;;) {
+            $status = 0;
+            $offsets = next_repeated($subject, $size, $code, $data, $options, $offset, $flags, $status);
+            if ($status !== 0) {return false_sentinel;}
+            $count = strlen($offsets) >> 4;
+            if ($count === 0) {break;}
+            if ($column_order) {
+                append_numbered_columns($offsets, $subject, $count, $hits, $output);
+            } else {
+                $row vector<string> = [];
+                for ($index = 0; $index < $count; ++$index) {
+                    $row[] = capture_text($offsets, $subject, $index << 4);
+                }
+                $output[] = $row;
+            }
+            ++$hits;
+        }
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+    return $hits;
+}
+
+export function repeated_from(const string &$pattern, const string &$subject, int $offset): result_or_false<vector<vector<string>>> {
+    $rows vector<vector<string>> = [];
+    if (!is_success(collect_numbered($pattern, $subject, $offset, false, false, $rows))) {return false_sentinel;}
+    return move($rows);
+}
+
+export function repeated(const string &$pattern, const string &$subject): result_or_false<vector<vector<string>>> {
+    return repeated_from($pattern, $subject, 0);
+}
+
+export function pattern_order_from(const string &$pattern, const string &$subject, int $offset): result_or_false<vector<vector<string>>> {
+    $columns vector<vector<string>> = [];
+    if (!is_success(collect_numbered($pattern, $subject, $offset, true, false, $columns))) {return false_sentinel;}
+    return move($columns);
+}
+
+export function pattern_order(const string &$pattern, const string &$subject): result_or_false<vector<vector<string>>> {
+    return pattern_order_from($pattern, $subject, 0);
+}

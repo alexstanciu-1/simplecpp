@@ -1,0 +1,114 @@
+namespace regex;
+
+function nullable_capture_cell(const string &$pairs, const string &$subject, int $at, int $bytes): ?string {
+    if ($at >= $bytes || capture_offset($pairs, $at) < 0) {return null;}
+    return capture_text($pairs, $subject, $at);
+}
+
+function make_php_nullable_named_row(const string &$pairs, const string &$subject, int $bytes, int $declared,
+                                     const hash<string,int> &$aliases): hash<?string,string> {
+    $row hash<?string,string> = [];
+    for ($group = 0; $group < $declared; ++$group) {
+        $at = $group << 4;
+        $value = nullable_capture_cell($pairs, $subject, $at, $bytes);
+        if ($aliases->has($group)) {
+            $name = $aliases[$group];
+            if (!$row->has($name) || isset($value)) {$row[$name] = $value;}
+        }
+        $row[(string)$group] = $value;
+    }
+    return move($row);
+}
+
+function make_php_nullable_numbered_row(const string &$pairs, const string &$subject, int $bytes,
+                                        int $declared): vector<?string> {
+    $row vector<?string> = [];
+    for ($group = 0; $group < $declared; ++$group) {
+        $row[] = nullable_capture_cell($pairs, $subject, $group << 4, $bytes);
+    }
+    return move($row);
+}
+
+function single_nullable_snapshot(const string &$pattern, const string &$subject, int $offset, bool $named,
+                                  string &$pairs, int &$declared, hash<string,int> &$aliases): result_or_false<int> {
+    $size = strlen($subject);
+    $code = 0;
+    $data = 0;
+    $options = open_repeated($pattern, $size, $offset, $code, $data);
+    if ($options < 0) {return false_sentinel;}
+    try {
+        $status = 0;
+        $flags = 0;
+        $snapshot = next_repeated($subject, $size, $code, $data, $options, $offset, $flags, $status);
+        if ($status !== 0) {return false_sentinel;}
+        if (strlen($snapshot) === 0) {return 0;}
+        $groups = \regex_pcre2_repeat_capture_count($code);
+        if ($groups < 0) {return false_sentinel;}
+        if ($named) {
+            $stride = 0;
+            $names = \regex_pcre2_repeat_names($code, $stride, $status);
+            if ($status !== 0) {return false_sentinel;}
+            $aliases = capture_names_by_group($names, 0, $stride);
+        }
+        $declared = $groups + 1;
+        $pairs = move($snapshot);
+        return 1;
+    } finally {
+        \regex_pcre2_repeat_close($code, $data);
+    }
+}
+
+function require_nullable_match_flags(int $flags): void {
+    \regex_require_capture_output_flags(($flags & 768) === 512);
+    \regex_require_plain_match_flags($flags === 512);
+}
+
+export function preg_nullable_numbered_from(const string &$pattern, const string &$subject, vector<?string> &$matches,
+                                            int $flags, int $offset): result_or_false<int> {
+    require_nullable_match_flags($flags);
+    $pairs = "";
+    $declared = 0;
+    $aliases hash<string,int> = [];
+    take($hits, $ok) = single_nullable_snapshot($pattern, $subject, $offset, false, $pairs, $declared, $aliases);
+    if (!$ok) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = make_php_nullable_numbered_row($pairs, $subject, strlen($pairs), $declared);
+    return $hits;
+}
+
+export function preg_nullable_numbered_flags(const string &$pattern, const string &$subject, vector<?string> &$matches,
+                                             int $flags): result_or_false<int> {
+    return preg_nullable_numbered_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_nullable_numbered(const string &$pattern, const string &$subject,
+                                       vector<?string> &$matches): result_or_false<int> {
+    return preg_nullable_numbered_from($pattern, $subject, $matches, 0, 0);
+}
+
+export function preg_nullable_named_from(const string &$pattern, const string &$subject, hash<?string,string> &$matches,
+                                         int $flags, int $offset): result_or_false<int> {
+    require_nullable_match_flags($flags);
+    $pairs = "";
+    $declared = 0;
+    $aliases hash<string,int> = [];
+    take($hits, $ok) = single_nullable_snapshot($pattern, $subject, $offset, true, $pairs, $declared, $aliases);
+    if (!$ok) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = make_php_nullable_named_row($pairs, $subject, strlen($pairs), $declared, $aliases);
+    return $hits;
+}
+
+export function preg_nullable_named_flags(const string &$pattern, const string &$subject, hash<?string,string> &$matches,
+                                          int $flags): result_or_false<int> {
+    return preg_nullable_named_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_nullable_named(const string &$pattern, const string &$subject,
+                                    hash<?string,string> &$matches): result_or_false<int> {
+    return preg_nullable_named_from($pattern, $subject, $matches, 0, 0);
+}

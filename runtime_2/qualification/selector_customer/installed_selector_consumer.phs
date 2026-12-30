@@ -1,0 +1,50 @@
+function append_selected_invoice(const InvoiceDeepProjection &$invoice, const SelectorBatch &$prior, int $root, int $fail_at):SelectorBatch {
+    verify_invoice_deep_presence($invoice);
+    $sink = new SelectorSink($prior, $root, $fail_at, false);
+    traverse_invoice_deep($invoice, $sink);
+    return $sink->finish();
+}
+
+function bind_wire(string $wire, const SelectorBatch &$prior, int $root, int $fail_at):SelectorBatch {
+    $invoice InvoiceDeepProjection = typed_invoice_deep_projection($wire);
+    return append_selected_invoice($invoice, $prior, $root, $fail_at);
+}
+
+$args = cli_arguments();
+$mode string = $args[1];
+$wire string = $args[2];
+if ($mode === "encode") {
+    $checked = encode_invoice_selected_wire($wire);
+    if (!is_success($checked)) {
+        echo "error|", $checked->error()->get_message();
+        return 0;
+    }
+    $json string = $checked;
+    echo "ok|", $json;
+    return 0;
+}
+if ($mode === "trace" || $mode === "local") {
+    $invoice InvoiceDeepProjection = typed_invoice_deep_projection($wire);
+    verify_invoice_deep_presence($invoice);
+    if ($mode === "local") echo "ok|", encode_invoice_deep($invoice);
+    else {
+        $dummy SelectorBatch;
+        $trace = new SelectorSink($dummy, 0, 0, true);
+        traverse_invoice_deep($invoice, $trace);
+    }
+    return 0;
+}
+$previous string = '{"Number":"heap-backed prior invoice number","DeliveryNote":{"Text":"heap-backed prior delivery note"},"Items":[{"Description":"heap-backed prior item description"}]}';
+$empty SelectorBatch;
+$rows = bind_wire($previous, $empty, 17, 0);
+$seed SelectorSequence = {Row:0, Field:"prior-only", Length:0};
+$rows->Sequences[] = $seed;
+try {
+    $rows = bind_wire($wire, $rows, 29, $mode === "retry" ? 4 : 0);
+} catch (Exception $failure) {
+    echo $failure->get_message(), "\n";
+    dump_batch($rows);
+    if ($mode === "retry") $rows = bind_wire($wire, $rows, 29, 0);
+} finally {
+    dump_batch($rows);
+}

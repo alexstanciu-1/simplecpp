@@ -1,0 +1,50 @@
+$old=make_boxes(1);
+$new=make_boxes(2);
+$holder=$old;
+$name string="field";
+$mode=cli_argc()-1;
+if ($mode===3) {
+    $sole=make_boxes(4);
+    $sole->values[pick($sole,$new)][key()]=value();
+    echo "|",$sole->id,"|";
+    return 0;
+}
+if ($mode>=4 && $mode<=8) {
+    if ($mode===4) $holder->values=["other"=>13];
+    elseif ($mode===5) $holder->values=["group"=>null];
+    elseif ($mode===6) $holder->values=["group"=>false];
+    elseif ($mode===7) $holder->values=17;
+    $before=$holder->values;
+    try {
+        if ($mode===7) $holder->values[invalid_key()][key()]=value();
+        elseif ($mode===8) $holder->values[missing_group()][key()]=fail_value(null);
+        else $holder->values[missing_group()][key()]=value();
+    } finally {
+        if ($mode===7) echo "|",(int)$holder->values;
+        else echo "|",count($holder->values),is_null($holder->values["field"]);
+        echo "|";
+    }
+    return 99;
+}
+if ($mode===9) {
+    $group mixed=["inside"=>["field"=>11]];
+    $child dynamic=["field"=>12];
+    $section dynamic=["inside"=>$child];
+    $holder->values=["group"=>$group];
+    $next dynamic=["group"=>$section];
+    $holder->shared=$next;
+    $sharedAlias=$holder->shared;
+    $priorMixed=$holder->values;
+    $holder->values["group"]["inside"][key()]=value();
+    $holder->shared["group"]["inside"][key()]=value();
+    echo "|",(int)$priorMixed["group"]["inside"]["field"],(int)$holder->values["group"]["inside"]["field"],"|",
+        (int)$sharedAlias["group"]["inside"]["field"],(int)$child["field"],"|";
+    return 0;
+}
+if ($mode===0) $holder->values[pick($holder,$new)]=replace($old,$name);
+elseif ($mode===1) $holder->values[pick($holder,$new)][$name]=replace($old,$name);
+else $holder->shared[pick($holder,$new)][$name]=replace($old,$name);
+echo "|",$holder->id,"|";
+if ($mode===0) echo (int)$old->values["group"],"|";
+else echo (int)$old->values["group"]["field"],(int)$old->shared["group"]["field"],"|";
+echo (int)$new->values["group"]["field"],(int)$new->shared["group"]["field"],"|",$name,"|";

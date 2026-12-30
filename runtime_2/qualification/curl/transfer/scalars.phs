@@ -1,0 +1,21 @@
+$args = cli_arguments();
+$url string = $args[1];
+$limit int = (int)$args[2];
+$handle curl_handle = curl_init($url);
+$alias = $handle;
+$snapshot curl_response = curl_request_exec($alias);
+if ($snapshot->effective_url !== $url || !curl_setopt($handle, CURLOPT_TIMEOUT, 17)
+    || !curl_setopt($alias, CURLOPT_POSTFIELDS, "post\0body") || !curl_reset($alias)
+    || curl_errno($handle) !== 0 || curl_error($handle) !== "") { return 1; }
+$body = "prior";
+take($body, $ok) = curl_exec($handle);
+if ($ok || $body !== "prior" || curl_error($alias) !== "curl URL is required") { return 2; }
+if (!curl_reset($handle) || curl_errno($alias) !== 0 || curl_error($alias) !== "") { return 3; }
+if (!curl_setopt($alias, CURLOPT_URL, $url)) { return 4; }
+take($body, $ok) = curl_exec($handle);
+if (!$ok || $body !== $snapshot->body || !curl_close($handle) || curl_reset($alias)
+    || curl_errno($alias) !== 43 || curl_error($handle) !== "invalid or closed curl handle") { return 5; }
+$first string = curl_strerror(43);
+if ($first === "" || curl_strerror(-1) !== "Unknown error" || curl_strerror($limit) !== "Unknown error"
+    || curl_strerror(4294967298) !== "Unknown error" || curl_strerror(9223372036854775807) !== "Unknown error") { return 6; }
+echo curl_strerror(0), "|", curl_strerror(2), "|", $first, "|", curl_strerror($limit - 1), "|", $snapshot->body;

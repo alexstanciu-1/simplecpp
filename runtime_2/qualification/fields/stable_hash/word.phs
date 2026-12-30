@@ -1,0 +1,12 @@
+function forward_hash_word(uint64 $word): uint64 {
+    return $word;
+}
+
+function report_hash_words(): void {
+    $binary = chr(233) . "\0" . chr(255) . chr(194);
+    $long = str_repeat("xé\0😀", 15);
+    echo forward_hash_word(stable_hash_string_u64("")), "|", stable_hash_string_u64("abc"), "|",
+        stable_hash_string_u64("10"), "|", stable_hash_string_u64("A\0B"), "|",
+        stable_hash_string_u64($binary), "|", stable_hash_string_u64(hash_arguments()), "|",
+        stable_hash_string_u64($long), "\n";
+}

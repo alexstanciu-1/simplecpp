@@ -1,0 +1,4 @@
+function observed_path(int &$visits, const string &$path): string {
+    $visits = $visits + 1;
+    return $path;
+}

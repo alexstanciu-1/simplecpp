@@ -1,0 +1,30 @@
+$cache weak_hash<Subject,string> = [];
+$stored hash<weak<Subject>,string> = [];
+$first ?Subject = new Subject(1);
+$later ?Subject = new Subject(2);
+$dead ?Subject = new Subject(3);
+$cache["first"] = weak($first);
+$cache["dead"] = weak($dead);
+$cache["later"] = weak($later);
+$cache["last"] = weak($first);
+$cache["long heap-backed key with NUL\0"] = weak($dead);
+$stored["dead"] = weak($dead);
+$dead = null;
+if (count($cache) !== 3 || !has_live($cache, "first") || has_live($cache, "dead")
+    || !hash_contains($stored, "dead") || lock($stored["dead"]) !== null) return 1;
+show_keys($cache);
+$copy = save_cache($cache);
+foreach ($cache as $key => $live) {
+    $later = null;
+    echo $key, ":", $live->id, "\n";
+}
+show_keys($cache);
+if ($cache->lock("long heap-backed key with NUL\0") !== null
+    || $cache->prune_expired() !== 2 || $copy->prune_expired() !== 3
+    || $cache->prune_expired() !== 0 || count($stored) !== 1) return 2;
+$held = $cache->lock("first");
+$first = null;
+if ($held === null || $held->id !== 1 || count($cache) !== 2) return 3;
+$held = null;
+if ($cache->prune_expired() !== 2 || !empty($cache) || $cache->lock("missing") !== null) return 4;
+echo "live cache\n";

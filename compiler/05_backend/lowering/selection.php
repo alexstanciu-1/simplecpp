@@ -32,6 +32,11 @@ trait Lowered_Selection
 				$carrier = $this->evaluate_carrier($operand, outer: true);
 				$alternatives[] = [$this->carrier_success($carrier), $this->sentinel_word($carrier)];
 				$slots[$id] = $carrier->slot->payload;
+			} elseif ($operand->checked_result instanceof aggregate_result_type_definition) {
+				// Peer comparison checks the presence of the payload at this operand's position.
+				$carrier = $this->evaluate_carrier($operand, outer: true);
+				$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($carrier), 0]);
+				$slots[$id] = $carrier->slot->payload;
 			} elseif ($type === type_bool::instance()) {
 				// Boolean peers can only match the alternative, never a successful payload.
 				$boolean = $this->comparison_word($operand, $type);
@@ -54,7 +59,17 @@ trait Lowered_Selection
 			}
 		}
 		if ($this->comparison_states($alternatives, $boolean ?? null, $predicate, $yes, $no)) {
-			$this->with_operands($slots, fn() => $this->payload_condition($site, $yes, $no));
+			$peer = $site->peer_equality;
+			$left = $site->left->type_def();
+			$right = $site->right->type_def();
+			$left = $left->result_protocol()?->payload_type ?? $left;
+			$right = $right->result_protocol()?->payload_type ?? $right;
+			// A fixed comparison of present scalar kinds does not decide equality of absent values.
+			if ($peer !== null && $peer->observation === null && $peer->execution === null
+				&& $left !== type_null::instance() && $right !== type_null::instance()
+				&& !Resolved_Value::allows_absence($left) && !Resolved_Value::allows_absence($right)) {
+				$this->jump($predicate === 'eq' ? $no : $yes);
+			} else $this->with_operands($slots, fn() => $this->payload_condition($site, $yes, $no));
 		}
 	}
 
@@ -115,13 +130,17 @@ trait Lowered_Selection
 			}
 			if ($projection === value_projection::checked) {
 				// Fail before evaluating the next operand, even for a fixed comparison.
-				$check = new cpp_inline_adapter('require_result', [new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference)],
-					type_void::instance(), '(void)input.checked_ref();', false, headers: $type->cpp_headers());
+				$check = Native_Carrier_Recipes::require_payload($type);
 				$this->function->instructions[] = new lowered_runtime_call($check->pattern, $check->headers[0],
 					[new lowered_runtime_argument($from->type, $from)], null, adapter: new lowered_native_adapter($check));
 			}
 			if ($projection !== null && ($right === null || ($right instanceof ast_name_expression && $right->local_binding() !== null)
 				|| $right instanceof ast_integer_expression || $right instanceof ast_float_expression || $right instanceof ast_keyword_expression)) return $from;
+			if (carrier_storage::reserved_layout($from->type) !== null) {
+				$slot = $this->native_value_slot($from->type);
+				$this->function->instructions[] = new lowered_nullable_string_write($slot, $from);
+				return $slot;
+			}
 			return $this->opaque_slot($type, $from);
 		}
 		if (Resolved_Value::is_strong_owner($type)) return $this->owner_snapshot(builtin_drop::shared, $operand);
@@ -188,7 +207,7 @@ trait Lowered_Selection
 		if (self::error_type($e->type_def()) !== null) {
 			$this->scoped(function () use ($e, $yes, $no) {
 				$operand = $this->evaluate_carrier($e);
-				if ($operand->storage === carrier_storage::result_integer) {
+				if ($operand->storage === carrier_storage::result_word) {
 					if ($e->source()->flavor !== flavor::php) {
 						$present = $this->carrier_success($operand);
 						$has = $this->label('has_value');
@@ -196,6 +215,7 @@ trait Lowered_Selection
 						$this->function->instructions[] = $has;
 					}
 					$value = $this->carrier_word($operand, false);
+					if ($e->value_type() === type_float64::instance()) $value = $this->function->define(scalar_opcode::bit_and, [$value, PHP_INT_MAX]);
 				} else $value = $this->carrier_success($operand);
 				$this->function->instructions[] = new lowered_branch('ne', $value, 0, $yes, $no);
 			});
@@ -305,6 +325,15 @@ trait Lowered_Selection
 				return;
 			}
 			if ($e instanceof ast_binary_expression && ($predicate = self::predicate($e->operator)) !== null) {
+				if (inline_box_type_definition::has_private_packed_history()
+					&& ($e->operator === binary_operator::identical || $e->operator === binary_operator::not_identical)
+					&& ($e->left->type_def() === type_null::instance() || $e->right->type_def() === type_null::instance())
+					&& ($execution = $e->execution_type()) instanceof inline_box_type_definition) {
+					$source = $e->left->type_def() === type_null::instance() ? $e->right : $e->left;
+					$present = $this->boxed_present($execution, $this->box_operand($source));
+					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
+					return;
+				}
 				if ($e->fixed_comparison !== null) {
 					foreach ([$e->left, $e->right] as $operand) {
 						if ($operand->type_def() === type_string::instance()) $this->string_operand($operand);
@@ -497,9 +526,38 @@ trait Lowered_Selection
 	/** Test a materialized value with the type's published truthiness operation. */
 	private function native_truth(type_definition $type, lowered_runtime_argument $operand, cpp_adapter_mode $mode, bool $checked = false): string
 	{
-		$recipe = new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_bool::instance(),
-			'return ' . ($checked && $type->result_protocol()?->family === 'result'
-				? $type->payload_type->lower_cpp_condition('value.checked_ref()') : $type->lower_cpp_condition('value')) . ';', false, headers: $type->condition_headers(), variant: $checked ? 'checked' : null);
+		$slot = $operand->value;
+		if ($type === type_float64::instance() && $operand->kind === 'float64_bits' && !$slot instanceof scalar_place) {
+			return $this->convert_word(type_bool::instance(), $type, value_conversion::floating_boolean, $slot);
+		}
+		if ($slot instanceof scalar_place && carrier_storage::reserved_layout($slot->type) !== null) {
+			$out = $this->function->place();
+			$this->begin_flow();
+			$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+			$this->short_selection($present, function () use ($out, $slot) {
+				$payload = new scalar_place($slot->name, 'string');
+				$this->function->store($out, $this->function->define(scalar_opcode::string_truth, [$payload]));
+			}, fn() => $this->function->store($out, 0));
+			return $this->function->load($out);
+		}
+		$word = $slot instanceof scalar_place ? lowered_word_result::tryFrom($slot->type) : null;
+		if ($slot instanceof scalar_place && (($slot->type === 'result_string' && $this->authored_text_result())
+			|| ($word !== null && $this->authored_word_result($slot->type)))) {
+			$test = function (bool $present) use ($slot, $word): string {
+				$payload = $this->function->define(scalar_opcode::result_payload, [$slot, (int)$present]);
+				if ($word === null) return $this->function->define(scalar_opcode::string_truth, [new scalar_place($payload, 'string')]);
+				$conversion = $word === lowered_word_result::floating ? value_conversion::floating_boolean : value_conversion::integer_boolean;
+				return $this->convert_word(type_bool::instance(), $word->payload(), $conversion, $payload);
+			};
+			if ($checked) return $test(false);
+			$out = $this->function->place();
+			$this->begin_flow();
+			$present = $this->function->define(scalar_opcode::result_present, [$slot]);
+			$this->short_selection($present, fn() => $this->function->store($out, $test(true)),
+				fn() => $this->function->store($out, 0));
+			return $this->function->load($out);
+		}
+		$recipe = Native_Carrier_Recipes::truth($type, $mode, $checked);
 		$out = $this->function->place();
 		$this->numeric_recipe($recipe, [$operand], $out);
 		return $this->function->load($out);
@@ -508,6 +566,10 @@ trait Lowered_Selection
 	/** Test the materialized bytes, leaving the slot available for a value-retaining arm. */
 	private function byte_truth(ast_expression $site, scalar_place $slot): string
 	{
+		if ($slot->type === 'string' && $this->requirements?->provides('text-truth')) {
+			$this->requirements->need('text-truth');
+			return $this->function->define(scalar_opcode::string_truth, [$slot]);
+		}
 		return $this->native_truth($site->type_def(), new lowered_runtime_argument($slot->type, $slot), cpp_adapter_mode::const_reference);
 	}
 
@@ -617,7 +679,7 @@ trait Lowered_Selection
 	private function write_selected_value(scalar_place $place, ast_expression $value): void
 	{
 		if ($value instanceof ast_throw_expression) {
-			$this->function->define(scalar_opcode::error_throw, [$this->error_value($value->operand, 'exception')]);
+			$this->throw_selected_expression($value);
 			return;
 		}
 		$this->function->store($place, $this->value($value));

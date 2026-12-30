@@ -1,0 +1,233 @@
+enum WebviewPage: int {
+    case Website = 0;
+    case Html = 1;
+    case Folder = 2;
+}
+
+class WebviewObservation {
+    public readonly int $order;
+    public readonly string $type;
+    public readonly string $url;
+    public readonly string $message;
+    public readonly int $request;
+    public readonly string $command;
+    public readonly string $payload;
+    public private(set) ?WebviewObservation $next;
+
+    public function __construct(int $order, const string &$type, const string &$url, const string &$message,
+        int $request, const string &$command, const string &$payload) {
+        $this->order = $order;
+        $this->type = $type;
+        $this->url = $url;
+        $this->message = $message;
+        $this->request = $request;
+        $this->command = $command;
+        $this->payload = $payload;
+    }
+
+    public function link(?WebviewObservation $next): void { $this->next = $next; }
+}
+
+class WebviewState implements UiEventSource {
+    private ?UiWindow $window;
+    private bool $closed = false;
+    private int $view = 0;
+    private bool $app_page = false;
+    private int $last_ticket = 0;
+    private hash<int,int> $tickets = [];
+    private ?WebviewObservation $first;
+    private ?WebviewObservation $last;
+
+    public static function open(UiWindow $window): ?WebviewState {
+        if (!ui_host_owner() || $window->live_host_token() === 0) { return null; }
+        $owner = new WebviewState();
+        if (!$window->claim_events($owner)) { return null; }
+        $owner->window = $window;
+        $view = webview_host_stage_html();
+        if ($view === 0) {
+            $window->release_events();
+            return null;
+        }
+        $owner->view = $view;
+        if (!webview_host_attach($window->live_host_token(), $view)) {
+            $owner->detach();
+            $window->release_events();
+            return null;
+        }
+        $owner->app_page = true;
+        $event = new UiEvent();
+        $event->set_observation($window, $owner, ui_host_event_order(), "webview_ready", "", "", 0, "", "null");
+        $window->publish_event($event);
+        return $owner;
+    }
+
+    public function load(const string &$uri): result<bool> {
+        if (!$this->active() || !ui_host_title_valid($uri) || !(str_starts_with($uri, "http://") || str_starts_with($uri, "https://"))) {
+            return new Exception("expected HTTP or HTTPS URL");
+        }
+        return $this->replace($uri, WebviewPage::Website);
+    }
+
+    public function load_html(const string &$html): result<bool> {
+        if (!$this->active() || !ui_host_title_valid($html)) { return new Exception("invalid view or HTML"); }
+        return $this->replace($html, WebviewPage::Html);
+    }
+
+    public function load_folder(const string &$folder): result<bool> {
+        if (!$this->active() || !ui_host_title_valid($folder)) { return new Exception("invalid view or app folder"); }
+        return $this->replace($folder, WebviewPage::Folder);
+    }
+
+    public function evaluate(const string &$script): result<bool> {
+        if (!$this->active() || !$this->app_page || $this->view === 0 || !ui_host_title_valid($script)) {
+            return new Exception("evaluation requires an app page");
+        }
+        webview_host_evaluate($this->view, $script);
+        return true;
+    }
+
+    public function reply_ok(int $ticket, const string &$json): result<bool> {
+        $serialized = webview_host_normalize_json($json);
+        if ($serialized === "") { return new Exception("invalid JSON reply"); }
+        return $this->reply($ticket, true, $serialized);
+    }
+
+    public function reply_error(int $ticket, const string &$code, const string &$message): result<bool> {
+        if (!ui_host_title_valid($code) || !ui_host_title_valid($message)) { return new Exception("invalid reply text"); }
+        $json = webview_host_error_json($code, $message);
+        return $this->reply($ticket, false, $json);
+    }
+
+    private function reply(int $ticket, bool $ok, const string &$json): result<bool> {
+        if (!$this->active() || !$this->app_page) { return new Exception("invalid reply"); }
+        $this->collect();
+        if (!$this->tickets->has($ticket)) { return new Exception("unknown or expired request"); }
+        $request = $this->tickets[$ticket];
+        $this->tickets->remove($ticket);
+        webview_host_reply($this->view, $request, $ok ? 1 : 0, $json);
+        return true;
+    }
+
+    private function replace(const string &$source, WebviewPage $page): result<bool> {
+        $window = $this->window;
+        if ($window === null) { return new Exception("window unavailable"); }
+        $this->collect();
+        $next = match ($page) {
+            WebviewPage::Website => webview_host_stage_website(),
+            WebviewPage::Html => webview_host_stage_html(),
+            WebviewPage::Folder => webview_host_stage_folder($source),
+        };
+        if ($next === 0) {
+            return new Exception($page === WebviewPage::Folder ? "app requires index.html" : "cannot create webview page");
+        }
+        $attached = false;
+        try {
+            $this->detach();
+            $attached = webview_host_attach($window->live_host_token(), $next);
+            if (!$attached) { return new Exception("window unavailable"); }
+            $this->view = $next;
+            $this->app_page = $page !== WebviewPage::Website;
+            if ($page === WebviewPage::Html) { webview_host_load_html($this->view, $source); }
+            elseif ($page === WebviewPage::Folder) { webview_host_load_folder($this->view); }
+            else { webview_host_load_uri($this->view, $source); }
+            return true;
+        } finally {
+            if (!$attached) { webview_host_drop($next); }
+        }
+    }
+
+    public function close(): void {
+        if (!ui_host_owner() || $this->closed) { return; }
+        $window = $this->window;
+        try {
+            if ($window !== null) { $window->publish_events(); }
+        } finally {
+            $this->closed = true;
+            $this->detach();
+            if ($window !== null) { $window->release_events(); }
+        }
+    }
+
+    public override function next_ui_event(UiEventSource $source, UiWindow $window): ?UiEvent {
+        $this->collect();
+        $event = $this->first;
+        if ($event === null) { return null; }
+        $result = new UiEvent();
+        $result->set_observation($window, $source, $event->order, $event->type,
+            $event->url, $event->message, $event->request, $event->command, $event->payload);
+        $this->first = $event->next;
+        $event->link(null);
+        if ($this->first === null) { $this->last = null; }
+        return $result;
+    }
+
+    private function active(): bool {
+        if (!ui_host_owner() || $this->closed) { return false; }
+        $window = $this->window;
+        return $window !== null && $window->live_host_token() !== 0;
+    }
+
+    private function collect(): void {
+        if ($this->view === 0) { return; }
+        while (true) {
+            $token = webview_host_event_take($this->view);
+            if ($token === 0) { break; }
+            try {
+                $signal = webview_host_event_kind($token);
+                if ($signal === 1) { $this->tickets->clear(); }
+                $kind = match ($signal) {
+                    1 => "webview_navigation_started", 2 => "webview_navigation_finished", 3 => "webview_load_failed",
+                    4 => "webview_message", default => "",
+                };
+                if ($kind === "") { continue; }
+                $uri = webview_host_event_uri($token);
+                $message = webview_host_event_message($token);
+                $request = 0;
+                $command string = "";
+                $payload string = "null";
+                if ($signal === 4) {
+                    if (!$this->app_page || $this->last_ticket === 9223372036854775807) { continue; }
+                    $request = $this->last_ticket + 1;
+                    $command = webview_host_event_command($token);
+                    $payload = webview_host_event_payload($token);
+                }
+                $order = webview_host_event_order($token);
+                $event = new WebviewObservation($order, $kind, $uri, $message, $request, $command, $payload);
+                if ($request !== 0) {
+                    $this->tickets[$request] = webview_host_event_request($token);
+                    $this->last_ticket = $request;
+                }
+                $this->enqueue($event);
+            } finally {
+                webview_host_event_drop($token);
+            }
+        }
+    }
+
+    private function enqueue(WebviewObservation $event): void {
+        $last = $this->last;
+        if ($last === null) { $this->first = $event; }
+        else { $last->link($event); }
+        $this->last = $event;
+    }
+
+    private function detach(): void {
+        if ($this->view === 0) { return; }
+        $view = $this->view;
+        $this->view = 0;
+        $this->app_page = false;
+        $this->tickets->clear();
+        webview_host_drop($view);
+    }
+
+    public function __destruct() {
+        ui_host_require_owner();
+        $this->detach();
+        $this->last = null;
+        while ($this->first !== null) {
+            $event = $this->first;
+            $this->first = $event->next;
+            $event->link(null);
+        }
+    }
+}

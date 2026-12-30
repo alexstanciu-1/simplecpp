@@ -1,0 +1,46 @@
+$args = cli_arguments();
+$folder = $args[1];
+$url = $args[2];
+
+$app ui_app = ui_app_create();
+$window ui_window = ui_window_create($app, "Webview proof", 250, 150);
+if (!is_success(ui_window_show($window))) { return 1; }
+$view webview = webview_create($window);
+$alias = $view;
+if (is_success(webview_create($window))) { return 2; }
+$other ui_window = ui_window_create($app, "other window", 125, 100);
+if (!is_success(ui_window_close($other))) { return 3; }
+$ready ui_event = ui_app_next_event($app);
+$other_close ui_event = ui_app_next_event($app);
+if (ui_event_type($ready) !== "webview_ready" || ui_event_webview($ready) === null
+    || ui_event_type($other_close) !== "window_close" || ui_event_webview($other_close) !== null) { return 4; }
+
+$html = "<script>window.scpp.invoke('first',{a:3}).then(v=>window.scpp.invoke('accepted',v));</script>";
+if (!is_success(webview_load_html($view, $html))) { return 5; }
+$first = wait_for($app, "webview_message");
+if (webview_message_command($first) !== "first" || webview_message_payload_json($first) !== '{"a":3}'
+    || webview_message_id($first) !== 1 || ui_event_message($first) === "") { return 6; }
+$answer = '"ok </script>"';
+if (!is_success(webview_reply_ok($alias, 1, $answer)) || is_success(webview_reply_ok($view, 1, $answer))) { return 7; }
+$accepted = wait_for($app, "webview_message");
+if (webview_message_command($accepted) !== "accepted" || webview_message_payload_json($accepted) !== $answer
+    || webview_message_id($accepted) !== 2) { return 8; }
+if (!is_success(webview_reply_error($alias, 2, "closed", "test error")) || is_success(webview_reply_ok($view, 2, $answer))) { return 9; }
+if (!is_success(webview_eval($view, "window.scpp.invoke('from_eval',5);"))) { return 10; }
+$evaluated = wait_for($app, "webview_message");
+if (webview_message_command($evaluated) !== "from_eval" || webview_message_payload_json($evaluated) !== "5") { return 11; }
+
+if (!is_success(webview_load_app($view, $folder)) || is_success(webview_reply_ok($alias, webview_message_id($evaluated), $answer))) { return 12; }
+$from_folder = wait_for($app, "webview_message");
+if (webview_message_command($from_folder) !== "folder" || webview_message_payload_json($from_folder) !== '["ready"]') { return 13; }
+if (!is_success(webview_load_url($view, $url)) || is_success(webview_reply_ok($alias, webview_message_id($from_folder), $answer))) { return 14; }
+$finished = wait_for($app, "webview_navigation_finished");
+while (ui_event_url($finished) !== $url) { $finished = wait_for($app, "webview_navigation_finished"); }
+if (is_success(webview_eval($alias, "2"))) { return 15; }
+webview_close($alias);
+$from_event webview = ui_event_webview($from_folder);
+if (is_success(webview_load_html($from_event, $html)) || ui_event_window($from_folder) === null) { return 16; }
+if (!is_success(ui_window_close($window))) { return 17; }
+$closing = wait_for($app, "window_close");
+if (ui_event_window($closing) === null || ui_event_webview($closing) !== null) { return 18; }
+return 0;

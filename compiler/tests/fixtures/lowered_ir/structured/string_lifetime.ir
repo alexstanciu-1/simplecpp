@@ -8,75 +8,84 @@ show(i64 p0)
   s0 = slot.i64
   s1 = slot.string
   s2 = slot.string
-  s3 = slot.i64
+  s3 = slot.string
   s4 = slot.string
-  s5 = slot.string
+  s5 = slot.i64
   s6 = slot.string
   s7 = slot.string
+  s8 = slot.string
+  s9 = slot.string
+  s10 = slot.string
   store.i64 s0, p0
   scope.enter
-  init.string s1 bytes 410042 repeat 64
+  init.string s2 bytes 410042
+  live s2 drop string at scope exit
+  s1 = call.runtime.string scpp::php::str_repeat string s2, int 64 ; unwind to caller [s2:string]
   live s1 drop string at scope exit
   v0 = load.i64 s0
   if.eq v0, 4 {
     scope.enter
-    echo.string s1 ; unwind to caller [s1:string]
-    return.i64 73 ; drop [s1:string]
+    echo.string s1 ; unwind to caller [s1:string, s2:string]
+    return.i64 73 ; drop [s1:string, s2:string]
     scope.leave
   }
   v1 = load.i64 s0
   if.eq v1, 5 {
     scope.enter
-    init.string s2 bytes 450046 repeat 64 ; unwind to caller [s1:string]
-    live s2 drop string at scope exit
-    echo.string s2 ; unwind to caller [s2:string, s1:string]
-    scope.leave ; drop [s2:string]
+    init.string s4 bytes 450046 ; unwind to caller [s1:string, s2:string]
+    live s4 drop string at scope exit
+    s3 = call.runtime.string scpp::php::str_repeat string s4, int 64 ; unwind to caller [s4:string, s1:string, s2:string]
+    live s3 drop string at scope exit
+    echo.string s3 ; unwind to caller [s3:string, s4:string, s1:string, s2:string]
+    scope.leave ; drop [s3:string, s4:string]
   }
   v2 = load.i64 s0
   if.eq v2, 5 {
     scope.enter
-    echo.string s1 ; unwind to caller [s1:string]
-    return.i64 74 ; drop [s1:string]
+    echo.string s1 ; unwind to caller [s1:string, s2:string]
+    return.i64 74 ; drop [s1:string, s2:string]
     scope.leave
   }
-  store.i64 s3, 64
+  store.i64 s5, 64
   v3 = load.i64 s0
   if.eq v3, 2 {
     scope.enter
     v4 = sub.i64(0, 1)
-    store.i64 s3, v4
+    store.i64 s5, v4
     scope.leave
   }
-  v5 = load.i64 s3
-  init.string s4 bytes 430044 repeat v5 ; unwind to caller [s1:string]
-  live s4 drop string at scope exit
+  init.string s7 bytes 430044 ; unwind to caller [s1:string, s2:string]
+  live s7 drop string at scope exit
+  v5 = load.i64 s5
+  s6 = call.runtime.string scpp::php::str_repeat string s7, int v5 ; unwind to caller [s7:string, s1:string, s2:string]
+  live s6 drop string at scope exit
   v6 = load.i64 s0
   if.eq v6, 3 {
     scope.enter
-    throw Exception "after initialization" ; unwind to caller [s4:string, s1:string]
+    throw Exception "after initialization" ; unwind to caller [s6:string, s7:string, s1:string, s2:string]
     scope.leave
   }
-  echo.string s1 ; unwind to caller [s4:string, s1:string]
-  echo.string s4 ; unwind to caller [s4:string, s1:string]
-  copy.string s5, s1 ; unwind to caller [s4:string, s1:string]
-  live s5 drop string at scope exit
+  echo.string s1 ; unwind to caller [s6:string, s7:string, s1:string, s2:string]
+  echo.string s6 ; unwind to caller [s6:string, s7:string, s1:string, s2:string]
+  copy.string s8, s1 ; unwind to caller [s6:string, s7:string, s1:string, s2:string]
+  live s8 drop string at scope exit
   scope.enter
-  init.string s6 bytes 6e6577 ; unwind to caller [s5:string, s4:string, s1:string]
-  live s6 drop string at scope exit
-  move.string s1, s6
-  scope.leave ; drop [s6:string]
+  init.string s9 bytes 6e6577 ; unwind to caller [s8:string, s6:string, s7:string, s1:string, s2:string]
+  live s9 drop string at scope exit
+  move.string s1, s9
+  scope.leave ; drop [s9:string]
   scope.enter
-  append.string s1, s5 ; unwind to caller [s5:string, s4:string, s1:string]
+  append.string s1, s8 ; unwind to caller [s8:string, s6:string, s7:string, s1:string, s2:string]
   scope.leave
   scope.enter
-  append.string s1, s1 ; unwind to caller [s5:string, s4:string, s1:string]
+  append.string s1, s1 ; unwind to caller [s8:string, s6:string, s7:string, s1:string, s2:string]
   scope.leave
-  copy.string s7, s5 ; unwind to caller [s5:string, s4:string, s1:string]
-  live s7 drop string at scope exit
+  copy.string s10, s8 ; unwind to caller [s8:string, s6:string, s7:string, s1:string, s2:string]
+  live s10 drop string at scope exit
   scope.enter
-  append.string s7, s1 ; unwind to caller [s7:string, s5:string, s4:string, s1:string]
+  append.string s10, s1 ; unwind to caller [s10:string, s8:string, s6:string, s7:string, s1:string, s2:string]
   scope.leave
-  echo.string s7 ; unwind to caller [s7:string, s5:string, s4:string, s1:string]
-  return.i64 17 ; drop [s7:string, s5:string, s4:string, s1:string]
-  scope.leave ; drop [s7:string, s5:string, s4:string, s1:string]
+  echo.string s10 ; unwind to caller [s10:string, s8:string, s6:string, s7:string, s1:string, s2:string]
+  return.i64 17 ; drop [s10:string, s8:string, s6:string, s7:string, s1:string, s2:string]
+  scope.leave ; drop [s10:string, s8:string, s6:string, s7:string, s1:string, s2:string]
   unreachable

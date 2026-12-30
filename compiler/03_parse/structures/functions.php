@@ -201,6 +201,15 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** Prepared result conversion. */
 	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
 
+	/** Prepared by-value snapshots for a qualified owned regex callable. */
+	public private(set) bool $regex_capture_snapshot = false;
+
+	/** Prepared use as a direct lexical callback in a synchronous canonical collection transform. */
+	public private(set) bool $lexical_collection_callback = false;
+
+	/** Prepared direct invocation of a qualified inferred collection reader. */
+	public private(set) bool $direct_collection_call = false;
+
 	/** @var int[] Prepared enclosing storage IDs that invocation may write. */
 	public private(set) array $borrowed_writes /** list<uint32> */ = [];
 
@@ -257,10 +266,30 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		$this->settle_value($type, null);
 	}
 
+	public function settle_regex_capture_snapshot(): void
+	{
+		$this->regex_capture_snapshot = true;
+	}
+
+	public function settle_lexical_collection_callback(): void
+	{
+		$this->lexical_collection_callback = true;
+	}
+
+	/** Keep this inferred callable on its existing lexical call path. */
+	public function settle_direct_collection_call(): void
+	{
+		$this->direct_collection_call = true;
+	}
+
+	/** Clear callable-use grants and conversion facts before preparing the body again. */
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
 		$this->borrowed_writes = [];
+		$this->regex_capture_snapshot = false;
+		$this->lexical_collection_callback = false;
+		$this->direct_collection_call = false;
 		$this->conversion = value_conversion::identity;
 	}
 }
@@ -297,13 +326,27 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) bool $project_cardinality = false;
 	/** Prepared fact: evaluating the receiver or an argument can suspend this coroutine. */
 	public bool $suspending_operands = false;
+	/** Prepared fact: a direct method reprojects its retained receiver after the awaited argument. */
+	public private(set) bool $reproject_suspended_receiver = false;
 	/** Prepared fact: earlier reader inputs stable until invocation, indexed in written order. */
 	public private(set) int $stable_reads /** uint32 */ = 0;
+	/** Prepared fact: a generated value-call surface supplies operands to an ordinary library export. */
+	public private(set) bool $library_alias = false;
 	/** Prepared fact: joined-batch intrinsic, or null for ordinary calls. */
 	public private(set) ?string $mt_operation = null;
+	/** Prepared fact: one checked read-only vector grant executes on the caller. */
+	public private(set) bool $caller_vector_segment = false;
+	/** Prepared fact: this call uses the installed worker batch operation. */
+	public private(set) bool $runtime_worker_batch = false;
 	/** Prepared fact: native entry point for a segment borrowed by a worker. */
 	public private(set) ?string $segment_borrow = null;
+	/** Prepared fact: checked dense columns selected for a hash grant. */
+	public private(set) ?structural_collection $segment_projection = null;
 
+	/** Prepared fact: formatter borrows the original trailing operands without reparenting them. */
+	private ?ast_collection_call $formatted_input = null;
+	/** @var library_function[]|null Prepared fact: ordered rule readers keyed by hash identity. */
+	public private(set) ?array $regex_rule_readers = null;
 	/** Prepared fact: native non-owning target binding or direct producer operand; null before preparation or after reset. */
 	private ?prepared_call_target $function_symbol = null;
 	/** @var int[] Prepared fact: approved positional conversions; empty before preparation or after reset. */
@@ -346,11 +389,19 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		return $this->lexical_root()->function_key($this->name);
 	}
 
-	public function settle_mt(string $operation, type_definition $type, ?string $segment_borrow = null): void
+	public function settle_mt(string $operation, type_definition $type, ?string $segment_borrow = null, ?structural_collection $projection = null): void
 	{
 		$this->mt_operation = $operation;
 		$this->segment_borrow = $segment_borrow;
+		$this->segment_projection = $projection;
 		$this->settle_value($type, null);
+	}
+
+	public function settle_caller_vector_segment(type_definition $result, bool $runtime_worker_batch): void
+	{
+		$this->settle_mt('mt_join', $result);
+		$this->caller_vector_segment = true;
+		$this->runtime_worker_batch = $runtime_worker_batch;
 	}
 
 	public function settle_cardinality(collection_cardinality $operation, type_definition $result, bool $project = false): void
@@ -430,10 +481,17 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->conversions = $conversions;
 	}
 
+	/** Mark the retained receiver of a qualified cooperative call. */
+	public function retain_suspended_receiver(): void
+	{
+		$this->reproject_suspended_receiver = true;
+	}
+
 	/** @return ast_expression[] Runtime operands in evaluation order; a type qualifier does not evaluate. */
 	public function runtime_operands(?runtime_function $binding = null): array /** list<ast_expression> */
 	{
 		$binding ??= $this->function_symbol instanceof runtime_function ? $this->function_symbol : null;
+		if ($this->formatted_input !== null) return [$this->arguments[0], $this->formatted_input];
 		if ($binding instanceof layout_query_function) return [];
 		if ($binding instanceof record_decode_function && $binding->name() === 'json_decode_as'
 			&& $this->source()->flavor !== flavor::php) return [$this->arguments[0]];
@@ -452,10 +510,17 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->settle_value($type, null);
 	}
 
-	/** @param int[] $conversions Approved runtime operand conversions; empty denotes exact arguments. */
-	public function settle_runtime(runtime_function $function, array $conversions /** list<uint16> */ = [], int $stable_reads /** uint32 */ = 0): void
+	/**
+	 * @param int[] $conversions Approved runtime operand conversions; empty denotes exact arguments.
+	 * @param library_function[]|null $regex_rule_readers Ordered rule readers keyed by hash identity.
+	 */
+	public function settle_runtime(runtime_function $function, array $conversions /** list<uint16> */ = [], int $stable_reads /** uint32 */ = 0,
+		bool $library_alias = false, ?ast_collection_call $formatted_input = null, ?array $regex_rule_readers = null): void
 	{
 		$this->stable_reads = $stable_reads;
+		$this->library_alias = $library_alias;
+		$this->formatted_input = $formatted_input;
+		$this->regex_rule_readers = $regex_rule_readers;
 		$this->settle_value($function->return_type_def(), null);
 		$this->function_symbol = $function;
 		$this->conversions = $conversions;
@@ -535,11 +600,17 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->receiver_access = null;
 		$this->interface_dispatch = false;
 		$this->mt_operation = null;
+		$this->caller_vector_segment = $this->runtime_worker_batch = false;
 		$this->segment_borrow = null;
+		$this->segment_projection = null;
 		$this->cardinality = null;
 		$this->project_cardinality = false;
 		$this->suspending_operands = false;
+		$this->reproject_suspended_receiver = false;
 		$this->stable_reads = 0;
+		$this->library_alias = false;
+		$this->formatted_input = null;
+		$this->regex_rule_readers = null;
 		$this->conversions = [];
 	}
 }
@@ -565,6 +636,15 @@ final class ast_job_repetition extends ast_call_expression
 final class ast_collection_call extends ast_call_expression
 {
 	/** Original syntax retains ownership of both receiver and arguments. @param list<ast_expression> $arguments */
+	protected function attach_call_operands(?ast_expression $receiver, array $arguments): void
+	{
+	}
+}
+
+/** An ordinary archive call whose written syntax retains ownership of its operands. */
+final class ast_archive_call extends ast_call_expression
+{
+	/** @param list<ast_expression> $arguments */
 	protected function attach_call_operands(?ast_expression $receiver, array $arguments): void
 	{
 	}
@@ -877,6 +957,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** PROPERTIES */
 	public private(set) bool $exported = false;
+	public private(set) ?library_projection_export $projection_export = null;
 
 	public private(set) bool $is_private;
 	public private(set) bool $is_protected;
@@ -969,6 +1050,11 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function mark_exported(): void
 	{
 		$this->exported = true;
+	}
+
+	public function settle_projection_export(library_projection_export $export): void
+	{
+		$this->projection_export = $export;
 	}
 
 	public function summarize_generic(?shared_generic_plan $summary): void
@@ -1076,6 +1162,11 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function require_access(ast_node $context, ast_node $site, ?record_type_definition $receiver = null,
 		?dependency_watcher $watcher = null): void
 	{
+		if ($this->parent instanceof ast_file_node && ($family = $this->parent->type_availability->source_collection) !== null
+			&& ($family === 'weak_identity' || ($this->parent->type_availability->collection_projections[$family]['ordinal'] ?? null) === $this->short_name)
+			&& $site->lexical_root() !== $this->parent) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Private collection operation');
+		}
 		if ($this->is_protected && !$this->parent->definition->permits_protected_access($context,
 			($this->is_constructor() || $this->is_static) ? null : $receiver, $watcher)) {
 			$kind = $this->is_constructor() ? 'constructor' : 'method';
@@ -1170,6 +1261,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function reset_preparation(): void
 	{
 		$this->generic_summary = $this->shared_plan = $this->shared_body = null;
+		$this->projection_export = null;
 		$this->return_type_def = null;
 		$this->reference_return_origin = null;
 		$this->method_contract_ready = false;

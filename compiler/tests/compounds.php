@@ -86,8 +86,14 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		$source = $decl('x', 'int', '10') . $decl('b', 'int', '3')
 			. "$x $operator $b; if ($x !== $expected) { return 9; } return 8;";
 		$cpp = Lowered_Cpp_Program::standalone($prepare($source));
-		verify(str_contains($cpp, "scpp::{$helper}("), "$flavor->name $operator must call $helper");
-		verify(str_contains($cpp, '#include <scpp/arithmetic.hpp>'), "$flavor->name $operator missing arithmetic header");
+		if ($operator === '/=' || $operator === '%=') {
+			$error = $operator === '/=' ? 'division_by_zero' : 'modulo_by_zero';
+			verify(substr_count($cpp, $error) === 1 && str_contains($cpp, '#include <stdexcept>'),
+				"$flavor->name $operator must check its divisor once");
+		} else {
+			verify(str_contains($cpp, "scpp::{$helper}("), "$flavor->name $operator must call $helper");
+			verify(str_contains($cpp, '#include <scpp/arithmetic.hpp>'), "$flavor->name $operator missing arithmetic header");
+		}
 		$fixtures[$flavor->name . '_' . $helper] = ['cpp' => $cpp, 'stdout_hex' => ''];
 	}
 	$code = $decl('x', 'int64', '10');

@@ -1,0 +1,18 @@
+data struct MixedInputs {
+    public readonly int $number;
+    public readonly vector<string> $words;
+    public readonly bool $active = true;
+}
+
+$input = '{"number":17,"words":["a\u0000b","heap-backed authored value"]}';
+$reader = json_pull_reader_create();
+$start bool = $reader->start($input, "cursor.json", 128);
+$cursor = MixedInputs::decode($reader);
+$text MixedInputs = json_decode_as<MixedInputs>($input);
+if (!$start || $cursor->number !== 17 || $cursor->number !== $text->number || !$text->active
+    || $cursor->words[0] !== "a\0b" || $cursor->words[1] !== $text->words[1]) { return 1; }
+
+$previous = $text;
+take($text, $error, $ok) = json_decode_as<MixedInputs>('{"number":false,"words":[]}');
+if ($ok || $text->number !== $previous->number || $error->get_message() !== ': byte 10 at $["number"]: expected number') { return 2; }
+echo "verified";

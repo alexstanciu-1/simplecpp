@@ -1,0 +1,30 @@
+class ProbeFieldOwner {
+    public int $id;
+    public function __construct(int $id) { $this->id = $id; }
+    public function __destruct() { echo "I", $this->id, "|"; }
+}
+
+class ProbeFieldHolder {
+    public ?ProbeFieldOwner $item = null;
+    public function __destruct() { echo "H|"; }
+}
+
+function observed_field(?ProbeFieldHolder $holder): Iterator<?ProbeFieldOwner> {
+    try {
+        try {
+            yield $holder->item;
+            yield $holder->item;
+        } finally { echo "inner|"; }
+    } finally { echo "outer|"; }
+}
+
+function fail_after_field(): void { throw new Exception("producer failed"); }
+
+function guarded_field(?ProbeFieldHolder $holder): Iterator<?ProbeFieldOwner> {
+    try {
+        yield $holder->item;
+    } finally {
+        echo "P|";
+        fail_after_field();
+    }
+}

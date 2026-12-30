@@ -1,0 +1,44 @@
+$cli = cli_arguments();
+$db = new mysqli("localhost", "root", "", "", 0, $cli[1]);
+$stmt mysqli_stmt = $db->prepare("SELECT CAST(? AS SIGNED), CAST(? AS DOUBLE), ?, ?");
+$number mixed = true;
+$real mixed = null;
+$text string = "before";
+$blob mixed = null;
+if (!$stmt->bind_param("idsb", $number, $real, $text, $blob)) { return 20; }
+$layout = new mysqli_layout("idss");
+$number = -42;
+$real = -2.5;
+$text = "";
+$bytes = "a\0" . str_repeat("x", 257) . chr(255);
+$blob = $bytes;
+if (!$stmt->execute()) { return 21; }
+$first mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($first->advance() !== 1 || $first->get_int(0) !== -42 || $first->get_float(1) !== -2.5
+    || $first->is_null(2) || $first->get_string(2) !== "" || $first->get_string(3) !== $bytes || !$first->close()) {
+    return 22;
+}
+$number = null;
+$real = null;
+$text = "now";
+$blob = null;
+if (!$stmt->execute()) { return 23; }
+$second mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($second->advance() !== 1 || !$second->is_null(0) || !$second->is_null(1)
+    || $second->get_string(2) !== "now" || !$second->is_null(3) || !$second->close()) { return 24; }
+if (!$stmt->execute()) { return 30; }
+$number = true;
+if ($stmt->execute() || $stmt->errno !== 1 || $stmt->error !== "bound argument type mismatch") { return 25; }
+if ($stmt->get_result()) { return 31; }
+$number = 33;
+$real = 1.5;
+$blob = "";
+if ($stmt->bind_param("idssx", $number, $real, $text, $blob) || $stmt->error !== "invalid binding count") { return 26; }
+if ($stmt->bind_param("idsx", $number, $real, $text, $blob) || $stmt->error !== "invalid binding type") { return 27; }
+if (!$stmt->bind_param("idss", $number, $real, $text, $blob)
+    || !$stmt->execute() || $stmt->errno !== 0) { return 28; }
+$last mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($last->advance() !== 1 || $last->get_int(0) !== 33 || $last->get_float(1) !== 1.5
+    || $last->is_null(3) || $last->get_string(3) !== "" || !$last->close()) { return 29; }
+$stmt->close();
+echo "retained|binary|empty|null|mismatch|retry";

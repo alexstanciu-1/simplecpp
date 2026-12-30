@@ -1,0 +1,25 @@
+data struct Point {
+    public int $x;
+    public string $label;
+    public vector<int> $samples;
+    public function __destruct() { echo "D", $this->x; }
+}
+
+function key_once(int $index): int { echo "K"; return $index; }
+
+function copy_point(vector<Point> &$points, int $index): void {
+    try {
+        $copy = $points[key_once($index)];
+        echo $copy->x, ":", $copy->label, ":", $copy->samples[0], "|";
+        $copy->samples[0] = 9;
+    } finally { echo "F"; }
+}
+
+$a Point = {x: 2, label: "owned-counted-text-longer-than-inline\0end", samples: [3, 4]};
+$points vector<Point> = [];
+$points[] = $a;
+echo "[";
+copy_point($points, cli_argc() - 1);
+copy_point($points, 0);
+echo "]";
+return 0;

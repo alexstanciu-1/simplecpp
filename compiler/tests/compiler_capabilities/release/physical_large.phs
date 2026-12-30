@@ -1,0 +1,21 @@
+struct Large {
+    public buffer<string,85> $left;
+    public string $tail;
+    public buffer<string,85> $right;
+}
+function relay<T>(T $x):T {
+    $one T=$x;
+    $two T=$one;
+    return keep<T>($two);
+}
+$source Large;
+$source->left->construct_next("left managed payload that outlives the source");
+$source->right->construct_next("right managed payload that outlives the source");
+$source->tail="right between the two large inline arrays";
+$copy=keep<Large>($source);
+$tmp=relay<Large>($copy);
+$more=deep_copy<Large>($tmp);
+$source->left->clear();
+$source->right->clear();
+$source->tail="";
+echo $more->left->read_initialized(0),"|",$more->tail,"|",$more->right->read_initialized(0);

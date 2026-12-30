@@ -2,6 +2,8 @@
 
 Doc Status: supporting
 
+For the public CLI see [Using scpp](docs/developer_commands.md). The explicit compiler commands below support development and inspection.
+
 The compiler is authored in PHP and separates parsing, preparation, lowering and native publication. It requires 64-bit PHP 8.5+; this slice
 needs no PHP 8.6 features or packages. A future Simple C++ implementation will be
 ported manually or with assistance, without imposing converter constraints here.
@@ -281,13 +283,11 @@ The [standalone example](examples/python/main.py) builds a vector and a hash,
 reads through the hash keys and accumulates a result in a typed class. On Linux
 with Clang, libc++, CMake and Ninja, run from the repository root:
 
-    cmake -S . -B build/clang -G Ninja \
-      -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ \
-      -DCMAKE_CXX_FLAGS=-stdlib=libc++
-    cmake --build build/clang --target scpp_runtime
+    cmake --preset default
+    cmake --build --preset default --target scpp_standard_sdk
 
     work=$(mktemp -d)
-    printf '{"cxx":"clang++","flags":["-std=c++23","-O2","-stdlib=libc++","-I","%s/runtime/generated/public"],"jobs":4}\n' "$PWD" > "$work/toolchain.json"
+    printf '%s\n' '{"cxx":"clang++","flags":["-std=c++23","-O2","-stdlib=libc++"],"jobs":4}' > "$work/toolchain.json"
     XDEBUG_MODE=off php compiler/main.php build \
       compiler/examples/python build/clang/native-layout/facts.json \
       "$work/generated" "$work/native" "$work/toolchain.json"
@@ -299,10 +299,9 @@ The example exits with status 0 and produces no output.
 
 Use `project <module-dir|module.json> <facts.json> <output-dir>` for the common
 manifest loader, discovery, runtime defaults and additive submodule activation.
-C++ remains the default. Add `--ir-llvm` to `project` to publish a [text LLVM bundle](docs/incremental_executable.md#llvm-text-bundles).
-Use [`build ... --ir-llvm`](docs/native_build.md#llvm-native-builds) to compile the bundle and publish a runnable generation. Clang is the reference executor. [Threaded LLVM](docs/native_build.md#build-scoped-llvm-executor) is opt-in.
-See [the module format and native boundary](docs/modules.md). Dependency artifact paths are listed as `link_inputs`; dependency sources are not
-loaded or scanned. Version/artifact checks and declaration import remain deferred.
+By default, `project` publishes a [text LLVM bundle](docs/incremental_executable.md#llvm-text-bundles).
+Use [`build`](docs/native_build.md#llvm-native-builds) to compile the bundle and publish a runnable generation. Use `--ir-cpp` for the C++ reference backend. Clang is the reference executor. [Threaded LLVM](docs/native_build.md#build-scoped-llvm-executor) is opt-in.
+See [the module format and native boundary](docs/modules.md). The [standard SDK](docs/native_build.md#standard-runtime-selection) supplies the authored string and collection declarations. Source libraries are built recursively. Verified packages supply metadata and link inputs without provider source.
 
 The manifest command supports whole-project change detection: any changed input
 rebuilds all compiler units; an unchanged invocation reuses a verified bundle.

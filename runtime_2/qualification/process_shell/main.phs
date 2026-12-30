@@ -1,0 +1,18 @@
+function command_once(): string {
+    echo "arg|";
+    return "printf 'literal stdout'; exit 0";
+}
+
+$literal string = shell_exec(command_once());
+$binary string = shell_exec("printf 'A\\000B'; exit 7");
+$empty string = shell_exec("exit 3");
+$white string = shell_exec("   ");
+$stderr string = shell_exec("printf 'inherited stderr\\n' >&2");
+$long string = shell_exec("printf '%08191dX\\000%08192dY' 0 0");
+if ($literal !== "literal stdout" || $binary !== "A\0B" || $empty !== "" || $white !== "" || $stderr !== "") {
+    return 1;
+}
+if (strlen($long) !== 16386 || (int)$long[8191] !== 88 || (int)$long[8192] !== 0 || (int)$long[16385] !== 89) {
+    return 2;
+}
+echo $literal, "|", $binary, "|empty|", strlen($long);

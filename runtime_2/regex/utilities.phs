@@ -1,0 +1,42 @@
+namespace regex;
+
+function quote_special(int $byte): bool {
+    // . \ + * ? [ ^ ] $ ( ) { } = ! < > | : - #
+    return match ($byte) {
+        33, 35, 36, 40, 41, 42, 43, 45, 46, 58, 60, 61, 62, 63, 91, 92, 93, 94, 123, 124, 125 => true,
+        default => false,
+    };
+}
+
+export function quote_with_delimiter(const string &$text, const string &$delimiter): string {
+    $special = strlen($delimiter) === 0 ? -1 : (int)$delimiter[0];
+    $size = strlen($text);
+    $escapes = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        $byte = (int)$text[$i];
+        if ($byte === $special || quote_special($byte)) {++$escapes;}
+    }
+    if ($escapes === 0) {return $text;}
+
+    $quoted = str_repeat(" ", $size + $escapes);
+    $at = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        $byte = $text[$i];
+        if ((int)$byte === $special || quote_special((int)$byte)) {
+            $quoted[$at] = (byte)92;
+            ++$at;
+        }
+        $quoted[$at] = $byte;
+        ++$at;
+    }
+    return move($quoted);
+}
+
+export function quote(const string &$text): string {
+    $delimiter = "";
+    return quote_with_delimiter($text, $delimiter);
+}
+
+export function jit_available(): bool {
+    return \regex_pcre2_jit_available();
+}

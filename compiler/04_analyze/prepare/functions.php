@@ -138,6 +138,10 @@ final class Function_Preparation
 	private static function expression(ast_expression $value): void
 	{
 		$value->reset_preparation();
+		if ($value instanceof ast_probe_word) {
+			foreach ($value->args as $argument) self::expression($argument);
+			return;
+		}
 		if ($value instanceof ast_property_write_expression) {
 			$value->write->reset_preparation();
 			self::expression($value->write->target);
@@ -324,11 +328,19 @@ final class Function_Preparation
 					throw new diagnostic($declaration->source(), $start,
 						'Unknown or unsupported return type: ' . $syntax?->spelling(), $start, $syntax?->byte_end());
 				}
+				if ($type instanceof inline_box_type_definition && ($declaration->returns_reference || $declaration->has_virtual_dispatch())) {
+					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Inline boxed scalar returns require direct by-value delivery');
+				}
 				if ($type instanceof nullable_record_type_definition && $declaration->returns_reference) {
 					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Nullable records require a by-value return');
 				}
 				if ($declaration->is_async && $type->async_task() === null) {
 					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Unpublished async result: ' . $type->name);
+				}
+				if ($declaration->is_async && async_task_binding::cooperative_words()
+					&& ($declaration->exported || $declaration->parent instanceof ast_method_owner
+						|| $declaration->generic_parameters || $declaration->returns_reference)) {
+					throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Cooperative word frames require a private, ordinary free function');
 				}
 			} catch (diagnostic|diagnostic_group $error) {
 				diagnostic_group::collect($errors, $error);
@@ -354,7 +366,14 @@ final class Function_Preparation
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'set: requires a copyable field: ' . $parameter->short_name);
 					}
 				} elseif (in_array($parameter->type_reference->name, ['segment', 'read_segment', 'hash_segment', 'read_hash_segment'], true) && $parameter->type_reference->first_child !== null) {
-					if (!type_registry::HAS_MT_SEGMENTS) throw new diagnostic($parameter->source(), $parameter->byte_start(), 'MT segments unavailable in this runtime');
+					$worker_pool = $declaration->root()->type_availability->runtime_worker_batch;
+					$caller_segment = !type_registry::HAS_MT_SEGMENTS && $declaration->root()->type_availability->caller_vector_segment
+						&& ($worker_pool || (in_array($parameter->type_reference->name, ['segment', 'read_segment'], true)
+							&& count($declaration->parameters) === 1))
+						&& !$declaration->exported && !$declaration->generic_parameters && !$declaration->returns_reference;
+					if (!type_registry::HAS_MT_SEGMENTS && !$caller_segment) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'MT segments unavailable in this runtime');
+					}
 					$child = $parameter->type_reference->first_child;
 					$hash = in_array($parameter->type_reference->name, ['hash_segment', 'read_hash_segment'], true);
 					$key_syntax = $child->next_sibling;
@@ -363,11 +382,19 @@ final class Function_Preparation
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Segment requires an ordinary free-function parameter');
 					}
 					$element = Type_Resolution::signature($child, $symbols, $declaration, $dependencies, watcher: $watcher);
-					if ($element === null || !thread_access::segment_element($element)) throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
+					if ($element === null) throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
 					$key = $hash ? Type_Resolution::signature($key_syntax, $symbols, $declaration, $dependencies, watcher: $watcher) : null;
 					if ($hash && $key !== type_int64::instance() && $key !== type_string::instance())
 						throw new diagnostic($key_syntax->source(), $key_syntax->byte_start(), 'Hash segment keys must be int or string');
 					$parameter_type = new segment_type($element, str_starts_with($parameter->type_reference->name, 'read_'), $key);
+					if (!thread_access::segment_element($element) && !($caller_segment && $worker_pool && $parameter_type->reads_vector_text())) {
+						throw new diagnostic($child->source(), $child->byte_start(), 'Segment requires isolated inline elements');
+					}
+					if ($caller_segment && !$parameter_type->is_caller_grant($worker_pool)) {
+						throw new diagnostic($parameter->source(), $parameter->byte_start(), $worker_pool
+							? 'Caller job requires a supported vector or hash segment'
+							: 'Caller job requires a vector segment of int');
+					}
 				} elseif ($parameter->type_reference->name === 'callback_view' && $parameter->type_reference->first_child !== null) {
 					$flag = $declaration->parameters[0];
 					// Conditional view admission needs both the result and the preceding flag.
@@ -388,12 +415,23 @@ final class Function_Preparation
 					$start = $syntax->byte_start();
 					throw new diagnostic($syntax->source(), $start, 'Unknown or unsupported parameter type: ' . $syntax->spelling(), $start, $syntax->byte_end());
 				}
+				if ($parameter_type instanceof inline_box_type_definition && (($is_producer
+					&& !($type instanceof generator_type_definition && $type->admits_boxed_capture($declaration, $parameter, $parameter_type)))
+					|| ($declaration->has_virtual_dispatch() && !self::boxed_dispatch_parameter($declaration, $parameter, $parameter_type)))) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Inline boxed scalar parameters require direct synchronous delivery');
+				}
 				Type_Resolution::require_parameter($parameter_type, $parameter);
 				if ($parameter_type instanceof nullable_record_type_definition && $parameter->mode !== passing_mode::value) {
-					// Only a published nullable collection may retain its existing whole-slot borrow.
-					// No projection of a nullable payload is itself a reference.
+					// These borrows address the entire carrier with its presence state.
 					$published = Type_Resolution::published_collection($parameter_type->payload_type);
-					if (!$published || !Type_Resolution::nullable_value($published)) {
+					$availability = $declaration->root()->type_availability;
+					$payload = $parameter_type->resolved_payload();
+					$json_diagnostic = $parameter->mode === passing_mode::reference && ($declaration->exported
+						? ($declaration->parameters[1] ?? null) === $parameter && $payload->name === Library_Inline_Record::JSON_PARSE_ERROR
+							&& Library_Inline_Record::json_parse_output($availability->library, $declaration->name(), 1, Generic_Policy::projected_locals())
+						: Library_Inline_Record::installed_json_parse_diagnostic($payload, $availability));
+					if (!$json_diagnostic && nullable_record_type_definition::reserved_owner($parameter_type->payload_type) === null
+						&& (!$published || !Type_Resolution::nullable_value($published))) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Nullable records require a synchronous by-value parameter');
 					}
 					if (!$declaration->supports_scoped_borrow()
@@ -407,8 +445,37 @@ final class Function_Preparation
 					|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cursor parameters require an ordinary synchronous free function and a fixed owned or writable borrow parameter');
 				}
-				if ($declaration->is_async && ($parameter->mode !== passing_mode::value || !$parameter_type->supports_async_parameter())) {
+				$cooperative_task = $declaration->is_async && async_task_binding::cooperative_words();
+				$cooperative_collection = $cooperative_task && $parameter_type instanceof record_type_definition
+					&& match ($parameter_type->application?->origin->standard_family) {
+						'vector' => in_array($parameter_type->application->arguments, [
+							[type_int64::instance()], [type_bool::instance()],
+						], true),
+						'hash' => in_array($parameter_type->application->arguments, [
+							[type_string::instance(), type_int64::instance()], [type_int64::instance(), type_int64::instance()],
+						], true),
+						default => false,
+					};
+				$cooperative_record = $cooperative_task && $parameter_type instanceof record_type_definition
+					&& $parameter_type->supports_cooperative_word_parameter();
+				$cooperative_box = $cooperative_task && $parameter_type instanceof inline_box_type_definition
+					&& inline_box_type_definition::has_private_packed_history();
+				if ($declaration->is_async && ($parameter->mode !== passing_mode::value
+					|| (!$parameter_type->supports_async_parameter() && !$cooperative_collection && !$cooperative_record && !$cooperative_box))) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: ' . $parameter_type->name);
+				}
+				if ($cooperative_task
+					&& ((!$cooperative_collection && !$cooperative_record && !$cooperative_box
+						&& !in_array($parameter_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
+						&& !$parameter_type instanceof type_nullable_int64 && !$parameter_type instanceof type_nullable_int16
+						&& !$parameter_type instanceof type_nullable_bool_t
+						&& !$parameter_type instanceof type_nullable_float64 && !$parameter_type instanceof type_nullable_string
+						&& !$parameter_type instanceof shared_record_type_definition && !$parameter_type instanceof unique_record_type_definition
+						&& !$parameter_type instanceof weak_record_type_definition
+						&& !($parameter_type instanceof enum_type_definition && $parameter_type->prepared()
+							&& in_array($parameter_type->backing(), [type_int64::instance(), type_string::instance()], true)))
+						|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, byte, bool, float, string, nullable int, nullable int16, nullable bool, nullable float, nullable string, int- or string-backed enum, shared record, unique record, weak record, flat scalar record, scalar payload enum, packed mixed or dynamic, vector<int>, vector<bool>, hash<int,int>, or hash<string,int> value parameter');
 				}
 				if ($is_producer && $parameter_type instanceof callback_type_definition) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');
@@ -418,7 +485,8 @@ final class Function_Preparation
 				}
 				if ($parameter_type instanceof record_type_definition && $parameter->mode === passing_mode::reference
 					&& !($declaration->has_virtual_dispatch() && !$declaration->is_async && !$is_producer && !$declaration->returns_reference
-						&& Type_Resolution::published_collection($parameter_type) !== null)
+							&& (Type_Resolution::published_collection($parameter_type) !== null
+								|| Type_Resolution::authored_dispatch_reference($parameter, $parameter_type)))
 					&& (!$parameter_type->supports_inline_layout() || !$declaration->supports_direct_borrow()
 						|| ($declaration->returns_reference && $parameter_type->declaration instanceof ast_payload_enum_declaration))) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Writable inline record parameters require a direct synchronous call with an eligible borrow origin');
@@ -428,7 +496,12 @@ final class Function_Preparation
 						|| $declaration->is_destructor() || $declaration->is_async || $is_producer) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Variadic parameters require a synchronous function or ordinary method with a supported vector element');
 					}
-					self::require_pack_type($parameter, $parameter_type);
+					$source_pack = $declaration->source()->flavor === flavor::php && !$declaration->exported
+						&& !$declaration->returns_reference && !$declaration->parent instanceof ast_method_owner
+						&& !$declaration->generic_parameters && !$declaration->generic_arguments
+						&& $parameter->mode === passing_mode::value
+						&& Type_Resolution::authored_int_pack($parameter_type);
+					if (!$source_pack) self::require_pack_type($parameter, $parameter_type);
 				}
 				$parameter->settle_type($parameter_type);
 				if ($types_only) continue;
@@ -457,6 +530,18 @@ final class Function_Preparation
 		}
 		foreach ($declaration->parameters as $parameter) $parameter->reset_preparation();
 		if ($errors !== []) diagnostic_group::raise($errors);
+	}
+
+	/** The packed PHP interface carries a caller-owned mixed snapshot through its ordinary slot. */
+	private static function boxed_dispatch_parameter(ast_function_declaration $fn, ast_parameter_declaration $parameter,
+		inline_box_type_definition $type): bool
+	{
+		return inline_box_type_definition::has_private_packed_history() && $type instanceof type_mixed
+			&& $fn->source()->flavor === flavor::php && $fn->parent instanceof ast_record_declaration
+			&& ($fn->parent->kind === record_kind::interface_type || $fn->is_override)
+			&& $fn->has_receiver() && !$fn->is_async && !$fn->returns_reference && !$fn->exported && !$fn->generic_parameters
+			&& $parameter->mode === passing_mode::value && $parameter->default_value === null
+			&& !$parameter->type_reference instanceof ast_variadic_type_reference;
 	}
 
 	/** Named and contextual variadics share the same owned vector storage contract. */

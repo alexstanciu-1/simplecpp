@@ -1,0 +1,20 @@
+struct Captured {
+    public int $id;
+    public function __destruct() { echo "D", $this->id, "|"; }
+}
+async function inspect_owner(shared<Captured> $input, bool $fail): int {
+    echo "start|";
+    await async_sleep_ms(1);
+    echo "seen:", $input->id, "|";
+    $input->id += 10;
+    try {
+        return $input->id;
+    } finally {
+        await async_sleep_ms(1);
+        echo "finally:", $input->id, "|";
+        if ($fail) throw new Exception("replacement");
+    }
+}
+async function relay_owner(shared<Captured> $input, bool $fail): int {
+    return await inspect_owner($input, $fail);
+}

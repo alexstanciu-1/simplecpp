@@ -1,0 +1,17 @@
+$count = 97;
+$output = str_repeat("prior", 20);
+try {
+    if (cli_argc() === 1) {
+        take($output, $ok) = preg_replace_callback_array([], "same", -1, $count, PREG_PATTERN_ORDER);
+    } else {
+        $patterns vector<string> = [];
+        take($output, $ok) = preg_replace_callback($patterns, fn($row) => (string)$row[0], "same",
+                                                  -1, $count, PREG_PATTERN_ORDER);
+    }
+    echo "returned";
+} catch (Exception $error) {
+    echo "caught";
+} finally {
+    echo $output, ":", $count;
+}
+return 0;

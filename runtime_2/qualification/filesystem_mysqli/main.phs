@@ -1,0 +1,22 @@
+$cli = cli_arguments();
+$entries vector<string> = ["prior"];
+take($entries, $error, $ok) = fs_scan($cli[1]);
+if (!$ok || count($entries) !== 3 || $entries[0] !== "A" || $entries[2] !== chr(255)) { return 10; }
+$db = new mysqli("localhost", "root", "", "", 0, $cli[2]);
+$prepared = $db->prepare("SELECT ?, NULL");
+if (!$prepared) { return 11; }
+$stmt mysqli_stmt = $prepared;
+$name string = "before";
+if (!$stmt->bind_param("b", $name)) { return 12; }
+$layout = new mysqli_layout("ss");
+$name = $entries[1] . chr(0) . $entries[2];
+if (!$stmt->execute()) { return 13; }
+$first mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($first->advance() !== 1 || $first->is_null(0) || !$first->is_null(1) || $first->get_string(0) !== $name || !$first->close()) { return 14; }
+$name = "";
+if (!$stmt->execute()) { return 15; }
+$second mysqli_cursor = $stmt->open_typed_cursor($layout);
+if ($second->advance() !== 1 || $second->is_null(0) || !$second->is_null(1) || $second->get_string(0) !== "" || !$second->close()) { return 16; }
+$stmt->close();
+$db->close();
+echo "sorted|counted|empty|null|rebound";

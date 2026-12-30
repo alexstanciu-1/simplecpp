@@ -1,0 +1,38 @@
+if (cli_argc() === 1) {
+    foreach (frame_literal_key() as $key => $value) { echo $key, ":", $value, "|"; }
+    return 0;
+}
+$cursor = observed_literal_keys();
+if (cli_argc() === 2) {
+    echo "unopened|";
+    return 0;
+}
+$prior_key = "original";
+$prior_value = 18;
+try {
+    foreach ($cursor as $key => $value) {
+        $prior_key = $key;
+        $prior_value = $value;
+        echo $key, ":", $value, "|";
+        break;
+    }
+    if (cli_argc() === 3) { return 0; }
+    foreach ($cursor as $key => $value) {
+        $prior_key = $key;
+        $prior_value = $value;
+        echo $key, ":", $value, "|";
+        if (cli_argc() === 4) { throw new Exception("consumer failed"); }
+        break;
+    }
+    if (cli_argc() === 5) {
+        foreach ($cursor as $value) { echo $value, "|"; }
+    } else {
+        foreach ($cursor as $key => $value) {
+            $prior_key = $key;
+            $prior_value = $value;
+            echo $key, ":", $value, "|";
+        }
+    }
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+finally { echo "prior ", $prior_key, ":", $prior_value, "|"; }
+return 0;

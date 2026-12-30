@@ -1,0 +1,50 @@
+class TextFieldOwner {
+    public ?string $label = null;
+    public string $id;
+    public function __construct(string $id, string $label) { $this->id = $id; $this->label = $label; }
+    public function __destruct() { echo "D", $this->id, "=", $this->label ?? "", "|"; }
+}
+class TextFieldRegistry {
+    public TextFieldOwner $current;
+    public function __construct(TextFieldOwner $value) { $this->current = $value; }
+}
+async function rebind_text_field(TextFieldRegistry $registry, TextFieldOwner $replacement, bool $fail):string {
+    echo "S|";
+    await async_sleep_ms(1);
+    $registry->current = $replacement;
+    echo "R|";
+    await async_sleep_ms(2);
+    if ($fail) throw new Exception("producer failed");
+    return "a heap-backed delivered string with counted\0tail";
+}
+async function write_text_field(TextFieldRegistry $registry, TextFieldOwner $replacement, bool $fail):void {
+    $registry->current->label = await rebind_text_field($registry, $replacement, $fail);
+}
+
+class Payload {
+    public int $n;
+    public function __construct(int $value) { $this->n = $value; echo "N", $value, "|"; }
+}
+class FieldOwner {
+    public Payload $field;
+    public int $id;
+    public function __construct(int $id, Payload $value) { $this->id = $id; $this->field = $value; }
+    public function __destruct() { echo "D", $this->id, "=", $this->field->n, "|"; }
+}
+class Registry {
+    public FieldOwner $current;
+    public function __construct(FieldOwner $value) { $this->current = $value; }
+}
+async function rebind_owner_field(Registry $registry, FieldOwner $replacement, bool $select, bool $fail):bool {
+    echo "S|";
+    await async_sleep_ms(1);
+    $registry->current = $replacement;
+    echo "R|";
+    await async_sleep_ms(2);
+    if ($fail) throw new Exception("producer failed");
+    return $select;
+}
+function selected(Payload $payload):Payload { echo "Y|"; return $payload; }
+async function write_owner_field(Registry $registry, FieldOwner $replacement, Payload $incoming, bool $select, bool $fail):void {
+    $registry->current->field = (await rebind_owner_field($registry, $replacement, $select, $fail)) ? selected($incoming) : new Payload(9);
+}

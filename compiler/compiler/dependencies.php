@@ -126,6 +126,8 @@ final class Dependency_Watches
 	/** Launch expressions by declaring body. Resolve named workers through their live call symbols at validation. @var array<int,list<ast_call_expression>> */
 	private array $worker_batches /** array<int,list<ast_call_expression>> */ = [];
 	private bool $workers_checked = false;
+	/** @var array<int,true> Live prepared bodies using a weak-object-key operation. */
+	private array $weak_identity_users = [];
 
 	/** Session-owned demand graph, allocated only by programs that call static methods. */
 	private ?Called_Methods $called_method_cache = null;
@@ -315,6 +317,16 @@ final class Dependency_Watches
 		return false;
 	}
 
+	public function use_weak_identity(ast_function_body $body): void
+	{
+		if (!$body->parent->is_symbolic_generic()) $this->weak_identity_users[spl_object_id($body)] = true;
+	}
+
+	public function needs_weak_identity(): bool
+	{
+		return $this->weak_identity_users !== [];
+	}
+
 	/** Remove all subscriptions and any queued notification before rebuilding or abandoning a watcher. */
 	public function forget(dependency_watcher $watcher): void
 	{
@@ -326,7 +338,8 @@ final class Dependency_Watches
 				if ($site instanceof ast_lambda_expression) unset($this->closure_edges->callers[$site]);
 			}
 		}
-		unset($this->reference_callers[$id], $this->callable_sites[$id], $this->owning_receivers[$id], $this->inline_classes[$id]);
+		unset($this->reference_callers[$id], $this->callable_sites[$id], $this->owning_receivers[$id], $this->inline_classes[$id],
+			$this->weak_identity_users[$id]);
 		if ($this->worker_batches !== []) {
 			unset($this->worker_batches[$id]);
 			$this->workers_checked = false;

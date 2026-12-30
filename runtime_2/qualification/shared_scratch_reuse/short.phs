@@ -1,0 +1,21 @@
+data struct Duo<A,B> where A:HashKey,B:Element,Equatable {
+    public A $key;
+    public B $expected;
+    public function probe(vector<B> &$values, hash<B,A> &$mapping):bool {
+        $first B = $values[0];
+        $found B = $mapping[$this->key];
+        return $first === $this->expected && $found !== $first;
+    }
+}
+$expected = "managed text beyond the inline limit";
+if (cli_argc() > 1) $expected = "different text beyond the inline limit";
+$record Duo<string,string> = {key:"a key shared across method calls",expected:$expected};
+$values vector<string> = ["managed text beyond the inline limit"];
+$mapping hash<string,string> = ["a key shared across method calls"=>"the distinct target value stays live"];
+$prior = true;
+try {
+    echo "armed|";
+    $prior = $record->probe($values, $mapping);
+} finally {
+    echo "end|", $prior, "|", count($values), "|", count($mapping), "|";
+}

@@ -1,0 +1,41 @@
+namespace runtime_workers;
+
+data struct Grant {
+    public int $backing;
+    public int $size;
+    public int $offset;
+    public int $length;
+    public bool $read_only;
+}
+
+function grant_in_bounds(Grant $grant): bool {
+    return $grant->offset >= 0 && $grant->length >= 0
+        && $grant->offset <= $grant->size && $grant->length <= $grant->size - $grant->offset;
+}
+
+// Bounds of both grants are settled before computing either endpoint.
+function grant_overlap(Grant $next, Grant $prior): int {
+    if ($next->length === 0 || $prior->length === 0 || $next->backing !== $prior->backing
+        || ($next->read_only && $prior->read_only)
+        || $next->offset >= $prior->offset + $prior->length
+        || $prior->offset >= $next->offset + $next->length) {
+        return 0;
+    }
+    return $next->read_only || $prior->read_only ? 2 : 3;
+}
+
+// The caller resolves the live backing identity after evaluating all captures.
+// The prefix records grants in job submission and then argument order.
+function admission_failure(const buffer<Grant> &$grants): int {
+    $count = $grants->initialized_count();
+    for ($i = 0; $i < $count; $i++) {
+        $current = $grants->read_initialized($i);
+        if (!grant_in_bounds($current)) {return 1;}
+        if ($current->length === 0) {continue;}
+        for ($j = 0; $j < $i; $j++) {
+            $reason = grant_overlap($current, $grants->read_initialized($j));
+            if ($reason !== 0) {return $reason;}
+        }
+    }
+    return 0;
+}

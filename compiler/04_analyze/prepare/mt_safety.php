@@ -85,11 +85,17 @@ final class Mt_Rules
 			}
 			self::reject($node, 'worker cannot access global or static storage');
 		}
-		if ($node instanceof ast_local_declaration && !thread_access::transferable($node->type_def()))
+		if ($node instanceof ast_local_declaration && !thread_access::transferable($node->type_def())
+			&& !($node::class === ast_local_declaration::class && $node->type_def() === type_string::instance() && self::borrowed_vector_text($node->initializer))) {
 			self::reject($node, 'worker locals must be scalar; a segment cannot escape');
+		}
 		if ($node instanceof ast_call_expression) {
 			if ($node instanceof ast_file_call && $node->once) self::reject($node, 'worker cannot access invocation-local require_once state');
 			if ($node->cardinality !== null && $node->arguments[0]->type_def() instanceof segment_type) return null;
+			$binding = $node->runtime_binding();
+			if ($node->root()->type_availability->runtime_worker_batch && $binding instanceof runtime_function
+				&& !$node->receiver && count($node->arguments) === 1 && $node->conversion(0) === value_conversion::identity
+				&& type_string::instance()->is_byte_length($binding) && self::worker_text_read($node->arguments[0])) return null;
 			if (!$node->has_direct_signature() || $node->receiver !== null || $node->member_separator !== null || $node->runtime_binding() !== null)
 				self::reject($node, 'worker requires a direct checked helper');
 			$function = $node->implementation();
@@ -113,6 +119,22 @@ final class Mt_Rules
 			return $function;
 		}
 		return null;
+	}
+
+	/** The length observation accepts a grant slot or the independent local created from one. */
+	private static function worker_text_read(ast_expression $expression): bool
+	{
+		if (self::borrowed_vector_text($expression)) return true;
+		if (!$expression instanceof ast_name_expression) return false;
+		$local = $expression->local_binding();
+		return $local !== null && $local::class === ast_local_declaration::class && $local->type_def() === type_string::instance()
+			&& self::borrowed_vector_text($local->initializer);
+	}
+
+	private static function borrowed_vector_text(ast_expression $expression): bool
+	{
+		return $expression->root()->type_availability->runtime_worker_batch && $expression instanceof ast_index_expression
+			&& ($segment = $expression->receiver->type_def()) instanceof segment_type && $segment->reads_vector_text();
 	}
 
 	public static function reject(ast_node $site, string $message): never

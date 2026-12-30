@@ -1,0 +1,3 @@
+function relay_packed_text(cursor<packed_frame_text> $cursor): cursor<packed_frame_text> {
+    return move($cursor);
+}

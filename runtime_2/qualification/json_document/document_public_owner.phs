@@ -1,0 +1,10 @@
+function retained_root(): json_node {
+    $why ?json_parse_error = null;
+    $source = '{"items":[1e0,true,"a\u0000b",-9223372036854775808,9223372036854775808],"0":null}';
+    $document json_document = json_document_parse($source, $why);
+    $root json_node = json_document_root($document);
+    $source = "different";
+    take($document, $error, $ok) = json_document_parse("[]", $why, 1);
+    if (!$ok) { throw $error; }
+    return move($root);
+}

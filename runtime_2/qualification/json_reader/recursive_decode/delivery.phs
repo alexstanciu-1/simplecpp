@@ -1,0 +1,16 @@
+data struct Place {
+    public readonly string $label;
+    public ?Graph $child = null;
+}
+data class Graph {
+    public readonly Place $inline;
+    public readonly shared<Place> $separate;
+}
+$input = '{"inline":{"label":"inline place"},"separate":{"label":"owned place","child":{"inline":{"label":"nested inline"},"separate":{"label":"nested owned"}}}}';
+$reader = json_pull_reader_create();
+$file string = "delivery.json";
+$started bool = $reader->start($input, $file, 128);
+$tree = Graph::decode($reader);
+$child = $tree->separate->child;
+if (!$started || $tree->inline->label !== "inline place" || $child === null || $child->separate->label !== "nested owned") { return 1; }
+echo "verified";

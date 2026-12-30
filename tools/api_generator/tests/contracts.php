@@ -9,6 +9,18 @@ require_once __DIR__.'/../php/render_sequences.php';
 require_once __DIR__.'/../php/render_modules.php';
 
 $root = dirname(__DIR__, 3);
+$storage = decode(readFile($root . '/runtime_next/metadata/storage.json'), 'physical storage');
+physicalStorageHeader($storage);
+foreach (['ordinary', 'aligned', 'bytes'] as $family) {
+    $invalid = clone $storage;
+    $invalid->{$family}[1] = 'free';
+    rejects(fn() => physicalStorageHeader($invalid), 'Unsupported physical allocation pair');
+}
+foreach (['provider', 'release', 'failure'] as $field) {
+    $invalid = clone $storage;
+    unset($invalid->{$field});
+    rejects(fn() => physicalStorageHeader($invalid), 'Unsupported physical allocation pair');
+}
 $metadata = readFile($root.'/runtime/metadata/runtime.json');
 $hashes = readFile($root.'/tests/hash/publication.json');
 $datetime = readFile($root.'/tests/datetime/publication.json');

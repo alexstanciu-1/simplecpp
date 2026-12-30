@@ -1,0 +1,35 @@
+if (cli_argc() === 2) {
+    foreach (frame_labels(new FrameMethodDerived()) as $key => $value) { echo $key, ":", $value, "|"; }
+    return 0;
+}
+$owner ProbeLabelBase = new ProbeLabelDerived();
+if (cli_argc() === 3) { $owner->fail_at = 3; }
+if (cli_argc() === 4) { $owner->fail_at = 4; }
+if (cli_argc() === 5) { $owner = new ProbeLabelBase(); }
+{
+    $cursor = observed_labels($owner);
+    if (cli_argc() === 6) { echo "unopened|"; return 0; }
+    echo "open|";
+    $first_key = "";
+    $first_value = "";
+    $prior_key = "original key";
+    $prior_value = "original value";
+    try {
+        foreach ($cursor as $key => $value) {
+            $first_key = $key;
+            $first_value = $value;
+            $prior_key = $key;
+            $prior_value = $value;
+            echo "first|";
+            break;
+        }
+        foreach ($cursor as $key => $value) {
+            $prior_key = $key;
+            $prior_value = $value;
+            echo "second|";
+        }
+    } catch (Exception $failure) { echo $failure->get_message(), "|"; }
+    finally { echo $prior_key, ":", $prior_value, "|", $first_key, ":", $first_value, "|"; }
+    foreach ($cursor as $value) { return 1; }
+}
+return 0;

@@ -1,0 +1,24 @@
+function reject_mixed_option(const curl_handle &$handle, string $message): bool {
+    $state = curl_handle::owner($handle);
+    if ($state !== null) { $state->record_failure(43, $message); }
+    return false;
+}
+
+export function option_php_mixed(const curl_handle &$handle, int $option, mixed $value): bool {
+    if (is_string($value)) {
+        $text = (string)$value;
+        return option_php_text($handle, $option, $text);
+    }
+    if (is_int($value) || is_bool($value)) {
+        return option_php_integer($handle, $option, (int)$value);
+    }
+    if (!is_array($value) || !curl_option_is_packed($value)) {
+        return reject_mixed_option($handle, "unsupported curl option value");
+    }
+    $headers vector<string> = [];
+    foreach ($value as $item) {
+        if (!is_string($item)) { return reject_mixed_option($handle, "curl header must be a string"); }
+        $headers[] = (string)$item;
+    }
+    return option_php_headers($handle, $option, $headers);
+}

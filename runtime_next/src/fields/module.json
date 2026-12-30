@@ -1,0 +1,6 @@
+{
+    "kind": "library",
+    "name": "runtime-fields",
+    "general_api": true,
+    "sources": ["builders.phs", "repeat.phs", "decimal.phs", "float_query.phs", "join.phs", "queries.phs", "split.phs", "csv.phs", "write.phs", "controls.phs", "bytes.phs", "casing.phs", "ranges.phs", "transforms.phs", "boolean.phs", "search.phs", "spans.phs", "url.phs"]
+}

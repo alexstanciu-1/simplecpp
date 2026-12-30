@@ -34,7 +34,7 @@ trait Lowered_Collections
 	}
 
 	/** Save the owner and selectors in source order. Rebuild interior addresses only at the point of use. */
-	private function collection_destination(ast_expression $receiver): \Closure
+	private function collection_destination(ast_expression $receiver, bool $proved_present = false): \Closure
 	{
 		[$receiver, $path] = $this->collection_path($receiver);
 		$root = $receiver->member_borrow && $receiver->type_def() instanceof nullable_record_type_definition
@@ -42,8 +42,12 @@ trait Lowered_Collections
 			: ($receiver->member_borrow ? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver));
 		$saved = [];
 		foreach ($path as $entry) $saved[] = [$entry, $this->hash_key($entry->index)];
-		return function () use ($root, $saved) {
-			$owner = $root instanceof lowered_optional_record ? $this->live_collection($root) : $root;
+		return function () use ($root, $saved, $proved_present) {
+			$owner = $root;
+			if ($root instanceof lowered_optional_record) {
+				$proved_root = $proved_present && !$saved && $this->function->layouts[$root->storage->type]->reserved_owner !== null;
+				$owner = $proved_root ? $root->payload : $this->live_collection($root);
+			}
 			foreach ($saved as [$entry, $key]) {
 				$owner = $this->provider_slot($owner, $entry, $key);
 				if ($entry->member_borrow && $entry->type_def() instanceof nullable_record_type_definition) {
@@ -57,7 +61,7 @@ trait Lowered_Collections
 	/** A later key or value expression can reset the selected slot. */
 	private function live_collection(lowered_optional_record $slot): scalar_place
 	{
-		$this->function->define(scalar_opcode::carrier_checked, [$this->function->load($slot->present), 0]);
+		$this->function->define(scalar_opcode::carrier_checked, [$this->optional_record_presence($slot), 0]);
 		return $slot->payload;
 	}
 
@@ -162,7 +166,7 @@ trait Lowered_Collections
 	private function probe_payload(lowered_optional_record $optional, ?lowered_label $missing): scalar_place
 	{
 		if (!$missing) return $this->live_collection($optional);
-		$this->branch_absent($optional->present, $missing);
+		$this->branch_absent($this->optional_record_presence($optional), $missing);
 		return $optional->payload;
 	}
 
@@ -210,12 +214,13 @@ trait Lowered_Collections
 	}
 
 	/** Check storage before forming an address into the provider's live prefix. */
-	private function projected_slot(scalar_place $owner, ast_expression $source, int|string $index, string $guard, ?lowered_label $missing = null): scalar_place
+	private function projected_slot(?scalar_place $owner, ast_expression $source, int|string $index, string $guard, ?lowered_label $missing = null): scalar_place
 	{
 		$type = $source->member_type();
 		$profile = $source->root()->type_availability->collection_projections[$type->application->origin->standard_family];
 		$field = $type->declaration->fields[$profile['values']];
 		$buffer = $field->type_def();
+		if (!$owner) return $this->checked_buffer_slot($this->field_source($source)[$field->short_name], $index, $buffer->element_type, $buffer->inline > 0);
 		$values = $this->function->field($owner, $field->short_name);
 		$kind = $this->sequence_type($buffer);
 		$slot = $this->function->temporary_place($buffer->element_type instanceof buffer_type_definition ? 'sequence' : $kind);
@@ -441,6 +446,12 @@ trait Lowered_Collections
 	{
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
+		if ($operation === collection_cardinality::empty && $carrier instanceof type_nullable_string
+			&& carrier_storage::reserved_layout('nullable_string') !== null) {
+			$slot = $select !== null ? $select() : $this->nullable_string_operand($source);
+			$count = $this->function->define(scalar_opcode::string_size, [$this->checked_nullable_text($slot)]);
+			return $this->function->define(scalar_opcode::is_zero, [$count]);
+		}
 		[$parameters, $args] = $this->nullable_collection_operands($source, null, false, $select);
 		$count = $type->lower_cpp_cardinality($operation, $carrier->lower_cpp_borrow('receiver'));
 		$recipe = new cpp_inline_adapter('nullable_collection_cardinality', $parameters, $result,
@@ -464,7 +475,7 @@ trait Lowered_Collections
 		$answer = $this->function->place();
 		$this->function->store($answer, 0);
 		$this->begin_flow();
-		$absent = fn() => $this->function->define(scalar_opcode::is_zero, [$this->function->load($slot->present)]);
+		$absent = fn() => $this->function->define(scalar_opcode::is_zero, [$this->optional_record_presence($slot)]);
 		$this->short_selection($absent(), null, function () use ($probe, $slot, $answer, $absent) {
 			$signature = $this->published_direct_signature($probe);
 			$arguments = $this->arguments($probe, $signature, true);
@@ -526,6 +537,12 @@ trait Lowered_Collections
 		$source = $site->receiver;
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
+		if ($carrier instanceof type_nullable_string && carrier_storage::reserved_layout('nullable_string') !== null) {
+			$slot = $source instanceof ast_field_expression ? $this->collection_place($source) : $this->nullable_string_operand($source);
+			$index = $this->value($site->index);
+			$this->function->store($out, $this->function->define(scalar_opcode::string_at, [$this->checked_nullable_text($slot), $index]));
+			return;
+		}
 		[$parameters, $args] = $this->nullable_collection_operands($source, $site->index, false);
 		$read = $type->lower_cpp_index($site->index, $carrier->lower_cpp_borrow('receiver'), 'key');
 		$recipe = new cpp_inline_adapter('nullable_collection_read', $parameters, $site->type_def(), "return $read;", false,
@@ -539,6 +556,13 @@ trait Lowered_Collections
 		$source = $site->receiver;
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
+		if ($site instanceof ast_index_assignment && $carrier instanceof type_nullable_string && carrier_storage::reserved_layout('nullable_string') !== null) {
+			$slot = $this->collection_place($source);
+			$index = $this->value($site->index);
+			$value = $this->word_operand($type->write_type(), $site->value, $site->conversion());
+			$this->function->define(scalar_opcode::string_set, [$this->checked_nullable_text($slot), $index, $value]);
+			return;
+		}
 		if (($kind = self::owner_optional($source->type_def())) !== null) {
 			$optional = $this->optional_operand($source, $kind, value_conversion::identity);
 			$index = $site instanceof ast_index_assignment ? $this->hash_key($site->index) : null;
@@ -1076,7 +1100,7 @@ trait Lowered_Collections
 			$this->jump($end);
 			$this->function->instructions[] = $absent;
 			$this->scoped(function () use ($source, $out) {
-				if ($source->right instanceof ast_throw_expression) $this->function->define(scalar_opcode::error_throw, [$this->error_value($source->right->operand, 'exception')]);
+				if ($source->right instanceof ast_throw_expression) $this->throw_selected_expression($source->right);
 				else $this->write_string_vector($out, $source->right, value_conversion::identity);
 			});
 			$this->function->instructions[] = $end;
@@ -1357,7 +1381,11 @@ trait Lowered_Collections
 	{
 		$type = $binding->type_def();
 		$id = spl_object_id($binding);
-		if ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
+		$record = $this->function->signature->shared?->record;
+		if ($record && $type !== type_registry::integer()) {
+			$this->locals[$id] = $this->element_acquire($call, staged_iteration: $record->staged_iteration);
+		}
+		elseif ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
 		elseif (($owner = Lowered_Declarations::sequence_handle($type)) !== null) $this->locals[$id] = $this->owner_snapshot($owner, $call);
 		elseif ($type instanceof native_snapshot_value || $type instanceof buffer_type_definition || Element_Provider::managed_slot($type)) {
 			$this->locals[$id] = $this->physical_input($type, $call, value_conversion::identity);
@@ -1393,7 +1421,7 @@ trait Lowered_Collections
 	}
 
 	/** Publish the copied value before entering the body or bind the prepared borrow. */
-	private function collection_iteration_value(ast_foreach_statement $s, scalar_place $owner, string $index,
+	private function collection_iteration_value(ast_foreach_statement $s, ?scalar_place $owner, string $index,
 		scalar_place|lowered_optional_record|null $output): void
 	{
 		$id = spl_object_id($s->value);
@@ -1421,15 +1449,74 @@ trait Lowered_Collections
 			$prepare = function () use ($s, &$output) {
 				$output = $this->collection_record_output($s);
 			};
-			$this->bounded_collection_loop($s->limit_call->receiver, $s->limit_call, $s, function (string $index, scalar_place $owner) use ($s, &$output) {
+			$this->bounded_collection_loop($s->limit_call->receiver, $s->limit_call, $s, function (string $index, ?scalar_place $owner) use ($s, &$output) {
 				$this->locals[spl_object_id($s->item_call->arguments[0])] = $index;
 				if ($s->key_call) $this->locals[spl_object_id($s->key_call->arguments[0])] = $index;
+				$type = $s->source_value->member_type();
+				$cache = $type instanceof record_type_definition && $type->application?->weak_cache;
+				if ($cache) $this->cache_iteration_value($s, $owner, $index);
 				if ($s->key && $s->key_call) $this->iteration_result($s->key, $s->key_call);
 				elseif ($s->key) $this->initialize($s->key, $index);
-				$this->collection_iteration_value($s, $owner, $index, $output);
+				if (!$cache || $s->keys_only) $this->collection_iteration_value($s, $owner, $index, $output);
 				$this->block_statements($s->body);
 			}, $prepare);
 		});
+	}
+
+	/** Key-only traversal observes liveness. Value delivery holds the target through this visit. */
+	private function cache_iteration_value(ast_foreach_statement $s, scalar_place $owner, string $index): void
+	{
+		$next = $this->continues[spl_object_id($s)];
+		if ($s->keys_only) {
+			$source = $s->source_value;
+			$values = $source->root()->type_availability->collection_projections['hash']['values'];
+			$type = $source->member_type()->declaration->fields[$values]->type_def();
+			$this->branch_absent($this->weak_buffer_alive($this->function->field($owner, $values), $index, $type->element_type), $next);
+			return;
+		}
+		$weak = $this->projected_slot($owner, $s->source_value, $index, 'buffer_list');
+		$value = $this->function->place('shared');
+		$this->function->instructions[] = new lowered_owner_write($value, owner_opcode::lock, $weak, null, true);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $value);
+		++$this->next_guard;
+		$this->branch_absent($this->function->define(scalar_opcode::owner_present, [$value]), $next);
+		$this->locals[spl_object_id($s->value)] = $value;
+		if ($s->delivery) $this->statements([$s->delivery]);
+	}
+
+	/** A provider returns a one-based next position. Recheck both bounds before selecting its live slot. */
+	private function checked_sparse_next(ast_collection_call $advance, ast_call_expression $limit, string $position,
+		int|string $extent, lowered_label $body, lowered_label $end): int|string
+	{
+		$this->locals[spl_object_id($advance->arguments[0])] = $position;
+		$next = $this->value($advance);
+		$initial = $this->label('sparse_initial');
+		$current = $this->label('sparse_live');
+		$this->function->instructions[] = new lowered_branch('sgt', $next, $position, $initial, $end);
+		$this->function->instructions[] = $initial;
+		$this->function->instructions[] = new lowered_branch('sle', $next, $extent, $current, $end);
+		$this->function->instructions[] = $current;
+		$this->function->instructions[] = new lowered_branch('sle', $next, $this->value($limit), $body, $end);
+		return $next;
+	}
+
+	/** Seek a live dense row by logical order, then enforce the original cursor cutoff. @return array{int|string,int|string} */
+	private function checked_cache_next(weak_cache_cursor_plan $plan, string $previous, int|string $extent,
+		lowered_label $body, lowered_label $end): array
+	{
+		$this->locals[spl_object_id($plan->seek->arguments[0])] = $previous;
+		$selected = $this->value($plan->seek);
+		$found = $this->label('cache_found');
+		$this->function->instructions[] = new lowered_branch('sgt', $selected, 0, $found, $end);
+		$this->function->instructions[] = $found;
+		$index = $this->function->define(scalar_opcode::subtract, [$selected, 1]);
+		$this->locals[spl_object_id($plan->ordinal->arguments[0])] = $index;
+		$next = $this->value($plan->ordinal);
+		$ordered = $this->label('cache_ordered');
+		$this->function->instructions[] = new lowered_branch('sgt', $next, $previous, $ordered, $end);
+		$this->function->instructions[] = $ordered;
+		$this->function->instructions[] = new lowered_branch('sle', $next, $extent, $body, $end);
+		return [$index, $next];
 	}
 
 	/** Cap visits at the initial count and recheck the live prefix after each body. */
@@ -1438,6 +1525,7 @@ trait Lowered_Collections
 	{
 		$key = spl_object_id($source);
 		if (!$limit) $owner = $this->fixed_source($source);
+		elseif ($this->function->signature->shared?->record) $owner = null;
 		elseif ($limit->receiver_access === record_access::checked_inline) {
 			// Retain the selected carrier, including call results and shared fields.
 			// Each method rechecks presence before projecting the live payload.
@@ -1447,6 +1535,12 @@ trait Lowered_Collections
 		} else $this->guarded_receivers[$key] = $owner = $this->inline_receiver($source);
 		if ($after_source) $after_source();
 		$extent = $limit ? $this->value($limit) : $source->type_def()->extent;
+		if ($limit && $this->function->signature->async && async_task_binding::cooperative_words()) {
+			// A backedge after suspension still uses the count selected before the first visit.
+			$saved_extent = $this->function->place();
+			$this->function->store($saved_extent, $extent);
+			$extent = $saved_extent;
+		}
 		$position = $this->function->place();
 		$this->function->store($position, 0);
 		$id = spl_object_id($loop);
@@ -1454,16 +1548,24 @@ trait Lowered_Collections
 		$check = $limit ? $this->label('live_size') : null;
 		$body = $this->label('item');
 		$end = $this->breaks[$id] = $this->label('exhausted');
+		$advance = $loop instanceof ast_foreach_statement ? $loop->sparse_next : null;
+		$cache = $loop instanceof ast_foreach_statement ? $loop->cache_cursor : null;
 		$this->function->instructions[] = $test;
-		$this->scoped(function () use ($visit, $owner, $limit, $position, $extent, $check, $body, $end) {
+		$this->scoped(function () use ($visit, $owner, $limit, $position, $extent, $check, $body, $end, $advance, $cache) {
 			$index = $this->function->load($position);
+			$extent = $extent instanceof scalar_place ? $this->function->load($extent) : $extent;
 			$this->function->instructions[] = new lowered_branch('slt', $index, $extent, $check ?? $body, $end);
+			$next = null;
 			if ($limit) {
 				$this->function->instructions[] = $check;
-				$this->function->instructions[] = new lowered_branch('slt', $index, $this->value($limit), $body, $end);
+				if ($cache) [$index, $next] = $this->checked_cache_next($cache, $index, $extent, $body, $end);
+				elseif ($advance) $next = $this->checked_sparse_next($advance, $limit, $index, $extent, $body, $end);
+				else $this->function->instructions[] = new lowered_branch('slt', $index, $this->value($limit), $body, $end);
 			}
 			$this->function->instructions[] = $body;
-			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
+			if ($next === null) $next = $this->function->define(scalar_opcode::add, [$index, 1]);
+			elseif ($advance) $index = $this->function->define(scalar_opcode::subtract, [$next, 1]);
+			$this->function->store($position, $next);
 			$visit($index, $owner, $end);
 		});
 		$this->jump($test);

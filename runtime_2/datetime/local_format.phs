@@ -1,0 +1,57 @@
+namespace datetime;
+
+// Minimum width includes a sign. Legacy local formatting pads before the sign.
+function local_number(int $value, int $width): string {
+	$text = (string)$value;
+	$length = strlen($text);
+	if ($length >= $width) {
+		return $text;
+	}
+	return substr("0000", 0, $width - $length) . $text;
+}
+
+// Borrow the exact pattern bytes and return a new owner after host conversion.
+export function format_local(const string &$format, int $seconds): string {
+	$year = 0;
+	$month = 0;
+	$day = 0;
+	$hour = 0;
+	$minute = 0;
+	$second = 0;
+	if (!\datetime_local_calendar($seconds, $year, $month, $day, $hour, $minute, $second)) {
+		throw utc_failure("datetime value cannot be represented as host calendar time");
+	}
+	$year += 1900;
+	$month += 1;
+
+	$output = text_builder_create();
+	$length = strlen($format);
+	text_builder_reserve_bytes($output, $length);
+	for ($i = 0; $i < $length; ++$i) {
+		$token = substr($format, $i, 1);
+		switch ($token) {
+		case "Y": text_builder_append_string($output, local_number($year, 4)); break;
+		case "y": text_builder_append_string($output, local_number($year % 100, 2)); break;
+		case "m": text_builder_append_string($output, local_number($month, 2)); break;
+		case "n": text_builder_append_int($output, $month); break;
+		case "d": text_builder_append_string($output, local_number($day, 2)); break;
+		case "j": text_builder_append_int($output, $day); break;
+		case "H": text_builder_append_string($output, local_number($hour, 2)); break;
+		case "G": text_builder_append_int($output, $hour); break;
+		case "i": text_builder_append_string($output, local_number($minute, 2)); break;
+		case "s": text_builder_append_string($output, local_number($second, 2)); break;
+		case "U": text_builder_append_int($output, $seconds); break;
+		case "\\":
+			if ($i + 1 < $length) {
+				++$i;
+				$token = substr($format, $i, 1);
+			}
+			text_builder_append_string($output, $token);
+			break;
+		default:
+			text_builder_append_string($output, $token);
+			break;
+		}
+	}
+	return text_builder_take_string($output);
+}

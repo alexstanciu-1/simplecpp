@@ -1,0 +1,49 @@
+if (cli_argc() === 2) {
+    $absent shared<FrameKeyFields>;
+    try {
+        foreach (frame_keyed_weak($absent) as $key => $watch) { return 24; }
+    } finally { echo "missing finally|"; }
+    return 25;
+}
+$owner shared<FrameKeyFields> = new FrameKeyFields();
+$owner->label = "a prior heap key\0with live bytes";
+if (cli_argc() === 3) {
+    $unopened = repeated_keyed_weak($owner);
+    $owner = null;
+    echo "unopened|";
+    return 0;
+}
+if (cli_argc() === 4) {
+    $watch weak<FrameKeyFields>;
+    foreach (frame_keyed_weak($owner) as $key => $seen) {
+        if (lock($seen) !== $owner) { return 1; }
+        $watch = $seen;
+        echo $key, "|";
+    }
+    $owner = null;
+    if (lock($watch) !== null || $watch->is_empty()) { return 2; }
+    echo "expired|";
+    return 0;
+}
+$previous_key = "original";
+$previous_watch weak<FrameKeyFields>;
+{
+    $cursor = repeated_keyed_weak($owner);
+    try {
+        foreach ($cursor as $key => $seen) {
+            if (lock($seen) !== $owner) { return 3; }
+            $previous_key = $key;
+            $previous_watch = $seen;
+            echo "seen|";
+            $owner->label = "second heap key\0with different bytes";
+            if (cli_argc() === 1) { break; }
+        }
+    } finally {
+        if (lock($previous_watch) === $owner) { echo "live|"; }
+        echo $previous_key, "|";
+    }
+    $owner = null;
+}
+if (lock($previous_watch) !== null || $previous_watch->is_empty()) { return 4; }
+echo "expired|";
+return 0;

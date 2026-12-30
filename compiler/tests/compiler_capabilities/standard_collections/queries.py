@@ -5,6 +5,9 @@
 Run with --reference-only to check production without installed SDKs.
 The same Simple C++ clients run through both production emitters before
 testing each combination of installed SDK and consumer backend.
+Independent LLVM runs every typed query and join. The baseline SDK lacks
+http_build_query(mixed) at arities 1 through 4 and parse_str(string, mixed_ref).
+Use the explicit LLVM companion profile for the complete boxed comparison.
 """
 import json
 from pathlib import Path
@@ -12,7 +15,7 @@ import re
 import sys
 import tempfile
 
-from fields import clients, observe
+from fields import HASH_JOINS, clients, field_imports, observe
 from run import FLAGS, ROOT, TARGETS, run
 
 
@@ -80,6 +83,18 @@ $map_optional ?hash<string,string> = ["k"=>"item"];
 echo implode(",", $optional), ":", http_build_query($optional), ":", http_build_query($numbers_optional), "\n";
 echo implode(",", $map_optional), ":", http_build_query($map_optional), "\n";
 echo is_array($labels),is_array($names),is_string($ints),is_array(explode(",", "a,b")), "\n";
+'''
+# Isolate NaN so other cases must still have empty stderr.
+FLOAT_QUERY = r'''
+$huge = 1.0e308;
+$inf = $huge * $huge;
+$numbers vector<float> = [$inf,-$inf,$inf-$inf,-0.0,1.0e20,1.0e-8,1.234567890123456];
+echo http_build_query($numbers,"n",";",PHP_QUERY_RFC3986);
+'''
+FLOAT_OUTPUT = (0, b'n0=INF;n1=-INF;n2=NAN;n3=-0;n4=1.0E%2B20;n5=1.0E-8;n6=1.2345678901235',
+                b'Warning: unexpected NAN value was coerced to string\n')
+
+BOXED = r'''
 $table["tags"]=(mixed)$labels;
 $table["present"]=true;
 $table["empty"]=null;
@@ -92,14 +107,71 @@ try {
 } catch (Exception $failure) { echo http_build_query($table,"n"), "\n"; }
 parse_str("", $table);
 if (count($table) !== 0) { return 33; }
+'''
+EDIT = r'''
 $edit vector<int> = [17,-8];
 echo http_build_query($edit), "\n";
 '''
 
 
-def source():
+# A later argument may mutate an earlier readonly collection or separator.
+# Check the selected values independently of the native-reference implementation.
+SNAPSHOTS = r'''
+function change_list(vector<string> &$values):string {
+    echo "V";
+    $values[0] = "changed";
+    return "p ";
+}
+function change_map(hash<string,string> &$values):string {
+    echo "M";
+    $values->remove("a");
+    $values["a"] = "new";
+    return ";";
+}
+function change_separator(string &$separator):hash<string,int> {
+    echo "S";
+    $separator = "!";
+    $values hash<string,int> = [4=>"left",1=>"right"];
+    return $values;
+}
+$list vector<string> = ["original + value held on the heap",""];
+$map hash<string,string> = ["a"=>"first","b"=>"second"];
+$sep = ":";
+echo http_build_query($list,change_list($list)), "|", $list[0], "\n";
+echo http_build_query($map,"",change_map($map)), "|", implode(",", $map), "\n";
+echo implode($sep,change_separator($sep)), "|", $sep, "\n";
+'''
+SNAPSHOT_OUTPUT = (b'Vp 0=original+%2B+value+held+on+the+heap&p 1=|changed\n'
+                   b'Ma=first;b=second|second,new\nSleft:right|!\n')
+
+
+def check_query_imports(package, out):
+    profile = json.loads((package/'interface.json').read_text())['collections']
+    if 'fields' not in profile:
+        return
+    if profile['native'].get('php:func:http_build_query') == 'scpp_query':
+        # The previous provider projects the entire overload group to a single native call.
+        imports, _, _ = field_imports(package, profile, out, ())
+        assert 'scpp_query' in imports, out
+        return
+    selectors = ('vector<int64>', 'vector<bool_t>', 'vector<string>', 'hash<string,int64>',
+                 'hash<string,string>', 'hash<int64,int64>', 'hash<int64,string>', 'hash<uint8,int64>')
+    numeric = profile.get('role_profile') == 'builders-v5'
+    if numeric:
+        selectors += ('vector<float64>',)
+    roles = [f'overload:{arity}:{selector}:php:func:http_build_query'
+             for selector in selectors for arity in range(1, 5)]
+    imports, _, expected = field_imports(package, profile, out, [*roles, *HASH_JOINS])
+    assert len(expected) == len(roles) + len(HASH_JOINS), expected
+    assert ('scpp_query' in imports) == (not numeric), out
+    assert 'scpp_join_hash' not in imports, out
+
+
+def source(boxed=True):
     lines = [HELPERS]
     for name, (kind, values, _) in QUERIES.items():
+        if not boxed and kind == 'mixed':
+            continue
         lines.append(f'${name} {kind} = {values};')
         for options in OPTIONS:
             lines.append(f'echo http_build_query(${name}{options}), "\\n";')
@@ -109,19 +181,19 @@ def source():
             for sep in ('""', r'"|\0|"', '"a long delimiter that needs heap storage"'):
                 lines.append(f'echo implode({sep}, ${name}), "\\n";')
             lines.append(f'echo implode(",", $empty_{name}), "\\n";')
-    return '\n'.join([*lines, EXTRA])
+    return '\n'.join([*lines, EXTRA, BOXED if boxed else '', EDIT])
 
 
-def production(trial, target, original, changed):
+def production(trial, target, original, changed, typed, typed_edit):
     base = trial / ('production-' + target)
     app = base / 'app'
     app.mkdir(parents=True)
     (app / 'module.json').write_text(json.dumps(dict(name='app', general_api=True, sources=['main.phs'])))
     config = base / 'toolchain.json'
-    config.write_text(json.dumps(dict(cxx='clang++', flags=[*FLAGS, '-I', str(ROOT/'runtime/generated/public')],
+    config.write_text(json.dumps(dict(cxx='clang++', runtime_provider='native-reference', flags=[*FLAGS, '-I', str(ROOT/'runtime/generated/public')],
                                       cache=str(base / 'cache'))))
 
-    def build(body, error=None):
+    def build(body, error=None, warning=False):
         (app / 'main.phs').write_text(body)
         result = run('php', 'compiler/main.php', 'build', app, ROOT/'build/clang/native-layout/facts.json',
                      base/'gen', base/'bin', config, '--ir-' + target, status=1 if error else 0)
@@ -129,15 +201,18 @@ def production(trial, target, original, changed):
             assert re.search(error, result.stderr, re.I) and 'Fatal error' not in result.stderr, (body, result.stderr)
             return
         actual = observe(base/'bin/program')
-        assert actual[0] == 0 and not actual[2], actual
+        assert actual[0] == 0 and (warning or not actual[2]), actual
         return actual
 
+    floats = build(FLOAT_QUERY, warning=True)
+    assert floats == FLOAT_OUTPUT, floats
     expected = build(original)
     edited = build(changed)
+    typed_output = build(typed), build(typed_edit)
     for body, error in INVALID:
         build(body, error)
     print(target, 'production reference passed', flush=True)
-    return expected, edited
+    return expected, edited, typed_output
 
 
 def main():
@@ -145,10 +220,15 @@ def main():
     trial = Path(tempfile.mkdtemp(prefix='queries-', dir=work))
     print('Query trial', trial, flush=True)
     original = source()
-    changed = original.replace('$edit vector<int> = [17,-8];', '$edit hash<int,string> = ["name"=>3];')
-    references = [production(trial, target, original, changed) for target in TARGETS]
+    typed = source(boxed=False)
+
+    def edit(body):
+        return body.replace('$edit vector<int> = [17,-8];', '$edit hash<int,string> = ["name"=>3];')
+
+    changed, typed_edit = edit(original), edit(typed)
+    references = [production(trial, target, original, changed, typed, typed_edit) for target in TARGETS]
     assert references[0] == references[1], references
-    expected, edited = references[0]
+    expected, edited, (typed_expected, typed_edited) = references[0]
     for _, _, anchor in QUERIES.values():
         assert anchor.encode() in expected[1].splitlines(), anchor
     assert b'q7=a%20b;label=17;tags%5B0%5D=two%20words;tags%5B1%5D=a%2Bb~%25;tags%5B2%5D=;tags%5B3%5D=%C3%A9%00;present=1\n' in expected[1]
@@ -171,17 +251,44 @@ def main():
         # No client-side reserve/append call can pull the collection methods into the link.
         verify('nested', 'echo implode("|",explode(",","a,b,c")),implode("|",str_getcsv("d,e,f"));',
                (0, b'a|b|cd|e|f', b''))
-        out, _, paths = verify('queries', original, expected)
+
+        floats, _, float_paths = verify('float-query', FLOAT_QUERY, FLOAT_OUTPUT)
         if sanitized:
-            actual = observe(client.instrument(out, paths, sanitized))
-            assert actual == expected, (client.name, actual, expected)
-        _, report, _ = verify('queries', original, expected)
-        assert not report['rebuilt'] and not report['native'].get('linked'), report
-        verify('queries', changed, edited)
-        verify('fresh', changed, edited)
-        for body, error in INVALID:
-            client.build('queries', body, error=error)
-        verify('queries', original, expected)
+            checked = observe(client.instrument(floats, float_paths, sanitized))
+            assert checked == FLOAT_OUTPUT, (client.name, checked)
+        snapshot, _, snapshot_paths = verify('snapshots', SNAPSHOTS, (0, SNAPSHOT_OUTPUT, b''))
+        if sanitized:
+            checked = observe(client.instrument(snapshot, snapshot_paths, sanitized))
+            assert checked == (0, SNAPSHOT_OUTPUT, b''), (client.name, checked)
+        profile = json.loads((client.pkg/'interface.json').read_text())['collections']
+        if 'overload:2:vector<string>:php:func:http_build_query' in profile.get('aliases', {}):
+            roles = [*HASH_JOINS, 'overload:2:vector<string>:php:func:http_build_query',
+                     'overload:3:hash<string,string>:php:func:http_build_query']
+            imports, _, _ = field_imports(client.pkg, profile, snapshot, roles)
+            assert not imports & {'scpp_query', 'scpp_join_hash'}, imports
+
+        def exercise(label, body, result, change, changed_result):
+            out, _, paths = verify(label, body, result)
+            check_query_imports(client.pkg, out)
+            if sanitized:
+                actual = observe(client.instrument(out, paths, sanitized))
+                assert actual == result, (client.name, actual, result)
+            _, report, _ = verify(label, body, result)
+            assert not report['rebuilt'] and not report['native'].get('linked'), report
+            verify(label, change, changed_result)
+            verify(label + '-fresh', change, changed_result)
+            for invalid, error in INVALID:
+                client.build(label, invalid, error=error)
+            verify(label, body, result)
+
+        if client.target == 'llvm':
+            exercise('typed', typed, typed_expected, typed_edit, typed_edited)
+            # The schema 2 baseline also lacks boxed query and parse_str services in independent LLVM.
+            # Keep those comparisons in the explicit companion profile.
+            options = json.loads(client.config.read_text())
+            client.config.write_text(json.dumps(dict(options, llvm_independent=False)))
+            print(client.name, 'independent typed queries and joins passed', flush=True)
+        exercise('queries', original, expected, changed, edited)
         print(client.name, '10 queries, 2 joins, effects, edits and', len(INVALID), 'rejections passed', flush=True)
 
 

@@ -1,0 +1,1263 @@
+{
+  "fixed_integers": {
+    "int8": {
+      "signed": true,
+      "digits": 7,
+      "native_name": "signed char"
+    },
+    "int16": {
+      "signed": true,
+      "digits": 15,
+      "native_name": "short"
+    },
+    "int32": {
+      "signed": true,
+      "digits": 31,
+      "native_name": "int"
+    },
+    "int64": {
+      "signed": true,
+      "digits": 63,
+      "native_name": "long"
+    },
+    "uint8": {
+      "signed": false,
+      "digits": 8,
+      "native_name": "unsigned char"
+    },
+    "uint16": {
+      "signed": false,
+      "digits": 16,
+      "native_name": "unsigned short"
+    },
+    "uint32": {
+      "signed": false,
+      "digits": 32,
+      "native_name": "unsigned int"
+    },
+    "uint64": {
+      "signed": false,
+      "digits": 64,
+      "native_name": "unsigned long"
+    }
+  },
+  "native_integers": {
+    "long long": {
+      "signed": true,
+      "digits": 63
+    },
+    "int": {
+      "size": 4,
+      "alignment": 4,
+      "signed": true,
+      "digits": 31
+    },
+    "long": {
+      "size": 8,
+      "alignment": 8,
+      "signed": true,
+      "digits": 63
+    }
+  },
+  "double": {
+    "digits": 53,
+    "radix": 2,
+    "max_exponent": 1024,
+    "iec559": true
+  },
+  "schema": 1,
+  "triple": "x86_64-pc-linux-gnu",
+  "layout": "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
+  "char_bits": 8,
+  "pointer_bytes": 8,
+  "owner_control": {
+    "version": 3,
+    "size": 24,
+    "alignment": 8,
+    "strong_count_offset": 0,
+    "weak_count_offset": 4,
+    "complete_offset": 8,
+    "descriptor_offset": 16,
+    "descriptor": {"size": 24, "alignment": 8, "finish_offset": 0, "types_offset": 8, "methods_offset": 16}
+  },
+  "scalar_cursor": {"size": 16, "alignment": 8, "resume_offset": 0, "finalizer_offset": 4, "integer_capture_offset": 8},
+  "cli_helpers": {
+    "argument_count": {
+      "result": "int64",
+      "parameters": [],
+      "keys": ["php:func:cli_argc", "general:func:cli_argument_count"],
+      "symbol": "entry.argument_count",
+      "header": ""
+    },
+    "arguments": {
+      "result": "vector_string",
+      "parameters": [],
+      "keys": ["general:func:cli_arguments"],
+      "symbol": "entry.arguments",
+      "header": ""
+    },
+    "environment": {
+      "result": "result_or_false_string",
+      "parameters": ["string"],
+      "keys": ["general:func:env_get", "php:func:getenv"],
+      "symbol": "entry.environment",
+      "header": ""
+    }
+  },
+  "datetime_utc": {
+    "time_t_bytes": 8,
+    "time_t_alignment": 8,
+    "time_t_signed": true,
+    "tm_bytes": 56,
+    "tm_alignment": 8,
+    "tm_offsets": {"year": 20, "month": 16, "day": 12, "hour": 8, "minute": 4, "second": 0}
+  },
+  "datetime_clock": {
+    "realtime": 0,
+    "monotonic": 1,
+    "timespec_bytes": 16,
+    "timespec_alignment": 8,
+    "seconds_offset": 0,
+    "nanos_offset": 8,
+    "interrupted": 4
+  },
+  "process_peak_rss": {
+    "selector": 0,
+    "record_size": 144,
+    "record_alignment": 8,
+    "peak_offset": 32,
+    "peak_size": 8,
+    "peak_signed": true
+  },
+  "process_current_rss": {
+    "page_size_selector": 30,
+    "word_size": 8,
+    "word_alignment": 8
+  },
+  "regex_pcre2": {
+    "code_unit_bits": 8,
+    "no_match": -1
+  },
+  "filesystem_directory": {
+    "record_length_offset": 16,
+    "record_length_bytes": 2,
+    "record_length_alignment": 2,
+    "name_offset": 19,
+    "errno_bytes": 4,
+    "errno_alignment": 4
+  },
+  "filesystem_status": {
+    "stat_bytes": 144,
+    "stat_alignment": 8,
+    "mode_offset": 24,
+    "mode_bytes": 4,
+    "size_offset": 48,
+    "mtime_seconds_offset": 88,
+    "word_alignment": 8,
+    "current_directory": -100,
+    "no_follow": 256,
+    "type_mask": 61440,
+    "regular": 32768,
+    "directory": 16384,
+    "symbolic_link": 40960
+  },
+  "filesystem_snapshot": {
+    "device_offset": 0,
+    "inode_offset": 8,
+    "identity_alignment": 8,
+    "open_readonly": 0,
+    "open_close_on_exec": 524288,
+    "open_no_follow": 131072,
+    "open_nonblocking": 2048,
+    "errno_alignment": 4,
+    "interrupted": 4
+  },
+  "filesystem_touch": {
+    "no_entry": 2,
+    "time_now": 1073741823,
+    "time_omit": 1073741822
+  },
+  "filesystem_copy": {
+    "open_writeonly": 1,
+    "open_create": 64,
+    "no_entry": 2,
+    "permission_mask": 4095
+  },
+  "filesystem_mutation": {
+    "mkdir_mode": 511
+  },
+  "services": [
+    "authored-result-string",
+    "authored-result-int",
+    "authored-result-int32",
+    "authored-result-uint16",
+    "authored-result-bool",
+    "authored-result-float",
+    "authored-result-nullable-int",
+    "authored-result-nullable-bool",
+    "authored-result-nullable-float",
+    "authored-result-nullable-string",
+    "authored-result-record",
+    "authored-sentinel-compact-record",
+    "authored-sentinel-nullable-record",
+    "authored-false-inline-record",
+    "authored-result-vector-string",
+    "authored-sentinel-vector-string",
+    "authored-result-enum",
+    "authored-result-owner",
+    "authored-unique-results",
+    "authored-result-or-bool-nullable-int",
+    "authored-result-or-bool-nullable-string",
+    "authored-root-throw",
+    "authored-root-catch",
+    "authored-derived-exception",
+    "authored-root-fields",
+    "authored-root-result",
+    "storage:i64",
+    "storage:u64",
+    "storage:fixed-bytes",
+    "storage:file_link",
+    "constant-table",
+    "string-constant",
+    "restricted-union",
+    "storage:f64",
+    "binary64-arithmetic",
+    "binary64-text",
+    "entry",
+    "entry-arguments",
+    "entry-environment",
+    "datetime-sleep",
+    "datetime-clock",
+    "datetime-utc-calendar",
+    "datetime-local-calendar",
+    "filesystem-read",
+    "filesystem-snapshot",
+    "filesystem-stage",
+    "filesystem-write",
+    "process-peak-rss",
+    "process-current-rss",
+    "filesystem-scan-bridge",
+    "filesystem-status",
+    "filesystem-measure",
+    "filesystem-mutation",
+    "filesystem-realpath",
+    "scalar-globals",
+    "owned-text-globals",
+    "nullable-shared-owner-globals",
+    "checked-word",
+    "checked-floor",
+    "checked-power",
+    "integer-output",
+    "unsigned-integer-output",
+    "numeric-word-fingerprint",
+    "text-output",
+    "checked-shifts",
+    "checked-byte",
+    "storage:shared",
+    "storage:weak",
+    "storage:unique",
+    "owner-completion-v2",
+    "private-exact-unique",
+    "storage:method",
+    "abstract-method",
+    "object-identity",
+    "optional-records",
+    "storage:pending",
+    "protected-exits",
+    "scalar-generator",
+    "caller-vector-segment",
+    "worker-batch-dispatch",
+    "regex-pcre2",
+    "lexical-owner-closures",
+    "synchronous-named-callables",
+    "owned-collection-readers",
+    "synchronous-named-callbacks",
+    "storage:cursor_frame",
+    "managed-storage",
+    "compact-buffers",
+    "typed-collection-membership",
+    "default-reset-scalar-vector",
+    "default-reset-scalar-hash",
+    "default-reset-authored-text-record",
+    "default-reset-authored-shared-collection",
+    "default-reset-authored-composed-collection",
+    "storage:i8",
+    "storage:u8",
+    "storage:i16",
+    "storage:u16",
+    "storage:i32",
+    "storage:u32",
+    "buffer-ranges",
+    "dense-element-contracts",
+    "composed-elements",
+    "buffer-element:shared",
+    "buffer-element:weak",
+    "storage:element",
+    "generic-storage",
+    "buffer-element:i8",
+    "buffer-element:u8",
+    "buffer-element:text_builder",
+    "storage:text_builder",
+    "storage:string_parts_builder",
+    "buffer-element:string_parts_builder",
+    "buffer-element:i16",
+    "buffer-element:u16",
+    "buffer-element:i32",
+    "buffer-element:u32",
+    "buffer-element:i64",
+    "buffer-element:f64",
+    "buffer-element:string",
+    "buffer-element:nullable_string",
+    "text-truth",
+    "canonical-string"
+  ],
+  "worker_host": {
+    "thread_bytes": 8,
+    "thread_alignment": 8,
+    "mutex_bytes": 40,
+    "mutex_alignment": 8,
+    "condition_bytes": 48,
+    "condition_alignment": 8,
+    "online_processors": 84
+  },
+  "external": {
+    "c_string_length": ["strlen", "i64", ["ptr"]],
+    "find_byte": ["memchr", "ptr", ["ptr", "i32", "i64"]],
+    "environment": ["getenv", "ptr", ["ptr"]],
+    "datetime_clock_nanosleep": ["clock_nanosleep", "i32", ["i32", "i32", "ptr", "ptr"]],
+    "datetime_clock_gettime": ["clock_gettime", "i32", ["i32", "ptr"]],
+    "datetime_gmtime_r": ["gmtime_r", "ptr", ["ptr", "ptr"]],
+    "datetime_localtime_r": ["localtime_r", "ptr", ["ptr", "ptr"]],
+    "filesystem_open": ["fopen", "ptr", ["ptr", "ptr"]],
+    "filesystem_read": ["fread", "i64", ["ptr", "i64", "i64", "ptr"]],
+    "filesystem_write": ["fwrite", "i64", ["ptr", "i64", "i64", "ptr"]],
+    "filesystem_read_error": ["ferror", "i32", ["ptr"]],
+    "worker_wait_match": ["strcmp", "i32", ["ptr", "ptr"]],
+    "worker_thread_start": ["pthread_create", "i32", ["ptr", "ptr", "ptr", "ptr"]],
+    "worker_thread_join": ["pthread_join", "i32", ["i64", "ptr"]],
+    "worker_mutex_init": ["pthread_mutex_init", "i32", ["ptr", "ptr"]],
+    "worker_mutex_destroy": ["pthread_mutex_destroy", "i32", ["ptr"]],
+    "worker_mutex_lock": ["pthread_mutex_lock", "i32", ["ptr"]],
+    "worker_mutex_unlock": ["pthread_mutex_unlock", "i32", ["ptr"]],
+    "worker_condition_init": ["pthread_cond_init", "i32", ["ptr", "ptr"]],
+    "worker_condition_destroy": ["pthread_cond_destroy", "i32", ["ptr"]],
+    "worker_condition_park": ["pthread_cond_wait", "i32", ["ptr", "ptr"]],
+    "worker_condition_wake_one": ["pthread_cond_signal", "i32", ["ptr"]],
+    "worker_condition_wake_all": ["pthread_cond_broadcast", "i32", ["ptr"]],
+    "process_current_sysconf": ["sysconf", "i64", ["i32"]],
+    "process_current_scan": ["__isoc99_fscanf", "i32", ["ptr", "ptr", "..."]],
+    "process_peak_getrusage": ["getrusage", "i32", ["i32", "ptr"]],
+    "regex_compile": ["pcre2_compile_8", "ptr", ["ptr", "i64", "i32", "ptr", "ptr", "ptr"]],
+    "regex_match_data": ["pcre2_match_data_create_8", "ptr", ["i32", "ptr"]],
+    "regex_match": ["pcre2_match_8", "i32", ["ptr", "ptr", "i64", "i64", "i32", "ptr", "ptr"]],
+    "regex_match_bounds": ["pcre2_get_ovector_pointer_8", "ptr", ["ptr"]],
+    "regex_match_data_free": ["pcre2_match_data_free_8", "void", ["ptr"]],
+    "regex_code_free": ["pcre2_code_free_8", "void", ["ptr"]],
+    "filesystem_scan_open": ["opendir", "ptr", ["ptr"]],
+    "filesystem_scan_next": ["readdir", "ptr", ["ptr"]],
+    "filesystem_scan_close": ["closedir", "i32", ["ptr"]],
+    "filesystem_scan_errno": ["__errno_location", "ptr", []],
+    "filesystem_snapshot_open": ["open", "i32", ["ptr", "i32", "..."]],
+    "filesystem_snapshot_lstat": ["lstat", "i32", ["ptr", "ptr"]],
+    "filesystem_snapshot_fstat": ["fstat", "i32", ["i32", "ptr"]],
+    "filesystem_snapshot_read": ["read", "i64", ["i32", "ptr", "i64"]],
+    "filesystem_snapshot_close": ["close", "i32", ["i32"]],
+    "filesystem_copy_truncate": ["ftruncate", "i32", ["i32", "i64"]],
+    "filesystem_copy_chmod": ["fchmod", "i32", ["i32", "i32"]],
+    "filesystem_stage_reserve": ["mkostemp", "i32", ["ptr", "i32"]],
+    "filesystem_snapshot_errno": ["__errno_location", "ptr", []],
+    "filesystem_fstatat": ["fstatat", "i32", ["i32", "ptr", "ptr", "i32"]],
+    "filesystem_utimensat": ["utimensat", "i32", ["i32", "ptr", "ptr", "i32"]],
+    "filesystem_rename": ["rename", "i32", ["ptr", "ptr"]],
+    "filesystem_mkdir": ["mkdir", "i32", ["ptr", "i32"]],
+    "filesystem_rmdir": ["rmdir", "i32", ["ptr"]],
+    "filesystem_remove": ["remove", "i32", ["ptr"]],
+    "filesystem_unlink": ["unlink", "i32", ["ptr"]],
+    "filesystem_realpath": ["realpath", "ptr", ["ptr", "ptr"]],
+    "filesystem_close": ["fclose", "i32", ["ptr"]],
+    "write": [
+      "write",
+      "i64",
+      [
+        "i32",
+        "ptr",
+        "i64"
+      ]
+    ],
+    "terminate": [
+      "_Exit",
+      "void",
+      [
+        "i32"
+      ]
+    ],
+    "decimal": [
+      "dprintf",
+      "i32",
+      [
+        "i32",
+        "ptr",
+        "..."
+      ]
+    ],
+    "allocate": [
+      "malloc",
+      "ptr",
+      [
+        "i64"
+      ]
+    ],
+    "release": [
+      "free",
+      "void",
+      [
+        "ptr"
+      ]
+    ],
+    "compare": [
+      "memcmp",
+      "i32",
+      [
+        "ptr",
+        "ptr",
+        "i64"
+      ]
+    ]
+  },
+  "worker_startup_status": {"resource_unavailable": 11, "operation_not_permitted": 1},
+  "return_abi": "tagged-word-v1",
+  "diagnostics": {
+    "Entry return is outside native int range": 1,
+    "integer_cast_out_of_range": 2,
+    "shift_count_out_of_range": 3,
+    "modulo_by_zero": 4,
+    "division_by_zero": 5,
+    "each bound must be nonnegative": 180,
+    "Job workers must be positive": 181,
+    "Group workers must be positive": 182,
+    "SCPP_MT_WAIT must be sleep or active": 183,
+    "balanced_range requires length >= 0, parts > 0 and 0 <= part < parts": 187,
+    "Private worker startup failed": 184,
+    "thread constructor failed: Resource temporarily unavailable": 185,
+    "thread constructor failed: Operation not permitted": 186,
+    "allocation_failed": 6,
+    "empty_owner": 7,
+    "buffer_index_out_of_range": 8,
+    "buffer_full": 9,
+    "buffer_capacity_out_of_range": 10,
+    "buffer_truncate_out_of_range": 11,
+    "string_capacity_out_of_range": 12,
+    "string_index_out_of_range": 13,
+    "string_range_out_of_range": 14,
+    "string_length_out_of_range": 15,
+    "output_failed": 16,
+    "negative_vector_capacity": 17,
+    "vector_too_large": 18,
+    "negative_vector_size": 19,
+    "sequence_index_out_of_range": 20,
+    "hash_missing_key": 21,
+    "hash_reserve_size_limit": 22,
+    "duplicate_initializer_key": 23,
+    "hash_append_key_overflow": 24,
+    "power_negative_exponent": 25,
+    "power_overflow": 26,
+    "unordered_comparison": 27,
+    "Invalid value for enum helper": 28,
+    "invalid_decimal_text": 29,
+    "text_number_out_of_range": 30,
+    "negative_string_repeat": 31,
+    "string_repeat_too_large": 32,
+    "Split requires a nonempty separator": 33,
+    "division_overflow": 34,
+    "Search position must be nonnegative": 35,
+    "Substring count requires a nonempty needle": 36,
+    "Substring count offset outside subject": 37,
+    "Substring count length outside subject": 38,
+    "Byte comparison limit must be nonnegative": 39,
+    "str_increment(): Argument #1 ($string) must not be empty": 40,
+    "str_increment(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters": 41,
+    "str_pad(): Argument #3 ($pad_string) must not be empty": 42,
+    "str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH": 43,
+    "chunk_split(): Argument #2 ($length) must be greater than 0": 44,
+    "wordwrap(): Argument #3 ($break) must not be empty": 45,
+    "wordwrap(): Argument #4 ($cut_long_words) cannot be true when argument #2 ($width) is 0": 46,
+    "CSV separator must be one byte": 47,
+    "CSV enclosure must be one byte": 48,
+    "CSV escape must be empty or one byte": 49,
+    "carrier_no_value": 50,
+    "Search offset outside subject": 51,
+    "Byte value must be between 0 and 255": 52,
+    "number_format_too_large": 53,
+    "invalid_object_cast": 54,
+    "inactive_union_member": 55,
+    "Recursive require_once": 56,
+    "coalesce_selected_branch_has_no_usable_value_domain": 57,
+    "ownership_empty_access": 58,
+    "result_no_error": 59,
+    "result_requires_real_error": 60,
+    "text builder byte length overflow": 61,
+    "environment name must not contain NUL": 62,
+    "Segment bounds": 63,
+    "Segment index": 64,
+    "Overlapping read and write segments": 65,
+    "Overlapping exclusive segments": 66,
+    "Split limit must be nonnegative": 67,
+    "absent_exception": 68,
+    "negative text builder reserve": 69,
+    "negative string parts reserve": 70,
+    "string parts byte length overflow": 71,
+    "vector": 72,
+    "boxed_scalar_kind": 73,
+    "packed_integer_key_limit": 74,
+    "boxed_expected_container": 75,
+    "dynamic_requires_container": 76
+  },
+  "inline_boxed_scalars": {
+    "version": 1,
+    "geometry": {"size": 24, "alignment": 8},
+    "tags": {"null_t": 0, "bool_t": 1, "int64": 2, "float64": 3},
+    "families": {
+      "mixed": {"echo": ["php"], "interpolation": ["php"]},
+      "dynamic": {"echo": ["php"], "interpolation": []}
+    },
+    "extraction": {"explicit_cast": ["int64", "string"]}
+  },
+  "nullable_storage": {
+    "nullable_string": {
+      "payload": "string",
+      "kind": "reserved_byte",
+      "size": 24,
+      "alignment": 8,
+      "offset": 23,
+      "null": 255
+    },
+    "nullable_vector": {
+      "payload": "vector",
+      "kind": "reserved_owner",
+      "member": "items",
+      "members": {"items": null},
+      "size": 16,
+      "alignment": 8,
+      "offset": 0,
+      "counter_bits": 32,
+      "shared_value": true,
+      "null": [null, 1, 0]
+    },
+    "nullable_hash": {
+      "payload": "hash",
+      "kind": "reserved_owner",
+      "member": "keys",
+      "members": {"keys": null, "values": null, "hashes": "i64", "buckets": "i64"},
+      "size": 64,
+      "alignment": 8,
+      "offset": 0,
+      "counter_bits": 32,
+      "shared_value": true,
+      "null": [null, 1, 0]
+    }
+  },
+  "text": {
+    "record": "StringStorage",
+    "failures": ["string_capacity_out_of_range", "string_index_out_of_range", "string_range_out_of_range", "string_length_out_of_range", "invalid_decimal_text", "text_number_out_of_range", "negative_string_repeat", "string_repeat_too_large", "Search position must be nonnegative", "Substring count requires a nonempty needle", "Substring count offset outside subject", "Substring count length outside subject", "Byte comparison limit must be nonnegative", "str_increment(): Argument #1 ($string) must not be empty", "str_increment(): Argument #1 ($string) must be composed only of alphanumeric ASCII characters", "str_pad(): Argument #3 ($pad_string) must not be empty", "str_pad(): Argument #4 ($pad_type) must be STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH", "chunk_split(): Argument #2 ($length) must be greater than 0", "wordwrap(): Argument #3 ($break) must not be empty", "wordwrap(): Argument #4 ($cut_long_words) cannot be true when argument #2 ($width) is 0", "CSV separator must be one byte", "CSV enclosure must be one byte", "CSV escape must be empty or one byte", "Search offset outside subject", "Byte value must be between 0 and 255", "number_format_too_large", "text builder byte length overflow", "negative text builder reserve", "negative string parts reserve", "string parts byte length overflow", "vector", "allocation_failed"],
+    "builder": {
+      "record": "TextBuilderStorage",
+      "field": "bytes",
+      "storage": {"size": 24, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true},
+      "operations": {
+        "create": {"mode": "create", "result": "text_builder", "parameters": []},
+        "reserve_bytes": {"mode": "write", "result": "void", "parameters": ["int64"]},
+        "capacity_bytes": {"mode": "read", "result": "int64", "parameters": []},
+        "byte_len": {"mode": "read", "result": "int64", "parameters": []},
+        "append_string": {"mode": "write", "result": "void", "parameters": ["string"]},
+        "append_int": {"mode": "write", "result": "void", "parameters": ["int64"]},
+        "append_bool": {"mode": "write", "result": "void", "parameters": ["bool_t"]},
+        "to_string": {"mode": "read", "result": "string", "parameters": []},
+        "take_string": {"mode": "write", "result": "string", "parameters": []},
+        "clear": {"mode": "write", "result": "void", "parameters": []}
+      }
+    },
+    "field": "bytes",
+    "parts_builder": {
+      "record": "StringPartsStorage",
+      "field": "parts",
+      "storage": {"size": 32, "alignment": 8, "inert_default": true, "fallible_default": false, "fallible_copy": true},
+      "operations": {
+        "create": {"mode": "create", "result": "string_parts_builder", "parameters": []},
+        "reserve": {"mode": "write", "result": "void", "parameters": ["int64"]},
+        "capacity": {"mode": "read", "result": "int64", "parameters": []},
+        "count": {"mode": "read", "result": "int64", "parameters": []},
+        "byte_len": {"mode": "read", "result": "int64", "parameters": []},
+        "append_string": {"mode": "write", "result": "void", "parameters": ["string"]},
+        "append_int": {"mode": "write", "result": "void", "parameters": ["int64"]},
+        "append_bool": {"mode": "write", "result": "void", "parameters": ["bool_t"]},
+        "to_string": {"mode": "read", "result": "string", "parameters": []},
+        "clear": {"mode": "write", "result": "void", "parameters": []}
+      }
+    },
+    "inline": 23,
+    "counter_bits": 64,
+    "roles": {
+      "size_of": ["view"],
+      "read_at": ["view", "value"],
+      "decimal_value": ["view"],
+      "format_decimal": ["place", "value"],
+      "format_binary64": ["place", "value"],
+      "format_json_binary64": ["place", "value"],
+      "write_at": ["place", "value", "value"],
+      "compare_bytes": ["view", "view"],
+      "append_text": ["place", "view"],
+      "truth": ["view"]
+    },
+    "binding": {
+      "key_policies": {
+        "string": "bytes"
+      },
+      "to_string": {
+        "interface": "Stringable",
+        "method": "to_string",
+        "result": "string",
+        "identity": "r2.append_text",
+        "builders": {"string_parts_builder": ""},
+        "integers": "decimal"
+      },
+      "explicit_formatters": {
+        "float64": {
+          "symbol": "r2.format_binary64",
+          "header": ""
+        },
+        "int64": {
+          "symbol": "r2.format_decimal",
+          "header": ""
+        },
+        "uint8": {
+          "symbol": "r2.format_decimal",
+          "header": ""
+        },
+        "bool_t": {
+          "symbol": "r2.format_boolean",
+          "header": ""
+        },
+        "null_t": {
+          "symbol": "r2.format_null",
+          "header": ""
+        }
+      },
+      "string_functions": {
+        "number_format": {
+          "parameters": ["int64", "int64", "string", "string"],
+          "result": "string",
+          "implementation": "format_number",
+          "adapters": {"php": {"name": "number_format", "header": "", "symbol": "r2.format_number"}},
+          "project_selector": true,
+          "overloads": {
+            "1": {"int64": ["int64"], "float64": ["float64"]},
+            "2": {"int64": ["int64","int64"], "float64": ["float64","int64"]},
+            "4": {"int64": ["int64","int64","string","string"], "float64": ["float64","int64","string","string"]}
+          },
+          "roles": {
+            "1": {"int64": "format_int", "float64": "format_float"},
+            "2": {"int64": "format_int_precision", "float64": "format_float_precision"},
+            "4": {"int64": "format_int_full", "float64": "format_float_full"}
+          }
+        },
+        "str_replace_first": {
+          "implementation": "replace_once",
+          "parameters": ["string", "string", "string"],
+          "result": "string",
+          "adapters": {
+            "cpp": {"name": "replace_first", "symbol": "r2.replace_once", "header": ""},
+            "js": {"name": "replace", "symbol": "r2.replace_once", "header": ""}
+          },
+          "roles": ["replace_once"]
+        },
+        "strpos": {
+          "implementation": "find_first",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strpos", "symbol": "r2.first_position", "header": "", "result": "result_or_false_int64", "roles": ["first_position", "first_position_from"]},
+            "cpp": {"name": "find", "symbol": "r2.find_first", "header": ""},
+            "js": {"name": "indexOf", "symbol": "r2.index_from", "header": "", "roles": ["find_first", "index_from"]}
+          },
+          "roles": ["find_first", "find_from"],
+          "required_parameters": 2
+        },
+        "strrpos": {
+          "implementation": "find_last",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strrpos", "symbol": "r2.last_position", "header": "", "result": "result_or_false_int64", "roles": ["last_position", "last_position_from"]},
+            "cpp": {"name": "rfind", "symbol": "r2.find_last", "header": ""},
+            "js": {"name": "lastIndexOf", "symbol": "r2.index_before", "header": "", "roles": ["find_last", "index_before"]}
+          },
+          "roles": ["find_last", "find_before"],
+          "required_parameters": 2
+        },
+        "stripos": {
+          "implementation": "first_folded_position",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {"php": {"name": "stripos", "symbol": "r2.first_folded_position", "header": "", "result": "result_or_false_int64", "roles": ["first_folded_position", "first_folded_position_from"]}},
+          "roles": ["first_folded_position", "first_folded_position_from"],
+          "required_parameters": 2
+        },
+        "strripos": {
+          "implementation": "last_folded_position",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {"php": {"name": "strripos", "symbol": "r2.last_folded_position", "header": "", "result": "result_or_false_int64", "roles": ["last_folded_position", "last_folded_position_from"]}},
+          "roles": ["last_folded_position", "last_folded_position_from"],
+          "required_parameters": 2
+        },
+        "pad_start": {
+          "implementation": "pad_left_spaces",
+          "parameters": ["string", "int64", "string"],
+          "result": "string",
+          "adapters": {
+            "cpp": {"name": "pad_start", "symbol": "r2.pad_left_spaces", "header": ""},
+            "js": {"name": "padStart", "symbol": "r2.pad_left_spaces", "header": ""}
+          },
+          "roles": ["pad_left_spaces", "pad_left"],
+          "required_parameters": 2
+        },
+        "pad_end": {
+          "implementation": "pad_right_spaces",
+          "parameters": ["string", "int64", "string"],
+          "result": "string",
+          "adapters": {
+            "cpp": {"name": "pad_end", "symbol": "r2.pad_right_spaces", "header": ""},
+            "js": {"name": "padEnd", "symbol": "r2.pad_right_spaces", "header": ""}
+          },
+          "roles": ["pad_right_spaces", "pad_right"],
+          "required_parameters": 2
+        },
+        "substr_count": {
+          "implementation": "count_all",
+          "parameters": ["string", "string", "int64", "int64"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "substr_count", "symbol": "r2.count_all", "header": ""},
+            "cpp": {"name": "count_matches", "symbol": "r2.count_all", "header": ""},
+            "js": {"name": "countMatches", "symbol": "r2.count_all", "header": ""}
+          },
+          "roles": ["count_all", "count_from", "count_range"],
+          "required_parameters": 2
+        },
+        "strcmp": {
+          "implementation": "compare_full",
+          "parameters": ["string", "string"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strcmp", "symbol": "r2.compare_full", "header": ""}
+          },
+          "roles": ["compare_full"]
+        },
+        "strcasecmp": {
+          "implementation": "compare_folded",
+          "parameters": ["string", "string"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strcasecmp", "symbol": "r2.compare_folded", "header": ""}
+          },
+          "roles": ["compare_folded"]
+        },
+        "strncmp": {
+          "implementation": "compare_prefix",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strncmp", "symbol": "r2.compare_prefix", "header": ""}
+          },
+          "roles": ["compare_prefix"]
+        },
+        "strncasecmp": {
+          "implementation": "compare_prefix_folded",
+          "parameters": ["string", "string", "int64"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strncasecmp", "symbol": "r2.compare_prefix_folded", "header": ""}
+          },
+          "roles": ["compare_prefix_folded"]
+        },
+        "strnatcmp": {
+          "implementation": "compare_natural",
+          "parameters": ["string", "string"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strnatcmp", "symbol": "r2.compare_natural", "header": "", "parameter_names": ["string1", "string2"]}
+          },
+          "roles": ["compare_natural"]
+        },
+        "strnatcasecmp": {
+          "implementation": "compare_natural_folded",
+          "parameters": ["string", "string"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "strnatcasecmp", "symbol": "r2.compare_natural_folded", "header": "", "parameter_names": ["string1", "string2"]}
+          },
+          "roles": ["compare_natural_folded"]
+        },
+        "substr_compare": {
+          "implementation": "compare_rest",
+          "parameters": ["string", "string", "int64", "int64", "bool_t"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "substr_compare", "symbol": "r2.compare_rest", "header": ""}
+          },
+          "roles": ["compare_rest", "compare_range", "compare_window"],
+          "required_parameters": 3
+        },
+        "substr_replace": {
+          "implementation": "insert_at",
+          "parameters": ["string", "string", "int64", "int64"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "substr_replace", "symbol": "r2.insert_at", "header": ""}
+          },
+          "roles": ["insert_at", "replace_window"],
+          "required_parameters": 3
+        },
+        "strtr": {
+          "implementation": "translate_bytes",
+          "parameters": ["string", "string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "strtr", "symbol": "r2.translate_bytes", "header": "", "parameter_names": ["string", "from", "to"]}
+          },
+          "roles": ["translate_bytes"]
+        },
+        "nl2br": {
+          "implementation": "break_xhtml",
+          "parameters": ["string", "bool_t"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "nl2br", "symbol": "r2.break_xhtml", "header": "", "parameter_names": ["string", "use_xhtml"]}
+          },
+          "roles": ["break_xhtml", "newline_breaks"],
+          "required_parameters": 1
+        },
+        "quoted_printable_encode": {
+          "implementation": "encode_quoted",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "quoted_printable_encode", "symbol": "r2.encode_quoted", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["encode_quoted"]
+        },
+        "quoted_printable_decode": {
+          "implementation": "decode_quoted",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "quoted_printable_decode", "symbol": "r2.decode_quoted", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["decode_quoted"]
+        },
+        "str_increment": {
+          "implementation": "increment_ascii",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "str_increment", "symbol": "r2.increment_ascii", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["increment_ascii"]
+        },
+        "chunk_split": {
+          "implementation": "chunk_default",
+          "parameters": ["string", "int64", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "chunk_split", "symbol": "r2.chunk_default", "header": ""}
+          },
+          "roles": ["chunk_default", "chunk_lines", "chunk_bytes"],
+          "required_parameters": 1
+        },
+        "wordwrap": {
+          "implementation": "wrap_default",
+          "parameters": ["string", "int64", "string", "bool_t"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "wordwrap", "symbol": "r2.wrap_default", "header": ""}
+          },
+          "roles": ["wrap_default", "wrap_width", "wrap_separator", "wrap_words"],
+          "required_parameters": 1
+        },
+        "str_pad": {
+          "implementation": "pad_right_spaces",
+          "parameters": ["string", "int64", "string", "int64"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "str_pad", "symbol": "r2.pad_php", "header": ""}
+          },
+          "roles": ["pad_right_spaces", "pad_php_right", "pad_php"],
+          "required_parameters": 2
+        },
+        "str_ireplace": {
+          "implementation": "replace_folded",
+          "parameters": ["string", "string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "str_ireplace", "symbol": "r2.replace_folded", "header": "", "parameter_names": ["search", "replace", "subject", "count"], "parameters": ["string", "string", "string", "int64"], "required_parameters": 3, "reference_parameters": [3], "roles": ["replace_folded", "replace_folded_counted"]}
+          },
+          "roles": ["replace_folded"]
+        },
+        "ord": {
+          "implementation": "first_byte",
+          "parameters": ["string"],
+          "result": "int64",
+          "adapters": {
+            "php": {"name": "ord", "symbol": "r2.first_byte", "header": ""}
+          },
+          "roles": ["first_byte"]
+        },
+        "string_byte_len": {
+          "implementation": "size_of",
+          "parameters": ["string"],
+          "result": "int64",
+          "adapters": {
+            "general": {"name": "string_byte_len", "free": true, "symbol": "r2.string_byte_len", "header": ""}
+          },
+          "roles": ["size_of"]
+        },
+        "string_byte_at": {
+          "implementation": "byte_at_or_missing",
+          "parameters": ["string", "int64"],
+          "result": "int64",
+          "adapters": {
+            "general": {"name": "string_byte_at", "free": true, "symbol": "r2.string_byte_at", "header": ""}
+          },
+          "roles": ["byte_at_or_missing"]
+        },
+        "string_byte_slice": {
+          "implementation": "byte_slice",
+          "parameters": ["string", "int64", "int64"],
+          "result": "string",
+          "adapters": {
+            "general": {"name": "string_byte_slice", "free": true, "symbol": "r2.string_byte_slice", "header": ""}
+          },
+          "roles": ["byte_slice"]
+        },
+        "string_byte_slice_equals": {
+          "implementation": "byte_slice_equals",
+          "parameters": ["string", "int64", "int64", "string"],
+          "result": "bool_t",
+          "adapters": {
+            "general": {"name": "string_byte_slice_equals", "free": true, "symbol": "r2.string_byte_slice_equals", "header": ""}
+          },
+          "roles": ["byte_slice_equals"]
+        },
+        "string_byte_find": {
+          "implementation": "first_position",
+          "parameters": ["string", "string", "int64"],
+          "result": "result_or_false_int64",
+          "adapters": {
+            "general": {"name": "string_byte_find", "free": true, "symbol": "r2.string_byte_find", "header": ""}
+          },
+          "required_parameters": 2,
+          "roles": ["first_position", "byte_find_from"]
+        },
+        "string_byte_from_int": {
+          "implementation": "checked_byte",
+          "parameters": ["int64"],
+          "result": "string",
+          "symbol": "r2.checked_byte",
+          "header": "",
+          "members": [],
+          "roles": ["checked_byte"]
+        },
+        "strspn": {
+          "implementation": "span_prefix",
+          "parameters": ["string", "string", "int64", "nullable<int64>"],
+          "result": "int64",
+          "adapters": {"php": {"name": "strspn", "symbol": "r2.span_prefix", "header": ""}},
+          "roles": ["span_prefix", "span_from", "span_window"],
+          "required_parameters": 2
+        },
+        "strcspn": {
+          "implementation": "skip_prefix",
+          "parameters": ["string", "string", "int64", "nullable<int64>"],
+          "result": "int64",
+          "adapters": {"php": {"name": "strcspn", "symbol": "r2.skip_prefix", "header": ""}},
+          "roles": ["skip_prefix", "skip_from", "skip_window"],
+          "required_parameters": 2
+        },
+        "chr": {
+          "implementation": "low_byte",
+          "parameters": ["int64"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "chr", "symbol": "r2.low_byte", "header": ""}
+          },
+          "roles": ["low_byte"]
+        },
+        "strrev": {
+          "implementation": "reverse_bytes",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "strrev", "symbol": "r2.reverse_bytes", "header": ""}
+          },
+          "roles": ["reverse_bytes"]
+        },
+        "str_rot13": {
+          "implementation": "rotate_ascii",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "str_rot13", "symbol": "r2.rotate_ascii", "header": ""}
+          },
+          "roles": ["rotate_ascii"]
+        },
+        "bin2hex": {
+          "implementation": "hex_encode",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "bin2hex", "symbol": "r2.hex_encode", "header": ""}
+          },
+          "roles": ["hex_encode"]
+        },
+        "chop": {
+          "implementation": "chop",
+          "parameters": ["string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "chop", "symbol": "r2.chop", "header": ""}
+          },
+          "roles": ["trim_right", "trim_right_mask"],
+          "required_parameters": 1
+        },
+        "ucwords": {
+          "implementation": "capitalize_words",
+          "parameters": ["string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "ucwords", "symbol": "r2.capitalize_words", "header": "", "parameter_names": ["string", "separators"]}
+          },
+          "roles": ["capitalize_words", "capitalize_separated"],
+          "required_parameters": 1
+        },
+        "addslashes": {
+          "implementation": "add_slashes",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "addslashes", "symbol": "r2.add_slashes", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["add_slashes"]
+        },
+        "stripslashes": {
+          "implementation": "strip_slashes",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "stripslashes", "symbol": "r2.strip_slashes", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["strip_slashes"]
+        },
+        "urlencode": {
+          "implementation": "encode_form",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "urlencode", "symbol": "r2.encode_form", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["encode_form"]
+        },
+        "rawurlencode": {
+          "implementation": "encode_raw",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "rawurlencode", "symbol": "r2.encode_raw", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["encode_raw"]
+        },
+        "urldecode": {
+          "implementation": "decode_form",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "urldecode", "symbol": "r2.decode_form", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["decode_form"]
+        },
+        "rawurldecode": {
+          "implementation": "decode_raw",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "rawurldecode", "symbol": "r2.decode_raw", "header": "", "parameter_names": ["string"]}
+          },
+          "roles": ["decode_raw"]
+        },
+        "substr": {
+          "implementation": "slice_tail",
+          "parameters": ["string", "int64", "int64"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "substr", "symbol": "r2.slice_tail", "header": ""},
+            "cpp": {"name": "substr", "symbol": "r2.slice_tail", "header": ""},
+            "js": {"name": "slice", "symbol": "r2.slice_end", "header": "", "roles": ["slice_tail", "slice_end"]}
+          },
+          "roles": ["slice_tail", "slice_length"],
+          "required_parameters": 2
+        },
+        "str_repeat": {
+          "implementation": "repeat_bytes",
+          "parameters": ["string", "int64"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "str_repeat", "symbol": "r2.repeat_bytes", "header": "", "parameter_names": ["string", "times"]},
+            "cpp": {"name": "repeat", "symbol": "r2.repeat_bytes", "header": ""},
+            "js": {"name": "repeat", "symbol": "r2.repeat_bytes", "header": ""}
+          },
+          "roles": ["repeat_bytes"]
+        },
+        "strtolower": {
+          "implementation": "lower_ascii",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "strtolower", "symbol": "r2.lower_ascii", "header": ""},
+            "cpp": {"name": "to_lower", "symbol": "r2.lower_ascii", "header": ""},
+            "js": {"name": "toLowerCase", "symbol": "r2.lower_ascii", "header": ""}
+          },
+          "roles": ["lower_ascii"]
+        },
+        "strtoupper": {
+          "implementation": "upper_ascii",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "strtoupper", "symbol": "r2.upper_ascii", "header": ""},
+            "cpp": {"name": "to_upper", "symbol": "r2.upper_ascii", "header": ""},
+            "js": {"name": "toUpperCase", "symbol": "r2.upper_ascii", "header": ""}
+          },
+          "roles": ["upper_ascii"]
+        },
+        "ucfirst": {
+          "implementation": "upper_initial",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "ucfirst", "symbol": "r2.upper_initial", "header": ""}
+          },
+          "roles": ["upper_initial"]
+        },
+        "lcfirst": {
+          "implementation": "lower_initial",
+          "parameters": ["string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "lcfirst", "symbol": "r2.lower_initial", "header": ""}
+          },
+          "roles": ["lower_initial"]
+        },
+        "trim": {
+          "implementation": "trim_both",
+          "parameters": ["string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "trim", "symbol": "r2.trim_both", "header": ""},
+            "cpp": {"name": "trim", "symbol": "r2.ascii_trim_both", "header": "", "parameters": ["string"], "roles": ["ascii_trim_both"]},
+            "js": {"name": "trim", "symbol": "r2.ascii_trim_both", "header": "", "parameters": ["string"], "roles": ["ascii_trim_both"]}
+          },
+          "roles": ["trim_both", "trim_both_mask"],
+          "required_parameters": 1
+        },
+        "ltrim": {
+          "implementation": "trim_left",
+          "parameters": ["string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "ltrim", "symbol": "r2.trim_left", "header": ""},
+            "cpp": {"name": "trim_start", "symbol": "r2.ascii_trim_left", "header": "", "parameters": ["string"], "roles": ["ascii_trim_left"]},
+            "js": {"name": "trimStart", "symbol": "r2.ascii_trim_left", "header": "", "parameters": ["string"], "roles": ["ascii_trim_left"]}
+          },
+          "roles": ["trim_left", "trim_left_mask"],
+          "required_parameters": 1
+        },
+        "rtrim": {
+          "implementation": "trim_right",
+          "parameters": ["string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "rtrim", "symbol": "r2.trim_right", "header": ""},
+            "cpp": {"name": "trim_end", "symbol": "r2.ascii_trim_right", "header": "", "parameters": ["string"], "roles": ["ascii_trim_right"]},
+            "js": {"name": "trimEnd", "symbol": "r2.ascii_trim_right", "header": "", "parameters": ["string"], "roles": ["ascii_trim_right"]}
+          },
+          "roles": ["trim_right", "trim_right_mask"],
+          "required_parameters": 1
+        },
+        "str_starts_with": {
+          "implementation": "starts_with",
+          "parameters": ["string", "string"],
+          "result": "bool_t",
+          "adapters": {
+            "php": {"name": "str_starts_with", "symbol": "r2.starts_with", "header": ""},
+            "cpp": {"name": "starts_with", "symbol": "r2.starts_with", "header": ""},
+            "js": {"name": "startsWith", "symbol": "r2.starts_with", "header": ""}
+          },
+          "roles": ["starts_with"]
+        },
+        "str_ends_with": {
+          "implementation": "ends_with",
+          "parameters": ["string", "string"],
+          "result": "bool_t",
+          "adapters": {
+            "php": {"name": "str_ends_with", "symbol": "r2.ends_with", "header": ""},
+            "cpp": {"name": "ends_with", "symbol": "r2.ends_with", "header": ""},
+            "js": {"name": "endsWith", "symbol": "r2.ends_with", "header": ""}
+          },
+          "roles": ["ends_with"]
+        },
+        "str_contains": {
+          "implementation": "contains",
+          "parameters": ["string", "string"],
+          "result": "bool_t",
+          "adapters": {
+            "php": {"name": "str_contains", "symbol": "r2.contains", "header": ""},
+            "cpp": {"name": "contains", "symbol": "r2.contains", "header": ""},
+            "js": {"name": "includes", "symbol": "r2.contains", "header": ""}
+          },
+          "roles": ["contains"]
+        },
+        "str_replace": {
+          "implementation": "replace_all",
+          "parameters": ["string", "string", "string"],
+          "result": "string",
+          "adapters": {
+            "php": {"name": "str_replace", "symbol": "r2.replace_all", "header": "", "parameter_names": ["search", "replace", "subject", "count"], "parameters": ["string", "string", "string", "int64"], "required_parameters": 3, "reference_parameters": [3], "roles": ["replace_all", "replace_counted"]},
+            "cpp": {"name": "replace_all", "symbol": "r2.replace_every", "header": "", "roles": ["replace_every"]},
+            "js": {"name": "replaceAll", "symbol": "r2.replace_every", "header": "", "roles": ["replace_every"]}
+          },
+          "roles": ["replace_all"]
+        },
+        "strlen": {
+          "implementation": "byte_length",
+          "parameters": ["string"],
+          "result": "int64",
+          "members": {},
+          "symbol": "r2.size_of",
+          "header": ""
+        }
+      },
+      "string_index_write": {
+        "key": "int64",
+        "value": "uint8",
+        "name": "set_byte"
+      },
+      "string_index_read": {
+        "key": "int64",
+        "result": "uint8",
+        "name": "byte_at"
+      },
+      "string_view": {
+        "header": ""
+      }
+    }
+  }
+}

@@ -1,0 +1,93 @@
+function reader_range(int $part, int $mode): segment_range {
+    echo "R", $part;
+    if ($mode === 1 && $part === 1) return balanced_range(3, 1, 0);
+    if ($part === 2) return balanced_range(2, 3, 2);
+    return balanced_range(2, 1, 0);
+}
+
+function writer_range(int $part, int $mode): segment_range {
+    echo "H", $part;
+    if ($mode === 12 && $part === 1) return balanced_range(3, 1, 0);
+    return balanced_range(2, 2, $part);
+}
+
+function read_scalar(Reading $value): int {
+    return match ($value) {
+        Reading::Missing => 0,
+        Reading::Measured($n) => $n,
+        Reading::Enabled($b) => $b ? 1 : -1,
+    };
+}
+
+$entry = Reading::Measured(4);
+$flag = Reading::Enabled(true);
+$rows vector<Reading> = [];
+$rows[] = $entry;
+$rows[] = $flag;
+$alias = &$rows;
+$hash hash<Reading,int> = [17 => $entry, 41 => $flag];
+$hash_alias = &$hash;
+$text hash<Reading,string> = ["name" => $entry, "flag" => $flag];
+$text_alias = &$text;
+$marker vector<int> = [2];
+$prior vector<int> = [91, 92, 93, 94];
+$mode = cli_argc() - 1;
+try {
+    if ($mode === 0) {
+        $prior = mt_join(mark(segment($marker, 0, 1)), read_count(segment($rows, 0, 2)),
+                         read_count(segment($rows, 1, 1)));
+    } elseif ($mode === 1 || $mode === 2) {
+        $prior = parallel (workers: 2) {
+            mark(segment($marker, 0, 1));
+            job (each: $part in 0 ..< 3, read: $values = segment($rows, reader_range($part, $mode))) {
+                return read_count($values);
+            }
+        };
+    } elseif ($mode === 3) {
+        $prior = mt_join(mark(segment($marker, 0, 1)), write_count(segment($rows, 0, 1)),
+                         write_count(segment($alias, 1, 1)), read_count(segment($rows, 2, 0)));
+    } elseif ($mode === 4) {
+        $prior = mt_join(mark(segment($marker, 0, 1)), write_count(segment($rows, 0, 1)),
+                         write_count(segment($alias, 0, 1)));
+    } elseif ($mode === 5 || $mode === 6) {
+        $prior = parallel (workers: 2) {
+            mark(segment($marker, 0, 1));
+            job (each: $part in 0 ..< 3, write: $values = segment($alias, reader_range($part, $mode - 4))) {
+                return write_count($values);
+            }
+        };
+    } elseif ($mode === 7) {
+        $prior = parallel { read_keys(segment($hash, 0, 1)); write_count_hash(segment($hash_alias, 1, 1)); };
+    } elseif ($mode === 8) {
+        $prior = parallel {
+            mark(segment($marker, 0, 1));
+            read_keys(segment($hash, 0, 1));
+            write_count_hash(segment($hash_alias, 0, 1));
+        };
+    } elseif ($mode === 9) {
+        $prior = parallel {
+            mark(segment($marker, 0, 1));
+            write_count_hash(segment($hash, 0, 1));
+            read_keys(segment($hash_alias, 2, 1));
+        };
+    } elseif ($mode === 10) {
+        $prior = parallel { read_text_hash(segment($text, 0, 1)); write_text_hash(segment($text_alias, 1, 1)); };
+    } elseif ($mode === 11 || $mode === 12) {
+        $prior = parallel (workers: 2) {
+            mark(segment($marker, 0, 1));
+            job (each: $part in 0 ..< 2, write: $values = segment($hash_alias, writer_range($part, $mode))) {
+                return write_count_hash($values);
+            }
+        };
+    } else {
+        $source_index = $mode - 13;
+        $prior = parallel {
+            mark(segment($marker, 0, 1));
+            copy_hash(segment($hash, 1, 1), segment($hash_alias, $source_index, 1));
+        };
+    }
+} finally {
+    echo "|", $marker[0], "|";
+    foreach ($prior as $value) { echo $value, ":"; }
+    if ($mode >= 13) { echo "|", read_scalar($hash[17]), ":", read_scalar($hash[41]); }
+}

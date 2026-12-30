@@ -1,0 +1,10 @@
+$cache weak_hash<Subject,string> = [];
+$dead ?Subject = new Subject(0);
+$live = new Subject(1);
+$replacement = new Subject(2);
+$cache["stale"] = weak($dead);
+$cache["first"] = weak($live);
+$cache["second"] = weak($live);
+$dead = null;
+visit($cache, $cache, $replacement);
+echo "\n";

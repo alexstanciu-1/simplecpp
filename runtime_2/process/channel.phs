@@ -1,0 +1,121 @@
+class PersistentProcessChannel {
+    private int $token = 0;
+    private int $deadline = 0;
+
+    public function acquire(const string &$executable, const string &$cwd, const string &$wire, int $count): void {
+        $token = 0;
+        $error = 0;
+        $stage = process_channel_launch($executable, $cwd, $wire, $count, $token, $error);
+        if ($stage !== 0) { throw process_child_failure(child_start_message($stage, $error)); }
+        $this->token = $token;
+    }
+
+    private function require_open(): void {
+        if ($this->token === 0 || !process_child_owned($this->token)) {
+            throw process_child_failure("process_channel: invalid, inherited or closed channel");
+        }
+    }
+
+    private function monotonic_now(): int {
+        $now = process_channel_now();
+        if ($now < 0) { throw process_child_failure("process_channel/clock: " . process_child_error_text(-$now)); }
+        return $now;
+    }
+
+    public function renew(int $timeout): void {
+        $this->require_open();
+        if ($timeout <= 0 || $timeout > 2147483647) {
+            throw process_child_failure("process_channel: invalid timeout");
+        }
+        $now = $this->monotonic_now();
+        $delay = $timeout * 1000000;
+        $this->deadline = $now > 9223372036854775807 - $delay ? 9223372036854775807 : $now + $delay;
+    }
+
+    public function step(const string &$wire, int &$sent): string {
+        $this->require_open();
+        $size = strlen($wire);
+        if ($sent < 0 || $sent > $size) { throw process_child_failure("process_channel: invalid send offset"); }
+        $delivered = false;
+        try {
+            $ready = 0;
+            while ($ready === 0) {
+                $left = $this->deadline - $this->monotonic_now();
+                if ($left <= 0) { throw process_child_failure("process_channel: timed out"); }
+                $timeout = 1 + ($left - 1) / 1000000;
+                $ready = process_channel_ready($this->token, $sent < $size ? 1 : 0, $timeout);
+                if ($ready < 0) { throw process_child_failure("process_channel/poll: " . process_child_error_text(-$ready)); }
+            }
+            if (($ready & 4) !== 0) { throw process_child_failure("process_channel: invalid descriptor"); }
+
+            $received = 0;
+            if (($ready & 1) !== 0) {
+                $received = process_channel_receive($this->token);
+                if ($received === 0) { throw process_child_failure("process_channel: worker closed its output"); }
+                if ($received < 0 && $received !== -4 && $received !== -11) {
+                    throw process_child_failure("process_channel/read: " . process_child_error_text(-$received));
+                }
+            }
+            if (($ready & 2) !== 0 && $sent < $size) {
+                $written = process_channel_send($this->token, $wire, $sent);
+                if ($written > 0) { $sent += $written; }
+                elseif ($written < 0 && $written !== -4 && $written !== -11) {
+                    throw process_child_failure("process_channel/write: " . process_child_error_text(-$written));
+                }
+            }
+            $output = $received > 0 ? process_channel_take($this->token, $received) : "";
+            $delivered = true;
+            return move($output);
+        } finally {
+            if (!$delivered) { $this->close(); }
+        }
+    }
+
+    public function close(): void {
+        if ($this->token === 0) { return; }
+        if (!process_child_owned($this->token)) {
+            throw process_child_failure("process_close: inherited handle is not owned by this process");
+        }
+        $error = process_child_close_token($this->token);
+        if ($error !== 0) { throw process_child_failure("process_close: " . process_child_error_text($error)); }
+        $this->token = 0;
+    }
+
+    public function __destruct() {
+        if ($this->token !== 0) { process_child_drop($this->token); }
+    }
+}
+
+struct process_channel {
+    private ?PersistentProcessChannel $state;
+
+    public function adopt(PersistentProcessChannel $state): void { $this->state = $state; }
+    public static function owner(const process_channel &$channel): ?PersistentProcessChannel { return $channel->state; }
+}
+
+export function channel_open(const string &$executable, const vector<string> &$args, const string &$cwd): process_channel {
+    take($wire, $failure, $ok) = validated_child_arguments($executable, $args, 0, $cwd);
+    if (!$ok) { throw $failure; }
+    $owner = new PersistentProcessChannel();
+    $owner->acquire($executable, $cwd, $wire, count($args));
+    $channel process_channel;
+    $channel->adopt($owner);
+    return move($channel);
+}
+
+export function channel_renew(const process_channel &$channel, int $timeout_ms): void {
+    $owner = process_channel::owner($channel);
+    if ($owner === null) { throw process_child_failure("process_channel: invalid, inherited or closed channel"); }
+    $owner->renew($timeout_ms);
+}
+
+export function channel_step(const process_channel &$channel, const string &$wire, int &$sent): string {
+    $owner = process_channel::owner($channel);
+    if ($owner === null) { throw process_child_failure("process_channel: invalid, inherited or closed channel"); }
+    return $owner->step($wire, $sent);
+}
+
+export function channel_close(const process_channel &$channel): void {
+    $owner = process_channel::owner($channel);
+    if ($owner !== null) { $owner->close(); }
+}

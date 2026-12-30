@@ -1,0 +1,26 @@
+namespace filesystem;
+
+function sift_names(vector<string> &$names, int $root, int $length): void {
+    while ($root * 2 + 1 < $length) {
+        $child = $root * 2 + 1;
+        $right = $child + 1;
+        if ($right < $length && \filesystem_scan_compare($names, $child, $right) < 0) {
+            $child = $right;
+        }
+        if (\filesystem_scan_compare($names, $root, $child) >= 0) { return; }
+        \filesystem_scan_swap($names, $root, $child);
+        $root = $child;
+    }
+}
+
+function sort_names(vector<string> &$names): void {
+    $length = count($names);
+    // Build a max heap, then move each largest name into its final slot.
+    for ($remaining = $length >> 1; $remaining > 0; --$remaining) {
+        sift_names($names, $remaining - 1, $length);
+    }
+    for ($end = $length - 1; $end > 0; --$end) {
+        \filesystem_scan_swap($names, 0, $end);
+        sift_names($names, 0, $end);
+    }
+}

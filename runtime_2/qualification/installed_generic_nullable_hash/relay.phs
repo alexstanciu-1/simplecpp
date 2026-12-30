@@ -1,0 +1,6 @@
+function copy_optional_hash(?hash<string,string> $source): ?hash<string,string> {
+    return Values\identity($source);
+}
+function snapshot_optional_hash(const ?hash<string,string> &$source): ?hash<string,string> {
+    return Values\borrowed<?hash<string,string>>($source);
+}

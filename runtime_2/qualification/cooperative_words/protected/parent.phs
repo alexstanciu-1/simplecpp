@@ -1,0 +1,15 @@
+class Probe {
+    public function __destruct() { echo "X"; }
+}
+
+async function parent(int $seed, bool $fail): int {
+    try {
+        $local = new Probe();
+        echo "p";
+        return await child($seed, $fail);
+    } finally {
+        echo "f";
+        await async_sleep_ms(2);
+        echo "r";
+    }
+}

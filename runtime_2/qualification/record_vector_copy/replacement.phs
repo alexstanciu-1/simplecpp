@@ -1,0 +1,21 @@
+data struct Row {
+    public int $id;
+    public string $text;
+    public vector<int> $items;
+    public function __destruct() { echo "D", $this->id; }
+}
+function index_once(int $index): int { echo "K"; return $index; }
+$a Row = {id: 2, text: "original text stored past the inline budget", items: [7]};
+$b Row = {id: 5, text: "replacement text stored past the inline budget", items: [9]};
+$rows vector<Row> = [];
+$rows[] = $a;
+echo "[";
+try {
+    $rows[index_once(cli_argc() - 1)] = $b;
+    echo "]";
+} finally {
+    $current = $rows[0];
+    echo $current->id, ":", $current->text, ":", $current->items[0], "|";
+}
+echo "done|";
+return 0;

@@ -1,0 +1,16 @@
+final class SpecificFailure extends Exception {}
+
+$rows buffer<int,1>;
+$rows->construct_next(9);
+try {
+    if (cli_argc() > 1) {
+        throw new SpecificFailure();
+    }
+    echo $rows->read_initialized(1);
+} catch (SpecificFailure $failure) {
+    echo "derived|";
+} catch (Exception $failure) {
+    echo "base|", $failure->get_message(), "|";
+} finally {
+    echo "finally|", $rows->read_initialized(0), "|";
+}

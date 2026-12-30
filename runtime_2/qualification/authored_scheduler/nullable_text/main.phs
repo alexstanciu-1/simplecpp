@@ -1,0 +1,12 @@
+async function relay_optional(int $mode):?string {
+    try {return await optional_text($mode);}
+    finally {echo "C";}
+}
+$mode = (cli_argc() - 1) % 4;
+$nested = cli_argc() > 4;
+$destination ?string = "retained original destination longer than inline";
+try {
+    if ($nested) {$destination = async_wait(relay_optional($mode));}
+    else {$destination = async_wait(optional_text($mode));}
+} catch (Exception $failure) {echo $failure->get_message();}
+finally {echo "|",isset($destination),"|",$destination ?? "absent";}

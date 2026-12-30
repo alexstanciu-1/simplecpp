@@ -1,0 +1,25 @@
+async function long_timer(): int {
+    echo "S";
+    await async_sleep_ms(86400001);
+    echo "R";
+    return 17;
+}
+
+async function inner(): int {
+    echo "I";
+    await async_sleep_ms(1);
+    echo "J";
+    return 1;
+}
+
+async function outer(): int {
+    echo "O";
+    $word = async_wait(inner());
+    echo "M";
+    await async_sleep_ms(2);
+    echo "P";
+    return $word + 1;
+}
+
+if (cli_argc() === 1) echo async_wait(long_timer());
+else echo async_wait(outer());

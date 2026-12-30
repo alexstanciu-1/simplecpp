@@ -1,0 +1,78 @@
+namespace regex;
+
+function capture_names_by_group(const string &$names, int $names_start, int $stride): hash<string,int> {
+    $aliases hash<string,int> = [];
+    $bytes = strlen($names);
+    for ($at = $names_start; $at < $bytes; $at += $stride) {
+        $group = capture_name_group($names, $at);
+        $aliases[$group] = capture_name($names, $at, $stride);
+    }
+    return move($aliases);
+}
+
+function make_php_named_row(const string &$snapshot, const string &$subject, int $capture_bytes,
+                            const hash<string,int> &$aliases): hash<string,string> {
+    $groups = $capture_bytes >> 4;
+    $row hash<string,string> = [];
+    for ($group = 0; $group < $groups; ++$group) {
+        $at = $group << 4;
+        $value = capture_text($snapshot, $subject, $at);
+        if ($aliases->has($group)) {
+            $name = $aliases[$group];
+            // An unset duplicate keeps the value of the last participating capture.
+            if (!$row->has($name) || capture_offset($snapshot, $at) >= 0) {$row[$name] = $value;}
+        }
+        $row[(string)$group] = $value;
+    }
+    return move($row);
+}
+
+export function preg_named_from(const string &$pattern, const string &$subject, hash<string,string> &$matches,
+                                int $flags, int $offset): result_or_false<int> {
+    \regex_require_plain_match_flags($flags === 0);
+    $status = 0;
+    $capture_bytes = 0;
+    $stride = 0;
+    $snapshot = named_snapshot($pattern, $subject, $offset, $status, $capture_bytes, $stride);
+    if ($status !== 0) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $aliases = capture_names_by_group($snapshot, $capture_bytes, $stride);
+    $row = make_php_named_row($snapshot, $subject, $capture_bytes, $aliases);
+    $matches = move($row);
+    return $capture_bytes === 0 ? 0 : 1;
+}
+
+export function preg_named_flags(const string &$pattern, const string &$subject, hash<string,string> &$matches,
+                                 int $flags): result_or_false<int> {
+    return preg_named_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_named(const string &$pattern, const string &$subject, hash<string,string> &$matches): result_or_false<int> {
+    return preg_named_from($pattern, $subject, $matches, 0, 0);
+}
+
+
+export function preg_all_named_rows_from(const string &$pattern, const string &$subject, vector<hash<string,string>> &$matches,
+                                        int $flags, int $offset): result_or_false<int> {
+    \regex_require_named_rows_order($flags === 2);
+    $rows vector<hash<string,string>> = [];
+    take($hits, $present) = collect_named_rows($pattern, $subject, $offset, true, $rows);
+    if (!$present) {
+        $matches = [];
+        return false_sentinel;
+    }
+    $matches = move($rows);
+    return $hits;
+}
+
+export function preg_all_named_rows_flags(const string &$pattern, const string &$subject, vector<hash<string,string>> &$matches,
+                                         int $flags): result_or_false<int> {
+    return preg_all_named_rows_from($pattern, $subject, $matches, $flags, 0);
+}
+
+export function preg_all_named_rows(const string &$pattern, const string &$subject,
+                                   vector<hash<string,string>> &$matches): result_or_false<int> {
+    return preg_all_named_rows_from($pattern, $subject, $matches, 0, 0);
+}

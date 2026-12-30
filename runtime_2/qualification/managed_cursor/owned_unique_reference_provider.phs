@@ -1,0 +1,7 @@
+function &fail_owner_slot(unique<CapturedOwner> &$owner): unique<CapturedOwner> {
+    if ($owner->n === 9) {
+        echo "fail|";
+        throw new Exception("reference failed");
+    }
+    return $owner;
+}

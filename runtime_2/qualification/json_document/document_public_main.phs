@@ -1,0 +1,47 @@
+$root = retained_root();
+$copy = $root;
+$items json_node = json_node_member($copy, "items");
+$kind string = json_node_kind($items);
+$size int = json_node_size($items);
+$key string = json_node_key($copy, 1);
+$present bool = json_node_has($copy, "0");
+$missing bool = json_node_has($copy, "absent");
+if ($kind !== "array" || $size !== 5 || $key !== "0" || !$present || $missing) { return 1; }
+$node json_node = json_node_at($items, 0);
+$token string = json_node_number($node);
+if ($token !== "1e0" || is_success(json_node_int($node)) || is_success(json_node_at($copy, 0))) { return 2; }
+take($node, $access_error, $found) = json_node_at($items, 1);
+if (!$found) { throw $access_error; }
+$flag bool = json_node_boolean($node);
+take($node, $access_error, $found) = json_node_at($items, 2);
+if (!$found) { throw $access_error; }
+$text string = json_node_string($node);
+if (!$flag || $text !== "a\0b" || is_success(json_node_boolean($node))) { return 3; }
+take($node, $access_error, $found) = json_node_at($items, 3);
+if (!$found) { throw $access_error; }
+$small int = json_node_int($node);
+take($node, $access_error, $found) = json_node_at($items, 4);
+if (!$found) { throw $access_error; }
+if ($small !== -9223372036854775808 || is_success(json_node_int($node))) { return 4; }
+if (is_success(json_node_member($copy, "absent")) || is_success(json_node_at($items, -1)) || is_success(json_node_key($items, 0))) { return 5; }
+$leaf json_node = json_node_member($copy, "0");
+$leaf_kind string = json_node_kind($leaf);
+if ($leaf_kind !== "null") { return 6; }
+
+$why ?json_parse_error = null;
+$document json_document = json_document_parse("{}", $why);
+take($document, $error, $ok) = json_document_parse('{"a":0,"\u0061":1}', $why);
+if ($ok || $why === null || $why->category !== "duplicate_key" || $why->byte_offset !== 7
+    || $error->get_message() !== '<json>: byte 7 at $["\u0061"]: duplicate object key "\u0061"') { return 7; }
+$original json_node = json_document_root($document);
+$original_kind string = json_node_kind($original);
+if ($original_kind !== "object") { return 8; }
+if (is_success(json_document_parse("[[]]", $why, 1)) || $why === null || $why->category !== "depth") { return 9; }
+if (is_success(json_document_parse("123", $why, 0)) || $why === null || $why->category !== "invalid_limit") { return 10; }
+$wire = '"?"';
+$wire[1] = (byte)255;
+if (is_success(json_document_parse($wire, $why)) || $why === null || $why->category !== "utf8" || $why->byte_offset !== 1) { return 11; }
+take($document, $error, $ok) = json_document_parse("[]", $why, 256);
+if (!$ok) { throw $error; }
+if ($why !== null) { return 12; }
+echo "verified";

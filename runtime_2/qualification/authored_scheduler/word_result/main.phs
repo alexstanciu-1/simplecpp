@@ -1,0 +1,18 @@
+$mode = cli_argc();
+$prior int = 41;
+try {
+    if ($mode <= 2 || $mode === 5) {
+        $result = async_wait(produce_result($mode === 2));
+        if (is_success($result)) echo "V", (int)$result;
+        else echo "V[", $result->error()->get_message(), "]";
+        if (take($prior) = $result) echo "T";
+    }
+    else {
+        $result = async_wait(relay_result($mode === 4));
+        if (is_success($result)) echo "V", (int)$result;
+        else echo "V[", $result->error()->get_message(), "]";
+        if (take($prior) = $result) echo "T";
+    }
+}
+catch (Exception $failure) {echo "C[", $failure->get_message(), "]";}
+echo "|", $prior;

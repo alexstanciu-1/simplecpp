@@ -1,0 +1,42 @@
+if (cli_argc() === 1) {
+    $status = check_frame_owner_slots();
+    if ($status !== 0) { return $status; }
+    return check_frame_construction_failure();
+}
+if (cli_argc() === 2) {
+    $unopened = guarded_two_owners();
+    if (FrameOwnerSerial::$next !== 0) { return 1; }
+    echo "unopened|";
+    return 0;
+}
+$first weak<FrameOwner>;
+$last weak<FrameOwner>;
+{
+    $cursor = guarded_two_owners();
+    foreach ($cursor as $item) {
+        $first = $item;
+        echo "first ", lock($first)->id, "|";
+        break;
+    }
+    if (cli_argc() === 3) { FrameOwnerSerial::$fail = true; }
+    try {
+        foreach ($cursor as $item) {
+            $last = $item;
+            echo "second ", lock($last)->id, "|";
+            if (cli_argc() !== 6) { break; }
+        }
+        if (cli_argc() === 3) { return 2; }
+        if (cli_argc() === 5) { throw new Exception("consumer failed"); }
+    } catch (Exception $failure) { echo $failure->get_message(), "|"; }
+    finally {
+        if (!$first->is_empty()) { echo lock($first) === null ? "first expired|" : "first live|"; }
+    }
+}
+if ($first->is_empty() || lock($first) !== null) { return 3; }
+if (cli_argc() === 3) {
+    if (!$last->is_empty() || FrameOwnerSerial::$next !== 1) { return 4; }
+} else {
+    if ($last->is_empty() || lock($last) !== null) { return 5; }
+}
+echo "retired|";
+return 0;

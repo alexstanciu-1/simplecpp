@@ -1,0 +1,40 @@
+function inspect_invoice(const InvoiceProjection &$view):void {
+    if (!$view->Id->Seen) echo "id:omitted";
+    else {
+        $value = $view->Id->Value;
+        if ($value === null) echo "id:null"; else echo "id:", (int)$value;
+    }
+    if (!$view->DeliveryNote->Seen) echo "|note:omitted";
+    else {
+        if ($view->DeliveryNote->Value === null) echo "|note:null"; else echo "|note:object";
+    }
+    if ($view->Number->Seen) echo "|number:", $view->Number->Value; else echo "|number:omitted";
+}
+
+$args = cli_arguments();
+$wire string = $args[1];
+if (count($args) > 2 && $args[2] === "encode-only") {
+    $output string = "heap-backed destination longer than inline";
+    $reason Exception;
+    $written bool;
+    take($output, $reason, $written) = encode_invoice($wire);
+    if (!$written) echo "error|", $reason->get_message(), "|", $reason->get_file(), "|", $reason->get_line(), "|";
+    echo $output;
+    return 0;
+}
+if (count($args) > 2) {
+    $checked InvoiceProjection = decode_invoice($wire);
+    inspect_invoice($checked);
+    return 0;
+}
+$seed string = '{"Number":"heap-backed destination longer than inline"}';
+$prior InvoiceProjection = decode_invoice($seed);
+$error Exception;
+$ok bool;
+take($prior, $error, $ok) = decode_invoice($wire);
+if ($ok) {
+    $output string = encode_invoice($wire);
+    echo "ok|", $output;
+} else {
+    echo "error|", $error->get_message(), "|", $error->get_file(), "|", $error->get_line(), "|", $prior->Number->Value;
+}

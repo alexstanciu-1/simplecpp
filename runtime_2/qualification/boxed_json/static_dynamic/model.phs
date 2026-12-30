@@ -1,0 +1,1 @@
+class Registry {public static dynamic $data;}

@@ -1,0 +1,27 @@
+function scan(read_segment<Row> $rows):int {
+    return $rows[0]->n;
+}
+
+function scan_bad(read_segment<Row> $rows):int {
+    return $rows[1]->n;
+}
+
+function increment(segment<Row> $rows):int {
+    $rows[0]->n += 2;
+    return $rows[0]->n;
+}
+
+function count_rows(read_hash_segment<Row,string> $rows):int {
+    foreach ($rows as $key => $row) {
+        if ($key === "first\0row") return $row->n;
+    }
+    return 0;
+}
+
+function change_rows(hash_segment<Row,string> $rows):int {
+    foreach ($rows as $row) {
+        $row->n += 2;
+        return $row->n;
+    }
+    return 0;
+}

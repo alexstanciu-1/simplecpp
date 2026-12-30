@@ -83,3 +83,42 @@ $output = $emitter->finish();
 if (!str_contains($output, '@scpp_hash_byte_iteration_next') || substr_count($output, '.raw = load i8, ptr') !== 2) {
 	throw new \RuntimeException('Expected byte loads for native boolean and unsigned byte visits');
 }
+
+// A resident backend must recheck retained uses even without a source edit.
+require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
+require_once __DIR__ . '/../05_backend/emit_llvm/program.php';
+$prepare = static function (string $expression): prepared_program {
+	$files = [];
+	foreach (['main.phs'=>'echo narrow(2); return 0;', 'lib.phs'=>'function narrow(int $x):int{return ' . $expression . ';}'] as $path => $text) {
+		$files[$path] = new source_file($path, $text, flavor::php);
+	}
+	return (new Program_Frontend())->prepare_sources('main.phs', $files, new entry_target(31));
+};
+foreach ([false, true] as $llvm) {
+	$emit = static fn($program, $old = null, $changed = []) => $llvm
+		? new llvm_program_output($program, $old, $changed, [])
+		: Lowered_Cpp_Program::emit($program, $old, $changed);
+	$uses = static fn($output, $path) => $llvm ? $output->sources[$path]->requirements : $output->requirements[$path];
+	$program = $prepare('(int)(byte)$x');
+	$old = $emit($program);
+	$required = $uses($old, 'lib.phs');
+	$provided = $required->all() + $uses($old, 'main.phs')->all();
+	$edge = $llvm ? 'symbol:scpp_generic_integer_error' : 'header:scpp/conversions.hpp';
+	if (!isset($provided['checked-byte'], $provided[$edge])) throw new \RuntimeException("Missing checked conversion or $edge");
+	foreach (array_keys($provided) as $role) {
+		$program->session->bind_value_abi($program->session->value_abi(), services: array_diff_key($provided, [$role=>true]));
+		try {
+			$emit($program, $old);
+			throw new \LogicException("Accepted missing $role");
+		} catch (\RuntimeException $error) {
+			if (!str_contains($error->getMessage(), $role)) throw $error;
+		}
+	}
+	$program->session->bind_value_abi($program->session->value_abi(), services: $provided);
+	if ($uses($emit($program, $old), 'lib.phs') !== $required) throw new \RuntimeException('Expected retained service uses');
+	$program = $prepare('$x & 1');
+	$edited = $uses($emit($program, $old, ['lib.phs'=>true]), 'lib.phs')->all();
+	if (isset($edited['checked-byte']) || isset($edited[$edge]) || $edited !== $uses($emit($program), 'lib.phs')->all()) {
+		throw new \RuntimeException('Stale checked conversion after final use was removed');
+	}
+}

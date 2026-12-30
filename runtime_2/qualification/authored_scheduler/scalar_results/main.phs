@@ -1,0 +1,44 @@
+async function relay_fraction(int $mode):float {
+    return await produce_fraction($mode);
+}
+
+async function relay_falseable(int $mode):result_or_false<int> {
+    return await produce_falseable($mode);
+}
+
+async function relay_boolean_alternative(int $mode):result_or_bool<int> {
+    return await produce_boolean_alternative($mode);
+}
+
+$mode = (cli_argc() - 1) % 4;
+$relayed = cli_argc() > 4;
+$fraction float = 91.5;
+$falseable int = 92;
+$alternative int = 93;
+
+try {
+    if ($relayed) $fraction = async_wait(relay_fraction($mode));
+    else $fraction = async_wait(produce_fraction($mode));
+} catch (Exception $failure) { echo $failure->get_message(); }
+echo "|", $fraction, ";";
+
+try {
+    $result = $relayed ? async_wait(relay_falseable($mode)) : async_wait(produce_falseable($mode));
+    if ($result === false) echo "false";
+    else {
+        $falseable = (int)$result;
+        echo "value";
+    }
+} catch (Exception $failure) { echo $failure->get_message(); }
+echo "|", $falseable, ";";
+
+try {
+    $result = $relayed ? async_wait(relay_boolean_alternative($mode)) : async_wait(produce_boolean_alternative($mode));
+    if ($result === false) echo "false";
+    elseif ($result === true) echo "true";
+    else {
+        $alternative = (int)$result;
+        echo "value";
+    }
+} catch (Exception $failure) { echo $failure->get_message(); }
+echo "|", $alternative;

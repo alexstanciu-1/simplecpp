@@ -1,0 +1,17 @@
+namespace filesystem;
+
+export function exists(const string &$path): bool {
+    return filesystem_path_exists($path);
+}
+
+export function is_file(const string &$path): bool {
+    return filesystem_path_is_file($path);
+}
+
+export function is_dir(const string &$path): bool {
+    return filesystem_path_is_dir($path);
+}
+
+export function is_link(const string &$path): bool {
+    return filesystem_path_is_link($path);
+}

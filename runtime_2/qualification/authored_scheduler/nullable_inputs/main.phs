@@ -1,0 +1,17 @@
+function later(?string &$source, bool $fail):bool {
+    $source = "changed";
+    echo "arg|";
+    return $fail;
+}
+$mode = cli_argc() - 1;
+$fail = $mode % 2 === 1;
+$kind = $mode % 6;
+$source ?string = null;
+if ($kind < 2) $source = str_repeat("Header\0", 8);
+elseif ($kind < 4) $source = "";
+$prior = "previous destination";
+try {
+    if ($mode < 6) $prior = async_wait(observe_text($source, later($source, $fail)));
+    else $prior = async_wait(relay_nullable($source, later($source, $fail)));
+} catch (Exception $failure) { echo $failure->get_message(), "|"; }
+echo "delivery:", $prior, ":", $source ?? "absent", "|";

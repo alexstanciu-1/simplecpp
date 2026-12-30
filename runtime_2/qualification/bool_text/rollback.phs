@@ -1,0 +1,7 @@
+$prior string = "old";
+try {
+    $source = select_text(6);
+    take($prior) = $source;
+} finally {
+    echo $prior;
+}

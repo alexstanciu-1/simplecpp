@@ -1,0 +1,16 @@
+struct Resource {
+    public int $id;
+    public function __destruct() { echo $this->id; }
+}
+function create_shared(int $id):shared<Resource> {
+    $item shared<Resource> = new Resource();
+    $item->id = $id;
+    return $item;
+}
+function create_unique(int $id):unique<Resource> {
+    $item unique<Resource> = new Resource();
+    $item->id = $id;
+    return move($item);
+}
+function observe(shared<Resource> $item):weak<Resource> { return weak($item); }
+function inspect(shared<Resource> $item):int { return $item->id; }

@@ -36,6 +36,7 @@ def check(mode, work):
                 subprocess.run(['opt-18', '-passes=' + pipeline, '-disable-output', code], check=True)
         native = root / 'compiler/05_backend/emit_llvm/native'
         units += [native / n for n in ('entry.cpp', 'owners.cpp', 'cleanup.cpp')]
+        units.extend(work.glob(code.name + '.bindings.cpp'))
         if args.case in ('await', 'finally', 'finally_transfer', 'handler'):
             units.append(native / 'tasks.cpp')
         if args.case in ('cursor_parameters', 'composite_cleanup', 'generator_calls', 'generator_nested_foreach', 'finally', 'finally_transfer', 'handler'):

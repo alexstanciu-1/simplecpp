@@ -1,0 +1,8 @@
+namespace fields;
+
+const int PHP_QUERY_RFC1738 = 1;
+const int PHP_QUERY_RFC3986 = 2;
+
+function encode_url_bytes(const string &$input, bool $raw): string {
+    return $raw ? \rawurlencode($input) : \urlencode($input);
+}

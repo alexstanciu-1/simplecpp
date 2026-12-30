@@ -1,0 +1,13 @@
+$n = 10;
+$next int = forward_edit(advance_word(...),$n);
+echo $next, ":", $n, "|";
+$byte byte = 21;
+echo edit_byte(advance_byte(...),$byte), ":", (int)$byte, "|";
+$float float = 6.5;
+echo edit_float(advance_float(...),$float), ":", $float, "|";
+$prior = 77;
+try {
+    $prior = forward_edit(advance_word(...),$n);
+} finally {
+    echo "finally|", $prior, ":", $n, "|";
+}

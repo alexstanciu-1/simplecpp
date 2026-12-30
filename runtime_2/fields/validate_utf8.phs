@@ -1,0 +1,59 @@
+namespace fields;
+
+export function validate_utf8(const string &$input): bool {
+    return \json_document_internal\invalid_utf8_offset($input) === -1;
+}
+
+export function count_codepoints(const string &$input): int {
+    $bytes = strlen($input);
+    $offset = 0;
+    $count = 0;
+    while ($offset < $bytes) {
+        $width = \json_document_internal\validated_width($input, $offset, $bytes);
+        if ($width === 0) { return $bytes; }
+        $offset += $width;
+        ++$count;
+    }
+    return $count;
+}
+
+// Advance within already validated text and stop at its byte extent.
+function advance_codepoints(const string &$input, int $offset, int $bytes, int $units): int {
+    while ($offset < $bytes && $units > 0) {
+        $offset += \json_document_internal\validated_width($input, $offset, $bytes);
+        --$units;
+    }
+    return $offset;
+}
+
+export function codepoint_at(const string &$input, int $index): int {
+    $valid = validate_utf8($input);
+    $bytes = strlen($input);
+    if ($index < 0 || $index >= $bytes) { return -1; }
+    if (!$valid) { return (int)$input[$index]; }
+
+    $offset = advance_codepoints($input, 0, $bytes, $index);
+    if ($offset === $bytes) { return -1; }
+    $width = \json_document_internal\validated_width($input, $offset, $bytes);
+    $scalar = (int)$input[$offset];
+    if ($width === 1) { return $scalar; }
+    $scalar &= 127 >> $width;
+    for ($byte = 1; $byte < $width; ++$byte) {
+        $scalar = ($scalar << 6) | ((int)$input[$offset + $byte] & 63);
+    }
+    return $scalar;
+}
+
+export function slice_codepoints(const string &$input, int $start, int $length): string {
+    $valid = validate_utf8($input);
+    $bytes = strlen($input);
+    if ($start < 0 || $start >= $bytes || $length <= 0) { return ""; }
+    if (!$valid) {
+        $remaining = $bytes - $start;
+        return substr($input, $start, $length < $remaining ? $length : $remaining);
+    }
+
+    $begin = advance_codepoints($input, 0, $bytes, $start);
+    $end = advance_codepoints($input, $begin, $bytes, $length);
+    return substr($input, $begin, $end - $begin);
+}
