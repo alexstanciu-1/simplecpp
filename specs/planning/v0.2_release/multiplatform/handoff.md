@@ -368,3 +368,33 @@ modes. WebView2 has a separate provider and remains open.
 [Apple package attempt](https://github.com/alexstanciu-1/simplecpp/actions/runs/52763664869)
 failed at the first platform consumer because the relocated LLVM inputs
 lacked libLTO.dylib. Recheck the full tool dependency closure after repair.
+
+## Desktop observation and embedded replay
+
+The desktop SDK supplies a scoped writable byte suffix to the selected
+OS version provider. Run `python3 -B runtime_2/qualification/platform/check_output.py`
+on Linux to verify signature rejection, both counter widths, existing
+content, heap storage, zero capacity, failure, over-reporting and private
+access. The installed version query matched the live WSL2 and Windows
+11 hosts. The embedded smoke ABI keeps the optional version absent. Both
+shell and Python publishers must include the embedded declaration.
+
+Windows WebView2 passed the native installed Debug and Release replay
+with the private loader receipt. The real provider retained readiness,
+served HTML and folder pages, isolated a loopback website and returned
+to NeedsHost after detachment. Core returned NotInSdk. Windows 10,
+missing-runtime behavior and browser cache retirement still need evidence.
+
+[Apple run 52764836325](https://github.com/alexstanciu-1/simplecpp/actions/runs/52764836325)
+passed the system error and combined Wide clients but failed to resolve
+the optional WebView observer for a platform-only client. bc91052e
+provides a weak fallback. The Mach-O link check selected that fallback
+alone and the strong provider with a UI host. Native replay is required.
+[Package run 52764963952](https://github.com/alexstanciu-1/simplecpp/actions/runs/52764963952)
+reached the read-only directory retirement step before failing to move it.
+
+The d8870916 replay corrects the missing shell declaration and Linux
+locale probe arguments. Follow [native Linux](https://github.com/alexstanciu-1/simplecpp/actions/runs/52766530472),
+[Linux Wide](https://github.com/alexstanciu-1/simplecpp/actions/runs/52766530459),
+[Linux cross](https://github.com/alexstanciu-1/simplecpp/actions/runs/52766530492)
+and [Apple](https://github.com/alexstanciu-1/simplecpp/actions/runs/52766530482).

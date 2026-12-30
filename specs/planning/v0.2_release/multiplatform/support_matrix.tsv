@@ -38,3 +38,7 @@ windows11-x86_64	native	FastCGI responder	Debug and Release, binary, oversize, a
 wsl2-x86_64	native	SystemException	lock open, typed rethrow, missing pin, contention, declaration mismatch and recovery in both build profiles with mismatch in Debug	41510cc3 WSL2
 windows11-x86_64	native	SystemException	Win32 missing path code 3, typed rethrow, missing pin, contention in both modes and changed declaration rejection in Debug	41510cc3 Windows build 26300
 windows11-x86_64	native	UI	native window aliases, events, final release and import selection in both modes	41510cc3 Windows build 26300
+windows11-x86_64	native	WebView2	HTML, folder, isolated website, evaluation and host transitions in Debug and Release	3a5fe099 with desktop observation changes on Windows build 26300
+windows11-x86_64	native	platform_info version	10.0.26300, changed inputs rejected and restored, Core NotInSdk in both profiles	3934d415 Windows host
+wsl2-x86_64	native	platform_info version	live 6.6.87.2-microsoft-standard-WSL2 in both modes	3934d415 WSL2
+macos-arm64	native	SystemException	typed lock error and rollback, both modes	41510cc3 CI 52764836325, separate platform-only link failure
