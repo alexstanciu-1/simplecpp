@@ -89,3 +89,61 @@ Windows Sandbox was unavailable on the test PC. The generated guest
 configuration has not run in a clean VM. Neither the local environment
 check nor the missing fixed-runtime probe establishes the behavior of a
 machine without an installed WebView2 engine.
+
+## Rehearse application-only deployment
+
+Use the [producer](../../qualification/platform/windows/standalone.py)
+on the builder with a private pack. This creates a fresh local trial
+with the Debug and Release application files, their SHA-256 receipts
+and a [Windows PowerShell observer](../../qualification/platform/windows/standalone.ps1).
+It removes the temporary project and build tree before returning.
+Keep the trial local. Use a disposable builder copy if retiring the
+entire SDK after producing the applications.
+
+```powershell
+python.exe -B runtime_2/qualification/platform/windows/standalone.py 'C:\private Wide' 'C:\scratch\Wide trial'
+```
+
+Repeat with the Core pack and a separate destination. In a fresh x64
+Windows PowerShell session, enter a trial directory. The observer uses
+only Windows and the trial files. The Wide fixture needs the installed
+Evergreen WebView2 runtime.
+
+```powershell
+Set-Location 'C:\scratch\Wide trial'
+& ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $pwd 'standalone.ps1')))) -TrialRoot $pwd
+```
+
+For each mode the observer creates a blank application directory and
+copies only the checked EXE and, for Wide, the checked Connector/C DLL.
+It starts the EXE directly with a new environment containing SystemRoot,
+windir, System32-only PATH, private TEMP and TMP, and WebView2 flags to
+disable background networking and first-run prompts. No SDK, development
+library, compiler or source paths are supplied. The application performs
+JSON, query encoding and a binary file round trip with an embedded NUL.
+Wide additionally selects the twelve modules, calls Connector/C against
+a unique absent local named pipe, checks regex callbacks and receives
+a real WebView2 ready event. The observer inspects loaded modules at a
+bounded handshake, resumes the program and checks exact output, empty
+stderr, zero status and file cleanup. An unexpected image outside Windows,
+the deployed files or the versioned WebView2 engine path fails the trial.
+
+On Windows 11 build 26300 both modes ran after removing the temporary
+producer SDKs and project trees. A changed application-local DLL was
+rejected before launch. Both profiles passed again after restoration.
+Core loaded its EXE and three Windows
+images. Wide loaded its EXE, the deployed libmariadb.dll, 51 Windows
+images and EmbeddedBrowserWebView.dll from the installed engine. These
+counts describe the observed machine. A snapshot can miss transient
+loads and excludes browser subprocesses.
+
+The local inventory found no usable Sandbox or Windows container tooling.
+The only reachable registered VirtualBox guest ran Windows XP. Four
+other registered guest configurations were unavailable. Ordinary
+privileges did not expose Hyper-V guest inventory. The existing hosted
+workflow uses Windows Server developer images. No guest was started
+and no package was uploaded. The installed OS, registry, developer
+tools, browser and networking remained on the machine. Application
+isolation cannot establish clean Windows 11 installation or offline
+behavior. That claim requires a separate run of the prepared guest
+trial above on an eligible host. Windows 10 22H2 remains experimental.
