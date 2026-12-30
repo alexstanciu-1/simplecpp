@@ -13,11 +13,11 @@ def inventory(source, core, work):
     shutil.copytree(core, sdk, symlinks=True)
     records = {}
 
-    def record(name, command, expected=None):
+    def record(name, command, expected=None, env=None):
         log = work / (name + '.log')
         with log.open('wb') as out:
             try:
-                status = subprocess.run(command, cwd=work, stdout=out, stderr=subprocess.STDOUT, timeout=90).returncode
+                status = subprocess.run(command, cwd=work, stdout=out, stderr=subprocess.STDOUT, env=env, timeout=90).returncode
             except subprocess.TimeoutExpired:
                 status = 'timeout'
         if status == 0 and expected is not None and log.read_bytes() != expected:
@@ -78,7 +78,14 @@ echo dt_format_iso_utc($epoch);
     if all(records['datetime_' + key] == 0 for key in ('utc', 'clock', 'date', 'strtotime')):
         client('datetime', source / 'compiler/tests/fixtures/lowered_ir/datetime_module',
                expected=b'86400:x:0:1:86400')
-    publish('regex')
+    pcre2 = Path(__file__).with_name('pcre2.py').resolve()
+    engine = work / 'pcre2'
+    if record('pcre2_input', [sys.executable, '-B', pcre2, engine]):
+        shutil.copyfile(engine / 'input.json', work / 'pcre2-input.json')
+        if record('regex', ['php', sdk / 'publish_regex.php', '--pcre2-input=' + str(engine / 'input.json')],
+                  env=os.environ | {'C_INCLUDE_PATH': str(engine)}):
+            record('pcre2_notice', [sys.executable, '-B', pcre2, sdk, engine])
+            client('callbacks', fixtures / 'regex/general_callback_table', expected=None)
     if publish('io'):
         client('unix', fixtures / 'io_unix_endpoint', ['peer.sock'])
     publish('process_peak_rss', '--activate')
