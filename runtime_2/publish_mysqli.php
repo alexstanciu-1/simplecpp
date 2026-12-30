@@ -12,9 +12,13 @@ require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
 
+const MARIADB_INPUT_OPTION = '--mariadb-input=';
+
 try {
-	if ($argc !== 2 || $argv[1] !== '--activate') {
-		throw new \RuntimeException('Usage: publish_mysqli.php --activate');
+	$packaged = (Sdk_Target::descriptor()['static_companions']['mysqli-connector-companion'] ?? null) === 'runtime-mysqli';
+	if (($argv[1] ?? null) !== '--activate' || ($packaged
+		? $argc !== 3 || !str_starts_with($argv[2], MARIADB_INPUT_OPTION) : $argc !== 2)) {
+		throw new \RuntimeException('Usage: publish_mysqli.php --activate [--mariadb-input=RECEIPT]');
 	}
 	$catalog = __DIR__ . '/runtime_2/module.json';
 	$runtime = json_decode((string)@file_get_contents($catalog), true, flags: JSON_THROW_ON_ERROR);
@@ -24,9 +28,23 @@ try {
 	}
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
-	$companion = Llvm2_Target::system_companion('runtime_mysqli_library', $clang, __DIR__);
+	$work = __DIR__ . '/mysqli-build';
+	$input = null;
+	$probe_path = "$work/abi";
+	if ($packaged) {
+		require_once "$root/host/llvm_coff.php";
+		require_once __DIR__ . '/runtime_2/platform/windows/companion_input.php';
+		$input = Windows_Companion_Input::stage('mariadb', substr($argv[2], strlen(MARIADB_INPUT_OPTION)), $work);
+		$link = [$input->archive, ...Llvm_Coff::link_flags()];
+		$probe_path .= '.exe';
+	} else {
+		$companion = Llvm2_Target::system_companion('runtime_mysqli_library', $clang, __DIR__);
+		$link = [$companion];
+	}
 	$command = [$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror'];
-	if (Sdk_Target::descriptor()['object']['format'] === 'macho') {
+	if ($input !== null) {
+		array_push($command, '-I', $input->include);
+	} elseif (Sdk_Target::descriptor()['object']['format'] === 'macho') {
 		$lib = dirname($companion);
 		if (basename($lib) === 'mariadb') $lib = dirname($lib);
 		$include = dirname($lib) . '/include';
@@ -40,7 +58,6 @@ try {
 	if ($host->exit_code !== 0 || $host->stdout === '') {
 		throw new \RuntimeException("Incompatible Runtime 2 mysqli Connector/C ABI\n" . $host->stderr);
 	}
-	$work = __DIR__ . '/mysqli-build';
 	$prepared = "$work/package";
 	$output = dirname($catalog) . '/mysqli';
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
@@ -52,18 +69,21 @@ try {
 	};
 	$manifest = __DIR__ . '/mysqli/' . $module;
 	$config->bind_sdk($facts, $prepared);
-	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $host, $manifest) {
+	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $host, $manifest, $input) {
 		$libraries = new Library_Build($config, $facts, "$work/dependencies", true);
 		$session = $libraries->session($manifest, $work);
 		$session->type_availability->bind_runtime_mysqli_engine();
+		if ($input !== null) {
+			$session->entry->dependencies['runtime-mysqli-connector'] = new module('runtime-mysqli-connector', $work, artifacts: [$input->archive]);
+		}
 		return $libraries->publish($session, $work, $prepared, mysqli_ir: $host->stdout);
 	});
 	$pin = basename(dirname($report['interface']));
 	$package = library_package::load($prepared, 'runtime-mysqli', $pin, Llvm2_Target::abi());
 	Authored_Roles::runtime_mysqli($package);
 	$probe = Native_Build::execute([...$command,
-		__DIR__ . '/mysqli/link_probe.c', $package->artifacts[0], $companion, '-o', "$work/abi"], __DIR__);
-	if ($probe->exit_code !== 0 || Native_Build::execute(["$work/abi"], $work)->exit_code !== 0) {
+		__DIR__ . '/mysqli/link_probe.c', $package->artifacts[0], ...$link, '-o', $probe_path], __DIR__);
+	if ($probe->exit_code !== 0 || Native_Build::execute([$probe_path], $work)->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 mysqli Connector/C library\n" . $probe->stderr);
 	}
 	$generation = "$output/$pin";
@@ -73,6 +93,7 @@ try {
 	foreach ([$report['interface'], ...$package->artifacts] as $file) {
 		Library_Build::write("$generation/" . basename($file), file_get_contents($file));
 	}
+	$input?->publish_notice($generation);
 	library_package::load($output, 'runtime-mysqli', $pin, Llvm2_Target::abi());
 	Library_Build::write("$output/module.json", file_get_contents("$prepared/module.json"));
 	$runtime['modules']['mysqli'] = 'mysqli';

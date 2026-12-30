@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 $option = $argv[2] ?? '';
 $known = in_array($option, ['--lexical', '--datetime', '--process', '--platform'], true)
-    || str_starts_with($option, '--pcre2-input=') || str_starts_with($option, '--curl-input=');
+    || str_starts_with($option, '--pcre2-input=') || str_starts_with($option, '--curl-input=')
+    || str_starts_with($option, '--mariadb-input=');
 if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || !$known)) || !is_file($argv[1])) {
     throw new RuntimeException('Run replay_sdk.sh from WSL with the staged SDK directory');
 }
@@ -93,6 +94,10 @@ try {
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);
     if (($argv[2] ?? '') === '--platform') {
         echo invoke(['python.exe', '-B', __DIR__ . '/../check_observation.py', $sdk]);
+        return;
+    }
+    if (str_starts_with($option, '--mariadb-input=')) {
+        echo invoke(['python.exe', '-B', __DIR__ . '/mariadb_client.py', $sdk, substr($option, strlen('--mariadb-input='))]);
         return;
     }
     if (str_starts_with($option, '--curl-input=')) {

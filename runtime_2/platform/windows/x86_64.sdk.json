@@ -17,7 +17,11 @@
   },
   "cpu": "x86-64-v2",
   "workers": {"spin_hint": "x86-pause", "mutex_bytes": 40},
-  "static_companions": {"curl-lifecycle-companion": "runtime-curl"},
+  "runtime_dlls": {"mysqli-connector-companion": ["libmariadb.dll"]},
+  "static_companions": {
+    "curl-lifecycle-companion": "runtime-curl",
+    "mysqli-connector-companion": "runtime-mysqli"
+  },
   "import_libraries": {
     "curl-lifecycle-companion": ["ws2_32.lib", "normaliz.lib", "crypt32.lib", "secur32.lib", "bcrypt.lib", "iphlpapi.lib"],
     "io-unix-endpoints-v1": ["ws2_32.lib", "advapi32.lib"]

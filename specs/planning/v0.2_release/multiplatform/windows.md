@@ -890,3 +890,29 @@ Their PE imports were kernel32, ws2_32, normaliz, crypt32, secur32, bcrypt
 and iphlpapi. The unrelated control imported only kernel32. The Linux
 system-library publisher and C probe also passed. Network transfers,
 certificate validation, Windows 10 and a release package remain unverified.
+
+### Packaged MariaDB Connector/C
+
+The [native dependency builder](../../../../runtime_2/qualification/platform/windows/service_inputs.py)
+uses the SHA-256 from the MariaDB release record for Connector/C 3.4.11.
+It builds the DLL and matching import library with Schannel and the static
+CRT. The DLL imported only Windows libraries. The [companion input](../../../../runtime_2/platform/windows/companion_input.php)
+checks every public header, import library, DLL and COPYING.LIB before
+activation. The generation includes the notice and a runtime DLL receipt.
+The host preserves 64-bit callback lengths and checks them before calling
+Connector/C with 32-bit unsigned long. The ABI probe checked the runtime
+version, initialization, close and oversized query, statement, direct
+and batch inputs.
+
+On Windows 11 build 26300 with fa9c78fe and this change,
+`bash runtime_2/qualification/platform/windows/replay_sdk.sh STAGE --mariadb-input=PATH/input.json`
+passed in Debug and Release. The [offline client](../../../../runtime_2/qualification/platform/windows/mariadb_client.py)
+used a unique missing local named pipe plus invalid arguments. Repeated
+builds reused their products. A corrupt staged DLL prevented a new build
+while the previous executable still ran. Restoring the DLL allowed retry.
+Copied executable sets worked with only System32 on PATH. An unrelated
+control selected no connector and clean removed both owned sets. The
+curl replay also passed after factoring companion receipt handling.
+No database server or live query was tested. Redistribution still needs
+review of Connector/C, bundled dependencies, notices and corresponding
+source. The private SDK probe does not establish release readiness.

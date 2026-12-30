@@ -12,12 +12,12 @@ require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
 
-require_once __DIR__ . '/curl/static_input.php';
+const CURL_INPUT_OPTION = '--curl-input=';
 
 try {
 	$static = (Sdk_Target::descriptor()['static_companions']['curl-lifecycle-companion'] ?? null) === 'runtime-curl';
 	if (($argv[1] ?? null) !== '--activate' || ($static
-		? $argc !== 3 || !str_starts_with($argv[2], Curl_Static_Input::OPTION) : $argc !== 2)) {
+		? $argc !== 3 || !str_starts_with($argv[2], CURL_INPUT_OPTION) : $argc !== 2)) {
 		throw new \RuntimeException('Usage: publish_curl.php --activate [--curl-input=RECEIPT]');
 	}
 	$catalog = __DIR__ . '/runtime_2/module.json';
@@ -32,7 +32,8 @@ try {
 	$probe_path = "$work/abi";
 	if ($static) {
 		require_once "$root/host/llvm_coff.php";
-		$input = Curl_Static_Input::stage(substr($argv[2], strlen(Curl_Static_Input::OPTION)), $work);
+		require_once __DIR__ . '/runtime_2/platform/windows/companion_input.php';
+		$input = Windows_Companion_Input::stage('curl', substr($argv[2], strlen(CURL_INPUT_OPTION)), $work);
 		$options = ['-DCURL_STATICLIB', '-I', $input->include];
 		$link = [$input->archive, ...Llvm_Coff::imports(['curl-lifecycle-companion']), ...Llvm_Coff::link_flags()];
 		$probe_path .= '.exe';
