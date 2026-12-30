@@ -44,6 +44,11 @@ def probe(sdk, triple, platform_id, floor, output):
 
 
 def filesystem(output):
+    symbols = run('xcrun', '--sdk', 'macosx', 'clang', '-target', 'arm64-apple-macosx15.0.0',
+                  '-std=c17', '-Wall', '-Wextra', '-Werror', '-S', '-emit-llvm', '-o', '-',
+                  Path(__file__).with_name('symbols.c'))
+    (output / 'filesystem-symbols.ll').write_text(symbols + '\n')
+    print('\n'.join(line for line in symbols.splitlines() if line.startswith('@symbol_')), flush=True)
     binary = output / 'filesystem'
     run('xcrun', '--sdk', 'macosx', 'clang', '-target', 'arm64-apple-macosx15.0.0',
         '-Wall', '-Wextra', '-Werror', Path(__file__).with_name('filesystem.c'), '-o', binary)
