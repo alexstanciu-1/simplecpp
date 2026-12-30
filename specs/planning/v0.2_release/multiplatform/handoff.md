@@ -239,3 +239,35 @@ Managed child delivery failed and the revision predated the desktop
 bindings. A successful combined profile is still required. The [Linux
 package record](linux.md) distinguishes offline SDK inputs from host
 runtime libraries and lists the separate target management checks.
+
+## Native Android hosts and SDK observations
+
+[The six cross-host jobs](https://github.com/alexstanciu-1/simplecpp/actions/runs/52758930272)
+passed at 797b5a17. Windows Server 2025 and macOS 15 each produced three
+NDK 27.2.12479018 JNI libraries. The ARM64 API 33 check ended at the ELF
+link. Linux KVM ran the four x86-64 API 33 and 35 cases. The app checks
+matched the build host, revision, archive digest and library digest before
+packaging. The APK carried the exact host-linked library. This does not
+establish local virtualization support on Windows or macOS.
+
+The [Linux Core target replay](https://github.com/alexstanciu-1/simplecpp/actions/runs/52755692932)
+completed installation, failed updates, rollback, removal and native ARM64
+execution. The Windows process replay at 82d04dbd passed both modes on build
+26300. See [Windows evidence](windows.md) for the separate PCRE2 and JSON runs.
+The [macOS candidate](https://github.com/alexstanciu-1/simplecpp/actions/runs/52758292814)
+passed original and boxed Wide selection in both modes and the isolated child
+cleanup check. The separate duplex channel timed out. The parent socket change
+at 6a505f4a needs native replay.
+
+For a fresh, writable staged SDK run
+`python3 runtime_2/qualification/platform/check_observation.py SDK`.
+The test changes and restores the observation files. Windows can use
+`bash runtime_2/qualification/platform/windows/replay_sdk.sh STAGE --platform`.
+An application selecting the platform module can call `platform_info()`.
+The SDK-authorized source unit alone can import the private observation
+functions. The current OS version field is nullable and unpopulated. Desktop
+WebView status discovery and general native projections remain open.
+The WSL2 run at ab54ba60 also matched all ten Core outcomes in each mode.
+The isolated embedded test is `python3 runtime_2/qualification/mobile/check_services.py`.
+It rejects a private import from a second source unit and a mismatched native
+return type. Run this focused test on Linux x86-64.

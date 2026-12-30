@@ -9,23 +9,25 @@ windows-server-2025-x86_64	native	Core supplementary	10 cases both modes, symlin
 windows10-x86_64	native	Core run	pending	-
 windows10-x86_64	native	Wide run	pending	-
 windows11-x86_64	native	Core run	timers, workers and JSON passed	e4e1ad3 Windows build 26300
-windows11-x86_64	native	Wide run	filesystem, IO, RSS, numeric and datetime focused passes	0eb0fc30 and 1fc8e1b3 Windows build 26300
+windows11-x86_64	native	Wide run	filesystem, IO, process, numeric, datetime, JSON and regex focused passes	0eb0fc30, 1fc8e1b3, 82d04dbd and worker 3d90b728 Windows build 26300
 macos-arm64	native	Core run	10 cases both modes	6f58314 CI 52751147567
-macos-arm64	native	Wide run	partial, child failed and desktop replay pending	dd96efd CI 52755222110
+macos-arm64	native	Wide run	four combined selections passed, separate duplex timed out	bccd1f4 CI 52758292814
 linux-x86_64	linux-arm64	cross build and run	starter passed	08b5994 CI 52745816783
 macos-arm64	ios-arm64-simulator	run	probe passed	5d8b03c CI 52742462807
 macos-arm64	ios-arm64-device	link	probe passed	5d8b03c CI 52742462807
 linux-x86_64	android-arm64-api33	link	probe passed	d1353ea CI 52741504099
 linux-x86_64	android-x86_64-api33	emulator run	probe passed	d1353ea CI 52741504099
 linux-x86_64	android-x86_64-api35	emulator run	probe passed	d1353ea CI 52741504099
-windows-x86_64	android-arm64-api33	link	pending	-
-windows-x86_64	android-x86_64-api33	emulator run	pending	-
-windows-x86_64	android-x86_64-api35	emulator run	pending	-
-macos-arm64	android-arm64-api33	link	pending	-
-macos-arm64	android-x86_64-api33	emulator run	pending	-
-macos-arm64	android-x86_64-api35	emulator run	pending	-
+windows-x86_64	android-arm64-api33	link	native NDK link passed	797b5a17 CI 52758930272
+windows-x86_64	android-x86_64-api33	emulator run	host-linked JNI passed on Linux emulator	797b5a17 CI 52758930272
+windows-x86_64	android-x86_64-api35	emulator run	host-linked JNI passed on Linux emulator	797b5a17 CI 52758930272
+macos-arm64	android-arm64-api33	link	native NDK link passed	797b5a17 CI 52758930272
+macos-arm64	android-x86_64-api33	emulator run	host-linked JNI passed on Linux emulator	797b5a17 CI 52758930272
+macos-arm64	android-x86_64-api35	emulator run	host-linked JNI passed on Linux emulator	797b5a17 CI 52758930272
 linux-x86_64	native	Core offline package	focused pass	indexed package inputs 59e640d2 CI 52755873218
 linux-x86_64	native	Wide offline package	focused pass	indexed package inputs 59e640d2 CI 52755873218
 linux-arm64	native	Core offline package	focused pass	indexed package inputs 59e640d2 CI 52755873218
 linux-arm64	native	Wide offline package	focused pass	indexed package inputs 59e640d2 CI 52755873218
-linux-x86_64	linux-arm64	optional Core offline target	starter both modes, native execution	4720cfd plus packaging 3ab7e50 CI 52751901830
+linux-x86_64	linux-arm64	optional Core offline target	install, rejection, rollback, removal, native execution	14066de4 CI 52755692932
+wsl2-x86_64	native	platform_info	private imports and four input mismatches rejected, both modes	ab54ba60 WSL2
+windows11-x86_64	native	platform_info	private imports and four input mismatches rejected, both modes	37d0079c development stage on Windows build 26300
