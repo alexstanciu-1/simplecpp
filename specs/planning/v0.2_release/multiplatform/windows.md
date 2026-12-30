@@ -464,3 +464,37 @@ with ERROR_FILE_NOT_FOUND. Invalid paths, unsupported metadata on NUL
 and invalid output slots preserved prior values. Handle counts remained
 stable. CreateSymbolicLinkW reported ERROR_PRIVILEGE_NOT_HELD. File,
 directory and dangling symbolic-link cases remain conditional and unverified.
+
+## Cooperative clock and worker host
+
+The [Core facts](../../../../runtime_2/platform/windows/core.json) describe
+the private Win64 ABI. Both clock selectors return two signed 64-bit words
+aligned to 8. The [clock](../../../../runtime_2/platform/windows/clock.c)
+uses precise FILETIME for UTC and the performance counter for monotonic time.
+The scheduler owns day chunking and continuation state. A relative sleep
+rounds up to whole milliseconds and rechecks monotonic elapsed time after
+each non-alertable wait. Windows cannot produce a POSIX remainder. A native
+error of 4 becomes status −1 so the caller never retries from unwritten
+storage. GetLastError retains the original code. A failed clock API that
+reports zero likewise returns −1.
+
+The [thread adapter](../../../../runtime_2/platform/windows/workers.c) uses
+a UCRT thread trampoline. A successful launch transfers the small callback
+record to the new worker, which releases it before borrowing its stable
+frame. A failed launch releases the record and leaves the thread slot
+untouched. Join waits for completion and closes the handle. SRW locks and
+condition variables occupy the first word of the authored 40 and 48 byte
+slots respectively. The scheduler retains its command predicates, atomics,
+wait policy and shutdown protocol. Processor count covers all active groups.
+
+Build clock.c and workers.c using the WSL flags above into clock.o and
+workers.o. Set SCPP_PROBE_CORE_OBJECTS to their Windows directory to run
+the cross-built variants alongside native objects in probe.ps1. All 14
+adapter declarations matched Clang 18 LLVM IR. On Windows 11 build 26300,
+native Clang 22 and cross-built objects passed UTC conversion, monotonic
+nondecrease, a short wait, invalid durations and unchanged remainder.
+Three workers parked and resumed with single and broadcast wakes. A rejected
+join preserved the handle for retry. Four further rounds left handle count
+unchanged. Injected failures checked native code 4, UCRT memory and permission
+errors and untouched output slots. These checks cover the physical bridge.
+Published scheduler and pool replay require the shared SDK bindings.
