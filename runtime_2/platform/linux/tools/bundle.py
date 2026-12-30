@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import tempfile
 
+from inventory import record_inventory
+
 
 def run(*args):
     return subprocess.check_output(args, text=True).strip()
@@ -172,6 +174,7 @@ def bundle(sdk, root):
     wrapper = Path(__file__).with_name("scpp")
     data["entry_points"] = {"scpp": digest(wrapper), "scpp-selector": digest(wrapper),
                             "scpp-selector.php": digest(sdk / "scpp-selector")}
+    record_inventory(sdk, root, data, digest, package)
     (root / "manifest.json").write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
     (root / "packages.txt").write_text("\n".join(data["prerequisites"]) + "\n")
     (root / "SHA256SUMS").write_text("".join(

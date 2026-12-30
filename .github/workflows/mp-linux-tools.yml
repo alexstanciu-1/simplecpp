@@ -3,7 +3,7 @@ name: Linux relocated host tools
 on:
   workflow_dispatch:
   push:
-    branches: [codex/v02-platform-linux]
+    branches: [codex/v02-linux-command]
     paths:
       - '.github/workflows/mp-linux-tools.yml'
       - 'runtime_2/platform/linux/tools/**'
@@ -26,11 +26,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: 80772290bb6a7676ccb3d94651485306b5ddb7e7
-          path: publisher
-          persist-credentials: false
       - name: Install producer tools
         run: |
           sudo add-apt-repository --yes ppa:ondrej/php
@@ -43,7 +38,7 @@ jobs:
             libcurl4-openssl-dev libmariadb-dev libpcre2-dev libfcgi-dev \
             libgtk-3-dev libwebkit2gtk-4.1-dev libjson-glib-dev
       - name: Build locally and replay inside a fresh offline Ubuntu image
-        run: bash runtime_2/qualification/platform/linux/tool-prepare.sh publisher "$RUNNER_TEMP/host" "${{ matrix.profile }}"
+        run: bash runtime_2/qualification/platform/linux/tool-prepare.sh . "$RUNNER_TEMP/host" "${{ matrix.profile }}"
       - name: Retain text evidence only
         if: always()
         uses: actions/upload-artifact@v4

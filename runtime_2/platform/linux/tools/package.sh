@@ -61,7 +61,9 @@ env -i PATH= "$sdk/scpp" doctor | grep -F "Clang $sdk/host-tools/bin/clang"
 if $cross; then env -i PATH= "$sdk/scpp" doctor --target=linux-arm64; fi
 mkdir "$work/output"
 archive="scpp-$target-$profile.tar.gz"
-tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -C "$work" -czf "$work/output/$archive" scpp
+# Provider build directories contain unpublished ABI probes, object files and compiler caches.
+tar --anchored --no-wildcards-match-slash --exclude='scpp/*-build' --exclude='scpp/targets/linux-arm64/*-build' \
+    --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -C "$work" -czf "$work/output/$archive" scpp
 cp "$sdk/host-tools/"{packages.txt,manifest.json} "$work/output/"
 (cd "$work/output" && sha256sum "$archive" packages.txt manifest.json > SHA256SUMS)
 mv -Tn -- "$work/output" "$destination"
