@@ -131,3 +131,23 @@ Keep the ordinary module selection limited to verified exports while the
 remaining operations are integrated. The independent status adapter at
 d97cc00 still needs SDK wiring and native symbolic-link coverage.
 Windows 10 execution remains open.
+
+## Native SDK checkpoint
+
+The [Apple run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52751147567)
+on macOS 15 ARM64 exercised joined source 6f58314. All ten unchanged Core
+cases passed in Debug and Release. The installed SDK also passed the
+managed timer, active and sleep worker, JSON and filesystem checks.
+Wide publication and a relocatable Apple package remain separate gates.
+
+The [Linux package run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52750181602)
+used source 8077229 with packaging changes through d9b3027. All four
+Core and Wide combinations passed on native Ubuntu 24.04 x64 and ARM64
+with a relocated read-only SDK and private build tools. Review remaining
+host libraries, notices and redistribution terms before distribution.
+
+On Windows 11 build 26300, the installed launcher passed nested timers
+and both worker waits at 11eeb1b, predicates and metadata at a456b0e,
+JSON number conversion at e4e1ad3 and 23 filesystem exports through
+fa1427b, including mutation and UTF-8 paths. This supersedes the earlier
+status adapter wiring note. Native symlink coverage remains outstanding.
