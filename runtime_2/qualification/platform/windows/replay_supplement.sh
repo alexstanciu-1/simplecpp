@@ -13,7 +13,11 @@ lane=runtime_2/qualification/platform/windows
 drivers=$(git rev-parse HEAD)
 git show "$drivers:$lane/replay_supplement.sh" | cmp - "$lane/replay_supplement.sh"
 git merge-base --is-ancestor "$pin" "$drivers"
-git diff --exit-code --stat "$pin" "$drivers" -- compiler tools runtime runtime_next runtime_2 ':!runtime_2/qualification' ':!runtime_2/platform/windows/parity.md'
+# The offline Mac consumer is a qualification script beside the producer.
+# Neither it nor the platform instructions enter the Windows driver overlay.
+git diff --exit-code --stat "$pin" "$drivers" -- compiler tools runtime runtime_next runtime_2 \
+    ':!runtime_2/qualification' ':!runtime_2/platform/windows/parity.md' \
+    ':!runtime_2/platform/apple/tools/README.md' ':!runtime_2/platform/apple/tools/consume.sh'
 source_root=$(mktemp -d)
 trap 'rm -rf -- "$source_root"' EXIT
 git archive "$pin" -- compiler tools runtime runtime_next runtime_2 | tar -xf - -C "$source_root"
