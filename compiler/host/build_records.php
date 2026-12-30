@@ -20,7 +20,7 @@ final class native_toolchain_configuration
 	public private(set) ?string $llvm_executor_path = null;
 	public private(set) bool $llvm_independent = false;
 	public private(set) bool $runtime_2 = false;
-	public private(set) bool $runtime_text_archive = false;
+	public private(set) ?string $runtime_text_archive = null;
 	/** @var list<string> Validated, ordered source packages from the compiler installation. */
 	public private(set) array $runtime_sources = [];
 	public private(set) bool $runtime_2_default_collections = false;
@@ -116,14 +116,16 @@ final class native_toolchain_configuration
 		$result->runtime_2 = true;
 		$result->runtime_sources = $sources;
 		$result->runtime_2_default_collections = $default_collections;
-		$result->runtime_text_archive = $text_archive && $result->flags === ['-O1'];
+		if ($text_archive && in_array($result->flags, [['-O1'], ['-O2']], true)) {
+			$result->runtime_text_archive = $result->flags[0];
+		}
 		return $result;
 	}
 
 	/** Compile the private authored text provider with one ELF section per function and data item. */
-	public static function runtime_text_publisher(): self
+	public static function runtime_text_publisher(string $optimization): self
 	{
-		$config = self::scalar_target(['cxx'=>'clang', 'flags'=>['-O1']]);
+		$config = self::scalar_target(['cxx'=>'clang', 'flags'=>[$optimization]]);
 		$config->flags = [...$config->flags, '-ffunction-sections', '-fdata-sections'];
 		return $config;
 	}

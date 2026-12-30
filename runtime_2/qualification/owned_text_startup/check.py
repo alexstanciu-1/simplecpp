@@ -13,6 +13,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+from support_replay import artifact_record
 from support_witnesses import horizontal_observations
 
 
@@ -31,7 +32,18 @@ def built(sdk, app, mode):
     for package in map(Path, receipt['link_inputs']):
         assert package.is_relative_to(sdk / 'runtime_2') and package.suffix == '.a', package
         assert hashlib.sha256(package.read_bytes()).hexdigest() == package.stem, package
-    return Path(os.fsdecode(stdout.strip())), generated, receipt
+    executable = Path(os.fsdecode(stdout.strip()))
+    provider = '@runtime_2/text'
+    text_pin = receipt.get('runtime_text_archive')
+    installed_indexes = (sdk / 'compiler/generated').glob('text-*.O2.native.json')
+    if mode == 'release' and provider in receipt['sources'] and any(installed_indexes):
+        assert text_pin and text_pin['format'] == 'runtime2-text-elf-sections-O2-v1', receipt
+        archives = artifact_record(app, executable, mode)['link_archives']
+        archive = sdk / 'compiler/generated' / f"text-{text_pin['sha256']}.a"
+        assert archives.get(str(archive)) == text_pin['sha256'], archives
+    else:
+        assert text_pin is None, receipt
+    return executable, generated, receipt
 
 
 def observe(generated, receipt, trial):

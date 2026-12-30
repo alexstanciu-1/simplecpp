@@ -8,14 +8,23 @@ require_once __DIR__ . '/target.php';
 /** Own the optional ELF archive published from a sealed canonical text provider. */
 final class Llvm2_Text_Archive
 {
-	private const FORMAT = 'runtime2-text-elf-sections-O1-v1';
+	private const array FORMATS = [
+		'-O1' => 'runtime2-text-elf-sections-O1-v1',
+		'-O2' => 'runtime2-text-elf-sections-O2-v1',
+	];
+
+	/** Keep Release IR available to tools that rebuild the bundle for instrumentation. */
+	public static function retains_ir(mixed $record): bool
+	{
+		return is_array($record) && ($record['format'] ?? null) === self::FORMATS['-O2'];
+	}
 
 	/** Read only the optional selection. A scalar-only build does not load the provider. */
-	public static function selection(): ?string
+	public static function selection(string $optimization): ?string
 	{
 		$generation = @file_get_contents(self::directory() . '/text.json.sha256');
 		if ($generation === false || !preg_match('/^[a-f0-9]{64}$/D', $generation)) return null;
-		$file = self::index($generation);
+		$file = self::index($generation, $optimization);
 		if (!file_exists($file) && !is_link($file)) return null;
 		$bytes = !is_link($file) && is_file($file) ? file_get_contents($file) : false;
 		if ($bytes === false) throw new \RuntimeException('Invalid canonical text archive selection');
@@ -33,10 +42,12 @@ final class Llvm2_Text_Archive
 	}
 
 	/** Verify the installed archive without accepting an application-provided native path. */
-	public static function path(mixed $record): string
+	public static function path(mixed $record, ?string $optimization = null): string
 	{
 		if (!is_array($record) || array_keys($record) !== ['format', 'abi', 'provider', 'sha256']
-			|| $record['format'] !== self::FORMAT || $record['abi'] !== Llvm2_Target::abi()
+			|| !in_array($record['format'], self::FORMATS, true)
+			|| ($optimization !== null && $record['format'] !== self::FORMATS[$optimization])
+			|| $record['abi'] !== Llvm2_Target::abi()
 			|| $record['provider'] !== Llvm2_Target::text_generation()
 			|| !is_string($record['sha256']) || !preg_match('/^[a-f0-9]{64}$/D', $record['sha256'])) {
 			throw new \RuntimeException('Incompatible canonical text archive');
@@ -50,15 +61,15 @@ final class Llvm2_Text_Archive
 	}
 
 	/** Commit the content-addressed archive before selecting it for this provider generation. */
-	public static function publish(string $bytes): string
+	public static function publish(string $bytes, string $optimization): string
 	{
 		$generation = Llvm2_Target::text_generation();
 		$digest = hash('sha256', $bytes);
-		$record = ['format'=>self::FORMAT, 'abi'=>Llvm2_Target::abi(), 'provider'=>$generation, 'sha256'=>$digest];
+		$record = ['format'=>self::FORMATS[$optimization], 'abi'=>Llvm2_Target::abi(), 'provider'=>$generation, 'sha256'=>$digest];
 		$file = self::artifact($digest);
 		Cpp_Publication::write($file, $bytes);
 		self::path($record);
-		Cpp_Publication::write(self::index($generation), json_encode($record, \JSON_THROW_ON_ERROR));
+		Cpp_Publication::write(self::index($generation, $optimization), json_encode($record, \JSON_THROW_ON_ERROR));
 		return $file;
 	}
 
@@ -67,9 +78,10 @@ final class Llvm2_Text_Archive
 		return dirname(__DIR__, 2) . '/generated';
 	}
 
-	private static function index(string $generation): string
+	private static function index(string $generation, string $optimization): string
 	{
-		return self::directory() . "/text-$generation.native.json";
+		$suffix = $optimization === '-O1' ? '' : '.O2';
+		return self::directory() . "/text-$generation$suffix.native.json";
 	}
 
 	private static function artifact(string $digest): string

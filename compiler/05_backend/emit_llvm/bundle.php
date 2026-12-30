@@ -133,7 +133,8 @@ final class Llvm_Bundle
 			|| array_any($library_services, static fn(?array $roles): bool => in_array('canonical-string', $roles ?? [], true)))) {
 			if ($text_archive !== null) {
 				$text_pin = Llvm2_Text_Archive::pin($text_archive);
-			} else {
+			}
+			if ($text_pin === null || Llvm2_Text_Archive::retains_ir($text_pin)) {
 				$path = '@runtime_2/text';
 				$name = self::unit($path);
 				$sources[$path] = $name;
@@ -235,7 +236,8 @@ final class Llvm_Bundle
 		if (!array_key_exists('bindings', $data) || ($data['bindings'] !== null)
 			|| (($data['support_sources'] ?? null) !== []) || (($data['native_sources'] ?? null) !== [])
 			|| !is_array($data['adapters'] ?? null) || !is_array($data['link_inputs'] ?? null)
-			|| (array_key_exists('runtime_text_archive', $data) && isset($data['sources']['@runtime_2/text']))
+			|| (array_key_exists('runtime_text_archive', $data)
+				&& (isset($data['sources']['@runtime_2/text']) !== Llvm2_Text_Archive::retains_ir($data['runtime_text_archive'])))
 			|| !array_is_list($data['link_inputs']) || (array_keys($data['adapters']) !== array_keys($data['sources']))
 			|| array_any($data['adapters'], static fn(mixed $parts): bool => $parts !== [])) {
 			throw new \RuntimeException('Independent LLVM cannot use native sources or C++ adapters');

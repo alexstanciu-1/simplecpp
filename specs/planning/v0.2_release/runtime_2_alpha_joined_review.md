@@ -7,7 +7,8 @@ committed worker code into one checkout before Alpha promotion review. The
 default compiler and runtime selection on the production branch still requires
 its own approval and qualification.
 
-[Alpha go/no-go](#alpha-go-no-go)
+[Qualified Alpha text-build integration](#qualified-alpha-text-build-integration)
+· [Prior Alpha go/no-go](#alpha-go-no-go)
 · [Optimized product and qualification evidence](#optimized-candidate-functional-result)
 · [Prior frozen qualification and rollback evidence](#frozen-alpha-functional-qualification)
 
@@ -4661,3 +4662,37 @@ The functional evidence manifest SHA-256 is
 [Sealed benchmark evidence](/tmp/scpp-r2-acdc-dev002.4YKPI0Jd/vector-inlinehint-prototype/qualification-final/evidence/packaged-performance)
 · [Independent workload calculation](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/final-555d-text-performance.json)
 · [Independent vector calculation](/tmp/scpp-r2-alpha-go-review.3xkR7dR2/final-555d-vector-performance.json)
+
+## Qualified Alpha text-build integration
+
+Alpha review now includes product `85008a53369faa414c11cdf265dc483fca2abcb9`,
+qualified on dev002 with test revision `43156f3f7ff82c12b436149a98b9609b1d95e2a1`.
+The joined tree matches the tested qualification tree outside planning files.
+Ordinary Release builds in the installed Core and Wide SDKs use the
+precompiled canonical text archive. Debug uses the sealed provider IR, which
+is also retained in Release bundles for instrumented rebuilds.
+
+The 24-job default suite passed all 992 tests. All 19 installed support
+rows passed, including 10,116 matched G03 observations, 116 G04 checks,
+145 paired Preview cases, E01 lifecycle checks and all five E06 sanitizer
+companions. Both installed switch and rollback rehearsals and the separate
+owned-text startup allocation-failure witness passed. Core was packaged on
+dev002. The isolated WSL Wide package was verified and replayed on dev002.
+
+The matched benchmark compared ordinary Release against qualified Alpha
+`555d1f4a6` on CPU 8, with nine cold-build pairs and 33 execution pairs per
+workload. The table shows arm medians and paired percentage changes.
+
+| Workload | Cold build, ms (prior → joined product) | Paired cold change | Paired execution change |
+| --- | ---: | ---: | ---: |
+| Integer vector | 1,363.39 → 563.79 | −58.73% | −0.61% |
+| Nullable integer vector | 1,366.84 → 573.89 | −58.00% | −0.05% |
+| Heap-text vector | 1,361.63 → 570.16 | −58.11% | +0.22% |
+| Long-text map | 1,432.24 → 642.27 | −54.98% | +0.28% |
+
+Every paired allocation count matched and every probe ended with zero
+outstanding blocks. The earlier unassigned warm-build overhead remains
+open. The user approved joining this qualified product to the Alpha review
+branch.
+
+[dev002 verification, package digests and raw benchmark pairs](runtime_2_text_build_dev002.json)

@@ -198,13 +198,13 @@ final class Project_Compiler
 	 * @param string[] $functions
 	 */
 	public static function llvm_report(string $path, string $facts, string $directory, bool $force,
-		array $functions /** list<string> */, ?compilation_session $session = null, bool $runtime_text_archive = false): project_build_report
+		array $functions /** list<string> */, ?compilation_session $session = null, ?string $runtime_text_archive = null): project_build_report
 	{
 		require_once __DIR__ . '/../05_backend/emit_llvm/program.php';
 		$session ??= (new Module_Loader())->load($path, $directory);
 		if ($session->type_availability->library !== null) throw new \RuntimeException('Use build to publish a library');
 		$bundle = new Llvm_Bundle($directory, independent: $session->independent_llvm);
-		$archive = $runtime_text_archive ? Llvm2_Text_Archive::selection() : null;
+		$archive = $runtime_text_archive !== null ? Llvm2_Text_Archive::selection($runtime_text_archive) : null;
 		$key = self::llvm_inputs($session, $facts, $directory, $functions, $archive);
 		$target = Native_Target::load($facts);
 		if (!$force) {
@@ -213,7 +213,7 @@ final class Project_Compiler
 		}
 		$program = (new Program_Frontend())->prepare($session, $target);
 		$output = new llvm_program_output($program, null, [], Destination_Plan::select($program, $functions));
-		if (($runtime_text_archive && Llvm2_Text_Archive::selection() !== $archive)
+		if (($runtime_text_archive !== null && Llvm2_Text_Archive::selection($runtime_text_archive) !== $archive)
 			|| self::llvm_inputs($session, $facts, $directory, $functions, $archive) !== $key) {
 			throw new \RuntimeException('Project inputs changed during LLVM emission; retry');
 		}
