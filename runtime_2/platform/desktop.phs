@@ -2,3 +2,17 @@ function capability_status(RuntimeCapability $capability): RuntimeCapabilityStat
     $ready = scpp\native\platform\observed_webview();
     return runtime_capability_status($capability, $ready !== -2, $ready);
 }
+
+function platform_info(): RuntimePlatformInfo {
+    $info = runtime_platform_identity();
+    $bytes buffer<byte,128>;
+    $written = scpp\native\platform\observed_version($bytes);
+    if ($written > 0) {
+        $version = "";
+        for ($i = 0; $i < $written; ++$i) {
+            $version .= chr((int)$bytes->read_initialized($i));
+        }
+        $info->os_version = $version;
+    }
+    return $info;
+}

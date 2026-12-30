@@ -971,12 +971,13 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_string_format) return $this->format_word($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->abi !== null) {
 			$plan = $step->abi;
-			if ($step->arguments || $step->result?->type !== 'i64' || $plan['args'] !== [] || $plan['result'] !== 'i64'
+			if ($plan['output'] !== null) return $this->native_byte_output($step, $id);
+			if ($step->arguments || ($step->result && $step->result->type !== 'i64') || $plan['args'] !== [] || $plan['result'] !== 'i64'
 				|| $step->operation !== $plan['symbol'] || $plan['release'] || $plan['read'] || $plan['output'] || $plan['record']) {
 				throw new \LogicException('Unsupported native observation projection');
 			}
 			$host = $this->external('call', ['call'=>[$step->operation, 'i64', []]]);
-			return "  $id = call $host()\n  store i64 $id, ptr " . self::operand($step->result) . "\n";
+			return "  $id = call $host()\n" . ($step->result ? "  store i64 $id, ptr " . self::operand($step->result) . "\n" : '');
 		}
 		if ($step instanceof lowered_runtime_call && $step->constant_table) return $this->constant_read($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.arguments') return $this->entry_arguments($step->result, $id);

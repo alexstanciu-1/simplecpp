@@ -68,6 +68,12 @@ architecture. `capability_status(WebView)` returns one of four results.
 | `NotInSdk` | The SDK omits this capability. |
 | `Unavailable` | The SDK includes the capability and Runtime 2 cannot use its provider in the current environment. |
 
+The desktop provider reports the running Linux kernel release (including
+the WSL2 suffix), the macOS product version, or the Windows major, minor
+and build numbers. A failed observation leaves `os_version` absent. The
+embedded smoke profile keeps the field absent. The version is informational.
+Use capability status for feature selection.
+
 Runtime 2 owns provider selection and the capability query. The compiler
 consumes the SDK's target ABI facts and ordinary authored interfaces. Each host
 shell calls a private fixture entry to obtain the Runtime 2 observation, then

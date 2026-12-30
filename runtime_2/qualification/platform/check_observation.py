@@ -10,6 +10,8 @@ import tempfile
 def check(sdk, app):
     os_name = {'Linux': 'Linux', 'Darwin': 'MacOS', 'Windows': 'Windows'}[platform.system()]
     cpu = {'x86_64': 'X86_64', 'amd64': 'X86_64', 'arm64': 'Arm64', 'aarch64': 'Arm64'}[platform.machine().lower()]
+    version = {'Linux': platform.release, 'Darwin': lambda: platform.mac_ver()[0],
+               'Windows': lambda: '.'.join(map(str, sys.getwindowsversion()[:3]))}[platform.system()]()
     launch = ['php', '-n', sdk / 'scpp'] if sys.platform == 'win32' else [sdk / 'scpp']
     (app / 'module.json').write_text(json.dumps({
         'name': 'observation', 'sources': ['main.phs', 'consumer.phs'],
@@ -20,6 +22,7 @@ def check(sdk, app):
     (app / 'consumer.phs').write_text(f'''function matches(): bool {{
         $info = platform_info();
         return $info->os === RuntimePlatformOs::{os_name}
+            && ($info->os_version ?? "") === {json.dumps(version)}
             && $info->architecture === RuntimePlatformArchitecture::{cpu};
     }}''')
 
@@ -47,7 +50,7 @@ def check(sdk, app):
         finally:
             path.write_bytes(before)
         run()
-    print(os_name, cpu, 'both modes, private access, changed inputs and recovery passed')
+    print(os_name, version, cpu, 'both modes, private access, changed inputs and recovery passed')
 
 
 if __name__ == '__main__':

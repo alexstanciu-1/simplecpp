@@ -207,6 +207,33 @@ IR;
 			. "  $id.cap = extractvalue {ptr,i64,i64} $id.v, 2\n";
 	}
 
+	/** A synchronous writer can publish only the initialized prefix of the exclusive spare range. */
+	private function native_byte_output(lowered_runtime_call $step, string $id): string
+	{
+		$plan = $step->abi;
+		$argument = $step->arguments[0] ?? null;
+		$owner = $argument?->value;
+		if (count($step->arguments) !== 1 || $argument?->kind !== 'writable_bytes' || !$owner instanceof scalar_place
+			|| !$owner->buffer || compact_buffer::child($owner->buffer) !== 'u8' || $owner->sparse
+			|| $plan['output'] !== ['parameter'=>0, 'limit'=>'available'] || $plan['inputs'] !== ['WritableBytes']
+			|| $plan['args'] !== [['ptr', 'output_data:0'], ['i64', 'output_limit:0']]
+			|| ($step->result && $step->result->type !== 'i64') || $plan['result'] !== 'i64' || $step->operation !== $plan['symbol']
+			|| $plan['release'] || $plan['read'] || $plan['record'] || $plan['write']) {
+			throw new \LogicException('Unsupported native byte output projection');
+		}
+		$host = $this->external('call', ['call'=>[$step->operation, 'i64', ['ptr', 'i64']]]);
+		$ops = $this->buffer_ops($owner->buffer);
+		$label = substr($id, 1);
+		return $this->view($owner, $id)
+			. "  $id.room = sub nuw i64 $id.cap, $id.size\n  $id.tail = getelementptr i8, ptr $id.data, i64 $id.size\n"
+			. "  $id.count = call $host(ptr $id.tail, i64 $id.room)\n  $id.ok = icmp sge i64 $id.count, 0\n"
+			. "  br i1 $id.ok, label %$label.commit, label %$label.end\n$label.commit:\n"
+			. "  $id.fits = icmp ule i64 $id.count, $id.room\n" . $this->checked("$id.fits", 'buffer_index_out_of_range')
+			. "  $id.next = add nuw i64 $id.size, $id.count\n  call void $ops.publish(ptr %$owner->name, i64 $id.next)\n"
+			. "  br label %$label.end\n$label.end:\n"
+			. ($step->result ? "  store i64 $id.count, ptr " . self::operand($step->result) . "\n" : '');
+	}
+
 	/** Construction and selected addresses follow the checked access emitted by lowering. */
 	private function sequence(lowered_sequence_op $step, string $id): string
 	{

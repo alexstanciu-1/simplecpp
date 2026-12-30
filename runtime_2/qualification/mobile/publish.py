@@ -70,6 +70,8 @@ def publish(target, output):
             shutil.copyfile(HERE / name, work / 'source' / name)
         for name in ['observation.phs', 'observation.h', 'observation.json']:
             shutil.copyfile(ROOT / 'runtime_2/platform' / name, work / 'source' / name)
+        with (work / "source/observation.phs").open("a") as source:
+            source.write("\n" + (ROOT / "runtime_2/platform/embedded.phs").read_text())
         selection = '--embedded-target=' + target
         for args in [['compiler/metadata/publish.php', (work / 'compiler/generated').as_posix(), selection],
                      ['publish_text.php', selection],

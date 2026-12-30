@@ -460,7 +460,7 @@ final class compilation_session
 	{
 		$types = $this->type_availability;
 		$service = $this->source_services[$unit->key] ?? null;
-		if ($service && $service[0] === $unit && $service[1]->allows($unit)) return $types->with_native($service[1]);
+		if ($service && $service[0] === $unit && $service[1]->allows($unit)) return $types->with_buffer_operations(true)->with_native($service[1]);
 		if ($unit === $this->system_error_source) return $types->with_error_message_parameter();
 		if ($unit === $this->field_functions) $types = $types->with_catalog_failures();
 		if ($unit === $this->field_value_error) $types = $types->with_field_value_error();

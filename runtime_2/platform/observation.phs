@@ -33,7 +33,7 @@ enum RuntimeCapability: int {
     case WebView = 0;
 }
 
-function platform_info(): RuntimePlatformInfo {
+function runtime_platform_identity(): RuntimePlatformInfo {
     $observed_os = observed_os();
     $observed_architecture = observed_architecture();
     $os RuntimePlatformOs = RuntimePlatformOs::Unknown;

@@ -68,13 +68,13 @@ final class native_abi_package
 		return new self($digest, $inputs, [], $plan);
 	}
 
-	/** Load no-argument signed-word observations from an SDK-owned source package. */
+	/** Load signed-word observations with an optional call-scoped writable suffix. */
 	public static function scalar_services(string $metadata, string $header, ?string $path = null): self
 	{
 		$row = json_decode(file_get_contents($metadata), true, flags: JSON_THROW_ON_ERROR);
 		$namespace = $row['namespace'] ?? '';
 		$unit = $row['unit'] ?? '';
-		if (($row['revision'] ?? null) !== 1 || !is_string($unit) || !preg_match('/^[a-z][a-z0-9_]*[.]phs$/D', $unit)
+		if (!in_array($row['revision'] ?? null, [1, 2], true) || !is_string($unit) || !preg_match('/^[a-z][a-z0-9_]*[.]phs$/D', $unit)
 			|| !is_string($namespace) || !str_starts_with($namespace, 'scpp\\native\\')
 			|| !preg_match('/^[a-z][a-z0-9_]*$/D', substr($namespace, strlen('scpp\\native\\'))) || !is_array($row['calls'] ?? null) || !$row['calls']) {
 			throw new \RuntimeException('Invalid native observation catalog');
@@ -82,12 +82,15 @@ final class native_abi_package
 		if ($path !== null && basename($path) !== $unit) throw new \RuntimeException('Mismatched native observation unit');
 		$calls = [];
 		foreach ($row['calls'] as $name => $binding) {
+			$writes = $row['revision'] === 2 && ($binding[2] ?? null) === ['WritableBytes'];
 			if (!is_string($name) || !preg_match('/^[a-z][a-z0-9_]*$/D', $name)
 				|| !is_string($binding[0] ?? null) || !preg_match('/^scpp_[a-z0-9_]+$/D', $binding[0])
-				|| $binding !== [$binding[0], 'i64', []]) throw new \RuntimeException('Invalid native observation binding');
+				|| $binding !== [$binding[0], 'i64', $writes ? ['WritableBytes'] : []]) throw new \RuntimeException('Invalid native observation binding');
 			$key = 'func:' . $namespace . '\\' . $name;
-			$calls[$key] = ['key'=>$key, 'symbol'=>$binding[0], 'inputs'=>[], 'args'=>[], 'result'=>'i64',
-				'release'=>null, 'read'=>null, 'record'=>null, 'write'=>[], 'output'=>null];
+			$calls[$key] = ['key'=>$key, 'symbol'=>$binding[0], 'inputs'=>$binding[2], 'result'=>'i64',
+				'args'=>$writes ? [['ptr', 'output_data:0'], ['i64', 'output_limit:0']] : [],
+				'release'=>null, 'read'=>null, 'record'=>null, 'write'=>[],
+				'output'=>$writes ? ['parameter'=>0, 'limit'=>'available'] : null];
 		}
 		return self::embedded(['units'=>[$path ?? $unit], 'headers'=>[basename($header)], 'calls'=>$calls], [$metadata, $header]);
 	}
