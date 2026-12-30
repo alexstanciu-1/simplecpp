@@ -69,6 +69,17 @@ int main(int argc, char **argv)
     DWORD flags, count;
     CHECK(GetHandleInformation(read_only, &flags) && !(flags & HANDLE_FLAG_INHERIT));
     CHECK(!WriteFile(read_only, "x", 1, &count, NULL) && GetLastError() == ERROR_ACCESS_DENIED);
+    if (CreateSymbolicLinkW(L"lock-symbol", file, SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)) {
+        CHECK(scpp_windows_lock_open("lock-symbol", WAIT_SHARED, 438) == -1 && errno == ELOOP);
+        CHECK(scpp_windows_lock_open("lock-symbol", WAIT_EXCLUSIVE, 438) == -1 && errno == ELOOP);
+        int through = scpp_windows_lock_open("lock-symbol", TRY_EXCLUSIVE, 438);
+        CHECK(through >= 0 && contended(through, 6) && !_close(through));
+        CHECK(DeleteFileW(L"lock-symbol"));
+        puts("PASS symbolic-link lock rejection and try-lock contention");
+    } else {
+        CHECK(GetLastError() == ERROR_PRIVILEGE_NOT_HELD);
+        puts("SKIP actual lock symlink (ERROR_PRIVILEGE_NOT_HELD)");
+    }
     CHECK(CreateHardLinkW(L"lock-alias", file, NULL));
     int second = scpp_windows_lock_open("lock-alias", TRY_SHARED, 438);
     CHECK(second >= 0 && !scpp_windows_lock_apply(second, 5));

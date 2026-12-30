@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: joined
-          ref: fc0a688032def94804401cad6299c4968979ae52
+          ref: dd96efd4805fcd93a1aa7ba4d9bcc02ff5ddaebc
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -49,6 +49,7 @@ jobs:
           ninja --version
           Get-Command clang, lld-link, llvm-ar, llvm-readobj, ninja, python | Select-Object Name, Source
           Copy-Item lane/runtime_2/qualification/platform/windows/probe.ps1 joined/runtime_2/qualification/platform/windows/probe.ps1 -Force
+          Copy-Item lane/runtime_2/qualification/platform/windows/lock_check.c joined/runtime_2/qualification/platform/windows/lock_check.c -Force
           $log = & ./joined/runtime_2/qualification/platform/windows/probe.ps1 | Tee-Object -FilePath "$env:RUNNER_TEMP/native.txt"
           $log
           if (($log -match 'SKIP') -or !($log -match 'PASS file, directory and dangling symbolic links')) {
@@ -69,3 +70,5 @@ jobs:
         shell: pwsh
         run: |
           python -B lane/runtime_2/qualification/platform/windows/frozen.py joined "$env:RUNNER_TEMP/sdk" "$env:RUNNER_TEMP/core"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B joined/runtime_2/qualification/platform/windows/utf8.py "$env:RUNNER_TEMP/sdk"
