@@ -56,6 +56,10 @@ cp -R "$sdk/host-tools/runtime" deployed/lib
 grep -F '@rpath/libfcgi.0.dylib' deployment.txt
 grep -F '@rpath/libmariadb.3.dylib' deployment.txt
 if grep -E 'homebrew|libLLVM|libphp' deployment.txt; then exit 1; fi
+# Darwin requires root-directory write permission to change its parent.
+# Keep the entire SDK read-only through every installed consumer above.
+chmod u+w "$sdk"
 mv "$sdk" "$work/retired"
+chmod a-w "$work/retired"
 env -i PATH= HOME="$work/home" "$work/deployed/application" | grep -Fx 'wide selection verified'
 echo 'Moved Apple SDK and detached application passed'

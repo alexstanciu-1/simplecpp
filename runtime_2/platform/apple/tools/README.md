@@ -40,3 +40,12 @@ local during qualification. Checksums cover accidental changes within a
 trusted transfer. Signatures here confer no distribution identity.
 Redistribution review, source obligations, Developer ID signing,
 notarization and independent clean-host testing remain open.
+
+The [SQLite dedication](https://sqlite.org/copyright.html) is recorded
+from the installed public header when the keg lacks a separate notice.
+For Tidy 5.8.0 the producer can set `SCPP_TIDY_NOTICE` to a local copy of
+[the matching upstream text](https://github.com/htacg/tidy-html5/blob/5.8.0/README/LICENSE.md).
+The hosted producer supplies this file and the bundler verifies its pinned
+SHA-256 before copying. The consumer never needs to retrieve notices.
+Review `review.missing_notices` in the host manifest before using any new
+input versions.

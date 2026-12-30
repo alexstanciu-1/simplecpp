@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -76,6 +77,20 @@ class Package:
                     (dest / relative).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(path, dest / relative)
                     record['notices'].append(str(relative))
+        if not record['notices'] and formula == 'sqlite':
+            # SQLite publishes its dedication in the installed public header.
+            notice = (keg / 'include/sqlite3.h').read_bytes().split(b'*/', 1)[0]
+            if notice.startswith(b'/*') and b'public domain' in notice.lower() and len(notice) < 4096:
+                (dest / 'sqlite3-header.txt').write_bytes(notice + b'*/\n')
+                record['notices'].append('sqlite3-header.txt')
+                record['notice_source'] = 'include/sqlite3.h'
+        if not record['notices'] and key == 'tidy-html5/5.8.0' and os.environ.get('SCPP_TIDY_NOTICE'):
+            notice = Path(os.environ['SCPP_TIDY_NOTICE'])
+            if digest(notice) != 'e7d0be075bc6f0426e382ae715b0f9d45b16e8bf01e216ee29d14184c3ce4643':
+                raise SystemExit('Mismatched Tidy 5.8.0 notice')
+            shutil.copyfile(notice, dest / 'LICENSE.md')
+            record['notices'].append('LICENSE.md')
+            record['notice_source'] = 'https://github.com/htacg/tidy-html5/blob/5.8.0/README/LICENSE.md'
         for file in [keg / 'INSTALL_RECEIPT.json', *keg.glob('.brew/*.rb')]:
             if file.is_file():
                 shutil.copyfile(file, dest / file.name)

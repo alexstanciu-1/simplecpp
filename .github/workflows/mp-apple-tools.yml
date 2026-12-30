@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
           path: joined
-          ref: 84c6c489e7d1dcfdf0d84bfdfb9f6abc7c7e6837
+          ref: bc91052e090a8e8d4258d191b73c554d6668f859
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -45,6 +45,9 @@ jobs:
               brew install --force-bottle "$formula"
             fi
           done
+          export SCPP_TIDY_NOTICE="$RUNNER_TEMP/tidy-license.md"
+          curl --retry 3 --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/htacg/tidy-html5/5.8.0/README/LICENSE.md -o "$SCPP_TIDY_NOTICE"
           bash apple/runtime_2/platform/apple/tools/qualify.sh joined "$RUNNER_TEMP/package" \
             2>&1 | tee "$RUNNER_TEMP/package.log"
       - name: Restore and link detached iPhone packages
