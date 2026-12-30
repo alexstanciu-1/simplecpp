@@ -186,8 +186,8 @@ utilities, timezone database and host libraries listed in `packages.txt`.
 These include libstdc++ for the compiler tools. The starter ELF depends
 only on libc.so.6. Wide adds system GTK, WebKit and JavaScriptCore, GLib,
 JSON-GLib, curl, MariaDB and FastCGI runtime libraries. Native C/C++
-development, the retained service, third-party SDK headers, foreign Wide
-targets and a complete installed regression matrix remain separate.
+development, the retained service, third-party SDK headers and a complete
+installed regression matrix remain separate.
 
 ### Optional ARM64 Core target on x86-64
 
@@ -202,7 +202,8 @@ natively after both digests matched. Only a digest crosses jobs.
 | Release | `170748e386459dd83e5aabb15abdd40466b4dbfe4eef601d5fbecee77765edfb` |
 
 The [separate-package check](https://github.com/alexstanciu-1/simplecpp/actions/runs/52755692932)
-at `14066de` reproduces both hashes on native x86-64. The
+at `14066de` reproduces both hashes on native x86-64 and under x86-64
+emulation on ARM64. Native ARM64 execution passed for both builds. The
 [package-local helper](../../../../runtime_2/platform/linux/targets.md)
 adds the ARM64 target with its own sysroot, refuses a mismatched compiler,
 and leaves the active generation intact when a staged libc script fails its
@@ -211,3 +212,46 @@ profiles, removes the target and checks that existing native products still
 match their original digests. The native SDK is mounted read-only except for
 its targets directory. Foreign execution through the x86-64 launcher is
 refused. These are private qualification archives.
+
+### Optional ARM64 Wide target on x86-64
+
+The [Wide upgrade check](https://github.com/alexstanciu-1/simplecpp/actions/runs/52758334754)
+at `bd859f9` ran on a native Ubuntu 24.04 ARM64 producer. That producer
+published the twelve-module target, ran native ABI probes, built reference
+applications and provided the ten versioned shared libraries for cross
+linking. Their ELF headers, SHA-256 digests and dpkg records were checked.
+The ARM64 Core cross sysroot supplied libm. The Wide target retained the
+package notices and the published PCRE2 and Unicode receipts. The curl
+link input came from Ubuntu's ARM64 `libcurl4t64` version
+`8.5.0-2ubuntu10.18`.
+
+On the same ARM64 runner an **emulated x86-64** Core SDK installed the
+ARM64 Core target, upgraded to Wide offline, compiled the
+[service fixture](../../../../runtime_2/qualification/platform/linux/target-wide/)
+and rolled back to Core. Both the native Core profile and the restored
+ARM64 Core profile rejected the regex request. Existing products kept their
+checksums. Each cross executable matched its native ARM64 reference byte
+for byte.
+
+| Wide ELF | SHA-256 |
+| --- | --- |
+| Debug | `ae99dcaf44c743ab22e160fae64f528903e8443d17c8a4c50b4100c707dd18a6` |
+| Release | `0176b8da0887b44087c40ae1f2c93f2f3bb5b02340594d5d91e434ffe2c8315b` |
+
+Both cross products ran on **native ARM64** in a read-only Ubuntu container
+with networking disabled and the curl runtime installed. They exercised
+two PCRE2 callback replacements, JSON mutation and curl handle aliasing,
+including a failed replacement. Both printed `{"route":"c"}|closed`.
+Neither executable needed a dynamic PCRE2 or C++ library.
+
+The [catalog and receipt check](https://github.com/alexstanciu-1/simplecpp/actions/runs/52759234958)
+at `90a4a46` reproduced both hashes and both native executions. It checked the
+twelve-module catalog and rejected a receipt missing the curl link input
+before changing the selected Core generation. The [four host package checks](https://github.com/alexstanciu-1/simplecpp/actions/runs/52759235189)
+and [compiler smoke](https://github.com/alexstanciu-1/simplecpp/actions/runs/52759235008)
+also passed at that revision.
+
+The Wide proof still needs a native x86-64 installation of the prebuilt
+ARM64 target before MP-08. The emulated host proof exercises three Wide
+services. The native desktop qualification remains separate. No SDK,
+application or shared library was uploaded.
