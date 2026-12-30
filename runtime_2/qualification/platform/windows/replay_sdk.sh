@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Copy a WSL-staged SDK into fresh native storage. Publication never mutates the stage.
 set -euo pipefail
-if [[ $# != 1 || ! -f "$1/compiler/metadata/installed-target.json" ]]; then
-    echo "Usage: bash replay_sdk.sh STAGED_WINDOWS_SDK" >&2
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && "${2:-}" != --lexical ) || ! -f "$1/compiler/metadata/installed-target.json" ]]; then
+    echo "Usage: bash replay_sdk.sh STAGED_WINDOWS_SDK [--lexical]" >&2
     exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
@@ -11,4 +11,4 @@ php_path=$("$powershell" -NoProfile -NonInteractive -Command '(Get-Command php.e
 archive=$(mktemp --suffix=.tar)
 trap 'rm -f -- "$archive"' EXIT
 tar -C "$1" -cf "$archive" .
-"$(wslpath -u "$php_path")" -n "$(wslpath -w "$here/replay_sdk.php")" "$(wslpath -w "$archive")"
+"$(wslpath -u "$php_path")" -n "$(wslpath -w "$here/replay_sdk.php")" "$(wslpath -w "$archive")" "${@:2}"

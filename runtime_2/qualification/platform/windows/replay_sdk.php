@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-if (PHP_OS_FAMILY !== 'Windows' || $argc !== 2 || !is_file($argv[1])) {
+if (PHP_OS_FAMILY !== 'Windows' || ($argc !== 2 && ($argc !== 3 || $argv[2] !== '--lexical')) || !is_file($argv[1])) {
     throw new RuntimeException('Run replay_sdk.sh from WSL with the staged SDK directory');
 }
 
@@ -83,6 +83,11 @@ try {
     invoke([...$php, "$sdk/compiler/metadata/publish.php", "$sdk/compiler/generated"]);
     invoke([...$php, "$sdk/publish_text.php"]);
     invoke([...$php, "$sdk/publish_text_archive.php", "$root/text archive", '-O2']);
+    if ($argc === 3) {
+        require __DIR__ . '/lexical.php';
+        check_lexical($sdk, $root);
+        return;
+    }
     $targets = trim(invoke([...$scpp, 'targets']));
     $doctor = invoke([...$scpp, 'doctor', "--target=$target"]);
     check($targets === "$target $triple" && str_starts_with($doctor, $targets)

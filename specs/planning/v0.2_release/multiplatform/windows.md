@@ -408,3 +408,31 @@ long path errors, sharing conflicts, read failure versus EOF, buffered
 close failure and retry. Handle counts stayed steady over 32 iterations.
 The probe covers the private adapter and CRT calls. Full module publication
 and general stream modes remain separate work.
+
+## Windows lexical paths
+
+The [authored implementation](../../../../runtime_2/platform/windows/lexical.phs)
+uses ordinary slash or backslash separators and emits forward slashes.
+Drive-relative `D:leaf` has parent `D:`. A complete UNC share is a root.
+Its basename is empty and its parent preserves any terminating separator
+run. The parent of `//host/share/leaf` is `//host/share/`. An incomplete
+`//host` also stays intact. A run of three initial slashes remains a
+separator run. Explicit verbatim and device namespaces treat only backslash
+as a separator and retain their original spelling.
+
+Lexical operations have no failure channel. These checks preserve malformed
+UTF-8, embedded NUL, case and decomposed Unicode as literal bytes. Physical
+operations validate UTF-8 separately. The [fixture](../../../../runtime_2/qualification/platform/windows/lexical_check.phs)
+covers 30 pairs and the Windows platform flag.
+
+```bash
+bash runtime_2/qualification/platform/windows/replay_sdk.sh "$windows_stage" --lexical
+```
+
+The focused replay publishes the three exports, detaches the producing
+source, builds an ordinary archive consumer and runs the AMD64 PE with
+only System32 on PATH. It passed on Windows 11 build 26300 with the joined
+11adb93 worktree plus pending Windows archive path fixes. The earlier
+4a09fd0 stage rejected a Windows archive path during LLVM input validation.
+The same cases passed on Linux with the Windows sources selected explicitly.
+This isolates the authored behavior from public filesystem module selection.
