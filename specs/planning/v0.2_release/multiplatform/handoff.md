@@ -481,3 +481,21 @@ profiles passed 9 selected outputs and 13 diagnostics, rollback, warm
 reuse and exact restoration. The new offline shell replay also passed
 locally with host tools on PATH. The clean Linux jobs must run it with
 an empty PATH in the read-only package container.
+
+## Apple private package and offline Linux fixture
+
+9bf921f0 imports the [Apple packaging run](https://github.com/alexstanciu-1/simplecpp/actions/runs/52769647656)
+harness from 2d4a12b3. The tested SDK source was 20d09927. The private
+SDK tarball SHA-256 was
+`e270057ebbf37b5d08ad4376bdf9f6451d4e5ce6a1d1c83c1751d506ca17168e`.
+The moved SDK, detached app, five ARM64 selector archives and typed Invoice
+client passed on macOS 15.8.3. The restored iOS 18 Simulator observed
+NeedsHost, Available and NeedsHost. The unsigned device target linked.
+These [iPhone smoke payloads](../../../../runtime_2/qualification/mobile/iphone/PACKAGE.md)
+remain separate from ordinary compiler target activation. The package
+review still lists SQLite 3.55.0 in missing notices. Independent clean
+host testing and distribution review remain open.
+
+361cbc7c adds the relocated executable and hash check to the Linux
+offline selector fixture. Follow [run 52771575817](https://github.com/alexstanciu-1/simplecpp/actions/runs/52771575817)
+for Core and Wide on both architectures.

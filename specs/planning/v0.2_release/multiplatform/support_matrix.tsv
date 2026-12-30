@@ -62,3 +62,6 @@ windows11-x86_64	native	typed file failures	lock open, contention, locked byte r
 wsl2-x86_64	native	project generator	focused CTest passed twice with the standard SDK	fa4556bd
 windows11-x86_64	native	private Wide SDK and selectors	installed original and boxed clients, diagnostic recovery, reuse, relink, failed edit rollback, exact restoration, detached client, SDK retirement	fa4556bd Windows build 26300 both modes
 wsl2-x86_64	native	installed Wide selectors	9 selected outputs, 13 diagnostics, warm reuse, preflight rejection, exact restoration, detached client	fa4556bd both modes with prior native deep Invoice oracle
+macos-arm64	native	private Wide package	relocated SDK and detached application, selector verification and checked failures in both modes	20d09927 with 2d4a12b3 CI 52769647656 on macOS 15.8.3
+macos-arm64	ios-arm64-simulator	restored private payload	NeedsHost to Available to NeedsHost on iOS 18	20d09927 with 2d4a12b3 CI 52769647656
+macos-arm64	ios-arm64-device	restored private payload	unsigned device link	20d09927 with 2d4a12b3 CI 52769647656
