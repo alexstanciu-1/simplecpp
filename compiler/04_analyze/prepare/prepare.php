@@ -5209,6 +5209,13 @@ final class Preparation
 			$call->settle_callable_call($binding, $signature, $this->bind_arguments($call, $target, $initializing));
 			if ($target instanceof ast_lambda_expression) {
 				$this->dependencies?->closure_call($this->enclosing_lambda ?? $this->owner, $target);
+				if (Generic_Policy::projected_locals() && $call->qualifier === call_qualifier::local
+					&& !$type->has_defaults && $signature->variadic_slot === null && $signature->reference_origin === null
+					&& Type_Resolution::lexical_word_transport($signature->result)
+					&& array_all($signature->inputs, Type_Resolution::lexical_word_transport(...))
+					&& Type_Resolution::lexical_capture_transport($target)) {
+					$target->settle_lexical_capture_call();
+				}
 				if (Generic_Policy::projected_locals() && $call->source()->flavor === flavor::php
 					&& $call->qualifier === call_qualifier::local && $binding instanceof ast_local_declaration
 					&& $binding->type_reference === null && !$type->has_capture && !$type->has_defaults
@@ -6259,7 +6266,14 @@ final class Preparation
 				&& $element === type_int64::instance();
 			$inline_filter_input = ($inline_dense && self::runtime_dense_transform_element($element, inline_filter: true))
 				|| ($inline_keyed && $identity_key);
-			$qualified_input = ($named_dense && (self::runtime_dense_transform_element($element)
+			$scan_roles = Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::POSITIONAL | Generic_Capabilities::APPEND;
+			$positional_filter = $filter && in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true)
+				&& ($roles & $scan_roles) === $scan_roles
+				&& Element_Provider::range($element) && $element->supports_collection_copy()
+				&& !Resolved_Value::allows_absence($element)
+				&& Type_Resolution::callback_component($element)
+				&& Type_Resolution::lexical_value_transport($element);
+			$qualified_input = $positional_filter || ($named_dense && (self::runtime_dense_transform_element($element)
 					|| ($filter && self::runtime_scalar_transform_record($element))))
 				|| ($named_keyed && $key === type_string::instance() && self::runtime_required_class_transform_element($element))
 				|| $inline_filter_input || $lexical_record_filter;
@@ -6322,18 +6336,15 @@ final class Preparation
 			}
 		}
 		if ($type instanceof lambda_type_definition) {
-			if ($inline_filter_input && $type->borrows_receiver) {
-				throw new diagnostic($callback->source(), $callback->byte_start(), 'This collection filter requires a capture-free predicate in Runtime 2');
-			}
-			// Direct record predicates use the caller's lexical word and borrowed owner slots.
-			if ($lexical_record_filter && ($type->borrows_receiver || !array_all($callback->captures,
-				static fn(ast_closure_capture $capture): bool => $capture->type_def() === type_int64::instance()
-					|| ($capture->by_reference && $capture->type_def() instanceof shared_record_type_definition)))) {
-				throw new diagnostic($callback->source(), $callback->byte_start(), 'Unsupported lexical capture in this record filter');
-			}
 			$lambda = $callback instanceof ast_name_expression ? $callback->local_binding()?->initializer : $callback;
 			if ($lambda instanceof ast_lambda_expression) {
-				if (Generic_Policy::projected_locals()) $lambda->settle_lexical_collection_callback();
+				if (Generic_Policy::projected_locals()) {
+					$capture = Type_Resolution::lexical_capture_transport($lambda);
+					if ($filter && !$capture) {
+						throw new diagnostic($callback->source(), $callback->byte_start(), 'Unavailable lexical capture transport for ' . $operation->name . ' in Runtime 2');
+					}
+					if ($capture) $lambda->settle_lexical_capture_call();
+				}
 				$this->dependencies?->closure_call($this->enclosing_lambda ?? $this->owner, $lambda);
 				if ($lambda->borrowed_writes !== []) $this->invalidate_references($call, $lambda->borrowed_writes);
 			}

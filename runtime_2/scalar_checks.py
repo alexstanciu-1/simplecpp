@@ -238,7 +238,7 @@ def synchronous_named_callables(check, build, helper):
             function snapshot(float $value):function<int()> {return fn():int => (int)$value;}
             $stored=snapshot(7.5);echo $stored();
         ''', 'escaping_scalar_capture_denied', reject='Unavailable runtime service: closures')
-        build('''
+        check('''
             class Value {public int $n=7;}
             $outer=function():int {
                 $value=new Value();
@@ -246,7 +246,7 @@ def synchronous_named_callables(check, build, helper):
                 return $stored();
             };
             echo $outer();
-        ''', 'nested_owned_capture_denied', reject='Unavailable in runtime_2: closures')
+        ''', out='7', name='nested_owned_capture')
         build('$observer function<bool()>;echo $observer();', 'owned_bool_invoke_denied',
               reject=r'Unsupported scalar lowering: scpp\compiler\ast_call_expression')
     finally:

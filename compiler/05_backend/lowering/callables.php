@@ -352,14 +352,12 @@ trait Lowered_Closures
 				$captures[] = $this->value($capture->initializer);
 			}
 		}
-		// These synchronous callbacks borrow lexical slots and never materialize an owned callable.
-		$collection_callback = $e->lexical_collection_callback && array_all($e->captures, self::lexical_collection_capture(...));
 		$type = $e->type_def();
 		// A bound function pointer calls this entry without captured slots or defaults.
 		$pointer_callback_entry = $bound_pointer_callback && !$type->has_capture && !$type->has_defaults;
 		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures')
 			&& !$type->borrows_receiver
-			&& ($e->direct_collection_call || $collection_callback || $e->regex_capture_snapshot
+			&& ($e->direct_collection_call || $e->lexical_capture_call || $e->regex_capture_snapshot
 				|| $pointer_callback_entry || self::lexical_owner_slots($e, $contract, $captures));
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		if ($e->type_def()->borrows_receiver && ($receiver = $this->receiver) !== null
@@ -385,17 +383,6 @@ trait Lowered_Closures
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
 		return new lowered_closure($entry, $contract, $captures);
-	}
-
-	/** A synchronous collection callback can use an independently copied text table in its lexical scope. */
-	private static function lexical_collection_capture(ast_closure_capture $capture): bool
-	{
-		$type = $capture->type_def();
-		if (Lowered_Declarations::word_value($type) || $type === type_string::instance()) return true;
-		if ($capture->by_reference) return $type instanceof shared_record_type_definition;
-		return $type instanceof record_type_definition && $type->application?->origin->standard_family === 'hash'
-			&& $type->application->arguments === [type_string::instance(), type_string::instance()]
-			&& Type_Resolution::authored_value_call_collection($type);
 	}
 
 	/** Runtime 2 borrows lexical capture slots or receives staged by-value owner inputs.
