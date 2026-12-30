@@ -97,6 +97,7 @@ static int32_t webViewHostReady(void *context)
     self.webView = nil;
 
     NSDictionary *receipt = @{
+        @"observed_ios": UIDevice.currentDevice.systemVersion,
         @"observations": observations,
         @"failure": failure ?: (id)[NSNull null],
     };

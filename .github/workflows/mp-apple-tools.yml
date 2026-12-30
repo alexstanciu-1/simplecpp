@@ -115,7 +115,8 @@ jobs:
             ${{ runner.temp }}/phone/restored/moved pair/*.json
             ${{ runner.temp }}/phone/restored/moved pair/*.sha256
             ${{ runner.temp }}/phone/device/device.json
-            ${{ runner.temp }}/phone/ios-smoke/reports/*.json
+            ${{ runner.temp }}/phone/ios-smoke/reports/*/*.json
+            ${{ runner.temp }}/phone/ios-smoke/reports/*/*.log
             ${{ runner.temp }}/selector.log
             ${{ runner.temp }}/consumer.log
             ${{ runner.temp }}/android.log

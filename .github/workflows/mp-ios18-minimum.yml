@@ -1,0 +1,87 @@
+name: iOS 18.0 minimum Simulator
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/v02-mp-ios18-check]
+permissions:
+  contents: read
+jobs:
+  minimum:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      SCPP_PHP_EXECUTABLE: php
+      SCPP_IOS_REQUIRE_MINIMUM: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/v0.1/
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Check selection and publish the ARM64 Simulator archive
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          mobile=runtime_2/qualification/mobile
+          python3 -B "$mobile/iphone/check_simulator.py"
+          llvm="$(brew --prefix llvm@18)/bin"
+          export SCPP_MOBILE_CLANG="$llvm/clang" SCPP_MOBILE_AR="$llvm/llvm-ar"
+          {
+            git rev-parse HEAD
+            sw_vers
+            xcodebuild -version
+            xcrun --sdk iphonesimulator --show-sdk-version
+            "$SCPP_MOBILE_CLANG" --version
+            php --version
+          } | tee "$RUNNER_TEMP/ios-toolchain.log"
+          bash "$mobile/publish.sh" ios-arm64-simulator "$RUNNER_TEMP/ios-sdk"
+      - name: Locate or install the Apple iOS 18.0 runtime on this runner
+        run: |
+          set -euo pipefail
+          selector=runtime_2/qualification/mobile/iphone/simulator.py
+          runtime_id() {
+            xcrun simctl list runtimes --json | tee "$RUNNER_TEMP/ios-runtimes.json" | python3 -B "$selector"
+          }
+          runtime=$(runtime_id)
+          if [[ -z "$runtime" ]]; then
+            downloads="$RUNNER_TEMP/ios-runtime"
+            mkdir "$downloads"
+            xcodebuild -downloadPlatform iOS -exportPath "$downloads" -buildVersion 18.0
+            dmg=$(python3 -c 'from pathlib import Path; import sys; image, = Path(sys.argv[1]).rglob("*.dmg"); print(image)' "$downloads")
+            xcodebuild -importPlatform "$dmg"
+            for attempt in {1..30}; do
+              runtime=$(runtime_id)
+              if [[ -n "$runtime" ]]; then break; fi
+              sleep 2
+            done
+          fi
+          if [[ -z "$runtime" ]]; then
+            echo "iOS 18.0 runtime unavailable. Minimum execution remains unverified." >&2
+            exit 1
+          fi
+          device=$(xcrun simctl create "Simple C++ iOS 18.0" com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")
+          echo "SCPP_MINIMUM_DEVICE=$device" >> "$GITHUB_ENV"
+      - name: Require observed iOS 18.0 and three WKWebView observations
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/ios-sdk"
+          bash runtime_2/qualification/mobile/iphone/run.sh "$sdk" "$(jq -er .sha256 "$sdk/manifest.json")" \
+            "$RUNNER_TEMP/ios-smoke" "$SCPP_MINIMUM_DEVICE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-18-0-minimum-receipts
+          path: |
+            ${{ runner.temp }}/ios-toolchain.log
+            ${{ runner.temp }}/ios-runtimes.json
+            ${{ runner.temp }}/ios-sdk/manifest.json
+            ${{ runner.temp }}/ios-smoke/reports/minimum/*.json
+            ${{ runner.temp }}/ios-smoke/reports/minimum/*.log
+            ${{ runner.temp }}/ios-smoke/*.log

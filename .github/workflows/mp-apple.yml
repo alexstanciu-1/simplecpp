@@ -76,11 +76,7 @@ jobs:
           bash "$mobile/publish.sh" ios-arm64-device "$RUNNER_TEMP/ios-device"
           python3 -B "$mobile/iphone/device.py" "$RUNNER_TEMP/ios-device" "$sdk" "$RUNNER_TEMP/device"
           xcrun simctl list devices available
-          udid=$(xcrun simctl list devices available --json | jq -er '
-            [.devices | to_entries[] | select(.key | contains(".iOS-18-")) |
-             .value[] | select(.isAvailable and (.name | startswith("iPhone")))] |
-             sort_by(.name != "iPhone SE (3rd generation)") | first.udid')
-          bash "$mobile/iphone/run.sh" "$sdk" "$(jq -er .sha256 "$sdk/manifest.json")" "$RUNNER_TEMP/ios-smoke" "$udid"
+          bash "$mobile/iphone/run.sh" "$sdk" "$(jq -er .sha256 "$sdk/manifest.json")" "$RUNNER_TEMP/ios-smoke"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -90,7 +86,8 @@ jobs:
             ${{ runner.temp }}/apple/filesystem-symbols.ll
             ${{ runner.temp }}/ios-sdk/manifest.json
             ${{ runner.temp }}/device/device.json
-            ${{ runner.temp }}/ios-smoke/reports/*.json
+            ${{ runner.temp }}/ios-smoke/reports/*/*.json
+            ${{ runner.temp }}/ios-smoke/reports/*/*.log
             ${{ runner.temp }}/ios-smoke/*.log
 
   staged-sdk:

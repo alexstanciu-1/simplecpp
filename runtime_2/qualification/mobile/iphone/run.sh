@@ -33,26 +33,21 @@ except subprocess.TimeoutExpired as error:
 ' "$@"
 }
 
-device_info=$(run_for 20 xcrun simctl list devices available --json | python3 -c '
-import json, sys
-requested = sys.argv[1]
-devices = [device for group in json.load(sys.stdin)["devices"].values() for device in group
-           if device.get("isAvailable") and device["name"].startswith("iPhone")
-           and device["state"] in ("Booted", "Booting", "Shutdown")
-           and (not requested or device["udid"] == requested)]
-if not devices:
-    raise SystemExit("No usable iPhone Simulator. Install a Simulator runtime or select an available iPhone UDID.")
-device = min(devices, key=lambda row: ("Booted", "Booting", "Shutdown").index(row["state"]))
-print(device["udid"], device["state"])
-' "$requested")
-read -r device state <<< "$device_info"
-
 mkdir -- "$output"
 output=$(cd -- "$output" && pwd)
+case ${SCPP_IOS_REQUIRE_MINIMUM:-0} in
+  0) policy=prefer ;;
+  1) policy=minimum ;;
+  *) echo 'SCPP_IOS_REQUIRE_MINIMUM must be 0 or 1' >&2; exit 2 ;;
+esac
+device_info=$(run_for 30 xcrun simctl list --json |
+  python3 -B "$root/simulator.py" --reports "$output/reports" --udid "$requested" --policy "$policy")
+read -r device state label <<< "$device_info"
+reports="$output/reports/$label"
+cat "$reports/simulator.json"
 app="$output/SimpleCppRuntime2IPhoneSmoke.app"
 executable="$app/SimpleCppRuntime2IPhoneSmoke"
-reports="$output/reports"
-mkdir -- "$app" "$reports"
+mkdir -- "$app"
 sdk="$output/sdk"
 mkdir -- "$sdk"
 archive="$sdk/libscpp_embedded_smoke_v1.a"
@@ -73,6 +68,7 @@ run_for 120 xcrun --sdk iphonesimulator clang -target "$triple" -isysroot "$sysr
   -framework Foundation -framework UIKit -framework WebKit \
   -Xlinker -map -Xlinker "$output/link-map.log" -o "$executable"
 python3 -B "$root/verify.py" simulator-binary "$executable"
+run_for 20 xcrun vtool -show-build "$executable" > "$reports/simulator-build.log"
 grep -F "$archive(" "$output/link-map.log" > "$output/linked-archive.log"
 run_for 20 xcrun --sdk iphonesimulator otool -L "$executable" > "$output/libraries.log"
 if grep -Eq 'libc\+\+|libstdc\+\+' "$output/libraries.log"; then
@@ -113,4 +109,4 @@ for phase in initial attached detached; do
     cp -- "$container/Documents/$phase.json" "$reports/"
   fi
 done
-python3 -B "$root/verify.py" report "$reports"
+python3 -B "$root/verify.py" report "$reports" --policy "$policy"

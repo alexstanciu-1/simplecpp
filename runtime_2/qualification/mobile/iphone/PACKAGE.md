@@ -31,3 +31,25 @@ describe the private `scpp_embedded_smoke_v1` client only. The sample
 UIKit app, Info.plist and host runner remain in the checkout. The package
 contains no Apple SDK, signing identity, simulator runtime or app bundle.
 A device link gives no evidence of execution on a physical phone.
+
+## Simulator version evidence
+
+The [runner](run.sh) prefers an available iPhone running iOS 18.0. An
+explicit UDID selects an available iOS 18.x iPhone. The host app reports
+the observed iOS version independently of the SDK version and the Mach-O
+deployment target. The verifier compares that observation with the
+selected CoreSimulator runtime. The authored platform observation keeps
+its existing null OS version. Reports for exact 18.0 go under
+`reports/minimum/`. Other 18.x runs go under `reports/later/` and do
+not establish minimum execution.
+
+Set `SCPP_IOS_REQUIRE_MINIMUM=1` to reject any other version during
+selection and receipt verification. The separate
+[minimum workflow](../../../../.github/workflows/mp-ios18-minimum.yml)
+runs by dispatch or a push to `codex/v02-mp-ios18-check`. It checks the
+[macOS 15 runner](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-Readme.md)
+for an available 18.0 runtime. If needed, it uses
+[Apple's Xcode download and import commands](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components)
+on that ephemeral runner. The workflow fails when the minimum runtime
+cannot be obtained. It archives only logs and JSON receipts. No local
+smoke command downloads or installs a Simulator runtime.

@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 from macho import verify_archive, verify_macho
+from simulator import confirm
 
 ARCHIVE = 'libscpp_embedded_smoke_v1.a'
 PHASES = ('initial', 'attached', 'detached')
@@ -35,9 +36,14 @@ def verify_bundle(bundle, expected, device=False):
     print(triple)
 
 
-def verify_report(directory):
+def verify_report(directory, minimum=False):
     receipt = json.loads((directory / 'report.json').read_text())
     require(receipt.get('failure') is None, f'iPhone app reported a failure: {receipt.get("failure")}')
+    selected = json.loads((directory / 'simulator.json').read_text())
+    observed = receipt.get('observed_ios')
+    label = confirm(selected, observed, minimum)
+    require(directory.name == label, 'Simulator evidence is in the wrong runtime category')
+    print(f"Observed iOS {observed} ({label}) on {selected['name']} {selected['udid']}")
     observations = receipt['observations']
     require(len(observations) == len(PHASES), 'Expected exactly three authored responses')
     for phase, ready, status, observation in zip(PHASES, (0, 1, 0), ('NeedsHost', 'Available', 'NeedsHost'), observations):
@@ -66,10 +72,11 @@ if __name__ == '__main__':
     binary.add_argument('path', type=Path)
     report = commands.add_parser('report')
     report.add_argument('path', type=Path)
+    report.add_argument('--policy', choices=('minimum', 'prefer'), default='prefer')
     arguments = parser.parse_args()
     if arguments.command == 'bundle':
         verify_bundle(arguments.path, arguments.sha256, arguments.device)
     elif arguments.command == 'simulator-binary':
         verify_macho(arguments.path.read_bytes(), simulator=True, executable=True)
     else:
-        verify_report(arguments.path)
+        verify_report(arguments.path, arguments.policy == 'minimum')

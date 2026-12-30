@@ -18,9 +18,5 @@ pair="$work/restored"
 python3 -B "$iphone/check_package.py" "$source_root" "$host" "$work/bundles" "$pair"
 (cd "$pair/moved pair" && /usr/bin/shasum -a 256 -c ./*.sha256)
 python3 -B "$iphone/device.py" "$pair/ios-arm64-device" "$pair/ios-arm64-simulator" "$work/device"
-udid=$(xcrun simctl list devices available --json | jq -er '
-  [.devices | to_entries[] | select(.key | contains(".iOS-18-")) |
-     .value[] | select(.isAvailable and (.name | startswith("iPhone")))] |
-     sort_by(.name != "iPhone SE (3rd generation)") | first.udid')
 sdk="$pair/ios-arm64-simulator"
-bash "$iphone/run.sh" "$sdk" "$(jq -er .sha256 "$sdk/manifest.json")" "$work/ios-smoke" "$udid"
+bash "$iphone/run.sh" "$sdk" "$(jq -er .sha256 "$sdk/manifest.json")" "$work/ios-smoke"
