@@ -23,7 +23,8 @@ $selections = array_values(array_filter($flags, static fn(string $arg): bool => 
 $selected = count($selections) === 1 ? substr($selections[0], 9) : '';
 $inspect = str_starts_with($selected, 'android-') ? $selected : null;
 $arm = $selected === 'linux-arm64';
-if ($manifest['machine'] === 'x86_64' && $manifest['profile'] === 'core' && ($arm || $inspect !== null || $args === ['targets'])) {
+$desktopTargets = $manifest['profile'] === 'core';
+if ($manifest['machine'] === 'x86_64' && (($desktopTargets && $arm) || $inspect !== null || $args === ['targets'])) {
     require_once __DIR__ . '/targets.php';
     try {
         $lock = target_lock(LOCK_SH);
@@ -42,7 +43,7 @@ if ($manifest['machine'] === 'x86_64' && $manifest['profile'] === 'core' && ($ar
                 exit(0);
             }
         }
-        $id = target_selection($base)['active'];
+        $id = $desktopTargets ? target_selection($base)['active'] : null;
         if ($id !== null) {
             $option = target_record("$base/$id", $manifest, $id);
             if ($arm) $root = "$base/$id";

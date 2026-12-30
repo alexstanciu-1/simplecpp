@@ -4,9 +4,24 @@ lane=$(realpath "$(dirname "$0")")
 root=$(realpath "$lane/../../../..")
 work=$(realpath -m "${1:?expected new test directory}")
 ndk=$(realpath "${ANDROID_NDK_HOME:?expected Android NDK}")
-bash "$lane/target-check.sh" "$root" "$work"
+case ${2:-core} in
+    core)
+        bash "$lane/target-check.sh" "$root" "$work"
+        desktop=(-v "$work/linux-arm64:/core:ro")
+        image=scpp-consumer
+        sdk="$work/scpp"
+        ;;
+    wide)
+        bash "$lane/tool-prepare.sh" "$root" "$work" wide
+        desktop=()
+        image=scpp-host-test
+        sdk="$work/Relocated tools"
+        mkdir "$work/products"
+        ;;
+    *) exit 2 ;;
+esac
 cd "$work"
-python3 -B "$root/runtime_2/platform/linux/tools/android_package.py" "$ndk" scpp published
+python3 -B "$root/runtime_2/platform/linux/tools/android_package.py" "$ndk" "$sdk" published
 mkdir packages
 for profile in baseline expanded; do
     tar -C published -czf "$profile.tar.gz" "$profile"
@@ -18,11 +33,11 @@ cp -r packages/expanded packages/mismatch
 jq '.targets["android-x86_64-api35"] = .targets["android-x86_64-api33"]' packages/expanded/target.json > packages/mismatch/target.json
 docker run --rm --platform linux/amd64 --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
     --user "$(id -u):$(id -g)" --tmpfs /tmp:exec,mode=1777 \
-    --mount "type=bind,src=$work/scpp,dst=/opt/SDK trial,readonly" \
-    --mount "type=bind,src=$work/scpp/targets,dst=/opt/SDK trial/targets" \
-    -v "$work/linux-arm64:/core:ro" -v "$work/packages:/packages:ro" -v "$work/products:/products" \
+    --mount "type=bind,src=$sdk,dst=/opt/SDK trial,readonly" \
+    --mount "type=bind,src=$sdk/targets,dst=/opt/SDK trial/targets" \
+    "${desktop[@]}" -v "$work/packages:/packages:ro" -v "$work/products:/products" \
     -v "$ndk:/ndk:ro" -v "$lane/android-consume.sh:/consume.sh:ro" \
-    --entrypoint /bin/bash scpp-consumer /consume.sh
+    --entrypoint /bin/bash "$image" /consume.sh
 python3 -B - <<'PY'
 import hashlib, json, os
 from pathlib import Path

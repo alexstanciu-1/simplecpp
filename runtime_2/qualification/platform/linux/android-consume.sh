@@ -9,9 +9,15 @@ tools=/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin
 cd /tmp
 "${scpp[@]}" new starter
 native=$("${scpp[@]}" build starter --release)
-"${manager[@]}" add /core
-arm=$("${scpp[@]}" build starter --target=linux-arm64 --release)
-sha256sum "$native" "$arm" "$sdk/targets/selection.json" > desktop.sha256
+if [[ -d /core ]]; then
+    "${manager[@]}" add /core
+    arm=$("${scpp[@]}" build starter --target=linux-arm64 --release)
+    sha256sum "$native" "$arm" "$sdk/targets/selection.json" > desktop.sha256
+else
+    sha256sum "$native" > desktop.sha256
+    if "${manager[@]}" add /packages/baseline >bad 2>&1; then exit 1; fi
+    grep -F 'Expected a packaged x86-64 host with support for this target' bad
+fi
 "${scpp[@]}" targets > desktop
 "${android[@]}" add /packages/baseline
 "${scpp[@]}" targets > baseline
@@ -64,7 +70,12 @@ if "${android[@]}" export android-x86_64-api35 absent; then exit 1; fi
 "${scpp[@]}" targets | cmp - desktop
 [[ $(ls -A "$sdk/targets/android") == selection.json ]]
 sha256sum --check desktop.sha256
-"${scpp[@]}" doctor --target=linux-arm64
-"${manager[@]}" remove
+if [[ -d /core ]]; then
+    "${scpp[@]}" doctor --target=linux-arm64
+    "${manager[@]}" remove
+else
+    [[ ! -e "$sdk/targets/selection.json" ]]
+    "${scpp[@]}" doctor
+fi
 "${scpp[@]}" run starter --release | cmp - <(printf 'Hello, world!\n')
-echo 'Android offline add, upgrade, export, rollback and removal preserved both Linux targets'
+echo 'Android offline add, upgrade, export, rollback and removal preserved the installed Linux targets'

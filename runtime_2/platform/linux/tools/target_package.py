@@ -14,7 +14,7 @@ def compiler_identity(sdk, digest):
 
 
 def detach(sdk, root, data, digest):
-    if data["machine"] != "x86_64" or data["profile"] != "core":
+    if data["machine"] != "x86_64" or data["profile"] not in ("core", "wide"):
         return
     data["compiler_sha256"] = compiler_identity(sdk, digest)
     (sdk / "targets").mkdir(exist_ok=True)

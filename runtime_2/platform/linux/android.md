@@ -15,7 +15,7 @@ app signing credentials and application package are external.
 ## Produce the private packages
 
 Use Python 3.12, PHP 8.5, Android NDK 27.2.12479018 and an unpacked
-[Linux x86-64 Core package](tools/README.md) from the same revision.
+[Linux x86-64 Core or Wide package](tools/README.md) from the same revision.
 Set `ANDROID_NDK_HOME` to the NDK root and `sdk` to the unpacked SDK.
 From the source root, choose a fresh output directory.
 

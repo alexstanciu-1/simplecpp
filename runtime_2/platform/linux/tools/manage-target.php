@@ -60,14 +60,16 @@ function install_target(string $base, string $source, array $host, callable $rea
 try {
     $host = $manifest;
     verify_identity(dirname(__DIR__), $host['native']);
-    if ($host['machine'] !== 'x86_64' || $host['profile'] !== 'core' || PHP_BINARY !== __DIR__ . '/bin/php') {
-        throw new RuntimeException('Expected the packaged x86-64 Core host');
+    $android = ($argv[1] ?? null) === 'android';
+    if ($host['machine'] !== 'x86_64' || PHP_BINARY !== __DIR__ . '/bin/php'
+        || ($host['profile'] !== 'core' && !($android && $host['profile'] === 'wide'))) {
+        throw new RuntimeException('Expected a packaged x86-64 host with support for this target');
     }
     $base = dirname(__DIR__) . '/targets';
     $lock = target_lock(LOCK_EX);
     $name = 'linux-arm64';
     $reader = 'target_record';
-    if (($argv[1] ?? null) === 'android') {
+    if ($android) {
         $base = android_base($base);
         $reader = 'android_record';
         $name = 'android';
