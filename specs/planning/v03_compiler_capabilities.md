@@ -6,6 +6,10 @@ All four items are open proposals for v0.3. The starting point is the
 [physical operations work](physical_operations.md) at `c83a68ee5` and its
 [file audit](physical_audit_metadata.md). The v0.2 acceptance ledger stays closed.
 
+The [PHS application language review](v03_application_language_review.md)
+connects the capability work to application examples, v0.3 language decisions
+and the v0.2 hotfix inventory.
+
 ## 1. User-defined types and collections
 
 Start with a coverage matrix for the existing [Box and PairStore fixtures](../../compiler/tests/compiler_capabilities/libraries/records.inc).

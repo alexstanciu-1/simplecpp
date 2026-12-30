@@ -26,6 +26,9 @@ These are release targets. The default preset publishes the authored SDK. The R0
 12. Investigate pathological scaling immediately. Schedule broad tuning after Alpha.
 13. Preserve and integrate the reviewed pre-switch checkpoint through the [release procedure](../../git_workflow_release_procedure.md) before changing defaults. Keep the provider and backend switches separately reversible.
 
+See the [application hotfix inventory](../v03_application_language_review.md#v02-hotfix-inventory)
+for the scope of PRs #249 and #250 and the remaining cooperative async limitations.
+
 ## Beta priorities
 
 1. **Multi-platform support.** Define the compiler host, native output target,
