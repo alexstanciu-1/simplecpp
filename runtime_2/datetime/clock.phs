@@ -57,17 +57,25 @@ export function sleep_millis(int $millis): void {
 	}
 }
 
+data struct ClockSample {
+	public int $seconds;
+	public int $nanos;
+}
+
 export function microtime(): string {
-	$seconds = 0;
-	$nanos = 0;
-	$status = \datetime_realtime_parts($seconds, $nanos);
-	check_clock_status($status);
+	$sample ClockSample;
+	if (\scpp\native\time\read_realtime($sample) !== 0) {
+		check_clock_status(1);
+	}
+	if ($sample->nanos < 0 || $sample->nanos >= 1000000000) {
+		check_clock_status(2);
+	}
 	// The normalized sample already holds floored seconds and a nonnegative fraction.
-	$fraction = $nanos / 1000;
+	$fraction = $sample->nanos / 1000;
 	$text = "0.00000000 ";
 	for ($i = 7; $i >= 2; --$i) {
 		$text[$i] = (byte)(48 + $fraction % 10);
 		$fraction = $fraction / 10;
 	}
-	return $text . (string)$seconds;
+	return $text . (string)$sample->seconds;
 }

@@ -8,12 +8,13 @@ require_once __DIR__ . '/../host/path.php';
 final class native_abi_function extends runtime_function
 {
 	/** @param array<string,mixed> $plan @param string[] $headers */
-	public function __construct(public private(set) array $plan, public private(set) array $headers, ?buffer_type_definition $output = null)
+	public function __construct(public private(set) array $plan, public private(set) array $headers, buffer_type_definition|record_type_definition|null $output = null)
 	{
 		$parameters = array_map(static fn(string $kind): type_definition => match ($kind) {
 			'int' => type_int64::instance(),
 			'string', 'ReadableBytes' => type_string::instance(),
 			'float64' => type_float64::instance(),
+			'WritableRecord' => $output ?? type_int64::instance(),
 			'WritableBytes' => $output ?? type_uint8::instance()->buffer_type(),
 		}, $plan['inputs']);
 		parent::__construct(substr($plan['key'], 5), $parameters, type_int64::instance(), $plan['symbol'], $headers[0],
@@ -24,6 +25,24 @@ final class native_abi_function extends runtime_function
 	public function bind_output(ast_expression $argument): self
 	{
 		$type = $argument->type_def();
+		if ($this->plan['inputs'] === ['WritableRecord']) {
+			$record = $type instanceof record_type_definition ? $type->declaration : null;
+			$plan = $this->plan['record'];
+			if (!$argument instanceof ast_name_expression || !$argument->local_binding() || !$record
+				|| $record->root() !== $argument->root() || $record->name() !== $plan['name']
+				|| !$record->is_data || $record->kind !== record_kind::structure || $record->is_readonly
+				|| $record->base_reference || $record->is_restricted_union || $record->generic_origin
+				|| $record->methods || $record->exported || array_keys($record->fields) !== array_keys($plan['offsets'])) {
+				throw new diagnostic($argument->source(), $argument->byte_start(), 'Expected a private native output record matching the SDK declaration');
+			}
+			foreach ($record->fields as $field) {
+				if ($field->type_def() !== type_int64::instance() || $field->is_private || $field->is_protected
+					|| $field->is_readonly || $field->is_private_set) {
+					throw new diagnostic($argument->source(), $argument->byte_start(), 'Native output fields must be public writable signed words');
+				}
+			}
+			return new self($this->plan, $this->headers, $type);
+		}
 		if (!$type instanceof buffer_type_definition || !$type->byte_storage() || !Generic_Policy::compact_buffers()) {
 			throw new diagnostic($argument->source(), $argument->byte_start(), 'WritableBytes requires a dense descriptor-free byte buffer');
 		}
@@ -66,6 +85,27 @@ final class native_abi_package
 	{
 		$digest = hash('sha256', json_encode([$plan, array_map(static fn(string $file): string => hash_file('sha256', $file), $inputs)], JSON_THROW_ON_ERROR));
 		return new self($digest, $inputs, [], $plan);
+	}
+
+	/** A qualified C selector and a dense record of signed words. Commit only on zero status.
+	 * @param array{string,string,string[]} $binding
+	 * @param array<string,int> $offsets
+	 */
+	public static function record_service(string $unit, string $probe, string $name, array $binding, int $selector,
+		string $record, int $size, int $alignment, array $offsets): self
+	{
+		if (!preg_match('/^[a-z][a-z0-9_]*[.]phs$/D', $unit) || !str_starts_with($name, 'scpp\\native\\')
+			|| !is_string($binding[0] ?? null) || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $binding[0])
+			|| $binding !== [$binding[0], 'i32', ['i32', 'ptr']] || $selector < -2147483648 || $selector > 2147483647
+			|| !$offsets || $alignment !== 8 || $size !== 8 * count($offsets) || array_values($offsets) !== range(0, $size - 8, 8)) {
+			throw new \RuntimeException('Invalid native record service');
+		}
+		$key = 'func:' . $name;
+		$call = ['key'=>$key, 'symbol'=>$binding[0], 'inputs'=>['WritableRecord'], 'result'=>'i32',
+			'args'=>[['i32', ['constant'=>$selector]], ['ptr', 'record']], 'release'=>null, 'read'=>null, 'write'=>[],
+			'record'=>['name'=>$record, 'size'=>$size, 'alignment'=>$alignment, 'offsets'=>$offsets],
+			'output'=>['parameter'=>0, 'success'=>'zero']];
+		return self::embedded(['units'=>[$unit], 'headers'=>[basename($probe)], 'calls'=>[$key=>$call]], [$probe]);
 	}
 
 	/** Load signed-word observations with an optional call-scoped writable suffix. */

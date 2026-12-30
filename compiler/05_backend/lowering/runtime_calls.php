@@ -471,6 +471,16 @@ trait Lowered_Runtime_Calls
 				continue;
 			}
 			if ($fn instanceof native_abi_function && $fn->is_reference($slot)) {
+				if ($type instanceof record_type_definition) {
+					$layout = $this->declarations->layout($type, $this->function);
+					$fields = array_keys($fn->plan['record']['offsets']);
+					if ($layout->fields !== array_fill_keys($fields, 'i64') || $layout->indices !== array_flip($fields)) {
+						throw new \LogicException('Native output record layout mismatch');
+					}
+					$args[$slot] = new lowered_runtime_argument('record_out', $this->reference($argument));
+					$args[] = new lowered_runtime_argument('record_stage', $this->function->place($layout->name));
+					continue;
+				}
 				// Capture only the owner. Evaluate the live suffix after later operand effects.
 				$args[$slot] = new lowered_runtime_argument('writable_bytes', $this->byte_owner($argument));
 				continue;

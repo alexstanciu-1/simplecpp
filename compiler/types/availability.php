@@ -1421,8 +1421,6 @@ final class type_availability
 			$bindings['func:' . $name] = new runtime_function($name, [$word], $type, 'datetime.clock.' . $operation, '',
 				reference_mask: 1, service_name: 'datetime-clock');
 		}
-		$bindings['func:datetime_realtime_parts'] = new runtime_function('datetime_realtime_parts', [$word, $word],
-			$word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock');
 		$bindings['func:datetime_sleep_chunk'] = new runtime_function('datetime_sleep_chunk', [$word], type_bool::instance(),
 			'datetime.sleep_chunk', '', service_name: 'datetime-sleep');
 		$this->runtime_datetime_clock = $bindings;

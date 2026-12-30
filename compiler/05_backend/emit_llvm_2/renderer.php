@@ -971,6 +971,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_string_format) return $this->format_word($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->abi !== null) {
 			$plan = $step->abi;
+			if ($plan['inputs'] === ['WritableRecord']) return $this->native_record_output($step, $id);
 			if ($plan['output'] !== null) return $this->native_byte_output($step, $id);
 			if ($step->arguments || ($step->result && $step->result->type !== 'i64') || $plan['args'] !== [] || $plan['result'] !== 'i64'
 				|| $step->operation !== $plan['symbol'] || $plan['release'] || $plan['read'] || $plan['output'] || $plan['record']) {

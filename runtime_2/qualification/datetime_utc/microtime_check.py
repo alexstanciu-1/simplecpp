@@ -66,6 +66,24 @@ symbols = execute(['nm', '-u', product])
 assert b' U clock_gettime\n' in symbols and b'__cxa_' not in symbols
 
 provider = stage/'datetime'
+assert 'ClockSample' not in json.dumps(interface)
+source = provider/'clock.phs'
+saved = source.read_text()
+published = catalog.read_bytes()
+try:
+    for old, new, diagnostic in (
+        ('public int $seconds;\n\tpublic int $nanos;', 'public int $nanos;\n\tpublic int $seconds;', b'private native output record'),
+        ('public int $seconds;', 'public float64 $seconds;', b'public writable signed words'),
+        ('data struct ClockSample', 'export data struct ClockSample', b'export requires a checked projection endpoint'),
+    ):
+        assert saved.count(old) == 1
+        source.write_text(saved.replace(old, new))
+        execute([php, stage/'publish_datetime_clock.php', '--activate'], failure=diagnostic)
+        assert catalog.read_bytes() == published
+finally:
+    source.write_text(saved)
+assert execute([php, stage/'publish_datetime_clock.php', '--activate']).decode().strip() == generation
+
 detached = provider.rename(work/'detached source')
 try:
     exe = Path(os.fsdecode(execute([php, stage/'scpp', 'build', app]).strip()))
@@ -107,7 +125,11 @@ int clock_gettime(clockid_t clock, struct timespec *sample) {
         if (real_read == NULL) _Exit(121);
         return real_read(clock, sample);
     }
-    if (strcmp(mode, "failure") == 0) return -1;
+    if (strcmp(mode, "failure") == 0) {
+        sample->tv_sec = 99;
+        sample->tv_nsec = 123;
+        return -1;
+    }
     sample->tv_sec = strtoimax(getenv("PROBE_CLOCK_SECONDS"), NULL, 10);
     sample->tv_nsec = strtoimax(getenv("PROBE_CLOCK_NANOS"), NULL, 10);
     if (strcmp(mode, "allocation-failure") == 0) armed = 1;
@@ -148,6 +170,19 @@ for nanos in (-1, 1_000_000_000):
     assert observe('sample', 0, nanos) == b'datetime host clock sample is invalid||0|previous'
 assert observe('allocation-failure', -(1 << 63), 123, status=1, stderr=b'allocation_failed\n') == b'previous'
 
+# Observe the SDK-local destination directly when a failing native call wrote both words.
+try:
+    instrumented = saved.replace('$sample ClockSample;', '$sample ClockSample; $sample->seconds = 17; $sample->nanos = 19;')
+    instrumented = instrumented.replace('check_clock_status(1);', 'return (string)$sample->seconds . ":" . (string)$sample->nanos;')
+    source.write_text(instrumented)
+    assert execute([php, stage/'publish_datetime_clock.php', '--activate']).decode().strip() != generation
+    witness = project('native-rollback', 'echo microtime();')
+    exe = Path(os.fsdecode(execute([php, stage/'scpp', 'build', witness]).strip()))
+    assert observe('failure') == b'17:19'
+finally:
+    source.write_text(saved)
+    assert execute([php, stage/'publish_datetime_clock.php', '--activate']).decode().strip() == generation
+
 for index, (source, flavor, dependencies, message) in enumerate((
         ('microtime()', 'phs', {}, b'Unknown function: microtime'),
         ('microtime(true)', 'phs', grant, b'Argument count mismatch'),
@@ -155,6 +190,7 @@ for index, (source, flavor, dependencies, message) in enumerate((
         ('microtime()', 'py', grant, b'Unknown function: microtime'),
         ('microtime()', 'js', grant, b'Unknown function: microtime'),
         (r'datetime\microtime()', 'phs', grant, b'Unknown function:'),
+        (r'\scpp\native\time\read_realtime()', 'phs', grant, b'Unknown function:'),
         (r'\datetime_realtime_parts()', 'phs', grant, b'Unknown function:'),
 )):
     ending = chr(10) if flavor == 'py' else ';'

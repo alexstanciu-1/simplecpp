@@ -207,6 +207,28 @@ IR;
 			. "  $id.cap = extractvalue {ptr,i64,i64} $id.v, 2\n";
 	}
 
+	/** The scratch place belongs to the function entry, including calls inside loops. */
+	private function native_record_output(lowered_runtime_call $step, string $id): string
+	{
+		$plan = $step->abi;
+		[$out, $stage] = $step->arguments;
+		if ($out->kind !== 'record_out' || $stage->kind !== 'record_stage' || $out->value->type !== $stage->value->type
+			|| $plan['output'] !== ['parameter'=>0, 'success'=>'zero'] || $plan['result'] !== 'i32'
+			|| $step->operation !== $plan['symbol'] || ($step->result && $step->result->type !== 'i64')) {
+			throw new \LogicException('Unsupported native record projection');
+		}
+		$host = $this->external('call', ['call'=>[$step->operation, 'i32', ['i32', 'ptr']]]);
+		$selector = $plan['args'][0][1]['constant'];
+		$type = '%' . $stage->value->type;
+		$slot = self::operand($stage->value);
+		$label = substr($id, 1);
+		return "  store $type zeroinitializer, ptr $slot\n  $id.status = call $host(i32 $selector, ptr $slot)\n"
+			. "  $id.ok = icmp eq i32 $id.status, 0\n  br i1 $id.ok, label %$label.commit, label %$label.end\n"
+			. "$label.commit:\n  $id.value = load $type, ptr $slot\n  store $type $id.value, ptr " . self::operand($out->value)
+			. "\n  br label %$label.end\n$label.end:\n"
+			. ($step->result ? "  $id = sext i32 $id.status to i64\n  store i64 $id, ptr " . self::operand($step->result) . "\n" : '');
+	}
+
 	/** A synchronous writer can publish only the initialized prefix of the exclusive spare range. */
 	private function native_byte_output(lowered_runtime_call $step, string $id): string
 	{
