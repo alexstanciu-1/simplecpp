@@ -18,11 +18,11 @@ try {
         if ($line -match '^(INCLUDE|LIB)=(.*)$') { Set-Item "Env:$($Matches[1])" $Matches[2] }
         if ($line -match '^(VCToolsVersion|WindowsSDKVersion)=') { $line }
     }
-    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'stamp_check.c') {
+    foreach ($file in 'provider.c', 'caller.ll', 'filesystem.c', 'stamp_check.c', 'file_check.c') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $root
     }
     $windows = Join-Path $PSScriptRoot '..\..\..\platform\windows'
-    foreach ($file in 'path.h', 'stamp.c') {
+    foreach ($file in 'path.h', 'stamp.c', 'file.c') {
         Copy-Item -LiteralPath (Join-Path $windows $file) -Destination $root
     }
     Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
@@ -52,6 +52,16 @@ try {
     foreach ($object in $stamps) {
         Invoke-Checked clang @flags -fuse-ld=lld stamp_check.c $object -o stamp.exe
         Invoke-Checked .\stamp.exe
+    }
+    Invoke-Checked clang @flags -std=c17 -Wall -Wextra -c file.c -o file.o
+    $files = @('file.o')
+    if ($env:SCPP_PROBE_FILE_OBJECT) {
+        Copy-Item -LiteralPath $env:SCPP_PROBE_FILE_OBJECT -Destination "$root\file-cross.o"
+        $files += 'file-cross.o'
+    }
+    foreach ($object in $files) {
+        Invoke-Checked clang @flags -fuse-ld=lld file_check.c $object -o file.exe
+        Invoke-Checked .\file.exe
     }
     $provider = Join-Path $PSScriptRoot '..\..\..\platform\windows\output.c'
     Copy-Item -LiteralPath $provider -Destination $root
