@@ -615,19 +615,51 @@ final class Llvm2_Target
 		return $layout;
 	}
 
-	/** Match the qualified glibc stat object and fstatat call on the Linux x86-64 target.
+	/**
+	 * Check the selected file operations together before emitting any record access.
+	 * The original x86-64 target bytes omit the supplemental lock constants.
+	 * @return array[] Qualified integer fields grouped by filesystem operation.
+	 */
+	private static function filesystem_layout(): array /** array<string,array<string,int32>> */
+	{
+		static $layout;
+		if ($layout !== null) {
+			return $layout;
+		}
+
+		$facts = self::facts();
+		$source = dirname(__DIR__, 3) . '/runtime_2/platform/linux/filesystem.json';
+		$bytes = @file_get_contents($source);
+		if (($bytes === false)
+			|| (hash('sha256', $bytes) !== '94ac377d310379ad23c994e00d0a20985b50f1d0f88f9cb22a988c17965dafec')) {
+			throw new \RuntimeException('Missing or incompatible Linux filesystem catalog');
+		}
+		$catalog = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+		$triple = $facts['triple'];
+		$row = $catalog['targets'][$triple] ?? throw new \RuntimeException('Unsupported Linux filesystem target');
+		foreach ($row as $operation => $fields)
+		{
+			if (($operation === 'filesystem_lock') && ($triple === 'x86_64-pc-linux-gnu')
+				&& !array_key_exists($operation, $facts)) {
+				continue;
+			}
+			if (($facts[$operation] ?? null) !== $fields) {
+				throw new \RuntimeException('Incompatible Linux filesystem facts for ' . $operation);
+			}
+		}
+		$layout = $row;
+		return $layout;
+	}
+
+	/**
+	 * Match the qualified glibc stat object and fstatat call on the selected Linux target.
 	 * @return array{stat_bytes:int,stat_alignment:int,mode_offset:int,mode_bytes:int,size_offset:int,mtime_seconds_offset:int,word_alignment:int,current_directory:int,no_follow:int,type_mask:int,regular:int,directory:int,symbolic_link:int}
 	 */
 	public static function filesystem_status(): array
 	{
 		$facts = self::facts();
-		$status = $facts['filesystem_status'] ?? null;
-		if ($status !== [
-			'stat_bytes' => 144, 'stat_alignment' => 8, 'mode_offset' => 24, 'mode_bytes' => 4,
-			'size_offset' => 48, 'mtime_seconds_offset' => 88, 'word_alignment' => 8,
-			'current_directory' => -100, 'no_follow' => 256, 'type_mask' => 61440,
-			'regular' => 32768, 'directory' => 16384, 'symbolic_link' => 40960,
-		] || ($facts['external']['filesystem_fstatat'] ?? null) !== ['fstatat', 'i32', ['i32', 'ptr', 'ptr', 'i32']]) {
+		$status = self::filesystem_layout()['filesystem_status'];
+		if (($facts['external']['filesystem_fstatat'] ?? null) !== ['fstatat', 'i32', ['i32', 'ptr', 'ptr', 'i32']]) {
 			throw new \RuntimeException('Incompatible runtime_2 filesystem status layout');
 		}
 		return $status;
@@ -640,13 +672,9 @@ final class Llvm2_Target
 	public static function filesystem_snapshot(): array
 	{
 		$facts = self::facts();
-		$snapshot = $facts['filesystem_snapshot'] ?? null;
+		$snapshot = self::filesystem_layout()['filesystem_snapshot'];
 		$external = $facts['external'];
-		if ($snapshot !== [
-			'device_offset' => 0, 'inode_offset' => 8, 'identity_alignment' => 8,
-			'open_readonly' => 0, 'open_close_on_exec' => 524288, 'open_no_follow' => 131072,
-			'open_nonblocking' => 2048, 'errno_alignment' => 4, 'interrupted' => 4,
-		] || ($external['filesystem_snapshot_open'] ?? null) !== ['open', 'i32', ['ptr', 'i32', '...']]
+		if (($external['filesystem_snapshot_open'] ?? null) !== ['open', 'i32', ['ptr', 'i32', '...']]
 			|| ($external['filesystem_snapshot_lstat'] ?? null) !== ['lstat', 'i32', ['ptr', 'ptr']]
 			|| ($external['filesystem_snapshot_fstat'] ?? null) !== ['fstat', 'i32', ['i32', 'ptr']]
 			|| ($external['filesystem_snapshot_read'] ?? null) !== ['read', 'i64', ['i32', 'ptr', 'i64']]
@@ -686,15 +714,23 @@ final class Llvm2_Target
 	public static function filesystem_copy(): array
 	{
 		$facts = self::facts();
-		$copy = $facts['filesystem_copy'] ?? null;
+		$copy = self::filesystem_layout()['filesystem_copy'];
 		$external = $facts['external'];
-		if ($copy !== ['open_writeonly'=>1, 'open_create'=>64, 'no_entry'=>2, 'permission_mask'=>4095]
-			|| ($external['filesystem_copy_truncate'] ?? null) !== ['ftruncate', 'i32', ['i32', 'i64']]
+		if (($external['filesystem_copy_truncate'] ?? null) !== ['ftruncate', 'i32', ['i32', 'i64']]
 			|| ($external['filesystem_copy_chmod'] ?? null) !== ['fchmod', 'i32', ['i32', 'i32']]
 			|| ($external['write'] ?? null) !== ['write', 'i64', ['i32', 'ptr', 'i64']]) {
 			throw new \RuntimeException('Incompatible Runtime 2 filesystem copy facts');
 		}
 		return $copy + self::filesystem_snapshot();
+	}
+
+	/**
+	 * Share the qualified open flags and identity layout with the advisory lock provider.
+	 * @return int[] Target-specific access flags and creation mode indexed by field.
+	 */
+	public static function filesystem_lock(): array /** array<string,int32> */
+	{
+		return self::filesystem_layout()['filesystem_lock'] + self::filesystem_copy();
 	}
 
 	/** Reuse the qualified descriptor operations and require atomic close-on-exec creation. */
