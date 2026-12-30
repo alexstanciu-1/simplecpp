@@ -96,6 +96,14 @@ echo dt_format_iso_utc($epoch);
     if record('child_link', [*xcode, runtime / 'process/child.c', Path(__file__).with_name('process_group.c').resolve(),
                              '-o', work / 'child-host']):
         record('child_host', [work / 'child-host'])
+    failure = Path(__file__).with_name('child_failure.c').resolve()
+    if record('child_failure_link', [*xcode, '-I', runtime / 'process', failure, '-o', work / 'child-failure']):
+        scratch = work / 'private child files'
+        scratch.mkdir()
+        record('child_failure', [work / 'child-failure', scratch / 'missing-program'],
+               env=os.environ | {'TMPDIR': str(scratch)})
+        if any(scratch.iterdir()):
+            raise RuntimeError('A failed child launch retained private files')
     if record('unix_link', [*xcode, runtime / 'io/unix_endpoint.c', Path(__file__).with_name('unix.c').resolve(),
                             '-o', work / 'unix-host']):
         record('unix_host', [work / 'unix-host'], b'Darwin Unix endpoint lifecycle verified\n')
