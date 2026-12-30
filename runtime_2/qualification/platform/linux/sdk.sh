@@ -11,6 +11,8 @@ esac
 export SCPP_PHP_EXECUTABLE=${SCPP_PHP_EXECUTABLE:-php}
 sdk="$out/SDK with spaces"
 bash runtime_2/stage.sh "$sdk" "--target=$target" --boxed-sdk --cooperative-async --threaded-workers
+mutex=$(jq -er .workers.mutex_bytes "$sdk/compiler/metadata/installed-target.json")
+clang -std=c17 -DSCPP_MUTEX_BYTES="$mutex" -fsyntax-only runtime_2/qualification/worker_host/probe.c
 mv "$sdk" "$out/moved SDK"
 sdk="$out/moved SDK"
 launcher="$sdk/scpp"
@@ -19,6 +21,13 @@ launcher="$sdk/scpp"
 cp -r runtime_2/qualification/filesystem_lock "$out/lock"
 ln -s "$out/held" "$out/alias"
 [[ "$("$launcher" run "$out/lock" -- "$out/held" "$out/alias")" == verified ]]
+mkdir "$out/workers"
+cp compiler/tests/compiler_capabilities/release/workers.phs "$out/workers/main.phs"
+echo '{"name":"consumer","entry":"main.phs","sources":["main.phs"]}' > "$out/workers/module.json"
+worker=$("$launcher" build "$out/workers" --release)
+for wait in active sleep; do
+  [[ "$(SCPP_MT_WAIT="$wait" timeout 20 "$worker")" == '48|95|59|3' ]]
+done
 project="$out/starter"
 "$launcher" new "$project"
 for opt in '' --release; do

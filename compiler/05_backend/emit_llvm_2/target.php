@@ -510,8 +510,9 @@ final class Llvm2_Target
 			'worker_condition_wake_all' => ['pthread_cond_broadcast', 'i32', ['ptr']],
 			'process_current_sysconf' => ['sysconf', 'i64', ['i32']],
 		];
-		if ($layout !== [
-			'thread_bytes' => 8, 'thread_alignment' => 8, 'mutex_bytes' => 40, 'mutex_alignment' => 8,
+		$mutex = Sdk_Target::descriptor()['workers']['mutex_bytes'] ?? null;
+		if (!in_array($mutex, [40, 48], true) || $layout !== [
+			'thread_bytes' => 8, 'thread_alignment' => 8, 'mutex_bytes' => $mutex, 'mutex_alignment' => 8,
 			'condition_bytes' => 48, 'condition_alignment' => 8, 'online_processors' => 84,
 		] || ($facts['worker_startup_status'] ?? null) !== ['resource_unavailable'=>11, 'operation_not_permitted'=>1]) {
 			throw new \RuntimeException('Incompatible private Runtime 2 worker storage');

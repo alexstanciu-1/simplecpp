@@ -14,7 +14,10 @@
 _Static_assert(CHAR_BIT == 8 && sizeof(int) == 4 && sizeof(long) == 8 && sizeof(void *) == 8, "LP64");
 _Static_assert(IS((pthread_t){0}, unsigned long), "pthread_t must be an unsigned 64-bit word");
 _Static_assert(sizeof(pthread_t) == 8 && _Alignof(pthread_t) == 8, "thread storage");
-_Static_assert(sizeof(pthread_mutex_t) == 40 && _Alignof(pthread_mutex_t) == 8, "mutex storage");
+#ifndef SCPP_MUTEX_BYTES
+#define SCPP_MUTEX_BYTES 40
+#endif
+_Static_assert(sizeof(pthread_mutex_t) == SCPP_MUTEX_BYTES && _Alignof(pthread_mutex_t) == 8, "mutex storage");
 _Static_assert(sizeof(pthread_cond_t) == 48 && _Alignof(pthread_cond_t) == 8, "condition storage");
 _Static_assert(_SC_NPROCESSORS_ONLN == 84, "online selector");
 _Static_assert(IS(&sysconf, long (*)(int)), "sysconf");

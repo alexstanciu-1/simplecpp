@@ -36,5 +36,9 @@
     "sysroot": "/",
     "gcc_toolchain": "/usr",
     "headers": "/usr/aarch64-linux-gnu/include"
+  },
+  "workers": {
+    "mutex_bytes": 48,
+    "spin_hint": "arm-yield"
   }
 }

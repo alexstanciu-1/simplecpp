@@ -42,6 +42,7 @@ if ($descriptor['id'] === 'linux-arm64') {
         $serialized = json_encode($service, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";
         if (file_put_contents($file, $serialized) !== strlen($serialized)) throw new RuntimeException('Cannot stage Linux service');
     }
+    $base['worker_host']['mutex_bytes'] = $descriptor['workers']['mutex_bytes'];
     $base['triple'] = $descriptor['triple'];
     $base['layout'] = 'e-m:e-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128';
     $bytes = json_encode(array_replace($base, $row), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . "\n";

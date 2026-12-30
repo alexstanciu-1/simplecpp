@@ -28,5 +28,9 @@
     "stdin": "stdin",
     "stdout": "stdout",
     "stderr": "stderr"
+  },
+  "workers": {
+    "mutex_bytes": 40,
+    "spin_hint": "x86-pause"
   }
 }
