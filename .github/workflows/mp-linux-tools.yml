@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 08bafca40d7a4cd7e4f3caf65420c577ca279965
+          ref: 269caead5efdbfb275ddfc49d1ad002018f7aaac
           path: publisher
           persist-credentials: false
       - name: Install producer tools

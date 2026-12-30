@@ -91,7 +91,10 @@ def bundle(sdk, root):
         raise SystemExit("Expected PHP 8.5 CLI and ctype")
     data["prerequisites"] = sorted({"libc6-dev", "libgcc-13-dev", "libc-bin", "coreutils", "diffutils", "tzdata", "bash", "dash"} |
                                    {row["package"]["name"] for row in data["external"].values()})
-    data["entry_points"] = {"scpp": digest(Path(__file__).with_name("scpp")), "scpp.php": digest(sdk / "scpp")}
+    shutil.copyfile(Path(__file__).with_name("launcher.php"), root / "launcher.php")
+    wrapper = Path(__file__).with_name("scpp")
+    data["entry_points"] = {"scpp": digest(wrapper), "scpp-selector": digest(wrapper),
+                            "scpp-selector.php": digest(sdk / "scpp-selector")}
     (root / "manifest.json").write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
     (root / "packages.txt").write_text("\n".join(data["prerequisites"]) + "\n")
     (root / "SHA256SUMS").write_text("".join(
@@ -100,16 +103,18 @@ def bundle(sdk, root):
             f"{value}  ../{name}\n" for name, value in data["entry_points"].items()))
     root.chmod(0o755)
     root.rename(sdk / "host-tools")
-    (sdk / "scpp").rename(sdk / "scpp.php")
-    shutil.copyfile(Path(__file__).with_name("scpp"), sdk / "scpp")
-    (sdk / "scpp").chmod(0o755)
+    (sdk / "scpp-selector").rename(sdk / "scpp-selector.php")
+    for launcher in ("scpp", "scpp-selector"):
+        shutil.copyfile(wrapper, sdk / launcher)
+        (sdk / launcher).chmod(0o755)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sdk", type=Path)
     target = parser.parse_args().sdk.resolve(strict=True)
-    if not (target / "scpp").is_file() or (target / "host-tools").exists() or (target / "scpp.php").exists():
+    if (any(not (target / name).is_file() or (target / name).is_symlink() for name in ("scpp", "scpp-selector"))
+            or (target / "host-tools").exists() or (target / "scpp-selector.php").exists()):
         raise SystemExit("Expected a fresh staged SDK")
     with tempfile.TemporaryDirectory(dir=target) as work:
         bundle(target, Path(work))
