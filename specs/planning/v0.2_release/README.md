@@ -28,11 +28,10 @@ These are release targets. The default preset publishes the authored SDK. The R0
 
 ## Beta priorities
 
-1. **Multi-platform support.** Define the compiler host, native output target,
-   architecture and Core/Wide profiles for each proposed platform. Start by
-   qualifying the published Linux SDK on WSL2. Assess Linux ARM64, native
-   Windows, macOS, and [iPhone and Android embedded SDKs](mobile_sdk_targets.md).
-   Review the Beta target list before committing to a port.
+1. **Multi-platform support.** Qualify the [Beta platform baselines](#beta-platform-baselines).
+   Start with the installed Linux SDK on WSL2. Target Linux Wide functionality
+   on native Windows and macOS. Track [embedded SDKs](mobile_sdk_targets.md)
+   separately from desktop packages.
 2. **Applications (R06).** Qualify a representative portfolio against the
    installed packages, with independent output checks and separate service
    prerequisites.
@@ -47,11 +46,35 @@ These are release targets. The default preset publishes the authored SDK. The R0
    The [seven-case replay](../v02_diagnostics_hotfix_handoff.md#focused-replay)
    covers the installed cooperative SDK.
 
-The published Alpha baseline is Linux x86-64. WSL2 development and staging
-provide preliminary evidence for the Linux build. The WSL2 installation and
-runtime profile needs its own qualification. Each proposed native target needs
-matching ABI and toolchain evidence, its own SDK execution checks, and an
-explicit Core/Wide scope.
+## Beta platform baselines
+
+These are deployment targets. The published Alpha baseline remains Linux
+x86-64. Qualify compiler hosts, target packages and execution separately
+before claiming support.
+
+| Environment | Minimum OS | CPU baseline |
+| --- | --- | --- |
+| Linux | Ubuntu 24.04 LTS reference | x86-64-v2 or ARMv8-A (64-bit) |
+| WSL2 | Ubuntu 24.04 LTS guest on Windows 11 25H2 reference host | x86-64-v2 exposed to the guest |
+| Native Windows | Windows 10 22H2 (build 19045) | x86-64-v2 |
+| macOS | macOS 15 Sequoia | Apple Silicon, M1 or newer |
+| iPhone and iPhone Simulator | iOS 18 | ARM64 |
+| Android device | Android 13 (API 33) | arm64-v8a |
+| Android emulator | Android 13 (API 33) | Android x86_64 ABI |
+
+Qualify one native Windows provider on Windows 10 and 11. Keep WSL2
+qualification separate. Retain the Android API 35 smoke test and verify the
+minimum independently. Simulator and emulator results cover only those environments.
+
+Use static platform providers and let Runtime 2 discover capability availability
+at run time. Default application code and required runtime libraries must run
+on the target baseline regardless of the build machine's CPU.
+
+Keep CPU specialization optional. If measurements justify it, group the few
+CPU-sensitive routines in separately compiled libraries behind the same calls.
+Runtime 2 could select or load a compatible implementation while retaining a
+baseline fallback. Defer loader design, CPU dispatch and multi-executable
+packaging. No public CPU API is needed for this milestone.
 
 ## Completed foundations
 
