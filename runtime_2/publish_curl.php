@@ -25,7 +25,7 @@ try {
 	$companion = Llvm2_Target::system_companion('runtime_curl_library', $clang, __DIR__);
 	$host_ir = [];
 	foreach (['lifecycle', 'capture'] as $source) {
-		$compiled = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+		$compiled = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 			'-O1', '-fvisibility=hidden', '-S', '-emit-llvm', __DIR__ . "/curl/$source.c", '-o', '-'], __DIR__);
 		if ($compiled->exit_code !== 0 || $compiled->stdout === '') {
 			throw new \RuntimeException("Incompatible Runtime 2 curl $source ABI\n" . $compiled->stderr);
@@ -52,7 +52,7 @@ try {
 	$pin = basename(dirname($report['interface']));
 	$package = library_package::load($prepared, 'runtime-curl', $pin, Llvm2_Target::abi());
 	Authored_Roles::runtime_curl($package);
-	$probe = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+	$probe = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
 		__DIR__ . '/curl/link_probe.c', $package->artifacts[0], $companion, '-o', "$work/abi"], __DIR__);
 	if ($probe->exit_code !== 0 || Native_Build::execute(["$work/abi"], $work)->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 curl lifecycle library\n" . $probe->stderr);
