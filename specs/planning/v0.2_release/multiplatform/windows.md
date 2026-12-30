@@ -498,3 +498,28 @@ join preserved the handle for retry. Four further rounds left handle count
 unchanged. Injected failures checked native code 4, UCRT memory and permission
 errors and untouched output slots. These checks cover the physical bridge.
 Published scheduler and pool replay require the shared SDK bindings.
+
+## Boxed JSON numeric locale
+
+The [Windows locale facts](../../../../runtime_2/platform/windows/json_locale.json)
+bind three UCRT calls directly. Create a private locale with
+`_create_locale(LC_NUMERIC, "C")` using category 4. A null result is an
+allocation failure. Pass the terminated token, end-pointer slot and locale
+to `_strtod_l`. Release the locale with `_free_locale` after conversion.
+The authored scanner owns decimal grammar. The emitter checks the end pointer
+against the full token length and rejects nonfinite values before publishing.
+Underflow, including negative zero, remains valid.
+
+The [ABI probe](../../../../runtime_2/platform/windows/boxed_number_abi.c)
+checks installed headers natively and the selected Win64 declarations when
+staged with `-ffreestanding`. Compile [number.ll](../../../../runtime_2/qualification/platform/windows/number.ll)
+with the WSL target and CPU flags and set SCPP_PROBE_NUMBER_OBJECT to its
+Windows object path to include the cross-built caller in probe.ps1.
+Both callers passed on Windows 11 build 26300. A private C locale parsed
+dot decimals while the calling thread retained a German comma separator.
+Checks covered exact halfway rounding, the next double, signed zero,
+underflow, minimum subnormal, minimum normal, maximum finite double,
+signed integer overflow fallback, NaN, negative infinity with ERANGE,
+partial exponents, embedded NUL and trailing bytes. The harness also
+matched the three LLVM declarations against the Windows locale facts.
+Full boxed codec publication remains a separate integration check.
