@@ -1,0 +1,57 @@
+name: Apple packaged tools
+on:
+  push:
+    branches: [codex/v02-platform-apple]
+    paths:
+      - '.github/workflows/mp-apple-tools.yml'
+      - 'runtime_2/platform/apple/tools/**'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: apple
+          sparse-checkout: |
+            runtime_2/platform/apple/tools
+            runtime_2/qualification/platform/apple
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: joined
+          ref: 84c6c489e7d1dcfdf0d84bfdfb9f6abc7c7e6837
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/v0.1/
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Produce and move the native ARM64 SDK
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          for formula in fcgi mariadb-connector-c coreutils ninja; do
+            if ! brew list --versions "$formula" >/dev/null; then
+              brew install --force-bottle "$formula"
+            fi
+          done
+          bash apple/runtime_2/platform/apple/tools/qualify.sh joined "$RUNNER_TEMP/package" \
+            2>&1 | tee "$RUNNER_TEMP/package.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-package-receipts
+          path: |
+            ${{ runner.temp }}/package.log
+            ${{ runner.temp }}/package/*.txt
+            ${{ runner.temp }}/package/*.json
+            ${{ runner.temp }}/package/*.sha256

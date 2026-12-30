@@ -7,12 +7,13 @@ on:
       - 'runtime_2/qualification/platform/apple/**'
       - 'compiler/host/llvm_macho.php'
       - 'runtime_2/platform/apple/**'
+      - '!runtime_2/platform/apple/tools/**'
       - 'runtime_2/qualification/mobile/iphone/**'
 permissions:
   contents: read
 jobs:
   apple:
-    if: ${{ !startsWith(github.event.head_commit.message, '[macOS SDK]') }}
+    if: ${{ !startsWith(github.event.head_commit.message, '[macOS SDK]') && !startsWith(github.event.head_commit.message, '[macOS tools]') }}
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -83,6 +84,7 @@ jobs:
             ${{ runner.temp }}/ios-smoke/*.log
 
   staged-sdk:
+    if: ${{ !startsWith(github.event.head_commit.message, '[macOS tools]') }}
     runs-on: macos-15
     timeout-minutes: 18
     steps:

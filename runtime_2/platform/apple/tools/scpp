@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -P -- "${0%/*}" && pwd)
+tools="$root/host-tools"
+exec "$tools/bin/php" -n -d display_errors=stderr "$tools/launcher.php" "${0##*/}" "$@"
