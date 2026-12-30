@@ -16,6 +16,13 @@ for profile in debug release; do
         package=$(publish)
         initial=$(readlink source/generated)
         cp "$package/module.json" baseline
+        # The receipt must name the relocated entry point, even when the SDK path has spaces.
+        php="$sdk/host-tools/bin/php"
+        if [[ -n ${3-} ]]; then php=$(command -v php); fi
+        env -i PATH= "$php" -n -r '
+            $receipt = json_decode(file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR)["provenance"];
+            if ($receipt["executable"] !== $argv[2] || $receipt["executable_digest"] !== hash_file("sha256", $argv[2])) exit(1);
+        ' "source/${initial%/out}/state.json" "$sdk/scpp-selector"
         [[ $(publish) == "$package" && $(readlink source/generated) == "$initial" ]]
         cp source/selection.phs original
         sed 's/, CustomerName//' original > source/selection.phs
