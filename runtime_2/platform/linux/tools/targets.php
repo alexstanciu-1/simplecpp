@@ -54,11 +54,29 @@ function target_record(string $directory, array $host, string $id): array
     }
     $wide = $row['format'] === 'scpp-linux-arm64-wide-v1';
     $catalog = json_decode(file_get_contents("$directory/runtime_2/module.json"), true, flags: JSON_THROW_ON_ERROR);
-    if ($wide !== isset($catalog['modules']['webview']) || ($wide && empty($row['application_libraries']))) {
+    $modules = array_keys($catalog['modules']);
+    $required = ['numeric', 'datetime', 'json', 'regex', 'filesystem', 'io', 'process', 'curl',
+        'mysqli', 'ui', 'webview', 'fcgi'];
+    if (($wide && (array_diff($required, $modules) || empty($row['application_libraries'])))
+        || (!$wide && (array_intersect(['regex', 'curl', 'webview'], $modules) || isset($row['application_libraries'])))) {
         throw new RuntimeException('Incompatible ARM64 module profile');
     }
+    if ($wide) {
+        $inputs = [];
+        foreach ($row['files'] as $name => $hash) {
+            if (!preg_match('~^compiler/metadata/[a-z0-9_]+_library\.json$~D', $name)) continue;
+            $facts = json_decode(file_get_contents("$directory/$name"), true, flags: JSON_THROW_ON_ERROR);
+            if (($facts['target'] ?? null) !== $row['triple'] || !isset($facts['soname'])) {
+                throw new RuntimeException('Unexpected ARM64 companion metadata');
+            }
+            $inputs[$facts['soname']] = true;
+        }
+        if (array_diff_key($inputs, $row['application_libraries']) || array_diff_key($row['application_libraries'], $inputs)) {
+            throw new RuntimeException('Unexpected ARM64 companion library set');
+        }
+    }
     foreach ($row['application_libraries'] ?? [] as $soname => $library) {
-        if (($row['files']["sysroot/usr/aarch64-linux-gnu/lib/$soname"] ?? null) !== $library['sha256']) {
+        if (!isset($library['sha256']) || ($row['files']["sysroot/usr/aarch64-linux-gnu/lib/$soname"] ?? null) !== $library['sha256']) {
             throw new RuntimeException('Incorrect ARM64 companion library checksum');
         }
     }
