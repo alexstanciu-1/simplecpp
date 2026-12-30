@@ -63,12 +63,37 @@ def inventory(source, core, work):
     publish('json_reader', '--pull-reader', script='json_document')
     for family in ('utc', 'clock', 'date', 'strtotime'):
         publish('datetime_' + family, '--activate')
+    if records['datetime_utc'] == 0:
+        calendar = work / 'calendar'
+        calendar.mkdir()
+        (calendar / 'module.json').write_text(json.dumps({
+            'name': 'calendar', 'general_api': True, 'sources': ['main.phs'],
+            'dependencies': {'runtime': {'modules': ['datetime']}},
+        }))
+        (calendar / 'main.phs').write_text('''$epoch int = dt_parse_iso_utc("2000-02-29T12:34:56Z");
+if (is_success(dt_parse_iso_utc("2001-02-29T12:34:56Z"))) { return 1; }
+echo dt_format_iso_utc($epoch);
+''')
+        record('calendar_run', [sdk / 'scpp', 'run', calendar, '--release'], b'2000-02-29T12:34:56Z')
+    if all(records['datetime_' + key] == 0 for key in ('utc', 'clock', 'date', 'strtotime')):
+        client('datetime', source / 'compiler/tests/fixtures/lowered_ir/datetime_module',
+               expected=b'86400:x:0:1:86400')
     publish('regex')
     if publish('io'):
         client('unix', fixtures / 'io_unix_endpoint', ['peer.sock'])
     publish('process_peak_rss', '--activate')
+    xcode = ['xcrun', '--sdk', 'macosx', 'clang', '-target', 'arm64-apple-macosx15.0.0',
+             '-std=c17', '-Wall', '-Wextra', '-Werror']
+    if record('unix_link', [*xcode, runtime / 'io/unix_endpoint.c', Path(__file__).with_name('unix.c').resolve(),
+                            '-o', work / 'unix-host']):
+        record('unix_host', [work / 'unix-host'], b'Darwin Unix endpoint lifecycle verified\n')
+    curl = runtime / 'curl'
+    if record('curl_link', [*xcode, curl / 'lifecycle.c', curl / 'capture.c', curl / 'link_probe.c',
+                            '-lcurl', '-o', work / 'curl-host']):
+        record('curl_dependencies', ['xcrun', 'otool', '-L', work / 'curl-host'])
+        record('curl_host', [work / 'curl-host'], b'')
     if publish('curl', '--activate'):
-        client('lifecycle', fixtures / 'curl',
+        client('lifecycle', fixtures / 'curl', ['witness'],
                expected=b'curl text option contains NUL|invalid or closed curl handle|verified')
         (work / 'payload').write_bytes(b'capture\0binary\0with heap payload across detached sources')
         (work / 'empty').touch()
@@ -86,5 +111,5 @@ def inventory(source, core, work):
 
 
 if __name__ == '__main__':
-    os.environ.update(SCPP_PHP_EXECUTABLE='php', XDEBUG_MODE='off')
+    os.environ.update(SCPP_PHP_EXECUTABLE='php', XDEBUG_MODE='off', TZ='UTC')
     sys.exit(inventory(*(Path(arg).resolve() for arg in sys.argv[1:])))
