@@ -1,0 +1,108 @@
+# Native Windows feasibility and remaining Wide work
+
+Doc Status: planning
+
+MP-01 evidence against `f284df1fb`. The [Beta baseline](../README.md#beta-platform-baselines)
+requires the same provider on Windows 10 22H2 build 19045 and Windows 11,
+x86-64-v2. Only a native Windows 11 feasibility probe has run. The Linux
+SDK, installed Windows compiler, generated Simple C++ applications and
+Windows 10 execution are separate gates.
+
+## Replay
+
+Run [probe.ps1](../../../../runtime_2/qualification/platform/windows/probe.ps1)
+from a native Windows shell that permits local scripts. Require LLVM tools in
+PATH and VS C++ tools with the x64 SDK. The script uses a new directory under
+TEMP and removes it on exit. Set the optional package root to include desktop
+checks. Omitting it only checks the ABI and files.
+
+```powershell
+$env:SCPP_PROBE_WEBVIEW2 = Join-Path $env:USERPROFILE '.nuget\packages\microsoft.web.webview2\1.0.4022.49'
+.\runtime_2\qualification\platform\windows\probe.ps1
+```
+
+This host disabled script files. We passed the same commands to native
+PowerShell with the source directory supplied explicitly from WSL2. No
+execution policy or installed package changed.
+
+* Windows 11 Pro 10.0.26300, Ryzen 5 PRO 4650G. PHP 8.5.4 ZTS x64
+  with ast, Ninja and LLVM installed. PHP extensions do not supply a
+  qualified native SDK for applications. No standalone CMake in PATH.
+* Clang and LLD 22.1.3, VS Community 2022 tools 14.44.35207, SDK
+  10.0.26100.0. Default Clang could not find windows.h. Importing
+  INCLUDE and LIB from VsDevCmd for the process worked. The driver
+  reported `x86_64-pc-windows-msvc19.33.0` and
+  `e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128`.
+  The shorter triple in handwritten IR caused an override diagnostic.
+  The probe takes the target lines from the C compilation and keeps
+  warnings fatal. Production should verify these against SDK facts.
+* At `-O2 -march=x86-64-v2`, a handwritten LLVM caller linked to
+  an llvm-ar COFF archive and passed pointer, wide integer, binary64,
+  signed i32 and stack argument checks. PE AMD64 imported KERNEL32.dll
+  only for this check. LLP64, FILE_ID_INFO, FILETIME and OVERLAPPED
+  assertions passed. Clang CPU attributes cannot establish the ISA floor
+  of the CRT, external libraries or the whole installed toolchain.
+* A strict Win32 conversion rejected overlong UTF-8. Both separator
+  spellings reached a non-BMP filename. Exact bytes including NUL and
+  CRLF survived. Separate hard-link handles shared a volume and file ID.
+  LockFileEx on a high byte beyond the data returned ERROR_LOCK_VIOLATION
+  for contention and allowed ordinary reads and subsequent reacquisition.
+  A pinned handle read the old bytes after rename and recreation.
+  Windows byte locks are mandatory over their range. A reserved range
+  needs explicit review for large files, cross-process use and aliases.
+* A message-only window, STA initialization and static WebView2 loader
+  from Microsoft.Web.WebView2 1.0.4022.49 reported runtime 159.0.4402.78.
+  Controller creation, rendering, navigation, messaging and missing-runtime
+  behavior remain untested. Runtime presence alone cannot establish readiness.
+
+## Integration blockers
+
+[Native ABI](../../../native_abi.md) qualification needs distinct target
+facts. `compiler/05_backend/emit_llvm_2/target.php` selects Linux and
+system companions by soname. `compiler/host/llvm_qualification.php`,
+`llvm_toolchain.php` and `llvm_threaded.php` assume Linux jobs, ELF or
+specific Clang versions. Bind COFF symbols, archive selection, compiler
+and linker identity, startup, CRT ownership, allocation pairs, callbacks,
+tagged exits and worker transport before admitting the Windows package.
+Check Windows process quoting, paths with spaces, diagnostics, executable
+suffixes and the driver cache on an installed SDK. Keep native errors
+with their original domain and code before cleanup. Translate contention
+to successful false. Preserve public result and sentinel channels.
+
+The [twelve profiles](../llvm_module_profiles.md) below reference active
+Runtime 2 sources. These are porting tasks. None has passed a Windows
+installed application replay.
+
+| Module | Native boundary and pending check |
+| --- | --- |
+| numeric | Recheck narrow signed and unsigned arguments, full-width hash output and binary64 transport through generated code. |
+| datetime | Replace Linux clock selectors, clock_nanosleep and gmtime_r from clock_abi.c and utc_abi.c. Qualify monotonic time, UTC range and timelib. |
+| filesystem | Replace stat, dirent, pread, flock and openat assumptions. Check reparse points, UNC and namespace paths, embedded NUL, case, scan order, FILETIME conversion, snapshot identity, stage commit and failure cleanup. |
+| io | abi.c assumes LP64 ftell/fseek and stream globals. Check binary streams, 64-bit positioning and the Unix endpoint protocol separately. |
+| json | boxed_number_abi.c assumes GNU locale_t and strtod_l. Verify explicit C-locale conversion, range and boxed callbacks. |
+| regex | Rebuild abi.c against a pinned PCRE2-8 library. Test offset widths, named captures, callbacks and JIT availability. |
+| process | Replace child.c poll, signals and waitpid. Check UTF-16 argv quoting, inherited handle allowlist, concurrent pipes, exit, shell and peak working set units. |
+| curl | Replace pthread initialization and check long-valued options on LLP64. Verify binary bodies, headers, TLS backend and trust source. |
+| mysqli | lifecycle.c requires 64-bit unsigned long. Check 32-bit Connector/C lengths before conversion, bind layouts, locale, retained slots and TLS. |
+| ui | Replace GTK and pthread host with a UI-thread Win32 queue. Check alias close, event lifetime, polling and shutdown. |
+| webview | Replace WebKitGTK, JSON-GLib and Unix descriptors. Test isolated website contexts, privileged local assets, cancellation and callback release. |
+| fcgi | host.c uses libfcgi, Unix sockets, poll and pthreads. Qualify listener and request ownership, timeouts, headers and close on Windows. |
+
+Keep external dependencies isolated until versions, redistribution permissions,
+notices, checksums and CRT compatibility are verified. Test bundled PHP and
+LLVM on a clean host and run applications without either tool. Record SDK
+and VS prerequisites separately from runtime DLLs.
+
+## Historical evidence
+
+Verified the [archive](../../../../v0.1/README.md) SHA-256
+`8159926c00b7cb3d372e0312284deab61d6455e080204d0ba38ddea09cdf26b1`
+before extraction. Under the ignored unpacked tree, `runtime/include/modules/ui/ui.cpp`
+used STA initialization and Win32 windows. The sibling Webview implementation
+retained COM interfaces and registered navigation, message and title callbacks.
+`tests/native/{ui,webview}_smoke_windows.cpp` and `.github/workflows/ci.yml`
+show MSVC smoke builds, NuGet static or DLL loader selection, a project build
+and a timed desktop run with screenshot capture. The workflow used a floating
+runner and package. `install/windows.cmd` requested winget dependencies,
+repo installation and a fresh PHP ast check. These are historical comparison
+points only. No installer ran and no archived implementation was imported.
