@@ -302,11 +302,21 @@ trait Lowered_Control
 		$id = spl_object_id($s->local_def());
 		$type = $s->local_def()->type_def();
 		$place = $this->aliases[$s->name] ?? $this->locals[$id];
-		// A temporary defined inside an operand scope cannot name a local after that scope ends.
-		if (!$place instanceof scalar_place && $this->depth > 0) $place = $this->locals[$id] = $this->materialize_word($place, $type);
-		if ($place instanceof scalar_place) return $this->update_slot($s, $place, $type);
-		$result = $this->numeric_update($s, $place, $type);
-		$this->locals[$id] = $result;
+		if ($this->integer_element($type)) {
+			$local = $s->local_def();
+			$destination = self::destination_provider($local);
+			$old = $this->element_load($place, $this->element_descriptor($type));
+			$new = $this->numeric_update($s, $old, $type);
+			$this->checked_integer_store($type, $place, $new, $destination ?? $this->iteration_destination($local), $destination !== null);
+			$place = $old;
+			$result = $new;
+		} else {
+			// A temporary defined inside an operand scope cannot name a local after that scope ends.
+			if (!$place instanceof scalar_place && $this->depth > 0) $place = $this->locals[$id] = $this->materialize_word($place, $type);
+			if ($place instanceof scalar_place) return $this->update_slot($s, $place, $type);
+			$result = $this->numeric_update($s, $place, $type);
+			$this->locals[$id] = $result;
+		}
 		return $s->postfix ? $place : $result;
 	}
 

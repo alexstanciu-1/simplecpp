@@ -85,7 +85,7 @@ final class Scalar_Function_Lowering
 	/** CONSTRUCTOR */
 	/** @param array<int,scalar_signature> $signatures @param array<int,int> $file_slots */
 	public function __construct(array $signatures, private readonly Lowered_Declarations $declarations, private readonly array $file_slots = [],
-		private ?Runtime_Requirements $requirements = null, private ?Runtime_Requirements $shared_throw_requirements = null)
+		private ?Runtime_Requirements $requirements = null, private ?Runtime_Requirements $shared_requirements = null)
 	{
 		$this->signatures = $signatures;
 	}
@@ -831,7 +831,7 @@ final class Scalar_Function_Lowering
 			if ($statement instanceof ast_throw_statement) {
 				$operand = $statement->operation->operand;
 				if ($this->write_authored_root_throw($operand)) continue;
-				$requirements = $this->requirements ?? $this->shared_throw_requirements;
+				$requirements = $this->requirements ?? $this->shared_requirements;
 				if (!lowered_throw::literal_root($operand)) {
 					$requirements?->require_at('exceptions', $statement);
 					$this->scoped(fn() => $this->function->define(scalar_opcode::error_throw, [$this->error_value($operand, 'exception')]));

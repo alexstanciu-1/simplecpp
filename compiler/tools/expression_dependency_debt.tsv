@@ -3905,9 +3905,7 @@
 1	compiler/05_backend/lowering/field_places.php	Lowered_Field_Places::acquire_fields	dispatch	ast_this_expression
 1	compiler/05_backend/lowering/field_places.php	Lowered_Field_Places::acquire_fields	typed	ast_expression
 1	compiler/05_backend/lowering/field_places.php	Lowered_Field_Places::bind_places	typed	ast_function_declaration
-1	compiler/05_backend/lowering/field_places.php	Lowered_Field_Places::construct_leaf	dispatch	ast_binary_expression
 2	compiler/05_backend/lowering/field_places.php	Lowered_Field_Places::construct_leaf	dispatch	ast_call_expression
-1	compiler/05_backend/lowering/field_places.php	Lowered_Field_Places::construct_leaf	dispatch	ast_cast_expression
 2	compiler/05_backend/lowering/field_places.php	Lowered_Field_Places::construct_leaf	dispatch	ast_field_expression
 2	compiler/05_backend/lowering/field_places.php	Lowered_Field_Places::construct_leaf	dispatch	ast_index_expression
 1	compiler/05_backend/lowering/field_places.php	Lowered_Field_Places::construct_leaf	dispatch	ast_name_expression

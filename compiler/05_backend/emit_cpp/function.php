@@ -1343,6 +1343,12 @@ trait Scalar_Cpp_Function
 	private function width_operation(scalar_instruction $step, string $value, ?string $count): string
 	{
 		[, $bits, $signed] = $step->arguments;
+		if (is_string($bits)) {
+			$shift = $step->op === scalar_opcode::shift_left ? 'static_cast<int64_t>(uint64_t(word) << n)' : 'word >> n';
+			return "[](int64_t word, int64_t n, uint64_t width) -> int64_t {"
+				. ' if (uint64_t(n) >= width) throw std::domain_error("shift_count_out_of_range");'
+				. " return $shift; }($value, $count, {$bits}->stride * 8)";
+		}
 		$target = ($signed ? 'int' : 'uint') . $bits;
 		if ($step->op === scalar_opcode::truncate_integer) return "static_cast<{$target}_t>($value)";
 		if ($step->op === scalar_opcode::float_to_integer) {

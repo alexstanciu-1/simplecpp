@@ -226,7 +226,13 @@ trait Scalar_Expressions
 			|| $this->integer_element($value->operand->type_def()))) {
 			return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
 		}
+		if ($value instanceof ast_unary_expression) {
+			$operand = $value->operand->type_def();
+			if ($operand instanceof boxed_type_definition && $value->operator === unary_operator::bit_not) return $this->boxed_complement($value->operand);
+			if ($this->integer_element($value->type_def()) || type_registry::is_numeric_scalar($value->type_def())) return $this->numeric_unary($value);
+		}
 		if ($this->integer_element($value->type_def())) {
+			if ($value instanceof prepared_mutation) return $this->mutation_word($value);
 			return $value instanceof ast_binary_expression ? $this->numeric_binary($value) : $this->element_word($value);
 		}
 		if (($moved = self::moved_source($value)) !== null)
@@ -288,11 +294,6 @@ trait Scalar_Expressions
 			$out = $this->function->place();
 			$this->boxed_operation($value, $out);
 			return $this->function->load($out);
-		}
-		if ($value instanceof ast_unary_expression) {
-			$operand = $value->operand->type_def();
-			if ($operand instanceof boxed_type_definition && $value->operator === unary_operator::bit_not) return $this->boxed_complement($value->operand);
-			if (type_registry::is_numeric_scalar($value->type_def())) return $this->numeric_unary($value);
 		}
 		if ($value instanceof ast_take_expression) return $this->take_value($value);
 		if ($value instanceof ast_isset_expression && ($entry = $value->indexed_entry) !== null

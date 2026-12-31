@@ -515,21 +515,16 @@ function compilerIntegerGuaranteeCases(array $guarantees): string {
     return $cases;
 }
 
-/** Intersect the actual permissions in both directions. Split rows can authorize disjoint operator subsets. */
+/** Render the provider strategies, operation guarantees and common conversion permissions. */
 function compilerIntegerFamily(array $definitions, array $types, array $binary,
     array $conversions, string $wordProvider, array $guarantees): array {
-    $groups = $operators = [];
+    $groups = $identities = [];
     foreach ($binary[$wordProvider] ?? [] as $op => $row) {
+        if (isset($row['identity_peers'])) $identities[] = "binary_operator::$op";
         $strategy = compilerIntegerStrategy($row, $op, $wordProvider);
         if ($strategy === null) continue;
         $groups[$strategy][] = "binary_operator::$op";
-        if ($strategy === 'arithmetic' || $strategy === 'quotient') $operators[] = $op;
     }
-    // Keep the existing arithmetic-only admission surface until the other operations have shared lowering.
-    $operators = array_intersect($operators, array_keys($guarantees['same'][0]),
-        array_keys($guarantees['left'][0]), array_keys($guarantees['right'][0]));
-    $writable = array_intersect(array_keys($guarantees['same'][1]), array_keys($guarantees['left'][1]));
-    $wordWrites = array_keys($guarantees['right'][1]);
     $contexts = ['explicit_cast', 'typed_destination', 'compound_write_back'];
     $toBinder = $fromBinder = $contexts;
     $commonMax = PHP_INT_MAX;
@@ -551,17 +546,13 @@ function compilerIntegerFamily(array $definitions, array $types, array $binary,
         $out = in_array($context, $fromBinder, true) ? 'value_conversion::integer_widen' : 'null';
         if ($in !== $out) $casts .= "\t\t\tconversion_context::$context => \$to_binder ? $in : $out,\n";
     }
-    $permissions = static fn(array $allowed): string => implode(', ', array_map(
-        static fn(string $op): string => "binary_operator::$op", array_intersect($operators, $allowed)));
     return [
+        '@integer_identity_peers@' => implode(', ', $identities),
         '@integer_guarantees@' => compilerIntegerGuaranteeCases($guarantees),
         '@integer_unary@' => implode(', ', array_map(static fn(string $op): string => "unary_operator::$op", $guarantees['unary'])),
         '@integer_updates@' => implode(', ', array_map(static fn(string $op): string => "update_operator::$op", $guarantees['updates'])),
         '@integer_condition@' => var_export($guarantees['condition'], true),
-        '@integer_word_compounds@' => $permissions($wordWrites),
         '@integer_common_max@' => (string)$commonMax,
-        '@integer_compounds@' => $permissions($writable),
-        '@integer_arithmetic@' => $permissions($operators),
         '@integer_strategies@' => $strategies,
         '@integer_conversions@' => $casts,
     ];

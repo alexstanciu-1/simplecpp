@@ -1817,6 +1817,90 @@
       "reason": "Pass the evaluated source to conversion providers for constant proofs, diagnostics and copy permissions independently of syntax.",
       "contract": "specs/metaprogramming_contract.md",
       "fixture": "compiler/tests/generic_operations/semantic.php"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "category": "contract",
+      "reason": "Visit the operands of prepared unary and update operations. Record the written parameter for caller storage and private copies.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/integer.py",
+      "sites": [
+        [
+          "Element_Contract::expression",
+          "dispatch",
+          {
+            "ast_unary_expression": 1,
+            "ast_update_expression": 1
+          }
+        ],
+        [
+          "Element_Contract::observe",
+          "static",
+          {
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Element_Contract::observe",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "category": "contract",
+      "reason": "Collect the checked conversion of a return or local initializer and preserve its constant source location until binding.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/ranges.py",
+      "sites": [
+        [
+          "Element_Contract::constant_range",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Element_Contract::observe",
+          "dispatch",
+          {
+            "ast_return_statement": 1
+          }
+        ],
+        [
+          "Element_Contract::observe",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/shared_generics.php",
+      "category": "contract",
+      "reason": "Report range errors at the originating expression and recheck each binding against the declared parameter mapping.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/ranges.py",
+      "sites": [
+        [
+          "integer_range_requirement::__construct",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "shared_generic_plan::check_ranges",
+          "typed",
+          {
+            "ast_function_declaration": 2
+          }
+        ]
+      ]
     }
   ]
 }

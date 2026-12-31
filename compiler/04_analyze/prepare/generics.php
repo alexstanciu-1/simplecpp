@@ -57,26 +57,53 @@ final class generic_parameter_type extends type_definition
 
 	public function supports_compound(binary_operator $operator): bool
 	{
-		return $this->promises(Generic_Capabilities::INTEGER) && in_array($operator, type_registry::INTEGER_COMPOUNDS, true);
+		return $this->promises(Generic_Capabilities::INTEGER)
+			&& (type_registry::integer_guarantee($operator, true, true, true) !== null
+				|| type_registry::integer_guarantee($operator, true, false, true) !== null);
 	}
 
 	public function integer_operation(binary_operator $operator): bool
 	{
-		return $this->promises(Generic_Capabilities::INTEGER) && in_array($operator, type_registry::INTEGER_ARITHMETIC, true);
+		return $this->promises(Generic_Capabilities::INTEGER)
+			&& type_registry::integer_guarantee($operator, true, true) === 'binder';
 	}
 
+	/** Integer predicates and calculations carry the same effects as concrete operations. */
 	public function numeric_execution_strategy(binary_operator $operator): ?numeric_execution
 	{
 		if (!$this->promises(Generic_Capabilities::INTEGER)) return null;
-		if (type_registry::integer_guarantee($operator, true, true) === 'boolean') return numeric_execution::predicate;
-		return $this->integer_operation($operator) ? numeric_execution::native_word : null;
+		return match (type_registry::integer_guarantee($operator, true, true)) {
+			'boolean' => numeric_execution::predicate,
+			'binder' => numeric_execution::native_word,
+			default => null,
+		};
 	}
 
+	/** Only same-binder results reach this point after promotion. Equatable alone grants strict identity. */
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
 	{
-		if ($right === $this && $this->integer_operation($operator)) return $this;
-		if ($right !== $this || !$this->promises(Generic_Capabilities::EQUALITY)) return null;
-		return $operator === binary_operator::identical || $operator === binary_operator::not_identical ? type_registry::boolean() : null;
+		if ($right !== $this) return null;
+		if ($this->integer_operation($operator)) return $this;
+		$predicate = $this->promises(Generic_Capabilities::INTEGER)
+			? type_registry::integer_guarantee($operator, true, true) === 'boolean'
+			: $this->promises(Generic_Capabilities::EQUALITY)
+				&& ($operator === binary_operator::identical || $operator === binary_operator::not_identical);
+		return $predicate ? type_registry::boolean() : null;
+	}
+
+	public function supports_update(update_operator $operator): bool
+	{
+		return $this->promises(Generic_Capabilities::INTEGER) && in_array($operator, type_registry::INTEGER_UPDATES, true);
+	}
+
+	public function unary_result(unary_operator $operator): ?type_definition
+	{
+		return $this->promises(Generic_Capabilities::INTEGER) && in_array($operator, type_registry::INTEGER_UNARY, true) ? $this : null;
+	}
+
+	public function supports_scalar_condition(): bool
+	{
+		return $this->promises(Generic_Capabilities::INTEGER) && type_registry::INTEGER_CONDITION;
 	}
 
 	public function collection_type(string $family, ?type_definition $key): ?type_definition

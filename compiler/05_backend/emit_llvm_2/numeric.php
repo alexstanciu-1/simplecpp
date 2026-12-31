@@ -47,8 +47,12 @@ trait Llvm2_Numeric
 			$this->requirements->need('checked-shifts');
 			$count = self::operand($args[3]);
 			$op = $step->op === scalar_opcode::shift_left ? 'shl' : ($args[2] ? 'ashr' : 'lshr');
-			$text = "  $id.ok = icmp ult i64 $count, $bits\n" . $this->guard("$id.ok", 'shift_count_out_of_range');
-			if ($bits === 64) return $text . "  $id = $op i64 $a, $count\n";
+			if (is_string($bits)) {
+				$text = "  $id.bytes = load i64, ptr %$bits\n  $id.bits = shl i64 $id.bytes, 3\n";
+				$bits = "$id.bits";
+			}
+			$text .= "  $id.ok = icmp ult i64 $count, $bits\n" . $this->guard("$id.ok", 'shift_count_out_of_range');
+			if (is_string($bits) || $bits === 64) return $text . "  $id = $op i64 $a, $count\n";
 			$text .= "  $id.input = trunc i64 $a to i$bits\n  $id.count = trunc i64 $count to i$bits\n"
 				. "  $id.raw = $op i$bits $id.input, $id.count\n";
 		} else {

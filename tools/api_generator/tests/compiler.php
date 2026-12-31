@@ -479,9 +479,9 @@ requireThat(!str_contains($limitedFiles['types/carriers.php'], 'value_conversion
     && str_contains($limitedFiles['types/carriers.php'], 'new prepared_peer_equality($comparator, null)'),
     'Removing scalar promotion must preserve only mixed strict peer equality');
 // Word lowering is wider than the common source-level Integer promise.
+$baselineRegistry = $files['types/registry.php'];
 $integerRegistry = $limitedFiles['types/registry.php'];
-requireThat(str_contains($integerRegistry, 'INTEGER_ARITHMETIC = [binary_operator::subtract]')
-    && str_contains($integerRegistry, 'binary_operator::subtract => integer_strategy::arithmetic')
+requireThat(str_contains($integerRegistry, 'binary_operator::subtract => integer_strategy::arithmetic')
     && str_contains($integerRegistry, '=> integer_strategy::bitwise')
     && str_contains($integerRegistry, '=> integer_strategy::shift')
     && !str_contains($integerRegistry, '=> integer_strategy::quotient')
@@ -515,8 +515,6 @@ $disabledCompounds->compiler->integer_operators->compounds->types = [];
 $disabledCompounds->compiler->power->compound = false;
 $disabledFiles = renderCompiler($disabledCompounds, $facts);
 $disabledCode = $disabledFiles['types/uint8.php'];
-requireThat(str_contains($disabledFiles['types/registry.php'], 'INTEGER_COMPOUNDS = []')
-    && str_contains($files['types/registry.php'], 'INTEGER_COMPOUNDS = [binary_operator::add,'), 'Generic compounds must follow the common group');
 requireThat(!str_contains(strstr(strstr($disabledCode, 'public function supports_compound'), 'public function binary_result', true), 'binary_operator::add')
     && str_contains($disabledCode, 'binary_operator::add'), 'Compound removal changed binary admission');
 foreach (['policy', 'permission'] as $change) {
@@ -572,13 +570,8 @@ conversion_row($oneWay, 'int64', 'uint8')->contexts = ['typed_destination', 'com
 conversion_row($oneWay, 'uint8', 'int64')->contexts = ['explicit_cast', 'compound_write_back'];
 $oneWayRegistry = renderCompiler($oneWay, $facts)['types/registry.php'];
 requireThat(str_contains($oneWayRegistry, 'conversion_context::explicit_cast => $to_binder ? null : value_conversion::integer_widen')
-    && str_contains($oneWayRegistry, 'conversion_context::typed_destination => $to_binder ? value_conversion::integer_checked : null')
-    && str_contains($oneWayRegistry, 'INTEGER_ARITHMETIC = [binary_operator::subtract]')
-    && str_contains($oneWayRegistry, 'INTEGER_COMPOUNDS = [binary_operator::subtract]')
-    && str_contains($oneWayRegistry, 'INTEGER_WORD_COMPOUNDS = []'),
-    'Integer casts, promotions and directional write-back must be independent');
-requireThat(str_contains($asymmetricFiles['types/registry.php'], 'INTEGER_ARITHMETIC = []'),
-    'A missing reverse promotion retained a universal Integer operation');
+    && str_contains($oneWayRegistry, 'conversion_context::typed_destination => $to_binder ? value_conversion::integer_checked : null'),
+    'Integer cast permissions must be independent in each direction');
 // A missing write-back for one operator cannot take unrelated compound operators with it.
 $splitWrites = clone $rawMetadata;
 $splitWrites->compiler = compilerFamilyPlan($rawMetadata, $definitions, $integerTypes);
@@ -590,10 +583,6 @@ foreach ($splitWrites->compiler->promotions as $row) {
     }
 }
 $splitRegistry = renderCompiler($splitWrites, $facts)['types/registry.php'];
-requireThat(preg_match('/INTEGER_COMPOUNDS = \\[([^\\]]*)\\]/', $splitRegistry, $slots)
-    && str_contains($slots[1], 'binary_operator::subtract') && !str_contains($slots[1], 'binary_operator::add')
-    && str_contains($splitRegistry, 'INTEGER_WORD_COMPOUNDS = [binary_operator::add,')
-    && str_contains($splitRegistry, 'INTEGER_ARITHMETIC = [binary_operator::add,'), 'Partial compound write-back leaked across operations');
 // Exact fallback rows live beside the common family resolver, including those used by peers.
 $promotionBody = static function (array $files): string {
     $source = $files['types/registry.php'];
@@ -884,6 +873,43 @@ try {
     require_once $root . '/compiler/compiler/dependencies.php';
     require $root . '/compiler/03_parse/structures/abstract.php';
     require $root . '/compiler/03_parse/structures/common.php';
+    require $root . '/compiler/03_parse/structures/expressions.php';
+    // Execute each generated registry in isolation, using the same operator enum.
+    $variants = ['baseline' => $baselineRegistry, 'limited' => $integerRegistry, 'disabled' => $disabledFiles['types/registry.php'],
+        'oneWay' => $oneWayRegistry, 'asymmetric' => $asymmetricFiles['types/registry.php'], 'split' => $splitRegistry];
+    foreach ($variants as $variant => $registry) {
+        $path = "$work/types/$variant.php";
+        file_put_contents($path, str_replace('namespace scpp\compiler;',
+            "namespace $variant; " . 'use scpp\compiler\binary_operator;', $registry));
+        try {
+            require $path;
+        } finally {
+            unlink($path);
+        }
+    }
+    $add = \scpp\compiler\binary_operator::add;
+    $subtract = \scpp\compiler\binary_operator::subtract;
+    foreach ([[true, true], [true, false], [false, true]] as [$left, $right]) {
+        $role = $left && $right ? 'binder' : 'word';
+        foreach ([false, true] as $compound) {
+            $result = static fn(string $variant, \scpp\compiler\binary_operator $op): ?string =>
+                ("$variant\\type_registry")::integer_guarantee($op, $left, $right, $compound);
+            requireThat($result('oneWay', $subtract) === ($compound && !$left ? null : $role),
+                'A missing word destination write-back changed another direction or ordinary subtraction');
+            requireThat($result('asymmetric', $subtract) === ($left ? $role : null)
+                && $result('asymmetric', \scpp\compiler\binary_operator::equal) === ($left && !$compound ? 'boolean' : null),
+                'A missing reverse promotion changed a different operand pair');
+            requireThat($result('split', $add) === ($compound && !$right ? null : $role)
+                && $result('split', $subtract) === $role, 'Partial compound write-back leaked across operations');
+            foreach ([$add, $subtract, \scpp\compiler\binary_operator::multiply, \scpp\compiler\binary_operator::divide,
+                \scpp\compiler\binary_operator::remainder] as $op) {
+                requireThat($result('limited', $op) === ($op === $subtract ? $role : null),
+                    "Reduced arithmetic changed the wrong permission for $op->name");
+                requireThat($result('baseline', $op) === $role && $result('disabled', $op) === ($compound ? null : $role),
+                    "Disabling compounds changed the wrong permission for $op->name");
+            }
+        }
+    }
     $type = \scpp\compiler\type_int64::instance();
     requireThat($type instanceof \scpp\compiler\default_reset_type, 'Integer literal provider omitted its default reset grant');
     requireThat(\scpp\compiler\type_registry::resolve('int') === $type && \scpp\compiler\type_registry::resolve('int64') === $type, 'Registration identity differs');

@@ -52,9 +52,14 @@ trait Scalar_Llvm_Function
 		}
 		$count = self::operand($step->arguments[3]);
 		$op = $step->op === scalar_opcode::shift_left ? 'shl' : ($signed ? 'ashr' : 'lshr');
-		$text = "  %$id.ok = icmp ult i64 $count, $bits\n  br i1 %$id.ok, label %$id.shift, label %$id.fail\n$id.fail:\n"
+		$text = '';
+		if (is_string($bits)) {
+			$text = "  %$id.bytes = load i64, ptr %$bits\n  %$id.bits = shl i64 %$id.bytes, 3\n";
+			$bits = "%$id.bits";
+		}
+		$text .= "  %$id.ok = icmp ult i64 $count, $bits\n  br i1 %$id.ok, label %$id.shift, label %$id.fail\n$id.fail:\n"
 			. $flow->call('void @scpp_generic_integer_error(i32 3)', '', $actions) . "  unreachable\n$id.shift:\n";
-		if ($bits === 64) return $text . "  %$id = $op i64 $value, $count\n";
+		if (is_string($bits) || $bits === 64) return $text . "  %$id = $op i64 $value, $count\n";
 		return $text . "  %$id.n = trunc i64 $count to i$bits\n  %$id.input = trunc i64 $value to i$bits\n"
 			. "  %$id.raw = $op i$bits %$id.input, %$id.n\n  %$id = $extend i$bits %$id.raw to i64\n";
 	}

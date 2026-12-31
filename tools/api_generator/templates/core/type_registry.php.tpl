@@ -28,9 +28,6 @@ enum integer_strategy
 final class type_registry
 {
 	public const int INTEGER_COMMON_MAX = @integer_common_max@;
-	public const array INTEGER_COMPOUNDS = [@integer_compounds@];
-	public const array INTEGER_WORD_COMPOUNDS = [@integer_word_compounds@];
-	public const array INTEGER_ARITHMETIC = [@integer_arithmetic@];
 	public const array INTEGER_UNARY = [@integer_unary@];
 	public const array INTEGER_UPDATES = [@integer_updates@];
 	public const bool INTEGER_CONDITION = @integer_condition@;
@@ -187,14 +184,20 @@ final class type_registry
 		};
 	}
 
-	/** One Integer binder and the canonical integer word, in either order. */
+	/** A result role describes the calculation before any narrowing store. Shifts
+	 * preserve the left domain and use the right operand as an independent count. */
 	public static function integer_promotion(binary_operator $operator, bool $compound, bool $left_binder,
-		?int &$left_conversion, ?int &$right_conversion, ?int &$write_back): ?type_definition
+		bool $right_binder, type_definition $binder, ?int &$left_conversion, ?int &$right_conversion, ?int &$write_back): ?type_definition
 	{
-		if (!in_array($operator, self::INTEGER_ARITHMETIC, true)) return null;
-		if ($compound && !in_array($operator, $left_binder ? self::INTEGER_COMPOUNDS : self::INTEGER_WORD_COMPOUNDS, true)) return null;
+		$role = self::integer_guarantee($operator, $left_binder, $right_binder, $compound);
+		if (!$role) return null;
+		if ($role === 'binder') return $binder;
+		if (self::integer_operation($operator) === integer_strategy::shift) return self::integer();
+		// Strict identity across different domains also needs the actual identity at binding.
+		if ($left_binder !== $right_binder && in_array($operator, [@integer_identity_peers@], true)) return null;
+		if ($role === 'boolean' && $left_binder && $right_binder) return $binder;
 		$left_conversion = $left_binder ? value_conversion::integer_widen : value_conversion::identity;
-		$right_conversion = $left_binder ? value_conversion::identity : value_conversion::integer_widen;
+		$right_conversion = $right_binder ? value_conversion::integer_widen : value_conversion::identity;
 		$write_back = $compound && $left_binder ? value_conversion::integer_checked : value_conversion::identity;
 		return self::integer();
 	}

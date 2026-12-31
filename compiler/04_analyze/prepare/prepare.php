@@ -1998,6 +1998,7 @@ final class Preparation
 		$at = $site->start;
 		$this->expression_visits++;
 		$operation = default_construction::of($type);
+		$integer_default = $operation === default_construction::promised && $type->promises(Generic_Capabilities::INTEGER);
 		if ($site->arguments !== [] || $operation === default_construction::record) {
 			if (Resolved_Value::shared_payload($type) !== null && !Resolved_Value::allows_absence($type)) {
 				throw new diagnostic($site->source(), $site->byte_start(), 'Use an explicit constructor expression for required class locals');
@@ -2007,8 +2008,8 @@ final class Preparation
 		} elseif ($operation === default_construction::collection) {
 			$local->supply_default($value = new ast_collection_expression($at, $at));
 			$this->literal($value, $type, $name);
-		} elseif ($operation === default_construction::scalar || $operation === default_construction::absent) {
-			match ($type->scalar_kind()) {
+		} elseif ($operation === default_construction::scalar || $operation === default_construction::absent || $integer_default) {
+			match ($integer_default ? value_kind::integer : $type->scalar_kind()) {
 				value_kind::integer => ($value = new ast_integer_expression($at, $at))->settle_integer(0),
 				value_kind::floating => ($value = new ast_float_expression($at, $at))->settle_floating(0.0),
 				value_kind::boolean => ($value = new ast_keyword_expression('false', $at, $at))->settle_boolean(type_registry::boolean(), false),

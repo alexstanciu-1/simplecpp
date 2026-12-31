@@ -156,6 +156,8 @@ foreach ([
 	[$short, binary_operator::shift_right, scalar_opcode::shift_right, 16, true, null],
 	[type_uint32::instance(), binary_operator::multiply, scalar_opcode::wrapping_multiply, 32, false, scalar_opcode::truncate_integer],
 	[$short, binary_operator::divide, binary_operator::divide, 16, true, scalar_opcode::truncate_integer],
+	[$parameter, binary_operator::shift_left, scalar_opcode::shift_left, null, null, element_action::truncate],
+	[$parameter, binary_operator::shift_right, scalar_opcode::shift_right, null, null, null],
 	[$parameter, binary_operator::subtract, scalar_opcode::wrapping_subtract, null, null, element_action::truncate],
 	[$parameter, binary_operator::remainder, binary_operator::remainder, null, null, element_action::truncate],
 ] as [$type, $op, $primitive, $bits, $signed, $restore]) {
@@ -174,7 +176,7 @@ if ($checked->primitive !== element_action::checked || $checked->descriptor !== 
 }
 $element = new generic_parameter_type('U', Generic_Capabilities::ELEMENT);
 if (Physical_Resolver::integer(binary_operator::add, $element, $second)
-	|| Physical_Resolver::integer(binary_operator::shift_left, $parameter, $second)
+	|| Physical_Resolver::integer(binary_operator::shift_left, $element, $second)
 	|| Physical_Resolver::integer(binary_operator::add, type_uint64::instance())
 	|| Physical_Resolver::integer(binary_operator::add, type_float64::instance())) {
 	throw new \RuntimeException('Invalid Integer provider');

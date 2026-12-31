@@ -1,0 +1,10 @@
+function large<T>(T $x):T where T:Integer { return (T)200; }
+function relay<U>(U $x):U where U:Integer { return large<U>($x); }
+function outer<V>(V $v):V where V:Integer { return relay<V>($v); }
+function typed<A>(A $a):A where A:Integer { $x A=200; return $x; }
+function direct<B>(B $b):B where B:Integer { return 200; }
+function nested<C>(C $c):C where C:Integer { return $c+(C)200; }
+function control<D>(D $d):int where D:Integer { return $d+200; }
+#[Specialize]
+function local<X>(X $x):X where X:Integer { return (X)200; }
+function second<A,B>(const A &$a,B $b):B where A:Integer,B:Integer { return large<B>($b); }

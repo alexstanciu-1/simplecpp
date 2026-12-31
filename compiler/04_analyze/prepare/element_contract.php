@@ -11,6 +11,8 @@ final class generic_call_edge
 	/** PROPERTIES */
 	/** @var array<int|string,true> Closed types without a physical position in the caller. */
 	public private(set) array $unbound = [];
+	/** @var array<int,type_definition> Concrete integer arguments discharge the callee's range checks locally. */
+	public private(set) array $integers = [];
 	/** @var array<int|string,int|string> Binder positions or canonical closed and composed arguments. */
 	public private(set) array $arguments;
 	public private(set) string $target;
@@ -30,6 +32,7 @@ final class generic_call_edge
 		foreach (record_projection::body_binders($call) as $key => $type) {
 			$slot = Physical_Storage::binding_position($type, $binders);
 			if ($slot === null) $this->unbound[$key] = true;
+			if (is_int($key) && !is_int($slot) && type_registry::is_integer_provider($type)) $this->integers[$key] = $type;
 			$arguments[$key] = $slot ?? $type->name;
 		}
 		$this->arguments = $arguments;
@@ -56,6 +59,8 @@ final class Element_Contract
 	/** PROPERTIES */
 	/** @var list<generic_call_edge> Ordered substitutions at each prepared call. */
 	private array $edges = [];
+	/** @var list<array{?type_definition,ast_expression}> Null denotes the declaring function's return type. */
+	private array $constants = [];
 	/** @var list<int> Storage operations needing a descriptor. */
 	private array $required = [];
 	private ?native_index_storage_type $vector_output = null;
@@ -284,6 +289,10 @@ final class Element_Contract
 	public function observe(ast_statement $s): bool
 	{
 		++$this->cost;
+		if ($s instanceof ast_return_statement && $s->value && $s->conversion() === value_conversion::integer_checked)
+			$this->constant_range($s->value, null);
+		if ($s::class === ast_local_declaration::class && $s->initialization() === value_conversion::integer_checked)
+			$this->constant_range($s->initializer, $s->type_def());
 		if ($s instanceof ast_return_statement && $this->readonly_tail_relay($s)) {
 			$this->whole = true;
 			return $this->storage($s->value);
@@ -338,6 +347,16 @@ final class Element_Contract
 			if ($s instanceof ast_return_statement) return $s->value instanceof ast_name_expression
 				&& $s->value->type_def() === $this->vector_output && $s->value->local_binding() instanceof ast_local_declaration
 				|| Generic_Routes::decline($s, 'element.vector_return', __METHOD__, __LINE__);
+		}
+		if ($s::class === ast_update_statement::class && !$s->selected && !$s->branches) {
+			$local = $s->local_def();
+			$type = $local->type_def();
+			if (!$this->whole && $type instanceof generic_parameter_type && $type->supports_update($s->operator)) {
+				if ($local instanceof ast_parameter_declaration) $this->write_parameter($local);
+				$this->replacement = true;
+				$this->required[] = array_search($type, $this->binders, true);
+				return true;
+			}
 		}
 		if ($s::class === ast_assignment_statement::class && ($parameter = $s->local_def()) instanceof ast_parameter_declaration
 			&& $parameter->type_def() instanceof generic_parameter_type) {
@@ -637,12 +656,18 @@ final class Element_Contract
 		return true;
 	}
 
+	/** Only a checked conversion can restrict a binder. Word operands and compound RHS values stay independent. */
+	private function constant_range(ast_expression $value, ?type_definition $target): void
+	{
+		if (!$value->constant_known()) return;
+		$constant = $value->constant();
+		if (is_int($constant) && ($constant < 0 || $constant > type_registry::INTEGER_COMMON_MAX))
+			$this->constants[] = [$target, $value];
+	}
+
 	private function delivery(ast_expression $value): bool
 	{
 		$this->record?->field_use($value, $this->binders);
-		// Substitution must still diagnose a literal outside a particular binding's range.
-		if ($value->constant_known() && ($value->constant() < 0 || $value->constant() > type_registry::INTEGER_COMMON_MAX))
-			return Generic_Routes::decline($value, 'element.constant_range', __METHOD__, __LINE__);
 		return $this->expression($value);
 	}
 
@@ -697,8 +722,11 @@ final class Element_Contract
 				&& $arg->type_def() === $type->inputs[0] && $value->conversion(0) === value_conversion::identity
 				|| Generic_Routes::decline($arg, 'element.callback_argument', __METHOD__, __LINE__);
 		}
-		if ($this->record && $value instanceof ast_keyword_expression && $value->type_def()->scalar_kind() === value_kind::boolean) return true;
-		if ($value instanceof ast_not_expression && $value->operand->type_def()->scalar_kind() === value_kind::boolean)
+		if ($value instanceof ast_keyword_expression && $value->type_def()->scalar_kind() === value_kind::boolean) return true;
+		if ($value instanceof ast_update_expression) return $this->observe($value->update);
+		if ($value instanceof ast_unary_expression && $value->type_def() instanceof generic_parameter_type)
+			return $this->expression($value->operand);
+		if ($value instanceof ast_not_expression && $value->operand->type_def()->supports_scalar_condition())
 			return $this->expression($value->operand);
 		if ($value instanceof ast_binary_expression && $value->numeric_execution === numeric_execution::predicate
 			&& $value->left->type_def()->signed_word_scalar() && $value->right->type_def()->signed_word_scalar())
@@ -707,7 +735,9 @@ final class Element_Contract
 			return ($value->left->type_def()->scalar_kind() === value_kind::boolean && $value->right->type_def()->scalar_kind() === value_kind::boolean
 				|| Generic_Routes::decline($value, 'element.logical_operands', __METHOD__, __LINE__))
 				&& $this->expression($value->left) && $this->expression($value->right);
-		if ($value instanceof ast_binary_expression && in_array($value->operator, type_registry::INTEGER_ARITHMETIC, true)) {
+		if ($value instanceof ast_binary_expression && $value->numeric_execution !== null
+			&& ($value->left->type_def() instanceof generic_parameter_type || $value->right->type_def() instanceof generic_parameter_type
+				|| type_registry::integer_operation($value->operator) !== null)) {
 			$execution = $value->execution_type();
 			return (($execution->signed_word_scalar() || ($execution instanceof generic_parameter_type && $execution->promises(Generic_Capabilities::INTEGER)))
 				|| Generic_Routes::decline($value, 'element.arithmetic_type', __METHOD__, __LINE__))
@@ -740,6 +770,7 @@ final class Element_Contract
 					value_conversion::integer_widen => $source === $binder,
 					default => false,
 				}) return Generic_Routes::decline($value, 'element.cast', __METHOD__, __LINE__);
+			if ($value->conversion() === value_conversion::integer_checked) $this->constant_range($value->operand, $target);
 			return $target === $binder ? $this->delivery($value->operand) : $this->expression($value->operand);
 		}
 		if ($value instanceof ast_call_expression) {
@@ -972,6 +1003,14 @@ final class Element_Contract
 	/** Prove the address convention before any concrete use. */
 	public function summary(ast_function_declaration $fn): ?shared_generic_plan
 	{
+		$ranges = [];
+		foreach ($this->constants as [$type, $value]) {
+			$type ??= $fn->return_type_def();
+			if (!$type instanceof generic_parameter_type) continue;
+			$slot = array_search($type, $this->binders, true);
+			if (!is_int($slot)) throw new \LogicException('Missing integer binder for checked conversion');
+			$ranges[$slot][$value->constant()] ??= new integer_range_requirement($value, $type->name);
+		}
 		$table = native_index_layout::of($this->collection) === native_index_layout::table;
 		$writes = $this->writes;
 		$destinations = [];
@@ -1018,7 +1057,7 @@ final class Element_Contract
 					$this->collection instanceof dense_storage_type => generic_collection_projection::dense,
 					default => null,
 				}, removal: $this->removal, insert: $this->insertion, key_snapshot: $this->key_snapshot,
-				equality: $this->equality, fixed_result: Physical_Storage::direct_field_word($fn->return_type_def()), record: $this->record);
+				equality: $this->equality, fixed_result: Physical_Storage::direct_field_word($fn->return_type_def()), record: $this->record, ranges: $ranges);
 		}
 		if ($this->whole) {
 			if ($fn->is_async || $fn->returns_reference || $this->equality
@@ -1045,7 +1084,7 @@ final class Element_Contract
 			$single = !$shapes && !$this->edges && $result !== false && array_all($this->required, static fn($i) => $i === $result);
 			$plan = new shared_generic_plan($fn->name(), $inputs, $result === false ? null : $result,
 				array_all($fn->parameters, static fn($p) => $p->mode === passing_mode::value), $shapes,
-				$this->required, $this->slots, $this->edges, $this->cost, storage_only: !$this->replacement, fixed_result: $result === false, replacement: $this->replacement, writes: $writes, whole: !$single, destinations: $destinations, relay_slots: $this->relay_slots);
+				$this->required, $this->slots, $this->edges, $this->cost, storage_only: !$this->replacement, fixed_result: $result === false, replacement: $this->replacement, writes: $writes, whole: !$single, destinations: $destinations, relay_slots: $this->relay_slots, ranges: $ranges);
 			$this->prepare_named_staging($fn, $plan);
 			return $plan;
 		}
@@ -1096,7 +1135,7 @@ final class Element_Contract
 				return Generic_Routes::unavailable($fn->parameters[$i], 'element.callback_result', __METHOD__, __LINE__);
 			$kind = $this->collection ? ($this->slots === 0 ? generic_collection_projection::header : generic_collection_projection::dense) : null;
 			return new shared_generic_plan($fn->name(), $inputs, $this->vector_output ? count($binders) : $slot,
-				false, [], required: $this->required, cost: $this->cost, collection: $kind, callbacks: $callbacks, vector_output: $this->vector_output !== null);
+				false, [], required: $this->required, cost: $this->cost, collection: $kind, callbacks: $callbacks, vector_output: $this->vector_output !== null, ranges: $ranges);
 		}
 		// Header operations never materialize an element. Isolated stores can still use a retained slot provider.
 		$observation = !$this->slot_access && !$this->slots && !in_array($result, $inputs, true) && $fn->return_type_def() !== $type;
@@ -1107,7 +1146,7 @@ final class Element_Contract
 			&& $return->return_behavior() !== return_behavior::no_value) return Generic_Routes::unavailable($fn, 'element.collection_result', __METHOD__, __LINE__);
 		if (!shared_generic_plan::fits($this->slots)) return Generic_Routes::unavailable($fn, 'element.scratch_limit', __METHOD__, __LINE__);
 		$plan = new shared_generic_plan($fn->name(), $inputs, $result, $worker, [],
-			relay_slots: $this->relay_slots, snapshots: $this->collection ? 0 : $this->slots, edges: $this->edges, cost: $this->cost,
+			ranges: $ranges, relay_slots: $this->relay_slots, snapshots: $this->collection ? 0 : $this->slots, edges: $this->edges, cost: $this->cost,
 			buffer: $this->buffer_layout, inline_buffer: Generic_Policy::projected_locals()
 				&& $this->collection instanceof buffer_type_definition && $this->collection->inline > 0, stride: $this->slot_access || $this->traversal, entry: (bool)$this->entries,
 			equality: $this->equality, optional: $optional, table_only: $table && $observation && !$this->edges,

@@ -38,7 +38,7 @@ PHS;
 	$unit = (new Lowering_Publication($entry))->finish()[''];
 	$algorithms = array_keys($unit->algorithms);
 	sort($algorithms);
-	$expected = $projected ? ['small','stored','updated'] : ['relay','small','stored','updated'];
+	$expected = $projected ? ['forward','large','small','stored','updated'] : ['forward','large','relay','small','stored','updated'];
 	if ($algorithms !== ($shared ? $expected : [])) throw new \RuntimeException(json_encode($algorithms));
 	$actual = [];
 	foreach ($entry->file->functions() as $family) {
@@ -58,8 +58,7 @@ PHS;
 		if (count($events['concrete']['policy.disabled'] ?? []) !== 8) throw new \RuntimeException('Expected eight forced bodies');
 		return;
 	}
-	foreach (['element.value_form'=>['$x=$y','$x+=$y'], 'element.constant_range'=>['200'],
-		'plan.child_summary'=>['forward'], 'plan.missing_summary'=>['added','assigned','large']] as $reason => $sites) {
+	foreach (['element.value_form'=>['$x=$y','$x+=$y'], 'plan.missing_summary'=>['added','assigned']] as $reason => $sites) {
 		foreach ($sites as $site) {
 			if (!isset($events['declined'][$reason][$site])) throw new \RuntimeException("Missing $reason at $site");
 		}

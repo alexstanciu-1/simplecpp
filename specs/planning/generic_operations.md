@@ -174,3 +174,28 @@ exit status and diagnostic. Both dependency profiles, LLVM verification and
 style passed. The G01 fallback baseline still holds. In a separate probe,
 a two-binder algorithm shared under projected Runtime 2 and specialized under
 the C++ legacy storage profile. Recheck that distinction in G09–G11.
+
+### G05 Integer execution and range obligations
+
+Removed the three arithmetic-only permission lists. Same-binder and
+directional mixed calculations consume the generated relationships. Shifts
+use the left descriptor's width. Unary operations and updates use the same
+width restoration as binary arithmetic. Shared power requests the existing
+checked service. The generated registry checks derive strict identity from
+provider metadata, so removing that capability also removes its references.
+Mixed strict identity remains outside the same-binder promise.
+
+Each backend passed six focused groups with 37 shared definitions, 74 explicit
+implementations and matching ordinary controls. All 42 dynamic failures per
+backend observed the prior destination and exactly one argument effect.
+The reference LLVM shift probe also passed 18 failures. LLVM IR verification,
+both dependency profiles, style and all 25 final CTests passed.
+
+The range fixture emitted eight shared algorithms and one explicit instance.
+Direct, forwarded and permuted bindings accepted byte and rejected int8 at
+the original 200. Seven rejection paths and four incremental edit states
+passed. Installed exports requiring unresolved range evidence are diagnosed
+until G10 supplies a compatible interface. The inventory retires the
+constant-range decline. The G01 unified fixture now emits six shared bodies
+on C++ and five shared bodies plus five typed bridges on LLVM 2. Both emit
+ten remaining concrete bodies for returned assignment and compound results.

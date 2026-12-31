@@ -296,7 +296,8 @@ trait Lowered_Numeric
 			return $this->function->define(scalar_opcode::bit_xor, [$value, PHP_INT_MIN]);
 		}
 		$result = match ($site->operator) {
-			unary_operator::negative => $this->function->define(scalar_opcode::subtract, [0, $value]),
+			unary_operator::negative => $this->function->define($this->integer_element($type)
+				? scalar_opcode::wrapping_subtract : scalar_opcode::subtract, [0, $value]),
 			unary_operator::bit_not => $this->function->define(scalar_opcode::bit_xor, [$value, -1]),
 		};
 		return $this->preserve_width($type, $result);
@@ -305,6 +306,10 @@ trait Lowered_Numeric
 	/** Width-preserving updates wrap where compound write-back would check the range. */
 	private function preserve_width(type_definition $type, string $word): string
 	{
+		if ($descriptor = $this->integer_projection($type)) {
+			$binding = Physical_Resolver::integer_cast(scalar_opcode::truncate_integer, $type, $descriptor);
+			return $this->restore_element_word($binding->primitive, $descriptor, $word);
+		}
 		return Lowered_Declarations::subword_integer($type) ? $this->integer_instruction(scalar_opcode::truncate_integer, $type, $word) : $word;
 	}
 
@@ -374,20 +379,30 @@ trait Lowered_Numeric
 	{
 		$op = $binding->primitive;
 		if ($op === scalar_opcode::shift_left || $op === scalar_opcode::shift_right) {
-			$this->requirements?->need('checked-shifts', $op->name);
-			return $this->function->define($op, [$left, $binding->bits, (int)$binding->signed, $right]);
+			($this->requirements ?? $this->shared_requirements)?->need('checked-shifts', $op->name);
+			// Projected inputs have already been sign- or zero-extended. Arithmetic right shift
+			// preserves both domains because every admitted unsigned value fits signed i64.
+			$value = $this->function->define($op, [$left, $binding->descriptor?->name ?? $binding->bits,
+				(int)($binding->signed ?? true), $right]);
+		} else {
+			$value = $op instanceof binary_operator ? $this->function->quotient($left, $right, $op === binary_operator::remainder)
+				: $this->function->define($op, [$left, $right]);
 		}
-		$value = $op instanceof binary_operator ? $this->function->quotient($left, $right, $op === binary_operator::remainder)
-			: $this->function->define($op, [$left, $right]);
 		if ($binding->restore === null) return $value;
 		if ($binding->restore === scalar_opcode::truncate_integer) {
 			return $this->function->define($binding->restore, [$value, $binding->bits, (int)$binding->signed]);
 		}
+		return $this->restore_element_word($binding->restore, $binding->descriptor, $value);
+	}
+
+	/** Narrow and re-extend before a surrounding expression observes this result. */
+	private function restore_element_word(element_action $operation, lowered_descriptor $descriptor, string $value): string
+	{
 		$word = $this->function->place();
 		$this->function->store($word, $value);
 		$slot = $this->function->place('element');
-		$this->function->instructions[] = new lowered_element($binding->restore, $slot, $word, $binding->descriptor);
-		return $this->element_load($slot, $binding->descriptor);
+		$this->function->instructions[] = new lowered_element($operation, $slot, $word, $descriptor);
+		return $this->element_load($slot, $descriptor);
 	}
 
 	/** One physical arithmetic service per calculation, independent of the destination.
@@ -410,10 +425,11 @@ trait Lowered_Numeric
 			if ($integer_exponent) $right_type = type_registry::integer();
 		}
 		$result = $site instanceof ast_binary_expression ? $site->type_def() : $execution;
-		if ($op === binary_operator::power && $this->requirements?->provides('checked-power')
+		$requirements = $this->requirements ?? $this->shared_requirements;
+		if ($op === binary_operator::power && $requirements?->provides('checked-power')
 			&& $execution->integer_fits_int64() && $result->integer_fits_int64()
 			&& !$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
-			$this->requirements->need('checked-power');
+			$requirements->need('checked-power');
 			return $this->function->define(scalar_opcode::integer_power, [$left, $right]);
 		}
 		if ($this->requirements?->provides('checked-floor') && !$left instanceof lowered_runtime_argument

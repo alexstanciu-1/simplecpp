@@ -592,6 +592,20 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/inventory.py)
   add_test(NAME compiler_generic_routes COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/routes.php)
+  foreach(group arithmetic predicates updates failures shifts extras)
+    add_test(NAME compiler_generic_integer_${group}_cpp COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/integer.py ${group})
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_generic_integer_${group}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/integer.py ${group} --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
+  add_test(NAME compiler_generic_ranges_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/ranges.py)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_ranges_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/ranges.py --sdk ${runtime2_sdk}/current)
+  endif()
   add_test(NAME compiler_generic_semantic COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.php)
   add_test(NAME compiler_generic_semantic_cpp COMMAND ${Python3_EXECUTABLE} -B

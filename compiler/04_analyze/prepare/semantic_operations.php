@@ -26,10 +26,15 @@ final class Semantic_Operations
 		$lc = $rc = $back = value_conversion::identity;
 		if (!$left->binary_syntax_allowed($operator, $flavor) || ($compound && !$left->supports_compound($operator))) return null;
 
-		if ($left !== $right && ($left instanceof generic_parameter_type || $right instanceof generic_parameter_type)) {
-			$first = self::integer_pair($left, $right);
+		if ($left instanceof generic_parameter_type || $right instanceof generic_parameter_type) {
+			if ($left === $right && !$left->promises(Generic_Capabilities::INTEGER)) {
+				$execution = $left;
+				return $left->binary_result($operator, $right);
+			}
+			$first = $left === $right ? true : self::integer_pair($left, $right);
 			if ($first === null) return null;
-			$execution = type_registry::integer_promotion($operator, $compound, $first, $lc, $rc, $back);
+			$execution = type_registry::integer_promotion($operator, $compound, $first, $right instanceof generic_parameter_type,
+				$first ? $left : $right, $lc, $rc, $back);
 			if (!$execution) return null;
 		} else {
 			$execution = type_registry::numeric_promotion($left, $right, $operator, $compound, $lc, $rc, $back);

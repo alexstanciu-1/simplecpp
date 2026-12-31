@@ -603,7 +603,7 @@ final class Lowering_Publication
 			foreach ($unit->algorithms + ($unit->visibility?->plans ?? []) as $name => $plan) {
 				if (!isset($lowered_bodies[$name])) {
 					$requirements = $shared_services === null ? null : new Runtime_Requirements($shared_services);
-					$lowered_bodies[$name] = (new Scalar_Function_Lowering($this->signatures, $this->layouts, shared_throw_requirements: $requirements))
+					$lowered_bodies[$name] = (new Scalar_Function_Lowering($this->signatures, $this->layouts, shared_requirements: $requirements))
 						->element_body($this->shared[$name], $this->shared);
 					$body_requirements[$name] = $requirements?->all() ?? [];
 				}

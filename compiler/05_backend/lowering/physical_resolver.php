@@ -35,8 +35,10 @@ final class Physical_Resolver
 			integer_strategy::quotient => $op,
 			integer_strategy::shift => $op === binary_operator::shift_left ? scalar_opcode::shift_left : scalar_opcode::shift_right,
 		};
+		// Native shifts restore their own width. A projected left shift can discard high bits.
+		if ($strategy === integer_strategy::shift) $restore = $descriptor !== null && $op === binary_operator::shift_left;
 		return new physical_integer_binding($primitive, $execution, $descriptor,
-			$restore && $strategy !== integer_strategy::shift ? self::cast_primitive(scalar_opcode::truncate_integer, $descriptor) : null);
+			$restore ? self::cast_primitive(scalar_opcode::truncate_integer, $descriptor) : null);
 	}
 
 	/** Restoration discards high bits. A checked conversion must instead fail before any destination write. */

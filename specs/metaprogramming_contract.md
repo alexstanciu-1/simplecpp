@@ -206,19 +206,30 @@ shared ABI, including the distinction between copying and relocating.
 `Movable`, `DefaultConstructible` and `Equatable`. Integer representation alone
 does not qualify an enum or compatibility-only uint64.
 
-For an Integer binder T, binary `+ - * / %` on T and int64 in either order
-calculate in int64. Two operands of the same binder calculate in T, restoring
-its width before any enclosing operation. Independent binders have no common
+For an Integer binder T, the active providers grant arithmetic and bitwise
+operations on T and the canonical integer word in either order. These mixed
+operations calculate in the word domain. Two operands of the same binder
+calculate in T, restoring its width before any enclosing operation. Shifts
+preserve the left domain and validate the count against its width. Integer
+power uses the checked word domain. Independent binders have no common
 arithmetic promise. Preserve ordinary [integer semantics](numeric_module.md#integer-arithmetic-and-comparison),
 including evaluation order, native overflow limits and zero-divisor errors.
 
-Conversion from T to int64 is exact. Explicit conversion from int64 to T,
-including a typed destination or return, checks the destination range before
-commit. Where cast syntax is supported, a scoped type parameter can name
-the cast target. A cast of a literal to T changes the subsequent operation's
-operand type. The five corresponding compound statements on writable T
-use the same calculation and checked write-back. They yield no expression
-value. No additional permission follows for Element alone.
+Ordinary equality and ordering compare numeric values. Strict identity
+requires the same binder. Three-way comparison returns an integer word.
+Unary signs and complement preserve T. A condition tests for nonzero.
+Default initialization supplies zero. Prefix and postfix updates publish
+the width-restored result and yield the new and old values respectively.
+
+Conversion from T to the integer word is exact. Explicit conversion from
+the word to T, including a typed destination or return, checks the range
+before commit. A scoped type parameter can name a cast target. A constant
+that fits only some providers creates an obligation on its binder. Forward
+that obligation through calls and diagnose an incompatible concrete binding
+at the original conversion. A compound assignment checks write-back after
+calculation. A failed operation leaves the destination unmodified by the
+store. The ordinary assignment expression rules still apply. Element alone
+grants none of these additional numeric permissions.
 
 `Equatable` can stand alone. It permits strict identity and its complement
 between two values of the same binder, preserving evaluation and failure

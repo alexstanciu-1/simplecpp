@@ -83,12 +83,12 @@ trait Lowered_Errors
 	/** Selected expressions and statements use the same tagged language-error owner. */
 	private function write_authored_root_throw(ast_expression $operand, bool $catchable = true): bool
 	{
-		$requirements = $this->requirements ?? $this->shared_throw_requirements;
+		$requirements = $this->requirements ?? $this->shared_requirements;
 		if (!$requirements?->provides('authored-root-throw') || !$requirements->provides('canonical-string')
 			|| !$this->published_exception($operand->type_def(), $requirements)
 			|| $operand->lexical_root()->type_availability->catalog_failures) return false;
 		// Shared bodies can construct a literal root error independently of their binder.
-		if ($this->shared_throw_requirements !== null
+		if ($this->shared_requirements !== null
 			&& (!$operand->type_def() instanceof type_exception || (!($operand instanceof ast_new_expression) && self::originless_error($operand) === null)
 				|| ($operand->arguments && !$operand->arguments[0] instanceof ast_string_expression))) return false;
 		$catchable = $catchable && self::originless_error($operand)?->symbol !== 'exception.foreign';

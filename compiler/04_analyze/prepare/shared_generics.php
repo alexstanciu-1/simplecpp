@@ -13,6 +13,29 @@ enum generic_collection_projection: string
 	case sparse = 'sparse';
 }
 
+/** Preserve the original conversion site without keeping its syntax tree alive in callers. */
+final class integer_range_requirement
+{
+	private source_file $source;
+	private int $offset /** uint32 */;
+	private int $value /** int64 */;
+
+	public function __construct(ast_expression $expression, private string $binder)
+	{
+		$this->source = $expression->source();
+		$this->offset = $expression->byte_start();
+		$this->value = $expression->constant();
+	}
+
+	public function check(type_definition $type): void
+	{
+		if ($this->value < $type::MINIMUM || $this->value > $type::MAXIMUM) {
+			throw new diagnostic($this->source, $this->offset,
+				"Conversion is outside $type->name range (constant $this->value for $this->binder)");
+		}
+	}
+}
+
 /** Binders precede composed positions in first-use order. */
 final class shared_generic_plan
 {
@@ -38,7 +61,8 @@ final class shared_generic_plan
 	public private(set) array $callees = [];
 
 	/** CONSTRUCTOR */
-	/** @param list<int> $relay_slots @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks @param array<int,true> $writes @param array<int,int> $destinations */
+	/** @param list<int> $relay_slots @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks @param array<int,true> $writes @param array<int,int> $destinations
+	 * @param array<int,array<int,integer_range_requirement>> $ranges Checked constants indexed by binder position and value. */
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) bool $worker_values,
 		public private(set) array $shapes, array $required = [], public private(set) int $snapshots = 0,
@@ -49,7 +73,8 @@ final class shared_generic_plan
 		public private(set) bool $equality = false, public private(set) bool $optional = false,
 		public private(set) ?record_projection $record = null,
 		public private(set) array $callbacks = [], public private(set) bool $vector_output = false, bool $insert = false,
-		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [], bool $inline_buffer = false)
+		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [], bool $inline_buffer = false,
+		public private(set) array $ranges = [])
 	{
 		$this->link_name = $name;
 		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots) & ~self::ALIGNMENT_PADDING;
@@ -228,6 +253,40 @@ final class shared_generic_plan
 		if (isset($edge->arguments[$slot])) return is_int($edge->arguments[$slot]) ? $edge->arguments[$slot] : null;
 		$input = array_search($slot, $this->inputs, true);
 		return $input === false ? null : ($edge->inputs[$input] ?? null);
+	}
+
+	/** Rebind each distinct constant once, including across cycles and repeated or permuted type arguments. */
+	public function forward_ranges(self $callee, generic_call_edge $edge): bool
+	{
+		$changed = false;
+		foreach ($callee->ranges as $slot => $requirements) {
+			if (isset($edge->integers[$slot])) {
+				foreach ($requirements as $requirement) $requirement->check($edge->integers[$slot]);
+				continue;
+			}
+			$position = $edge->arguments[$slot];
+			if (!is_int($position)) throw new \LogicException('Unresolved integer argument in shared call');
+			foreach ($requirements as $value => $requirement) {
+				if (isset($this->ranges[$position][$value])) continue;
+				$this->ranges[$position][$value] = $requirement;
+				$changed = true;
+			}
+		}
+		return $changed;
+	}
+
+	/** Recheck every use, even when the algorithm was selected by a previous valid substitution. */
+	public function check_ranges(ast_function_declaration $origin, generic_call_binding|ast_function_declaration|null $binding): void
+	{
+		if (!$this->ranges) return;
+		if (!$binding) throw new diagnostic($origin->source(), $origin->byte_start(),
+			'Unsupported generic export: ' . $origin->name() . ' requires integer range evidence absent from the installed interface');
+		$arguments = record_projection::binders($binding);
+		foreach ($this->ranges as $slot => $requirements) {
+			$type = $arguments[$slot];
+			if ($type instanceof generic_parameter_type) continue;
+			foreach ($requirements as $requirement) $requirement->check($type);
+		}
 	}
 
 	/** Inherit confinement through calls until the graph stabilizes. */
@@ -422,6 +481,7 @@ final class Shared_Generics
 						if ($child->collection === generic_collection_projection::dense && $edge->arguments !== [$plan->result]) return Generic_Routes::unavailable($origin, 'plan.dense_arguments', __METHOD__, __LINE__);
 						if ($plan->collection !== $child->collection && !($plan->collection === generic_collection_projection::header && $child->collection === generic_collection_projection::dense)) return Generic_Routes::unavailable($origin, 'plan.collection_projection', __METHOD__, __LINE__);
 					}
+					if ($plan->forward_ranges($child, $edge)) $changed = true;
 					if ($plan->inherit_contract($child)) $changed = true;
 				}
 			}
@@ -436,6 +496,7 @@ final class Shared_Generics
 			}
 		}
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
+		$root->check_ranges($origin, $binding);
 		if (!$root->record?->temporaries && $binding instanceof generic_call_binding) $binding->clear_temporaries();
 		if ($root->record?->temporaries && (!$binding instanceof generic_call_binding || !$dependencies
 			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return Generic_Routes::unavailable($origin, 'plan.temporary_binding', __METHOD__, __LINE__);

@@ -116,8 +116,8 @@ trait Lowered_Field_Places
 		$target ??= $value->type_def();
 		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call)
 			$value = $value->collection_call;
-		if ($target instanceof generic_parameter_type && $target->promises(Generic_Capabilities::INTEGER)
-			&& ($value->type_def() !== $target || $value instanceof ast_binary_expression || $value instanceof ast_cast_expression)) {
+		$integer = $this->integer_element($target);
+		if ($integer && $value->type_def() !== $target) {
 			$this->checked_element($to, $value, $target);
 			return;
 		}
@@ -132,7 +132,11 @@ trait Lowered_Field_Places
 		$address = true;
 		if ($value instanceof ast_string_expression) $from = $this->materialize_string($value, value_conversion::identity);
 		elseif (!$value instanceof ast_field_expression && !$value instanceof ast_name_expression
-			&& Physical_Storage::direct_field_word($value->type_def())) {
+			&& ($integer || Physical_Storage::direct_field_word($value->type_def()))) {
+			if ($integer) {
+				$this->checked_element($to, $value, $target);
+				return;
+			}
 			$from = $this->function->place();
 			$this->function->store($from, $this->value($value));
 		} else {
