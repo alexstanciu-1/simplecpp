@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once __DIR__ . '/type_dependency_scan.php';
+
+/** Scan actual generator inputs and the selected publication, including newly created units. */
+function dependency_sources(string $root, string $generated): \Generator
+{
+	foreach (['compiler', 'tools/api_generator', 'compiler/generated'] as $prefix) {
+		$base = $prefix === 'compiler/generated' ? $generated : "$root/$prefix";
+		$iterator = new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS);
+		foreach (new \RecursiveIteratorIterator($iterator) as $entry) {
+			$relative = str_replace('\\', '/', substr($entry->getPathname(), strlen($base) + 1));
+			if ($prefix !== 'compiler/generated' && preg_match('~^(tests|examples|generated)/~', $relative)) continue;
+			if (!preg_match('~\.php(?:\.tpl)?$~', $relative)) continue;
+			$source = file_get_contents($entry->getPathname());
+			if ($source === false) throw new \RuntimeException("Cannot inspect $prefix/$relative");
+			yield "$prefix/$relative" => $source;
+		}
+	}
+}
+
+/** @return array<string,int> Reviewed occurrence limits by dependency. */
+function dependency_exceptions(string $path): array /** array<string,int> */
+{
+	$policy = json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+	$allowed = [];
+	foreach ($policy['exceptions'] as $row) {
+		foreach (['file', 'scope', 'rule', 'reference', 'reason', 'contract', 'fixture'] as $field) {
+			if (!is_string($row[$field] ?? null) || trim($row[$field]) === '') throw new \RuntimeException("Missing $field");
+		}
+		$key = implode("\t", [$row['file'], $row['scope'], $row['rule'], $row['reference']]);
+		if (isset($allowed[$key]) || !in_array($row['category'], $policy['categories'], true)
+			|| !is_int($row['count']) || $row['count'] < 1) throw new \RuntimeException("Invalid dependency exception $key");
+		$allowed[$key] = $row['count'];
+	}
+	return $allowed;
+}
+
+$root = dirname(__DIR__, 2);
+$generated = "$root/compiler/generated";
+$mode = 'check';
+foreach (array_slice($argv, 1) as $argument) {
+	if (str_starts_with($argument, '--generated=')) $generated = rtrim(substr($argument, 12), '/\\');
+	elseif (in_array($argument, ['--inventory', '--remaining', '--strict'], true)) $mode = $argument;
+	else throw new \InvalidArgumentException("Unknown option $argument");
+}
+if (!is_file("$generated/types/registry.php")) throw new \RuntimeException("Publish the compiler catalog first in $generated");
+$allowed = dependency_exceptions(__DIR__ . '/type_dependency_policy.json');
+$remaining = [];
+$files = 0;
+foreach (dependency_sources($root, $generated) as $file => $source) {
+	++$files;
+	foreach (type_dependency_sites($source) as [$line, $scope, $rule, $reference]) {
+		$key = implode("\t", [$file, $scope, $rule, $reference]);
+		if ($mode === '--inventory') echo "$line\t$key\n";
+		if (($allowed[$key] ?? 0) > 0) {
+			--$allowed[$key];
+			continue;
+		}
+		$remaining[$key][] = $line;
+	}
+}
+if ($mode === '--inventory') exit(0);
+ksort($remaining);
+if ($mode === '--remaining') {
+	foreach ($remaining as $key => $lines) echo count($lines), "\t$key\n";
+	exit(0);
+}
+$limits = [];
+if ($mode !== '--strict') {
+	foreach (file(__DIR__ . '/type_dependency_debt.tsv', FILE_IGNORE_NEW_LINES) as $row) {
+		[$count, $key] = explode("\t", $row, 2);
+		if (isset($limits[$key]) || !ctype_digit($count) || (int)$count < 1) throw new \RuntimeException("Invalid debt $row");
+		$limits[$key] = (int)$count;
+	}
+}
+$errors = 0;
+foreach ($remaining as $key => $lines) {
+	foreach (array_slice($lines, $limits[$key] ?? 0) as $line) {
+		++$errors;
+		fwrite(STDERR, "Unreviewed concrete dependency at line $line\t$key\n");
+	}
+}
+foreach ([$limits, $allowed] as $i => $entries) {
+	foreach ($entries as $key => $count) {
+		if (str_starts_with($key, 'compiler/generated/')) continue;
+		if ($count > ($i ? 0 : count($remaining[$key] ?? []))) {
+			++$errors;
+			fwrite(STDERR, "Retire unused dependency allowance\t$key\n");
+		}
+	}
+}
+echo "Inspected $files PHP units and templates, ", array_sum(array_map('count', $remaining)), " migration sites, $errors errors\n";
+exit((int)($errors !== 0));

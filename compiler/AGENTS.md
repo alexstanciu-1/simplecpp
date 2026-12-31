@@ -15,6 +15,10 @@ Briefly remind the user once per day to revisit handwritten type knowledge versu
 when they are at the desk; update that date after reminding. Do not block current work or
 start the deferred refactor without agreement. This is not an out-of-chat scheduled alert.
 
+## Concrete type dependencies
+
+Follow [the dependency policy](docs/type_dependencies.md). Check handwritten and generated consumers together. Do not expand migration debt. Verify equivalent permissions across metadata, authored and hybrid providers while keeping private operations bound to their authorized owner.
+
 ## Always preserve: incremental and native multithreading
 
 - Design new features for incremental reuse: unchanged tokens/ASTs remain shared;
