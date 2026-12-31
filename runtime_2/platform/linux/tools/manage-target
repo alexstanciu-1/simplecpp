@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+tools=$(CDPATH='' cd -P -- "${0%/*}" && pwd)
+exec "$tools/bin/php" -n -d display_errors=stderr "$tools/manage-target.php" "$@"

@@ -254,27 +254,22 @@ IR;
 	/** The wait bridge retires frames before returning its private status 2. */
 	private function word_wait_error(string $id, string $state): string
 	{
-		$this->root_error_ops();
-		$message = $this->text_input('runtime_2 cooperative wait failed');
-		$file = $this->text_input('');
-		$allocate_error = self::diagnostic('allocation_failed');
-		$tag = self::pack_owner('%tagged', '%owner', true);
 		$this->globals['word.wait.error'] ??= <<<IR
-define internal i64 @word.wait.error(i64 %state) {
+declare hidden i64 @scpp_r2_word_wait_error(i64)
+define internal i64 @word.wait.error(i64 %state, i64 %native) {
 entry:
   %host.failed = icmp eq i64 %state, 2
   br i1 %host.failed, label %host, label %unchanged
 host:
-  %owner = call ptr @root.error.make(ptr $message, ptr $file, i64 0)
-  %failed = icmp eq ptr %owner, null
-{$tag}  %error = select i1 %failed, i64 $allocate_error, i64 %tagged
+  %error = call i64 @scpp_r2_word_wait_error(i64 %native)
   ret i64 %error
 unchanged:
   ret i64 %state
 }
 
 IR;
-		return "  $id.wait = call i64 @word.wait.error(i64 $state)\n";
+		return "  $id.native = extractvalue {i64, i64} $id, 0\n"
+			. "  $id.wait = call i64 @word.wait.error(i64 $state, i64 $id.native)\n";
 	}
 
 	/** Resume immediately for a ready timer or schedule the qualified operation with its saved frame. */

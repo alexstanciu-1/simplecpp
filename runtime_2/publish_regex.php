@@ -3,8 +3,11 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/compiler/host/path.php';
+
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
+require_once "$root/metadata/sdk_target.php";
 require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
@@ -58,22 +61,31 @@ try {
 	Llvm2_Target::regex_preg_diagnostics();
 	$target = Llvm2_Target::facts()['triple'];
 	$clang = Native_Build::executable('clang');
+	$coff = Sdk_Target::descriptor()['object']['format'] === 'coff';
+	if ($coff && $argc === 1) throw new \RuntimeException('Expected an explicit Windows PCRE2 input receipt');
 	$engine = $argc === 1 ? Regex_Engine_Input::discover($clang, $target, __DIR__)
 		: Regex_Engine_Input::explicit(substr($argument, strlen(Regex_Engine_Input::OPTION)));
 	$work = __DIR__ . '/regex-build';
 	if (!is_dir($work) && !@mkdir($work)) throw new \RuntimeException('Cannot stage the regex qualification');
 	$archive = "$work/" . hash('sha256', $engine->archive) . '.a';
 	Library_Build::write($archive, $engine->archive);
-	$probe = "$work/abi";
-	$built = Native_Build::execute([$clang, "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
-		__DIR__ . '/regex/abi.c', $archive, '-o', $probe], __DIR__);
+	$probe = "$work/abi" . ($coff ? '.exe' : '');
+	$options = [];
+	if ($coff) {
+		require_once "$root/host/llvm_coff.php";
+		if ($engine->header === null) throw new \RuntimeException('Expected a pinned Windows PCRE2 header');
+		Library_Build::write("$work/pcre2.h", $engine->header);
+		$options = ['-DPCRE2_STATIC', '-I', $work, ...Llvm_Coff::link_flags()];
+	}
+	$built = Native_Build::execute([$clang, ...Sdk_Target::driver_flags(true), "--target=$target", '-std=c17', '-Wall', '-Wextra', '-Werror',
+		__DIR__ . '/regex/abi.c', $archive, ...$options, '-o', $probe], __DIR__);
 	if ($built->exit_code !== 0 || Native_Build::execute([$probe], $work)->exit_code !== 0) {
 		throw new \RuntimeException("Incompatible Runtime 2 PCRE2-8 boundary\n" . $built->stderr);
 	}
 	$output = dirname($catalog) . '/regex';
 	$prepared = "$work/package";
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>$clang, 'flags'=>['-O1']], default_collections: true);
-	$facts = "$root/metadata/linux-x86_64.json";
+	$facts = Sdk_Target::path();
 	$manifest = runtime_regex_source($work);
 	$config->bind_sdk($facts, $prepared);
 	$report = $config->with_storage(static function () use ($config, $facts, $work, $prepared, $archive, $manifest) {
@@ -87,7 +99,7 @@ try {
 	$package = library_package::load($prepared, 'runtime-regex', $pin, Llvm2_Target::abi());
 	Authored_Roles::runtime_regex($package);
 	$generation = "$output/$pin";
-	if ((!is_dir($generation) && !@mkdir($generation, 0777, true) && !is_dir($generation)) || realpath($generation) !== $generation) {
+	if ((!is_dir($generation) && !@mkdir($generation, 0777, true) && !is_dir($generation)) || !Host_Path::is_canonical($generation)) {
 		throw new \RuntimeException('Cannot install the checked Runtime 2 regex generation');
 	}
 	foreach ([$report['interface'], ...$package->artifacts] as $file) {

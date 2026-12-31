@@ -25,8 +25,8 @@ ESCAPED = b'FRC[escaping]|41'
 OUTPUTS = (SUCCESS, REPLACED, SUCCESS, REPLACED, RETURNED, ESCAPED, RETURNED, ESCAPED)
 
 
-def run(*args, expected=0, env=None):
-    result = subprocess.run(args, env=os.environ | {'XDEBUG_MODE': 'off'} | (env or {}),
+def run(*args, expected=0, env=None, cwd=None):
+    result = subprocess.run(args, cwd=cwd, env=os.environ | {'XDEBUG_MODE': 'off'} | (env or {}),
                             capture_output=True, timeout=15)
     assert result.returncode == expected, (args, result)
     return result
@@ -142,21 +142,30 @@ def check_host_fault(launcher, work, *, caller_finally=False):
     shutil.copytree(ROOT / 'retirement', project)
     source = work / 'host-fault.c'
     source.write_text(r"""#include <errno.h>
+#include <stdlib.h>
 #include <time.h>
 int clock_nanosleep(clockid_t clock, int flags, const struct timespec *request, struct timespec *left)
 {
     (void)clock;
     (void)flags;
     (void)request;
-    (void)left;
+    errno = EACCES; // A direct host result must survive unrelated ambient errno.
+    if (getenv("SCPP_INVALID_REMAINDER")) {
+        *left = (struct timespec){0, 1000000000};
+        return EINTR;
+    }
     return EINVAL;
 }
 """)
     fault = work / 'host-fault.so'
     run('clang', '-shared', '-fPIC', source, '-o', fault)
+    # The loader splits absolute paths containing spaces or colons.
+    def injected(program, *args, expected=0, **settings):
+        return run(program, *args, expected=expected, cwd=work, env={'LD_PRELOAD': './' + fault.name, **settings})
+
     native = installed_build(launcher, project)
     for args, output in [((), b'N2FD2'), (('parent',), b'N1N2FD2D1')]:
-        result = run(native, *args, expected=1, env={'LD_PRELOAD': str(fault)})
+        result = injected(native, *args, expected=1)
         assert result.stdout == output and result.stderr == b'runtime_2 cooperative wait failed\n', result
     if caller_finally:
         (project / 'main.phs').write_text('''try {
@@ -167,9 +176,30 @@ int clock_nanosleep(clockid_t clock, int flags, const struct timespec *request, 
         native = installed_build(launcher, project)
         ordinary = run(native)
         assert ordinary.stdout == b'N1N2FR2D2D1C[old]caller-finally' and not ordinary.stderr, ordinary
-        faulted = run(native, env={'LD_PRELOAD': str(fault)})
+        faulted = injected(native)
         assert (faulted.stdout, faulted.stderr) == (b'N1N2FD2D1C[runtime_2 cooperative wait failed]caller-finally', b''), faulted
 
+    (project / 'main.phs').write_text(r"""
+$prior = 37;
+try {
+    try { $prior = async_wait(parent()); }
+    catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->status !== SystemStatus::InvalidArgument) { return 1; }
+        if ($failure->get_file() !== "" || $failure->get_line() !== 0) { return 2; }
+        echo $failure->get_message(), "|", $failure->native_code;
+    }
+    catch (Exception $failure) {
+        if ($failure->get_file() !== "" || $failure->get_line() !== 0) { return 3; }
+        echo $failure->get_message(), "|ordinary";
+    }
+} finally { echo "|prior:", $prior; }
+""")
+    for flags in ((), ('--release',)):
+        native = installed_build(launcher, project, *flags)
+        for settings, detail in (({}, b'22'), ({'SCPP_INVALID_REMAINDER': '1'}, b'ordinary')):
+            observed = injected(native, **settings)
+            expected = b'N1N2FD2D1runtime_2 cooperative wait failed|' + detail + b'|prior:37'
+            assert (observed.stdout, observed.stderr) == (expected, b''), observed
 
 
 def stage_delivery_fixture(work):
@@ -581,9 +611,15 @@ def qualify_delivery(sdk, work):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work', type=Path)
-    parser.add_argument('--installed-sdk', type=Path, help='Replay the delivery witnesses on an existing cooperative SDK')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--installed-sdk', type=Path, help='Replay the delivery witnesses on an existing cooperative SDK')
+    modes.add_argument('--host-fault-sdk', type=Path, help='Check Linux timer errors on an existing cooperative SDK')
     args = parser.parse_args()
-    qualify_build = qualify if args.installed_sdk is None else lambda work: qualify_delivery(args.installed_sdk.resolve(), work)
+    qualify_build = qualify
+    if args.installed_sdk:
+        qualify_build = lambda work: qualify_delivery(args.installed_sdk.resolve(), work)
+    elif args.host_fault_sdk:
+        qualify_build = lambda work: check_host_fault(args.host_fault_sdk.resolve() / 'scpp', work, caller_finally=True)
     if args.work:
         args.work.mkdir()
         qualify_build(args.work.resolve())

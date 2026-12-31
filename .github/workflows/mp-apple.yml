@@ -1,0 +1,187 @@
+name: Apple platform qualification
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [codex/v02-mp-apple-check]
+    paths:
+      - '.github/workflows/mp-apple.yml'
+      - 'runtime_2/qualification/platform/apple/**'
+      - 'compiler/host/llvm_macho.php'
+      - 'runtime_2/platform/apple/**'
+      - 'runtime_2/platform/desktop.*'
+      - 'runtime_2/platform/version.h'
+      - 'runtime_2/platform/embedded.phs'
+      - 'runtime_2/qualification/platform/check_observation.py'
+      - 'runtime_2/platform/observation.*'
+      - 'runtime_2/platform/install_services.php'
+      - 'runtime_2/mysqli/**'
+      - 'runtime_2/publish_mysqli.php'
+      - 'runtime_2/qualification/mobile/iphone/**'
+      - 'runtime_2/qualification/mobile/publish.sh'
+permissions:
+  contents: read
+jobs:
+  apple:
+    if: github.ref != 'refs/heads/codex/v02-mp-apple-check' || !startsWith(github.event.head_commit.message, '[macOS SDK]')
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/v0.1/
+      - name: Check Darwin headers, ARM64 objects and native linkage
+        run: python3 runtime_2/qualification/platform/apple/probe.py "$RUNNER_TEMP/apple"
+      - name: Qualify Apple numeric locale and filesystem declarations
+        run: |
+          xcrun --sdk macosx clang -target arm64-apple-macosx15.0.0 -std=c17 -Wall -Wextra -Werror \
+            -DSCPP_JSON_NUMERIC_MASK=16 -DSCPP_JSON_FREE_RESULT=int -fsyntax-only runtime_2/json/boxed_number_abi.c runtime_2/platform/apple/filesystem_abi.c
+      - name: Verify the Darwin file stamp layout and direct call
+        run: python3 runtime_2/qualification/platform/apple/stamp.py "$RUNNER_TEMP/apple"
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Run the authored fixture with AppKit and WKWebView
+        env:
+          SCPP_PHP_EXECUTABLE: php
+        run: |
+          set -euo pipefail
+          llvm="$(brew --prefix llvm@18)/bin"
+          export SCPP_MOBILE_CLANG="$llvm/clang" SCPP_MOBILE_AR="$llvm/llvm-ar"
+          bash runtime_2/qualification/mobile/publish.sh macos-arm64 "$RUNNER_TEMP/mac-sdk"
+          python3 -B runtime_2/qualification/platform/apple/desktop.py "$RUNNER_TEMP/mac-sdk" "$RUNNER_TEMP/apple"
+      - name: Check LLVM driver identity, Mach-O reuse and native execution
+        run: |
+          set -euo pipefail
+          XDEBUG_MODE=off php runtime_2/qualification/platform/apple/driver.php \
+            "$(brew --prefix llvm@18)/bin/clang" "$RUNNER_TEMP/apple"
+      - name: Publish and run the authored embedded fixture
+        if: ${{ !cancelled() }}
+        env:
+          SCPP_PHP_EXECUTABLE: php
+        run: |
+          set -euo pipefail
+          llvm="$(brew --prefix llvm@18)/bin"
+          export SCPP_MOBILE_CLANG="$llvm/clang" SCPP_MOBILE_AR="$llvm/llvm-ar"
+          "$SCPP_MOBILE_CLANG" --version
+          mobile=runtime_2/qualification/mobile
+          sdk="$RUNNER_TEMP/ios-sdk"
+          bash "$mobile/publish.sh" ios-arm64-simulator "$sdk"
+          cat "$sdk/manifest.json"
+          bash "$mobile/publish.sh" ios-arm64-device "$RUNNER_TEMP/ios-device"
+          python3 -B "$mobile/iphone/device.py" "$RUNNER_TEMP/ios-device" "$sdk" "$RUNNER_TEMP/device"
+          xcrun simctl list devices available
+          bash "$mobile/iphone/run.sh" "$sdk" "$(jq -er .sha256 "$sdk/manifest.json")" "$RUNNER_TEMP/ios-smoke"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apple-receipts
+          path: |
+            ${{ runner.temp }}/apple/*.json
+            ${{ runner.temp }}/apple/filesystem-symbols.ll
+            ${{ runner.temp }}/ios-sdk/manifest.json
+            ${{ runner.temp }}/device/device.json
+            ${{ runner.temp }}/ios-smoke/reports/*/*.json
+            ${{ runner.temp }}/ios-smoke/reports/*/*.log
+            ${{ runner.temp }}/ios-smoke/*.log
+
+  staged-sdk:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: joined
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/v0.1/
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Stage the joined SDK and execute both starter profiles
+        run: |
+          set -euo pipefail
+          if [[ ! -x "$(brew --prefix coreutils)/libexec/gnubin/realpath" ]]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install coreutils
+          fi
+          bash joined/runtime_2/qualification/platform/apple/sdk.sh "$GITHUB_WORKSPACE/joined" "$RUNNER_TEMP/stage" \
+            2>&1 | tee "$RUNNER_TEMP/stage.log"
+      - name: Inventory the joined Core publishers
+        if: ${{ !cancelled() }}
+        run: bash joined/runtime_2/qualification/platform/apple/core.sh "$GITHUB_WORKSPACE/joined" "$RUNNER_TEMP/core"
+      - name: Install ordinary Core and execute the frozen fixture
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix llvm@18)/bin:$PATH"
+          export SCPP_PHP_EXECUTABLE=php XDEBUG_MODE=off
+          sdk="$RUNNER_TEMP/ordinary"
+          bash joined/runtime_2/stage.sh "$sdk" --target=macos-arm64 --boxed-sdk --cooperative-async --threaded-workers \
+            2>&1 | tee "$RUNNER_TEMP/ordinary.log"
+          python3 -B joined/runtime_2/qualification/platform/apple/frozen.py joined "$sdk" "$RUNNER_TEMP/frozen" \
+            2>&1 | tee "$RUNNER_TEMP/frozen.log"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Relocate the private Core package and run both standalone clients
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          if ! brew list --versions ninja >/dev/null; then brew install --force-bottle ninja; fi
+          export SCPP_TIDY_NOTICE="$RUNNER_TEMP/tidy-license.md"
+          curl --retry 3 --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/htacg/tidy-html5/5.8.0/README/LICENSE.md -o "$SCPP_TIDY_NOTICE"
+          python3 -B joined/runtime_2/qualification/platform/apple/packaged_core.py \
+            "$RUNNER_TEMP/ordinary" "$RUNNER_TEMP/packed" 2>&1 | tee "$RUNNER_TEMP/packed.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-staged-sdk
+          path: |
+            ${{ runner.temp }}/stage.log
+            ${{ runner.temp }}/ordinary.log
+            ${{ runner.temp }}/frozen.log
+            ${{ runner.temp }}/packed.log
+            ${{ runner.temp }}/stage/*.txt
+            ${{ runner.temp }}/core/*.log
+            ${{ runner.temp }}/core/*.tsv
+            ${{ runner.temp }}/core/*.txt
+            ${{ runner.temp }}/core/*.json
+      - name: Inventory Darwin Wide publishers and consumers
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          export PATH="$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix llvm@18)/bin:$PATH"
+          checks=joined/runtime_2/qualification/platform/apple
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          for formula in fcgi mariadb-connector-c; do
+            if ! brew list --versions "$formula" >/dev/null; then
+              if ! brew install --force-bottle "$formula" >"$RUNNER_TEMP/$formula.log" 2>&1; then
+                cat "$RUNNER_TEMP/$formula.log"
+              fi
+            fi
+          done
+          python3 -B "$checks/inventory.py" "$RUNNER_TEMP/inputs.json"
+          xcrun --sdk macosx clang -target arm64-apple-macosx15.0.0 -std=c17 -Wall -Wextra -Werror \
+            -S -emit-llvm "$checks/symbols.c" -o "$RUNNER_TEMP/symbols.ll"
+          python3 -B "$checks/wide.py" joined "$RUNNER_TEMP/ordinary" "$RUNNER_TEMP/wide"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-wide-inventory
+          path: |
+            ${{ runner.temp }}/fcgi.log
+            ${{ runner.temp }}/mariadb-connector-c.log
+            ${{ runner.temp }}/inputs.json
+            ${{ runner.temp }}/symbols.ll
+            ${{ runner.temp }}/wide/*.log
+            ${{ runner.temp }}/wide/*.json
+            ${{ runner.temp }}/wide/*.txt

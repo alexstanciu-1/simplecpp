@@ -1,0 +1,6 @@
+{
+  "name": "wide_services",
+  "general_api": true,
+  "sources": ["main.phs"],
+  "dependencies": {"runtime": {"modules": ["json", "regex", "curl"]}}
+}

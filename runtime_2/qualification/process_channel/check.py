@@ -130,6 +130,11 @@ try:
     if args.native:
         compare(args.native.resolve())
         allocation_failure(args.native.resolve(), b'std::bad_alloc')
+    # An explicit close reports its failure. During transfer unwind the first
+    # failure survives and cleanup still retries the failed wait.
+    cases['read-close-error'] = cases['read-error']
+    cases['close-error'] = (b'process_close: Operation not permitted|retried',
+                            normal_cleanup, '0 polls 0 reads 0 writes 4/4 descriptors')
     for mode in ('debug', 'release'):
         exe = build(project, archive, mode)
         compare(exe)

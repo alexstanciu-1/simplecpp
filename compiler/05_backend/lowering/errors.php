@@ -277,8 +277,9 @@ trait Lowered_Errors
 				}
 				$types[] = $derived ? $t->name : $t->declaration->name();
 			}
-			$file = $this->string_literal_slot($e->source()->logical_path ?? $e->source()->path);
-			$line = $e->source()->location($e->byte_start())->line;
+			$originless = $e->root()->type_availability->originless_errors;
+			$file = $this->string_literal_slot($originless ? '' : ($e->source()->logical_path ?? $e->source()->path));
+			$line = $originless ? 0 : $e->source()->location($e->byte_start())->line;
 			if ($derived) {
 				$this->construct_derived_exception($e, $record, $slot, $file, $line, $types);
 				return $slot;
@@ -334,7 +335,9 @@ trait Lowered_Errors
 		$args = $signature === null ? [] : $this->arguments($source, $signature, true, $ctor);
 		$drop = $this->declarations->destructors[$record->declaration->name()] ?? null;
 		$this->register_owned_layout($layout);
-		$this->function->instructions[] = new lowered_derived_exception($slot, $layout, $this->string_literal_slot('Exception'),
+		$message = $record->declaration->root()->type_availability->error_message_parameter
+			? $args[0] : $this->string_literal_slot('Exception');
+		$this->function->instructions[] = new lowered_derived_exception($slot, $layout, $message,
 			$file, $line, array_map(Lowered_Declarations::symbol(...), $ancestry), $drop, $ancestry[0]);
 		if ($signature !== null) $this->function->define(scalar_opcode::call, [...$args, $slot], $signature);
 		else $this->initialize_fields($this->function->require_owner($slot, $layout), $record, []);

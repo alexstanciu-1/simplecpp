@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
+require_once "$root/metadata/sdk_target.php";
 require_once "$root/host/library.php";
 require_once "$root/host/native_build.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
@@ -25,7 +26,7 @@ try {
 	Library_Build::write("$source/module.json", json_encode([
 		'name'=>'runtime-json-structural', 'kind'=>'library', 'sources'=>$files,
 	], JSON_THROW_ON_ERROR));
-	$facts = "$root/metadata/linux-x86_64.json";
+	$facts = Sdk_Target::path();
 	$output = "$catalog/json-structural";
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O1']], default_collections: true);
 	$config->bind_sdk($facts, $output);

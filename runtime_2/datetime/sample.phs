@@ -1,0 +1,22 @@
+namespace datetime;
+
+data struct ClockSample {
+	public int $seconds;
+	public int $nanos;
+}
+
+function read_sample(ClockSample &$sample, bool $monotonic): int {
+	$status = 0;
+	if ($monotonic) {
+		$status = \scpp\native\time\read_monotonic($sample);
+	} else {
+		$status = \scpp\native\time\read_realtime($sample);
+	}
+	if ($status !== 0) {
+		throw host_failure("datetime host clock read failed", $status);
+	}
+	if ($sample->nanos < 0 || $sample->nanos >= 1000000000) {
+		return 2;
+	}
+	return 0;
+}

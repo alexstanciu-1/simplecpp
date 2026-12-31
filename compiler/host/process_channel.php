@@ -16,7 +16,9 @@ final class process_channel
 	/** @param list<string> $args */
 	public function __construct(string $executable, array $args, string $cwd)
 	{
-		$this->child = proc_open([$executable, ...$args], [['pipe','r'], ['pipe','w'], STDERR], $pipes, $cwd === '' ? null : $cwd);
+		// Windows anonymous pipes reject nonblocking mode. Use selectable socket descriptors there.
+		$descriptors = DIRECTORY_SEPARATOR === '/' ? [['pipe','r'], ['pipe','w']] : [['socket'], ['socket']];
+		$this->child = proc_open([$executable, ...$args], [...$descriptors, STDERR], $pipes, $cwd === '' ? null : $cwd);
 		if (!is_resource($this->child)) throw new \RuntimeException('Cannot start process channel');
 		[$this->input, $this->output] = $pipes;
 		if (!stream_set_blocking($this->input, false) || !stream_set_blocking($this->output, false)) {

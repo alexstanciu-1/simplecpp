@@ -1,0 +1,20 @@
+$args = cli_arguments();
+$base string = $args[1];
+$source = $base . "/sample";
+$copy = $base . "/copy";
+if (!fs_mkdir($base) || !fs_is_dir($base) || fs_is_file($base)) { return 1; }
+$count int = fs_put($source, "a\0b");
+$size int = fs_size($source);
+if ($count !== 3 || $size !== 3 || !fs_is_file($source) || !fs_touch($source)) { return 2; }
+$time int = fs_mtime($source);
+$data string = fs_read_snapshot($source, $time, $size);
+if ($data !== "a\0b" || !fs_copy($source, $copy) || fs_copy($source, $source)) { return 3; }
+if (!fs_copy($source, $copy) || !is_success(fs_realpath($copy))) { return 4; }
+$contents string = fs_get($copy);
+if ($contents !== $data) { return 5; }
+$names vector<string> = fs_scan($base);
+if (count($names) !== 2 || $names[0] !== "copy" || $names[1] !== "sample") { return 6; }
+$reserved string = fs_stage($base);
+if (!fs_is_file($reserved) || !fs_remove($reserved)) { return 7; }
+if (!fs_remove($source) || !fs_remove($copy) || !fs_rmdir($base)) { return 8; }
+echo "verified";

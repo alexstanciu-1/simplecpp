@@ -6,8 +6,18 @@ $cli = cli_arguments();
 $php string = $cli[1];
 $worker string = $cli[2];
 $mode string = $cli[3];
+if ($mode === "poll-error") {
+    try { $attempt = fragment_open($php, $worker); return 39; }
+    catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 5
+            || $failure->status !== SystemStatus::IoError) { return 40; }
+        echo $failure->get_message();
+    }
+    return 0;
+}
 if ($mode === "version" || $mode === "partial_header" || $mode === "overlong" || $mode === "nul") {
     try { $attempt = fragment_open($php, $worker); return 30; }
+    catch (SystemException $unexpected) { return 41; }
     catch (Exception $expected) { echo $expected->get_message(); }
     return 0;
 }
@@ -37,7 +47,8 @@ try {
     finally {
         if ($previous->ok && $previous->parameters[0] === "a") { echo "prior|"; }
     }
-} catch (Exception $expected) {
+} catch (SystemException $unexpected) { return 42; }
+catch (Exception $expected) {
     echo $expected->get_message();
 }
 try { $rejected = fragment_parse($session, $id, 0); return 37; }

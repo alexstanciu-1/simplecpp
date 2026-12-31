@@ -82,8 +82,8 @@ int __wrap_fstat(int fd, struct stat *info) {
 ssize_t __wrap_read(int fd, void *out, size_t count) {
     if (fd != subject_fd) return __real_read(fd, out, count);
     fprintf(stderr, "R%u:%zu\n", ++reads, count);
-    if (reads == 1 && (scenario("eintr") || scenario("read-error"))) {
-        errno = scenario("eintr") ? EINTR : EIO;
+    if (reads == 1 && (scenario("eintr") || scenario("eintr-shrink") || scenario("read-error"))) {
+        errno = scenario("read-error") ? EIO : EINTR;
         return -1;
     }
     if (reads == 1 && scenario("replace-during-read")) replace();
@@ -91,7 +91,7 @@ ssize_t __wrap_read(int fd, void *out, size_t count) {
         const int mutation = __real_open(getenv("SNAPSHOT_PATH"), O_WRONLY | O_APPEND);
         if (mutation < 0 || write(mutation, "extra bytes", 11) != 11 || __real_close(mutation) != 0) _Exit(71);
     }
-    if (reads == 1 && scenario("shrink-during-read")) {
+    if ((reads == 1 && scenario("shrink-during-read")) || (reads == 2 && scenario("eintr-shrink"))) {
         if (truncate(getenv("SNAPSHOT_PATH"), 2) != 0) _Exit(72);
     }
     const ssize_t result = __real_read(fd, out, count);
@@ -106,6 +106,11 @@ int __wrap_close(int fd) {
     if (status != 0 || fcntl(fd, F_GETFD) != -1 || errno != EBADF) _Exit(73);
     subject_fd = -1;
     alloc_phase = 2;
+    const char *cleanup = getenv("SNAPSHOT_FAIL_CLEANUP");
+    if (cleanup && !strcmp(cleanup, "1")) {
+        errno = EACCES;
+        return -1;
+    }
     if (scenario("close-error")) {
         errno = EIO;
         return -1;

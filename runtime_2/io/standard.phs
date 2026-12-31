@@ -1,17 +1,49 @@
-function borrowed_stream(int $token, bool $readable): file_stream {
-    $stream file_stream;
-    $stream->borrow($token, $readable);
-    return move($stream);
+trait StandardStreams {
+    public function attach_input(): void {
+        if ($this->active()) { return; }
+        $this->borrowed = true;
+        $this->readable = true;
+        $this->writable = false;
+        $this->token = io_host_stdin();
+    }
+
+    public function attach_output(): void {
+        if ($this->active()) { return; }
+        $this->borrowed = true;
+        $this->writable = true;
+        $this->readable = false;
+        $this->token = io_host_stdout();
+    }
+
+    public function attach_error(): void {
+        if ($this->active()) { return; }
+        $this->borrowed = true;
+        $this->writable = true;
+        $this->readable = false;
+        $this->token = io_host_stderr();
+    }
 }
 
 export function stream_standard_input(): file_stream {
-    return borrowed_stream(io_host_stdin(), true);
+    $owner = new StreamState();
+    $owner->attach_input();
+    $stream file_stream;
+    $stream->attach($owner);
+    return move($stream);
 }
 
 export function stream_standard_output(): file_stream {
-    return borrowed_stream(io_host_stdout(), false);
+    $owner = new StreamState();
+    $owner->attach_output();
+    $stream file_stream;
+    $stream->attach($owner);
+    return move($stream);
 }
 
 export function stream_standard_error(): file_stream {
-    return borrowed_stream(io_host_stderr(), false);
+    $owner = new StreamState();
+    $owner->attach_error();
+    $stream file_stream;
+    $stream->attach($owner);
+    return move($stream);
 }

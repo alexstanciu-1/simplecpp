@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../../host/path.php';
+
 /** Verify the selected installation's content-addressed checked sparse source package. */
 final class Llvm2_Sparse_Provider
 {
@@ -107,7 +109,7 @@ final class Llvm2_Sparse_Provider
 	private static function read(string $path): string
 	{
 		clearstatcache(true, $path);
-		$bytes = realpath($path) === $path && is_file($path) ? @file_get_contents($path) : false;
+		$bytes = Host_Path::is_canonical($path) && is_file($path) ? @file_get_contents($path) : false;
 		if ($bytes === false) throw new \RuntimeException('Missing or damaged Runtime 2 sparse cursor publication: ' . basename($path));
 		return $bytes;
 	}

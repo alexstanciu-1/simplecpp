@@ -106,6 +106,12 @@ may move backwards. Monotonic calls use steady_clock, whose epoch is unspecified
 precision is a host property and consecutive readings may be equal. Micro/nanosecond
 results are unsigned, as required by the existing contracts.
 
+A failed desktop Runtime 2 wall-clock or monotonic read with a native code throws
+[SystemException](exceptions_v0_2.md) with the message `datetime host clock read failed`
+and the original POSIX or Win32 code. This also applies when formatting or parsing
+requires a current-time sample. A read failure without a code, an invalid sample
+and a duration outside the target range remain ordinary exceptions.
+
 Private checked duration conversion widens the count before multiplying by a unit
 ratio and checks the destination range after division. Unix seconds round down to
 the containing second, including before the epoch. Other units truncate toward zero.
@@ -116,7 +122,11 @@ for integral duration representations up to 64 bits; it does not expose that typ
 Nonpositive sleeps return immediately. Positive sleeps use bounded chunks of at most
 one day so even int64-sized millisecond requests do not overflow host nanosecond
 conversion. Huge requests still mean huge waits, not a truncation or busy loop.
-Scheduler precision and interruption behavior remain host-defined.
+Desktop Runtime 2 retries an interrupted wait with its validated remainder.
+A permanent native sleep failure with a code throws `SystemException`
+with the original code and message `datetime host sleep failed`. Invalid
+remainders and failures without a code throw an ordinary exception with
+the same message. Scheduler precision remains host-defined.
 
 ## Fixed UTC behavior
 

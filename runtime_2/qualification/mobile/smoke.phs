@@ -30,11 +30,11 @@ function check_failure(CleanupCount $count, vector<string> &$values, string &$ou
     }
 }
 
-export function observe_embedded_smoke(int $os, int $architecture, int $readiness): int {
+export function observe_embedded_smoke(int $readiness): int {
     try {
-        $info = platform_info($os, $architecture);
-        $webview = capability_status(RuntimeCapability::WebView, true, $readiness);
-        $omitted = capability_status(RuntimeCapability::WebView, false, 1);
+        $info = platform_info();
+        $webview = runtime_capability_status(RuntimeCapability::WebView, true, $readiness);
+        $omitted = runtime_capability_status(RuntimeCapability::WebView, false, 1);
         if ($omitted !== RuntimeCapabilityStatus::NotInSdk || $info->os_version !== null) return -1;
 
         $text string = "Runtime 2: authored ";

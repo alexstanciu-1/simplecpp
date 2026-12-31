@@ -1,0 +1,54 @@
+$args = cli_arguments();
+$mode = $args[1];
+$php = $args[2];
+$worker = $args[3];
+$cmd vector<string> = ["-n", $worker];
+if ($mode === "channel") {
+    $channel process_channel = new process_channel($php, $cmd, "");
+    $channel->renew(5000);
+    $prior = "prior";
+    $sent = 0;
+    try { $prior = $channel->step("", $sent); return 1; }
+    catch (Exception $failure) {
+        if ($prior !== "prior" || $sent !== 0) { return 2; }
+        report($failure);
+    }
+    $channel->close();
+    return 0;
+}
+if ($mode === "fragment") {
+    try { $session = fragment_open($php, $worker); return 3; }
+    catch (Exception $failure) { report($failure); }
+    return 0;
+}
+$child process_handle = process_start($php, $cmd, "", 0);
+if ($mode === "wait") {
+    $done = true;
+    take($done, $wait_error, $ok) = process_wait($child);
+    if ($ok || !$done) { return 4; }
+    report($wait_error);
+}
+$complete bool = process_wait($child);
+if (!$complete) { return 5; }
+if ($mode === "capture") {
+    $empty vector<string> = ["-n", "-r", "exit(11);"];
+    $previous process_handle = process_start($php, $empty, "", 0);
+    $prior_done bool = process_wait($previous);
+    $prior_result process_output = process_result($previous);
+    if (!$prior_done || !is_success(process_close($previous))) { return 8; }
+    take($prior_result, $read_error, $ok) = process_result($child);
+    if ($ok || $prior_result->stdout_text !== "" || $prior_result->exit_code !== 11) { return 6; }
+    report($read_error);
+}
+$output process_output = process_result($child);
+if ($output->stdout_text !== "sample" || $output->exit_code !== 0 || !is_success(process_close($child))) { return 7; }
+
+function report(Exception $error): void {
+    if ($error->get_file() !== "" || $error->get_line() !== 0) { echo "unexpected origin|"; }
+    try { throw $error; }
+    catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Win32) { echo "unexpected domain|"; }
+        if ($failure->native_code === 5 && $failure->status !== SystemStatus::PermissionDenied) { echo "status|"; }
+        echo $failure->native_code, "|", $failure->get_message();
+    }
+}

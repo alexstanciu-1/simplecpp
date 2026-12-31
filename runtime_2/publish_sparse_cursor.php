@@ -3,8 +3,11 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/compiler/host/path.php';
+
 $root = __DIR__ . '/compiler';
 require_once "$root/boot.php";
+require_once "$root/metadata/sdk_target.php";
 require_once "$root/host/library.php";
 require_once "$root/05_backend/emit_llvm_2/target.php";
 
@@ -21,7 +24,7 @@ function publish_sparse_archive(string $root, string $provider, string $seed): s
 	if ($count !== 1) throw new \RuntimeException('Expected one Runtime 2 sparse archive record');
 	Library_Build::write("$source/table.phs", $export . "\nfunction sparse_archive_layout():void { \$value SparseProbe<int,int>; }\n");
 	$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O1']]);
-	$facts = "$root/metadata/linux-x86_64.json";
+	$facts = Sdk_Target::path();
 	$package = "$work/package";
 	$config->bind_sdk($facts, $package);
 	$report = $config->with_storage(static function () use ($config, $facts, $source, $work, $package) {
@@ -35,7 +38,7 @@ function publish_sparse_archive(string $root, string $provider, string $seed): s
 	$pin = basename(dirname($report['interface']));
 	$archive = Llvm2_Sparse_Provider::archive_input($pin, $package);
 	$generation = "$provider/$pin";
-	if ((!is_dir($generation) && !mkdir($generation, 0777, true)) || realpath($generation) !== $generation) {
+	if ((!is_dir($generation) && !mkdir($generation, 0777, true)) || !Host_Path::is_canonical($generation)) {
 		throw new \RuntimeException('Cannot stage the Runtime 2 sparse cursor archive');
 	}
 	Library_Build::write("$generation/" . basename($archive), file_get_contents($archive));
@@ -52,7 +55,7 @@ function publish_sparse_source(string $provider, string $source): string
 	$pin = hash('sha256', $interface);
 	$generation = "$provider/$pin";
 	if ((!is_dir($generation) && !@mkdir($generation, 0777, true) && !is_dir($generation))
-		|| realpath($generation) !== $generation) {
+		|| !Host_Path::is_canonical($generation)) {
 		throw new \RuntimeException('Cannot stage the Runtime 2 sparse cursor provider');
 	}
 	Library_Build::write("$generation/table.phs", $source);

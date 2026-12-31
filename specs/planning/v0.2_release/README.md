@@ -31,17 +31,16 @@ for the scope of PRs #249 and #250 and the remaining cooperative async limitatio
 
 ## Beta priorities
 
-1. **Multi-platform support.** Define the compiler host, native output target,
-   architecture and Core/Wide profiles for each proposed platform. Start by
-   qualifying the published Linux SDK on WSL2. Assess Linux ARM64, native
-   Windows, macOS, and [iPhone and Android embedded SDKs](mobile_sdk_targets.md).
-   Review the Beta target list before committing to a port.
+1. **Multi-platform support.** Qualify the [Beta platform baselines](#beta-platform-baselines).
+   Start with the installed Linux SDK on WSL2. Target Linux Wide functionality
+   on native Windows and macOS. Track [embedded SDKs](mobile_sdk_targets.md)
+   separately from desktop packages.
 2. **Applications (R06).** Qualify a representative portfolio against the
    installed packages, with independent output checks and separate service
    prerequisites.
 3. **Performance (R07).** Establish budgets from matched Alpha measurements on
    dev002, including incremental builds and scalability.
-4. **Distribution (R08).** Qualify clean installation and upgrades on each
+4. **[Distribution (R08)](checklist.md#beta-platform-release-gates).** Qualify clean installation and upgrades on each
    approved platform, then review dependency manifests, notices, checksums and
    release automation.
 5. **Compiler diagnostics.** Keep cooperative async support limited in v0.2.
@@ -50,11 +49,94 @@ for the scope of PRs #249 and #250 and the remaining cooperative async limitatio
    The [seven-case replay](../v02_diagnostics_hotfix_handoff.md#focused-replay)
    covers the installed cooperative SDK.
 
-The published Alpha baseline is Linux x86-64. WSL2 development and staging
-provide preliminary evidence for the Linux build. The WSL2 installation and
-runtime profile needs its own qualification. Each proposed native target needs
-matching ABI and toolchain evidence, its own SDK execution checks, and an
-explicit Core/Wide scope.
+## Beta platform baselines
+
+Track [MP-01 through MP-08](multiplatform/roadmap.md) and the [qualification matrix](multiplatform/support_matrix.tsv).
+
+These are deployment targets. The published Alpha baseline remains Linux
+x86-64. Qualify compiler hosts, target packages and execution separately
+before claiming support.
+
+| Environment | Minimum OS | CPU baseline |
+| --- | --- | --- |
+| Linux | Ubuntu 24.04 LTS reference | x86-64-v2 or ARMv8-A (64-bit) |
+| WSL2 | Ubuntu 24.04 LTS guest on Windows 11 25H2 reference host | x86-64-v2 exposed to the guest |
+| Native Windows | Windows 11 | x86-64-v2 |
+| Native Windows (experimental) | Windows 10 22H2 (build 19045) | x86-64-v2 |
+| macOS | macOS 15 Sequoia | Apple Silicon, M1 or newer |
+| iPhone and iPhone Simulator | iOS 18 | ARM64 |
+| Android device | Android 13 (API 33) | arm64-v8a |
+| Android emulator | Android 13 (API 33) | Android x86_64 ABI |
+
+Qualify the native Windows provider on Windows 11. Windows 10 22H2 is
+experimental for v0.2. Keep the same provider and the older SDK compatibility
+checks. Execution on build 19045 is optional and its absence does not block
+v0.2. Record any results separately from Windows 11. Keep WSL2
+qualification separate. Retain the Android API 35 smoke test and verify the
+minimum independently. Simulator and emulator results cover only those environments.
+
+Use static platform providers and let Runtime 2 discover capability availability
+at run time. Default application code and required runtime libraries must run
+on the target baseline regardless of the build machine's CPU.
+
+Runtime 2 names logical native services. Validated SDK target metadata binds
+each service to a qualified symbol and physical signature. Emit a direct call
+when the binding is fixed. Keep platform selection and OS-specific behavior
+in the SDK and Runtime 2. Prefer shared Simple C++ for adaptation and use a
+small native adapter where the platform boundary requires one. A fixed call
+target does not guarantee that a capability is currently available.
+
+Only SDK-authorized modules may use metadata-defined native types. Use
+ordinary Simple C++ declaration, field, call and move syntax. Validate handle
+ownership, record layouts and scoped byte projections under the existing
+[private native ABI contract](../../native_abi.md). Application imports do
+not grant native access.
+
+Represent native failures internally with an allocation-free record carrying
+a portable status, native domain and original code. Capture native errors
+before cleanup can change them. Expose these details through public
+`SystemException` derived from `Exception` where a system failure already
+uses an exception channel. Preserve existing result layouts, sentinels and
+ordinary outcomes, including successful false on try-lock contention.
+Providers translate native errors in the context of the operation.
+
+Keep the [filesystem contract](../../filesystem_module.md) and extend it
+to desktop targets. Use ordinary strings with UTF-8 for portable paths.
+Preserve non-UTF-8 POSIX names byte for byte. Windows accepts both separators
+for ordinary paths, converts to UTF-16 in its provider and rejects invalid
+UTF-8 through the operation's failure channel. Return ordinary paths with
+forward slashes. Preserve root and namespace meaning, including UNC paths.
+On POSIX a backslash remains a filename byte. Respect filesystem case rules
+and preserve spelling without implicit Unicode normalization.
+
+Share lexical path logic in Simple C++ and keep it separate from physical
+resolution. Preserve exact file bytes, whole Unix seconds for public timestamps
+and ascending byte order for scans. Qualify staging, locks, pins and checked
+snapshots on each desktop target, including alias behavior and failure cleanup.
+
+Keep CPU specialization optional. If measurements justify it, group the few
+CPU-sensitive routines in separately compiled libraries behind the same calls.
+Runtime 2 could select or load a compatible implementation while retaining a
+baseline fallback. Defer loader design, CPU dispatch and multi-executable
+packaging. No public CPU API is needed for this milestone.
+
+### SDK distribution objective
+
+Ship a self-contained development SDK for each desktop host with its native
+target included. The ordinary developer workflow should run through `scpp`
+without a separate system PHP installation. Built applications must run
+independently of the compiler and its PHP runtime.
+
+| Host or target | Packaging objective |
+| --- | --- |
+| Windows | Bundle PHP and LLVM tools. Minimize and document external Windows SDK requirements. |
+| Linux | Bundle PHP and LLVM tools where practical. List required system libraries. |
+| macOS | Bundle PHP and use qualified Apple development tools. |
+| Mobile targets | Use the host's Android NDK or Apple SDK. |
+
+Verify each bundle on a clean host and record external prerequisites,
+redistribution permissions, notices and checksums. Qualify cross-compilation
+for each supported host and target pair separately.
 
 ## Completed foundations
 

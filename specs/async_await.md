@@ -66,6 +66,13 @@ covers the entire call. Only normal completion makes that value observable.
 Failure releases completed temporaries and leaves a replacement destination
 unchanged except for effects already performed by the source.
 
+If a desktop Runtime 2 timer wait fails permanently, the scheduler saves
+the native error before retiring suspended frames. The blocking caller
+receives a [SystemException](exceptions_v0_2.md) with the original code
+and message `runtime_2 cooperative wait failed`. Its synchronous `finally`
+runs during unwinding. An invalid interruption remainder or a failure
+without a native code uses an ordinary exception with the same message.
+
 Ordinary value rules govern scalar and enum values, strings, inline records
 (including value-class storage), and nullable payloads. Transfer the presence
 state as well as the payload. Shared handles preserve identity. Weak handles

@@ -1,3 +1,6 @@
+// The private owned-file fixture omits standard streams.
+trait StandardStreams {}
+
 function unopened(): result_or_false<file_stream> {
     $stream file_stream;
     return move($stream);

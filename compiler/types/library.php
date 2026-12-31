@@ -1189,14 +1189,18 @@ final class library_package
 
 	public static function target(?string $abi = null): string
 	{
-		if ($abi !== null && str_starts_with($abi, 'runtime_2-')) return 'Linux-x86_64-lp64-tagged-v1';
+		if ($abi !== null && str_starts_with($abi, 'runtime_2-')) return Sdk_Target::descriptor()['library_target'];
 		// The SDK, its optimization index and every linked archive must agree on owner access and final release.
 		return PHP_OS_FAMILY . '-' . php_uname('m') . '-lp64-c-i64-v1-owner2';
 	}
 
-	/** R2 publishes host objects only. Reject incompatible native facts before compilation. */
-	public static function check_target(string $path): void
+	/** Match Runtime 2 against its selected target. Preview retains its native LP64 contract. */
+	public static function check_target(string $path, bool $runtime_2 = false): void
 	{
+		if ($runtime_2) {
+			Llvm2_Target::facts($path);
+			return;
+		}
 		$facts = json_decode(file_get_contents($path), true);
 		if (($facts['char_bits'] ?? null) !== 8 || ($facts['pointer_bytes'] ?? null) !== 8
 			|| ($facts['native_integers']['long']['size'] ?? null) !== 8 || ($facts['native_integers']['int']['size'] ?? null) !== 4) {

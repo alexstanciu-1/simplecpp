@@ -63,7 +63,7 @@ final class Llvm_Build
 				$compiled = hrtime(true);
 				$cpp = $config->llvm_independent ? [] : Llvm_Objects::cpp($store, $tools, $config, $native, $displacement);
 				$objects = [...array_values($plan->planned), ...$cpp];
-				$libraries = $config->runtime_2 ? [] : [$tools->support];
+				$libraries = $config->runtime_2 ? Sdk_Target::adapters() : [$tools->support];
 				if ($config->llvm_independent && !$config->runtime_2) {
 					$libraries[] = $sdk . '/independent.a';
 				}
@@ -72,12 +72,59 @@ final class Llvm_Build
 				$ordered = array_map(static fn(string $path): array => [$path, $store->objects[$path]], $objects);
 				$text_index = count($libraries) - 1;
 				$group = $config->link_group($libraries);
-				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => $_) {
+				if (isset($manifest['runtime_import_services'])) {
+					$roles = $manifest['runtime_import_services'];
+					if (!$config->runtime_2 || Sdk_Target::descriptor()['object']['format'] !== 'coff'
+						|| !is_array($roles) || !array_is_list($roles) || !$roles) throw new \RuntimeException('Invalid SDK import selection');
+					$imports = Llvm_Coff::imports($roles);
+					array_push($libraries, ...$imports);
+					array_push($group, ...$imports);
+				}
+				$dlls = [];
+				if (isset($manifest['runtime_dll_services'])) {
+					$roles = $manifest['runtime_dll_services'];
+					if (!$config->runtime_2 || Sdk_Target::descriptor()['object']['format'] !== 'coff'
+						|| !is_array($roles) || !array_is_list($roles) || !$roles) throw new \RuntimeException('Invalid SDK DLL selection');
+					foreach ($roles as $role) {
+						foreach (Llvm_Coff::runtime_files($role, $manifest['link_inputs']) as $name => [$file, $digest]) {
+							if (isset($dlls[$name]) && $dlls[$name][1] !== $digest) throw new \RuntimeException('Conflicting runtime DLLs');
+							$dlls[$name] = [$file, $digest];
+							$libraries[] = $file;
+							$libraries[] = dirname($file) . '/runtime-dlls.json';
+						}
+					}
+				}
+				$frameworks = $runtime_inputs = [];
+				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => [$service]) {
 					if (!isset($manifest[$marker])) continue;
 					if (!$config->runtime_2) throw new \RuntimeException('Expected Runtime 2 system companion link selection');
+					if (isset(Llvm2_Target::facts()['framework_plans'][$service])) {
+						$frameworks[$service] = true;
+						continue;
+					}
 					$companion = Llvm2_Target::system_companion($marker, $tools->driver, getcwd());
+					if (Sdk_Target::descriptor()['object']['format'] === 'macho' && str_ends_with($companion, '.dylib')) {
+						$files = Sdk_Target::packaged_libraries($service, basename($companion));
+						foreach ($files as $file) $runtime_inputs[$file] = true;
+					}
+					if (isset(Llvm2_Target::facts()['startup_libraries'][$service])) continue;
+					if (Sdk_Target::descriptor()['object']['format'] !== 'elf' && in_array($companion, $libraries, true)) continue;
 					$libraries[] = $companion;
+					if (Sdk_Target::descriptor()['object']['format'] !== 'elf') {
+						$group[] = $companion;
+						continue;
+					}
 					array_push($group, '-Wl,--push-state,--as-needed', $companion, '-Wl,--pop-state');
+				}
+				if ($runtime_inputs) {
+					$directory = dirname(array_key_first($runtime_inputs));
+					array_push($libraries, ...array_diff(array_keys($runtime_inputs), $libraries));
+					foreach (['@executable_path/lib', $directory] as $path) array_push($group, '-Xlinker', '-rpath', '-Xlinker', $path);
+				}
+				if ($frameworks) {
+					$framework_plan = Sdk_Target::framework_plan(...array_keys($frameworks));
+					array_push($libraries, ...$framework_plan['inputs']);
+					array_push($group, ...$framework_plan['arguments']);
 				}
 				$inputs = $tools->link_plan($ordered, $libraries, $group);
 				if ($text !== null && $inputs['inputs'][$text_index][1] !== $text['sha256']) {
@@ -93,16 +140,27 @@ final class Llvm_Build
 				}
 				$key = llvm_toolchain::key($inputs);
 				$link = !$store->runnable($key);
+				if (!$link && $dlls) {
+					$active = Windows_Publication::current();
+					foreach ($dlls as $name => [, $digest]) {
+						if (is_link("$active/$name") || @hash_file('sha256', "$active/$name") !== $digest) $link = true;
+					}
+				}
 				$planned = hrtime(true);
 				if ($link) {
 					if (!mkdir($generation)) throw new \RuntimeException('Cannot stage executable');
 					$result = Native_Build::execute([$tools->driver, ...$tools->flags, ...$objects, ...$group,
-						...$tools->link, '-o', $generation . '/program'], getcwd());
+						...$tools->link, '-o', $generation . '/' . Llvm_Store::product_name()], getcwd());
 					if ($result->exit_code !== 0) throw new \RuntimeException('LLVM link failed: ' . $result->stdout . $result->stderr);
 					if ($tools->link_plan($ordered, $libraries, $group) !== $inputs) {
 						throw new \RuntimeException('Native inputs changed during link, retry');
 					}
-					$store->publish($generation, $key, $inputs);
+					foreach ($dlls as $name => [$file, $digest]) {
+						if (!copy($file, "$generation/$name") || hash_file('sha256', "$generation/$name") !== $digest) {
+							throw new \RuntimeException("Cannot stage Windows runtime DLL: $name");
+						}
+					}
+					$store->publish($generation, $key, $inputs, array_map(static fn(array $row): string => $row[1], $dlls));
 				} else {
 					$store->expose();
 				}
@@ -112,7 +170,7 @@ final class Llvm_Build
 				$store->retire($success);
 			}
 			$end = hrtime(true);
-			return ['exit_code' => 0, 'executable' => getcwd() . '/program', 'qualification_key' => $tools->qualification,
+			return ['exit_code' => 0, 'executable' => DIRECTORY_SEPARATOR === '\\' ? Windows_Publication::executable() : getcwd() . '/program', 'qualification_key' => $tools->qualification,
 				'imported' => $tools->threaded?->imported ?? 0, 'executor' => $config->llvm_executor, 'worker_ms' => (object)$timers,
 				'qualification_cached' => $tools->cached, 'compiled' => array_keys($plan->dirty),
 				'reused' => count($plan->planned) - count($plan->dirty), 'cpp_objects' => count($cpp),

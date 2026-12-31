@@ -70,12 +70,19 @@ if ($field->same_as($archive) || !$field->same_as($again)) {
 }
 
 $publisher = (new type_availability())->with_library('runtime-io', []);
+$handles = [
+	'io_host_stream_open'=>['acquire', ['StreamState'=>['unit'=>'stream.phs', 'field'=>'token', 'method'=>'acquire']]],
+	'io_host_stream_close'=>['close', ['StreamState'=>['unit'=>'stream.phs', 'field'=>'token', 'method'=>'close']]],
+];
 $stream = clone $publisher;
-$stream->bind_runtime_io_stream_owner();
+$stream->bind_runtime_io_stream_owner($handles);
+$partial = clone $publisher;
+$partial->bind_runtime_io_stream_owner(['io_host_stream_open'=>$handles['io_host_stream_open']]);
+if ($stream->same_as($partial)) throw new \RuntimeException('Stream handle grants must distinguish library owners');
 $unix = clone $stream;
 $unix->bind_runtime_unix_endpoints();
 $second = clone $publisher;
-$second->bind_runtime_io_stream_owner();
+$second->bind_runtime_io_stream_owner($handles);
 $second->bind_runtime_unix_endpoints();
 if ($publisher->same_as($stream) || $stream->same_as($unix) || !$unix->same_as($second)) {
 	throw new \RuntimeException('Stream and Unix grants must distinguish equivalent library owners');

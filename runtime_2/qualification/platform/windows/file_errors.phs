@@ -1,0 +1,72 @@
+function report(Exception $error): void {
+    if ($error->get_file() !== "" || $error->get_line() !== 0) { echo "unexpected origin|"; }
+    try { throw $error; }
+    catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Win32) { echo "unexpected domain|"; }
+        echo $failure->get_message(), "|", $failure->native_code, "|";
+        if ($failure->status === SystemStatus::NotFound) { echo "missing"; }
+        else if ($failure->status === SystemStatus::PermissionDenied) { echo "denied"; }
+        else { echo "other"; }
+    }
+    catch (Exception $ordinary) { echo $ordinary->get_message(), "|ordinary"; }
+    echo "\n";
+}
+
+$args = cli_arguments();
+$path = $args[1];
+$directory = $args[2];
+$data = str_repeat("A\0B\n", 5000);
+$prior = "prior";
+$written = -17;
+take($prior, $error, $ok) = fs_stage($directory . "/absent");
+if ($ok || $prior !== "prior") { return 1; }
+report($error);
+
+if ($args[3] !== "none") {
+    take($prior, $read_error, $found) = fs_get($path);
+    if ($found || $prior !== "prior") { return 2; }
+    report($read_error);
+    $read = file_get_contents($path);
+    take($prior, $found) = $read;
+    if ($found || $read !== false || $prior !== "prior") { return 3; }
+    take($written, $write_error, $saved) = fs_put($path, $data);
+    if ($saved || $written !== -17) { return 4; }
+    report($write_error);
+    if ($args[3] === "first") {
+        // A small payload can reach the locked byte only when the CRT flushes on close.
+        take($written, $small_error, $saved) = fs_put($path, "x");
+        if ($saved || $written !== -17) { return 15; }
+        report($small_error);
+    }
+    $write = file_put_contents($path, $data);
+    take($written, $saved) = $write;
+    if ($saved || $write !== false || $written !== -17) { return 5; }
+}
+
+// The preceding native failures must never supply a code for rejected input.
+$bad = $path . "\0suffix";
+take($prior, $bad_read, $found) = fs_get($bad);
+if ($found || $prior !== "prior") { return 6; }
+report($bad_read);
+take($written, $bad_write, $saved) = fs_put($bad, $data);
+if ($saved || $written !== -17) { return 7; }
+report($bad_write);
+take($prior, $bad_stage, $reserved) = fs_stage($bad);
+if ($reserved || $prior !== "prior") { return 8; }
+report($bad_stage);
+
+take($prior, $missing_error, $found) = fs_get($directory . "/missing");
+if ($found || $prior !== "prior") { return 9; }
+report($missing_error);
+take($prior, $stage_error, $reserved) = fs_stage($directory);
+if (!$reserved) { return 10; }
+$target = $args[3] !== "none" ? $prior : $path;
+take($written, $retry_error, $saved) = fs_put($target, $data);
+if (!$saved || $written !== strlen($data)) { return 11; }
+take($prior, $get_error, $found) = fs_get($target);
+if (!$found || $prior !== $data) { return 12; }
+take($written, $saved) = file_put_contents($target, $data);
+if (!$saved || $written !== strlen($data)) { return 13; }
+take($prior, $found) = file_get_contents($target);
+if (!$found || $prior !== $data) { return 14; }
+echo "retry ok\n";

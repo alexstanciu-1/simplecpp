@@ -1,5 +1,15 @@
 namespace filesystem;
 
 export function read_snapshot(const string &$path, int $expected_mtime, int $expected_size): result<string> {
-    return filesystem_read_snapshot($path, $expected_mtime, $expected_size);
+    $code = 0;
+    $native = 0;
+    $operation = 0;
+    $bytes = filesystem_read_snapshot($path, $expected_mtime, $expected_size, $code, $native, $operation);
+    if ($operation === 0) { return move($bytes); }
+    if ($operation === -1) { return host_failure("fs_read_snapshot: invalid path or size", 0, 0); }
+    if ($operation === 1) { return host_failure("fs_read_snapshot: initial metadata mismatch", $code, $native); }
+    if ($operation === 2) { return host_failure("fs_read_snapshot: opened file changed", $code, $native); }
+    if ($operation === 3) { return host_failure("fs_read_snapshot: read failed", $code, $native); }
+    if ($operation === 4) { return host_failure("fs_read_snapshot: file changed during read", $code, $native); }
+    return host_failure("fs_read_snapshot: close failed", $code, $native);
 }

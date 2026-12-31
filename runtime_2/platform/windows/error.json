@@ -1,0 +1,8 @@
+{
+  "revision": 1,
+  "unit": "error.phs",
+  "namespace": "scpp\\native\\filesystem",
+  "calls": {
+    "file_code": ["scpp_windows_file_code", "i64", []]
+  }
+}

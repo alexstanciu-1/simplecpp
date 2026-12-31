@@ -19,7 +19,8 @@ def publish(stage, work):
     interface = Path(result.stdout.decode().strip())
     data = json.loads(interface.read_text())
     assert data['module'] == 'runtime-cooperative-scheduler-probe', data
-    assert data['services'] == ['datetime-sleep', 'storage:i64'], data
+    assert data['services'] == ['authored-derived-exception', 'authored-result-string', 'authored-root-result',
+                                'authored-root-throw', 'canonical-string', 'datetime-sleep', 'storage:i64', 'storage:u8'], data
     rows = data['functions']
     expected = {
         'timer_ready': (['value'], 'bool'),
@@ -27,7 +28,8 @@ def publish(stage, work):
         'queue_child': (['reference', 'reference', 'value', 'value'], 'bool'),
         'complete': (['reference', 'value', 'reference', 'reference', 'reference', 'value', 'value'], 'bool'),
         'take_terminal': (['reference', 'reference', 'reference'], 'bool'),
-        'drive': (['value', 'reference', 'reference', 'reference'], 'int64'),
+        'drive': (['value', 'reference', 'reference', 'reference', 'reference'], 'int64'),
+        'wait_failure': (['value'], 'bool'),
     }
     assert len(rows) == len(expected), rows
     symbols = {}
@@ -41,7 +43,11 @@ def publish(stage, work):
     archive, = [interface.parent / (name + '.a') for name in data['archives']]
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == archive.stem
     dependencies = run(['nm', '--undefined-only', archive]).stdout
-    assert re.findall(rb'\bU (\w+)', dependencies) == [b'clock_nanosleep', b'scpp_r2_word_resume'], dependencies
+    exports = run(['nm', '--defined-only', archive]).stdout
+    external = set(re.findall(rb'\bU ([\w.]+)', dependencies)) - set(re.findall(rb'\bT ([\w.]+)', exports))
+    text = json.loads((stage / 'compiler/generated/text.json').read_text())
+    assert external == {b'clock_nanosleep', b'scpp_r2_word_resume', b'_Exit', b'free', b'malloc', b'memcpy',
+                        text['roles']['append_text']['name'].encode()}, external
     adapter = work / 'adapter.ll'
     template = (ROOT / 'adapter.ll.in').read_text()
     adapter.write_text(re.sub(r'@authored_(\w+)', lambda match: '@' + symbols[match[1]], template))
@@ -169,8 +175,8 @@ def check_word_result(stage, work, archive, adapter, handles):
             result = run([program, *(['mode'] * mode)], env={'SCPP_SCHEDULER_HOST_TEST': 'error'}, check=False)
             assert (result.returncode, result.stdout) == (0, b'FC[runtime_2 cooperative wait failed]|41'), result
             assert b'acquired=%d read=0 retired=%d' % (frames, frames) in result.stderr, result
-        # The wait error's owner and long message are acquired after the staged result is retired.
-        for denial in (5, 6):
+        # Deny each acquisition while creating the typed wait failure after frame retirement.
+        for denial in (5, 6, 7, 8):
             result = run([program], env={'SCPP_SCHEDULER_HOST_TEST': 'error',
                                         'SCPP_WORD_HEAP_FAIL_AT': str(denial)}, check=False)
             assert (result.returncode, result.stdout) == (1, b'F'), result

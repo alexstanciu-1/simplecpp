@@ -2,8 +2,10 @@ namespace filesystem;
 
 export function scan_names(const string &$path): result<vector<string>> {
     $names vector<string> = [];
-    $status = \filesystem_scan_into($names, $path);
-    if (!is_success($status)) { return $status->error(); }
+    // Positive codes are native failures. Invalid paths and malformed records are ordinary errors.
+    $code = \filesystem_scan_into($names, $path);
+    if ($code === -1) { return path_failure("fs_scan: invalid path", $code); }
+    if ($code !== 0) { return path_failure("fs_scan: cannot enumerate directory", $code); }
 
     sort_names($names);
     return move($names);
@@ -11,9 +13,7 @@ export function scan_names(const string &$path): result<vector<string>> {
 
 export function scan_names_or_false(const string &$path): result_or_false<vector<string>> {
     $names vector<string> = [];
-    $status = \filesystem_scan_into($names, $path);
-    if (!is_success($status)) { return false_sentinel; }
-
-    sort_names($names);
+    take($names, $error, $ok) = scan_names($path);
+    if (!$ok) { return false_sentinel; }
     return move($names);
 }

@@ -10,6 +10,7 @@
 
 extern void *__libc_malloc(size_t size);
 static int active = -1;
+static int retired = -1;
 static unsigned allocation;
 static char reserved[8192];
 #define NOTE(s) write(STDERR_FILENO, s "\n", sizeof(s "\n") - 1)
@@ -46,9 +47,14 @@ int close(int fd) {
     int (*real)(int) = dlsym(RTLD_NEXT,"close");
     int result = real(fd);
     int saved = errno;
+    if (fd == retired && fd >= 0) {
+        if (result != 0 && saved == EBADF) NOTE("duplicate close");
+        retired = -1;
+    }
     if (fd == active) {
         if (result != 0 || fcntl(fd, F_GETFD) != -1 || errno != EBADF) abort();
         active = -1;
+        retired = fd;
         NOTE("closed");
         if (getenv("STAGE_CLOSE_FAULT")) {
             NOTE("close fault");

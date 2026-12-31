@@ -26,6 +26,18 @@ trait Llvm2_Process_Current_Rss
 	private function process_current_rss_reader(): void
 	{
 		$layout = Llvm2_Target::process_current_rss();
+		if (isset($layout['sample'])) {
+			$host = $this->external($layout['sample']);
+			$this->globals['process.current_rss_pages'] = <<<IR
+define internal i64 @process.current_rss_pages(ptr %out.page_size) {
+entry:
+  %pages = call $host(ptr %out.page_size)
+  ret i64 %pages
+}
+
+IR;
+			return;
+		}
 		$open = $this->external('filesystem_open');
 		$close = $this->external('filesystem_close');
 		$page_size = $this->external('process_current_sysconf');

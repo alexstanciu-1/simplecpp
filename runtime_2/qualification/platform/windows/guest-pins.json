@@ -1,0 +1,33 @@
+{
+  "format": "scpp-windows-consumer-libraries-v1",
+  "msvc": "14.44.35207",
+  "kit": "10.0.26100.0",
+  "files": {
+    "vc": {
+      "libcmt.lib": "9def8875d224a67bb9e9a14f9078e1db3acf4035ceed47796a68d424567cc090",
+      "libvcruntime.lib": "c34945e02d4cc449edc5e286c3d05b251688d2bb493ef2b1cb31d9e1a902333c",
+      "oldnames.lib": "809b87e6419a65950de873923915f5590ad2e754474db5e5b58a9926d7a3cf46"
+    },
+    "ucrt": {
+      "libucrt.lib": "d434552b4e6ba4affaaadb97c5dc8830ded64f162499ea985d342899734fcbdc"
+    },
+    "um": {
+      "advapi32.lib": "5c9b910eb6554b3489b127408d9dcdc757000dbd3360624f1a5bac18a9b10a61",
+      "bcrypt.lib": "efb1c31652397a07fdc22120afbeb54b4781a60b485c4aa68fee6762790186bf",
+      "comctl32.lib": "3c136180745cdd1f50bb131667c943384491b233a73364e259a81ebbad2851e9",
+      "crypt32.lib": "fd747fc48af9c6beef29cbbad85465c7984a2d45818b9172bcb22f4e30694c03",
+      "iphlpapi.lib": "65d14a3ef928ef11b7e1b9122ba38ce4f8a3b9d73bf4998319181dd1da218434",
+      "kernel32.lib": "68566785e534f5d5692a3e79d19be4a4ba664db1ad4f178e88c4ec7c7da4b5c9",
+      "normaliz.lib": "306b41a206b7bfcef3c62af01d4e665b07d0267d1874e00ac9cf3b764536d71e",
+      "ole32.lib": "5e44abb1f08a145cc6c380d69ff66ebbe89e5c3b4a22472832188fc710c4b85c",
+      "runtimeobject.lib": "b53777f7426c9118e3c2b7b87d8bfe9117e448886bd3b8b835b48a8d277a7864",
+      "secur32.lib": "7fd79a54a5322ff625b18d9f0e335fd80ac603864cc3af400ffdbb2fbcdc2e1f",
+      "shell32.lib": "3f6bc4e587a9e188bbadfc861fca8e1003a306fdcad9aa616eed908c9da98f8f",
+      "shlwapi.lib": "e4ccb7b9ec1ec30a9ee5574b75c6f652799c090fb96c1d6bfef4c0483f7bf34d",
+      "user32.lib": "a1103b4721f8ebd53a65e61a20ada087ccea02caa2f5c38892d3930c387a64ef",
+      "uuid.lib": "a1c9701a8c965c9cc4c74f2d5f2ae7e6a47f5f74768c3626cf92dcb99cb548ae",
+      "version.lib": "db0ee3a63e06d139ef731a947c6b0236b83e63c7e439c64843901f5c506a5d2b",
+      "ws2_32.lib": "e7390695b688b38ddbf9c86e86c5082b942fa8d680975ecc562a8eb4c23c901c"
+    }
+  }
+}

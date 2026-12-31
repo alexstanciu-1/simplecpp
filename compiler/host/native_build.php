@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/qualification.php';
+require_once __DIR__ . '/path.php';
 
 /** Owns the bounded Linux native-build invocation: bundle inputs, toolchain, qualification gate and Ninja. */
 final class Native_Build
@@ -282,7 +283,7 @@ final class Native_Build
 		}
 		try
 		{
-			$stdin = ['file', '/dev/null', 'r'];
+			$stdin = ['null'];
 			if ($input !== null) {
 				$stdin = tmpfile();
 				if (!$stdin || fwrite($stdin, $input) !== strlen($input) || !rewind($stdin)) {
@@ -302,6 +303,7 @@ final class Native_Build
 			return new native_process_result($status, $stdout, $stderr);
 		}
 		finally {
+			if (is_resource($stdin)) fclose($stdin);
 			fclose($out);
 			fclose($err);
 		}
@@ -310,13 +312,30 @@ final class Native_Build
 	/** Resolve executable spelling without invoking which/version tools and without collapsing symlink identity. */
 	public static function executable(string $name): string
 	{
-		$paths = str_contains($name, '/') ? [$name]
-			: array_map(static fn(string $path): string => ($path === '' ? '.' : $path) . '/' . $name, explode(':', getenv('PATH') ?: ''));
-		foreach ($paths as $path) {
-			clearstatcache(true, $path);
-			if (is_file($path) && is_executable($path)) {
-				$absolute = str_starts_with($path, '/') ? $path : getcwd() . '/' . $path;
-				return '/' . implode('/', array_filter(explode('/', $absolute),
+		$windows = DIRECTORY_SEPARATOR === '\\';
+		$explicit = str_contains($name, '/') || ($windows && strpbrk($name, '\\:') !== false);
+		$paths = $explicit ? [''] : explode(PATH_SEPARATOR, getenv('PATH') ?: '');
+		$suffixes = [''];
+		if ($windows) {
+			// Array-form proc_open starts native binaries directly. Never select a command script.
+			if (!in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['exe', 'com'], true)) {
+				$suffixes = array_intersect(explode(';', strtolower(getenv('PATHEXT') ?: '.COM;.EXE')), ['.exe', '.com']);
+			}
+		}
+		foreach ($paths as $directory) {
+			if ($windows) $directory = trim($directory, '"');
+			$base = $explicit ? $name : ($directory === '' ? '.' : $directory) . '/' . $name;
+			if ($windows) $base = str_replace('\\', '/', $base);
+			if (!Host_Path::is_absolute($base)) {
+				if ($windows && (str_starts_with($base, '/') || str_contains($base, ':'))) continue;
+				$base = getcwd() . '/' . $base;
+			}
+			foreach ($suffixes as $suffix) {
+				$path = $base . $suffix;
+				clearstatcache(true, $path);
+				if (!is_file($path) || !is_executable($path)) continue;
+				if ($windows) return str_replace('\\', '/', $path);
+				return '/' . implode('/', array_filter(explode('/', $path),
 					static fn(string $part): bool => ($part !== '') && ($part !== '.')));
 			}
 		}

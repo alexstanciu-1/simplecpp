@@ -15,11 +15,23 @@
 #include <unistd.h>
 
 _Static_assert(sizeof(void *) == 8 && sizeof(size_t) == 8 && sizeof(off_t) == 8, "LP64 child data");
-_Static_assert(sizeof(pid_t) == 4 && sizeof(int) == 4 && sizeof(time_t) == 8, "Linux child host words");
+_Static_assert(sizeof(pid_t) == 4 && sizeof(int) == 4 && sizeof(time_t) == 8, "POSIX child host words");
+#if defined(__APPLE__)
+#include "apple.h"
+#else
 _Static_assert(SIGKILL == 9 && SIGSTOP == 19 && SIGCHLD == 17, "Linux signals");
 _Static_assert(CLOCK_MONOTONIC == 1, "Linux monotonic observation");
 _Static_assert(ECHILD == 10 && EINTR == 4 && EAGAIN == 11, "Linux child status words");
 _Static_assert(sizeof(sigset_t) == 128 && sizeof(siginfo_t) == 128, "glibc signal records");
+
+static int open_channel(int pair[2]) {
+    return socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair) == 0 ? 0 : errno;
+}
+
+static int open_report(int report[2]) {
+    return pipe2(report, O_CLOEXEC) == 0 ? 0 : errno;
+}
+#endif
 
 enum scpp_child_stage {
     SCPP_CHILD_OK,
@@ -44,7 +56,9 @@ struct scpp_process_child {
     char *channel_bytes;
 };
 
+#if !defined(__APPLE__)
 extern char **environ;
+#endif
 
 static void close_fd(int *fd) {
     if (*fd >= 0) {
@@ -103,7 +117,7 @@ int64_t scpp_child_sigchld(void) {
     return action.sa_handler != SIG_DFL || (action.sa_flags & SA_NOCLDWAIT) ? -1 : 0;
 }
 
-static _Noreturn void exec_child(const char *path, const char *cwd, char *const *argv,
+static _Noreturn void exec_child(const char *path, const char *cwd, char *const *argv, char *const *environment,
     int input, int output, int error, int report, const sigset_t *unblocked, const struct sigaction *action) {
     int failure = 0;
     for (int signal = 1; signal < NSIG; ++signal) {
@@ -120,7 +134,7 @@ static _Noreturn void exec_child(const char *path, const char *cwd, char *const 
             sigprocmask(SIG_SETMASK, unblocked, NULL) != 0) {
             failure = errno;
         } else {
-            execve(path, argv, environ);
+            execve(path, argv, environment);
             failure = errno;
         }
     }
@@ -199,7 +213,7 @@ static int64_t start_child(const char *path, const char *cwd, const char *args, 
         }
         int pair[2];
         stage = SCPP_CHILD_SOCKETPAIR;
-        if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair) != 0) { code = errno; goto done; }
+        if ((code = open_channel(pair))) goto done;
         child->out = pair[0];
         input = pair[1];
         stage = SCPP_CHILD_SOCKET_DUPLICATE;
@@ -213,7 +227,7 @@ static int64_t start_child(const char *path, const char *cwd, const char *args, 
         if (lseek(input, 0, SEEK_SET) < 0) { code = errno; goto done; }
     }
     stage = SCPP_CHILD_PIPE;
-    if (pipe2(report, O_CLOEXEC) != 0) { code = errno; goto done; }
+    if ((code = open_report(report))) goto done;
     stage = SCPP_CHILD_PIPE_DUPLICATE;
     if ((code = high_fd(&report[0])) || (code = high_fd(&report[1]))) goto done;
 
@@ -222,11 +236,16 @@ static int64_t start_child(const char *path, const char *cwd, const char *args, 
     sigemptyset(&action.sa_mask);
     sigemptyset(&empty);
     sigfillset(&all);
+#if defined(__APPLE__)
+    char **environment = *_NSGetEnviron();
+#else
+    char **environment = environ;
+#endif
     stage = SCPP_CHILD_SIGNAL_MASK;
     if ((code = pthread_sigmask(SIG_SETMASK, &all, &previous))) goto done;
     const pid_t pid = fork();
     code = errno;
-    if (pid == 0) exec_child(path, cwd, argv, input, interactive ? input : child->out, child->err, report[1], &empty, &action);
+    if (pid == 0) exec_child(path, cwd, argv, environment, input, interactive ? input : child->out, child->err, report[1], &empty, &action);
     (void)pthread_sigmask(SIG_SETMASK, &previous, NULL);
     stage = SCPP_CHILD_FORK;
     if (pid < 0) goto done;
@@ -296,7 +315,11 @@ int64_t scpp_child_observe(struct scpp_process_child *child, int64_t block) {
 
 int64_t scpp_child_signal(struct scpp_process_child *child) {
     if (child->pid < 0 || kill(-child->pid, SIGKILL) == 0 || errno == ESRCH) return 0;
-    return errno;
+    const int error = errno;
+#if defined(__APPLE__)
+    if (error == EPERM && isolated_zombie(child->pid)) return 0;
+#endif
+    return error;
 }
 
 int64_t scpp_child_reap(struct scpp_process_child *child, int64_t block, int64_t *exit_code, int64_t *signal) {
@@ -356,13 +379,17 @@ void scpp_child_drop(struct scpp_process_child *child) {
     errno = saved;
 }
 
+/* A positive diagnostic with bit 32 set has no originating errno. Negative
+   values remain reserved for allocation failure at the capture boundary. */
+#define CAPTURE_DIAGNOSTIC(code) ((INT64_C(1) << 32) | (code))
+
 char *scpp_child_capture(const struct scpp_process_child *child, int64_t standard_error, size_t *bytes, int64_t *error) {
     const int fd = standard_error ? child->err : child->out;
     struct stat status;
     *bytes = 0;
     *error = 0;
     if (fstat(fd, &status) != 0) { *error = errno; return NULL; }
-    if (status.st_size < 0 || status.st_size == INT64_MAX) { *error = EFBIG; return NULL; }
+    if (status.st_size < 0 || status.st_size == INT64_MAX) { *error = CAPTURE_DIAGNOSTIC(EFBIG); return NULL; }
     const size_t size = (size_t)status.st_size;
     if (size == 0) return NULL;
     char *copy = malloc(size + 1);
@@ -373,7 +400,7 @@ char *scpp_child_capture(const struct scpp_process_child *child, int64_t standar
         const ssize_t count = pread(fd, copy + offset, chunk, (off_t)offset);
         if (count < 0 && errno == EINTR) continue;
         if (count <= 0) {
-            *error = count < 0 ? errno : EIO;
+            *error = count < 0 ? errno : CAPTURE_DIAGNOSTIC(EIO);
             free(copy);
             return NULL;
         }
@@ -421,7 +448,7 @@ int64_t scpp_fragment_stderr(struct scpp_process_child *child) {
 
 int64_t scpp_channel_receive(struct scpp_process_child *child) {
     const ssize_t count = recv(child->out, child->channel_bytes, 65536, MSG_DONTWAIT);
-    if (count < 0) return -errno;
+    if (count < 0) return errno == EAGAIN ? -11 : -errno;
     child->channel_bytes[count] = 0;
     return count;
 }
@@ -434,6 +461,12 @@ int64_t scpp_channel_send(struct scpp_process_child *child, const char *wire, si
     if (sent < 0 || (uint64_t)sent > bytes) return -EINVAL;
     size_t remaining = bytes - (size_t)sent;
     if (remaining > 65536) remaining = 65536;
-    const ssize_t count = send(child->out, wire + sent, remaining, MSG_DONTWAIT | MSG_NOSIGNAL);
-    return count < 0 ? -errno : count;
+#if defined(__APPLE__)
+    const int flags = MSG_DONTWAIT; /* SO_NOSIGPIPE is already active on the sending socket. */
+#else
+    const int flags = MSG_DONTWAIT | MSG_NOSIGNAL;
+#endif
+    const ssize_t count = send(child->out, wire + sent, remaining, flags);
+    if (count < 0) return errno == EAGAIN ? -11 : -errno;
+    return count;
 }

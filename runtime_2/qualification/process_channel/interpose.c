@@ -17,7 +17,7 @@ static unsigned acquired, released;
 static int tracked[4];
 static pid_t owned_child;
 
-static int deny_output;
+static int deny_output, denied_close;
 extern void *__libc_malloc(size_t count);
 
 void *malloc(size_t count) {
@@ -95,6 +95,16 @@ int kill(pid_t pid, int number) {
     return next(pid, number);
 }
 
+int waitid(idtype_t type, id_t pid, siginfo_t *info, int flags) {
+    int (*next)(idtype_t, id_t, siginfo_t *, int) = dlsym(RTLD_NEXT, "waitid");
+    if ((mode("read-close-error") || mode("close-error")) && pid == (id_t)owned_child && !denied_close) {
+        denied_close = 1;
+        errno = EPERM;
+        return -1;
+    }
+    return next(type, pid, info, flags);
+}
+
 pid_t waitpid(pid_t pid, int *status, int options) {
     pid_t (*next)(pid_t, int *, int) = dlsym(RTLD_NEXT, "waitpid");
     const pid_t result = next(pid, status, options);
@@ -109,9 +119,9 @@ int poll(struct pollfd *fds, nfds_t count, int timeout) {
     int (*next)(struct pollfd *, nfds_t, int) = dlsym(RTLD_NEXT, "poll");
     if (selected) ++polls;
     if (mode("poll-error")) { errno = polls == 1 ? EINTR : EIO; return -1; }
-    if (mode("read-error") || mode("write-error") || mode("progress")) {
+    if (mode("read-error") || mode("read-close-error") || mode("write-error") || mode("progress")) {
         if (count != 1 || timeout < 1) _exit(84);
-        fds[0].revents = mode("read-error") ? POLLIN : POLLOUT;
+        fds[0].revents = mode("read-error") || mode("read-close-error") ? POLLIN : POLLOUT;
         return 1;
     }
     return next(fds, count, timeout);
@@ -120,7 +130,7 @@ int poll(struct pollfd *fds, nfds_t count, int timeout) {
 ssize_t recv(int fd, void *target, size_t count, int flags) {
     ssize_t (*next)(int, void *, size_t, int) = dlsym(RTLD_NEXT, "recv");
     if (selected) ++reads;
-    if (mode("read-error")) {
+    if (mode("read-error") || mode("read-close-error")) {
         if (count != 65536 || flags != MSG_DONTWAIT) _exit(85);
         errno = EIO;
         return -1;
@@ -142,6 +152,7 @@ ssize_t send(int fd, const void *bytes, size_t count, int flags) {
 __attribute__((destructor)) static void finish(void) {
     if (!selected) return;
     if (released != acquired) _exit(87);
+    if ((mode("read-close-error") || mode("close-error")) && (!denied_close || waits != 1)) _exit(88);
     fprintf(stderr, "%u sockets %u pipes %u forks %u reaped %u signals %u polls %u reads %u writes %u/%u descriptors\n",
             sockets, pipes, forks, waits, signals, polls, reads, writes, released, acquired);
 }

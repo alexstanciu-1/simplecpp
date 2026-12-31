@@ -3,6 +3,9 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../host/path.php';
+require_once __DIR__ . '/../host/generator_publication.php';
+
 /** Verified input fingerprint and output digests for a published generator directory. */
 final class source_generator_state
 {
@@ -46,7 +49,8 @@ final class Source_Generator
 			throw new \RuntimeException('Invalid source generator declaration');
 		}
 		$exe = self::installed_executable($config->executable, $installed_selector);
-		if (!is_string($exe) || !str_starts_with($exe,'/') || !is_file($exe) || !is_executable($exe)) {
+		if (!is_string($exe) || !Host_Path::is_absolute($exe) || !is_file($exe)
+			|| !($command = Generator_Publication::command($exe, $config->executable === 'scpp.selector'))) {
 			throw new \RuntimeException('Source generator is not installed: ' . $config->executable);
 		}
 		$base = "$root/.scpp-generations";
@@ -63,10 +67,11 @@ final class Source_Generator
 			$key = hash('sha256', serialize($sdk === null ? [$config, $exe, $tool, $inputs] : [$config, $provenance]));
 			$link = "$root/$config->output_dir";
 			clearstatcache(true);
-			$current = is_link($link) ? readlink($link) : false;
-			if ($current !== false && !preg_match('~^\.scpp-generations/gen-[0-9a-f]{24}/out$~D', $current)
-				|| $current === false && file_exists($link)) throw new \RuntimeException('Generator output directory is already occupied');
-			$state = $current === false ? null : source_generator_state::read(dirname("$root/$current") . '/state.json');
+			$current = Generator_Publication::current($link);
+			if ($current !== null && !preg_match('~^\.scpp-generations/gen-[0-9a-f]{24}/out$~D', $current)) {
+				throw new \RuntimeException('Generator output directory is already occupied');
+			}
+			$state = $current === null ? null : source_generator_state::read(dirname("$root/$current") . '/state.json');
 			if ($state?->key === $key && $state->provenance === $provenance && self::intact("$root/$current", $config->outputs ?? null, $state->outputs)) {
 				$published_target = $current;
 				return self::published($config->output_dir, $state->outputs);
@@ -78,18 +83,19 @@ final class Source_Generator
 				$request = "$stage/inputs.json";
 				if (file_put_contents($request, json_encode(array_keys($inputs), \JSON_THROW_ON_ERROR)) === false) throw new \RuntimeException('Cannot write generator inputs');
 				$environment = $sdk === null ? null : array_replace(getenv(), ['SCPP_SOURCE_GENERATOR_COMPILER' => dirname(__DIR__)]);
-				$process = proc_open([$exe,$request,"$stage/out"], [0=>['file','/dev/null','r'],1=>['file',"$stage/log",'a'],2=>['file',"$stage/log",'a']], $pipes, $root, $environment);
+				$process = proc_open([...$command,$request,"$stage/out"], [0=>['file',Generator_Publication::NULL_INPUT,'r'],1=>['file',"$stage/log",'a'],2=>['file',"$stage/log",'a']], $pipes, $root, $environment);
 				if (!is_resource($process) || proc_close($process) !== 0) throw new \RuntimeException('Source generator failed: ' . file_get_contents("$stage/log"));
 				$outputs = self::files("$stage/out", $config->outputs ?? null);
 				if (self::files($root, $config->inputs) !== $inputs || Project_Changes::digest($exe) !== $tool
 					|| ($sdk !== null && $sdk() !== $provenance['sdk'])) {
 					throw new \RuntimeException('Generator inputs changed during execution');
 				}
-				if (file_put_contents("$stage/state.json",json_encode(new source_generator_state($key, $outputs, $provenance),\JSON_THROW_ON_ERROR)) === false
-					|| !symlink(".scpp-generations/$name/out", "$base/$name.link") || !rename("$base/$name.link", $link)) throw new \RuntimeException('Cannot publish generator outputs');
+				if (file_put_contents("$stage/state.json",json_encode(new source_generator_state($key, $outputs, $provenance),\JSON_THROW_ON_ERROR)) === false) {
+					throw new \RuntimeException('Cannot publish generator outputs');
+				}
+				Generator_Publication::publish($link, $stage, ".scpp-generations/$name/out");
 			} catch (\Throwable $error) {
 				self::discard($stage);
-				if (is_link("$base/$name.link")) unlink("$base/$name.link");
 				throw $error;
 			}
 			clearstatcache(true);
@@ -105,7 +111,7 @@ final class Source_Generator
 	{
 		if ($name === 'scpp.selector') {
 			$path = dirname(__DIR__, 2) . '/scpp-selector';
-			return $installed_selector && realpath($path) === $path ? $path : null;
+			return $installed_selector && Host_Path::is_canonical($path) ? $path : null;
 		}
 		$installed = json_decode(getenv('SCPP_SOURCE_GENERATORS') ?: '{}', true, flags: \JSON_THROW_ON_ERROR);
 		return $installed[$name] ?? null;
@@ -145,8 +151,9 @@ final class Source_Generator
 			$matches = glob("$root/$pattern", \GLOB_NOSORT);
 			if ($matches === false || $matches === [] && strpbrk($pattern,'*?[') === false) throw new \RuntimeException("Missing generator file: $pattern");
 			foreach ($matches as $path) {
-				if (!is_file($path) || !str_starts_with((string)realpath($path), "$root/")) throw new \RuntimeException("Invalid generator file: $path");
-				$files[substr($path,strlen($root)+1)] = Project_Changes::digest($path);
+				if (!is_file($path) || !Host_Path::contains_file($root, (string)realpath($path))) throw new \RuntimeException("Invalid generator file: $path");
+				$relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($path, strlen($root) + 1));
+				$files[$relative] = Project_Changes::digest($path);
 			}
 		}
 		ksort($files, \SORT_STRING);
@@ -158,7 +165,7 @@ final class Source_Generator
 	 */
 	private static function intact(string $root, mixed $patterns, array $outputs /** array<string,string> */): bool
 	{
-		if (realpath($root) !== $root) return false;
+		if (!Host_Path::is_canonical($root)) return false;
 		try {
 			return self::files($root, $patterns) === $outputs;
 		} catch (\RuntimeException) {

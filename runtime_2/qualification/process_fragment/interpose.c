@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <errno.h>
 #include <limits.h>
 #include <poll.h>
 #include <stdio.h>
@@ -55,6 +56,10 @@ int setsockopt(int fd, int level, int name, const void *value, socklen_t size) {
 
 int poll(struct pollfd *fds, nfds_t count, int time) {
     int (*next)(struct pollfd *, nfds_t, int) = dlsym(RTLD_NEXT, "poll");
+    if (active && getenv("SCPP_FRAGMENT_POLL_ERROR") && count == 1 && fds[0].events == POLLIN) {
+        errno = EIO;
+        return -1;
+    }
     if (active && getenv("SCPP_FRAGMENT_TIMEOUT") && count == 1 && fds[0].events == POLLIN) {
         if (time < 29900 || time > 30000) _exit(83);
         const int result = next(fds, count, 350);

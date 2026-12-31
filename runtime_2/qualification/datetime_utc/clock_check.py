@@ -107,6 +107,7 @@ hook.write_text(r'''
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <inttypes.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -122,7 +123,7 @@ int clock_gettime(clockid_t clock, struct timespec *sample) {
         if (real_read == NULL) _Exit(121);
         return real_read(clock, sample);
     }
-    if (strcmp(mode, "failure") == 0) return -1;
+    if (strcmp(mode, "failure") == 0) { errno = EIO; return -1; }
     sample->tv_sec = strtoimax(getenv("PROBE_CLOCK_SECONDS"), NULL, 10);
     sample->tv_nsec = strtoimax(getenv("PROBE_CLOCK_NANOS"), NULL, 10);
     return 0;

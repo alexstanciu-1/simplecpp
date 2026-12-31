@@ -40,10 +40,10 @@ final class Llvm2_Target
 	/** Select an allowlisted target before the private embedded publisher reads any facts. */
 	public static function select_embedded(string $target): void
 	{
-		if (self::$target_bytes !== null || self::$embedded_target !== null
-			|| ($target !== 'linux-x86_64' && !isset(Embedded_Target::TARGETS[$target]))) {
+		if (self::$target_bytes !== null || self::$embedded_target !== null) {
 			throw new \RuntimeException('Invalid embedded target selection');
 		}
+		if ($target !== 'linux-x86_64') Embedded_Target::binding($target);
 		self::$embedded_target = $target;
 	}
 
@@ -57,7 +57,7 @@ final class Llvm2_Target
 	{
 		static $facts;
 		$facts ??= json_decode(self::target_bytes(), true, flags: JSON_THROW_ON_ERROR);
-		if ((self::$embedded_target === null && (PHP_OS_FAMILY !== 'Linux' || php_uname('m') !== 'x86_64'))
+		if ((self::$embedded_target === null && !Sdk_Target::buildable())
 			|| ($path !== null && json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR) !== $facts)) {
 			throw new \RuntimeException('Incompatible runtime_2 target facts');
 		}
@@ -166,16 +166,22 @@ final class Llvm2_Target
 	public static function io_stream_diagnostics(): array
 	{
 		$facts = self::facts();
-		$codes = ['unsupported stream mode'=>256, 'stream is closed'=>257, 'stream is not writable'=>258,
-			'stream is not readable'=>259, 'invalid byte count'=>260, 'line width must be positive'=>261];
-		if (($facts['external']['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
-			|| ($facts['external']['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]
+		$codes = self::stream_codes();
+		self::io_stream_external();
+		if (($facts['external']['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]
 			|| ($facts['external']['filesystem_write'] ?? null) !== ['fwrite', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
 			|| ($facts['external']['filesystem_read_error'] ?? null) !== ['ferror', 'i32', ['ptr']]
 			|| array_intersect($codes, $facts['diagnostics']) || array_intersect_key($codes, $facts['diagnostics'])) {
 			throw new \RuntimeException('Incompatible Runtime 2 file stream ABI');
 		}
 		return $codes;
+	}
+
+	/** Reserve diagnostic codes independently of native stream availability. @return array<string,int> */
+	private static function stream_codes(): array
+	{
+		return ['unsupported stream mode'=>256, 'stream is closed'=>257, 'stream is not writable'=>258,
+			'stream is not readable'=>259, 'invalid byte count'=>260, 'line width must be positive'=>261];
 	}
 
 	/** Keep PHP regex validation diagnostics outside the base target ABI.
@@ -209,7 +215,18 @@ final class Llvm2_Target
 	 */
 	public static function io_stream_external(): array
 	{
-		return [
+		$facts = self::facts();
+		$bindings = [];
+		if (isset(Sdk_Target::descriptor()['services']['io'])) {
+			$bindings = Sdk_Target::service('io', $facts)['external'];
+			foreach ($bindings as $role => $binding) {
+				if (($facts['external'][$role] ?? null) !== $binding) throw new \RuntimeException("Mismatched stream role $role");
+			}
+		} elseif (($facts['external']['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]) {
+			throw new \RuntimeException('Incompatible SDK file stream open');
+		}
+		return $bindings + [
+			'io_open'=>['fopen', 'ptr', ['ptr', 'ptr']],
 			'io_tell'=>['ftell', 'i64', ['ptr']],
 			'io_seek'=>['fseek', 'i32', ['ptr', 'i64', 'i32']],
 			'io_clear'=>['clearerr', 'void', ['ptr']],
@@ -220,15 +237,22 @@ final class Llvm2_Target
 		];
 	}
 
-	/** @return array<string,array{string,string,int}> Linux libc pointer globals checked by io/abi.c. */
+	/** @return array<string,array{string,string,int}> Pointer globals or borrowed stream accessors. */
 	public static function io_standard_streams(): array
 	{
 		$target = self::facts();
-		if ($target['triple'] !== 'x86_64-pc-linux-gnu'
+		if (isset(Sdk_Target::descriptor()['services']['io'])) {
+			$streams = Sdk_Target::service('io', $target)['stdio'];
+			$symbol = self::io_stream_external()['io_standard_stream'][0];
+			return array_map(static fn(int $index): array => [$symbol, 'accessor', $index], $streams);
+		}
+		$streams = Sdk_Target::descriptor()['stdio'] ?? null;
+		if (!is_array($streams) || array_keys($streams) !== ['stdin', 'stdout', 'stderr']
+			|| !array_all($streams, static fn($symbol) => is_string($symbol) && preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $symbol))
 			|| array_intersect(self::io_stdio_output_diagnostic(), $target['diagnostics'])) {
 			throw new \RuntimeException('Incompatible Runtime 2 standard stream ABI');
 		}
-		return ['stdin'=>['stdin', 'ptr', 8], 'stdout'=>['stdout', 'ptr', 8], 'stderr'=>['stderr', 'ptr', 8]];
+		return array_map(static fn(string $symbol): array => [$symbol, 'ptr', 8], $streams);
 	}
 
 	/** @return int[] Tagged status codes indexed by diagnostic text. */
@@ -240,6 +264,7 @@ final class Llvm2_Target
 	/** @return array[] Qualified formatting signatures keyed by role, with the symbol, return type and argument types. */
 	public static function io_stdio_external(): array
 	{
+		if (isset(Sdk_Target::descriptor()['services']['io'])) return self::io_stream_external();
 		return ['stdout_format_word'=>['snprintf', 'i32', ['ptr', 'i64', 'ptr', '...']]];
 	}
 
@@ -258,7 +283,7 @@ final class Llvm2_Target
 		if (inline_box_type_definition::has_private_packed_history()) {
 			$codes += ['boxed_container_family_conversion'=>313, 'boxed_expected_integer'=>314];
 		}
-		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics()
+		$other = self::facts()['diagnostics'] + self::stream_codes()
 			+ self::io_stdio_output_diagnostic() + self::regex_preg_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting boxed JSON diagnostics');
@@ -273,7 +298,7 @@ final class Llvm2_Target
 	public static function io_unix_diagnostics(): array
 	{
 		$codes = ['Invalid Unix stream timeout'=>296, 'Cannot set Unix stream timeout'=>297, 'Cannot write service message'=>298];
-		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics() + self::io_stdio_output_diagnostic()
+		$other = self::facts()['diagnostics'] + self::stream_codes() + self::io_stdio_output_diagnostic()
 			+ self::regex_preg_diagnostics() + self::boxed_json_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting Unix stream diagnostics');
@@ -289,7 +314,7 @@ final class Llvm2_Target
 	{
 		$codes = [];
 		foreach (Runtime_Requirements::MYSQLI_CURSOR_CHECKS as [$message, $code]) $codes[$message] = $code;
-		$other = self::facts()['diagnostics'] + self::io_stream_diagnostics() + self::io_stdio_output_diagnostic()
+		$other = self::facts()['diagnostics'] + self::stream_codes() + self::io_stdio_output_diagnostic()
 			+ self::regex_preg_diagnostics() + self::boxed_json_diagnostics() + self::io_unix_diagnostics();
 		if (array_intersect($codes, $other) || array_intersect_key($codes, $other)) {
 			throw new \LogicException('Conflicting mysqli cursor diagnostics');
@@ -402,18 +427,24 @@ final class Llvm2_Target
 		return self::system_companion('runtime_strtotime_math', $driver, $directory);
 	}
 
-	/** Resolve a fixed ELF SONAME through the qualified system link driver. */
+	/** Resolve a selected system companion through the qualified SDK or link driver. */
 	public static function system_companion(string $marker, string $driver, string $directory): string
 	{
 		[$service, , $name, $soname, $label] = self::SYSTEM_COMPANIONS[$marker]
 			?? throw new \RuntimeException('Unknown Runtime 2 system companion');
+		if (Sdk_Target::descriptor()['object']['format'] === 'macho') return Sdk_Target::system_library($service, self::facts());
+		if (Sdk_Target::descriptor()['object']['format'] === 'coff') {
+			require_once dirname(__DIR__, 2) . '/host/llvm_coff.php';
+			$wide = Sdk_Target::service('wide', self::facts());
+			return Llvm_Coff::startup_library($wide['startup_libraries'][$service] ?? '');
+		}
 		$source = dirname(__DIR__, 2) . "/metadata/$name.json";
 		$facts = json_decode((string)@file_get_contents($source), true, flags: JSON_THROW_ON_ERROR);
 		if ($facts !== [
-			'service'=>$service, 'target'=>self::facts()['triple'], 'soname'=>$soname, 'elf'=>[2, 1, 3, 62],
+			'service'=>$service, 'target'=>self::facts()['triple'], 'soname'=>$soname, 'elf'=>[2, 1, 3, Sdk_Target::descriptor()['object']['machine']],
 		]) throw new \RuntimeException("Incompatible Runtime 2 $label target facts");
 		$result = Native_Build::execute([$driver, '--no-default-config', '--target=' . $facts['target'],
-			"-print-file-name=$soname"], $directory);
+			...Sdk_Target::driver_flags(), "-print-file-name=$soname"], $directory);
 		$found = trim($result->stdout);
 		$library = $result->exit_code === 0 && str_starts_with($found, '/') ? realpath($found) : false;
 		$header = $library && is_file($library) ? @file_get_contents($library, false, null, 0, 20) : false;
@@ -442,12 +473,16 @@ final class Llvm2_Target
 	public static function datetime_utc(): array
 	{
 		$facts = self::facts();
+		$bound = isset(Sdk_Target::descriptor()['services']['wide']);
+		if ($bound) Sdk_Target::service('wide', $facts);
 		$calendar = $facts['datetime_utc'] ?? null;
+		$compact = $bound && ($calendar['tm_bytes'] ?? null) === 36;
+		$utc = $bound ? ($facts['external']['datetime_gmtime_r'][0] ?? '') : 'gmtime_r';
 		if ($calendar !== [
 			'time_t_bytes' => 8, 'time_t_alignment' => 8, 'time_t_signed' => true,
-			'tm_bytes' => 56, 'tm_alignment' => 8,
+			'tm_bytes' => $compact ? 36 : 56, 'tm_alignment' => $compact ? 4 : 8,
 			'tm_offsets' => ['year' => 20, 'month' => 16, 'day' => 12, 'hour' => 8, 'minute' => 4, 'second' => 0],
-		] || ($facts['external']['datetime_gmtime_r'] ?? null) !== ['gmtime_r', 'ptr', ['ptr', 'ptr']]) {
+		] || ($facts['external']['datetime_gmtime_r'] ?? null) !== [$utc, 'ptr', ['ptr', 'ptr']]) {
 			throw new \RuntimeException('Incompatible runtime_2 UTC calendar layout');
 		}
 		return $calendar;
@@ -458,7 +493,9 @@ final class Llvm2_Target
 	 */
 	public static function datetime_local(): array
 	{
-		if ((self::facts()['external']['datetime_localtime_r'] ?? null) !== ['localtime_r', 'ptr', ['ptr', 'ptr']]) {
+		$external = self::facts()['external'];
+		$local = isset(Sdk_Target::descriptor()['services']['wide']) ? ($external['datetime_localtime_r'][0] ?? '') : 'localtime_r';
+		if (($external['datetime_localtime_r'] ?? null) !== [$local, 'ptr', ['ptr', 'ptr']]) {
 			throw new \RuntimeException('Incompatible runtime_2 local calendar layout');
 		}
 		return self::datetime_utc();
@@ -470,7 +507,50 @@ final class Llvm2_Target
 	 */
 	public static function datetime_mktime(): array
 	{
-		return self::datetime_local() + ['tm_isdst_offset' => 32];
+		$calendar = self::datetime_local();
+		$binding = self::facts()['external']['datetime_mktime'] ?? null;
+		if (($binding !== null || $calendar['tm_bytes'] === 36)
+			&& (!isset(Sdk_Target::descriptor()['services']['wide']) || !isset($binding[0]) || $binding !== [$binding[0], 'i64', ['ptr']])) {
+			throw new \RuntimeException('Incompatible runtime_2 calendar conversion');
+		}
+		return $calendar + ['tm_isdst_offset' => 32];
+	}
+
+	/** Private locale creation takes a category or a mask and optional base locale.
+	 * @return array{numeric_mask:int,free_result:string,external:array<string,array{string,string,list<string>}>}
+	 */
+	public static function json_locale(): array
+	{
+		$target = Sdk_Target::descriptor();
+		$invalid = new \RuntimeException('Incompatible SDK numeric locale ABI');
+		if (isset($target['services']['json_locale'])) {
+			$row = Sdk_Target::service('json_locale', self::facts())['json_locale'];
+			$external = $row['external'] ?? [];
+			if (($row['locale_bytes'] ?? null) !== 8 || ($row['numeric_category'] ?? null) !== 4
+				|| $external !== [
+					'json_locale_create'=>['_create_locale', 'ptr', ['i32', 'ptr']],
+					'json_locale_free'=>['_free_locale', 'void', ['ptr']],
+					'json_strtod_l'=>['_strtod_l', 'double', ['ptr', 'ptr', 'ptr']],
+				]) throw $invalid;
+			return ['numeric_mask'=>$row['numeric_category'], 'free_result'=>'void', 'external'=>$external];
+		}
+		$locale = $target['json_locale'] ?? null;
+		if ($locale === null && $target['object']['format'] === 'elf') {
+			$locale = ['numeric_mask'=>2, 'free_result'=>'void'];
+		} elseif ($locale !== ['numeric_mask'=>16, 'free_result'=>'i32']) throw $invalid;
+		return $locale + ['external'=>[
+			'json_locale_create'=>['newlocale', 'ptr', ['i32', 'ptr', 'ptr']],
+			'json_locale_free'=>['freelocale', $locale['free_result'], ['ptr']],
+			'json_strtod_l'=>['strtod_l', 'double', ['ptr', 'ptr', 'ptr']],
+		]];
+	}
+
+	/** @return array<string,mixed> Exact layouts from the installed Core catalog. */
+	private static function core_services(): array
+	{
+		static $core;
+		if (!isset(Sdk_Target::descriptor()['services']['core'])) return [];
+		return $core ??= Sdk_Target::service('core', self::facts());
 	}
 
 	/** Verify the opaque pthread objects and fixed POSIX entry points used by the private bridge.
@@ -496,18 +576,46 @@ final class Llvm2_Target
 			'worker_condition_wake_all' => ['pthread_cond_broadcast', 'i32', ['ptr']],
 			'process_current_sysconf' => ['sysconf', 'i64', ['i32']],
 		];
-		if ($layout !== [
-			'thread_bytes' => 8, 'thread_alignment' => 8, 'mutex_bytes' => 40, 'mutex_alignment' => 8,
-			'condition_bytes' => 48, 'condition_alignment' => 8, 'online_processors' => 84,
-		] || ($facts['worker_startup_status'] ?? null) !== ['resource_unavailable'=>11, 'operation_not_permitted'=>1]) {
+		$core = self::core_services();
+		$thread = $facts['external']['worker_thread_join'][2][0] ?? null;
+		if ($core && in_array($thread, ['ptr', 'i64'], true)) $expected['worker_thread_join'][2][0] = $thread;
+		$online = $core['worker_host']['online_processors'] ?? 84;
+		$unavailable = $core['worker_startup_status']['resource_unavailable'] ?? 11;
+		$mutex = Sdk_Target::descriptor()['workers']['mutex_bytes'] ?? null;
+		if (!is_int($online) || !is_int($unavailable) || $unavailable <= 1
+			|| !in_array($mutex, $core ? [40, 48, 64] : [40, 48], true) || $layout !== [
+			'thread_bytes' => 8, 'thread_alignment' => 8, 'mutex_bytes' => $mutex, 'mutex_alignment' => 8,
+			'condition_bytes' => 48, 'condition_alignment' => 8, 'online_processors' => $online,
+		] || ($facts['worker_startup_status'] ?? null) !== ['resource_unavailable'=>$unavailable, 'operation_not_permitted'=>1]) {
 			throw new \RuntimeException('Incompatible private Runtime 2 worker storage');
 		}
 		foreach ($expected as $role => $binding) {
+			if ($core && isset($facts['external'][$role][0])) $binding[0] = $facts['external'][$role][0];
 			if (($facts['external'][$role] ?? null) !== $binding) {
 				throw new \RuntimeException("Incompatible private Runtime 2 worker binding: $role");
 			}
 		}
 		return $layout;
+	}
+
+	/** Select the native failure channel independently of the clock selector and sample layout.
+	 * @return array{source:string,domain:string}
+	 */
+	public static function datetime_error(string $operation): array
+	{
+		$facts = self::facts();
+		$core = self::core_services();
+		$error = $facts['datetime_clock']['error'] ?? null;
+		$binding = $facts['external']['datetime_clock_error'] ?? null;
+		$name = $core ? ($binding[0] ?? null) : '__errno_location';
+		$posix = ['read'=>'errno', 'sleep'=>'direct', 'domain'=>'Posix'];
+		$native = ['read'=>'last_error', 'sleep'=>'last_error', 'domain'=>'Win32'];
+		if (!in_array($operation, ['read', 'sleep'], true)
+			|| ($error !== $posix && (!$core || $error !== $native))
+			|| $binding !== [$name, $error === $posix ? 'ptr' : 'i32', []]) {
+			throw new \RuntimeException('Incompatible Runtime 2 clock error service');
+		}
+		return ['source'=>$error[$operation], 'domain'=>$error['domain']];
 	}
 
 	/** Match the clock ABI probe and the external declaration used by the private clock archive.
@@ -516,24 +624,38 @@ final class Llvm2_Target
 	public static function datetime_clock(): array
 	{
 		$facts = self::facts();
-		$clock = $facts['datetime_clock'] ?? null;
-		if ($clock !== [
-			'realtime' => 0, 'monotonic' => 1, 'timespec_bytes' => 16, 'timespec_alignment' => 8,
+		self::datetime_error('read');
+		$clock = $facts['datetime_clock'];
+		unset($clock['error']);
+		$core = self::core_services();
+		$monotonic = $core['datetime_clock']['monotonic'] ?? 1;
+		$now = $core ? $facts['external']['datetime_clock_gettime'][0] : 'clock_gettime';
+		$sleep = $core ? $facts['external']['datetime_clock_nanosleep'][0] : 'clock_nanosleep';
+		if (!is_int($monotonic) || $monotonic === 0 || $clock !== [
+			'realtime' => 0, 'monotonic' => $monotonic, 'timespec_bytes' => 16, 'timespec_alignment' => 8,
 			'seconds_offset' => 0, 'nanos_offset' => 8, 'interrupted' => 4,
-		] || ($facts['external']['datetime_clock_gettime'] ?? null) !== ['clock_gettime', 'i32', ['i32', 'ptr']]
-			|| ($facts['external']['datetime_clock_nanosleep'] ?? null) !== ['clock_nanosleep', 'i32', ['i32', 'i32', 'ptr', 'ptr']]) {
+		] || ($facts['external']['datetime_clock_gettime'] ?? null) !== [$now, 'i32', ['i32', 'ptr']]
+			|| ($facts['external']['datetime_clock_nanosleep'] ?? null) !== [$sleep, 'i32', ['i32', 'i32', 'ptr', 'ptr']]) {
 			throw new \RuntimeException('Incompatible runtime_2 host clock layout');
 		}
 		return $clock;
 	}
 
-	/** Match the verified Linux resource-usage record and the single observation call.
-	 * @return array{selector:int,record_size:int,record_alignment:int,peak_offset:int,peak_size:int,peak_signed:bool}
+	/** Match one qualified peak observation or the direct resource-usage record.
+	 * @return array{sample:string}|array{selector:int,record_size:int,record_alignment:int,peak_offset:int,peak_size:int,peak_signed:bool}
 	 */
 	public static function process_peak_rss(): array
 	{
 		$facts = self::facts();
 		$usage = $facts['process_peak_rss'] ?? null;
+		if (isset($usage['sample'])) {
+			$wide = Sdk_Target::service('wide', $facts);
+			if ($usage !== ($wide['process_peak_rss'] ?? null) || $usage !== ['sample'=>'process_peak_kib']
+				|| array_slice($facts['external'][$usage['sample']] ?? [], 1) !== ['i64', []]) {
+				throw new \RuntimeException('Incompatible SDK peak RSS sample');
+			}
+			return $usage;
+		}
 		if ($usage !== [
 			'selector' => 0, 'record_size' => 144, 'record_alignment' => 8,
 			'peak_offset' => 32, 'peak_size' => 8, 'peak_signed' => true,
@@ -543,13 +665,21 @@ final class Llvm2_Target
 		return $usage;
 	}
 
-	/** Match the verified page query and fixed-format Linux stream observation.
-	 * @return array{page_size_selector:int,word_size:int,word_alignment:int}
+	/** Match the signed resident-page observation and its output word.
+	 * @return array{sample:string}|array{page_size_selector:int,word_size:int,word_alignment:int}
 	 */
 	public static function process_current_rss(): array
 	{
 		$facts = self::facts();
 		$layout = $facts['process_current_rss'] ?? null;
+		if (isset($layout['sample'])) {
+			$wide = Sdk_Target::service('wide', $facts);
+			if ($layout !== ($wide['process_current_rss'] ?? null) || $layout !== ['sample'=>'process_current_pages']
+				|| array_slice($facts['external'][$layout['sample']] ?? [], 1) !== ['i64', ['ptr']]) {
+				throw new \RuntimeException('Incompatible SDK current RSS sample');
+			}
+			return $layout;
+		}
 		$external = $facts['external'];
 		if ($layout !== ['page_size_selector' => 30, 'word_size' => 8, 'word_alignment' => 8]
 			|| ($external['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
@@ -562,19 +692,33 @@ final class Llvm2_Target
 	}
 
 	/**
-	 * Qualify the fixed Linux popen mode with the existing counted stdio readers.
+	 * Qualify the selected popen mode with the existing counted stdio readers.
 	 * @return array{target:string,mode:string,chunk_bytes:int,external:array<string,array{string,string,list<string>}>}
 	 */
 	public static function process_shell(): array
 	{
 		$target = self::facts();
-		$source = dirname(__DIR__, 2) . '/metadata/process_shell.json';
-		$facts = json_decode((string)@file_get_contents($source), true);
+		if (isset($target['process_shell'])) {
+			$facts = Sdk_Target::service('wide', $target)['process_shell'];
+			$mode = $facts['mode'] ?? null;
+			$open = $facts['external']['process_pipe_open'][0] ?? null;
+			$close = $facts['external']['process_pipe_close'][0] ?? null;
+			if (!in_array($mode, ['r', 'rb'], true) || !is_string($open) || !is_string($close)
+				|| !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $open) || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $close)) {
+				throw new \RuntimeException('Invalid SDK process pipe binding');
+			}
+		} else {
+			$source = dirname(__DIR__, 2) . '/metadata/process_shell.json';
+			$facts = json_decode((string)@file_get_contents($source), true);
+			$mode = 're';
+			$open = 'popen';
+			$close = 'pclose';
+		}
 		if ($facts !== [
-			'target'=>$target['triple'], 'mode'=>'re', 'chunk_bytes'=>8192,
+			'target'=>$target['triple'], 'mode'=>$mode, 'chunk_bytes'=>8192,
 			'external'=>[
-				'process_pipe_open'=>['popen', 'ptr', ['ptr', 'ptr']],
-				'process_pipe_close'=>['pclose', 'i32', ['ptr']],
+				'process_pipe_open'=>[$open, 'ptr', ['ptr', 'ptr']],
+				'process_pipe_close'=>[$close, 'i32', ['ptr']],
 			],
 		] || ($target['external']['filesystem_read'] ?? null) !== ['fread', 'i64', ['ptr', 'i64', 'i64', 'ptr']]
 			|| ($target['external']['filesystem_read_error'] ?? null) !== ['ferror', 'i32', ['ptr']]) {
@@ -583,39 +727,67 @@ final class Llvm2_Target
 		return $facts;
 	}
 
-	/** Match the verified Linux directory record and private iteration calls.
+	/** Select the qualified thread-local error accessor. */
+	private static function filesystem_errno(): string
+	{
+		$symbol = Sdk_Target::descriptor()['services']['filesystem']['errno'] ?? '__errno_location';
+		if (!in_array($symbol, ['__error', '__errno_location', '_errno'], true)) throw new \RuntimeException('Unknown filesystem errno ABI');
+		return $symbol;
+	}
+
+	/** Match the verified directory record and private iteration calls.
 	 * @return array<string,int>
 	 */
 	public static function filesystem_directory(): array
 	{
 		$facts = self::facts();
 		$layout = $facts['filesystem_directory'] ?? null;
+		$directory = self::filesystem_layout()['filesystem_directory'] ?? [];
+		$offset = $directory['name_offset'] ?? 19;
+		$length = $directory['record_length_offset'] ?? 16;
+		$services = Sdk_Target::descriptor()['services']['filesystem']['external'] ?? [];
 		$external = $facts['external'];
-		if ($layout !== ['record_length_offset' => 16, 'record_length_bytes' => 2, 'record_length_alignment' => 2,
-			'name_offset' => 19, 'errno_bytes' => 4, 'errno_alignment' => 4]
-			|| ($external['filesystem_scan_open'] ?? null) !== ['opendir', 'ptr', ['ptr']]
-			|| ($external['filesystem_scan_next'] ?? null) !== ['readdir', 'ptr', ['ptr']]
-			|| ($external['filesystem_scan_close'] ?? null) !== ['closedir', 'i32', ['ptr']]
-			|| ($external['filesystem_scan_errno'] ?? null) !== ['__errno_location', 'ptr', []]
+		if ($layout !== ['record_length_offset' => $length, 'record_length_bytes' => 2, 'record_length_alignment' => 2,
+			'name_offset' => $offset, 'errno_bytes' => 4, 'errno_alignment' => 4]
+			|| ($external['filesystem_scan_open'] ?? null) !== [$services['filesystem_scan_open'][0] ?? 'opendir', 'ptr', ['ptr']]
+			|| ($external['filesystem_scan_next'] ?? null) !== [$services['filesystem_scan_next'][0] ?? 'readdir', 'ptr', ['ptr']]
+			|| ($external['filesystem_scan_close'] ?? null) !== [$services['filesystem_scan_close'][0] ?? 'closedir', 'i32', ['ptr']]
+			|| ($external['filesystem_scan_errno'] ?? null) !== [self::filesystem_errno(), 'ptr', []]
 			|| ($external['find_byte'] ?? null) !== ['memchr', 'ptr', ['ptr', 'i32', 'i64']]) {
 			throw new \RuntimeException('Incompatible private Runtime 2 directory layout');
 		}
 		return $layout;
 	}
 
-	/** Match the qualified glibc stat object and fstatat call on the Linux x86-64 target.
-	 * @return array{stat_bytes:int,stat_alignment:int,mode_offset:int,mode_bytes:int,size_offset:int,mtime_seconds_offset:int,word_alignment:int,current_directory:int,no_follow:int,type_mask:int,regular:int,directory:int,symbolic_link:int}
+	/**
+	 * Check the selected file operations together before emitting any record access.
+	 * The original x86-64 target bytes omit the supplemental lock constants.
+	 * @return array[] Qualified integer fields grouped by filesystem operation.
+	 */
+	private static function filesystem_layout(): array /** array<string,array<string,int32>> */
+	{
+		static $layout;
+		return $layout ??= Sdk_Target::service('filesystem', self::facts());
+	}
+
+	/**
+	 * Verify the selected status boundary and the corresponding observation layout.
+	 * @return array{stat_bytes:int,stat_alignment:int,mode_offset:int,mode_bytes:int,size_offset:int,mtime_seconds_offset:int,word_alignment:int,current_directory?:int,no_follow:int,type_mask:int,regular:int,directory:int,symbolic_link:int}
 	 */
 	public static function filesystem_status(): array
 	{
 		$facts = self::facts();
-		$status = $facts['filesystem_status'] ?? null;
-		if ($status !== [
-			'stat_bytes' => 144, 'stat_alignment' => 8, 'mode_offset' => 24, 'mode_bytes' => 4,
-			'size_offset' => 48, 'mtime_seconds_offset' => 88, 'word_alignment' => 8,
-			'current_directory' => -100, 'no_follow' => 256, 'type_mask' => 61440,
-			'regular' => 32768, 'directory' => 16384, 'symbolic_link' => 40960,
-		] || ($facts['external']['filesystem_fstatat'] ?? null) !== ['fstatat', 'i32', ['i32', 'ptr', 'ptr', 'i32']]) {
+		$status = self::filesystem_layout()['filesystem_status'];
+		$adapter = Sdk_Target::descriptor()['services']['filesystem']['status'] ?? null;
+		if ($adapter !== null) {
+			if (($facts['external']['filesystem_status'] ?? null) !== $adapter || $status['stat_bytes'] !== 40
+				|| $status['stat_alignment'] !== 8 || $status['word_alignment'] !== 8 || $status['mode_bytes'] !== 4
+				|| $status['mode_offset'] !== 0 || $status['mtime_seconds_offset'] !== 8 || $status['size_offset'] !== 16) {
+				throw new \RuntimeException('Incompatible SDK file status projection');
+			}
+			return $status;
+		}
+		if (($facts['external']['filesystem_fstatat'] ?? null) !== ['fstatat', 'i32', ['i32', 'ptr', 'ptr', 'i32']]) {
 			throw new \RuntimeException('Incompatible runtime_2 filesystem status layout');
 		}
 		return $status;
@@ -628,42 +800,54 @@ final class Llvm2_Target
 	public static function filesystem_snapshot(): array
 	{
 		$facts = self::facts();
-		$snapshot = $facts['filesystem_snapshot'] ?? null;
+		$snapshot = self::filesystem_layout()['filesystem_snapshot'];
 		$external = $facts['external'];
-		if ($snapshot !== [
-			'device_offset' => 0, 'inode_offset' => 8, 'identity_alignment' => 8,
-			'open_readonly' => 0, 'open_close_on_exec' => 524288, 'open_no_follow' => 131072,
-			'open_nonblocking' => 2048, 'errno_alignment' => 4, 'interrupted' => 4,
-		] || ($external['filesystem_snapshot_open'] ?? null) !== ['open', 'i32', ['ptr', 'i32', '...']]
+		$bindings = Sdk_Target::descriptor()['services']['filesystem']['external'] ?? [];
+		if (isset($bindings['filesystem_snapshot_open'])) {
+			foreach (['open', 'lstat', 'fstat', 'read', 'close', 'errno'] as $name) {
+				$role = "filesystem_snapshot_$name";
+				if (($external[$role] ?? null) !== $bindings[$role]) throw new \RuntimeException("Invalid snapshot binding $role");
+			}
+			if ($snapshot['device_offset'] !== 24 || $snapshot['inode_offset'] !== 32 || $snapshot['identity_alignment'] !== 8) {
+				throw new \RuntimeException('Incompatible SDK file identity projection');
+			}
+			return $snapshot + self::filesystem_status();
+		}
+		if (($external['filesystem_snapshot_open'] ?? null) !== ['open', 'i32', ['ptr', 'i32', '...']]
 			|| ($external['filesystem_snapshot_lstat'] ?? null) !== ['lstat', 'i32', ['ptr', 'ptr']]
 			|| ($external['filesystem_snapshot_fstat'] ?? null) !== ['fstat', 'i32', ['i32', 'ptr']]
 			|| ($external['filesystem_snapshot_read'] ?? null) !== ['read', 'i64', ['i32', 'ptr', 'i64']]
 			|| ($external['filesystem_snapshot_close'] ?? null) !== ['close', 'i32', ['i32']]
-			|| ($external['filesystem_snapshot_errno'] ?? null) !== ['__errno_location', 'ptr', []]) {
+			|| ($external['filesystem_snapshot_errno'] ?? null) !== [self::filesystem_errno(), 'ptr', []]) {
 			throw new \RuntimeException('Incompatible private Runtime 2 filesystem snapshot facts');
 		}
 		return $snapshot + self::filesystem_status();
 	}
 
 	/**
-	 * Supplemental Linux signatures checked by the pin publisher.
+	 * Supplemental target signatures checked by the pin publisher.
 	 * @return array[] Qualified libc signatures keyed by role, each with a symbol, return type and argument types.
 	 */
 	public static function filesystem_pin_external(): array
 	{
+		$service = Sdk_Target::descriptor()['services']['filesystem'];
+		$result = $service['strerror_result'] ?? 'ptr';
+		if (!in_array($result, ['ptr', 'i32'], true)) throw new \RuntimeException('Invalid pin error ABI');
 		return [
-			'pin_pread'=>['pread', 'i64', ['i32', 'ptr', 'i64', 'i64']],
-			'pin_strerror'=>['strerror_r', 'ptr', ['i32', 'ptr', 'i64']],
+			'pin_pread'=>$service['external']['pin_pread'] ?? ['pread', 'i64', ['i32', 'ptr', 'i64', 'i64']],
+			'pin_strerror'=>$service['external']['pin_strerror'] ?? ['strerror_r', $result, ['i32', 'ptr', 'i64']],
 			'pin_strlen'=>['strlen', 'i64', ['ptr']],
 		];
 	}
 
 	/**
-	 * Supplemental Linux signatures checked by the lock publisher.
+	 * Supplemental target signatures checked by the lock publisher.
 	 * @return array[] Qualified libc signatures keyed by role, each with a symbol, return type and argument types.
 	 */
 	public static function filesystem_lock_external(): array
 	{
+		$bindings = Sdk_Target::descriptor()['services']['filesystem']['external'] ?? [];
+		if (isset($bindings['lock_open'])) return array_intersect_key($bindings, array_flip(['lock_open', 'lock_flock', 'lock_getpid']));
 		return ['lock_flock'=>['flock', 'i32', ['i32', 'i32']], 'lock_getpid'=>['getpid', 'i32', []]];
 	}
 
@@ -674,21 +858,39 @@ final class Llvm2_Target
 	public static function filesystem_copy(): array
 	{
 		$facts = self::facts();
-		$copy = $facts['filesystem_copy'] ?? null;
+		$copy = self::filesystem_layout()['filesystem_copy'];
 		$external = $facts['external'];
-		if ($copy !== ['open_writeonly'=>1, 'open_create'=>64, 'no_entry'=>2, 'permission_mask'=>4095]
-			|| ($external['filesystem_copy_truncate'] ?? null) !== ['ftruncate', 'i32', ['i32', 'i64']]
-			|| ($external['filesystem_copy_chmod'] ?? null) !== ['fchmod', 'i32', ['i32', 'i32']]
+		if (($external['filesystem_copy_truncate'] ?? null) !== ['ftruncate', 'i32', ['i32', 'i64']]
+			|| ($external['filesystem_copy_chmod'] ?? null) !== ['fchmod', 'i32', ['i32', self::filesystem_mode_type()]]
 			|| ($external['write'] ?? null) !== ['write', 'i64', ['i32', 'ptr', 'i64']]) {
 			throw new \RuntimeException('Incompatible Runtime 2 filesystem copy facts');
 		}
 		return $copy + self::filesystem_snapshot();
 	}
 
+	/**
+	 * Share the qualified open flags and identity layout with the advisory lock provider.
+	 * @return int[] Target-specific access flags and creation mode indexed by field.
+	 */
+	public static function filesystem_lock(): array /** array<string,int32> */
+	{
+		$layout = self::filesystem_layout()['filesystem_lock'];
+		return $layout + (isset($layout['open_create']) ? self::filesystem_snapshot() : self::filesystem_copy());
+	}
+
 	/** Reuse the qualified descriptor operations and require atomic close-on-exec creation. */
-	public static function filesystem_stage_flags(): int
+	public static function filesystem_stage_flags(): ?int
 	{
 		$facts = self::facts();
+		$services = Sdk_Target::descriptor()['services']['filesystem'];
+		if (($services['stage_separator_flag'] ?? false) === true) {
+			foreach (['filesystem_stage_reserve', 'filesystem_snapshot_close'] as $name) {
+				if (($facts['external'][$name] ?? null) !== $services['external'][$name]) {
+					throw new \RuntimeException('Incompatible SDK reservation operation');
+				}
+			}
+			return null;
+		}
 		if (($facts['external']['filesystem_stage_reserve'] ?? null) !== ['mkostemp', 'i32', ['ptr', 'i32']]
 			|| ($facts['external']['filesystem_unlink'] ?? null) !== ['unlink', 'i32', ['ptr']]) {
 			throw new \RuntimeException('Incompatible private Runtime 2 filesystem reservation facts');
@@ -705,7 +907,8 @@ final class Llvm2_Target
 		$facts = self::facts();
 		$external = $facts['external'];
 		$touch = $facts['filesystem_touch'] ?? null;
-		if ($touch !== ['no_entry' => 2, 'time_now' => 1073741823, 'time_omit' => 1073741822]
+		if ($touch !== (self::filesystem_layout()['filesystem_touch']
+				?? ['no_entry' => 2, 'time_now' => 1073741823, 'time_omit' => 1073741822])
 			|| ($external['filesystem_utimensat'] ?? null) !== ['utimensat', 'i32', ['i32', 'ptr', 'ptr', 'i32']]
 			|| ($external['filesystem_open'] ?? null) !== ['fopen', 'ptr', ['ptr', 'ptr']]
 			|| ($external['filesystem_close'] ?? null) !== ['fclose', 'i32', ['ptr']]) {
@@ -714,13 +917,22 @@ final class Llvm2_Target
 		return $touch + self::filesystem_snapshot() + self::datetime_clock();
 	}
 
-	/** Linux mkdir starts at 0777 and leaves the process umask to libc. */
+	private static function filesystem_mode_type(): string
+	{
+		return match (self::filesystem_status()['mode_bytes']) {
+			2 => 'i16 zeroext',
+			4 => 'i32',
+			default => throw new \RuntimeException('Invalid filesystem mode width'),
+		};
+	}
+
+	/** POSIX mkdir starts at 0777 and leaves the process umask to libc. */
 	public static function filesystem_mkdir_mode(): int
 	{
 		$facts = self::facts();
 		$mutation = $facts['filesystem_mutation'] ?? null;
 		if ($mutation !== ['mkdir_mode' => 0777]
-			|| ($facts['external']['filesystem_mkdir'] ?? null) !== ['mkdir', 'i32', ['ptr', 'i32']]) {
+			|| ($facts['external']['filesystem_mkdir'] ?? null) !== ['mkdir', 'i32', ['ptr', self::filesystem_mode_type()]]) {
 			throw new \RuntimeException('Incompatible runtime_2 mkdir target facts');
 		}
 		return $mutation['mkdir_mode'];
@@ -781,6 +993,9 @@ final class Llvm2_Target
 			'roles' => hash_file('sha256', $root . '/types/sdk_roles.json'),
 			'target' => hash('sha256', self::target_bytes()),
 		];
+		if (self::$embedded_target === null && ($receipt = Sdk_Target::fingerprint()) !== null) {
+			$published['sdk_target'] = $receipt;
+		}
 		if (async_task_binding::cooperative_words()) {
 			$published['profile'] = 'cooperative-word-v1';
 		}

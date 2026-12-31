@@ -166,7 +166,8 @@ artifacts = allocation/'.scpp/debug/compiler/generated'
 (probe/'gen').symlink_to(artifacts, target_is_directory=True)
 capture = subprocess.check_output(['ar', 't', product], text=True)
 members = [stage/'datetime-build/library-llvm'/Path(name).with_suffix('.ll') for name in capture.splitlines()]
-assert len(members) == 5 and all(member.is_file() for member in members)
+# Include the shared private sampling unit in allocation replay.
+assert len(members) == 6 and all(member.is_file() for member in members)
 counted = rollback.compile_probe(probe, probe, '--sanitize' in sys.argv[2:], provider_units=members)
 base_env = dict(os.environ, TZ='UTC0')
 normal = subprocess.run([allocation_exe], env=base_env, capture_output=True, check=True, timeout=5)

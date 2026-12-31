@@ -1,0 +1,97 @@
+{
+  "revision": 1,
+  "id": "windows-x86_64",
+  "display": "x86_64-windows",
+  "host": {
+    "family": "Windows",
+    "machines": [
+      "AMD64",
+      "x86_64"
+    ]
+  },
+  "triple": "x86_64-pc-windows-msvc19.33.0",
+  "layout": "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
+  "object": {
+    "format": "coff",
+    "machine": 34404
+  },
+  "cpu": "x86-64-v2",
+  "header_versions": {"WINVER": "0x0A00", "_WIN32_WINNT": "0x0A00", "NTDDI_VERSION": "0x0A000008"},
+  "workers": {"spin_hint": "x86-pause", "mutex_bytes": 40},
+  "runtime_dlls": {"mysqli-connector-companion": ["libmariadb.dll"]},
+  "static_companions": {
+    "webview-host-v1": "runtime-ui",
+    "fcgi-host-v1": "runtime-fcgi",
+    "curl-lifecycle-companion": "runtime-curl",
+    "mysqli-connector-companion": "runtime-mysqli"
+  },
+  "import_libraries": {
+    "webview-host-v1": ["ole32.lib", "advapi32.lib", "shell32.lib", "version.lib", "runtimeobject.lib", "shlwapi.lib", "comctl32.lib"],
+    "ui-gtk3-v1": ["user32.lib"],
+    "fcgi-host-v1": ["ws2_32.lib", "advapi32.lib"],
+    "curl-lifecycle-companion": ["ws2_32.lib", "normaliz.lib", "crypt32.lib", "secur32.lib", "bcrypt.lib", "iphlpapi.lib"],
+    "io-unix-endpoints-v1": ["ws2_32.lib", "advapi32.lib"]
+  },
+  "services": {
+    "io": {
+      "catalog": "windows/io.json",
+      "sha256": "8d0af73e292c3abd705b1f719839aafff972874e43f0add92f5f12140a6fc786",
+      "supplemental": []
+    },
+    "wide": {
+      "catalog": "windows/wide.json",
+      "sha256": "7629878dc842a9cdf19b123b05d70473a4d5b0ea83cc21edfc6851e4078d2712",
+      "supplemental": []
+    },
+    "json_locale": {
+      "catalog": "windows/json_locale.json",
+      "sha256": "5daa63356ca36006443828612f4be5cba110cc45753afe066bb3728de7c25a5a",
+      "supplemental": []
+    },
+    "core": {
+      "catalog": "windows/core.json",
+      "sha256": "4bf6183ee3f1b5ed05a6d51b8179ad0082d568d5cbcf7789bb938d3925280a57",
+      "supplemental": []
+    },
+    "filesystem": {
+      "catalog": "windows/filesystem.json",
+      "sha256": "41d123524c7359b4c567d19c3c10f0d9a3a64be649a04848e11d497de6514fbe",
+      "supplemental": [],
+      "errno": "_errno",
+      "stage_separator_flag": true,
+      "external": {
+        "filesystem_scan_open": ["scpp_windows_scan_open", "ptr", ["ptr"]],
+        "filesystem_scan_next": ["scpp_windows_scan_next", "ptr", ["ptr"]],
+        "filesystem_scan_close": ["scpp_windows_scan_close", "i32", ["ptr"]],
+        "filesystem_scan_errno": ["_errno", "ptr", []],
+        "filesystem_file_code": ["scpp_windows_file_code", "i64", []],
+        "filesystem_path_error": ["GetLastError", "i32", []],
+        "filesystem_realpath": ["scpp_windows_realpath", "ptr", ["ptr", "ptr"]],
+        "filesystem_stage_reserve": ["scpp_windows_stage_reserve", "i32", ["ptr", "i32"]],
+        "filesystem_snapshot_open": ["scpp_windows_snapshot_open", "i32", ["ptr", "i32"]],
+        "filesystem_snapshot_lstat": ["scpp_windows_snapshot_lstat", "i32", ["ptr", "ptr"]],
+        "filesystem_snapshot_fstat": ["scpp_windows_snapshot_fstat", "i32", ["i32", "ptr"]],
+        "filesystem_snapshot_read": ["scpp_windows_snapshot_read", "i64", ["i32", "ptr", "i64"]],
+        "filesystem_snapshot_errno": ["_errno", "ptr", []],
+        "lock_open": ["scpp_windows_lock_open", "i32", ["ptr", "i32", "i32"]],
+        "lock_flock": ["scpp_windows_lock_apply", "i32", ["i32", "i32"]],
+        "lock_getpid": ["GetCurrentProcessId", "i32", []],
+        "pin_pread": ["scpp_windows_pin_pread", "i64", ["i32", "ptr", "i64", "i64"]],
+        "pin_strerror": ["scpp_windows_pin_strerror", "ptr", ["i32", "ptr", "i64"]],
+        "filesystem_snapshot_close": ["_close", "i32", ["i32"]]
+      },
+      "mutations": {
+        "mkdir": ["scpp_windows_mkdir", "i32", ["ptr"]],
+        "rmdir": ["scpp_windows_rmdir", "i32", ["ptr"]],
+        "remove": ["scpp_windows_remove", "i32", ["ptr"]],
+        "unlink": ["scpp_windows_unlink", "i32", ["ptr"]],
+        "touch": ["scpp_windows_touch", "i32", ["ptr"]],
+        "rename": ["scpp_windows_rename", "i32", ["ptr", "ptr"]],
+        "copy": ["scpp_windows_copy", "i32", ["ptr", "ptr"]]
+      },
+      "open": ["scpp_windows_file_open", "ptr", ["ptr", "ptr"]],
+      "status": ["scpp_windows_file_status", "i32", ["ptr", "i64", "i32", "ptr", "ptr", "ptr"]]
+    }
+  },
+  "library_target": "Windows-x86_64-llp64-tagged-v1"
+}

@@ -1,0 +1,18 @@
+function replace_route(vector<string> $row): string {
+    return $row[0] === "a" ? "b" : "c";
+}
+
+$patterns vector<string> = ["/a/", "/b/"];
+$output = "prior";
+$count = 0;
+take($output, $ok) = preg_replace_callback($patterns, replace_route(...), "a", -1, $count);
+if (!$ok || $output !== "c" || $count !== 2) { return 1; }
+
+$handle curl_handle = curl_init("https://example.invalid/");
+$alias = $handle;
+take($handle, $ok) = curl_init("invalid\0tail");
+if ($ok || !curl_close($handle) || curl_close($alias)) { return 2; }
+
+$record mixed = json_decode_mixed('{"route":"original"}');
+$record["route"] = $output;
+echo json_encode($record), "|closed";

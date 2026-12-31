@@ -1,0 +1,80 @@
+name: Linux relocated host tools
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [codex/v02-linux-command, codex/v02-linux-inventory, codex/v02-mp-linux-package-check]
+    paths:
+      - '.github/workflows/mp-linux-tools.yml'
+      - 'runtime_2/platform/linux/tools/**'
+      - 'runtime_2/platform/tools/**'
+      - 'runtime_2/qualification/platform/linux/tool*'
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        profile: [core, wide]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install producer tools
+        run: |
+          sudo sed -i -E 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo add-apt-repository --yes --enable-source ppa:ondrej/php
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends --reinstall php8.5-cli php8.5-common clang-18 llvm-18 lld-18 \
+            libclang-cpp18 libllvm18 libc6-dev libgcc-13-dev ninja-build rsync jq strace qemu-user-static
+      - name: Install Wide producer libraries
+        if: matrix.profile == 'wide'
+        run: |
+          sudo apt-get install -y --no-install-recommends jq pkg-config \
+            libcurl4-openssl-dev libmariadb-dev libpcre2-dev libfcgi-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev libjson-glib-dev
+      - name: Build locally and replay inside a fresh offline Ubuntu image
+        run: bash runtime_2/qualification/platform/linux/tool-prepare.sh . "$RUNNER_TEMP/host" "${{ matrix.profile }}"
+      - name: Check packaged notices and actual relocated dependency closure
+        run: python3 -B runtime_2/qualification/platform/linux/tool-inventory.py "$RUNNER_TEMP/host/Relocated tools"
+      - name: Verify that all bundled package versions have indexed SHA-256 digests
+        run: |
+          jq -e '(.review.unindexed_packages == []) and
+            (all(.packages[]; .apt_index.sha256 | test("^[a-f0-9]{64}$")))' "$RUNNER_TEMP/host/evidence/manifest.json"
+      - name: Match package source versions and archive members
+        run: bash runtime_2/qualification/platform/linux/tool-sources.sh "$RUNNER_TEMP/host/Relocated tools" "$RUNNER_TEMP/host/evidence"
+      - name: Retain text evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-tools-${{ matrix.runner }}-${{ matrix.profile }}
+          path: |
+            ${{ runner.temp }}/host/evidence/manifest.json
+            ${{ runner.temp }}/host/evidence/source-inventory.json
+            ${{ runner.temp }}/host/evidence/source-receipt.json
+            ${{ runner.temp }}/host/evidence/SHA256SUMS
+            ${{ runner.temp }}/host/evidence/tool-checksums.txt
+            ${{ runner.temp }}/host/evidence/packages.txt
+            ${{ runner.temp }}/host/evidence/publisher.txt
+            ${{ runner.temp }}/host/evidence/replay.txt
+            ${{ runner.temp }}/host/evidence/cpu.txt
+  detached:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install detached ARM64 Core with its own audited sysroot and notices
+        run: |
+          bash runtime_2/qualification/platform/linux/target-check.sh . "$RUNNER_TEMP/target"
+          python3 -B runtime_2/qualification/platform/linux/tool-inventory.py "$RUNNER_TEMP/target/linux-arm64"

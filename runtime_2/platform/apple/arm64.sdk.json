@@ -1,0 +1,44 @@
+{
+  "revision": 1,
+  "id": "macos-arm64",
+  "display": "arm64-macos",
+  "host": {
+    "family": "Darwin",
+    "machines": [
+      "arm64"
+    ]
+  },
+  "triple": "arm64-apple-macosx15.0.0",
+  "layout": "e-m:o-i64:64-i128:128-n32:64-S128",
+  "object": {
+    "format": "macho",
+    "machine": 16777228,
+    "define_error_identities": true
+  },
+  "cpu": "apple-m1",
+  "json_locale": {"numeric_mask": 16, "free_result": "i32"},
+  "workers": {"spin_hint": "arm-yield", "mutex_bytes": 64},
+  "stdio": {"stdin": "__stdinp", "stdout": "__stdoutp", "stderr": "__stderrp"},
+  "services": {
+    "wide": {
+      "catalog": "apple/wide.json",
+      "sha256": "bcee804f4cdcd31090755d9739efef4139d425c80600048c9b9451c7d46bd3e2",
+      "supplemental": []
+    },
+    "filesystem": {
+      "catalog": "apple/filesystem.json",
+      "sha256": "862207240b9e8205ec906650f0296e80c0451f2d4fd834776940ea409581af43",
+      "supplemental": [],
+      "errno": "__error",
+      "realpath": "realpath$DARWIN_EXTSN",
+      "strerror_result": "i32",
+      "probe": "filesystem_abi.c"
+    },
+    "core": {
+      "catalog": "apple/core.json",
+      "sha256": "5c9230c5fa0c94ee247ab37488385f08eba43fdb40aa1d937f974e4d0c2a37c5",
+      "supplemental": []
+    }
+  },
+  "library_target": "Darwin-arm64-lp64-tagged-v1"
+}

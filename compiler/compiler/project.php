@@ -98,11 +98,11 @@ final class Project_Compiler
 		if ($session->type_availability->library !== null) throw new \RuntimeException("Use build to publish a library");
 		$stamps = Project_Changes::capture($session, $facts, $directory, $optimize_functions);
 		$decision = Cpp_Bundle::with_reader($directory,
-			function (bool $present) use ($directory, $force, $stamps): project_reuse_decision {
+			function (bool $present) use ($directory, $force, $stamps, $session): project_reuse_decision {
 				$snapshot = $present ? Cpp_Bundle::snapshot($directory) : new cpp_bundle_snapshot(new cpp_manifest_contents([]), null);
 				$baseline = Cpp_Bundle::baseline($snapshot->manifest);
 				$settled = [];
-				$state = Project_Changes::confirm($stamps, $baseline, $settled);
+				$state = Project_Changes::confirm($stamps, $baseline, $settled, $session);
 				$cached = $force || $baseline === null ? null : Cpp_Bundle::reuse($directory, $state, $snapshot->manifest, $this->native_models);
 				return new project_reuse_decision($snapshot, $baseline, $cached, $state, $settled);
 			});
@@ -182,7 +182,7 @@ final class Project_Compiler
 				$snapshot = $program->files[$session->source_key($unit)]->tokens->source;
 				$digest = hash('sha256', $snapshot->content);
 				$verified = time();
-				if (Project_Changes::digest($session->entry->root . '/' . $unit->path) !== $digest) {
+				if (Project_Changes::digest($unit->disk_path) !== $digest) {
 					throw new \RuntimeException('Project inputs changed during compilation; retry the build');
 				}
 				if (Project_Changes::needs_confirmation($source->stat->mtime, $verified)) $digests[$session->entry->name][$unit->path] = $digest;

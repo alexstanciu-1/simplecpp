@@ -22,7 +22,7 @@ $facts_file = "$compiler/generated/target.json";
 $facts = Llvm2_Target::facts($facts_file);
 $triple = $facts['triple'];
 $layout = $facts['layout'];
-$format = Embedded_Target::TARGETS[$target][2] ?? 'elf';
+$format = $target === 'linux-x86_64' ? 'elf' : Embedded_Target::binding($target)['format'];
 
 $config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O2'], 'runtime_sources'=>['collections']]);
 $inputs = "$work/source";
@@ -36,9 +36,9 @@ function embedded_observation_adapter(string $symbol): string
 {
     return <<<IR
 
-define hidden i64 @scpp_embedded_authored_observe(i64 %os, i64 %arch, i64 %ready) {
+define hidden i64 @scpp_embedded_authored_observe(i64 %ready) {
 entry:
-  %outcome = call { i64, i64 } @$symbol(i64 %os, i64 %arch, i64 %ready)
+  %outcome = call { i64, i64 } @$symbol(i64 %ready)
   %status = extractvalue { i64, i64 } %outcome, 1
   %value = extractvalue { i64, i64 } %outcome, 0
   %ok = icmp eq i64 %status, 0
@@ -70,19 +70,32 @@ function embedded_tool(array $arguments, string $work): string
 }
 
 /** Validate the type of every input before publishing the archive. */
-function embedded_check_object(string $path, string $format, string $target): void
+function embedded_check_object(string $path, string $format, string $target, string $triple): void
 {
     $header = file_get_contents($path, length: 32);
     if (!is_string($header) || strlen($header) !== 32) throw new \RuntimeException('Incomplete embedded object');
+    $machine = match (strstr($triple, '-', true)) {
+        'x86_64' => 62,
+        'aarch64', 'arm64' => 183,
+        default => throw new \RuntimeException('Unsupported embedded machine'),
+    };
+    if ($format === 'coff') {
+        if ($machine !== 62 || substr($header, 0, 2) !== "\x64\x86" || substr($header, 16, 2) !== "\x00\x00") {
+            throw new \RuntimeException("Wrong COFF object for $target");
+        }
+        return;
+    }
     $valid = $format === 'elf'
-        ? substr($header, 0, 7) === "\x7fELF\x02\x01\x01" && substr($header, 16, 4) === "\x01\x00\x3e\x00"
-        : substr($header, 0, 8) === "\xcf\xfa\xed\xfe\x0c\x00\x00\x01" && substr($header, 12, 4) === "\x01\x00\x00\x00";
+        ? substr($header, 0, 7) === "\x7fELF\x02\x01\x01" && substr($header, 16, 4) === pack('vv', 1, $machine)
+        : $machine === 183 && substr($header, 0, 8) === "\xcf\xfa\xed\xfe\x0c\x00\x00\x01" && substr($header, 12, 4) === "\x01\x00\x00\x00";
     if (!$valid) throw new \RuntimeException("Wrong object format or architecture for $target");
 }
 
 $header = "target datalayout = \"$layout\"\ntarget triple = \"$triple\"\n";
-$probe = embedded_tool([$clang, "--target=$triple", '-x', 'c', '-S', '-emit-llvm', '-o', '-', '/dev/null'], $work);
-if (!str_contains($probe, $header)) {
+Library_Build::write("$work/probe.c", '/* target layout */');
+$probe = embedded_tool([$clang, "--target=$triple", '-x', 'c', '-S', '-emit-llvm', '-o', '-', 'probe.c'], $work);
+// Windows NDK Clang may write the target header in text mode.
+if (!str_contains(str_replace("\r\n", "\n", $probe), $header)) {
     preg_match_all('/^target (?:datalayout|triple) = .+$/m', $probe, $clang_facts);
     $reported = implode("\n", $clang_facts[0]);
     throw new \RuntimeException("Clang does not support the selected embedded target facts.\nExpected:\n$header"
@@ -92,10 +105,11 @@ if (!str_contains($probe, $header)) {
 $config->with_storage(static function () use ($config, $facts_file, $work, $inputs, $module): void {
     $libraries = new Library_Build($config, $facts_file, "$work/dependencies", true);
     $session = $libraries->session($inputs, $work);
+    $session->authorize_native_operations(native_abi_package::scalar_services("$inputs/observation.json", "$inputs/observation.h"));
     $program = (new Program_Frontend())->prepare($session, Native_Target::load($facts_file));
     $units = (new Lowering_Publication($program))->finish();
     $symbol = 'fn_' . library_function::identity($module, 'observe_embedded_smoke', true);
-    $checked = "define { i64, i64 } @$symbol(i64 %p0, i64 %p1, i64 %p2)";
+    $checked = "define { i64, i64 } @$symbol(i64 %p0)";
     $found = false;
     $index = 0;
     foreach ($units as $path => $unit) {
@@ -115,19 +129,20 @@ $config->with_storage(static function () use ($config, $facts_file, $work, $inpu
     Library_Build::write("$work/text.ll", Llvm2_Target::text()['ir']);
 });
 
+$codegen = $format === 'coff' ? ['-march=x86-64-v2'] : ['-fPIC'];
 $objects = [];
 foreach (glob("$work/*.ll") as $ir_file) {
     $ir = file_get_contents($ir_file);
     if (!str_contains($ir, $header)) throw new \RuntimeException('Incompatible embedded LLVM input target');
     $object = basename($ir_file, '.ll') . '.o';
-    embedded_tool([$clang, "--target=$triple", '-fPIC', '-O2', '-Werror=override-module', '-c', $ir_file, '-o', $object], $work);
-    embedded_check_object("$work/$object", $format, $target);
+    embedded_tool([$clang, "--target=$triple", ...$codegen, '-O2', '-Werror=override-module', '-c', $ir_file, '-o', $object], $work);
+    embedded_check_object("$work/$object", $format, $target, $triple);
     $objects[] = $object;
 }
 $host = 'embedded_smoke.o';
-embedded_tool([$clang, "--target=$triple", '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', '-fPIC',
+embedded_tool([$clang, "--target=$triple", '-ffreestanding', '-std=c17', '-Wall', '-Wextra', '-Werror', ...$codegen,
     '-O2', '-c', "$inputs/embedded_smoke.c", '-o', $host], $work);
-embedded_check_object("$work/$host", $format, $target);
+embedded_check_object("$work/$host", $format, $target, $triple);
 $objects[] = $host;
 $archive = 'libscpp_embedded_smoke_v1.a';
 embedded_tool([$ar, 'rcs', "bundle/$archive", ...$objects], $work);

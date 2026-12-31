@@ -5,7 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/worker_host.php';
 
-/** Bind the closed authored worker host unit to compiler-owned Linux operations. */
+/** Bind the closed authored worker host unit to qualified host operations. */
 final class Llvm2_Worker_Binding
 {
 	public const string MODULE = 'runtime-worker-probe';
@@ -37,7 +37,7 @@ final class Llvm2_Worker_Binding
 		$mutex = self::worker_record('WorkerMutex');
 		$condition = self::worker_record('WorkerCondition');
 		$definitions = [
-			"$mutex = type { i64, i64, i64, i64, i64 }",
+			"$mutex = type { i64, i64, i64, i64, i64, i64, i64, i64 }",
 			"$condition = type { i64, i64, i64, i64, i64, i64 }",
 			"$frame = type { $mutex, $condition, i64, i64, i64, i64 }",
 		];
@@ -77,12 +77,17 @@ final class Llvm2_Worker_Binding
 			self::checked_text(strstr($body, "\n}", true), "getelementptr $frame, ptr %p0, i32 0, i32 3");
 		}
 		[$exit] = Llvm2_Target::facts()['external']['terminate'];
+		[$hint_declaration, $hint_call] = match (Sdk_Target::descriptor()['workers']['spin_hint'] ?? null) {
+			'x86-pause' => ['llvm.x86.sse2.pause()', 'llvm.x86.sse2.pause()'],
+			'arm-yield' => ['llvm.aarch64.hint(i32)', 'llvm.aarch64.hint(i32 1)'],
+			default => throw new \RuntimeException('Missing qualified worker spin hint'),
+		};
 		$prefix = $wrap ? '__wrap_' : '';
 		$ir = Llvm2_Worker_Host::ir() . "\n" . implode("\n", $definitions) . "\n";
 		$ir .= <<<IR
 
 declare void @$exit(i32)
-declare void @llvm.x86.sse2.pause()
+declare void @$hint_declaration
 declare i64 @$loop(ptr)
 
 define internal ptr @r2.worker.qualifier.entry(ptr %context) {
@@ -130,7 +135,7 @@ entry:
 
 define hidden i64 @{$prefix}$pause() {
 entry:
-  call void @llvm.x86.sse2.pause()
+  call void @$hint_call
   ret i64 0
 }
 

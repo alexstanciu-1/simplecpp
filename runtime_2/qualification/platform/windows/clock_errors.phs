@@ -1,0 +1,25 @@
+$word = -17;
+for ($i = 0; $i < 4; ++$i) {
+    try {
+        $word = probe();
+        return 1;
+    } catch (Exception $error) {
+        if ($word !== -17 || $error->get_file() !== "" || $error->get_line() !== 0
+            || $error->get_message() !== expected_message()) { return 2; }
+        try { throw $error; }
+        catch (SystemException $failure) {
+            if ($failure->domain !== SystemErrorDomain::Win32) { return 3; }
+            if ($i === 0 && $failure->native_code !== 4) { return 4; }
+            if ($i === 1 && $failure->native_code !== 2147483655) { return 5; }
+            if ($i === 2) { return 6; }
+            if ($i === 3 && ($failure->native_code !== 87 || $failure->status !== SystemStatus::InvalidArgument)) { return 7; }
+            echo $failure->native_code, "|";
+        }
+        catch (Exception $ordinary) {
+            if ($i !== 2) { return 8; }
+            echo "ordinary|";
+        }
+    }
+}
+if (!recovered()) { return 9; }
+echo "ok";

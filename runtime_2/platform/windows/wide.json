@@ -1,0 +1,40 @@
+{
+  "revision": 1,
+  "targets": {
+    "x86_64-pc-windows-msvc19.33.0": {
+      "datetime_utc": {
+        "time_t_bytes": 8, "time_t_alignment": 8, "time_t_signed": true,
+        "tm_bytes": 36, "tm_alignment": 4,
+        "tm_offsets": {"year": 20, "month": 16, "day": 12, "hour": 8, "minute": 4, "second": 0}
+      },
+      "regex_pcre2": {"code_unit_bits": 8, "no_match": -1},
+      "startup_libraries": {
+        "binary64-power": "libucrt.lib",
+        "datetime-strtotime-companion": "libucrt.lib"
+      },
+      "process_shell": {
+        "target": "x86_64-pc-windows-msvc19.33.0", "mode": "rb", "chunk_bytes": 8192,
+        "external": {
+          "process_pipe_open": ["scpp_windows_pipe_open", "ptr", ["ptr", "ptr"]],
+          "process_pipe_close": ["_pclose", "i32", ["ptr"]]
+        }
+      },
+      "process_peak_rss": {"sample": "process_peak_kib"},
+      "process_current_rss": {"sample": "process_current_pages"},
+      "services": ["datetime-utc-calendar", "datetime-local-calendar", "process-peak-rss", "process-current-rss", "regex-pcre2"],
+      "external": {
+        "datetime_gmtime_r": ["scpp_windows_gmtime_r", "ptr", ["ptr", "ptr"]],
+        "datetime_localtime_r": ["scpp_windows_localtime_r", "ptr", ["ptr", "ptr"]],
+        "datetime_mktime": ["_mktime64", "i64", ["ptr"]],
+        "process_peak_kib": ["scpp_windows_peak_kib", "i64", []],
+        "process_current_pages": ["scpp_windows_current_pages", "i64", ["ptr"]],
+        "regex_compile": ["pcre2_compile_8", "ptr", ["ptr", "i64", "i32", "ptr", "ptr", "ptr"]],
+        "regex_match_data": ["pcre2_match_data_create_8", "ptr", ["i32", "ptr"]],
+        "regex_match": ["pcre2_match_8", "i32", ["ptr", "ptr", "i64", "i64", "i32", "ptr", "ptr"]],
+        "regex_match_bounds": ["pcre2_get_ovector_pointer_8", "ptr", ["ptr"]],
+        "regex_match_data_free": ["pcre2_match_data_free_8", "void", ["ptr"]],
+        "regex_code_free": ["pcre2_code_free_8", "void", ["ptr"]]
+      }
+    }
+  }
+}

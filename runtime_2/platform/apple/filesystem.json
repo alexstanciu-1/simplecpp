@@ -1,0 +1,58 @@
+{
+  "revision": 1,
+  "targets": {
+    "arm64-apple-macosx15.0.0": {
+      "filesystem_status": {
+        "stat_bytes": 144,
+        "stat_alignment": 8,
+        "mode_offset": 4,
+        "mode_bytes": 2,
+        "size_offset": 96,
+        "mtime_seconds_offset": 48,
+        "word_alignment": 8,
+        "current_directory": -2,
+        "no_follow": 32,
+        "type_mask": 61440,
+        "regular": 32768,
+        "directory": 16384,
+        "symbolic_link": 40960
+      },
+      "filesystem_snapshot": {
+        "device_offset": 0,
+        "device_bytes": 4,
+        "inode_offset": 8,
+        "identity_alignment": 8,
+        "open_readonly": 0,
+        "open_close_on_exec": 16777216,
+        "open_no_follow": 256,
+        "open_nonblocking": 4,
+        "errno_alignment": 4,
+        "interrupted": 4
+      },
+      "filesystem_copy": {
+        "open_writeonly": 1,
+        "open_create": 512,
+        "no_entry": 2,
+        "permission_mask": 4095
+      },
+      "filesystem_lock": {
+        "open_readwrite": 2,
+        "create_mode": 438,
+        "would_block": 35
+      },
+      "filesystem_directory": {
+        "record_length_offset": 16,
+        "record_length_bytes": 2,
+        "record_length_alignment": 2,
+        "name_offset": 21,
+        "errno_bytes": 4,
+        "errno_alignment": 4
+      },
+      "filesystem_touch": {
+        "no_entry": 2,
+        "time_now": -1,
+        "time_omit": -2
+      }
+    }
+  }
+}

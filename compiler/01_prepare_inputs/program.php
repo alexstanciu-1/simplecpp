@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../host/path.php';
+
 /** Input inventory for one module before graph and source validation. */
 final class module_definition
 {
@@ -11,6 +13,8 @@ final class module_definition
 	public array $sources /** array<string,flavor> */;
 	/** @var array<string,string> Verified generated source digests by logical path. */
 	public array $source_digests /** array<string,string> */ = [];
+	/** @var array<string,string> Physical source locations keyed by generated module-relative path. */
+	public array $generated_paths /** array<string,string> */ = [];
 	/** @var list<string> */
 	public array $dependencies /** list<string> */;
 	public ?string $entry;
@@ -163,7 +167,7 @@ final class Program_Loader
 			self::require_relative($path);
 			flavor::require_source_path($path, $flavor);
 			$unit = new source_unit($module, $path, $flavor, $qualified || $module->dependencies !== [],
-				$input->source_digests[$path] ?? null);
+				$input->source_digests[$path] ?? null, $input->generated_paths[$path] ?? null);
 			if ($disk) {
 				$resolved = self::disk_path($unit);
 				if (isset($physical[$resolved])) {
@@ -183,13 +187,10 @@ final class Program_Loader
 		return $module;
 	}
 
-	/** Lexical displacement between two canonical absolute POSIX paths. */
+	/** Lexical displacement between canonical host paths or relative artifact names. */
 	public static function displacement(string $directory, string $target): string
 	{
-		$from = explode('/', trim($directory, '/'));
-		$to = explode('/', trim($target, '/'));
-		if ($from === ['']) $from = [];
-		if ($to === ['']) $to = [];
+		[$from, $to] = Host_Path::relative_parts($directory, $target);
 		$i = 0;
 		while (isset($from[$i], $to[$i]) && $from[$i] === $to[$i]) ++$i;
 		$parts = array_merge(array_fill(0, count($from) - $i, '..'), array_slice($to, $i));
@@ -201,7 +202,7 @@ final class Program_Loader
 	{
 		$resolved = realpath($unit->disk_path);
 		if (($resolved === false) || (!is_file($resolved))
-			|| (!str_starts_with($resolved, rtrim($unit->module->root, '/') . '/'))) {
+			|| !Host_Path::contains_file($unit->module->root, $resolved)) {
 			throw new \RuntimeException('Source must exist within its root: ' . $unit->path);
 		}
 		return $resolved;

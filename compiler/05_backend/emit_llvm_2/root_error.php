@@ -24,9 +24,10 @@ trait Llvm2_Root_Error
 		$copy = $this->owner_copy($key, $ops);
 		$allocate = $this->external('allocate');
 		unset($this->globals['root.error.declaration']);
+		$group = $this->identity_comdat('@root.error.finish');
 		$this->globals['root.error.finish'] = <<<IR
 @root.error.descriptor = private constant %owner_descriptor {ptr @root.error.finish,ptr null,ptr null}
-define linkonce_odr hidden void @root.error.finish(ptr %self, i1 %armed) {
+define linkonce_odr hidden void @root.error.finish(ptr %self, i1 %armed)$group {
   %message = getelementptr $type, ptr %self, i32 0, i32 1
   %file = getelementptr $type, ptr %self, i32 0, i32 2
   call void $ops.drop(ptr %file)
@@ -90,6 +91,7 @@ IR;
 
 	private function root_error_declaration(): void
 	{
+		if (Sdk_Target::descriptor()['object']['define_error_identities'] ?? false) $this->root_error_ops();
 		if (!isset($this->globals['root.error.finish'])) {
 			$this->globals['root.error.declaration'] = "declare extern_weak void @root.error.finish(ptr, i1)\n";
 		}
@@ -130,9 +132,10 @@ IR;
 		$this->ownership();
 		unset($this->globals['foreign.error.declaration']);
 		$allocate = $this->external('allocate');
+		$group = $this->identity_comdat('@foreign.error.finish');
 		$this->globals['foreign.error.wrap'] = <<<IR
 @foreign.error.descriptor = private constant %owner_descriptor {ptr @foreign.error.finish,ptr null,ptr null}
-define linkonce_odr hidden void @foreign.error.finish(ptr %self, i1 %armed) {
+define linkonce_odr hidden void @foreign.error.finish(ptr %self, i1 %armed)$group {
   %root = load ptr, ptr %self
   call void @release(ptr %root)
   ret void
@@ -158,6 +161,7 @@ IR;
 	private function report_root_error(string $write): string
 	{
 		$this->language_error_membership();
+		if (Sdk_Target::descriptor()['object']['define_error_identities'] ?? false) $this->foreign_error_owner();
 		if (!isset($this->globals['foreign.error.wrap'])) {
 			$this->globals['foreign.error.declaration'] = "declare extern_weak void @foreign.error.finish(ptr, i1)\n";
 		}

@@ -26,8 +26,8 @@ MODES = (('debug', ()), ('release', ('--release',)))
 EXPORT = 'typed_customer_projection'
 
 
-def command(*args, env=None):
-    return subprocess.run(args, capture_output=True, timeout=30, env=env)
+def command(*args, env=None, timeout=30):
+    return subprocess.run(args, capture_output=True, timeout=timeout, env=env)
 
 
 def receipt(pkg):
@@ -40,8 +40,8 @@ def receipt(pkg):
     return meta, paths
 
 
-def publish(launch, provider, env):
-    result = command(launch, 'build', provider, env=env)
+def publish(launch, provider, env, *, timeout=30):
+    result = command(launch, 'build', provider, env=env, timeout=timeout)
     assert (result.returncode, result.stderr) == (0, b''), result
     return Path(result.stdout.decode().strip())
 
