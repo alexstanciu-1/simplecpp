@@ -395,7 +395,7 @@ trait Lowered_Native_Values
 			});
 			return;
 		}
-		if ($target instanceof carrier_type_definition && $target->family === 'result' && self::error_type($source->type_def()) === 'exception') {
+		if ($target->result_protocol()?->has_error_alternative() && self::error_type($source->type_def()) === 'exception') {
 			$error = $this->error_value($source, 'exception');
 			if (self::boxed_carrier($target)) {
 				$recipe = Native_Carrier_Recipes::failure($target, $slot->type);
@@ -496,7 +496,7 @@ trait Lowered_Native_Values
 			$this->write_native_hash_literal($slot, $target, $source);
 			return;
 		}
-		if ($target instanceof vector_type_definition && self::published_text_collection($target) && $source instanceof ast_collection_expression) {
+		if ($target instanceof dense_storage_type && self::published_text_collection($target) && $source instanceof ast_collection_expression) {
 			$staged = $this->opaque_slot($target);
 			foreach ($source->elements as $i => $element) {
 				$this->scoped(fn() => $this->write_sequence_item(sequence_action::append, $target, $staged, $element, conversion: $source->element_conversion($i)));
@@ -519,9 +519,9 @@ trait Lowered_Native_Values
 			$direct = $target_call instanceof ast_function_declaration || $target_call instanceof library_function
 				|| ($target_call instanceof generic_call_binding && $target_call->shared_plan !== null);
 			$binding = $source->callable_binding();
-			$callback = $binding?->type_def() instanceof owned_callable_type
+			$callback = $binding?->type_def() instanceof stored_callable_source
 				|| ($binding !== null && ($this->locals[spl_object_id($binding)] ?? null) instanceof lowered_closure)
-				|| ($source->qualifier === call_qualifier::stored_value && $source->receiver->type_def() instanceof owned_callable_type);
+				|| ($source->qualifier === call_qualifier::stored_value && $source->receiver->type_def() instanceof stored_callable_source);
 			if (($target instanceof native_module_value && ($direct || $callback))
 				|| ($direct && (vector_storage_kind::of($target)?->scalar_wrapper() || self::string_hash($target) || self::published_text_collection($target) || self::native_payload_carrier($target) || $target instanceof text_builder_type))) {
 				$this->call($source, $slot);

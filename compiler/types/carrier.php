@@ -304,7 +304,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 			}
 			throw new diagnostic($value->source(), $value->byte_start(), 'Sentinel is not supported by this carrier');
 		}
-		if ($value->type_def() === type_null::instance()) {
+		if ($value->type_def()->scalar_kind() === value_kind::null) {
 			if ($this->accepts_empty()) {
 				return value_conversion::empty_carrier;
 			}
@@ -312,7 +312,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 		}
 		if ($value->value_type() === $this->payload_type) {
 			return value_conversion::identity | value_conversion::WRAP
-				| ($value->type_def() instanceof carrier_type_definition ? value_conversion::EXTRACT : 0);
+				| ($value->type_def() !== $value->value_type() ? value_conversion::EXTRACT : 0);
 		}
 		$conversion = $this->payload_type->prepare_conversion($value, $context);
 		if ($conversion === value_conversion::box_nullable) {

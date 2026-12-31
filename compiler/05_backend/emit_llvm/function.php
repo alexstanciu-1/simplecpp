@@ -1372,7 +1372,9 @@ $id.managed:\n";
 			if ($step->op->is_error_operation()) {
 				$type = $step->arguments[0]->type;
 				$symbol = 'scpp_' . match ($step->op) {
-					scalar_opcode::result_success, scalar_opcode::result_failure => in_array($type, ['result_string', 'result_bool_t', 'result_float64', 'result_vector_string', 'optional_sequence', 'optional_owner_hash'], true) ? $type . '_' . ($step->op === scalar_opcode::result_success ? 'success' : 'failure') : $step->op->name,
+					scalar_opcode::result_success, scalar_opcode::result_failure => (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type])
+						|| in_array($type, ['result_string', 'result_bool_t', 'result_float64', 'result_vector_string'], true))
+						? $type . '_' . ($step->op === scalar_opcode::result_success ? 'success' : 'failure') : $step->op->name,
 					scalar_opcode::result_present => $type . '_present',
 					scalar_opcode::optional_collection_payload => $type . '_payload',
 					scalar_opcode::result_copy_payload => $step->arguments[1]->type . '_copy_payload',
@@ -1829,12 +1831,26 @@ $id.managed:\n";
 		if (str_starts_with($place->type, 'bytes_')) return '[' . substr($place->type, 6) . ' x i8]';
 		if (str_starts_with($place->type, 'hash_')) return 'ptr';
 		if (isset(type_registry::NATIVE_STORAGE[$place->type])) return self::native_storage_type($place->type);
-		if (in_array($place->type, ['vector_bool_t', 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string'], true)) return '[3 x i64], align 8';
+		if (in_array($place->type, self::THREE_WORD_VECTORS, true)) return '[3 x i64], align 8';
 		if ($place->buffer !== null) return self::owner_storage($place->buffer) . ', align 8';
-		if ($place->type === 'optional_sequence') return '[4 x i64], align 8';
-		if ($place->type === 'optional_owner_hash') return '[2 x i64], align 8';
+		if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type])) {
+			return '[' . lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type] . ' x i64], align 8';
+		}
 		if ($place->type === 'exception') return '[2 x ptr]';
-		if (isset(type_registry::OPTIONAL_COLLECTION_HEADERS[$place->type]) || in_array($place->type, ['nullable_process_channel', 'result_process_handle', 'result_process_output', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'result_or_false_mysqli_stmt', 'result_or_false_mysqli_cursor', 'result_mysqli', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'nullable_fcgi_exchange', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'result_file_stamp', 'result_file_pin_handle', 'result_file_lock_handle', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'nullable_string', 'result_int64', 'result_dynamic', 'result_mixed', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string', 'result_string', 'result_or_bool_string', 'result_vector_string', 'result_or_false_string', 'pending'], true)) return 'ptr';
+		if (isset(type_registry::OPTIONAL_COLLECTION_HEADERS[$place->type]) || in_array($place->type, [
+			'nullable_process_channel', 'result_process_handle', 'result_process_output', 'result_or_bool_mysqli_result',
+			'result_or_false_mysqli_result', 'result_or_false_mysqli_stmt', 'result_or_false_mysqli_cursor', 'result_mysqli',
+			'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event',
+			'nullable_webview', 'nullable_fcgi_exchange', 'result_curl_handle', 'result_or_false_curl_handle',
+			'result_curl_response', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'result_file_stamp',
+			'result_file_pin_handle', 'result_file_lock_handle', 'result_json_document', 'result_json_node',
+			'nullable_json_parse_error', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'nullable_string',
+			'result_int64', 'result_dynamic', 'result_mixed', 'result_or_false_vector_regex_offset_capture',
+			'result_or_false_mixed', 'result_or_false_vector_string', 'result_or_false_hash_string_int64',
+			'result_or_false_hash_string_string', 'result_or_false_vector_vector_string',
+			'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string',
+			'result_string', 'result_or_bool_string', 'result_or_false_string', 'pending'
+		], true)) return 'ptr';
 		if (in_array($place->type, ['sequence', 'vector', 'vector_string'], true)) return '[4 x i64], align 8';
 		if ($place->type === 'string') return self::TEXT_SLOT;
 		if (isset(type_registry::BOXED_STORAGE[$place->type])) return self::native_storage_type($place->type) . ', align ' . type_registry::BOXED_STORAGE[$place->type]['alignment'];

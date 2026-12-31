@@ -2510,7 +2510,7 @@ trait Lowered_Cursors
 		$contract = $this->cursor_contract($call->type_def());
 		$frame = $this->function->place('cursor_frame');
 		$frame->bind_cursor($contract->name);
-		if (!generator_type_definition::produces($call->implementation())) {
+		if (!ast_function_declaration::produces_iterator($call->implementation())) {
 			$this->scoped(fn() => $this->call($call, $frame));
 			$this->function->instructions[] = new lowered_cleanup_local($contract, $frame);
 			++$this->next_guard;

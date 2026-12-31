@@ -227,7 +227,7 @@ final class Preparation
 		$completion = $this->sequence($syntax, $source, $target, $function, $view);
 		if (($completion & statement_completion::fallthrough) !== 0) $this->constructor_initialization?->complete($owner);
 		if (($target === null) && ($completion & statement_completion::fallthrough) !== 0 && ($function->return_type_def()->return_behavior() !== return_behavior::no_value)
-			&& !generator_type_definition::produces($function)) {
+			&& !ast_function_declaration::produces_iterator($function)) {
 			throw new diagnostic($source, $end, $function->return_type_def()->return_behavior() === return_behavior::no_continuation ? 'A never function cannot fall through' : 'Non-void function requires a value return');
 		}
 		$owner->implicit_zero_exit = $target !== null && ($completion & statement_completion::fallthrough) !== 0;
@@ -242,7 +242,7 @@ final class Preparation
 	private function sequence(array $syntax /** list<ast_statement> */, source_file $source,
 		?entry_target $target, statement_return_target $function, ?ast_parameter_declaration $view = null): int /** uint8 */
 	{
-		$generator = generator_type_definition::produces($function) ? $function->return_type_def() : null;
+		$generator = ast_function_declaration::produces_iterator($function) ? $function->return_type_def() : null;
 		$completion = statement_completion::fallthrough;
 		$has_projection = false;
 		$previous = null;
@@ -647,7 +647,7 @@ final class Preparation
 			$syntax->protected_completion = $completion;
 			if ($syntax->finalizer !== null) {
 				if (($completion & statement_completion::returns) && $function->return_type_def() instanceof generator_type_definition
-					&& !generator_type_definition::produces($function)) {
+					&& !ast_function_declaration::produces_iterator($function)) {
 					throw new diagnostic($source, $syntax->byte_start(), 'Cursor returns across finally are deferred');
 				}
 				if ($function->returns_reference && ($completion & statement_completion::returns)) {
@@ -1168,7 +1168,7 @@ final class Preparation
 	{
 		$test = $condition instanceof ast_not_expression ? $condition->operand : $condition;
 		if (!($test instanceof ast_object_access_expression) || !$test->test || !($test->operand instanceof ast_name_expression)
-			|| generator_type_definition::produces($function)) return null;
+			|| ast_function_declaration::produces_iterator($function)) return null;
 		$local = $test->operand->local_binding();
 		if ($local instanceof ast_parameter_declaration && $local->type_def() instanceof class_union_type_definition) {
 			return ($paired || $condition === $test) && $test->operand->type_def() === $local->type_def() ? $test : null;
@@ -1254,7 +1254,7 @@ final class Preparation
 		}
 		$roles = Collection_Roles::mask($source_type);
 		$projected = (bool) ($roles & Generic_Capabilities::ELEMENT_ACCESS);
-		$suspended = $function->is_async || generator_type_definition::produces($function);
+		$suspended = $function->is_async || ast_function_declaration::produces_iterator($function);
 		$collection = null;
 		if ($statement->value instanceof ast_writable_element) {
 			$collection = $statement->source_value instanceof ast_name_expression ? $statement->source_value->local_binding() : null;
@@ -1272,7 +1272,7 @@ final class Preparation
 			$capture = $suspended && $statement->source_value instanceof ast_name_expression
 				? $statement->source_value->local_binding() : null;
 			$producer = $capture instanceof ast_parameter_declaration && $function instanceof ast_function_declaration
-				&& generator_type_definition::produces($function) && ($iterator = $function->return_type_def()) instanceof generator_type_definition
+				&& ast_function_declaration::produces_iterator($function) && ($iterator = $function->return_type_def()) instanceof generator_type_definition
 				&& $iterator->admits_boxed_capture($function, $capture, $source_type)
 				&& $statement->value::class === ast_produced_binding::class && !$statement->keys_only
 				&& ($statement->key === null || $iterator->iteration_key_type()?->scalar_kind() === value_kind::string);
@@ -1296,7 +1296,7 @@ final class Preparation
 				$named = $input instanceof ast_name_expression && $input->local_binding() === $capture;
 				$pinned = $input instanceof ast_field_expression && $input->receiver instanceof ast_name_expression
 					&& $input->receiver->local_binding() === $capture && $capture?->type_def() instanceof shared_record_type_definition;
-				if ($source->flavor !== flavor::php || !generator_type_definition::produces($function) || $capture === null
+				if ($source->flavor !== flavor::php || !ast_function_declaration::produces_iterator($function) || $capture === null
 					|| $capture->mode !== passing_mode::value || count($function->parameters) !== 1 || (!$named && !$pinned)) {
 					throw new diagnostic($source, $input->byte_start(), 'Sparse cursor traversal requires a by-value input or its pinned shared field');
 				}
@@ -1317,7 +1317,7 @@ final class Preparation
 		} elseif ($roles & Generic_Capabilities::COLLECTION) {
 			$input = $statement->source_value;
 			$standard = $projected && $source_type instanceof record_type_definition && $source_type->application?->origin->standard_family !== null;
-			$pinned = $standard && generator_type_definition::produces($function)
+			$pinned = $standard && ast_function_declaration::produces_iterator($function)
 				&& $this->pinnable_collection($source_type, $roles) && $input instanceof ast_field_expression
 				&& $input->receiver instanceof ast_name_expression && $input->receiver->type_def() instanceof shared_record_type_definition
 				&& isset($function->parameters[0]) && $input->receiver->local_binding() === $function->parameters[0];
@@ -1337,7 +1337,7 @@ final class Preparation
 			$limit = $this->collection_call($statement, $input, $weak_cache ? 'cache_limit' : 'size', []);
 			$item = $this->collection_call($statement, $input, ($roles & Generic_Capabilities::POSITIONAL) ? 'at' : 'value_at', [$position]);
 			$key = ($statement->key || $statement->requires_key || $source->flavor === flavor::python) && ($roles & Generic_Capabilities::MAP) ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
-			if (generator_type_definition::produces($function)) {
+			if (ast_function_declaration::produces_iterator($function)) {
 				foreach ([$item, $key] as $read) {
 					if ($read && !Collection_Transport::matches('generator', 'reads', $read->type_def())) {
 						throw new diagnostic($source, $input->byte_start(), 'Suspended collection traversal requires supported frame values');
@@ -1805,7 +1805,7 @@ final class Preparation
 	{
 		$name = $declaration->declaration_key();
 		$source = $declaration->source();
-		if (($this->enclosing_lambda !== null && !$this->enclosing_lambda->returns_reference) || generator_type_definition::produces($this->owner->parent)) {
+		if (($this->enclosing_lambda !== null && !$this->enclosing_lambda->returns_reference) || ast_function_declaration::produces_iterator($this->owner->parent)) {
 			throw new diagnostic($source, $declaration->byte_start(), 'Local aliases are deferred in lambdas and generators');
 		}
 		if ($this->find_local($name) !== null) {
@@ -1975,7 +1975,7 @@ final class Preparation
 	private function prepare_local_initialization(ast_local_declaration $declaration, type_definition $type): int /** uint16 */
 	{
 		if ($type instanceof fixed_array_type) {
-			if ($declaration instanceof ast_closure_capture || $declaration->parent instanceof ast_for_statement || $this->enclosing_lambda !== null || generator_type_definition::produces($this->owner->parent)) {
+			if ($declaration instanceof ast_closure_capture || $declaration->parent instanceof ast_for_statement || $this->enclosing_lambda !== null || ast_function_declaration::produces_iterator($this->owner->parent)) {
 				throw new diagnostic($declaration->source(), $declaration->byte_start(), 'Declare fixed-array locals in an ordinary statement block');
 			}
 			if (!($declaration instanceof ast_destructure_source)) $this->reserve_array_bytes($type->bytes, $declaration);
@@ -2709,7 +2709,7 @@ final class Preparation
 				throw new diagnostic($take->source(), $take->byte_start(), 'Use take in the loop body');
 			}
 		}
-		if (generator_type_definition::produces($this->owner->parent)) throw new diagnostic($take->source(), $take->byte_start(), 'take outputs across generator suspension are unsupported');
+		if (ast_function_declaration::produces_iterator($this->owner->parent)) throw new diagnostic($take->source(), $take->byte_start(), 'take outputs across generator suspension are unsupported');
 		$this->value($take->input, $initializing);
 		$type = $take->input->type_def()->result_protocol();
 		$count = count($take->outputs);
@@ -3581,7 +3581,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_lambda_expression) {
-			if ((!$allow_callback && !($destination instanceof owned_callable_type)) || generator_type_definition::produces($this->owner->parent)) {
+			if ((!$allow_callback && !($destination instanceof owned_callable_type)) || ast_function_declaration::produces_iterator($this->owner->parent)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Lambda requires an inferred local initializer or typed callback argument, or an owned callable destination');
 			}
 			$signature = $destination instanceof owned_callable_type ? $destination->signature : $destination;
@@ -4110,7 +4110,7 @@ final class Preparation
 		}
 		if ($runtime instanceof json_decoder_contract) $runtime = $this->record_decoder($call, $runtime);
 		if ($runtime instanceof runtime_function && $runtime->retained_slot_types !== []) {
-			if ($this->enclosing_lambda !== null || $this->owner->parent->is_async || generator_type_definition::produces($this->owner->parent)) {
+			if ($this->enclosing_lambda !== null || $this->owner->parent->is_async || ast_function_declaration::produces_iterator($this->owner->parent)) {
 				throw new diagnostic($call->source(), $call->byte_start(), 'Bound parameter frame lifetime is unproven');
 			}
 			$tail = array_slice($call->arguments, count($runtime->parameters) - 1);
@@ -5211,9 +5211,10 @@ final class Preparation
 		if ($call->qualifier === call_qualifier::stored_value) {
 			$this->value($call->receiver, $initializing);
 			$type = $call->receiver->type_def();
-			if (!($type instanceof owned_callable_type)) throw new diagnostic($call->source(), $call->byte_start(), 'Invocation requires an owned callable: ' . $call->name);
+			if (!($type instanceof stored_callable_source)) throw new diagnostic($call->source(), $call->byte_start(), 'Invocation requires an owned callable: ' . $call->name);
 			$this->dependencies?->callable_site($this->owner, $call);
-			$call->settle_callable_call(null, $type->signature, $this->bind_arguments($call, $type->signature, $initializing));
+			$signature = $type->invocation_signature();
+			$call->settle_callable_call(null, $signature, $this->bind_arguments($call, $signature, $initializing));
 			return;
 		}
 		$type_symbol = null;
@@ -5596,7 +5597,7 @@ final class Preparation
 				$local = $call->parent;
 				if ($local::class !== ast_local_declaration::class || $local->initializer !== $call
 					|| !($local->parent instanceof ast_statement_block) || $this->enclosing_lambda !== null
-					|| $this->owner->parent->is_async || generator_type_definition::produces($this->owner->parent)) {
+					|| $this->owner->parent->is_async || ast_function_declaration::produces_iterator($this->owner->parent)) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Position index requires a synchronous local initializer');
 				}
 				if ($mode === 0 && !($ids instanceof ast_name_expression && $ids->local_binding() !== null
@@ -6049,7 +6050,7 @@ final class Preparation
 			|| ($this->regex_box_locals && $type === type_registry::resolve('mixed'));
 		$cooperative_box = $function->is_async && async_task_binding::cooperative_words()
 			&& inline_box_type_definition::has_private_packed_history();
-		if (($function->is_async && !$cooperative_box) || generator_type_definition::produces($function)
+		if (($function->is_async && !$cooperative_box) || ast_function_declaration::produces_iterator($function)
 			|| ($this->enclosing_lambda !== null && !$boxed_lambda)) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Inline boxed scalar storage requires a synchronous body without yields or callbacks');
 		}
@@ -6294,7 +6295,7 @@ final class Preparation
 			$named_keyed = $named && $keyed && in_array($operation, [runtime_factory::collection_filter,
 				runtime_factory::keyed_filter, runtime_factory::collection_map, runtime_factory::keyed_map], true);
 			$lexical_filter = $filter && $callback instanceof ast_lambda_expression
-				&& !$callback->explicit_receiver && !generator_type_definition::produces($this->owner->parent);
+				&& !$callback->explicit_receiver && !ast_function_declaration::produces_iterator($this->owner->parent);
 			$inline_filter = $lexical_filter && $callback->captures === [];
 			$inline_dense = $inline_filter && $dense
 				&& in_array($operation, [runtime_factory::collection_filter, runtime_factory::sequence_filter], true);
@@ -6350,7 +6351,7 @@ final class Preparation
 		}
 		if ($callback instanceof ast_callable_reference) {
 			$this->callback_reference($callback, null, $element);
-		} elseif ($callback instanceof ast_lambda_expression && !generator_type_definition::produces($this->owner->parent)) {
+		} elseif ($callback instanceof ast_lambda_expression && !ast_function_declaration::produces_iterator($this->owner->parent)) {
 			$this->lambda($callback, $filter ? new callback_type_definition(type_registry::boolean(), [$element]) : null, $element);
 		} else {
 			$this->value($callback, $initializing, allow_callback: true);
@@ -7385,7 +7386,7 @@ final class Preparation
 		$append = $body[0];
 		if (!($append->receiver instanceof ast_name_expression) || !($append->receiver->type_def() instanceof borrowed_append_cursor_type)
 			|| $append->conversion() !== value_conversion::identity || $function->is_async
-			|| generator_type_definition::produces($function)) return null;
+			|| ast_function_declaration::produces_iterator($function)) return null;
 		$local = $append->receiver->local_binding();
 		$read = $append->value;
 		$condition = $loop->condition;

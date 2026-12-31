@@ -27,6 +27,11 @@ interface owning_callable_source extends callable_signature_source
 	public function owned_signature(ast_expression $site): callback_type_definition;
 }
 
+/** An indirect call through an owning slot can reach captured targets as well as native pointers. */
+interface stored_callable_source extends owning_callable_source, reference_call_node
+{
+}
+
 /** A callable signature owned by its declaring parameter, with canonical component types. */
 final class callback_type_definition extends type_definition implements reference_call_node, pointer_callable_source, owning_callable_source
 {
@@ -223,7 +228,7 @@ final class callable_signature_index
 }
 
 /** Explicit callable storage owns a copy of its target and has an absent default state. */
-final class owned_callable_type extends type_definition implements presence_test_type, default_reset_type, reference_call_node, owning_callable_source, default_construction_provider
+final class owned_callable_type extends type_definition implements presence_test_type, default_reset_type, stored_callable_source, default_construction_provider
 {
 	use copyable_value_type;
 	use collection_specializations;

@@ -325,7 +325,7 @@ final class Function_Preparation
 	{
 		$errors = [];
 		$type = null;
-		$is_producer = generator_type_definition::produces($declaration);
+		$is_producer = ast_function_declaration::produces_iterator($declaration);
 		if (!$types_only || self::signature_layouts_ready($declaration->return_type_reference, $symbols)) {
 			try {
 				$type = $declaration->return_type_reference === null ? null

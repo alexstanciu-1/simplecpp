@@ -9,9 +9,10 @@ final class Native_Carrier_Recipes
 	/** One native condition recipe for both the publisher and a prepared caller. */
 	public static function truth(type_definition $type, cpp_adapter_mode $mode, bool $checked): cpp_inline_adapter
 	{
-		return new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_bool::instance(),
-			'return ' . ($checked && $type->result_protocol()?->family === 'result'
-				? $type->payload_type->lower_cpp_condition('value.checked_ref()') : $type->lower_cpp_condition('value')) . ';', false, headers: $type->condition_headers(), variant: $checked ? 'checked' : null);
+		$protocol = $type->result_protocol();
+		return new cpp_inline_adapter('truth', [new cpp_adapter_parameter($type, 'value', $mode)], type_registry::boolean(),
+			'return ' . ($checked && $protocol?->has_error_alternative()
+				? $protocol->payload_type->lower_cpp_condition('value.checked_ref()') : $type->lower_cpp_condition('value')) . ';', false, headers: $type->condition_headers(), variant: $checked ? 'checked' : null);
 	}
 
 	/** A checked observation must fail before evaluation of the next operand. */
@@ -33,7 +34,7 @@ final class Native_Carrier_Recipes
 	/** The explicit cast of an active boolean alternative uses the ordinary scalar conversion. */
 	public static function alternative(type_definition $target, int $conversion /** uint16 */): cpp_inline_adapter
 	{
-		$bool = type_bool::instance();
+		$bool = type_registry::boolean();
 		$body = $target->lower_cpp_conversion($conversion, 'input', source_type: $bool);
 		return new cpp_inline_adapter('convert_alternative', [new cpp_adapter_parameter($bool, 'input', cpp_adapter_mode::value)],
 			$target, "return $body;", false, headers: $target->conversion_headers($conversion));
@@ -60,7 +61,7 @@ final class Native_Carrier_Recipes
 		$present = $split ? 'present' : 'input.has_value()';
 		$sentinel = $split ? 'bool(input)' : ($type->false_only_sentinel() ? 'false' : 'input.is_true()');
 		$value = $target->lower_cpp_conversion($conversion, 'input', $source, $input);
-		$other = $target->lower_cpp_conversion($alternate, $sentinel, source_type: type_bool::instance());
+		$other = $target->lower_cpp_conversion($alternate, $sentinel, source_type: type_registry::boolean());
 		$headers = [...$input->cpp_headers(), ...$target->conversion_headers($conversion), ...$target->conversion_headers($alternate)];
 		return new cpp_inline_adapter('convert_active', $parameters, $target,
 			"return $present ? $value : $other;", false, headers: array_unique($headers));
@@ -97,7 +98,7 @@ final class Native_Carrier_Recipes
 	public static function presence(type_definition $type, bool $success = false): cpp_inline_adapter
 	{
 		$parameter = new cpp_adapter_parameter($type, 'input', cpp_adapter_mode::const_reference);
-		return new cpp_inline_adapter('carrier_presence', [$parameter], type_bool::instance(),
+		return new cpp_inline_adapter('carrier_presence', [$parameter], type_registry::boolean(),
 			$success ? 'return input.has_value();' : 'return ' . $type->lower_cpp_presence('input') . ';', false, headers: $type->cpp_headers());
 	}
 
@@ -114,8 +115,7 @@ final class Native_Carrier_Recipes
 			array_push($headers, ...$operand->type_def()->cpp_headers());
 			$expressions[] = self::comparison_operand($site->peer_equality->observation, $operand, $name);
 		}
-		$carrier = $site->left->type_def() instanceof carrier_type_definition ? $site->left->type_def() : $site->right->type_def();
-		$body = $carrier->lower_prepared_binary($site, $expressions[0], $expressions[1], split: $split);
+		$body = $site->execution_type()->lower_prepared_binary($site, $expressions[0], $expressions[1], split: $split);
 		return self::peer($parameters, $headers, $body, $site->operator);
 	}
 
@@ -128,7 +128,7 @@ final class Native_Carrier_Recipes
 		// Fixed outcomes may leave parameters unused. All operands have already been evaluated.
 		$setup = '';
 		foreach ($parameters as $parameter) $setup .= "(void)$parameter->name; ";
-		return new cpp_inline_adapter('compare_carriers', $parameters, type_bool::instance(), $setup . "return $body;", false, headers: array_values(array_unique($headers)), variant: $operator->name);
+		return new cpp_inline_adapter('compare_carriers', $parameters, type_registry::boolean(), $setup . "return $body;", false, headers: array_values(array_unique($headers)), variant: $operator->name);
 	}
 
 	/** Observe each operand before evaluation of its sibling can replace its storage. */
@@ -136,8 +136,8 @@ final class Native_Carrier_Recipes
 	{
 		if ($observation === null) return $operand;
 		$type = $syntax->type_def();
-		if ($type instanceof carrier_type_definition) return $type->lower_result_observation($observation, $operand);
-		if ($type === type_null::instance()) return $syntax instanceof ast_keyword_expression ? 'true' : '((void)(' . $operand . '), true)';
+		if (($result = $type->result_protocol()) !== null) return $result->lower_result_observation($observation, $operand);
+		if ($type->scalar_kind() === value_kind::null) return $syntax instanceof ast_keyword_expression ? 'true' : '((void)(' . $operand . '), true)';
 		return $operand;
 	}
 }

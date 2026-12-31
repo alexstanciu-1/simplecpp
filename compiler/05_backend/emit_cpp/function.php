@@ -135,6 +135,19 @@ trait Scalar_Cpp_Function
 		return $arg->type === 'i64' ? "&$arg->name" : $arg->name;
 	}
 
+	/** Native and owned locals enter C++ scope at their acquisition step. Cleanup-only actions
+	 * and lowered aggregate or narrow result slots still require ordinary backing storage. */
+	private static function declared_at_acquisition(string $kind): bool
+	{
+		if (isset(lowered_layout::NATIVE_FIELDS[$kind]) || isset(type_registry::MODULE_CARRIER_HEADERS[$kind])) return true;
+		return match (builtin_drop::tryFrom($kind)) {
+			null, builtin_drop::job_batch, builtin_drop::file_invocation, builtin_drop::file_attempt, builtin_drop::construction,
+			builtin_drop::ir_bool_text, builtin_drop::nullable_owner, builtin_drop::result_int32, builtin_drop::result_uint8,
+			builtin_drop::result_uint16, builtin_drop::result_uint32 => false,
+			default => true,
+		};
+	}
+
 	/** Emit the prepared operations and terminator for one function. */
 	private function definition(scalar_function $fn, ?string $header = null): string
 	{
@@ -169,7 +182,6 @@ trait Scalar_Cpp_Function
 			}
 			if (isset($fn->record_tables[$place->type]) || ($fn->layouts[$place->type] ?? null)?->managed_value) continue;
 			if (str_starts_with($place->type, 'callback_frame_')) continue;
-			if (lowered_weak_hash::tryFrom($place->type) !== null) continue;
 			if (str_starts_with($place->type, 'bytes_')) {
 				$text .= "    [[maybe_unused]] unsigned char $place->name" . '[' . substr($place->type, 6) . "];\n";
 				continue;
@@ -178,7 +190,8 @@ trait Scalar_Cpp_Function
 				$text .= $this->model_slot($place);
 				continue;
 			}
-			if (!in_array($place->type, ['function_fragment', 'fragment_session', 'process_channel', 'nullable_process_channel', 'process_handle', 'process_output', 'result_process_handle', 'result_process_output', 'mysqli_transaction_state', 'mysqli_result', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'mysqli_stmt', 'result_or_false_mysqli_stmt', 'mysqli_cursor', 'result_or_false_mysqli_cursor', 'vector_bool_t', 'vector_float64', 'mysqli_batch', 'mysqli_layout', 'mysqli', 'result_mysqli', 'ui_app', 'ui_window', 'ui_event', 'webview', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'fcgi_listener', 'fcgi_request', 'fcgi_exchange', 'nullable_fcgi_exchange', 'curl_handle', 'curl_response', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'file_stream', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'unix_listener', 'unix_connection', 'file_stamp', 'result_file_stamp', 'file_pin_handle', 'file_lock_handle', 'result_file_pin_handle', 'result_file_lock_handle', 'json_parse_error', 'json_document', 'json_node', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'json_pull_reader', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'nullable_string', 'exception', 'pending', 'vector_string', 'result_dynamic', 'result_mixed', 'regex_nullable_offset_capture', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'hash_vector_nullable_string_string', 'hash_vector_regex_offset_capture_string', 'hash_vector_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'hash_nullable_string_string', 'hash_regex_nullable_offset_capture_string', 'hash_regex_offset_capture_string', 'hash_mysqli_stmt_string', 'regex_offset_capture', 'vector_regex_offset_capture', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'vector_vector_string', 'vector_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_string', 'nullable_hash_bool_t_string', 'nullable_hash_uint16_string', 'nullable_hash_int64_string', 'nullable_hash_string_string', 'nullable_vector_int64', 'nullable_vector_string', 'result_or_false_string', 'result_or_bool_vector_string', 'result_string', 'result_int64', 'mixed', 'dynamic', 'hash_integer_sequence', 'hash_string_sequence', 'hash_nested_string', 'hash_nested_integer', 'hash_string_vector', 'hash_string_vector_string', 'hash_string_integer_table_map', 'hash_string_text_table', 'hash_optional_text', 'hash_integer_optional_text', 'hash_integer_optional_vector', 'hash_string_optional_vector', 'hash_optional_word', 'hash_string_optional_word', 'hash_optional_text_table', 'hash_string_observer_table', 'hash_string_integer_owner_table', 'hash_integer_observer_table', 'hash_integer_grouped_owner_table', 'hash_integer_name_owner_table', 'hash_integer_flag_table', 'optional_sequence', 'optional_owner_hash', 'hash_identity_cursor', 'weak_identity_flags', 'weak_identity_owners', 'hash_string_owner_table', 'hash_string_vector_table', 'hash_nested', 'hash_owner', 'hash_identity_owner', 'hash_integer_owner', 'hash_callable', 'hash_record', 'hash_record_string', 'hash_vector', 'hash_string', 'hash_byte', 'hash_int64', 'sequence', 'vector', 'string', 'shared', 'weak', 'unique'], true)) $text .= '    [[maybe_unused]] ' . self::result_type($place->type) . " $place->name;\n";
+			if (self::declared_at_acquisition($place->type)) continue;
+			$text .= '    [[maybe_unused]] ' . self::result_type($place->type) . " $place->name;\n";
 		}
 		$this->uses = new Cpp_Scalar_Uses($fn);
 		$this->expressions = [];
@@ -1309,7 +1322,8 @@ trait Scalar_Cpp_Function
 		if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type])) return ($kind === 'view' ? 'const ' : '') . self::result_type($type) . '& ';
 		if ($type === 'callback_view') return 'const callback_view& ';
 		if (str_starts_with($type, 'bytes_')) return $kind === 'view' ? 'const unsigned char* ' : 'unsigned char* ';
-		if (in_array($type, ['hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string', 'mixed', 'dynamic', 'vector', 'vector_string'], true)) return ($kind === 'view' ? 'const ' : '') . self::result_type($type) . '& ';
+		if (isset(type_registry::BOXED_STORAGE[$type]) || in_array($type, lowered_layout::HASH_MEMBERS, true)
+			|| in_array($type, ['vector', 'vector_string'], true)) return ($kind === 'view' ? 'const ' : '') . self::result_type($type) . '& ';
 		if ($kind === 'snapshot') return str_starts_with($type, 'r_') || str_starts_with($type, Lowered_Declarations::OPTIONAL_RECORD_PREFIX)
 			|| str_starts_with($type, Lowered_Declarations::RESULT_RECORD_PREFIX) ? "$type& " : "scpp::$type& ";
 		if (in_array($type, ['shared', 'weak', 'unique'], true)) return $kind === 'view' ? 'scpp_ir::control* const& ' : 'scpp_ir::control*& ';

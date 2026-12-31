@@ -72,22 +72,22 @@ final class Type_Dependency_Scan
 					continue;
 				}
 			}
-			if ($token->is(['{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
+			if ($token->is([ord('{'), T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
 				$parents[] = $pending ?? $scope;
 				$pending = null;
 			}
-			elseif ($text === '}') {
+			elseif ($token->id === ord('}')) {
 				$scope = array_pop($parents) ?? '<file>';
 			}
-			elseif (($text === ';') && ($pending !== null)) {
+			elseif (($token->id === ord(';')) && ($pending !== null)) {
 				$scope = $pending;
 				$pending = null;
 			}
 
-			if ($token->is(['(', '[', '{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES, T_ATTRIBUTE])) {
+			if ($token->is([ord('('), ord('['), ord('{'), T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES, T_ATTRIBUTE])) {
 				$contexts[] = $this->dispatch($i, end($contexts) ?: '');
 			}
-			elseif ($token->is([')', ']', '}'])) {
+			elseif ($token->is([ord(')'), ord(']'), ord('}')])) {
 				array_pop($contexts);
 			}
 			elseif ($token->id === T_CONSTANT_ENCAPSED_STRING) {

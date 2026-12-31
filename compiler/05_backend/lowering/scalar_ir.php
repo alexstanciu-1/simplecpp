@@ -638,7 +638,7 @@ final class scalar_signature
 	public function owned_task_result(): bool
 	{
 		return $this->async && !$this->task_slot && ($this->record_table !== null
-			|| in_array($this->output, ['sequence', 'vector', 'hash_int64'], true) || isset(type_registry::BOXED_STORAGE[$this->output]));
+			|| $this->output === 'sequence' || isset(type_registry::BOXED_STORAGE[$this->output]));
 	}
 
 	public function boxed_result(): bool

@@ -16,7 +16,7 @@ final class Destination_Plan
 	{
 		$this->revision = $body->root()->prepared_revision();
 		$this->sites = new \SplObjectStorage();
-		if (!generator_type_definition::produces($body->parent)) $this->visit($body);
+		if (!ast_function_declaration::produces_iterator($body->parent)) $this->visit($body);
 	}
 
 	/** METHODS */

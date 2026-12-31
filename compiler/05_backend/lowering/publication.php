@@ -147,7 +147,7 @@ final class Lowering_Publication
 				if ($decl instanceof ast_trait_declaration || $decl->parent instanceof ast_trait_declaration) continue;
 				if ($decl instanceof ast_function_declaration) {
 					if ($decl->is_destructor()) continue;
-					if (generator_type_definition::produces($decl)) {
+					if (ast_function_declaration::produces_iterator($decl)) {
 						$type = $decl->return_type_def();
 						$yield_type = $type->iteration_value_type();
 						$key_type = $type->iteration_key_type();

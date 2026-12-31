@@ -153,7 +153,7 @@ final class Type_Resolution
 			$dependencies?->watch($entry, $watcher);
 			$producer = $entry->declaration();
 			if (!$producer instanceof ast_function_declaration || $producer->is_async || $producer->is_generic_template()
-				|| !generator_type_definition::produces($producer)) {
+				|| !ast_function_declaration::produces_iterator($producer)) {
 				throw new diagnostic($name->source(), $name->byte_start(), 'cursor requires a named synchronous yield producer');
 			}
 			return self::signature($producer->return_type_reference, $symbols, $producer, $dependencies, true, $watcher);

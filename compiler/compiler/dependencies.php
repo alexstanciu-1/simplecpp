@@ -507,8 +507,8 @@ final class Reference_Call_Cycles
 				if ($site instanceof ast_call_expression) {
 					$type = $site->runtime_binding() instanceof collection_transform_function ? $site->arguments[1]->type_def()
 						: ($site->qualifier === call_qualifier::stored_value ? $site->receiver : $site->callable_binding())->type_def();
-					$owned = $type instanceof owned_callable_type;
-					$group = callable_signature_index::element($owned ? $type->signature : $type);
+					$owned = $type instanceof stored_callable_source;
+					$group = callable_signature_index::element($type->invocation_signature());
 					$caller = $site->parent;
 					while (!($caller instanceof ast_function_body || $caller instanceof ast_lambda_expression)) $caller = $caller->parent;
 					$this->edge($caller, $owned ? $group : $group->signature);

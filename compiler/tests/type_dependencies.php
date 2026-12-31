@@ -66,6 +66,15 @@ SOURCE, [
 	[11, 'is_vector', 'instanceof', 'vector_type_definition'],
 ]);
 
+// A brace emitted after interpolation is data, even when it occupies a complete token.
+check_sites(<<<'SOURCE'
+<?php
+class Emitter {
+	public function first($id) { return "{$id}{"; }
+	public function second($type) { return $type instanceof vector_type_definition; }
+}
+SOURCE, [[4, 'Emitter::second', 'instanceof', 'vector_type_definition']]);
+
 // A generator fragment may omit the PHP opening tag.
 check_sites('function build(): ?weak_hash_type { return new weak_hash_type($key); }', [
 	[1, 'build', 'hint', 'weak_hash_type'],

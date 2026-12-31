@@ -1143,7 +1143,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function supports_direct_borrow(): bool
 	{
 		return !$this->is_async && !$this->is_constructor()
-			&& !$this->has_virtual_dispatch() && !generator_type_definition::produces($this);
+			&& !$this->has_virtual_dispatch() && !ast_function_declaration::produces_iterator($this);
 	}
 
 	/** An explicitly final instance method with a single concrete implementation and no virtual slot. */
@@ -1371,6 +1371,12 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** STATIC METHODS */
+	/** Only an Iterator annotation defines a producer. Returning a cursor does not suspend an ordinary body. */
+	public static function produces_iterator(statement_return_target $function): bool
+	{
+		return $function instanceof self && $function->return_type_reference?->name === Iterator_Contract::NAME;
+	}
+
 	/** Test whether the bound types still include a placeholder. @param type_definition[] $arguments */
 	private static function has_symbolic_argument(array $arguments /** array<string,type_definition> */): bool
 	{

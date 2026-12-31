@@ -2379,6 +2379,408 @@
                 ["Llvm2_Text::global_text_definition", "name", {"nullable_string": 1}],
                 ["Llvm2_Text::published_text", "name", {"string": 1}]
             ]
+        },
+        {
+            "file": "compiler/compiler/dependencies.php",
+            "category": "declaration",
+            "reason": "The watcher owns record layout subscriptions and retires the previous declaration layout on replacement.",
+            "contract": "compiler/docs/ast_model.md",
+            "fixture": "compiler/tests/physical_composition.php",
+            "sites": [
+                ["Dependency_Watches::inline_class", "hint", {"record_type_definition": 1}],
+                ["Dependency_Watches::retire", "instanceof", {"record_type_definition": 1}]
+            ]
+        },
+        {
+            "file": "compiler/compiler/names.php",
+            "category": "physical",
+            "reason": "Preserve generated cursor entry ABI for functions returning cursors, and escape the reserved C++ NULL macro.",
+            "contract": "specs/namespaces_v0_2.md",
+            "fixture": "compiler/tests/app_namespace_native.py",
+            "sites": [
+                ["Cpp_Identifier::function_scope", "instanceof", {"generator_type_definition": 2}],
+                ["Cpp_Identifier::source", "name", {"NULL": 1}]
+            ]
+        },
+        {
+            "file": "compiler/types/carrier.php",
+            "category": "declaration",
+            "reason": "The reserved sentinel declaration supplies the state to the carrier factory.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/carrier_values_native.py",
+            "sites": [
+                ["carrier_type_definition::prepare_construction", "instanceof", {"carrier_sentinel_type_definition": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/native_values.php",
+            "category": "external-abi",
+            "reason": "The native table insertion bridge consumes the concrete published handle and produces no value.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/physical_collections.py",
+            "sites": [
+                ["Lowered_Native_Values::write_native_hash_literal", "hint", {"hash_type_definition": 1}],
+                ["Lowered_Native_Values::write_native_hash_literal", "static-call", {"type_void::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/native_values.php",
+            "category": "physical",
+            "reason": "The native writer extracts a sentinel state, uses dense append storage, or passes the canonical word and text table to its copying adapter.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/carrier_values_native.py",
+            "sites": [
+                ["Lowered_Native_Values::write_native_value", "instanceof", {"carrier_sentinel_type_definition": 1, "dense_storage_type": 1}],
+                ["Lowered_Native_Values::write_native_value", "static-call", {"type_hash_int64_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/cpp_support/record_encoding.php",
+            "category": "declaration",
+            "reason": "Collect inherited record field names to avoid encoder collisions.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/selector_writer_invoice.py",
+            "sites": [
+                ["Cpp_Record_Encoding::method", "hint", {"record_type_definition": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/cpp_support/selector_reflection.php",
+            "category": "declaration",
+            "reason": "Generate reflection from the selected declaration and its fields.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/selector_writer_invoice.py",
+            "sites": [
+                ["Model_Reflection::emit", "hint", {"record_type_definition": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/cpp_support/selector_writer.php",
+            "category": "declaration",
+            "reason": "Preserve the model declaration and distinguish empty record subtrees from scalar endpoints.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/selector_writer_invoice.py",
+            "sites": [
+                ["Selector_Writer::emit", "instanceof", {"record_type_definition": 1}],
+                ["selector_model", "hint", {"record_type_definition": 1}],
+                ["selector_model::__construct", "hint", {"record_type_definition": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/native/carrier_recipes.php",
+            "category": "external-abi",
+            "reason": "Native checked, alternative and error adapters require the carrier wrapper and canonical boolean, void and exception signatures.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/carrier_values_native.py",
+            "sites": [
+                ["Native_Carrier_Recipes::active", "hint", {"carrier_type_definition": 1}],
+                ["Native_Carrier_Recipes::active", "registry", {"type_registry::boolean": 1}],
+                ["Native_Carrier_Recipes::alternative", "registry", {"type_registry::boolean": 1}],
+                ["Native_Carrier_Recipes::error", "hint", {"carrier_type_definition": 1}],
+                ["Native_Carrier_Recipes::error", "registry", {"type_registry::exception": 1}],
+                ["Native_Carrier_Recipes::failure", "hint", {"carrier_type_definition": 1}],
+                ["Native_Carrier_Recipes::failure", "registry", {"type_registry::exception": 1}],
+                ["Native_Carrier_Recipes::peer", "registry", {"type_registry::boolean": 1}],
+                ["Native_Carrier_Recipes::presence", "registry", {"type_registry::boolean": 1}],
+                ["Native_Carrier_Recipes::require_payload", "hint", {"carrier_type_definition": 1}],
+                ["Native_Carrier_Recipes::require_payload", "static-call", {"type_void::instance": 1}],
+                ["Native_Carrier_Recipes::truth", "registry", {"type_registry::boolean": 1}],
+                ["Native_Carrier_Recipes::validate_error", "registry", {"type_registry::exception": 1}],
+                ["Native_Carrier_Recipes::validate_error", "static-call", {"type_void::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/native/selector_header.php",
+            "category": "external-abi",
+            "reason": "Match the native visitor and accessor layouts of prepared word, nullable, owner and sequence slots.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_selector_handle.py",
+            "sites": [
+                ["Selector_Handle_Header::emit", "name", {"i64": 1, "sequence": 1, "u64": 1, "vector": 1, "vector_string": 1}],
+                ["Selector_Handle_Header::fields", "name", {"f64": 1, "i64": 1, "ir_nullable_bool_t": 1, "ir_nullable_float64": 1, "ir_nullable_int64": 1, "nullable_string": 1, "string": 1, "vector": 2, "vector_string": 1}],
+                ["Selector_Handle_Header::projection", "name", {"f64": 1, "i64": 1, "ir_nullable_bool_t": 1, "ir_nullable_float64": 1, "ir_nullable_int64": 1, "nullable_string": 2, "string": 1, "vector": 2, "vector_string": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/function.php",
+            "category": "physical",
+            "reason": "Transport lowered arguments and outputs and choose physical slot declarations, helper calls and cleanup opcodes.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_cleanup.py",
+            "sites": [
+                ["Scalar_Cpp_Function::collection_value_parameter", "name", {"hash_record_string": 1, "sequence": 1}],
+                ["Scalar_Cpp_Function::definition", "name", {"element": 1}],
+                ["Scalar_Cpp_Function::exact_release", "name", {"weak": 1}],
+                ["Scalar_Cpp_Function::exit_code", "name", {"unique": 1}],
+                ["Scalar_Cpp_Function::operand", "name", {"function": 1}],
+                ["Scalar_Cpp_Function::record_parameter", "name", {"callback_view": 1, "exception": 1, "result_int64": 1, "segment": 1, "sequence": 1, "shared": 1, "string": 1, "string_parts_builder": 1, "text_builder": 1, "unique": 1, "vector": 1, "vector_string": 1, "weak": 1}],
+                ["Scalar_Cpp_Function::sparse_operand", "name", {"i64": 1}],
+                ["Scalar_Cpp_Function::steps", "name", {"dynamic": 1, "f64": 2, "hash": 1, "hash_callable": 1, "hash_identity_owner": 1, "hash_integer_owner": 1, "hash_record": 1, "hash_record_string": 1, "i64": 2, "ir_false_int64": 1, "ir_nullable_bool_t": 1, "ir_nullable_int64": 1, "ir_segment_range": 1, "method": 2, "mixed": 1, "sequence": 1, "shared": 1, "string": 2, "vector": 1}],
+                ["Scalar_Cpp_Function::steps", "predicate", {"is_boxed": 1, "is_hash": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/unit.php",
+            "category": "physical",
+            "reason": "Generate unit declarations, record layout, destruction, selector and native bridge code from the lowered calling convention.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                ["Scalar_Cpp", "name", {"nullable_string": 1, "string": 1}],
+                ["Scalar_Cpp::declarations", "name", {"f64": 1, "method": 1, "nullable_string": 1, "sequence": 1, "shared": 2, "string": 1, "vector": 1, "weak": 1}],
+                ["Scalar_Cpp::owned_destruction", "name", {"shared": 1, "weak": 1}],
+                ["Scalar_Cpp::preamble", "name", {"hash_record": 1, "hash_record_string": 1, "shared": 1, "vector": 1}],
+                ["Scalar_Cpp::preamble", "registry", {"type_registry::string_provider": 1}],
+                ["Scalar_Cpp::selector", "name", {"const void*": 1, "i64": 1, "shared": 2, "u64": 1}],
+                ["Scalar_Cpp::storage", "name", {"nullable_string": 1, "string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/generators.php",
+            "category": "physical",
+            "reason": "Preserve the suspended frame layout and release the owned captures by their physical slot.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_suspension.py",
+            "sites": [
+                ["Cpp_Generators::cursor_contract", "name", {"dynamic": 1, "hash": 1, "mixed": 1, "string": 2, "vector": 1}],
+                ["Cpp_Generators::generator", "name", {"dynamic": 1, "hash": 1, "i64": 1, "mixed": 1, "record": 1, "shared": 2, "string": 3, "u8": 2, "weak": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/generics.php",
+            "category": "physical",
+            "reason": "Use descriptor element storage and the pinned string ABI for shared operations.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                ["Cpp_Generics::call", "name", {"i64": 1}],
+                ["Cpp_Generics::leaf", "name", {"i64": 2, "sequence": 4}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/native_abi.php",
+            "category": "physical",
+            "reason": "Validate the exact argument layout of the native adapter.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/collection_header_consumer.py",
+            "sites": [
+                ["Cpp_Native_Abi::byte_header", "name", {"sequence": 1}],
+                ["Cpp_Native_Abi::output_slot_call", "name", {"sequence": 1, "string": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/packs.php",
+            "category": "physical",
+            "reason": "Distinguish packed text array slots from ordinary arguments.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                ["Scalar_Cpp_Packs::pack_instruction", "name", {"vector_string": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/sequences.php",
+            "category": "physical",
+            "reason": "Use the emitted storage kind to select helper symbols and lifetime operations for collection slots.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/physical_collections.py",
+            "sites": [
+                ["Cpp_Sequences::buffer_range", "name", {"sequence": 4}],
+                ["Cpp_Sequences::sequence_instruction", "name", {"hash_string": 1, "hash_vector": 1, "nullable_string": 1, "sequence": 1, "shared": 1, "vector": 1, "weak": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/function.php",
+            "category": "physical",
+            "reason": "Transport lowered arguments and outputs and choose physical slot declarations, helper calls and cleanup opcodes.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_cleanup.py",
+            "sites": [
+                ["Scalar_Llvm_Function::call", "name", {"method": 1}],
+                ["Scalar_Llvm_Function::collection_leaf", "name", {"i64": 1, "void": 1}],
+                ["Scalar_Llvm_Function::definition", "name", {"bool": 2, "element": 1, "exception": 2, "hash": 1, "i64": 1, "method": 1, "result_bool_t": 1, "result_float64": 1, "result_string": 2, "result_vector_string": 1, "shared": 1, "string": 4, "unique": 1, "vector": 2}],
+                ["Scalar_Llvm_Function::definition", "predicate", {"is_boxed": 1, "is_hash": 1}],
+                ["Scalar_Llvm_Function::operand", "name", {"function": 1}],
+                ["Scalar_Llvm_Function::parameter_type", "name", {"exception": 1, "result_int64": 1, "segment": 1, "shared": 1, "string": 1, "unique": 1, "weak": 1}],
+                ["Scalar_Llvm_Function::storage_type", "name", {"bool": 1, "exception": 1, "f64": 1, "file_link": 1, "nullable_fcgi_exchange": 1, "nullable_json_parse_error": 1, "nullable_process_channel": 1, "nullable_string": 1, "nullable_ui_event": 1, "nullable_ui_window": 1, "nullable_webview": 1, "pending": 1, "result_bool_t": 1, "result_curl_handle": 1, "result_curl_response": 1, "result_dynamic": 1, "result_file_lock_handle": 1, "result_file_pin_handle": 1, "result_file_stamp": 1, "result_float64": 1, "result_int64": 1, "result_json_document": 1, "result_json_node": 1, "result_mixed": 1, "result_mysqli": 1, "result_or_bool_mysqli_result": 1, "result_or_bool_string": 1, "result_or_bool_vector_string": 1, "result_or_false_curl_handle": 1, "result_or_false_file_stream": 1, "result_or_false_float64": 1, "result_or_false_hash_string_int64": 1, "result_or_false_hash_string_string": 1, "result_or_false_mixed": 1, "result_or_false_mysqli_cursor": 1, "result_or_false_mysqli_result": 1, "result_or_false_mysqli_stmt": 1, "result_or_false_string": 1, "result_or_false_vector_hash_string_string": 1, "result_or_false_vector_regex_offset_capture": 1, "result_or_false_vector_string": 1, "result_or_false_vector_vector_string": 1, "result_process_handle": 1, "result_process_output": 1, "result_string": 1, "result_ui_app": 1, "result_ui_window": 1, "result_vector_string": 1, "result_webview": 1, "sequence": 1, "shared": 1, "string": 1, "string_parts_builder": 1, "text_builder": 1, "unique": 1, "vector": 1, "vector_string": 1, "weak": 1}],
+                ["Scalar_Llvm_Function::value_type", "name", {"i64": 1, "u64": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/unit.php",
+            "category": "physical",
+            "reason": "Generate unit declarations, record layout, destruction, selector and native bridge code from the lowered calling convention.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                ["Scalar_Llvm::declarations", "name", {"exception": 1, "hash_byte": 1, "hash_int64": 1, "hash_record": 1, "hash_record_string": 1, "hash_string": 1, "nullable_string": 3, "sequence": 1, "shared": 2, "string": 4, "vector": 7, "vector_bool_t": 1, "vector_string": 1}],
+                ["Scalar_Llvm::field_drop", "name", {"nullable_string": 1, "sequence": 1, "shared": 1, "vector": 1, "vector_bool_t": 1, "weak": 1}],
+                ["Scalar_Llvm::finish_adapters", "name", {"exception": 1, "nullable_string": 1, "result_bool_t": 1, "result_dynamic": 1, "result_float64": 1, "result_int64": 1, "result_mixed": 1, "result_or_bool_string": 1, "result_or_false_float64": 1, "result_or_false_string": 1, "result_string": 1, "result_vector_string": 1, "vector_bool_t": 1}],
+                ["Scalar_Llvm::generic_algorithms", "name", {"string": 1}],
+                ["Scalar_Llvm::layout_member_type", "name", {"f64": 1, "i16": 1, "i32": 1, "i64": 1, "i8": 1, "method": 1, "nullable_string": 1, "sequence": 1, "shared": 1, "u16": 1, "u32": 1, "u64": 1, "u8": 1, "unique": 1, "weak": 1}],
+                ["Scalar_Llvm::native_field_initializer", "name", {"exception": 1}],
+                ["Scalar_Llvm::native_storage_type", "name", {"exception": 1}],
+                ["Scalar_Llvm::render_adapters", "name", {"dynamic": 1, "exception": 1, "hash_byte": 2, "hash_int64": 2, "hash_mysqli_stmt_string": 1, "hash_nullable_string_string": 1, "hash_regex_nullable_offset_capture_string": 1, "hash_regex_offset_capture_string": 1, "hash_string": 2, "hash_string_int64": 1, "hash_string_string": 3, "hash_vector_nullable_string_string": 1, "hash_vector_regex_nullable_offset_capture_string": 1, "hash_vector_regex_offset_capture_string": 1, "hash_vector_string_string": 2, "i64": 1, "ir_false_int64": 1, "ir_nullable_bool_t": 1, "ir_nullable_int64": 1, "ir_segment_range": 1, "mixed": 1, "module_value": 1, "nullable_fcgi_exchange": 1, "nullable_json_parse_error": 1, "nullable_process_channel": 1, "nullable_string": 1, "nullable_ui_event": 1, "nullable_ui_window": 1, "nullable_webview": 1, "result_bool_t": 1, "result_curl_handle": 1, "result_curl_response": 1, "result_dynamic": 1, "result_file_lock_handle": 1, "result_file_pin_handle": 1, "result_file_stamp": 1, "result_float64": 1, "result_int64": 1, "result_json_document": 1, "result_json_node": 1, "result_mixed": 1, "result_mysqli": 1, "result_or_bool_mysqli_result": 1, "result_or_bool_string": 1, "result_or_bool_vector_string": 1, "result_or_false_curl_handle": 1, "result_or_false_file_stream": 1, "result_or_false_float64": 1, "result_or_false_hash_string_int64": 1, "result_or_false_hash_string_string": 1, "result_or_false_mixed": 1, "result_or_false_mysqli_cursor": 1, "result_or_false_mysqli_result": 1, "result_or_false_mysqli_stmt": 1, "result_or_false_string": 2, "result_or_false_vector_hash_string_string": 1, "result_or_false_vector_regex_offset_capture": 1, "result_or_false_vector_string": 1, "result_or_false_vector_vector_string": 1, "result_process_handle": 1, "result_process_output": 1, "result_string": 1, "result_ui_app": 1, "result_ui_window": 1, "result_vector_string": 1, "result_webview": 1, "shared": 1, "string": 2, "string_parts_builder": 1, "text_builder": 1, "u64": 1, "vector": 2, "vector_bool_t": 1, "vector_float64": 2, "vector_hash_nullable_string_string": 1, "vector_hash_regex_nullable_offset_capture_string": 1, "vector_hash_regex_offset_capture_string": 1, "vector_hash_string_string": 1, "vector_nullable_string": 1, "vector_regex_nullable_offset_capture": 1, "vector_regex_offset_capture": 1, "vector_string": 1, "vector_vector_nullable_string": 1, "vector_vector_regex_nullable_offset_capture": 1, "vector_vector_regex_offset_capture": 1, "vector_vector_string": 1}],
+                ["Scalar_Llvm::selector", "name", {"i64": 2, "shared": 2, "u64": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/generators.php",
+            "category": "physical",
+            "reason": "Preserve the suspended frame layout and release the owned captures by their physical slot.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_suspension.py",
+            "sites": [
+                ["Llvm_Generators::cursor_operation", "name", {"string": 1, "vector": 2}],
+                ["Llvm_Generators::finalizer_frame", "name", {"hash": 1, "string": 1, "vector": 1}],
+                ["Llvm_Generators::generator", "name", {"hash": 2, "record": 5, "shared": 3, "string": 3, "u8": 1, "vector": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/generics.php",
+            "category": "physical",
+            "reason": "Use descriptor element storage and the pinned string ABI for shared operations.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                ["Llvm_Generics::descriptor", "name", {"string": 1}],
+                ["Llvm_Generics::descriptor", "registry", {"type_registry::string_provider": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/native_abi.php",
+            "category": "physical",
+            "reason": "Validate the exact argument layout of the native adapter.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/collection_header_consumer.py",
+            "sites": [
+                ["Llvm_Native_Abi::native_abi", "name", {"i32": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/packs.php",
+            "category": "physical",
+            "reason": "Distinguish packed text array slots from ordinary arguments.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                ["Scalar_Llvm_Packs::constant_table_read", "name", {"string": 1}],
+                ["Scalar_Llvm_Packs::pack_instruction", "name", {"vector_string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/sequences.php",
+            "category": "physical",
+            "reason": "Use the emitted storage kind to select helper symbols and lifetime operations for collection slots.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/physical_collections.py",
+            "sites": [
+                ["Llvm_Sequences::replacement_symbol", "name", {"sequence": 1, "shared": 1, "string": 1, "weak": 1}],
+                ["Llvm_Sequences::sequence_instruction", "name", {"nullable_string": 1}],
+                ["Llvm_Sequences::sequence_ir_type", "name", {"f64": 1}],
+                ["Llvm_Sequences::sequence_runtime_kind", "name", {"hash_callable": 1, "hash_nested_integer": 1, "hash_nested_string": 1, "hash_string": 1, "hash_string_int64": 1, "hash_string_string": 1, "hash_vector": 1, "nullable_string": 1, "sequence": 1, "shared": 1, "string": 1, "vector": 1, "vector_string": 1, "weak": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/conditions.php",
+            "category": "physical",
+            "reason": "Render a condition from a lowered machine word.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/collection_header_consumer.py",
+            "sites": [
+                ["Cpp_Conditions::condition_operand", "name", {"i64": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/errors.php",
+            "category": "physical",
+            "reason": "Select cleanup for pending, nullable text and optional collection places.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/collection_header_consumer.py",
+            "sites": [
+                ["Cpp_Errors::error_instruction", "name", {"nullable_string": 2, "optional_owner_hash": 2, "optional_sequence": 2, "pending": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/native_models.php",
+            "category": "physical",
+            "reason": "The generated model constructor includes the canonical text provider header.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/collection_header_consumer.py",
+            "sites": [
+                ["Cpp_Native_Models::__construct", "registry", {"type_registry::string_provider": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/record_decoder.php",
+            "category": "physical",
+            "reason": "The JSON bridge binds the exact native pull reader ABI.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/collection_header_consumer.py",
+            "sites": [
+                ["Scalar_Cpp_Record_Decoder::json_record_bridge", "static-call", {"type_json_pull_reader::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/boxed.php",
+            "category": "physical",
+            "reason": "Select the optional text slot in the independent boxed bridge.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_cleanup.py",
+            "sites": [
+                ["Llvm_Boxes::independent_box", "name", {"nullable_string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/control.php",
+            "category": "physical",
+            "reason": "Observe the prepared field word.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_cleanup.py",
+            "sites": [
+                ["Llvm_Control::observe_field_step", "name", {"bool": 1, "i64": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/fixed.php",
+            "category": "physical",
+            "reason": "Verify the fixed service binding.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_cleanup.py",
+            "sites": [
+                ["Fixed_Operations::service", "name", {"string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/hashes.php",
+            "category": "physical",
+            "reason": "Choose the native text table constructor.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_cleanup.py",
+            "sites": [
+                ["Llvm_Hashes::text_hash_constructor", "name", {"hash_string_int64": 1, "hash_string_string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/native_record_layout.php",
+            "category": "physical",
+            "reason": "Compute C++ member alignment, padding and physical spelling.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_cleanup.py",
+            "sites": [
+                ["Llvm_Native_Record_Layout::collect", "name", {"string": 2}],
+                ["Llvm_Native_Record_Layout::member_type", "name", {"bool": 1, "exception": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm/owners.php",
+            "category": "physical",
+            "reason": "Select the weak release primitive.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_cleanup.py",
+            "sites": [
+                ["Llvm_Owners::exact_release", "name", {"weak": 1}]
+            ]
         }
     ]
 }

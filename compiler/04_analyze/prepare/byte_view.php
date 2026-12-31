@@ -17,7 +17,7 @@ final class Scoped_Byte_View
 				|| !($field->receiver instanceof ast_name_expression)
 				|| !($field->receiver->local_binding() instanceof ast_local_declaration)
 				|| !($field->receiver->type_def() instanceof record_type_definition)
-				|| generator_type_definition::produces($body->parent)) continue;
+				|| ast_function_declaration::produces_iterator($body->parent)) continue;
 			$loop_read = false;
 			if (self::stable($body, $field, false, $loop_read) && $loop_read) $body->byte_view_length = $local;
 			return;
@@ -172,11 +172,11 @@ final class runtime_byte_operation extends runtime_function
 		$write = $op === 'byte_push' || $op === 'byte_append';
 		$local = $call->parent;
 		if ($call->runtime_binding()->immediate()) {
-			if ($call instanceof ast_named_call || $body->parent->is_async || generator_type_definition::produces($body->parent)
+			if ($call instanceof ast_named_call || $body->parent->is_async || ast_function_declaration::produces_iterator($body->parent)
 				|| ($op === 'append_bytes' && !($local instanceof ast_call_statement))) {
 				throw new diagnostic($call->source(), $call->byte_start(), 'Expected a synchronous immediate byte transfer');
 			}
-		} elseif ($body->parent->has_receiver() || $body->parent->is_async || generator_type_definition::produces($body->parent)
+		} elseif ($body->parent->has_receiver() || $body->parent->is_async || ast_function_declaration::produces_iterator($body->parent)
 			|| $call instanceof ast_named_call
 			|| ($write && (!($slot instanceof ast_local_declaration) || $slot::class !== ast_local_declaration::class
 				|| !($local instanceof ast_call_statement)))

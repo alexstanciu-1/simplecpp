@@ -61,10 +61,12 @@ final class Selector_Writer
 				if (!$node->type instanceof record_type_definition) continue;
 				$type = $node->type;
 				$model = $models[$type->name] ??= new selector_model($type);
+				$relations[$type->name] ??= [];
 				$members = [];
 				foreach ($node->children as $name => $id) {
 					$model->fields[$name] = $nodes[$id];
 					$members[$name] = $plans[$id] ?? -1;
+					if (isset($plans[$id])) $relations[$type->name][$name] ??= count($relations[$type->name]);
 				}
 				$key = self::subtree_key($type->name, $members);
 				$plans[$i] = $shapes[$key] ??= count($shapes);
@@ -77,10 +79,6 @@ final class Selector_Writer
 			$writers[$model] = 'write_' . count($body);
 			$args = 'const ' . $prefix . $data->type->cpp_type() . '& value, const plan& p, visitor& out, location at';
 			$body[] = 'inline void ' . $writers[$model] . "($args);";
-			$relations[$model] = [];
-			foreach ($data->fields as $name => $field) {
-				if ($field->type instanceof record_type_definition) $relations[$model][$name] = count($relations[$model]);
-			}
 		}
 		$initializers = [];
 		foreach ($entries as $id => $entry) {
@@ -216,7 +214,7 @@ CPP;
 			$read = "detail::read_slot($read,i,[&]() -> decltype(auto) { return $item; })";
 		}
 		$body[] = "        const auto& v = $read;";
-		if ($field->type instanceof record_type_definition) {
+		if ($edge !== null) {
 			$child = $writers[$field->type->name];
 			$value = $field->shared_handle ? '*v.operator->()' : 'v';
 			$action = "$child($value,*p.children[$edge],out,{&$descriptor,$index});";

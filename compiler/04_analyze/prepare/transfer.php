@@ -67,7 +67,7 @@ final class Last_Use_Transfer
 	/** Consider straight-line parameter publications together, then walk the lexical indexes once. */
 	private static function parameter_assignments(ast_function_body $body): void
 	{
-		if (generator_type_definition::produces($body->parent)) return;
+		if (ast_function_declaration::produces_iterator($body->parent)) return;
 		$candidates = [];
 		foreach ($body->statements as $write) {
 			if (self::destination($write) === null) continue;
@@ -84,7 +84,7 @@ final class Last_Use_Transfer
 	public static function terminal_buffer_write(ast_function_body $body): ?ast_call_expression
 	{
 		$last = $body->statements[array_key_last($body->statements)] ?? null;
-		if (!$last instanceof ast_call_statement || generator_type_definition::produces($body->parent)) return null;
+		if (!$last instanceof ast_call_statement || ast_function_declaration::produces_iterator($body->parent)) return null;
 		$call = $last->value;
 		if (!$call->receiver instanceof ast_field_expression || !($binding = $call->runtime_binding())) return null;
 		$type = $call->receiver->type_def();

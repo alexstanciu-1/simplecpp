@@ -32,6 +32,15 @@ final class Scalar_Llvm
 	private const string TEXT_STORAGE = '[' . lowered_slot_layout::TEXT_WORDS . ' x i64]';
 	private const string TEXT_SLOT = self::TEXT_STORAGE . ', align ' . lowered_slot_layout::TEXT_ALIGNMENT;
 
+	/** These native vectors reserve exactly three words in local slots and C++ adapters. */
+	private const array THREE_WORD_VECTORS = [
+		'vector_bool_t', 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string',
+		'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string',
+		'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string',
+		'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture',
+		'vector_vector_string', 'vector_hash_string_string',
+	];
+
 	/** PROPERTIES */
 	/** @var array<string,bool> */
 	private array $defined = [];
@@ -424,8 +433,15 @@ final class Scalar_Llvm
 	private function field_drop(lowered_layout $layout, string $type): string
 	{
 		if (field_lifetime::guarded($type)) return $this->field_adapter($type, 'drop');
-		return isset($layout->record_tables[$type]) || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) || isset(lowered_layout::NATIVE_FIELDS[$type]) || in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
-			'shared', 'weak' => $this->owner('drop_' . $type), 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'vector_bool_t', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
+		if (isset($layout->record_tables[$type]) || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type])
+			|| isset(lowered_layout::NATIVE_FIELDS[$type]) || isset(type_registry::BOXED_STORAGE[$type])
+			|| in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) || in_array($type, lowered_layout::HASH_MEMBERS, true)
+			|| $type === 'vector_bool_t' || $type === 'nullable_string') return "scpp_{$type}_drop";
+		return match ($type) {
+			'shared', 'weak' => $this->owner('drop_' . $type),
+			'vector' => 'scpp_vec_drop',
+			'sequence' => 'scpp_seq_drop',
+			default => "scpp_{$type}_destroy_field",
 		};
 	}
 
@@ -1052,7 +1068,7 @@ CPP;
 				$bodies .= lowered_layout::storage_checks($type)
 					. "extern \"C\" void scpp_{$type}_move_replace(scpp::$type* dst, scpp::$type* src) noexcept { *dst = static_cast<scpp::$type&&>(*src); }\n";
 			} else {
-				$words = in_array($type, ['vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string'], true) ? 3 : 1;
+				$words = in_array($type, self::THREE_WORD_VECTORS, true) ? 3 : 1;
 				$bodies .= "static_assert(sizeof(scpp::$type) == $words * sizeof(void*) && alignof(scpp::$type) <= alignof(void*));\n";
 			}
 			$rhs = ($profile['fallible_copy'] ?? false) ? "scpp::$type(*src)" : '*src';
@@ -1096,10 +1112,10 @@ CPP;
 		if (isset(type_registry::NATIVE_STORAGE[$type]) || isset(type_registry::BOXED_STORAGE[$type])) return self::native_storage_type($type);
 		if (isset(lowered_layout::NATIVE_FIELDS[$type]) || isset($layout->record_tables[$type])
 			|| in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) return 'ptr';
+		if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type])) return '[' . lowered_layout::OPTIONAL_COLLECTION_WORDS[$type] . ' x i64]';
 		return match ($type) {
-			'optional_sequence', 'optional_owner_hash' => '[' . lowered_layout::OPTIONAL_COLLECTION_WORDS[$type] . ' x i64]',
 			'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double',
-			'shared', 'weak', 'unique', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr',
+			'shared', 'weak', 'unique', 'method', 'nullable_string' => 'ptr',
 			'sequence' => '[3 x i64]',
 			default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type,
 		};
