@@ -108,3 +108,23 @@ A nullable collection field remains unavailable where the native metadata reject
 ### E10 checkpoint before generic work
 
 One concrete callback case passed on C++ and the local E09 LLVM 2 stage with trace `RA6:B1|A6`. The argument replaces the callable field. The first call uses the original target and the next call uses its replacement. Both skipped calls remain silent. This is a partial checkpoint. Pause for discussion before continuing generic work. E10, E11, E12, GC14G and GC15 remain open.
+
+### E10 callback and symbolic baseline after resumption
+
+The C++ short-circuit shortcut printed an undeclared fn_callback when it
+mistook an indirect callback for a named function. Only direct calls may
+use that shortcut. The paired composed_callback fixture now compares
+a saved callback result with direct uses in a condition, addition and cast.
+C++ and a fresh local Runtime 2 stage returned 8 with RA6:B1|A6. All four
+generated LLVM files passed opt-18 verification and the build used zero C++
+objects. Nine focused CTests covering callback selection, arguments,
+arithmetic failure, post-write predicates and physical composition passed.
+
+The physical_integer reference and shared modes agreed on C++ and LLVM 2
+including four failing cases. Symbolic, descriptor and lifetime checks
+passed. A managed string survived forwarding with reversed int and string
+binders on both backends. Inspecting the actual routes still showed concrete
+instances for returned Element assignment and Integer compound assignment.
+Both backends rejected prefix and postfix updates on symbolic Integer.
+Track these explicitly in [G01, G05, G06 and G07](generic_operations.md).
+This evidence does not establish shared support for those expressions.
