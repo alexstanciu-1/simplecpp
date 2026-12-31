@@ -424,6 +424,7 @@ final class Record_Syntax
 				$members[] = Global_Syntax::read($parser, true, $visibility);
 				continue;
 			}
+			$readonly = $readonly || $readonly_class;
 			if ($flavor === flavor::js || $python) {
 				$field = $c->name(token_kind::identifier);
 				$c->take(token_kind::colon, ':');
@@ -441,7 +442,7 @@ final class Record_Syntax
 				$initializer = $parser->literal_initializer('Field initializer requires a literal or enum case', allow_case: true, allow_collection: true);
 			}
 			$end = $c->take($python ? token_kind::newline : token_kind::semicolon, $python ? 'NEWLINE' : ';') + 1;
-			$node = new ast_instance_field($field, $type, $field_start, $end, $private, $initializer, $protected, $readonly || $readonly_class, $private_set);
+			$node = new ast_instance_field($field, $type, $field_start, $end, $private, $initializer, $protected, $readonly, $private_set);
 			if ($attributes) $parser->attach_attributes($node, $attributes);
 			if (isset($fields[$field])) {
 				$tail = $fields[$field];

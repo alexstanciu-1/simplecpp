@@ -41,7 +41,7 @@ final class ast_object_access_expression extends ast_expression implements narro
 	{
 		$this->target_type = $target;
 		$this->dynamic_check = $dynamic;
-		$this->settle_value($this->test ? type_bool::instance() : $target, null);
+		$this->settle_value($this->test ? type_registry::boolean() : $target, null);
 	}
 
 	public function bound_name(): name_binding

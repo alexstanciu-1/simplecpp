@@ -1304,6 +1304,11 @@ final class Resolved_Value
 	}
 }
 
+/** Parenthesized provider spellings can precede a bracket literal. Preparation still checks the operation. */
+interface bracket_cast_syntax
+{
+}
+
 /** A declaration or storage owner can select its own zero-input operation without exposing its layout. */
 interface default_construction_provider
 {
@@ -1627,6 +1632,12 @@ abstract class type_definition
 		return $this->supports_instance_field();
 	}
 
+	/** The PHP spelling with an omitted or explicit null initializer denotes the same empty slot. */
+	public function null_static_syntax(): bool
+	{
+		return false;
+	}
+
 	/** Omission needs both static lifetime permission and a zero-input operation. */
 	public function supports_default_static_property(): bool
 	{
@@ -1649,6 +1660,13 @@ abstract class type_definition
 	public function integer_value_bits(): ?int /** ?uint8 */
 	{
 		return null;
+	}
+
+	/** A complete signed word can travel without promotion, narrowing or tag conversion. */
+	final public function signed_word_scalar(): bool
+	{
+		return $this->scalar_kind() === value_kind::integer && $this->integer_is_signed()
+			&& $this->integer_value_bits() === 63 && type_registry::is_numeric_scalar($this);
 	}
 
 	/** Whether the entire integer domain fits a signed int64. */

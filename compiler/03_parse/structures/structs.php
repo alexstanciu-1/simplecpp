@@ -618,9 +618,10 @@ enum record_access
 			value_storage_mode::shared => match (true) {
 				$field === null => self::temporary_shared,
 				$receiver instanceof ast_ownership_expression && $receiver->operation === 'lock',
-				$returned && in_array($field, [type_int64::instance(), type_bool::instance()], true)
+				$returned && ($field->scalar_kind() === value_kind::boolean
+					|| $field->signed_word_scalar())
 					=> self::scoped_shared,
-				$receiver instanceof ast_index_expression && ($receiver->receiver->type_def() instanceof hash_type_definition
+				$receiver instanceof ast_index_expression && (native_index_layout::of($receiver->receiver->type_def()) === native_index_layout::table
 					|| $receiver->receiver->type_def() instanceof nullable_owner_collection_type),
 				$returned || $receiver instanceof ast_new_expression
 				|| $receiver instanceof ast_nullsafe_member || $receiver instanceof ast_object_access_expression
@@ -722,7 +723,7 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 	public function shares_receiver_storage(): bool
 	{
 		return $this->archive_read === null && !$this->is_dynamic_key() && $this->member_borrow === null
-			&& !($this->member_type() instanceof shared_record_type_definition)
+			&& Resolved_Value::storage_mode($this->member_type()) !== value_storage_mode::shared
 			&& !($this->receiver->member_type() instanceof runtime_field_type);
 	}
 

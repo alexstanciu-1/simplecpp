@@ -227,7 +227,7 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 			$base = $base->receiver;
 		}
 		if ($root instanceof ast_field_expression && ($base instanceof ast_this_expression
-			|| $base->member_type() instanceof shared_record_type_definition)) return $root;
+			|| Resolved_Value::storage_mode($base->member_type()) === value_storage_mode::shared)) return $root;
 		return $base instanceof ast_name_expression && $base->local_binding() !== null ? $root : null;
 	}
 }

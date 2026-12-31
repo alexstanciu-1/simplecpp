@@ -116,7 +116,7 @@ final class ast_comparison_chain extends ast_expression
 
 	public function settle_chain(): void
 	{
-		$this->settle_value(type_bool::instance(), null);
+		$this->settle_value(type_registry::boolean(), null);
 	}
 }
 
@@ -131,8 +131,9 @@ enum value_projection
 
 	public static function resolve(type_definition $type): self
 	{
-		if (!$type instanceof carrier_type_definition) return self::plain;
-		return $type->result_protocol()?->projection ?? self::nullable;
+		if (($result = $type->result_protocol()) !== null) return $result->projection;
+		return Resolved_Value::allows_absence($type) && Resolved_Value::storage_mode($type) === value_storage_mode::inline
+			? self::nullable : self::plain;
 	}
 
 	/** A checked scalar is captured by value. Other peers retain their alternative state or managed lifetime. */
@@ -183,7 +184,7 @@ final class prepared_peer_equality
 	/** Distinct strict scalar kinds have a fixed outcome. Other peers need a payload comparator. */
 	public function admitted(flavor $flavor): bool
 	{
-		return $this->execution === null || $this->execution->calculation($this->operator, $this->execution, $flavor) === type_bool::instance();
+		return $this->execution === null || $this->execution->calculation($this->operator, $this->execution, $flavor)?->scalar_kind() === value_kind::boolean;
 	}
 
 	public function settle_operands(type_definition $left, type_definition $right): void
@@ -279,7 +280,7 @@ class ast_binary_expression extends ast_expression
 	public function settle_membership(type_definition $receiver, ?ast_collection_call $probe): void
 	{
 		$this->membership = $receiver instanceof element_membership_type ? $receiver->membership($this->left->type_def()) : $probe;
-		$this->settle_binary(type_bool::instance(), $receiver);
+		$this->settle_binary(type_registry::boolean(), $receiver);
 	}
 
 	/** Publish the result and conversions, with a folded value for integer constant declarations. */
@@ -407,7 +408,7 @@ final class ast_key_comparison extends ast_binary_expression
 {
 	public function settle_key_test(): void
 	{
-		$this->settle_value(type_bool::instance(), null);
+		$this->settle_value(type_registry::boolean(), null);
 	}
 
 	/** A bound RHS takes the ordinary binary settlement path and has an execution type. */
@@ -589,7 +590,7 @@ final class ast_not_expression extends ast_expression
 
 	public function settle_not(): void
 	{
-		$this->settle_value(type_bool::instance(), null);
+		$this->settle_value(type_registry::boolean(), null);
 	}
 }
 
@@ -693,7 +694,7 @@ final class ast_isset_expression extends ast_expression
 	{
 		$this->indexed_entry = $indexed_entry;
 		$this->ordinary_presence = $indexed_entry === null && !$this->success_query && Resolved_Value::ordinary_presence($this->operand->type_def());
-		$this->settle_value(type_bool::instance(), null);
+		$this->settle_value(type_registry::boolean(), null);
 	}
 
 	public function reset_preparation(): void

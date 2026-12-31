@@ -1713,7 +1713,7 @@ final class Parser
 		}
 		$type = $tokens->text_at($start + 1);
 		$kind = $tokens->tokens[$start + 3]->kind ?? null;
-		if (($type === 'mixed' || $type === 'dynamic') && $kind === token_kind::lbracket) return true;
+		if ($kind === token_kind::lbracket && type_registry::resolve($type) instanceof bracket_cast_syntax) return true;
 		if ($tokens->source->flavor === flavor::python) return false;
 		$historical_cast = $tokens->source->flavor === flavor::php && ($type === 'object' || $type === 'array');
 		if (!$historical_cast && !isset($this->cast_parameters[$type]) && type_registry::resolve($type) === null && $type !== 'void'

@@ -1248,6 +1248,15 @@ function compilerLiteralFamilies(array $definitions): array {
 \t\treturn type_$class::instance();
 \t}";
     }
+    if (isset($words['true'])) {
+        requireThat($words['true'] === ($words['false'] ?? null), 'Boolean literals need one provider');
+        $class = $definitions[$words['true']]['class'];
+        $accessors[] = "\t/** Canonical result of predicates, independent of operand representation. */
+\tpublic static function boolean(): type_$class
+\t{
+\t\treturn type_$class::instance();
+\t}";
+    }
     if ($words !== []) $cases[] = "\t\t\t" . '$value instanceof ast_keyword_expression => self::literal($value->word),';
     return ['cases' => implode("\n", $cases), 'accessors' => implode("\n\n", $accessors)];
 }

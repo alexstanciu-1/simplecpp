@@ -556,6 +556,10 @@ if(BUILD_TESTING)
   add_test(NAME compiler_style COMMAND ${CMAKE_COMMAND} -E env PHP_EXECUTABLE=${PHP_EXECUTABLE}
     ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_style.py)
   add_test(NAME compiler_independent_access COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/independent_access.php)
+  add_test(NAME compiler_readonly_class_union COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/readonly_union_fields_native.py --readonly-class-only)
+  add_test(NAME compiler_prepared_access COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/prepared_access.php)
+  add_test(NAME compiler_provider_inputs COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/provider_inputs.php)
   add_test(NAME compiler_gc_type_roles COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/gc_type_roles.php)
   add_test(NAME compiler_provider_contracts COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/provider_contracts.php)
   if(UNIX)

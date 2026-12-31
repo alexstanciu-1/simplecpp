@@ -1155,6 +1155,7 @@ final class library_package
 	private const string LEGACY_STRING_ABI = '740a7bef808d194be55a7abb29dc40243d0e2b87e120a24bfc574fe0d378ef27';
 
 	public const array VALUE_ABIS = ['string' => type_registry::STRING_PROVIDER['fingerprint']];
+	public const string DEFAULT_VALUE_ABI = self::VALUE_ABIS['string'];
 	public const string NO_STRING = 'no-string-provider';
 
 	/** CONSTRUCTOR */
@@ -1232,7 +1233,7 @@ final class library_package
 			|| empty($meta['archives']) || !is_array($meta['archives']) || !array_is_list($meta['archives'])
 			|| (empty($meta['functions']) && empty($meta['records'])) || !is_array($meta['functions'] ?? null)) throw new \RuntimeException("Incompatible library: $name");
 		$required = array_key_exists('value_abis', $meta) ? $meta['value_abis'] : ['string' => self::LEGACY_STRING_ABI];
-		if ($required !== self::value_contract($string_abi ?? self::VALUE_ABIS['string'])) throw new \RuntimeException("Incompatible canonical value ABI: $name");
+		if ($required !== self::value_contract($string_abi ?? self::DEFAULT_VALUE_ABI)) throw new \RuntimeException("Incompatible canonical value ABI: $name");
 		$runtime_2 = str_starts_with($string_abi ?? '', 'runtime_2-');
 		$sparse = null;
 		if (array_key_exists('sparse_cursor', $meta)) {

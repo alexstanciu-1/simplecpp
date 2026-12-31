@@ -190,7 +190,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	/** Module constants provide the value after ordinary source lookup has been observed. */
 	public function settle_runtime_constant(runtime_integer_constant $constant): void
 	{
-		$this->settle_value(type_int64::instance(), $constant->value);
+		$this->settle_value(type_registry::integer(), $constant->value);
 		$this->binding = $constant;
 	}
 
@@ -502,13 +502,17 @@ final class ast_unset_statement extends ast_reset_statement
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot unset a native alias or reference parameter');
 		}
 		$type = $local->type_def();
-		if (!(($type instanceof carrier_type_definition && $type->accepts_empty())
-			|| ($type instanceof shared_record_type_definition && !$type->required)
-			|| $type instanceof weak_record_type_definition || $type instanceof owned_callable_type)) {
+		if ($type instanceof carrier_type_definition && $type->accepts_empty()) {
+			$type->require_write($this, true);
+			$this->settle_reset($local, reset_intent::absence);
+			return;
+		}
+		$release = Resolved_Value::allows_absence($type)
+			&& in_array(Resolved_Value::storage_mode($type), [value_storage_mode::shared, value_storage_mode::weak], true);
+		if (!$release && !$type instanceof owned_callable_type) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot unset storage of type ' . $type->name);
 		}
-		if ($type instanceof carrier_type_definition) $type->require_write($this, true);
-		$this->settle_reset($local, $type instanceof carrier_type_definition ? reset_intent::absence : reset_intent::release);
+		$this->settle_reset($local, reset_intent::release);
 	}
 }
 
@@ -617,7 +621,8 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		$left_payload = $storage->update_operand($flavor, $direct);
 		if ($checked_rhs) {
 			$right = $this->value->project_result_payload();
-			if ($this->operator === binary_operator::concatenate && $right instanceof type_result_string) {
+			if ($this->operator === binary_operator::concatenate && $right->result_protocol()?->has_error_alternative()
+				&& $right->operand_payload()->scalar_kind() === value_kind::string) {
 				$right->require_extraction($this->value, conversion_context::assignment);
 				$right_payload = $right->operand_payload();
 			} else $right_payload = $right->operator_operand($this->value);
@@ -740,7 +745,7 @@ class ast_update_statement extends ast_storage_write
 		$operand = $this instanceof ast_index_update ? $type : ($type->update_operand($this->source()->flavor, $direct) ?? $type);
 		if ($consumed_local !== null) {
 			$optional_numeric = $operand !== $type && type_registry::is_numeric_scalar($operand);
-			if ($consumed_local instanceof ast_parameter_declaration || ($operand !== type_registry::integer() && !$optional_numeric)) {
+			if ($consumed_local instanceof ast_parameter_declaration || (!$operand->signed_word_scalar() && !$optional_numeric)) {
 				throw new diagnostic($this->source(), $this->byte_start(), 'Update RHS requires an initialized int64 local');
 			}
 		}

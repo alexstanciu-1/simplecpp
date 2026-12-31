@@ -74,7 +74,8 @@ final class compilation_session
 	public private(set) bool $independent_llvm = false;
 
 	public private(set) ?string $sdk_generation = null;
-	private string $value_abi = type_registry::STRING_PROVIDER['fingerprint'];
+	/** Unconfigured sessions use the archive reader's default value contract. */
+	private string $value_abi = library_package::DEFAULT_VALUE_ABI;
 	/**
 	 * Previous frontend generation owns replaced/removed roots; unchanged roots may be shared.
 	 * Native shared-owning; retains prior syntax generations.
@@ -175,10 +176,11 @@ final class compilation_session
 		$name = 'r2_collections';
 		if (!$this->runtime_2 || isset($this->modules[$name])) throw new \RuntimeException('Invalid runtime source package');
 		$module = new module($name, dirname(__DIR__, 2) . '/runtime_2/collections');
-		$this->runtime_collections_generation = self::runtime_collections_generation($explicit);
-		$this->type_availability->bind_source_collections(self::runtime_collection_profile($explicit), $explicit);
-		foreach (array_keys(self::RUNTIME_COLLECTIONS) as $family) {
-			$unit = new source_unit($module, "$family.phs", flavor::php, true);
+		[$generation, $profile, $digests] = self::runtime_collection_inputs($explicit);
+		$this->runtime_collections_generation = $generation;
+		$this->type_availability->bind_source_collections($profile, $explicit);
+		foreach ($digests as $family => $digest) {
+			$unit = new source_unit($module, "$family.phs", flavor::php, true, $digest);
 			if (isset($this->units()[$unit->key])) throw new \RuntimeException('Conflicting runtime source key');
 			$module->sources[$unit->path] = $unit;
 			$this->runtime_buffers[$unit->key] = $unit;
@@ -581,6 +583,12 @@ final class compilation_session
 	/** Pin the selected sources and policy before loading consumer imports. */
 	public static function runtime_collections_generation(bool $explicit): string
 	{
+		return self::runtime_collection_inputs($explicit)[0];
+	}
+
+	/** @return array{string,array<string,mixed>,array<string,string>} Generation, grants and source digests from one selection. */
+	private static function runtime_collection_inputs(bool $explicit): array
+	{
 		$source = dirname(__DIR__, 2) . '/runtime_2/collections';
 		$files = [];
 		foreach (array_keys(self::RUNTIME_COLLECTIONS) as $family) {
@@ -588,7 +596,9 @@ final class compilation_session
 			$files[$family] = @hash_file('sha256', $file)
 				?: throw new \RuntimeException("Missing Runtime 2 collections provider: $family");
 		}
-		return hash('sha256', json_encode([Llvm2_Target::abi(), $explicit, self::runtime_collection_profile($explicit), $files], JSON_THROW_ON_ERROR));
+		$profile = self::runtime_collection_profile($explicit);
+		$generation = hash('sha256', json_encode([Llvm2_Target::abi(), $explicit, $profile, $files], JSON_THROW_ON_ERROR));
+		return [$generation, $profile, $files];
 	}
 }
 

@@ -445,7 +445,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 
 	public function prove_presence(): void
 	{
-		if ($this->type_def() instanceof nullable_type_definition) $this->nullable_present = true;
+		if (value_projection::resolve($this->type_def()) === value_projection::nullable) $this->nullable_present = true;
 	}
 
 	/** An explicit new with an inline destination follows the same initialization path as a default record. */

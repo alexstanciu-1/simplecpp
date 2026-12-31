@@ -3,8 +3,52 @@ import argparse
 from pathlib import Path
 import tempfile
 
+from app_namespace_native import artifacts, invoke, service
 from collection_goal_native import revisions
-from interfaces_native import forms
+from extends_native import source_edit
+from interfaces_native import forms, fresh
+
+
+def readonly_class_revisions(work):
+    # Both PHP field orders inherit readonly after method and static member parsing.
+    app, output = work / 'readonly-class', work / 'readonly-class-out'
+    app.mkdir()
+    source_edit(app / 'module.json', '{"entry":"main.phs"}')
+    source_edit(app / 'main.phs', 'class Expr {public int $mark=8;} class NameExpr extends Expr {} '
+                'class FieldExpr extends Expr {} $h=new Holder(new NameExpr()); echo $h->target->mark; return 0;')
+    field = 'NameExpr|FieldExpr $target'
+    explicit = ('class Holder {public readonly ' + field + '; '
+                'public function __construct(NameExpr|FieldExpr $item){$this->target=$item;}}')
+    implied = 'readonly ' + explicit.replace('public readonly', 'public')
+    edits = [
+        (explicit, None),
+        (implied, None),
+        (implied.replace(field, '$target NameExpr|FieldExpr'), None),
+        ('readonly ' + explicit, None),
+        (implied.replace('readonly class', 'class'), 'Expected variable name'),
+        (implied.replace('$this->target=$item;', ''), 'Readonly property is not initialized'),
+        (implied.replace('$this->target=$item;', '$this->target=$item;$this->target=$item;'), 'exactly once'),
+        (implied.replace('public function', 'public readonly function'), 'Readonly applies to instance fields'),
+        (implied, None),
+    ]
+    process = service(app, output)
+    try:
+        for index, (text, reason) in enumerate(edits):
+            source_edit(app / 'holder.phs', text)
+            before = artifacts(output)
+            result = invoke(process)
+            directory = work / f'readonly-class-fresh-{index}'
+            clean = fresh(app, directory)
+            if reason:
+                assert reason in result.get('error', '') and result['error'] == clean.get('error'), (result, clean)
+                assert artifacts(output) == before
+            else:
+                assert 'error' not in result and 'error' not in clean, (result, clean)
+                assert artifacts(output) and artifacts(output) == artifacts(directory)
+        assert invoke(process)['preparation']['prepared'] == 0
+    finally:
+        process.stdin.close()
+        assert process.wait() == 0
 
 
 def prove(work, flavor):
@@ -62,9 +106,12 @@ def prove(work, flavor):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--readonly-class-only', action='store_true')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='scpp-readonly-union-') as tmp:
         work = args.output or Path(tmp)
         work.mkdir(exist_ok=True)
-        for flavor in ('php','cpp','js'):
-            prove(work,flavor)
+        readonly_class_revisions(work)
+        if not args.readonly_class_only:
+            for flavor in ('php','cpp','js'):
+                prove(work,flavor)

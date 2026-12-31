@@ -19,7 +19,7 @@ final class cpp_boxed_path_lookup
 }
 
 /** Canonical tagged scalar family. Runtime checks consume the actual payload, e.g. (int)$boxed. */
-abstract class boxed_type_definition extends type_definition implements indexed_collection_type, indexed_mutation_type, conditional_index_store_type, membership_type
+abstract class boxed_type_definition extends type_definition implements bracket_cast_syntax, indexed_collection_type, indexed_mutation_type, conditional_index_store_type, membership_type
 {
 	use copyable_value_type;
 	use same_type_subset;
@@ -44,6 +44,11 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	public function supports_box_literals(): bool
 	{
 		return true;
+	}
+
+	public function null_static_syntax(): bool
+	{
+		return $this->supports_default_static_property();
 	}
 
 	/** Scalar interpolation is independent of literal-key interpolation. */
@@ -99,7 +104,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	public function prepare_key(ast_expression $key): void
 	{
 		$type = $key->type_def();
-		if (!self::word_input($type) && $type->scalar_kind() !== value_kind::string) {
+		if (!$type->signed_word_scalar() && $type->scalar_kind() !== value_kind::string) {
 			throw new diagnostic($key->source(), $key->byte_start(), 'Boxed container key requires int or string');
 		}
 	}
@@ -489,12 +494,6 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return $target . ' = scpp::boxed_' . $operator->name . '_' . $this->name . '(' . $target . ')';
 	}
 
-	/** Keys and direct box transport take a complete signed word without a width conversion. */
-	protected static function word_input(type_definition $source): bool
-	{
-		return $source->integer_is_signed() && $source->integer_value_bits() === 63 && self::integer_input($source);
-	}
-
 	/** Only published scalar integers whose full domain fits the canonical payload can be boxed. */
 	public static function integer_input(type_definition $source): bool
 	{
@@ -631,7 +630,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		}
 		$type = $key->type_def();
 		if ($key->source()->flavor === flavor::php
-			&& (self::word_input($type) || (self::has_private_string_keys() && $type->scalar_kind() === value_kind::string))) return;
+			&& ($type->signed_word_scalar() || (self::has_private_string_keys() && $type->scalar_kind() === value_kind::string))) return;
 		$accepted = self::has_private_string_keys() ? 'integer or string key' : 'integer key';
 		throw new diagnostic($key->source(), $key->byte_start(), "Private boxed table indexing requires a PHP-flavor $accepted");
 	}
@@ -667,10 +666,15 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return false;
 	}
 
+	public function null_static_syntax(): bool
+	{
+		return type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['null_static'];
+	}
+
 	/** The packed PHP static declaration starts with one inert null box. */
 	public function supports_default_static_property(): bool
 	{
-		return self::has_private_packed_history() && type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['null_static'];
+		return self::has_private_packed_history() && $this->null_static_syntax();
 	}
 
 	public function supports_update(update_operator $operator): bool
@@ -768,7 +772,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	{
 		return match ($type->scalar_kind()) {
 			value_kind::boolean, value_kind::floating, value_kind::string => true,
-			value_kind::integer => self::word_input($type),
+			value_kind::integer => $type->signed_word_scalar(),
 			default => false,
 		};
 	}

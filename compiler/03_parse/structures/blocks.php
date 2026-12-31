@@ -297,7 +297,7 @@ final class ast_take_expression extends ast_expression
 
 	public function settle_take(): void
 	{
-		$this->settle_value(type_bool::instance(), null);
+		$this->settle_value(type_registry::boolean(), null);
 	}
 }
 
