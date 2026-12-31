@@ -95,6 +95,13 @@ interface standard_collection_arguments
 	public function collection_key(): ?type_definition;
 }
 
+/** Declared applications expose their arguments independently of their selected physical provider. */
+interface published_collection_application
+{
+	public function standard_arguments(): ?standard_collection_arguments;
+	public function source_arguments(): ?standard_collection_arguments;
+}
+
 /** Generated concrete collection contract; canonical arguments serve layout planning, recipe data serves private lowering. */
 interface application_collection_type
 {
@@ -370,7 +377,7 @@ trait collection_specializations
 	/** A live optional retains the collection. Keep the reverse observer outside serialized type facts. */
 	public function optional_owner_collection(type_definition $element): ?type_definition
 	{
-		if (!($element instanceof shared_record_type_definition) || !$element->required) return null;
+		if ((Resolved_Value::storage_mode($element) !== value_storage_mode::shared) || Resolved_Value::allows_absence($element)) return null;
 		/** @var \WeakMap<type_definition,\WeakReference<nullable_owner_collection_type>> $optionals */
 		static $optionals = new \WeakMap();
 		$type = ($optionals[$this] ?? null)?->get();
@@ -1261,7 +1268,7 @@ final class Resolved_Value
 
 	public static function is_strong_owner(type_definition $type): bool
 	{
-		return $type instanceof strong_record_type_definition;
+		return in_array(self::storage_mode($type), [value_storage_mode::shared, value_storage_mode::unique], true);
 	}
 
 	/** Ordinary absence is independent of truth, indexed membership and result success. */
@@ -1297,6 +1304,12 @@ final class Resolved_Value
 	}
 }
 
+/** A declaration or storage owner can select its own zero-input operation without exposing its layout. */
+interface default_construction_provider
+{
+	public function default_construction(): default_construction;
+}
+
 /** Zero-input source operation, independent of physical storage and copy support. */
 enum default_construction
 {
@@ -1314,16 +1327,8 @@ enum default_construction
 	public static function of(type_definition $type): self
 	{
 		return match (true) {
-			$type instanceof nullable_type_definition => self::absent,
-			$type instanceof shared_record_type_definition && $type->required => self::deferred,
-			$type instanceof record_handle_definition, $type instanceof owned_callable_type, $type instanceof type_exception, $type instanceof text_builder_type => self::empty,
-			$type instanceof record_type_definition => match (true) {
-				$type->declaration->archive_construction_forbidden() || $type->declaration instanceof ast_payload_enum_declaration => self::unavailable,
-				$type->requires_constructor_inputs() => self::deferred,
-				default => self::record,
-			},
-			$type instanceof fixed_array_type => self::elements,
-			$type instanceof dense_storage_type, $type instanceof hash_type_definition => self::collection,
+			$type instanceof default_construction_provider => $type->default_construction(),
+			$type instanceof text_builder_type => self::empty,
 			$type instanceof generic_parameter_type && $type->promises_default() => self::promised,
 			in_array($type->scalar_kind(), [value_kind::boolean, value_kind::string, value_kind::null], true),
 			type_registry::is_numeric_scalar($type) => self::scalar,
@@ -1435,7 +1440,7 @@ abstract class type_definition
 	/** A by-value parameter must own its storage until its coroutine frame releases it. */
 	public function supports_async_parameter(): bool
 	{
-		return $this instanceof application_collection_type || ($this !== type_void::instance() && type_registry::async_value($this));
+		return $this instanceof application_collection_type || type_registry::async_value($this);
 	}
 
 	/** Cache a binding only for an eligible canonical runtime value requested by a producer. */
@@ -1696,7 +1701,7 @@ abstract class type_definition
 	/** A same-type promise observes the whole value, independently of copy permission. */
 	public function supports_identity(flavor $flavor): bool
 	{
-		return $this->calculation(binary_operator::identical, $this, $flavor) === type_bool::instance();
+		return $this->calculation(binary_operator::identical, $this, $flavor)?->scalar_kind() === value_kind::boolean;
 	}
 
 	/** Resolve eager payload calculations without synthetic syntax or per-expression allocation.
@@ -1804,7 +1809,7 @@ abstract class type_definition
 	/** Observe presence in operand order, including effects from a null-typed expression. */
 	protected function lower_null_presence_comparison(ast_binary_expression $expr, string $presence, string $null_value): string
 	{
-		$null_first = $expr->left->type_def() === type_null::instance();
+		$null_first = $expr->left->type_def()->scalar_kind() === value_kind::null;
 		$null = $null_first ? $expr->left : $expr->right;
 		$test = ($expr->operator === binary_operator::equal || $expr->operator === binary_operator::identical ? '!' : '') . $presence;
 		if ($null instanceof ast_keyword_expression) return '(' . $test . ')';
@@ -1933,7 +1938,7 @@ abstract class type_definition
 	/** A written declaration can request the destination's published text parser. */
 	final public function prepare_declaration_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
-		if ($context === conversion_context::typed_destination && $value->value_type() instanceof type_string
+		if ($context === conversion_context::typed_destination && ($value->value_type()->scalar_kind() === value_kind::string)
 			&& $this->from_string_policy($value->source()->flavor, conversion_context::written_declaration) !== null) {
 			$context = conversion_context::written_declaration;
 		}
@@ -1981,7 +1986,7 @@ abstract class type_definition
 		$transport = 0;
 		if ($source instanceof carrier_type_definition) {
 			if ($source->payload_type === $this
-				&& (($context === conversion_context::explicit_cast && $source->family === 'result')
+				&& ((($context === conversion_context::explicit_cast) && $source->result_protocol()?->has_error_alternative())
 					|| ($source instanceof aggregate_result_type_definition && aggregate_result_type_definition::authored_boxed_sentinel($source->family, $this)))
 				&& $this instanceof inline_box_type_definition && inline_box_type_definition::has_private_json_probe()) {
 				$source->require_extraction($value, $context);
@@ -1998,7 +2003,8 @@ abstract class type_definition
 			$source->require_extraction($value, $context);
 			$transport = value_conversion::EXTRACT;
 			if ($source instanceof aggregate_result_type_definition && $source->payload_type === $this) return $transport | value_conversion::identity;
-			if ($source instanceof type_result_string && $context === conversion_context::explicit_cast
+			if (($context === conversion_context::explicit_cast) && $source->result_protocol()?->has_error_alternative()
+				&& ($source->payload_type->scalar_kind() === value_kind::string)
 				&& $this->from_string_policy($value->source()->flavor, $context) !== null) {
 				$source = $source->operand_payload();
 			} elseif ($value->source()->flavor === flavor::php && $context !== conversion_context::inference) {
@@ -2008,7 +2014,7 @@ abstract class type_definition
 				if ($this instanceof boxed_type_definition && $this->accepts_scalar($source)) return $transport | value_conversion::box_scalar;
 			}
 		}
-		if ($source instanceof type_string
+		if (($source->scalar_kind() === value_kind::string)
 			&& ($policy = $this->from_string_policy($value->source()->flavor, $context)) !== null) {
 			return match ($policy) {
 				from_string_policy::signed_int64_decimal => self::prepare_signed_decimal_text($value, $transport),

@@ -110,16 +110,14 @@ final class library_collection extends type_definition implements standard_colle
 	/** Resolve a nullable capture row only through the selected canonical collection origin. */
 	public static function authored_nullable_regex_row(type_definition $type): ?self
 	{
-		$application = $type instanceof record_type_definition ? $type->application : null;
-		$origin = $application?->origin;
-		$family = $origin?->standard_family;
-		if ($family === null || $origin->root()->type_availability->source_collection !== $family) return null;
-		$arguments = $application->arguments;
-		$vector = $family === 'vector' && count($arguments) === 1;
-		$hash = $family === 'hash' && count($arguments) === 2 && $arguments[1] === type_string::instance();
+		if (!$type instanceof published_collection_application || !($shape = $type->source_arguments())) return null;
+		$family = $shape->collection_family();
+		$vector = $family === 'vector' && $shape->collection_key() === null;
+		$hash = $family === 'hash' && $shape->collection_key() === type_string::instance();
 		if (!$vector && !$hash) return null;
 		$text = type_nullable_string::instance();
-		$element = $arguments[0] === $text ? $text : self::authored_nullable_regex_row($arguments[0]);
+		$value = $shape->collection_element();
+		$element = $value === $text ? $text : self::authored_nullable_regex_row($value);
 		if ($element === null) return null;
 		return self::nullable_regex_row($vector ? 'vector<' . $element->name . '>' : 'hash<' . $element->name . ',string>');
 	}
@@ -171,15 +169,14 @@ final class library_collection extends type_definition implements standard_colle
 	/** Match the compiler-selected source origin and exact canonical arguments. */
 	public static function authored(type_definition $type): ?self
 	{
-		if (!$type instanceof record_type_definition || ($application = $type->application) === null) return null;
-		$origin = $application->origin;
-		$family = $origin->standard_family;
-		if ($family === null || $origin->root()->type_availability->source_collection !== $family) return null;
-		$arguments = $application->arguments;
-		if ($family === 'hash' && count($arguments) === 2 && $arguments[1] === type_string::instance()
-			&& $arguments[0] instanceof owned_callable_type) {
-			return Library_Regex_Callback::authored_table($arguments[0]);
+		if (!$type instanceof published_collection_application || !($shape = $type->source_arguments())) return null;
+		$family = $shape->collection_family();
+		$element = $shape->collection_element();
+		$key = $shape->collection_key();
+		if ($family === 'hash' && $key === type_string::instance() && $element instanceof owned_callable_type) {
+			return Library_Regex_Callback::authored_table($element);
 		}
+		$arguments = $key === null ? [$element] : [$element, $key];
 		$resolved = array_map(static fn(type_definition $argument) => self::authored($argument) ?? $argument, $arguments);
 		if (($family === 'vector' && count($resolved) === 1
 			|| $family === 'hash' && count($resolved) === 2 && $resolved[1] === type_string::instance())
@@ -560,7 +557,9 @@ enum library_value: string
 		$key = isset($parts[3]) ? type_registry::resolve(type_registry::scalar_source_spelling($parts[3])) : null;
 		if (!$element || (isset($parts[3]) && !$key)) return null;
 		$type = type_registry::specialize($parts[1], $element, $key);
-		return ($type instanceof vector_type_definition || $type instanceof hash_type_definition) && $type->name === $identity ? $type : null;
+		return $type instanceof native_index_storage_type && $type->name === $identity
+			&& $type->collection_family() === $parts[1] && $type->collection_element() === $element
+			&& $type->collection_key() === $key ? $type : null;
 	}
 
 	/** Recover the canonical source identity for an installed slot. */
@@ -652,16 +651,10 @@ final class library_function extends runtime_function
 	{
 		foreach ([...$this->parameters, $this->return_type_def()] as $type) {
 			if ($type instanceof aggregate_result_type_definition) $type = $type->payload_type;
-			while (($type = Library_Regex_Callback::archive_row($type) ?? $type) instanceof library_collection) {
-				if (!isset($bindings[$type->family])) return false;
-				$type = $type->element;
+			while (($type = Library_Regex_Callback::archive_row($type) ?? $type) instanceof standard_collection_arguments) {
+				if (!isset($bindings[$type->collection_family()])) return false;
+				$type = $type->collection_element();
 			}
-			$family = match (true) {
-				$type instanceof vector_type_definition => 'vector',
-				$type instanceof hash_type_definition => 'hash',
-				default => null,
-			};
-			if ($family !== null && !isset($bindings[$family])) return false;
 		}
 		return true;
 	}
@@ -673,7 +666,7 @@ final class library_function extends runtime_function
 			if (($row = Library_Regex_Callback::archive_row($type)) !== null) {
 				return Library_Regex_Callback::type($resolve($row));
 			}
-			if (!$type instanceof vector_type_definition && !$type instanceof hash_type_definition && !$type instanceof library_collection) return $type;
+			if (!$type instanceof standard_collection_arguments) return $type;
 			$record = $resolve($type);
 			$matches = $type instanceof library_collection
 				? (library_collection::authored($record) ?? library_collection::authored_nullable_regex_row($record)) === $type

@@ -202,7 +202,7 @@ trait Lowered_Errors
 		$derived = $type === 'exception' && (($source instanceof shared_record_type_definition && $this->published_exception($source, $requirements))
 			|| ($e instanceof ast_this_expression && $this->exception_receiver !== null && $requirements?->provides('authored-derived-exception')));
 		if ($type === 'exception' && !$exact && !$derived) $requirements?->require_at('exceptions', $e);
-		if ($type === 'exception' && $conversion === value_conversion::require_owner) {
+		if ($type === 'exception' && self::requires_owner($conversion)) {
 			$slot = $this->error_value($e, $type, requirements: $requirements, snapshot: $snapshot);
 			if ($exact || $derived) $this->function->define(scalar_opcode::error_require, [$slot]);
 			else $this->function->instructions[] = lowered_runtime_call::require_exception($slot);

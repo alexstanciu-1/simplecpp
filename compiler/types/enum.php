@@ -91,7 +91,7 @@ final class enum_type_definition extends type_definition implements nullable_pro
 	{
 		$this->backing = $backing;
 		$this->value_function = new runtime_function('enum_value', [$this], $backing,
-			$backing === type_string::instance() ? 'scpp_enum_value_' . Cpp_Identifier::qualified_path($this->name)
+			$backing->scalar_kind() === value_kind::string ? 'scpp_enum_value_' . Cpp_Identifier::qualified_path($this->name)
 				: 'static_cast<' . $backing->cpp_type() . '>', $backing->cpp_headers()[0]);
 		$links = self::$links[$this];
 		$links->from_value = null;
@@ -220,9 +220,9 @@ final class enum_type_definition extends type_definition implements nullable_pro
 		$function = $cached?->get();
 		if ($function !== null) return $function;
 		$backing = $this->backing();
-		if ($nullable && $backing !== type_string::instance()) throw new \LogicException('Nullable enum lookup is unavailable');
+		if ($nullable && $backing->scalar_kind() !== value_kind::string) throw new \LogicException('Nullable enum lookup is unavailable');
 		$name = $nullable ? 'enum_try_from_value' : 'enum_from_value';
-		$input = $backing === type_string::instance() ? $backing : type_int64::instance();
+		$input = $backing->scalar_kind() === value_kind::string ? $backing : type_int64::instance();
 		$function = new runtime_function($name, [$input], $nullable ? $this->nullable : $this,
 			'scpp_' . $name . '_' . Cpp_Identifier::qualified_path($this->name), $input->cpp_headers()[0]);
 		if ($nullable) $links->try_from_value = \WeakReference::create($function);
@@ -233,7 +233,7 @@ final class enum_type_definition extends type_definition implements nullable_pro
 	/** Integer backing values use the binding's direct cast; other operations publish a helper. */
 	public function helper_usage(dependency_use $operation): int /** uint8 */
 	{
-		return $operation === dependency_use::enum_value && $this->backing() !== type_string::instance() ? 0 : $operation->value;
+		return $operation === dependency_use::enum_value && $this->backing()->scalar_kind() !== value_kind::string ? 0 : $operation->value;
 	}
 
 	/** Select a concrete helper without allocating a call-site signature. */

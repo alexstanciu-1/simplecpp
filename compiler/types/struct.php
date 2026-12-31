@@ -86,7 +86,8 @@ final class standard_collection_application implements standard_collection_argum
 }
 
 /** Nominal record payload/layout identity, distinct from its source value storage contract. */
-final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type, nullable_provider
+final class record_type_definition extends inheritable_type_definition implements dependency_watcher, iterable_type, nullable_provider,
+	published_collection_application, default_construction_provider
 {
 	use concrete_async_task;
 	use collection_specializations;
@@ -167,6 +168,15 @@ final class record_type_definition extends inheritable_type_definition implement
 	}
 
 	/** METHODS */
+	/** Inactive payloads and private archive construction cannot be synthesized from a field list. */
+	public function default_construction(): default_construction
+	{
+		if ($this->declaration->archive_construction_forbidden() || ($this->declaration instanceof ast_payload_enum_declaration)) {
+			return default_construction::unavailable;
+		}
+		return $this->requires_constructor_inputs() ? default_construction::deferred : default_construction::record;
+	}
+
 	/** A matching declaration name or field shape never grants a standard role. */
 	public function standard_arguments(): ?standard_collection_arguments
 	{
@@ -1378,7 +1388,7 @@ final class record_type_definition extends inheritable_type_definition implement
 			return true;
 		}
 		return $type instanceof fixed_array_type || $type instanceof enum_type_definition
-			|| $type === type_bool::instance() || ($type !== null && type_registry::is_numeric_scalar($type));
+			|| $type?->scalar_kind() === value_kind::boolean || ($type !== null && type_registry::is_numeric_scalar($type));
 	}
 
 	/** Struct fields permit an empty class handle even when a value of the declared type requires presence. */
@@ -1403,7 +1413,7 @@ final class record_type_definition extends inheritable_type_definition implement
 }
 
 /** Canonical identity of a strong owner or weak observer of an application record. */
-abstract class record_handle_definition extends type_definition implements modified_value, record_owner_type
+abstract class record_handle_definition extends type_definition implements modified_value, record_owner_type, default_construction_provider
 {
 	use copyable_value_type;
 	use concrete_async_task;
@@ -1425,6 +1435,11 @@ abstract class record_handle_definition extends type_definition implements modif
 	{
 		return $source instanceof self && Resolved_Value::storage_mode($source) === Resolved_Value::storage_mode($this)
 			&& $source->payload->derives_from($this->payload);
+	}
+
+	final public function default_construction(): default_construction
+	{
+		return Resolved_Value::allows_absence($this) ? default_construction::empty : default_construction::deferred;
 	}
 
 	final public function record_owner(): self
@@ -1479,13 +1494,13 @@ abstract class strong_record_type_definition extends record_handle_definition im
 	{
 		$first = $value->left->type_def() === $this;
 		$peer_type = ($first ? $value->right : $value->left)->type_def();
-		$compatible = $peer_type === type_null::instance() || $this->admits_identity($peer_type);
+		$compatible = $peer_type->scalar_kind() === value_kind::null || $this->admits_identity($peer_type);
 		if (!$compatible || !in_array($value->operator, [
 			binary_operator::equal, binary_operator::not_equal, binary_operator::identical, binary_operator::not_identical], true)) {
 			throw new diagnostic($value->source(), $value->byte_start(), static::COMPARISON_ERROR);
 		}
 		$comparison = match (true) {
-			$peer_type !== type_null::instance() => owner_comparison::identity,
+			$peer_type->scalar_kind() !== value_kind::null => owner_comparison::identity,
 			$first => owner_comparison::left_presence,
 			default => owner_comparison::right_presence,
 		};
@@ -1732,7 +1747,7 @@ final class shared_record_type_definition extends strong_record_type_definition 
 			if ($source->payload === $this->payload) return $check ? value_conversion::require_owner : value_conversion::identity;
 			return $check ? value_conversion::require_owner_view : value_conversion::owner_view;
 		}
-		if (!$this->required && $source === type_null::instance()
+		if (!$this->required && $source->scalar_kind() === value_kind::null
 			&& ($context === conversion_context::assignment || $context === conversion_context::typed_destination)) {
 			return value_conversion::empty_owner;
 		}

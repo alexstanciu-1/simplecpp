@@ -102,7 +102,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	public function prepare_key(ast_expression $key): void
 	{
 		$type = $key->type_def();
-		if ($type !== type_int64::instance() && $type !== type_string::instance()) {
+		if (!self::word_input($type) && $type->scalar_kind() !== value_kind::string) {
 			throw new diagnostic($key->source(), $key->byte_start(), 'Boxed container key requires int or string');
 		}
 	}
@@ -492,6 +492,12 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return $target . ' = scpp::boxed_' . $operator->name . '_' . $this->name . '(' . $target . ')';
 	}
 
+	/** Keys and direct box transport take a complete signed word without a width conversion. */
+	protected static function word_input(type_definition $source): bool
+	{
+		return $source->integer_is_signed() && $source->integer_value_bits() === 63 && self::integer_input($source);
+	}
+
 	/** Only published scalar integers whose full domain fits the canonical payload can be boxed. */
 	public static function integer_input(type_definition $source): bool
 	{
@@ -535,8 +541,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	/** Match the published structural list's scalar factories and the selected box domain. */
 	public function exports_scalar(type_definition $element): bool
 	{
-		return in_array($element, [type_int64::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
-			&& $this->accepts_scalar($element);
+		return self::direct_scalar($element) && $this->accepts_scalar($element);
 	}
 
 	protected function flavor_mask(ast_node $site): int /** uint8 */
@@ -606,9 +611,8 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	{
 		if (self::has_private_packed_history()
 			&& in_array($context, [conversion_context::typed_destination, conversion_context::assignment, conversion_context::explicit_cast], true)) {
-			if (in_array($target, [type_bool::instance(), type_float64::instance(), type_int64::instance()], true)) return true;
+			if (self::direct_scalar($target)) return true;
 			if (self::integer_input($target)) return $context !== conversion_context::assignment;
-			if ($target === type_string::instance()) return true;
 		}
 		return in_array($target->name, type_registry::INLINE_BOXED_SCALARS['extraction'][$context->name] ?? [], true);
 	}
@@ -629,7 +633,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		}
 		$type = $key->type_def();
 		if ($key->source()->flavor === flavor::php
-			&& ($type === type_int64::instance() || (self::has_private_string_keys() && $type === type_string::instance()))) return;
+			&& (self::word_input($type) || (self::has_private_string_keys() && $type->scalar_kind() === value_kind::string))) return;
 		$accepted = self::has_private_string_keys() ? 'integer or string key' : 'integer key';
 		throw new diagnostic($key->source(), $key->byte_start(), "Private boxed table indexing requires a PHP-flavor $accepted");
 	}
@@ -759,6 +763,16 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	public function box_cpp(ast_expression $syntax, string $value): string
 	{
 		throw new \LogicException('Inline scalar profile requires LLVM 2');
+	}
+
+	/** A packed scalar crosses unchanged only when its kind has a direct payload slot. */
+	private static function direct_scalar(type_definition $type): bool
+	{
+		return match ($type->scalar_kind()) {
+			value_kind::boolean, value_kind::floating, value_kind::string => true,
+			value_kind::integer => self::word_input($type),
+			default => false,
+		};
 	}
 
 	public static function has_private_tables(): bool

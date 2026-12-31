@@ -340,7 +340,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 		}
 		if ($peer->left === value_projection::nullable && $peer->right === value_projection::nullable) {
 			$equal = "($equal || (!$lp && !$rp))";
-		} elseif ($lb !== null && $rb !== null && $execution !== type_bool::instance()) {
+		} elseif ($lb !== null && $rb !== null && $execution?->scalar_kind() !== value_kind::boolean) {
 			$equal = "($equal || ($lb[0] && $rb[0] && ($lb[1] == $rb[1])))";
 		}
 		return $operator !== $peer->operator ? '!' . $equal : $equal;
@@ -355,7 +355,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 		$boolean = match ($projection) {
 			value_projection::false_sentinel => ["!$present", 'false'],
 			value_projection::bool_sentinel => ["!$present", $split ? "bool($value)" : "($name).is_true()"],
-			default => $type->operand_payload() === type_bool::instance() ? [$present, $value] : null,
+			default => $type->operand_payload()->scalar_kind() === value_kind::boolean ? [$present, $value] : null,
 		};
 		return [$present, $value, $boolean];
 	}
@@ -392,8 +392,13 @@ trait writable_nullable_payload
 }
 
 /** The inline optional owns the only ordinary carrier payload. */
-abstract class nullable_type_definition extends carrier_type_definition implements modified_value
+abstract class nullable_type_definition extends carrier_type_definition implements modified_value, default_construction_provider
 {
+	final public function default_construction(): default_construction
+	{
+		return default_construction::absent;
+	}
+
 	/** Require a state-preserving comparison. Checked extraction alone cannot prove identity. */
 	final public function supports_identity(flavor $flavor): bool
 	{
@@ -744,7 +749,7 @@ final class nullable_record_type_definition extends application_optional_type im
 		$payload = $optional ? $type->operand_payload() : $type;
 		$known = $payload instanceof enum_type_definition
 			? $payload->prepared() && $payload->backing()->integer_fits_int64()
-			: $optional && ($payload === type_string::instance() || $payload === type_bool::instance()
+			: $optional && (in_array($payload->scalar_kind(), [value_kind::string, value_kind::boolean], true)
 				|| (type_registry::is_numeric_scalar($payload)
 					&& ($payload->scalar_kind() === value_kind::floating || $payload->integer_fits_int64())));
 		return $known && Element_Provider::range($type);
@@ -865,26 +870,30 @@ final class aggregate_result_type_definition extends result_type_definition
 	/** The staged owner result supports copyable strong and weak handles to authored structs. */
 	public static function authored_owner(type_definition $type): bool
 	{
-		return ($type instanceof shared_record_type_definition || $type instanceof weak_record_type_definition)
-			&& $type->payload->declaration->kind === record_kind::structure
-			&& $type->payload->application?->origin->standard_family === null
+		$mode = Resolved_Value::storage_mode($type);
+		$payload = Resolved_Value::record_owner($type)?->payload;
+		return ($mode === value_storage_mode::shared || $mode === value_storage_mode::weak)
+			&& $type->supports_value_copy() && $payload?->declaration->kind === record_kind::structure
+			&& $payload->application?->origin->standard_family === null
 			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
 	}
 
 	/** A required authored data-class value uses the same checked shared-owner result. */
 	public static function authored_checked_class(type_definition $type): bool
 	{
-		return $type instanceof shared_record_type_definition && $type->required
-			&& $type->payload->declaration->kind === record_kind::class_type && $type->payload->declaration->is_data
-			&& $type->payload->application === null && !$type->payload->exception_descendant()
+		$payload = Resolved_Value::record_owner($type)?->payload;
+		return Resolved_Value::storage_mode($type) === value_storage_mode::shared && !Resolved_Value::allows_absence($type)
+			&& $payload?->declaration->kind === record_kind::class_type && $payload->declaration->is_data
+			&& $payload->application === null && !$payload->exception_descendant()
 			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
 	}
 
 	/** Source-only unique results deliver a general owner through the tagged aggregate. */
 	public static function authored_unique(string $family, type_definition $type): bool
 	{
-		return ($family === 'result' || $family === 'result_or_bool') && $type instanceof unique_record_type_definition
-			&& $type->payload->declaration->kind === record_kind::structure && $type->payload->application === null
+		$payload = Resolved_Value::record_owner($type)?->payload;
+		return ($family === 'result' || $family === 'result_or_bool') && Resolved_Value::storage_mode($type) === value_storage_mode::unique
+			&& $payload?->declaration->kind === record_kind::structure && $payload->application === null
 			&& defined(type_registry::class . '::AUTHORED_UNIQUE_RESULTS') && type_registry::AUTHORED_UNIQUE_RESULTS;
 	}
 

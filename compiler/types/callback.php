@@ -3,8 +3,20 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** A source can deliver a native pointer after validating the occurrence's environment. */
+interface pointer_callable_source
+{
+	public function pointer_signature(ast_expression $site): callback_type_definition;
+}
+
+/** An owning destination must be able to acquire the source's saved environment. */
+interface owning_callable_source
+{
+	public function owned_signature(ast_expression $site): callback_type_definition;
+}
+
 /** A callable signature owned by its declaring parameter, with canonical component types. */
-final class callback_type_definition extends type_definition implements reference_call_node
+final class callback_type_definition extends type_definition implements reference_call_node, pointer_callable_source, owning_callable_source
 {
 	use stored_value_type;
 
@@ -79,17 +91,21 @@ final class callback_type_definition extends type_definition implements referenc
 		return $other instanceof self && $other->result === $this->result && $other->inputs === $this->inputs && $other->variadic_slot === $this->variadic_slot && $other->modes === $this->modes && $other->reference_origin === $this->reference_origin;
 	}
 
-	/** Only capture-free closures can cross the native function-pointer boundary. */
+	public function pointer_signature(ast_expression $site): self
+	{
+		return $this;
+	}
+
+	public function owned_signature(ast_expression $site): self
+	{
+		return $this;
+	}
+
+	/** A native pointer cannot carry an environment. Its result and parameter modes must match exactly. */
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$source = $value->type_def();
-		if ($source instanceof lambda_type_definition && $source->has_capture) {
-			throw new diagnostic($value->source(), $value->byte_start(), 'Typed callbacks require a capture-free callable');
-		}
-		if ($source instanceof lambda_type_definition && !$source->admits_pointer()) {
-			throw new diagnostic($value->source(), $value->byte_start(), 'Reference-returning callbacks require a target without parameter defaults');
-		}
-		if ($this->matches($source instanceof lambda_type_definition ? $source->signature : $source)) {
+		if ($source instanceof pointer_callable_source && $this->matches($source->pointer_signature($value))) {
 			return value_conversion::identity;
 		}
 		throw new diagnostic($value->source(), $value->byte_start(), 'Expected exact callback signature ' . $this->name);
@@ -190,7 +206,7 @@ final class callable_signature_index
 }
 
 /** Explicit callable storage owns a copy of its target and has an absent default state. */
-final class owned_callable_type extends type_definition implements presence_test_type, default_reset_type, reference_call_node
+final class owned_callable_type extends type_definition implements presence_test_type, default_reset_type, reference_call_node, owning_callable_source, default_construction_provider
 {
 	use copyable_value_type;
 	use collection_specializations;
@@ -200,6 +216,11 @@ final class owned_callable_type extends type_definition implements presence_test
 		$inputs = [];
 		foreach ($signature->inputs as $i => $input) $inputs[] = $signature->input_spelling($i);
 		parent::__construct('function<' . $signature->result->name . $signature->result_suffix() . '(' . implode(',', $inputs) . ')>');
+	}
+
+	public function default_construction(): default_construction
+	{
+		return default_construction::empty;
 	}
 
 	public function storage_facts(): int /** uint32 */
@@ -255,22 +276,24 @@ final class owned_callable_type extends type_definition implements presence_test
 		return 'static_cast<bool>(' . $value . ')';
 	}
 
-	/** Erasure preserves the exact signature and admits only independently copyable environments. */
+	public function owned_signature(ast_expression $site): callback_type_definition
+	{
+		return $this->signature;
+	}
+
+	/** Validate environment delivery before matching the exact erased signature. */
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$source = $value->type_def();
-		if ($source instanceof lambda_type_definition) {
-			if ($source->has_borrow) throw new diagnostic($value->source(), $value->byte_start(), 'Owned callable cannot erase a borrowed environment');
-			if ($source->has_defaults) throw new diagnostic($value->source(), $value->byte_start(), 'Owned callable cannot erase parameter defaults');
+		if ($source instanceof owning_callable_source && $this->signature->matches($source->owned_signature($value))) {
+			return value_conversion::identity;
 		}
-		$signature = $source instanceof self || $source instanceof lambda_type_definition ? $source->signature : $source;
-		if ($this->signature->matches($signature)) return value_conversion::identity;
 		throw new diagnostic($value->source(), $value->byte_start(), 'Expected exact callable signature ' . $this->name);
 	}
 }
 
 /** Each prepared lambda expression owns its distinct concrete type. Its signature is structural. */
-final class lambda_type_definition extends type_definition
+final class lambda_type_definition extends type_definition implements pointer_callable_source, owning_callable_source
 {
 	use stored_value_type;
 
@@ -290,6 +313,23 @@ final class lambda_type_definition extends type_definition
 	public function admits_pointer(): bool
 	{
 		return !$this->has_capture && (!$this->has_defaults || $this->signature->reference_origin === null);
+	}
+
+	/** Preserve the distinct diagnostics for captures and defaults on a reference result. */
+	public function pointer_signature(ast_expression $site): callback_type_definition
+	{
+		if ($this->has_capture) throw new diagnostic($site->source(), $site->byte_start(), 'Typed callbacks require a capture-free callable');
+		if (!$this->admits_pointer()) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Reference-returning callbacks require a target without parameter defaults');
+		}
+		return $this->signature;
+	}
+
+	public function owned_signature(ast_expression $site): callback_type_definition
+	{
+		if ($this->has_borrow) throw new diagnostic($site->source(), $site->byte_start(), 'Owned callable cannot erase a borrowed environment');
+		if ($this->has_defaults) throw new diagnostic($site->source(), $site->byte_start(), 'Owned callable cannot erase parameter defaults');
+		return $this->signature;
 	}
 
 	/** The native callable type has no standalone spelling. */

@@ -26,7 +26,10 @@ final class Type_Resolution
 	/** Pack eligibility belongs to the source publication. Use the actual element identity in the body. */
 	public static function pack_element(type_definition $type): type_definition
 	{
-		return $type instanceof record_type_definition ? $type->application->arguments[0] : $type->write_type();
+		if ($type instanceof published_collection_application) {
+			return $type->standard_arguments()?->collection_element() ?? throw new \LogicException('Unpublished variadic pack');
+		}
+		return $type instanceof standard_collection_arguments ? $type->collection_element() : $type->write_type();
 	}
 
 	/** Runtime types resolve directly. Application types register a body watch even when lookup fails. */
@@ -287,7 +290,7 @@ final class Type_Resolution
 		return inline_box_type_definition::has_private_packed_history() && $input instanceof inline_box_type_definition
 			&& $type->inputs === [$input] && $type->input_mode(0) === passing_mode::value
 			&& $type->variadic_slot === null && $type->reference_origin === null
-			&& ($type->result === type_bool::instance() || $type->result === $input);
+			&& (($type->result->scalar_kind() === value_kind::boolean) || ($type->result === $input));
 	}
 
 	/** A result protocol belongs to the return slot, never to an input slot. */
@@ -301,7 +304,7 @@ final class Type_Resolution
 	/** Use the verified managed collection transport for ordinary by-value callbacks. */
 	public static function authored_callback_collection(?type_definition $type): bool
 	{
-		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
+		if (!Generic_Policy::projected_locals() || !$type instanceof published_collection_application) return false;
 		// The published vector call adapters also serve profiles without compact collection slots.
 		if (self::callback_position($type, 'positions')
 			|| self::authored_callback_hash($type)) return true;
@@ -311,7 +314,7 @@ final class Type_Resolution
 	/** The qualified word hash keeps its compiler-selected source origin. */
 	public static function authored_callback_hash(type_definition $type): bool
 	{
-		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition) return false;
+		if (!Generic_Policy::projected_locals() || !$type instanceof published_collection_application) return false;
 		$arguments = $type->source_arguments();
 		return $arguments?->collection_key() !== null
 			&& Collection_Transport::matches('callback', 'entries', $arguments->collection_element(), $arguments->collection_key());
@@ -414,7 +417,7 @@ final class Type_Resolution
 	public static function callback_component(?type_definition $type, passing_mode $mode = passing_mode::value): bool
 	{
 		if ($mode === passing_mode::value && self::authored_callback_collection($type)) return true;
-		if ($type instanceof record_type_definition) $type = self::published_collection($type) ?? $type;
+		if ($type !== null) $type = self::published_collection($type) ?? $type;
 		return $type !== null && !($type instanceof generator_type_definition || ($type instanceof record_type_definition && $mode !== passing_mode::readonly_reference)
 			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition || $type instanceof inline_box_type_definition);
 	}
@@ -490,7 +493,7 @@ final class Type_Resolution
 	/** Inspect a published contract without leaking its native storage into a provider application. */
 	public static function published_collection(type_definition $type): ?type_definition
 	{
-		if (!$type instanceof record_type_definition || !($arguments = $type->standard_arguments())) return null;
+		if (!$type instanceof published_collection_application || !($arguments = $type->standard_arguments())) return null;
 		$element = $arguments->collection_element();
 		return self::collection($arguments->collection_family(), self::published_collection($element) ?? $element, $arguments->collection_key());
 	}
@@ -498,7 +501,7 @@ final class Type_Resolution
 	/** Qualified compact collections use ordinary managed record call slots. */
 	public static function authored_value_call_collection(type_definition $type, bool $dispatch_result = false): bool
 	{
-		if (!Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
+		if (!Generic_Policy::projected_locals() || !Generic_Policy::compact_buffers() || !$type instanceof published_collection_application
 			|| !$type->supports_value_copy() || ($type->storage_facts() & Value_Storage::MANAGED) === 0) return false;
 		$arguments = $type->source_arguments();
 		if (!$arguments) return false;
@@ -828,7 +831,7 @@ final class Type_Resolution
 			}
 			return $sparse ? new sparse_buffer_type_definition($element) : $element->buffer_type($wide, $inline);
 		}
-		if (in_array($family, ['result_or_false', 'result_or_bool'], true) && Resolved_Value::payload($element) === type_bool::instance()) {
+		if (in_array($family, ['result_or_false', 'result_or_bool'], true) && (Resolved_Value::payload($element)->scalar_kind() === value_kind::boolean)) {
 			throw new diagnostic($child->source(), $child->byte_start(), 'Boolean payload overlaps the result sentinel. Use result<bool>');
 		}
 		if ($family === 'result') {
@@ -955,7 +958,7 @@ final class Type_Resolution
 	{
 		if ($element instanceof nullable_record_type_definition && !$element->supports_collection_copy()) return null;
 		// Collection publication must not turn an explicit inline class back into its default shared type.
-		if ($element instanceof record_type_definition && $element->default_type() !== $element) return null;
+		if ($element->default_type() !== $element) return null;
 		$family = type_registry::STORAGE_FAMILIES[$family] ?? $family;
 		$published = type_registry::specialize($family, $element, $key);
 		if ($published !== null) return $published;

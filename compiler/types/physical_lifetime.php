@@ -117,8 +117,8 @@ final class Lifetime_Evidence
 				if (!self::guarded_fields($child, $implicit, false)) return false;
 				continue;
 			}
-			if ($managed && (($child instanceof shared_record_type_definition)
-				|| (($child instanceof nullable_type_definition) && ($child->operand_payload()->scalar_kind() === value_kind::string)))) continue;
+			if ($managed && (Resolved_Value::storage_mode($child) === value_storage_mode::shared
+				|| (Resolved_Value::allows_absence($child) && Resolved_Value::payload($child)?->scalar_kind() === value_kind::string))) continue;
 			if (!in_array($child->scalar_kind(), [value_kind::string, value_kind::boolean], true)
 				&& !type_registry::is_numeric_scalar($child)) return false;
 		}

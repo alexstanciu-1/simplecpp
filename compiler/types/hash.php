@@ -4,7 +4,8 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Published hash<V,K> identity; e.g. hash<int,string>. Empty construction, keyed writes and value-copy reads are supported. */
-abstract class hash_type_definition extends type_definition implements indexed_collection_type, native_index_storage_type, counted_collection_type, membership_type, retained_element_provider
+abstract class hash_type_definition extends type_definition implements indexed_collection_type, native_index_storage_type, counted_collection_type,
+	membership_type, retained_element_provider, default_construction_provider
 {
 	use indexed_entry_read;
 	use checked_indexed_mutation;
@@ -25,6 +26,11 @@ abstract class hash_type_definition extends type_definition implements indexed_c
 	}
 
 	/** METHODS */
+	public function default_construction(): default_construction
+	{
+		return default_construction::collection;
+	}
+
 	public function collection_family(): string
 	{
 		return 'hash';
@@ -51,7 +57,7 @@ abstract class hash_type_definition extends type_definition implements indexed_c
 	{
 		$value = $this->value_type;
 		if ($value === type_uint8::instance() && $this->key_type === type_int64::instance()) return null;
-		if ($value !== type_bool::instance() && !$value->integer_fits_int64()
+		if ($value->scalar_kind() !== value_kind::boolean && !$value->integer_fits_int64()
 			&& !($value instanceof enum_type_definition && $value->storage()->integer_fits_int64())) return null;
 		return match ($this->key_type) {
 			type_int64::instance() => generic_collection_layout::hash_int64,

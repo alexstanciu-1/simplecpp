@@ -1,0 +1,72 @@
+class Special extends Exception {}
+class Base {}
+class Child extends Base {}
+
+function accept_error(Exception $error):void {
+    echo "call";
+}
+function widen(bool $present):Exception {
+    $error ?Special = null;
+    if ($present) { $error = new Special(); }
+    return $error;
+}
+function forward_required(?Special $error):Exception {
+    return $error;
+}
+function optional(?Special $error):?Exception {
+    return $error;
+}
+function clear_source(?Special &$error):int {
+    $error = null;
+    return 0;
+}
+function snapshot(?Special $error, int $ignored):?Exception {
+    return $error;
+}
+function observe(?Exception $error):void {
+    if ($error) { echo "present"; }
+    else { echo "absent"; }
+}
+
+$mode = cli_argc();
+$source ?Special = null;
+if ($mode === 1) { $source = new Special(); }
+$maybe ?Exception = $source;
+observe($source);
+observe($maybe);
+observe(optional($source));
+if ($mode === 1 || $mode === 2) {
+    echo "C";
+    accept_error($source);
+}
+if ($mode === 1 || $mode === 3) {
+    echo "L";
+    $local Exception = $source;
+    echo "local";
+}
+if ($mode === 1 || $mode === 4) {
+    echo "R";
+    widen($mode === 1);
+    echo "return";
+}
+if ($mode === 6) {
+    echo "E";
+    accept_error($maybe);
+}
+if ($mode === 7) {
+    echo "B";
+    $child ?Child = null;
+    if (cli_argc() === 1) { $child = new Child(); }
+    $base Base = $child;
+}
+if ($mode === 1 || $mode === 8) {
+    echo "F";
+    observe(forward_required($source));
+}
+if ($mode === 1) {
+    echo "S";
+    observe(snapshot($source, clear_source($source)));
+    observe($source);
+}
+echo "end";
+return 0;

@@ -13,6 +13,12 @@ final class type_void extends type_definition
 		parent::__construct('void');
 	}
 
+	/** A return-only contract has no argument slot, even when the corresponding task is available. */
+	public function supports_async_parameter(): bool
+	{
+		return false;
+	}
+
 	public function cpp_type(): string
 	{
 		return 'void';

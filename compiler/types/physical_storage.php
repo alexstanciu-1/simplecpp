@@ -108,7 +108,7 @@ final class Physical_Storage
 	/** Published nullable text can reserve a byte inside the payload. Compact cells retain a handle. */
 	private function optional_leaf(nullable_type_definition $type): ?physical_type_description
 	{
-		if (($type === type_nullable_string::instance()) && ($this->projection || Generic_Policy::projected_locals())) {
+		if (self::published_optional_text($type) && ($this->projection || Generic_Policy::projected_locals())) {
 			$layout = nullable_type_definition::reserved_layout('nullable_string');
 			if ($layout === null) return null;
 			return $this->description($type, physical_representation::tagged,
@@ -284,7 +284,14 @@ final class Physical_Storage
 	/** The owner and its operations must agree on the projected inline encoding. */
 	public static function compact_text_cell(type_definition $element, bool $inline): bool
 	{
-		return $inline && Generic_Policy::projected_locals() && ($element === type_nullable_string::instance());
+		return $inline && Generic_Policy::projected_locals() && self::published_optional_text($element);
+	}
+
+	/** Scalar kind alone cannot authorize an optional payload's reserved representation. */
+	private static function published_optional_text(type_definition $type): bool
+	{
+		$payload = Resolved_Value::payload($type);
+		return $payload?->scalar_kind() === value_kind::string && type_registry::specialize('nullable', $payload) === $type;
 	}
 
 	/** Scalar and inline signed-word record arms share a word-aligned payload after the tag.
@@ -298,7 +305,7 @@ final class Physical_Storage
 		$bytes = 8;
 		foreach ($record->fields as $field) {
 			$arm = $field->type_def();
-			if ($arm === type_bool::instance() || type_registry::is_numeric_scalar($arm)) continue;
+			if ($arm->scalar_kind() === value_kind::boolean || type_registry::is_numeric_scalar($arm)) continue;
 			if (!$arm instanceof record_type_definition || !$arm->supports_inline_layout() || $arm->base() !== null
 				|| $arm->declaration->kind !== record_kind::structure || $arm->declaration->is_restricted_union
 				|| $arm->polymorphic() || $arm->declaration->methods !== [] || !$arm->declaration->fields
@@ -373,7 +380,7 @@ final class Physical_Storage
 
 	public static function byte_member(type_definition $type): bool
 	{
-		return $type === type_uint8::instance();
+		return $type->integer_value_bits() === 8 && !$type->integer_is_signed();
 	}
 
 	/** Native and boxed storage has a fixed layout independent of semantic eligibility. */

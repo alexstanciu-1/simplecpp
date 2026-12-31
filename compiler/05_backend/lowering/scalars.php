@@ -222,8 +222,9 @@ final class Scalar_Lowering
 				$parameter_types[$i] = $error_type;
 				$source_snapshot = $p->mode === passing_mode::value && Generic_Policy::projected_locals()
 					&& !$fn->is_async && !$fn->exported && !($fn->parent instanceof ast_method_owner) && !$fn->generic_parameters;
+				// Both derived forms pass the address of a retained slot. Only a required conversion checks its contents.
 				if ($error_type === 'exception' && $type instanceof shared_record_type_definition
-					&& ($p->mode !== passing_mode::value || ($source_snapshot && $type->required && $fn->reference_return_origin === null))) {
+					&& ($p->mode !== passing_mode::value || ($source_snapshot && $fn->reference_return_origin === null))) {
 					$derived_exception_inputs[$i] = true;
 				}
 				if ($source_snapshot && $type instanceof type_exception) $root_exception_inputs[$i] = true;

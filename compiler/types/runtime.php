@@ -160,7 +160,7 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	/** Weak maps preserve their own liveness policy and never bind to the standard map provider. */
 	private static function projected_container(type_definition $type): bool
 	{
-		return $type instanceof vector_type_definition || ($type instanceof hash_type_definition && !$type instanceof weak_hash_type);
+		return $type instanceof native_index_storage_type && !$type instanceof weak_hash_type;
 	}
 }
 
@@ -500,7 +500,7 @@ final class prepared_collection_scan extends runtime_function
 		$this->delivery = scan_delivery::read;
 		$element = $read?->type_def();
 		$receiver = $source->member_type();
-		if ($element instanceof record_type_definition && $receiver instanceof record_type_definition && $receiver->standard_arguments()) {
+		if ($element instanceof record_type_definition && $receiver instanceof published_collection_application && $receiver->standard_arguments()) {
 			$this->delivery = $predicate && !$needle && ($element->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)
 				? scan_delivery::cursor : scan_delivery::snapshot;
 		}
@@ -530,7 +530,10 @@ final class prepared_collection_factory extends runtime_function
 	public function __construct(string $name, public private(set) ast_collection_literal $construction)
 	{
 		$type = $construction->type_def();
-		parent::__construct($name, [type_registry::integer(), $type->application->arguments[0]], $type, '', '');
+		if (!$type instanceof published_collection_application || !($shape = $type->standard_arguments())) {
+			throw new \LogicException('Expected a prepared standard collection fill');
+		}
+		parent::__construct($name, [type_registry::integer(), $shape->collection_element()], $type, '', '');
 	}
 }
 

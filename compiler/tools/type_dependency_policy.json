@@ -1,4 +1,76 @@
 {
-    "categories": ["declaration", "registration", "physical", "external-abi"],
-    "exceptions": []
+    "categories": [
+        "declaration",
+        "registration",
+        "physical",
+        "external-abi"
+    ],
+    "exceptions": [
+        {
+            "file": "compiler/types/callback.php",
+            "scope": "lambda_type_definition::owned_signature",
+            "rule": "hint",
+            "reference": "callback_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The return annotation names the canonical callable signature. It does not select a source representation.",
+            "contract": "compiler/types/callback.php",
+            "fixture": "compiler/tests/callback_quick.py"
+        },
+        {
+            "file": "compiler/types/callback.php",
+            "scope": "lambda_type_definition::pointer_signature",
+            "rule": "hint",
+            "reference": "callback_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The return annotation names the canonical callable signature. It does not select a source representation.",
+            "contract": "compiler/types/callback.php",
+            "fixture": "compiler/tests/callback_quick.py"
+        },
+        {
+            "file": "compiler/types/callback.php",
+            "scope": "owned_callable_type::owned_signature",
+            "rule": "hint",
+            "reference": "callback_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The return annotation names the canonical callable signature. It does not select a source representation.",
+            "contract": "compiler/types/callback.php",
+            "fixture": "compiler/tests/callback_quick.py"
+        },
+        {
+            "file": "compiler/types/callback.php",
+            "scope": "owning_callable_source::owned_signature",
+            "rule": "hint",
+            "reference": "callback_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The return annotation names the canonical callable signature. It does not select a source representation.",
+            "contract": "compiler/types/callback.php",
+            "fixture": "compiler/tests/callback_quick.py"
+        },
+        {
+            "file": "compiler/types/callback.php",
+            "scope": "pointer_callable_source::pointer_signature",
+            "rule": "hint",
+            "reference": "callback_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The return annotation names the canonical callable signature. It does not select a source representation.",
+            "contract": "compiler/types/callback.php",
+            "fixture": "compiler/tests/callback_quick.py"
+        },
+        {
+            "file": "compiler/types/physical_storage.php",
+            "scope": "Physical_Storage::published_optional_text",
+            "rule": "registry",
+            "reference": "type_registry::specialize(nullable)",
+            "count": 1,
+            "category": "physical",
+            "reason": "The reserved representation and compact buffer cell require the registered optional specialization of this payload.",
+            "contract": "compiler/types/carrier.php",
+            "fixture": "compiler/tests/physical_nullable_storage.php"
+        }
+    ]
 }
