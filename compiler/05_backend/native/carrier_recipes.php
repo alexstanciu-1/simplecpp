@@ -112,7 +112,7 @@ final class Native_Carrier_Recipes
 		foreach (['left', 'right'] as $name) {
 			$operand = $site->$name;
 			array_push($headers, ...$operand->type_def()->cpp_headers());
-			$expressions[] = $site->peer_equality->observation?->lower_operand($operand, $name) ?? $name;
+			$expressions[] = self::comparison_operand($site->peer_equality->observation, $operand, $name);
 		}
 		$carrier = $site->left->type_def() instanceof carrier_type_definition ? $site->left->type_def() : $site->right->type_def();
 		$body = $carrier->lower_prepared_binary($site, $expressions[0], $expressions[1], split: $split);
@@ -129,5 +129,15 @@ final class Native_Carrier_Recipes
 		$setup = '';
 		foreach ($parameters as $parameter) $setup .= "(void)$parameter->name; ";
 		return new cpp_inline_adapter('compare_carriers', $parameters, type_bool::instance(), $setup . "return $body;", false, headers: array_values(array_unique($headers)), variant: $operator->name);
+	}
+
+	/** Observe each operand before evaluation of its sibling can replace its storage. */
+	private static function comparison_operand(?result_observation $observation, ast_expression $syntax, string $operand): string
+	{
+		if ($observation === null) return $operand;
+		$type = $syntax->type_def();
+		if ($type instanceof carrier_type_definition) return $type->lower_result_observation($observation, $operand);
+		if ($type === type_null::instance()) return $syntax instanceof ast_keyword_expression ? 'true' : '((void)(' . $operand . '), true)';
+		return $operand;
 	}
 }

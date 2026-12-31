@@ -6,6 +6,21 @@ These are ongoing implementation rules agreed during compiler review. They do no
 extend the language semantics or authorize unrelated features. The owning language
 specifications remain authoritative.
 
+## Physical operations on prepared expressions
+
+Preparation records the operand types, conversions, selected operation and
+writable destination on the existing syntax. A coalescing update retains the
+same checked target for lookup, insertion and update. The caller evaluates
+the receiver and each key once. An invalidating fallback is rejected before
+lowering. A prepared collection scan records its source operand and how each
+visit obtains its value. A local predicate reuses its original environment.
+
+A shared generic body records requirements against declaration binders.
+Forwarding translates them to the caller's binder positions. Concrete byte
+offsets and backend instructions belong to physical binding and emission.
+Changing a projection invalidates affected callers through the ordinary
+dependency watches even when their syntax is unchanged.
+
 ## One file root and one syntax model
 
 `ast_file_node` is the sole frontend file result. Parsing and local collection happen

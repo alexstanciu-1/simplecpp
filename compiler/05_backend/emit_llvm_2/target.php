@@ -94,20 +94,8 @@ final class Llvm2_Target
 		$services[Runtime_Requirements::PROCESS_CHILD] = 'llvm';
 		$services[Runtime_Requirements::PROCESS_CHANNEL] = 'llvm';
 		$services[Runtime_Requirements::PROCESS_FRAGMENT] = 'llvm';
-		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<hash<string,string>>'])) {
-			$services['authored-sentinel-hash-string'] = 'llvm';
-		}
-		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS[library_value::false_indexed_strings->value])) {
-			$services['authored-sentinel-hash-int-string'] = 'llvm';
-		}
-		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<vector<vector<string>>>'])) {
-			$services['authored-sentinel-vector-string-rows'] = 'llvm';
-		}
-		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS['result_or_false<vector<hash<string,string>>>'])) {
-			$services['authored-sentinel-vector-named-rows'] = 'llvm';
-		}
-		if (isset(type_registry::AUTHORED_AGGREGATE_RESULTS[Library_Regex_Offset::RESULT])) {
-			$services[Library_Regex_Offset::SERVICE] = 'llvm';
+		foreach (type_registry::AUTHORED_AGGREGATE_RESULTS as $service) {
+			if ($service !== '') $services[$service] = 'llvm';
 		}
 		$services['datetime-strtotime-companion'] = 'llvm';
 		$services['curl-lifecycle-companion'] = 'llvm';
@@ -790,12 +778,13 @@ final class Llvm2_Target
 		$stamp = @file_get_contents($root . '/generated/fundamentals.json');
 		$published = [
 			'catalog' => hash_file('sha256', $root . '/metadata/fundamental.json'),
+			'roles' => hash_file('sha256', $root . '/types/sdk_roles.json'),
 			'target' => hash('sha256', self::target_bytes()),
 		];
 		if (async_task_binding::cooperative_words()) {
 			$published['profile'] = 'cooperative-word-v1';
-			$published['registry'] = hash_file('sha256', $root . '/generated/types/registry.php');
 		}
+		$published['registry'] = hash_file('sha256', $root . '/generated/types/registry.php');
 		if (type_registry::INLINE_BOXED_SCALARS !== null) {
 			$box_catalog = $root . '/generated/types/boxed.php';
 			$published['inline_boxed_scalars'] = hash('sha256', file_get_contents($box_catalog)
@@ -804,40 +793,25 @@ final class Llvm2_Target
 		if (!$stamp || json_decode($stamp, true) !== $published) {
 			throw new \RuntimeException('Republish the standalone runtime_2 compiler catalog');
 		}
-		return hash('sha256', self::abi() . $stamp
+		// All lowering and rendering units participate, including newly split traits.
+		// Hash paths relative to the backend so a relocated SDK retains the same identity.
+		$backend = dirname(__DIR__);
+		$inputs = ['emit_llvm/structured.php'];
+		foreach (['lowering', 'emit_llvm_2'] as $directory) {
+			$files = glob("$backend/$directory/*.php", GLOB_NOSORT);
+			if (!$files) throw new \RuntimeException("Missing compiler backend directory $directory");
+			foreach ($files as $file) $inputs[] = $directory . '/' . basename($file);
+		}
+		sort($inputs, SORT_STRING);
+		$identity = hash_init('sha256');
+		hash_update($identity, self::abi() . $stamp
 			. (@hash_file('sha256', "$root/generated/text.json") ?: '')
-			. (@file_get_contents("$root/generated/text.json.sha256") ?: '')
-			. hash_file('sha256', __DIR__ . '/ownership.php')
-			. hash_file('sha256', __DIR__ . '/numeric.php')
-			. hash_file('sha256', __DIR__ . '/boxed.php')
-			. hash_file('sha256', __DIR__ . '/boxed_tables.php')
-			. hash_file('sha256', __DIR__ . '/text.php')
-			. hash_file('sha256', __DIR__ . '/nullable.php')
-			. hash_file('sha256', __DIR__ . '/managed.php')
-			. hash_file('sha256', __DIR__ . '/composition.php')
-			. hash_file('sha256', __DIR__ . '/descriptors.php')
-			. hash_file('sha256', __DIR__ . '/keys.php')
-			. hash_file('sha256', __DIR__ . '/buffers.php')
-			. hash_file('sha256', __DIR__ . '/mutation.php')
-			. hash_file('sha256', __DIR__ . '/returns.php')
-			. hash_file('sha256', __DIR__ . '/datetime.php')
-			. hash_file('sha256', __DIR__ . '/curl.php')
-			. hash_file('sha256', __DIR__ . '/process_peak_rss.php')
-			. hash_file('sha256', __DIR__ . '/process_current_rss.php')
-			. hash_file('sha256', __DIR__ . '/process_shell.php')
-			. hash_file('sha256', __DIR__ . '/process_child.php')
-			. hash_file('sha256', __DIR__ . '/io_stdout.php')
-			. hash_file('sha256', __DIR__ . '/io_stream_owner.php')
-			. hash_file('sha256', __DIR__ . '/filesystem.php')
-			. hash_file('sha256', __DIR__ . '/filesystem_scan_bridge.php')
-			. hash_file('sha256', __DIR__ . '/filesystem_snapshot.php')
-			. hash_file('sha256', __DIR__ . '/filesystem_copy.php')
-			. hash_file('sha256', __DIR__ . '/filesystem_stage.php')
-			. hash_file('sha256', __DIR__ . '/word_result.php')
-			. hash_file('sha256', __DIR__ . '/cooperative_words.php')
-			. hash_file('sha256', __DIR__ . '/cooperative_archive.php')
-			. hash_file('sha256', __DIR__ . '/../lowering/task_frame.php')
-			. hash_file('sha256', __FILE__) . hash_file('sha256', __DIR__ . '/renderer.php')
-			. hash_file('sha256', __DIR__ . '/../emit_llvm/structured.php'));
+			. (@file_get_contents("$root/generated/text.json.sha256") ?: ''));
+		foreach ($inputs as $path) {
+			$digest = hash_file('sha256', "$backend/$path");
+			if ($digest === false) throw new \RuntimeException("Missing compiler backend input $path");
+			hash_update($identity, $path . "\0" . $digest);
+		}
+		return hash_final($identity);
 	}
 }

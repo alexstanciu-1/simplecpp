@@ -1,0 +1,24 @@
+function cursor_word(int $n): int {
+	echo "call";
+	return 42 / $n;
+}
+
+function called_values(mixed $items): Iterator<int,string> {
+	$n = 1;
+	try {
+		foreach ($items as $key => $item) {
+			yield (string)$key => cursor_word($n);
+			$n = $n - 1;
+		}
+	} finally { echo "drop"; }
+}
+
+$m mixed = ["first"=>1, "long key staged before the failed call"=>2];
+$value int = 0;
+$saved = "";
+try {
+	foreach (called_values($m) as $key => $value) {
+		$saved = $key;
+		echo $key, ":", $value, ";";
+	}
+} finally { echo ":", $value, ":", $saved; }

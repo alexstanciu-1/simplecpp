@@ -20,7 +20,7 @@ final class enum_type_links
 final class enum_type_definition extends type_definition implements nullable_provider
 {
 	use copyable_value_type;
-	use nominal_async_task;
+	use concrete_async_task;
 	use collection_specializations;
 
 	/** STATIC PROPERTIES */

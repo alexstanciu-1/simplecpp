@@ -86,7 +86,7 @@ final class Reflection_Preparation
 				$fields = [];
 				foreach (selector_fields_in_order($node->definition) as $field) {
 					if ($field->is_private || $field->is_protected) continue;
-					if (!in_array($field->type_def()->name, ['string','int64','bool_t'], true)) {
+					if (!in_array($field->type_def(), [type_string::instance(), type_registry::integer(), type_bool::instance()], true)) {
 						throw new diagnostic($file->source(), $offset, 'Attribute fields require string, int or bool');
 					}
 					$fields[$field->short_name] = $field->type_def();

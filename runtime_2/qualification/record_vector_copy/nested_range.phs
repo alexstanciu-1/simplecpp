@@ -1,0 +1,27 @@
+data struct Row {
+    public int $id;
+    public string $text;
+    public function __destruct() { echo "D", $this->id; }
+}
+
+data struct Outer {
+    public buffer<Row> $rows;
+    public string $text;
+}
+
+$item Row = {id: 5, text: "long-string-over-inline-threshold-123456789"};
+$outer Outer;
+$outer->rows->grow_to(1);
+$outer->rows->construct_next($item);
+$outer->text = "another-long-string-over-inline-threshold-123456789";
+$src buffer<Outer>;
+$dst buffer<Outer>;
+$src->grow_to(2);
+$dst->grow_to(2);
+$src->construct_next($outer);
+$src->construct_next($outer);
+$dst->construct_next($outer);
+echo "[";
+$dst->copy_from(0, $src, 0, 2);
+echo "]";
+return 0;

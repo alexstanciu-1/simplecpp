@@ -41,14 +41,15 @@ enum collection_abi
 	public static function rule_writer(runtime_function $binding): string
 	{
 		$subject = $binding->parameters[2];
-		$key = $subject instanceof hash_type_definition ? $subject->key_type : null;
+		$collection = $subject instanceof native_index_storage_type ? $subject : null;
+		$key = $collection?->collection_key();
 		$filter = $binding->name() === 'preg_filter';
 		return 'scpp_rules_' . match (true) {
 			$subject === type_string::instance() => $filter ? 'filter' : 'replace',
 			$subject instanceof type_mixed && $filter => 'mixed',
 			$key === type_string::instance() => 'text',
-			$key === type_int64::instance() || ($filter && $subject instanceof vector_type_definition) => 'word',
-			$subject instanceof vector_type_definition => 'list',
+			$key === type_int64::instance() => 'word',
+			$collection && $key === null => $filter ? 'word' : 'list',
 			default => throw new \LogicException('Unpublished rule subject'),
 		};
 	}
@@ -64,12 +65,12 @@ enum collection_abi
 		if ($result === $text && $fn->required_parameters === 2) {
 			$values = $source === $text ? ($params[1] ?? null) : $source;
 			if (count($params) === 2 && ($source === $text || $params[1] === $text)
-				&& ($values === $vector || ($values instanceof hash_type_definition && $values->value_type === $text))) {
+				&& ($values === $vector || ($values instanceof hash_type_definition && $values->collection_element() === $text))) {
 				return self::join;
 			}
 		}
 		if ($result === $text && $fn->name() === 'http_build_query' && $fn->required_parameters === 1
-			&& ($source instanceof vector_type_definition || $source instanceof hash_type_definition)
+			&& $source instanceof native_index_storage_type
 			&& array_slice($params, 1) === [$text, type_nullable_string::instance(), type_int64::instance()]) {
 			return self::query;
 		}
@@ -80,14 +81,14 @@ enum collection_abi
 		if ($fn->required_module === 'runtime-regex') {
 			$integer = type_int64::instance();
 			$rows = $result->result_protocol()?->payload_type;
-			if ($rows instanceof hash_type_definition && $rows->value_type === $text && $rows->key_type === $text
+			if ($rows instanceof hash_type_definition && $rows->collection_element() === $text && $rows->collection_key() === $text
 				&& $fn->name() === 'regex_match_named' && $params === [$text, $text, $integer]
 				&& $result->family === 'result_or_false' && $fn->required_parameters === 2) return self::match_row;
-			if ($rows instanceof hash_type_definition && $rows->value_type === $text && $result->family === 'result_or_false') {
+			if ($rows instanceof hash_type_definition && $rows->collection_element() === $text && $result->family === 'result_or_false') {
 				$input = $params[2] ?? null;
-				if ($rows->key_type === $integer && $params === [$text, $vector] && $fn->required_parameters === 2
+				if ($rows->collection_key() === $integer && $params === [$text, $vector] && $fn->required_parameters === 2
 					&& $fn->is_const_reference(1) && !$fn->is_reference(1)) return self::grep_map;
-				if (($input === $rows || ($input === $vector && $rows->key_type === $integer))
+				if (($input === $rows || ($input === $vector && $rows->collection_key() === $integer))
 					&& $params === [$text, $text, $input, $integer, $integer] && $fn->required_parameters === 3
 					&& $fn->is_const_reference(2) && !$fn->is_reference(2) && $fn->is_reference(4)) {
 					return match ($fn->name()) {
@@ -97,7 +98,7 @@ enum collection_abi
 					};
 				}
 			}
-			if ($rows instanceof vector_type_definition && ($rows->element_type === $vector || $rows->element_type instanceof hash_type_definition)
+			if ($rows instanceof vector_type_definition && ($rows->collection_element() === $vector || $rows->collection_element() instanceof hash_type_definition)
 				&& $result->family === 'result_or_false' && $params === [$text, $text, $integer] && $fn->required_parameters === 2) {
 				return match ($fn->name()) {
 					'regex_match_all', 'regex_match_all_named' => self::match_rows,
@@ -109,9 +110,9 @@ enum collection_abi
 				&& $params === [$text, $text, $integer, $integer] && $fn->required_parameters === 2) return self::split_rows;
 			$rows = $params[2] ?? null;
 			if ($result === type_result_or_false_int64::instance() && $fn->required_parameters === 3 && $fn->is_reference(2)
-				&& ($rows instanceof vector_type_definition || $rows instanceof hash_type_definition) && $params[0] === $text && $params[1] === $text) {
-				$cell = $rows instanceof vector_type_definition ? $rows->element_type : $rows->value_type;
-				$nested = $cell instanceof vector_type_definition || $cell instanceof hash_type_definition;
+				&& $rows instanceof native_index_storage_type && $params[0] === $text && $params[1] === $text) {
+				$cell = $rows->collection_element();
+				$nested = $cell instanceof native_index_storage_type;
 				if (array_slice($params, 3) === [$integer, $integer]) {
 					return $nested ? self::capture_matrix : self::capture_row;
 				}
@@ -141,10 +142,10 @@ enum collection_abi
 			&& ($params[1] ?? null) instanceof vector_type_definition && $fn->is_const_reference(1)
 			&& !$fn->is_reference(1) && $result === type_bool::instance() && $fn->required_parameters === count($params)) {
 			$integer = type_int64::instance();
-			if (count($params) === 2 && in_array($params[1]->element_type, [$integer, type_float64::instance(), $text], true)) {
+			if (count($params) === 2 && in_array($params[1]->collection_element(), [$integer, type_float64::instance(), $text], true)) {
 				return self::list_input;
 			}
-			if ($params[1]->element_type === $integer && array_slice($params, 2) === [$integer, $integer, $text]
+			if ($params[1]->collection_element() === $integer && array_slice($params, 2) === [$integer, $integer, $text]
 				&& $fn->value_tail_types && $fn->borrowed_local === 1) return self::list_with_tail;
 		}
 		if ($fn->required_module === 'runtime-curl' && $source instanceof runtime_handle_type
@@ -204,22 +205,22 @@ final class Collection_IO extends runtime_function
 		if ($binding instanceof regex_callback_function) {
 			$this->abi = collection_abi::callback;
 			$row = $binding->callback->signature->inputs[0];
-			if ($row instanceof vector_type_definition || $row instanceof hash_type_definition) $row = $resolve($row);
+			if ($row instanceof native_index_storage_type) $row = $resolve($row);
 			$this->callback = callable_signature_index::element(new callback_type_definition(type_string::instance(), [$row]));
 			if ($binding->table) $params[0] = $resolve($params[0], $this->callback);
 			else $params[1] = $this->callback;
 		} else $this->abi = $rules === null ? collection_abi::signature($binding) : collection_abi::ordered_rules;
 		foreach ($params as $i => $type) {
-			if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
+			if ($type instanceof native_index_storage_type) {
 				$params[$i] = $resolve($type);
 			}
 		}
 		$result = $binding->return_type_def();
 		$payload = $result->result_protocol()?->payload_type;
-		if ($payload instanceof vector_type_definition || $payload instanceof hash_type_definition) {
+		if ($payload instanceof native_index_storage_type) {
 			$result = aggregate_result_type_definition::of($result->family, $resolve($payload));
 		}
-		elseif ($result instanceof vector_type_definition || $result instanceof hash_type_definition) $result = $resolve($result);
+		elseif ($result instanceof native_index_storage_type) $result = $resolve($result);
 		parent::__construct($binding->name(), $params, $result,
 			$symbol, '', $binding->adapter_flavor, $binding->required_parameters,
 			reference_mask: $binding->reference_mask, const_reference_mask: $binding->const_reference_mask, retains_receiver: false, required_module: $binding->required_module,
@@ -281,7 +282,7 @@ final class Collection_IO extends runtime_function
 				foreach ($fn->by_arity as $group) {
 					foreach ($group as $variant) {
 						$selector = $variant->parameters[$fn->argument_index];
-						if ($selector instanceof vector_type_definition || $selector instanceof hash_type_definition) {
+						if ($selector instanceof native_index_storage_type) {
 							$variants[$variant->role_key()] = $variant;
 						}
 					}

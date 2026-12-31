@@ -120,7 +120,7 @@ enum byte_index_access
 }
 
 /** Value-copy indexed read, e.g. values[0]; owns its receiver and index, never represents mutable element storage. */
-class ast_index_expression extends ast_index_path implements boxed_key_site, ast_chain_site
+class ast_index_expression extends ast_index_path implements ast_chain_site
 {
 	use prepared_collection_site;
 
@@ -176,11 +176,6 @@ class ast_index_expression extends ast_index_path implements boxed_key_site, ast
 	{
 		$this->settle_value($type, null);
 		$this->byte_access = $byte_access;
-	}
-
-	public function index_operand(): ?ast_expression
-	{
-		return $this->index;
 	}
 
 	/** STATIC METHODS */
@@ -315,7 +310,7 @@ final class ast_append_statement extends ast_statement
 }
 
 /** Keyed store, e.g. values["count"] = 8; owns syntax and retains the approved value conversion. */
-class ast_index_assignment extends ast_statement implements boxed_key_site
+class ast_index_assignment extends ast_statement
 {
 	use prepared_collection_site;
 
@@ -365,11 +360,6 @@ class ast_index_assignment extends ast_statement implements boxed_key_site
 		$this->conversion = null;
 		$this->prepared_root = null;
 		$this->byte_access = null;
-	}
-
-	public function index_operand(): ?ast_expression
-	{
-		return $this->index;
 	}
 }
 

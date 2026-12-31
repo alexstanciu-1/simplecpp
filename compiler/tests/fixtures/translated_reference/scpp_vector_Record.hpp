@@ -24,7 +24,6 @@ private:
     const scpp_records::Record* mt_data() const noexcept;
 
     friend struct ::scpp::detail::vector_cursor_access;
-friend struct destination_scpp_vector_Record;
 };
 
 inline scpp_records::Record* scpp_vector_Record::mt_data() noexcept { return reinterpret_cast<scpp_records::Record*>(const_cast<unsigned char*>(storage_.data())); }

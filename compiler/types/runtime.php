@@ -414,12 +414,15 @@ final class record_decode_function extends runtime_function
 /** The selected traversal and callback signature for a typed collection transform. */
 final class collection_transform_function extends runtime_function
 {
+	public private(set) int $source_index /** uint8 */;
+
 	public function __construct(runtime_factory $operation, type_definition $input, ?type_definition $callable,
 		type_definition $output, public private(set) bool $filter)
 	{
-		$parameters = $callable === null ? [$input] : ($operation === runtime_factory::array_map ? [$callable, $input] : [$input, $callable]);
+		$this->source_index = $operation->collection_source_index();
+		$parameters = $callable === null ? [$input] : ($this->source_index === 1 ? [$callable, $input] : [$input, $callable]);
 		parent::__construct($operation->name, $parameters, $output, $operation->name,
-			$output->cpp_headers()[0], const_reference_mask: $operation === runtime_factory::array_map ? 2 : 1);
+			$output->cpp_headers()[0], const_reference_mask: 1 << $this->source_index);
 	}
 }
 
@@ -471,9 +474,20 @@ final class prepared_map_lookup extends runtime_function
 	}
 }
 
+/** Record filters with observable retirement reuse their output across visits. */
+enum scan_delivery
+{
+	case read;
+	case snapshot;
+	case cursor;
+}
+
 /** Ordinary provider calls and per-visit values selected for a synchronous transform or membership test. */
 final class prepared_collection_scan extends runtime_function
 {
+	public private(set) scan_delivery $delivery;
+	public private(set) int $source_index /** uint8 */;
+
 	/** Fixed byte arrays supply their own logical extent and indexed read. */
 	public function __construct(ast_call_expression $site, public private(set) ast_expression $source,
 		public private(set) ?ast_collection_call $limit, public private(set) ?ast_collection_call $read,
@@ -482,6 +496,14 @@ final class prepared_collection_scan extends runtime_function
 		public private(set) ?ast_produced_binding $callback, public private(set) ?ast_expression $predicate,
 		public private(set) ?ast_produced_binding $needle, public private(set) ?ast_collection_literal $output)
 	{
+		$this->source_index = $source === $site->arguments[0] ? 0 : 1;
+		$this->delivery = scan_delivery::read;
+		$element = $read?->type_def();
+		$receiver = $source->member_type();
+		if ($element instanceof record_type_definition && $receiver instanceof record_type_definition && $receiver->standard_arguments()) {
+			$this->delivery = $predicate && !$needle && ($element->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)
+				? scan_delivery::cursor : scan_delivery::snapshot;
+		}
 		parent::__construct($site->name, array_map(static fn($arg) => $arg->type_def(), $site->arguments),
 			$output?->type_def() ?? type_bool::instance(), '', '');
 	}
@@ -490,10 +512,13 @@ final class prepared_collection_scan extends runtime_function
 /** A synchronous packed-box transform reuses the ordinary value and key cursor. */
 final class prepared_boxed_collection_transform extends runtime_function
 {
+	public private(set) int $source_index /** uint8 */;
+
 	public function __construct(ast_call_expression $site, public private(set) ast_expression $source,
 		public private(set) ast_produced_binding $item, public private(set) ast_produced_binding $callback,
 		public private(set) ast_call_expression $invoke, public private(set) bool $filter)
 	{
+		$this->source_index = $source === $site->arguments[0] ? 0 : 1;
 		parent::__construct($site->name, array_map(static fn($arg) => $arg->type_def(), $site->arguments),
 			$source->type_def(), '', '');
 	}
@@ -547,6 +572,16 @@ enum runtime_factory implements inferred_runtime_factory
 	case sequence_filter;
 	case keyed_map;
 	case keyed_filter;
+
+	/** The source follows the mapper or needle only in the PHP callback-first and membership forms. */
+	public function collection_source_index(): int /** uint8 */
+	{
+		return match ($this) {
+			self::array_map, self::in_array => 1,
+			self::entry_arguments, self::entry_mixed_arguments => throw new \LogicException('No collection operand'),
+			default => 0,
+		};
+	}
 }
 
 /** Published callback input, subject-specific adapters and their capture flags. */

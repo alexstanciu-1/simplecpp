@@ -190,7 +190,7 @@ trait Scalar_Llvm_Function
 			}
 			return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
 		}
-		$compact = $s->buffer !== null;
+		$compact = $s->uses_buffer();
 		$wide = $s->receiver->wide_header;
 		$n = $s->receiver->inline_slots;
 		$view = '';
@@ -839,7 +839,7 @@ $id.managed:\n";
 				$helper = 'scpp_make_field_error';
 				$callbacks = '';
 				$parameters = 'ptr, ptr, ptr, i64, ptr, ptr, i64';
-				if ($step->has_managed_fields()) {
+				if ($step->layout->needs_owner_initialization()) {
 					$helper = 'scpp_make_managed_field_error';
 					$parameters .= ', ptr, ptr';
 					$callbacks = ", ptr @init_$type, ptr @destroy_$type";
@@ -1642,9 +1642,12 @@ $id.managed:\n";
 				continue;
 			}
 			if ($step->callee?->shared !== null) {
-				$args = $step->callee->forwarded ? array_map(static fn(string $id): string => "ptr %$id", $step->callee->descriptors)
-					: array_map(static fn(?string $kind): string => $kind === null ? 'ptr null' : "ptr @g_$kind", $step->callee->descriptors);
-				if (!$step->callee->forwarded && isset($step->callee->shared->record->providers['init'])) {
+				$args = array_map(static fn(?lowered_descriptor $binding): string => match ($binding?->role) {
+					null => 'ptr null',
+					descriptor_role::parameter => "ptr %$binding->name",
+					default => "ptr @g_$binding->name",
+				}, $step->callee->bindings);
+				if (!$step->callee->forwarded && $step->callee->shared->record?->initializes_owner()) {
 					$type = $step->callee->output;
 					$this->scalar_helpers["init_$type"] = "define internal void @g_init_$type(ptr %dst, ptr %src) nounwind {\n"
 						. "  %empty = icmp eq ptr %src, null\n  br i1 %empty, label %init, label %move\n"

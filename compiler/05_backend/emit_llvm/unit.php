@@ -412,8 +412,9 @@ final class Scalar_Llvm
 			foreach ($fn->signature->buffers as $slot) $this->buffer_provider($slot);
 			foreach ($fn->places as $place) if ($place->buffer !== null) $this->buffer_provider($place->buffer);
 			foreach ($fn->shared_calls as $call) {
-				if (!$call->forwarded) foreach ($call->descriptors as $name)
-					if ($name !== null && str_starts_with($name, 'buffer_')) $this->buffer_provider(substr($name, 7));
+				foreach ($call->bindings as $binding) {
+					if (($range = $binding?->range_provider()) !== null) $this->buffer_provider($range);
+				}
 			}
 		}
 		$this->definitions .= $this->definition($fn);
@@ -491,13 +492,13 @@ final class Scalar_Llvm
 			$text .= "%$layout->name = type { " . implode(', ', $members ?: ['i8']) . " }\n";
 		}
 		foreach ($this->owned_layouts as $layout) {
-			if (isset($this->owner_initializers[$layout->name]) || $layout->has_native_fields() || in_array('shared', $layout->fields, true)) {
+			if (isset($this->owner_initializers[$layout->name]) || $layout->needs_owner_initialization()) {
 				$attributes = $this->fallible_fields($layout) ? 'personality ptr @__gxx_personality_v0' : 'nounwind';
 				if ($attributes !== 'nounwind') $this->uses_personality = true;
 				$text .= "define internal void @init_$layout->name(ptr %raw, ptr %unused) $attributes {\n  store %$layout->name zeroinitializer, ptr %raw\n";
 				foreach ($layout->fields as $field => $type) {
 					$nested = $this->owned_layouts[$type] ?? null;
-					if ($nested !== null && ($nested->has_native_fields() || in_array('shared', $nested->fields, true))) {
+					if ($nested?->needs_owner_initialization()) {
 						$text .= $this->construct_field($layout, $field, "init_$type", $this->fallible_fields($nested), ', ptr null');
 						continue;
 					}

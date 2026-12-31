@@ -27,7 +27,7 @@ final class Link_Identity
 }
 
 /** Archive declaration placeholder resolved against the consuming collection generation. */
-final class library_collection extends type_definition
+final class library_collection extends type_definition implements standard_collection_arguments
 {
 	/** CONSTANTS */
 	public const string NULLABLE_NUMBERED_MATRIX = 'vector<vector<nullable<string>>>';
@@ -58,6 +58,21 @@ final class library_collection extends type_definition
 	}
 
 	/** METHODS */
+	public function collection_family(): string
+	{
+		return $this->family;
+	}
+
+	public function collection_element(): type_definition
+	{
+		return $this->element;
+	}
+
+	public function collection_key(): ?type_definition
+	{
+		return $this->key;
+	}
+
 	public function cpp_type(): string
 	{
 		throw new \LogicException('Unresolved standard collection archive slot');
@@ -144,6 +159,13 @@ final class library_collection extends type_definition
 		$table = new self('hash<' . $callback->name . ',string>', 'hash', $callback, type_string::instance());
 		$tables[$callback] = \WeakReference::create($table);
 		return $table;
+	}
+
+	/** Require a published positional collection and an exact element identity for this operation. */
+	public static function authored_vector(?type_definition $type, type_definition ...$elements): bool
+	{
+		$collection = $type === null ? null : self::authored($type);
+		return $collection !== null && $collection->key === null && in_array($collection->element, $elements, true);
 	}
 
 	/** Match the compiler-selected source origin and exact canonical arguments. */
@@ -479,7 +501,7 @@ enum library_value: string
 		}
 		if ($runtime_2 && $type instanceof aggregate_result_type_definition
 			&& ($collection = library_collection::authored($type->payload_type)) !== null
-			&& aggregate_result_type_definition::authored_collection($type->family, $type->payload_type)) {
+			&& aggregate_result_type_definition::authored_collection_service($type->family, $type->payload_type) !== null) {
 			return self::tryFrom($type->family . '<' . $collection->name . '>');
 		}
 		if ($type instanceof library_collection) return $runtime_2 ? self::tryFrom($type->name) : null;

@@ -62,7 +62,7 @@ final class Record_Syntax
 			$final = true;
 		}
 		if ($final && ($abstract || $kind !== record_kind::class_type)) throw new diagnostic($c->tokens->source, $c->offset(), 'Final requires a non-abstract class');
-		if (type_registry::resolve($name) !== null || type_registry::generic_arity($name) !== null || $name === 'void' || ($flavor === flavor::php && $name === 'never') || $name === Iterator_Contract::NAME) {
+		if ($c->reserved_type_name($name)) {
 			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$start + 1]->offset, 'Reserved type name: ' . $name);
 		}
 		$generic = [];
@@ -123,16 +123,11 @@ final class Record_Syntax
 		if ($flavor === flavor::python) {
 			while ($c->tokens->tokens[$end - 1]->kind === token_kind::dedent) --$end;
 		}
-		$roles = [];
-		if ($generic && $interfaces) {
-			$roles = $interfaces;
-			$interfaces = [];
-		}
-		if ($generic !== [] && ($base !== null || $interfaces !== [] || $uses !== [])) {
-			throw new diagnostic($c->tokens->source, $c->tokens->tokens[$name_at]->offset,
-				'Generic data structs do not support inheritance or traits');
-		}
 		if ($generic !== []) {
+			if ($base !== null || $uses !== []) {
+				throw new diagnostic($c->tokens->source, $c->tokens->tokens[$name_at]->offset,
+					'Generic data structs do not support inheritance or traits');
+			}
 			$names = [];
 			foreach ($members as $member) {
 				if (!$member instanceof ast_function_declaration || $member->is_static || $member->is_private || $member->is_protected
@@ -158,9 +153,7 @@ final class Record_Syntax
 						'Generic data struct fields require a single storage type');
 				}
 			}
-		}
-		if ($generic !== []) {
-			$template = new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at, $members, $roles);
+			$template = new ast_generic_record_declaration($name, $parser->source_namespace(), $fields, $start, $end, $generic, $name_at, $members, $interfaces);
 			$members = [];
 			return $template;
 		}

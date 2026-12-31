@@ -253,7 +253,8 @@ trait Lowered_Native_Values
 		}
 		if (($input = self::moved_source($source)) !== null) {
 			$place = $this->function->place($name);
-			$this->function->instructions[] = new lowered_field_lifetime($place, field_lifetime::move_new, $this->reference($input), standalone: true);
+			$binding = Physical_Resolver::resolve(physical_operation::relocate, physical_target::native, $name);
+			$this->function->instructions[] = new lowered_field_lifetime($place, $binding->primitive, $this->reference($input), standalone: true);
 			return $this->guard_native_slot($place);
 		}
 		if ($source instanceof ast_call_expression && $source->has_direct_signature()
@@ -293,8 +294,9 @@ trait Lowered_Native_Values
 		$name = self::native_value_name($type);
 		$place = $this->function->place($name);
 		if (isset(type_registry::NATIVE_STORAGE[$name])) {
-			$this->function->instructions[] = new lowered_field_lifetime($place,
-				$copy === null ? field_lifetime::start : field_lifetime::copy_new, $copy, standalone: true);
+			$operation = $copy === null ? physical_operation::initialize : physical_operation::acquire;
+			$binding = Physical_Resolver::resolve($operation, physical_target::native, $name);
+			$this->function->instructions[] = new lowered_field_lifetime($place, $binding->primitive, $copy, standalone: true);
 			return $this->guard_native_slot($place);
 		}
 		$args = $copy === null ? [] : [new lowered_runtime_argument($name, $copy)];
@@ -319,8 +321,7 @@ trait Lowered_Native_Values
 			$value = $this->opaque_slot($type->value_type);
 			$this->write_native_value($value, $type->value_type, $source, $conversion);
 		} else {
-			$value = $this->function->place('string');
-			$this->initialize_string($value, $source);
+			$value = $this->materialize_string($source);
 		}
 		return $value;
 	}

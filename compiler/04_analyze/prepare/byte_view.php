@@ -220,8 +220,7 @@ final class runtime_byte_operation extends runtime_function
 				if ($call instanceof ast_collection_call && $call->parent instanceof ast_append_statement
 					&& $call->receiver instanceof ast_name_expression && $call->receiver->local_binding() instanceof ast_local_declaration
 					&& ($list = $call->receiver->type_def()) instanceof record_type_definition
-					&& $list->application?->origin->standard_family !== null
-					&& $list->application->arguments[0]->scalar_kind() !== null) continue;
+					&& $list->standard_arguments()?->collection_element()->scalar_kind() !== null) continue;
 				$binding = $call->runtime_binding();
 				if (!($binding instanceof self) && !$binding?->synchronous_reader) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Unproven call during byte view observation');

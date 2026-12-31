@@ -21,7 +21,8 @@ final readonly class generator_record_collection
 	public static function from(type_definition $type): ?self
 	{
 		$hash = Scalar_Function_Lowering::record_hash($type);
-		$element = $type instanceof vector_type_definition ? $type->element_type : ($hash === null ? null : $type->value_type);
+		if ($hash === null && !$type instanceof vector_type_definition) return null;
+		$element = $type->collection_element();
 		if (!$element instanceof record_type_definition || $element->declaration->kind !== record_kind::structure
 			|| $element->base() !== null || $element->declaration->method('__destruct') !== null
 			|| !Lowered_Declarations::word_and_string_fields($element)) return null;
@@ -169,7 +170,7 @@ trait Generator_Records
 			$destination = $this->record_slots[spl_object_id($loop->destination)] ?? Scalar_Lowering::unsupported($loop);
 			if ($destination->layout->name !== $collection->element) Scalar_Lowering::unsupported($loop);
 		}
-		$element = $collection->hash === null ? $type->element_type : $type->value_type;
+		$element = $type->collection_element();
 		$this->record_element_layout = $declarations->collect_layout($element, $this->layouts);
 		$this->record_element = $loop->value;
 		return new generator_record_range($collection, count($this->locals) + 1, $live, $receiver, $field, $destination);

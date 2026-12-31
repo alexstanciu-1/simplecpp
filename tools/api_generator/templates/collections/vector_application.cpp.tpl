@@ -6,7 +6,6 @@ public:
 private:
 @section_private_declaration@
     friend struct ::scpp::detail::vector_cursor_access;
-@destination_friend@
 };
 @section_storage@
 @section_definition@

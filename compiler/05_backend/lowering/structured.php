@@ -9,23 +9,36 @@ require_once __DIR__ . '/requirements.php';
 class lowered_slot_layout
 {
 	/** CONSTANTS */
+	public const array COPY_WIDTHS = ['copy_1'=>1, 'copy_2'=>2, 'copy_4'=>4];
 	public const int TEXT_STRIDE = type_registry::STRING_PROVIDER['size'];
 	public const int TEXT_ALIGNMENT = type_registry::STRING_PROVIDER['alignment'];
 	public const int TEXT_WORDS = type_registry::STRING_PROVIDER['words'];
 	public const string TEXT_TYPE = type_registry::STRING_PROVIDER['symbol'];
 
+	/** PROPERTIES */
+	/** Shares the settled slot geometry with the selected physical description. */
+	public private(set) physical_geometry $geometry;
+	public int $stride /** uint32 */ {
+		get => $this->geometry->stride;
+	}
+	public int $alignment /** uint32 */ {
+		get => $this->geometry->alignment;
+	}
+
 	/** CONSTRUCTOR */
-	public function __construct(public private(set) int $stride, public private(set) int $alignment)
+	public function __construct(physical_geometry $geometry)
 	{
+		$this->geometry = $geometry;
 	}
 
 	/** METHODS */
 	/** The inline optional prefixes the payload with its ordinary presence word. */
 	public function with_record_presence(): self
 	{
-		$alignment = max(8, $this->alignment);
-		$payload = (8 + $this->alignment - 1) & -$this->alignment;
-		return new self(($payload + $this->stride + $alignment - 1) & -$alignment, $alignment);
+		$layout = new physical_layout_builder();
+		$layout->append(8, 8);
+		$layout->append($this->stride, $this->alignment);
+		return new self($layout->geometry());
 	}
 
 	/** STATIC METHODS */
@@ -35,28 +48,26 @@ class lowered_slot_layout
 	 */
 	public static function cooperative_record(array $fields): self
 	{
-		$size = 0;
-		$alignment = 1;
+		$layout = new physical_layout_builder();
 		foreach ($fields as $field) {
-			[$stride, $align] = match ($field) {
-				'i64', 'f64' => [8, 8],
-				'string' => [self::TEXT_STRIDE, self::TEXT_ALIGNMENT],
+			match ($field) {
+				'i64', 'f64' => $layout->append(8, 8),
+				'string' => $layout->append(self::TEXT_STRIDE, self::TEXT_ALIGNMENT),
 				default => throw new \LogicException("Unqualified cooperative record field $field"),
 			};
-			$alignment = max($alignment, $align);
-			$size = (($size + $align - 1) & -$align) + $stride;
 		}
-		return new self(max(1, ($size + $alignment - 1) & -$alignment), $alignment);
+		return new self($layout->geometry());
 	}
 
-	protected static function width(string $word): int
+	public static function width(string $word): int
 	{
 		return intdiv((int)substr($word, 1), 8);
 	}
 
 	protected static function physical_copy(int $bytes): string
 	{
-		return $bytes === 8 ? 'word' : "copy_$bytes";
+		if ($bytes === 8) return 'word';
+		return array_search($bytes, self::COPY_WIDTHS, true) ?: throw new \LogicException("Invalid direct copy width $bytes");
 	}
 }
 
@@ -69,9 +80,8 @@ final class lowered_equality
 	public private(set) int $bits;
 
 	/** The carrier layout owns both field widths, including normalized boolean payloads. */
-	public function __construct(string $name)
+	public function __construct(string $kind)
 	{
-		$kind = substr($name, strlen('equal_'));
 		$this->carrier = lowered_layout::carrier_layout_name($kind) ? $kind : null;
 		$fields = $this->carrier ? lowered_layout::scalar_carrier($kind)->fields : [];
 		$this->presence_bits = $fields ? (int)substr($fields['present'], 1) : 0;
@@ -106,7 +116,7 @@ final class structured_unit
 	public array $record_providers = [];
 	/** @var array<string,lowered_layout> */
 	public array $provider_layouts = [];
-	/** @var array<string,array{array,int}> Ordered projections and input arity of direct calls. */
+	/** @var array<string,array{array<string,physical_projection>,int}> Ordered projections and input arity of direct calls. */
 	public private(set) array $shared_imports = [];
 
 	/** CONSTRUCTOR */
@@ -121,40 +131,54 @@ final class structured_unit
 
 	/** METHODS */
 	/** Intern physical arguments before their parents in every consuming unit. */
-	private function descriptor(string $kind): void
+	private function descriptor(lowered_descriptor $binding): void
+	{
+		$name = $binding->name;
+		$slot = $binding->slot;
+		if (isset($this->descriptors[$name])) return;
+		switch ($binding->role) {
+			case descriptor_role::parameter:
+			case descriptor_role::initialize:
+			case descriptor_role::buffer:
+			case descriptor_role::forward_buffer:
+				return;
+			case descriptor_role::key_equal:
+			case descriptor_role::key_hash:
+				$this->descriptors[$name] = true;
+				return;
+			case descriptor_role::equality:
+				$this->descriptors[$name] = $slot === 'text' ? true : new lowered_equality($slot);
+				return;
+			case descriptor_role::policy:
+				$this->descriptors[$name] = new table_provider($slot);
+				return;
+			case descriptor_role::required:
+				$this->descriptor(new lowered_descriptor(descriptor_role::element, $slot));
+				$this->descriptors[$name] = true;
+				return;
+			case descriptor_role::element:
+				$layout = new lowered_element_layout($slot);
+				if ($layout->needs_copy_provider()) $this->storage_descriptor($layout->copy);
+				$this->descriptors[$name] = $layout;
+				return;
+			case descriptor_role::inline_codec:
+			case descriptor_role::storage:
+				$this->storage_descriptor($name);
+				return;
+		}
+	}
+
+	/** Reference backends publish native wrappers and their child copy entries in dependency order. */
+	private function storage_descriptor(string $kind): void
 	{
 		if (isset($this->descriptors[$kind])) return;
-		if (($kind === 'key_equal_word') || str_starts_with($kind, 'key_hash_')) {
-			$this->descriptors[$kind] = true;
+		if ($width = lowered_slot_layout::COPY_WIDTHS[$kind] ?? null) {
+			$this->descriptors[$kind] = new lowered_slot_layout(new physical_geometry($width, $width));
 			return;
 		}
-		if (str_starts_with($kind, 'equal_')) {
-			$this->descriptors[$kind] = $kind === 'equal_text' ? true : new lowered_equality($kind);
-			return;
-		}
-		if (str_starts_with($kind, 'policy_')) {
-			$this->descriptors[$kind] = new table_provider(substr($kind, 7));
-			return;
-		}
-		if ($kind === 'element_required') {
-			$this->descriptor('element_shared');
-			$this->descriptors[$kind] = true;
-			return;
-		}
-		if (str_starts_with($kind, 'element_')) {
-			$layout = new lowered_element_layout(substr($kind, 8));
-			if (!$layout->aggregate && !$layout->owner && !lowered_element_layout::native_profile($layout->copy)) $this->descriptor($layout->copy);
-			$this->descriptors[$kind] = $layout;
-			return;
-		}
-		if (str_starts_with($kind, 'copy_')) {
-			$bytes = (int)substr($kind, 5);
-			$this->descriptors[$kind] = new lowered_slot_layout($bytes, $bytes);
-			return;
-		}
-		$layout = str_starts_with($kind, 'compact_') ? generic_collection_layout::compact : generic_collection_layout::tryFrom($kind);
-		if (!$layout && $kind !== 'string' && $kind !== 'word') $this->descriptor('word');
-		foreach ($layout?->children() ?? [] as $child) $this->descriptor($child);
+		$layout = compact_buffer::nested_owner($kind) !== null ? generic_collection_layout::compact : generic_collection_layout::tryFrom($kind);
+		if (!$layout && $kind !== 'string' && $kind !== 'word') $this->storage_descriptor('word');
+		foreach ($layout?->children() ?? [] as $child) $this->storage_descriptor($child);
 		$this->descriptors[$kind] = $layout ?? true;
 	}
 
@@ -162,9 +186,13 @@ final class structured_unit
 	public function collect_shared(scalar_function $body): void
 	{
 		$this->requirements->body($body);
+		$parameters = $body->shared_calls ? ($body->signature->shared?->projections() ?? []) : [];
 		foreach ($body->shared_calls as $call) {
-			if (!$call->forwarded) $this->provider_layouts += $body->layouts;
-			if (!$call->forwarded) foreach ($call->descriptors as $kind) if ($kind !== null && !str_starts_with($kind, 'init_') && !str_starts_with($kind, 'buffer_')) $this->descriptor($kind);
+			$this->requirements->shared_call($call, $parameters);
+			if (!$call->forwarded) {
+				$this->provider_layouts += $body->layouts;
+				foreach ($call->bindings as $binding) if ($binding !== null) $this->descriptor($binding);
+			}
 			$this->shared_imports[$call->shared->link_name] = [$call->shared->projections(), count($call->inputs)];
 		}
 		foreach ($body->closures as $closure) $this->collect_shared($closure);

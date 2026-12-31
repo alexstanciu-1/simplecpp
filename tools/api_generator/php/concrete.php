@@ -126,6 +126,7 @@ function concreteRecipe(string $name): mixed {
     if (isset($recipes[$name])) return $recipes[$name];
     $recipe = decode(readFile(__DIR__ . '/../templates/' . $name . '.concrete.json'), 'concrete template');
     fields($recipe, ['key_presence', 'copied_lookup', 'shared_lookup', 'index_paths', 'cardinality', 'source_methods', 'position_index_keys', 'borrowed_append_cursor', 'parameters', 'fragments', 'application_base', 'inherited_fragments', 'application', 'includes', 'hash_key', 'destination_append', 'checked_slot', 'writable_iteration', 'entry_presence', 'indexed_probes', 'fill_factory', 'map_result', 'subset_result', 'entry_insertion', 'indexed_entry_types', 'indexed_read', 'indexed_store', 'append_value', 'declarations', 'default_construction', 'segment', 'private_copy_allocation_only', 'coalescing_lookup', 'application_scalar_values', 'application_scalar_elements']);
+    if (property_exists($recipe, 'destination_append')) boolean($recipe->destination_append);
     if (isset($recipe->hash_key)) {
         $lookupRoles = [];
         foreach (['key_presence', 'copied_lookup', 'shared_lookup'] as $role) {
@@ -215,7 +216,6 @@ function concreteApplication(string $name, array $types, array $values, string $
     foreach ($types as $parameter => $type) $values[$parameter] = $type->cppType($namespace);
     if (isset($types['k'])) $values['storage_name'] = $values['n'] . '_storage';
     foreach ($parts as $section => $text) $values['section_' . $section] = $text;
-    $values['destination_friend'] = isset($recipe->destination_append) ? 'friend struct destination_' . $values['n'] . ';' : '';
     return template(textValue(at($recipe, 'application')), $values);
 }
 

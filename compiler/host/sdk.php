@@ -10,10 +10,7 @@ require_once __DIR__ . '/sdk_text.php';
 final class Installed_Sdk
 {
 	/** Ordered arguments and required adoptions of the two standard source families. */
-	private const array FAMILIES = [
-		'vector'=>[['Element'], ['List'=>[0], 'Appendable'=>[0], 'IndexReplaceable'=>[0,'int']]],
-		'hash'=>[['Element','HashKey'], ['Map'=>[0,1], 'IndexInsertable'=>[0,1], 'IndexReplaceable'=>[0,1]]],
-	];
+	private const array FAMILIES = type_registry::STANDARD_COLLECTIONS;
 	/** Read-only record, writable receiver, integer and checked byte in physical argument order. */
 	public const array ROLES = ['size'=>'r', 'read'=>'ri', 'compare'=>'rr', 'write'=>'ibw', 'push'=>'bw',
 		'append_all'=>'rw', 'append'=>'riiw', 'reserve'=>'iw', 'truncate'=>'iw', 'clear'=>'w'];
@@ -337,15 +334,15 @@ final class Installed_Sdk
 		foreach (["$root/$pin/interface.json", ...$package->artifacts] as $path) {
 			if (realpath($path) !== $path) throw new \RuntimeException('Unexpected SDK collection artifact path');
 		}
-		foreach (self::FAMILIES as $family => [$constraints, $roles]) {
+		foreach (self::FAMILIES as $family => $contract) {
 			$name = $profile['bindings'][$family];
 			$row = is_string($name) ? ($package->records[$name] ?? []) : [];
 			$required = $profile['requirements'][$family] ?? [];
 			if (($row['version'] ?? null) !== 2 || ($row['storage'] ?? null) !== $profile['storage']
-				|| !is_array($row['binders'] ?? null) || array_values($row['binders']) !== $constraints
+				|| !is_array($row['binders'] ?? null) || array_values($row['binders']) !== $contract['constraints']
 				|| !is_array($row['fields'] ?? null) || !is_array($required['fields'] ?? null)
 				|| !is_array($required['operations'] ?? null)) throw new \RuntimeException("Invalid SDK record for $family");
-			$map = $family === 'hash';
+			$map = isset($contract['roles']['Map']);
 			if (($required['element_access'] ?? null) !== true || ($required['writable_iteration'] ?? null) !== true) {
 				throw new \RuntimeException("Invalid SDK access permissions: $name");
 			}
@@ -378,16 +375,18 @@ final class Installed_Sdk
 			if ($segments && array_slice(array_keys($row['fields']), 0, $map ? 2 : 1) !== ($map ? [$keys, $values] : [$values])) {
 				throw new \RuntimeException("Incompatible SDK segment projection: $name");
 			}
-			foreach ($roles as $role => $arguments) {
-				if (($row['roles'][$role] ?? null) !== array_map($resolve, $arguments)) throw new \RuntimeException("Invalid SDK role: $role");
-			}
+			if (!is_array($row['roles'] ?? null)) throw new \RuntimeException("Invalid SDK role: $name");
+			$role = Collection_Roles::missing_standard_role($family, $binders, $row['roles']);
+			if ($role !== null) throw new \RuntimeException("Invalid SDK role: $role");
 			// Bind the physical write contract before accepting the source-facing role.
 			$write = $row['methods']['replace']['projection'] ?? [];
 			if (($write['mutates_receiver'] ?? null) !== true || ($write['vectors'][$values] ?? null) !== 0
 				|| ($map && ($row['methods']['position']['projection']['vectors'][$keys] ?? null) !== 1)) {
 				throw new \RuntimeException("Invalid SDK replacement operation: $name");
 			}
-			$replace = ['void', $map ? 1 : 'int', 0];
+			$slots = $contract['roles']['IndexReplaceable'];
+			$replace = array_map(static fn($slot) => is_int($slot) ? $slots[$slot] : $slot,
+				type_registry::COLLECTION_ROLES['IndexReplaceable'][1]['replace']);
 			foreach (['replace'=>$replace] + $required['operations'] + ($required['internal'] ?? []) as $method => $signature) {
 				$api = $row['methods'][$method] ?? [];
 				$parameters = $api['parameters'] ?? null;

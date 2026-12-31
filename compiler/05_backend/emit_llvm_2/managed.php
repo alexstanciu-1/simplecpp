@@ -33,28 +33,28 @@ IR;
 	}
 
 	/** One range lifetime per physical child, independent of the enclosing header policy. */
-	private function element_ops(string $slot): ?string
+	private function element_ops(physical_element_binding $element): ?string
 	{
-		if (compact_buffer::trivial($slot) || ($this->records[$slot]->scalar_union_slot ?? null) !== null) return null;
+		if ($element->trivial) return null;
+		$slot = $element->slot;
+		if ($element->kind === physical_element_kind::unavailable) throw new \RuntimeException("Unsupported element lifetime $slot");
 		$name = '@element.' . $slot;
 		if (isset($this->globals[$name])) return $name;
-		if (self::boxed_element_slot($slot)) return $this->boxed_element_ops();
-		$record = $this->records[$slot] ?? null;
-		$discard = $this->nullable_authored_payload($record);
-		if ($slot === 'nullable_string' || $record?->nullable_element()) {
-			$ops = $this->nullable_ops($slot);
-			$copy = "$ops.assign";
-			$width = $this->geometry($slot)->stride;
-		} elseif ($record?->tagged_text_empty_case !== null) {
-			$ops = $this->tagged_text_slot($record);
+		if ($element->kind === physical_element_kind::boxed) return $this->boxed_element_ops();
+		$discard = $element->private_discard;
+		if ($element->kind === physical_element_kind::nullable || $element->kind === physical_element_kind::tagged_text) {
+			$ops = $element->kind === physical_element_kind::nullable
+				? $this->nullable_ops($slot) : $this->tagged_text_slot($element->record);
 			$copy = "$ops.assign";
 			$width = $this->geometry($slot)->stride;
 		} else {
-			$key = match ($slot) {
-				'string' => $this->text_key(), 'text_builder' => $this->builder_key(),
-				default => compact_buffer::nested_owner($slot),
+			$key = match ($element->kind) {
+				physical_element_kind::text => $this->text_key(),
+				physical_element_kind::builder => $this->builder_key(),
+				physical_element_kind::dense_owner => $element->composed() ? null : $element->owner,
+				default => null,
 			};
-			if ($key === null || compact_buffer::erased_owner($key)) return $this->physical_descriptor("element_$slot");
+			if ($key === null) return $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $slot));
 			$ops = $this->buffer_ops($key);
 			$copy = $this->owner_copy($key, $ops);
 			$width = compact_buffer::bytes($key);
@@ -62,13 +62,14 @@ IR;
 		$release = $discard ? "$name.release" : "$name.retire";
 		$policy = $discard ? ', ptr %dispose' : '';
 		$drop = $discard ? '%dispose' : "$ops.drop";
+		$dispose = $discard && $element->owner !== null ? $this->discard_buffer($element->owner, $ops) : "$ops.discard";
 		$retire = $discard ? <<<IR
 define internal void $name.retire(ptr %context, ptr %base, i64 %count) {
   call void $release(ptr %context, ptr %base, i64 %count, ptr $ops.drop)
   ret void
 }
 define internal void $name.discard(ptr %context, ptr %base, i64 %count) {
-  call void $release(ptr %context, ptr %base, i64 %count, ptr $ops.discard)
+  call void $release(ptr %context, ptr %base, i64 %count, ptr $dispose)
   ret void
 }
 
@@ -185,15 +186,16 @@ IR;
 	private function owner_copy(string $key, string $ops): string
 	{
 		$slot = compact_buffer::child($key);
-		$lifetime = $this->element_ops($slot);
+		$element = $this->element_binding($slot);
+		$lifetime = $this->element_ops($element);
 		if (!$lifetime) return $this->byte_copy($ops, $this->geometry($slot)->stride);
 		$provider = compact_buffer::provider($key);
-		$record = $this->records[$slot] ?? null;
-		if (str_starts_with($provider, 'forward_') && !$record?->nullable_inline_element) {
-			$descriptor = $this->physical_descriptor("buffer_$provider");
+		$range = lowered_descriptor::range($provider);
+		if ($range->role === descriptor_role::forward_buffer && !$element->record?->nullable_inline_element) {
+			$descriptor = $this->physical_descriptor($range);
 			$acquire = "@element.$provider.acquire(ptr $descriptor, ";
 		} else {
-			$acquire = $this->bound_call($lifetime, 'acquire');
+			$acquire = $this->bound_call($lifetime, physical_operation::acquire);
 		}
 		$name = "$ops.copy";
 		$type = $this->buffer_type($key);
@@ -226,23 +228,30 @@ IR;
 		return $name;
 	}
 
-	/** @return array{string,string,string,string} Context, prologue and the two lifetime operations. */
-	private function range_binding(string $life, ?int $width /** uint32 */): array
+	/** The old prefix is assigned in place. Scratch owns only unpublished acquisitions.
+	 * @return array{string,string,string,string,string} Context, prologue, acquisition, assignment release and private discard. */
+	private function range_binding(?physical_element_binding $element, string $life): array
 	{
-		if ($width !== null) return ['', '', $this->bound_call($life, 'acquire'), $this->bound_call($life, 'retire')];
-		$load = "  %stride = load i64, ptr %desc\n" . self::callback('desc', '%take', 'acquire')
-			. self::callback('desc', '%release', 'retire');
-		return ['ptr %desc, ', $load, '%take.fn(ptr %desc, ', '%release.fn(ptr %desc, '];
+		if (!$element) {
+			$this->compound_ops();
+			$load = "  %stride = load i64, ptr %desc\n" . self::callback('desc', '%take', physical_operation::acquire);
+			return ['ptr %desc, ', $load, '%take.fn(ptr %desc, ', '@compound.assign_range(ptr %desc, ', '@compound.discard(ptr %desc, '];
+		}
+		$acquire = $this->bound_call($life, physical_operation::acquire);
+		if ($element->composed()) return ['', '', $acquire, "@compound.assign_range(ptr $life, ", "@compound.discard(ptr $life, "];
+		$retire = $this->bound_call($life, physical_operation::retire);
+		return ['', '', $acquire, $retire, $element->private_discard ? "$life.discard(ptr null, " : $retire];
 	}
 
-	/** Acquire the overwritten prefix privately and construct only the extension in fresh slots. */
-	private function stage_range(string $life, ?int $width /** uint32 */): string
+	/** Acquire the overwritten prefix privately and construct only the extension in fresh slots.
+	 * @param array{string,string,string,string,string} $binding */
+	private function stage_range(string $life, ?int $width /** uint32 */, array $binding): string
 	{
 		$name = "$life.stage";
 		$direct = $width === null ? "  %flag = getelementptr %physical, ptr %desc, i32 0, i32 5\n"
 			. "  %trivial = load i1, ptr %flag\n  %direct.copy = or i1 %trivial, %fresh\n" : '';
 		$test = $width === null ? '%direct.copy' : '%fresh';
-		[$ctx, $load, $acquire, $retire] = $this->range_binding($life, $width);
+		[$ctx, $load, $acquire, $assign, $discard] = $binding;
 		$width ??= '%stride';
 		$allocate = $this->external('allocate');
 		$free = $this->external('release');
@@ -277,10 +286,10 @@ tail:
   %complete = call i1 {$acquire}ptr %to, ptr %from, i64 %extra)
   br i1 %complete, label %commit, label %rollback
 rollback:
-  call void {$retire}ptr %tmp, i64 %old)
+  call void {$discard}ptr %tmp, i64 %old)
   br label %finish
 commit:
-  call void {$retire}ptr %dst, i64 %old)
+  call void {$assign}ptr %dst, i64 %old)
   call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %tmp, i64 %bytes, i1 false)
   br label %finish
 finish:
@@ -294,11 +303,12 @@ IR;
 	}
 
 	/** On growth keep every input live until all throwing copies have succeeded. */
-	private function managed_range(string $ops, string $life, ?int $width /** uint32 */): string
+	private function managed_range(string $ops, string $life, ?physical_element_binding $element, ?int $width /** uint32 */): string
 	{
 		$name = "$ops.range";
-		$stage = $this->stage_range($life, $width);
-		[$ctx, $load, $acquire, $retire] = $this->range_binding($life, $width);
+		$binding = $this->range_binding($element, $life);
+		$stage = $this->stage_range($life, $width, $binding);
+		[$ctx, $load, $acquire, $assign] = $binding;
 		$width ??= '%stride';
 		$allocate = $this->external('allocate');
 		$free = $this->external('release');
@@ -345,7 +355,7 @@ relocate:
   %to = getelementptr i8, ptr %block, i64 %offset
   %from = getelementptr i8, ptr %data, i64 %offset
   call void @llvm.memcpy.p0.p0.i64(ptr %to, ptr %from, i64 %length, i1 false)
-  call void {$retire}ptr %dst, i64 %old)
+  call void {$assign}ptr %dst, i64 %old)
   call void $ops.install({$ctx}ptr %owner, ptr %data, ptr %block, i64 %want, i64 %next)
   ret i1 true
 }

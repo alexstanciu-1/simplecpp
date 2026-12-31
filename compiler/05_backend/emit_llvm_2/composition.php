@@ -15,12 +15,11 @@ trait Llvm2_Composition
 	/** @var array<string,string> Constant descriptor to statically known range operation family. */
 	private array $operations_by_descriptor = [];
 
-	/** Qualified guarded leaves can release unpublished backing without authored calls. */
-	private function nullable_authored_payload(?lowered_layout $record): bool
+	/** Destructor availability belongs to the function currently being emitted. */
+	private function element_binding(string $slot): physical_element_binding
 	{
-		if (!$record?->nullable_inline_element) return false;
-		$payload = $record->fields['payload'];
-		return isset($this->function->destructors[$payload]) || $this->records[$payload]->subobject_drops !== [];
+		if ($slot === 'string_parts_builder') $this->parts_builder_layout();
+		return Physical_Resolver::element($slot, $this->records, $this->function->destructors ?? []);
 	}
 
 	private function descriptor_types(): void
@@ -35,9 +34,8 @@ trait Llvm2_Composition
 			if (!$this->requirements->provides('composed-elements')) return false;
 			$slot = $child;
 		}
-		if ($slot === 'string_parts_builder') $this->parts_builder_layout();
-		return $this->requirements->provides(isset($this->records[$slot]) || self::boxed_element_slot($slot)
-			? 'composed-elements' : "buffer-element:$slot");
+		$element = $this->element_binding($slot);
+		return $element->kind !== physical_element_kind::unavailable && $this->requirements->provides($element->leaf_service);
 	}
 
 	/** Match natural LLVM struct padding, including narrow fields and final array stride. */
@@ -48,11 +46,12 @@ trait Llvm2_Composition
 		if (!$r) return new lowered_element_layout($slot);
 		if ($r->scalar_union_slot !== null) {
 			$this->record_type($r);
-			return $this->dimensions[$slot] = $r->scalar_union_slot;
+			return $this->dimensions[$slot] = self::verified_slot($r, $r->scalar_union_slot->geometry);
 		}
 		if ($r->nullable_reserved_element) {
 			$this->record_type($r);
-			return $this->dimensions[$slot] = $this->geometry($r->fields['payload']);
+			$payload = $this->geometry($r->fields['payload']);
+			return $this->dimensions[$slot] = self::verified_slot($r, $payload->geometry);
 		}
 		// Copying inactive bytes is safe only when no payload operation
 		// needs to inspect them. Children still pass the ordinary lifetime checks.
@@ -64,67 +63,82 @@ trait Llvm2_Composition
 			throw new \RuntimeException("Unsupported composed storage $slot");
 		}
 		$this->visiting[$slot] = true;
-		$bytes = $r->fields === [] ? 1 : 0;
-		$alignment = 1;
+		$product = new physical_layout_builder();
+		$composition = $r->physical?->composition;
+		$offsets = $composition?->offsets;
+		foreach ($composition?->completion ?? [] as $field => $offset) {
+			$flag = $r->owned_subobjects[$field] ?? throw new \LogicException("Missing completion word $slot.$field");
+			$offsets[$flag] = $offset;
+		}
+		if ($offsets !== null && count($offsets) !== count($r->fields)) throw new \LogicException("Physical field count mismatch: $slot");
 		foreach ($r->physical_fields() as $field => [$kind, $mode]) {
 			if ($mode !== lowered_layout::DIRECT_FIELD) {
 				$key = $r->buffer_slot($field);
 				if (!$key || !in_array($mode, [32, 64], true)) throw new \RuntimeException("Unsupported composed buffer $slot.$field");
-				$member = new lowered_slot_layout(compact_buffer::bytes($key), 8);
+				$member = new physical_geometry(compact_buffer::bytes($key), 8);
 			} elseif ($this->supports_slot($kind)) {
-				$member = $this->geometry($kind);
+				$member = $this->geometry($kind)->geometry;
 			} else throw new \RuntimeException("Unsupported composed field $slot.$field ($kind)");
-			$alignment = max($alignment, $member->alignment);
-			$bytes = (($bytes + $member->alignment - 1) & -$member->alignment) + $member->stride;
+			$offset = $product->append($member->stride, $member->alignment);
+			if ($offsets !== null && ($offsets[$field] ?? null) !== $offset) {
+				throw new \LogicException("Physical field offset mismatch: $slot.$field");
+			}
+			$selected = $composition->children[$field]->geometry ?? null;
+			if ($selected !== null && ($selected->size !== $member->size || $selected->alignment !== $member->alignment)) {
+				throw new \LogicException("Physical field geometry mismatch: $slot.$field");
+			}
 		}
-		$bytes = ($bytes + $alignment - 1) & -$alignment;
 		unset($this->visiting[$slot]);
-		if ($alignment > 8) throw new \RuntimeException("Unsupported composite alignment: $slot");
 		$this->record_type($r);
-		return $this->dimensions[$slot] = new lowered_slot_layout($bytes, $alignment);
+		return $this->dimensions[$slot] = self::verified_slot($r, $product->geometry());
+	}
+
+	/** Use selected geometry only after checking the actual LLVM field representation. */
+	private static function verified_slot(lowered_layout $record, physical_geometry $emitted): lowered_slot_layout
+	{
+		if ($emitted->alignment > 8) throw new \RuntimeException("Unsupported composite alignment: $record->name");
+		$selected = $record->physical?->geometry;
+		if ($selected !== null && ($selected->size !== $emitted->size || $selected->alignment !== $emitted->alignment)) {
+			throw new \LogicException("Physical slot geometry mismatch: $record->name");
+		}
+		return new lowered_slot_layout($selected ?? $emitted);
 	}
 
 	/** A statically bound operation can pass its constant directly. Leaf bodies ignore context. */
-	private function bound_call(string $life, string $op): string
+	private function bound_call(string $life, physical_operation $op): string
 	{
 		$stem = $this->operations_by_descriptor[$life] ?? null;
-		if (!$stem) return "$life.$op(ptr null, ";
-		if ($op === 'replace') $stem = '@compound';
-		return "$stem.$op(ptr $life, ";
+		if (!$stem) return "$life.$op->name(ptr null, ";
+		if ($op === physical_operation::replace) $stem = '@compound';
+		return "$stem.$op->name(ptr $life, ";
 	}
 
 	/** One immutable table per layout. Field offsets follow the emitted aggregate. */
-	private function composite(string $slot, lowered_slot_layout $layout): string
+	private function composite(physical_element_binding $binding, lowered_slot_layout $layout): string
 	{
+		$slot = $binding->slot;
 		$name = "@physical.$slot";
 		if (isset($this->globals[$name])) return $name;
 		$fields = [];
 		$this->descriptor_types();
 		$this->compound_ops();
-		if ($slot === 'shared' || $slot === 'weak') {
-			$life = $this->owner_element_ops($slot === 'weak');
-		} elseif (($element = compact_buffer::dense_child($slot)) !== null) {
+		if ($binding->kind === physical_element_kind::strong || $binding->kind === physical_element_kind::weak) {
+			$life = $this->owner_element_ops($binding->kind === physical_element_kind::weak);
+		} elseif ($binding->kind === physical_element_kind::dense_owner) {
 			$life = '@compound';
-			$child = $this->physical_descriptor("element_$element");
+			$child = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, compact_buffer::child($binding->owner)));
 			$fields[] = "%member { i64 0, ptr $child, i1 true }";
 		} else {
 			$life = '@compound';
-			$r = $this->records[$slot];
+			$r = $binding->record;
 			$type = $this->record_type($r);
 			if (($drop = $this->function->destructors[$slot] ?? null) !== null) {
 				$life = $this->authored_compound_ops($drop, $type);
 			}
 			$this->globals[$name] = '';
-			foreach ($r->physical_fields() as $field => [$kind]) {
-				// Heap construction ranks occupy physical space and do not belong to an inline snapshot.
-				if (in_array($field, $r->owned_subobjects, true)) continue;
-				$key = $r->buffer_slot($field);
-				$dense = $key !== null && compact_buffer::erased_owner($key);
-				// Inline and wide fields use their own checked owner operations as an ordinary direct child.
-				$child = $dense && str_starts_with(compact_buffer::provider($key), 'forward_')
-					? $this->physical_descriptor('buffer_' . compact_buffer::provider($key))
-					: $this->physical_descriptor($key !== null && !$dense ? "element_compact_$key" : "element_$kind");
-				$dense = $dense ? 'true' : 'false';
+			foreach ($r->descriptor_fields() as $field => $provider) {
+				$child = $this->physical_descriptor($provider);
+				$dense = $provider->role === descriptor_role::element ? 'false' : 'true';
 				$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 {$r->indices[$field]}) to i64)";
 				$fields[] = "%member { i64 $offset, ptr $child, i1 $dense }";
 			}
@@ -215,7 +229,7 @@ IR;
 	/** The case descriptor stores offsets in the complete enum slot. */
 	private function tagged_member(string $type, int $index, string $kind): string
 	{
-		$child = $this->physical_descriptor("element_$kind");
+		$child = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $kind));
 		$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 $index) to i64)";
 		return "%member { i64 $offset, ptr $child, i1 false }";
 	}
@@ -268,12 +282,42 @@ IR;
 			. "  $slot.ready = icmp ne ptr $slot, null\n" . $this->guard("$slot.ready", 'allocation_failed');
 	}
 
+	/** Publish a disjoint acquisition before releasing the old value. Its destructor may write the target again. */
+	private function exchange_element(): string
+	{
+		$name = '@element.exchange';
+		$this->globals[$name] ??= <<<IR
+define internal void $name(ptr noalias %dst, ptr noalias %stage, i64 %width) {
+entry:
+  br label %test
+test:
+  %i = phi i64 [0, %entry], [%next, %swap]
+  %end = icmp eq i64 %i, %width
+  br i1 %end, label %done, label %swap
+swap:
+  %target = getelementptr i8, ptr %dst, i64 %i
+  %scratch = getelementptr i8, ptr %stage, i64 %i
+  %old = load i8, ptr %target
+  %new = load i8, ptr %scratch
+  store i8 %new, ptr %target
+  store i8 %old, ptr %scratch
+  %next = add nuw i64 %i, 1
+  br label %test
+done:
+  ret void
+}
+
+IR;
+		return $name;
+	}
+
 	/** Release initialized storage separately from retiring published inline records. */
 	private function compound_ops(): void
 	{
 		if (isset($this->globals['compound'])) return;
 		$dense = $this->buffer_ops(null);
 		$scratch = $this->scratch_storage();
+		$exchange = $this->exchange_element();
 		$limit = Generic_Capabilities::FRAME_BYTES;
 		$this->globals['compound'] = <<<IR
 define internal void @compound.fields(ptr %ctx, ptr %row, i64 %count, i1 %members_only, i1 %unpublished) {
@@ -347,14 +391,18 @@ retire:
   ret void
 }
 define internal void @compound.retire(ptr %ctx, ptr %base, i64 %count) {
-  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 false)
+  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 false, i1 false)
   ret void
 }
 define internal void @compound.discard(ptr %ctx, ptr %base, i64 %count) {
-  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 true)
+  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 true, i1 true)
   ret void
 }
-define internal void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 %members_only) {
+define internal void @compound.assign_range(ptr %ctx, ptr %base, i64 %count) {
+  call void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 true, i1 false)
+  ret void
+}
+define internal void @compound.release_range(ptr %ctx, ptr %base, i64 %count, i1 %members_only, i1 %unpublished) {
 entry:
   %width = load i64, ptr %ctx
   %np = getelementptr %physical, ptr %ctx, i32 0, i32 7
@@ -370,7 +418,7 @@ drop:
   %row = getelementptr i8, ptr %base, i64 %off
   br i1 %members_only, label %discard, label %retire
 discard:
-  call void @compound.release_members(ptr %ctx, ptr %row, i1 true)
+  call void @compound.release_members(ptr %ctx, ptr %row, i1 %unpublished)
   br label %next
 retire:
   call void @compound.fields(ptr %ctx, ptr %row, i64 %n, i1 false, i1 false)
@@ -471,17 +519,15 @@ acquire:
   %ok = call i1 %copy(ptr %ctx, ptr %tmp, ptr %src, i64 1)
   br i1 %ok, label %commit, label %done
 commit:
+  call void $exchange(ptr %dst, ptr %tmp, i64 %width)
   br i1 %assigning, label %assign, label %retire
 assign:
-  call void @compound.release_members(ptr %ctx, ptr %dst, i1 false)
-  br label %publish
+  call void @compound.release_members(ptr %ctx, ptr %tmp, i1 false)
+  br label %done
 retire:
   %r = getelementptr %physical, ptr %ctx, i32 0, i32 3
   %drop = load ptr, ptr %r
-  call void %drop(ptr %ctx, ptr %dst, i64 1)
-  br label %publish
-publish:
-  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %tmp, i64 %width, i1 false)
+  call void %drop(ptr %ctx, ptr %tmp, i64 1)
   br label %done
 done:
   call void $scratch.release(ptr %tmp, i1 %stack)

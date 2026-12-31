@@ -15,6 +15,18 @@ def bodies(work, name, count, *, ordinary=()):
     assert sorted(other) == sorted(ordinary), other
     return ir
 
+def hash_bodies(work, name, methods, *, vector=(), helpers=()):
+    """Check each shared definition once, including storage helpers and nested vectors."""
+    expected = {'runtime_hash_position', 'runtime_hash_rebuild', 'runtime_hash_vacancy', *helpers}
+    common = ('at', 'put', 'cache_limit', 'put_storage', 'reserve_storage')
+    for owner, members in [('RuntimeHash', (*common, *methods)), ('RuntimeVector', vector)]:
+        expected.update(f'Q_{len(owner)}_{owner}_member_{len(member)}_{member}' for member in members)
+    ir = bodies(work, name, len(expected))
+    definitions = set(re.findall(r'^define i64 @fn_g\.([^ (]+)', ir, re.M))
+    assert definitions == expected, (name, definitions - expected, expected - definitions)
+    return ir
+
+
 def projections(case, verify_ir, inject, work):
     case('scalar_widths','''
         $a buffer<int,2>; $a->construct_next(529); $a->grow_to(4);

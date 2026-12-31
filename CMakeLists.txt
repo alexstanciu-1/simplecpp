@@ -247,7 +247,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/boot.php")
       -DOUTPUT=${compiler_generated}
       -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/PublishCompiler.cmake
     BYPRODUCTS ${compiler_generated}/types/registry.php ${compiler_generated}/bindings/entry.php ${compiler_generated}/inventory.json
-    DEPENDS scpp_layout_facts ${generator_sources} ${native_facts} ${native_context} ${runtime_metadata} ${runtime_publication}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/compiler/types/sdk_roles.json scpp_layout_facts ${generator_sources} ${native_facts} ${native_context} ${runtime_metadata} ${runtime_publication}
     VERBATIM)
   add_dependencies(scpp_runtime scpp_compiler_publication)
   if("${runtime_generated}/public/scpp/string.hpp" IN_LIST runtime_outputs)
@@ -556,6 +556,27 @@ if(BUILD_TESTING)
   add_test(NAME compiler_style COMMAND ${CMAKE_COMMAND} -E env PHP_EXECUTABLE=${PHP_EXECUTABLE}
     ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_style.py)
   add_test(NAME compiler_native_abi_access COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/native_abi/access.php)
+  add_test(NAME compiler_physical_description COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_description.php)
+  add_test(NAME compiler_physical_nullable_storage COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_nullable_storage.php)
+  add_test(NAME compiler_physical_abi COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_abi.php)
+  add_test(NAME compiler_physical_descriptors COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_descriptors.php)
+  add_test(NAME compiler_physical_resolver COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_resolver.php)
+  add_test(NAME compiler_physical_integer COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_integer.php)
+  add_test(NAME compiler_physical_roles COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_roles.php)
+  add_test(NAME compiler_physical_collections_incremental COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_collections_incremental.php ${CMAKE_CURRENT_BINARY_DIR}/physical-collections-incremental)
+  scpp_fixture_test(physical_operations concrete shared)
+  add_test(NAME compiler_physical_symbolic COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_symbolic.php)
+  add_test(NAME compiler_physical_symbolic_incremental COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_symbolic_incremental.php ${CMAKE_CURRENT_BINARY_DIR}/physical-symbolic-incremental)
+  add_test(NAME compiler_physical_qualification COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_qualification.php)
+  add_test(NAME compiler_physical_lifetime COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_lifetime.php)
+  add_test(NAME compiler_physical_lifetime_incremental COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_lifetime_incremental.php ${CMAKE_CURRENT_BINARY_DIR}/physical-lifetime-incremental)
+  add_test(NAME compiler_physical_composition COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_composition.php ${CMAKE_CURRENT_BINARY_DIR}/physical-composition)
+  add_test(NAME compiler_physical_description_incremental COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_description_incremental.php ${CMAKE_CURRENT_BINARY_DIR}/physical-description-incremental)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
     add_executable(physical_storage_test compiler/tests/compiler_capabilities/rt6/storage.cpp)
     target_compile_features(physical_storage_test PRIVATE cxx_std_23)

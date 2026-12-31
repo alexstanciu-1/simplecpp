@@ -310,19 +310,8 @@ trait Lowered_Optional_Records
 		$input = $binding->cursor ? $this->record_source($source->arguments[0])
 			: $this->string_operand($source->arguments[0], $source->conversion(0));
 		$names = $this->json_schema_vector($reader->parameters[1], array_column($schema->fields, 'name'));
-		$defaults = $this->json_schema_vector($reader->parameters[2], array_map(static fn($field): string => match ($field->reader) {
-			'read_boolean' => $field->default ? '1' : '0',
-			'read_integer' => (string)($field->default ?? 0),
-			default => $field->default ?? '',
-		}, $schema->fields));
-		// The low bit remains the text-only required flag. Kind bits are confined to the newer exports.
-		$descriptors = $this->json_schema_vector($reader->parameters[3], array_map(static fn($field): int => (int)$field->required
-			+ match ($field->reader) {
-				'read_boolean' => 2,
-				'read_integer' => $field->sequence ? 6 : 4,
-				'read_string' => $field->sequence ? 8 : 0,
-				default => Scalar_Lowering::unsupported($source),
-			}, $schema->fields));
+		$defaults = $this->json_schema_vector($reader->parameters[2], array_map(static fn($field) => $field->schema_default(), $schema->fields));
+		$descriptors = $this->json_schema_vector($reader->parameters[3], array_map(static fn($field) => $field->schema_flags($source), $schema->fields));
 		$stage = $this->optional_record_storage($reader->return_type_def(), $source);
 		$signature = Scalar_Lowering::library_signature($reader);
 		$this->function->define(scalar_opcode::call, [$input, $names, $defaults, $descriptors], $signature, $stage->storage);
@@ -470,18 +459,8 @@ trait Lowered_Optional_Records
 		$fields = $schemas[$type->name]->fields;
 		foreach ($fields as $field) {
 			$names[] = $field->name;
-			$defaults[] = match ($field->reader) {
-				'read_boolean' => $field->default ? '1' : '0',
-				'read_integer' => (string)($field->default ?? 0),
-				default => $field->default ?? '',
-			};
-			$kind = match ($field->reader) {
-				'read_boolean' => 1,
-				'read_integer' => $field->sequence ? 3 : 2,
-				'read_string' => $field->sequence ? 4 : 0,
-				null => $field->sequence ? 6 : ($field->nullable_owner ? 7 : 5),
-			};
-			array_push($descriptors, 2 * $kind + (int)$field->required, 0, 0);
+			$defaults[] = $field->schema_default();
+			array_push($descriptors, $field->schema_flags(), 0, 0);
 		}
 		foreach (array_values($type->declaration->data_constructor->parameters) as $index => $parameter) {
 			$field = $fields[$index];
@@ -506,7 +485,7 @@ trait Lowered_Optional_Records
 		int|string $row, bool $shared, ?json_tree_builders $builders): scalar_place
 	{
 		if ($builders !== null) {
-			$record = $shared ? $this->empty_json_tree_owner() : $this->record_slot($type);
+			$record = $shared ? $this->empty_shared_slot() : $this->record_slot($type);
 			$this->call_json_tree_builder($type, $record, $row, $builders);
 			return $record;
 		}
@@ -552,7 +531,7 @@ trait Lowered_Optional_Records
 				$read = fn(): scalar_place => $this->json_tree_value($input->payload, $lists, $schemas, $pools, $first, true, $builders);
 				if ($input->required) $values[$field->name] = $read();
 				else {
-					$child = $values[$field->name] = $this->empty_json_tree_owner();
+					$child = $values[$field->name] = $this->empty_shared_slot();
 					$this->short_selection($this->missing_json_tree_field($first), null, function () use ($child, $read) {
 						$owner = $read();
 						$this->function->instructions[] = new lowered_owner_write($child, owner_opcode::take, $owner, null, false);
@@ -576,15 +555,6 @@ trait Lowered_Optional_Records
 			}
 		}
 		return $values;
-	}
-
-	private function empty_json_tree_owner(): scalar_place
-	{
-		$owner = $this->function->place('shared');
-		$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::empty, null, null, true);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
-		++$this->next_guard;
-		return $owner;
 	}
 
 	private function call_json_tree_builder(record_type_definition $type, scalar_place $destination,
@@ -728,7 +698,7 @@ trait Lowered_Optional_Records
 	{
 		return $this->initialize_decoded_owner($type, function (scalar_place $receiver) use ($type, $schema, $stage) {
 			if ($stage->type === $receiver->type) {
-				$this->copy_record($receiver, $stage, move_strings: true, transfer_members: true, heap: true);
+				$this->copy_record($receiver, $stage, physical_operation::commit, move_strings: true, heap: true);
 			} else {
 				$this->initialize_fields($receiver, $type, $this->decoded_constructor_inputs($stage, $schema), heap: true);
 			}
@@ -843,7 +813,7 @@ trait Lowered_Optional_Records
 				// Reuse only backing whose default has been proved inert.
 				$empty ??= $this->record_layout_slot($layout);
 				$this->copy_field($layout, $field, $this->function->field($target, $field),
-					$this->function->field($empty, $field), move_strings: true, transfer_members: true);
+					$this->function->field($empty, $field), physical_operation::commit, move_strings: true);
 			}
 		}
 	}
@@ -887,8 +857,7 @@ trait Lowered_Optional_Records
 			}
 			if ($conversion & value_conversion::RESULT_SUCCESS) {
 				if ($slot->storage->type === 'ir_bool_text') {
-					$stage = $this->function->place('string');
-					$this->initialize_string($stage, $source, $conversion & ~value_conversion::RESULT_SUCCESS);
+					$stage = $this->materialize_string($source, $conversion & ~value_conversion::RESULT_SUCCESS);
 					$this->publish_optional_record($slot, $stage);
 					return;
 				}
@@ -959,7 +928,7 @@ trait Lowered_Optional_Records
 			$this->function->instructions[] = new lowered_owner_write($target, owner_opcode::take, $from->payload, null, false);
 		} else {
 			$this->copy_field($this->function->layouts[$from->storage->type], 'payload', $target, $from->payload,
-				move_strings: $consume, transfer_members: $consume, heap: $heap, fresh: $fresh);
+				physical_operation::write($fresh, $consume), move_strings: $consume, heap: $heap);
 		}
 		if ($consume) {
 			if ($from->payload->type === 'mixed') {
@@ -1016,7 +985,7 @@ trait Lowered_Optional_Records
 		if (!$assign_payload) $this->reset_optional_record($slot);
 		if ($slot->payload->type === 'shared') {
 			$this->function->instructions[] = new lowered_owner_write($slot->payload, owner_opcode::take, $stage, null, false);
-		} else $this->copy_record($slot->payload, $stage, move_strings: true, transfer_members: true);
+		} else $this->copy_record($slot->payload, $stage, physical_operation::commit, move_strings: true);
 		if ($slot->error !== null) $this->function->define(scalar_opcode::error_assign, [$slot->error, $this->native_value_slot('exception')]);
 		$this->function->store($slot->present, 1);
 	}
@@ -1029,7 +998,7 @@ trait Lowered_Optional_Records
 				if ($source instanceof ast_call_expression && $source->type_def() instanceof aggregate_result_type_definition
 					&& $source->type_def()->payload_type->supports_value_move() && !isset($this->staged_operands[spl_object_id($source)])) {
 					$operand = $this->evaluate_carrier($source, outer: true);
-					$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($operand), 0]);
+					$this->require_aggregate_success($operand);
 					$this->transfer_success($target, $operand->slot, true);
 				} else $this->copy_record($target, $this->checked_record_payload($source));
 			});

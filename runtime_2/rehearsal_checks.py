@@ -656,7 +656,10 @@ echo $sum,"|",$numbers[1];'''
             ('writable_hash', dict(package, functions={'borrowed_total': dict(row, parameters=[
                 dict(row['parameters'][0], mode='reference'), row['parameters'][1]])}), 'Invalid parameter in borrowed_total'),
             ('other_vector', dict(package, functions={'borrowed_total': dict(row, parameters=[
-                row['parameters'][0], dict(row['parameters'][1], type='vector<bool_t>')])}), 'Invalid parameter in borrowed_total'),
+                row['parameters'][0], dict(row['parameters'][1], type='vector<bool_t>')])}),
+             'Reference argument requires exact storage type vector<bool_t>, received vector<int64>'),
+            ('unpublished_vector', dict(package, functions={'borrowed_total': dict(row, parameters=[
+                row['parameters'][0], dict(row['parameters'][1], type='vector<unknown>')])}), 'Invalid parameter in borrowed_total'),
         ]
         for label, bad, reason in cases:
             stale = work/('readonly collection '+label)

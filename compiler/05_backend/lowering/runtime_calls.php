@@ -288,22 +288,23 @@ trait Lowered_Runtime_Calls
 		}
 		if ($fn instanceof library_function || $fn instanceof runtime_byte_operation || !$fn instanceof runtime_function || in_array($fn->name(), ['enum_from_value', 'enum_try_from_value', 'enum_name', 'enum_value'], true)) return null;
 		if ($fn instanceof mysqli_id_slice_binding || ($fn instanceof borrowed_slot_function && $fn->binding instanceof mysqli_retained_binding)) return $fn;
-		if ($fn instanceof Collection_IO || $fn instanceof record_encode_function) return $fn->return_type_def() === $output ? $fn : null;
-		if ($fn instanceof result_error_function) return $fn->return_type_def() === $output ? $fn : null;
+		if ($fn instanceof Collection_IO || $fn instanceof record_encode_function || $fn instanceof result_error_function) {
+			return $fn->return_type_def() === $output ? $fn : null;
+		}
 		if ($fn->type_qualified) $receiver = null;
 		$table = $fn->parameters[0] ?? null;
 		$native_presence = $table instanceof key_presence_type && self::published_optional_collection($table) && $fn === $table->presence_function();
 		$boxed_method = $fn->receiver_method && $receiver?->type_def() instanceof boxed_type_definition
 			&& ($fn->parameters[0] ?? null) === $receiver->type_def() && in_array($fn->name(), ['has', 'remove', 'clear'], true);
-		if ($receiver !== null && ((!$boxed_method && $receiver->type_def() !== type_string::instance() && !$receiver->type_def() instanceof type_vector_string && !$receiver->type_def() instanceof type_json_pull_reader && !($fn instanceof runtime_function && $fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
+		if ($receiver !== null && ((!$boxed_method && $receiver->type_def() !== type_string::instance() && !$receiver->type_def() instanceof type_vector_string && !$receiver->type_def() instanceof type_json_pull_reader && !($fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
 		$private_clear = $boxed_method && $table instanceof inline_box_type_definition
 			&& inline_box_type_definition::has_private_tables() && $fn->name() === 'clear';
 		if (($fn->receiver_method && !$native_presence && !$boxed_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null) !== type_string::instance()) || $fn->return_type_def() !== $output
 			|| $fn->symbol === '' || ($fn->header === '' && $fn->service_name === null && !$private_clear) || ($fn->overloaded_first && !in_array($fn->parameters[0], [type_int64::instance(), type_float64::instance()], true))) return null;
 		if ($fn instanceof collection_transform_function) {
-			$source = $fn->parameters[$fn->name() === 'array_map' ? 1 : 0];
+			$source = $fn->parameters[$fn->source_index];
 			if (self::box_kind($source) !== null) return $fn;
-			if (!$source instanceof vector_type_definition && !$source instanceof hash_type_definition && !($source instanceof fixed_array_type && $source->element === type_uint8::instance())) return null;
+			if (!$source instanceof native_index_storage_type && !($source instanceof fixed_array_type && $source->element === type_uint8::instance())) return null;
 			if (count($fn->parameters) === 2 && self::transform_row($source) !== null) {
 				if ($fn->filter) return $source === $output ? $fn : null;
 				if (self::mapped_rows($site) !== null) return null;
@@ -490,10 +491,10 @@ trait Lowered_Runtime_Calls
 				if ($fn->abi === collection_abi::callback || ($i !== array_key_last($operands)
 					&& array_any(array_slice($operands, $i + 1), static fn(ast_expression $arg): bool => !$arg->is_effect_free_literal()))) {
 					$snapshot = $this->record_slot($type);
-					$this->copy_record($snapshot, $owner, fresh: true);
+					$this->copy_record($snapshot, $owner, physical_operation::acquire);
 					$owner = $snapshot;
 				}
-				$profile = $site->root()->type_availability->collection_projections[$type->application->origin->standard_family];
+				$profile = $type->collection_projection($site->root()->type_availability);
 				$values = $this->function->field($owner, $profile['values']);
 				if ($fn->abi === collection_abi::callback && !$slot && $fn->binding->table) {
 					$renderer = $this->runtime_renderer($argument, $fn->callback, $values);
@@ -528,15 +529,11 @@ trait Lowered_Runtime_Calls
 					continue;
 				}
 			}
-			if ($fn instanceof collection_transform_function && count($fn->parameters) === 2 && $slot === ($fn->name() === 'array_map' ? 0 : 1)) {
-				$closure = match (true) {
-					$argument instanceof ast_lambda_expression => $this->closure($argument),
-					$argument->type_def() instanceof owned_callable_type => $this->runtime_renderer($argument, $argument->type_def()),
-					$argument instanceof ast_name_expression && $argument->type_def() instanceof lambda_type_definition => $this->locals[spl_object_id($argument->local_binding())],
-					default => null,
-				};
-				$input = $fn->parameters[1 - $slot]->iteration_value_type();
-				$row = $input === type_string::instance() ? 'string' : self::transform_row($fn->parameters[1 - $slot]);
+			if ($fn instanceof collection_transform_function && count($fn->parameters) === 2 && $slot !== $fn->source_index) {
+				$closure = $argument->type_def() instanceof owned_callable_type
+					? $this->runtime_renderer($argument, $argument->type_def()) : $this->transform_closure($argument);
+				$input = $fn->parameters[$fn->source_index]->iteration_value_type();
+				$row = $input === type_string::instance() ? 'string' : self::transform_row($fn->parameters[$fn->source_index]);
 				$string_output = !$fn->filter && $fn->return_type_def()->iteration_value_type() === type_string::instance();
 				$kind = $row !== null ? ($string_output ? "callback_$row" : $row . '_word_callback')
 					: ($string_output ? 'word_string_callback' : 'word_callback');

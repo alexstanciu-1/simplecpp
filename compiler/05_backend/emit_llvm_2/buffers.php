@@ -18,10 +18,11 @@ trait Llvm2_Buffers
 	{
 		$slot = compact_buffer::child($key);
 		// These cases own only text, so discarding an internal copy has the same drop.
-		if (($this->records[$slot]->tagged_text_empty_case ?? null) !== null) return "$ops.drop";
+		if ($this->element_binding($slot)->kind === physical_element_kind::tagged_text) return "$ops.drop";
 		$name = "$ops.discard";
-		if (isset($this->globals[$name]) || str_starts_with(compact_buffer::provider($key), 'forward_')) return $name;
-		$descriptor = $this->physical_descriptor('element_' . $slot);
+		if (isset($this->globals[$name]) || lowered_descriptor::range(compact_buffer::provider($key))->role === descriptor_role::forward_buffer) return $name;
+		$descriptor = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $slot));
+		$this->compound_ops();
 		$this->globals[$name] = <<<IR
 define internal void $name(ptr %buffer) {
   %view = call {ptr,i64,i64} $ops.view(ptr %buffer)
@@ -59,7 +60,7 @@ IR;
 				. "  %rounded = and i64 %end, -8\n  %small = icmp ult i64 %rounded, $floor\n"
 				. "  %bytes.owner = select i1 %small, i64 $minimum, i64 %rounded\n  %last = sub i64 %bytes.owner, 1\n";
 			$tag = '%last';
-			$retire = self::callback('desc', '%release', 'retire')
+			$retire = self::callback('desc', '%release', physical_operation::retire)
 				. "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void %release.fn(ptr %desc, ptr %data, i64 %live)\n";
 		} else {
 			$type = $this->buffer_type($key);
@@ -67,10 +68,11 @@ IR;
 			$stride = $element->stride;
 			$layout = $header->layout($stride, $element->alignment, $n);
 			if ($layout['size'] !== compact_buffer::bytes($key)) throw new \LogicException('Buffer layout mismatch');
-			$lifetime = $this->element_ops(compact_buffer::child($key));
 			$provider = compact_buffer::provider($key);
-			if (str_starts_with($provider, 'forward_')) {
-				$this->physical_descriptor("buffer_$provider");
+			$range = lowered_descriptor::range($provider);
+			$lifetime = $this->element_ops($this->element_binding($range->slot));
+			if ($range->role === descriptor_role::forward_buffer) {
+				$this->physical_descriptor($range);
 				$dispose = "$name.dispose";
 				$callback = ', ptr %release';
 				$disposals = <<<IR
@@ -86,7 +88,7 @@ define internal void $name.discard(ptr %p) {
 IR;
 				$release = '%release(ptr null, ';
 			} else {
-				$release = $lifetime ? $this->bound_call($lifetime, 'retire') : '';
+				$release = $lifetime ? $this->bound_call($lifetime, physical_operation::retire) : '';
 			}
 			$retire = $release === '' ? '' : "  %live = extractvalue {ptr,i64,i64} %v, 1\n  call void {$release}ptr %data, i64 %live)\n";
 			$tag = $layout['tag'];
@@ -291,7 +293,8 @@ IR;
 		$data = $id;
 		$slot = $d ? null : compact_buffer::child($dst->buffer);
 		$element = $slot ? $this->geometry($slot) : null;
-		$lifetime = $slot ? $this->element_ops($slot) : '@projected';
+		$binding = $slot ? $this->element_binding($slot) : null;
+		$lifetime = $binding ? $this->element_ops($binding) : '@projected';
 		if ($step->minimum !== null) {
 			[$check, $max] = $this->maximum($dst, $id, $d);
 			$text .= $check;
@@ -306,7 +309,7 @@ IR;
 		if ($lifetime) {
 			if ($compare) throw new \LogicException('Managed byte comparison');
 			$width = $element?->stride;
-			$range = $this->managed_range($ops, $lifetime, $width);
+			$range = $this->managed_range($ops, $lifetime, $binding, $width);
 			$want = $step->minimum === null ? "$id.end" : "$id.want";
 			return $text . self::address("$id.from", "$id.src.data", $start, $d, $width ?? 0)
 				. "  $id.ok = call i1 $range({$ctx}ptr %$dst->name, i64 $at, ptr $id.from, i64 $n, i64 $want)\n"
@@ -392,11 +395,11 @@ IR;
 	private function leaf(collection_leaf $step, string $id): string
 	{
 		$layout = $step->buffer;
-		if ($layout !== null && str_starts_with($layout, 'inline_layout')) {
-			$codec = 'inline_codec' . substr($layout, strlen('inline_layout'));
-			if (($this->function->signature->shared?->projections()[$codec][1] ?? null) !== generic_projection::inline_codec) {
-				throw new \LogicException("Missing inline buffer codec $codec");
-			}
+		$providers = $layout !== null ? $this->function->signature->shared?->projections() : null;
+		$reference = $providers[$layout] ?? null;
+		if ($reference && $reference->kind === generic_projection::inline_buffer) {
+			$codec = physical_projection::name_in($providers, $reference->slot, generic_projection::inline_codec)
+				?? throw new \LogicException("Missing inline buffer codec for $layout");
 			if ($step->op === 'read_inline_buffer') return $this->read_projected_inline_buffer($step, $id, $layout, $codec);
 			if ($step->op === 'append' || $step->op === 'replace') {
 				$label = substr($id, 1);
@@ -416,9 +419,10 @@ IR;
 	}
 
 	/** Move the prepared private parameter while leaving its moved-from shell live. */
-	private function buffer_delivery(string $projection): string
+	private function buffer_delivery(lowered_descriptor $projection): string
 	{
-		$slot = substr($projection, strlen('buffer_'));
+		if ($projection->role !== descriptor_role::buffer) throw new \LogicException('Unqualified transfer descriptor');
+		$slot = $projection->slot;
 		$name = "@buffer.delivery.$slot";
 		if (isset($this->globals[$name])) return $name;
 		$reset = $this->buffer_delivery_reset($slot, '%src');
@@ -454,10 +458,11 @@ IR;
 	/** Keep scalar fields and reset only transferred owners with known empty representations. */
 	private function buffer_delivery_reset(string $slot, string $source): ?string
 	{
-		if ($slot === 'string') return '  call void ' . $this->text_ops() . ".init(ptr $source)\n";
-		if ($slot === 'shared' || $slot === 'weak') return "  store ptr null, ptr $source\n";
-		if (in_array($slot, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS], true)) return '';
-		$record = $this->records[$slot] ?? null;
+		$element = $this->element_binding($slot);
+		if ($element->kind === physical_element_kind::text) return '  call void ' . $this->text_ops() . ".init(ptr $source)\n";
+		if ($element->kind === physical_element_kind::strong || $element->kind === physical_element_kind::weak) return "  store ptr null, ptr $source\n";
+		$record = $element->record;
+		if ($element->trivial && !$record) return '';
 		if (!$record || $record->active_cases || $record->optional_payload !== null || $record->scalar_union_slot !== null || $record->union_words
 			|| $record->provider || $record->owned_base || $record->has_heap_only_subobjects()) return null;
 		$type = $this->record_type($record);
@@ -492,7 +497,8 @@ IR;
 		$ops = $this->buffer_ops($p->buffer, $d ? $p : null);
 		$v = $this->view($p, $id, $d);
 		$i = self::operand($step->index);
-		$lifetime = $d ? null : $this->element_ops(compact_buffer::child($p->buffer));
+		$binding = $d ? null : $this->element_binding(compact_buffer::child($p->buffer));
+		$lifetime = $binding ? $this->element_ops($binding) : null;
 		switch ($step->op) {
 			case 'group_masks':
 				return $v . $this->group_masks($step, substr($id, 1), $i);
@@ -514,8 +520,8 @@ IR;
 			case 'erase':
 				$v .= "  $id.valid = icmp ult i64 $i, $id.size\n" . $this->checked("$id.valid", 'buffer_index_out_of_range')
 					. self::address("$id.to", "$id.data", $i, $d, $stride);
-				if ($d) $v .= $this->retire($step->buffer, substr($id, 1) . '.to', $id);
-				elseif ($lifetime) $v .= "  call void {$this->bound_call($lifetime, 'retire')}ptr $id.to, i64 1)\n";
+				if ($d) $v .= $this->retire(new lowered_descriptor(descriptor_role::parameter, $step->buffer), substr($id, 1) . '.to', $id);
+				elseif ($lifetime) $v .= "  call void {$this->bound_call($lifetime, physical_operation::retire)}ptr $id.to, i64 1)\n";
 				$width = $d ? "$id.to.width" : $stride;
 				$this->globals['memmove'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 				return $v . "  $id.next = sub nuw i64 $id.size, 1\n  $id.tail = sub nuw i64 $id.next, $i\n"
@@ -527,7 +533,7 @@ IR;
 			case 'read_compact_text':
 				return $this->compact_text_buffer_access($step, $id, $v, $ops, $d, $stride, $i);
 			case 'construct_repeated':
-				$repeat = $this->repeat_suffix($ops, $d !== null, $lifetime, $stride);
+				$repeat = $this->repeat_suffix($ops, $binding, $lifetime, $stride);
 				return $v . "  $id.room = sub nuw i64 $id.cap, $id.size\n  $id.valid = icmp ule i64 $i, $id.room\n"
 					. $this->checked("$id.valid", 'buffer_full') . self::address("$id.start", "$id.data", "$id.size", $d, $stride)
 					. "  $id.ok = call i1 $repeat({$ctx}ptr $id.start, i64 $i, ptr %{$step->input->name})\n"
@@ -560,7 +566,7 @@ IR;
 				}
 				$v .= self::address("$id.addr", "$id.data", $i, $d, $stride);
 				if ($lifetime || $d) {
-					$op = $step->op === 'append' ? 'acquire' : 'replace';
+					$op = $step->op === 'append' ? physical_operation::acquire : physical_operation::replace;
 					if ($d) $v .= self::callback($step->buffer, $id, $op);
 					$call = $d ? "$id.fn(ptr $d, " : $this->bound_call($lifetime, $op);
 					$count = $step->op === 'append' ? ', i64 1' : '';
@@ -586,8 +592,8 @@ IR;
 				if ($step->op === 'clear') $i = '0';
 				else $v .= "  $id.ok = icmp ule i64 $i, $id.size\n" . $this->checked("$id.ok", 'buffer_truncate_out_of_range');
 				if ($lifetime || $d) {
-					if ($d) $v .= self::callback($step->buffer, $id, 'retire');
-					$drop = $d ? "$id.fn(ptr $d, " : $this->bound_call($lifetime, 'retire');
+					if ($d) $v .= self::callback($step->buffer, $id, physical_operation::retire);
+					$drop = $d ? "$id.fn(ptr $d, " : $this->bound_call($lifetime, physical_operation::retire);
 					$v .= self::address("$id.tail", "$id.data", $i, $d, $stride)
 						. "  $id.removed = sub nuw i64 $id.size, $i\n  call void {$drop}ptr $id.tail, i64 $id.removed)\n";
 				}
@@ -699,7 +705,7 @@ IR;
 			. "  $id.unpack = load ptr, ptr $id.decode.field\n"
 			. "  $id.decoded = call i64 $id.unpack(ptr $output, ptr $id.slot)\n"
 			. "  br label %$label.checked\n$label.direct:\n"
-			. self::callback($step->stride, "$id.direct", 'acquire')
+			. self::callback($step->stride, "$id.direct", physical_operation::acquire)
 			. "  $id.copied = call i1 $id.direct.fn(ptr %{$step->stride}, ptr $output, ptr $id.slot, i64 1)\n"
 			. "  $id.copy.state = select i1 $id.copied, i64 0, i64 $failure\n"
 			. "  br label %$label.checked\n$label.checked:\n"

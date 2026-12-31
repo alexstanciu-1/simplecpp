@@ -252,8 +252,7 @@ final class Lowering_Publication
 						if (!in_array($type->iteration_key_type(), [null, type_int64::instance(), type_string::instance()], true)
 							|| ($value_type === 'u8' && $type->iteration_key_type() !== null)
 							|| $decl->parent instanceof ast_method_owner) Scalar_Lowering::unsupported($decl);
-						$first = $decl->parameters[0] ?? null;
-						$record_collection = $first === null ? null : generator_record_collection::from($first->type_def());
+						$record_collection = $capture_type === null ? null : generator_record_collection::from($capture_type);
 						$captures = [];
 						foreach ($decl->parameters as $p) {
 							$input = $p->type_def();
@@ -486,7 +485,7 @@ final class Lowering_Publication
 			default => null,
 		};
 		if ($kind === null) return null;
-		$projection = $producer->root()->type_availability->collection_projections[$family] ?? [];
+		$projection = $type->collection_projection($producer->root()->type_availability) ?? [];
 		$layouts /** array<string,lowered_layout> */ = [];
 		$layout = $this->layouts->collect_layout($type, $layouts);
 		$value = $projection['values'] ?? null;
@@ -633,9 +632,10 @@ final class Lowering_Publication
 				}
 				// Qualified nullable descriptors own the presence-aware lifetime themselves.
 				if (!$layout?->managed_value || $layout->nullable_element()) continue;
-				foreach ([true, false] as $copy) {
+				foreach ([physical_operation::acquire, physical_operation::retire] as $operation) {
+					$binding = Physical_Resolver::resolve($operation, physical_target::record, $name, child: $layout);
 					$_unit->record_providers[$name][] = (new Scalar_Function_Lowering([], $this->layouts))
-						->record_provider($_unit->provider_layouts, $name, $copy);
+						->record_provider($_unit->provider_layouts, $name, $binding);
 				}
 			}
 		}

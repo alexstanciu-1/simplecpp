@@ -67,6 +67,34 @@ interface keyed_initializer_type
 	public function write_type(): type_definition;
 }
 
+/** Finite provider qualifications supplement the ordinary copy and lifetime checks. */
+final class Collection_Transport
+{
+	/** Compare canonical identities, never user-defined names or aliases supplied by an application. */
+	public static function matches(string $operation, string $role, type_definition ...$types): bool
+	{
+		$rows = type_registry::COLLECTION_TRANSPORT[$operation][$role] ?? throw new \LogicException('Unknown collection transport');
+		foreach ($rows as $row) {
+			$names = (array)$row;
+			if (count($names) !== count($types)) continue;
+			foreach ($names as $i => $name) {
+				if (type_registry::resolve($name) !== $types[$i]) continue 2;
+			}
+			return true;
+		}
+		return false;
+	}
+}
+
+/** Associated types of a published collection. A null key denotes dense positions.
+ * Resolving arguments alone grants no operations on an archive or source declaration. */
+interface standard_collection_arguments
+{
+	public function collection_family(): string;
+	public function collection_element(): type_definition;
+	public function collection_key(): ?type_definition;
+}
+
 /** Generated concrete collection contract; canonical arguments serve layout planning, recipe data serves private lowering. */
 interface application_collection_type
 {
@@ -83,8 +111,6 @@ interface application_collection_type
 /** Concrete provider whose separate helper can construct a completed aggregate in spare storage. */
 interface destination_append_type extends application_collection_type, appendable_collection_type
 {
-	/** @param string[] $values Native helper template substitutions. */
-	public function destination_append_definition(array $values /** array<string,string> */): string;
 }
 
 /** Dense private storage supports the checked, loop-local self-append cursor. */
@@ -126,6 +152,7 @@ final class Value_Storage
 	/** Only an embedded authored destructor needs separate partial-construction guards. */
 	public const int AUTHORED_DROP /** uint16 */ = 512;
 	public const int NESTED_DROP /** uint16 */ = 4096;
+	public const int AUTHORED_DROP_MASK /** uint16 */ = self::AUTHORED_DROP | self::NESTED_DROP;
 	public const int MANAGED /** uint16 */ = 1024;
 	public const int OWNER /** uint16 */ = 2048;
 
@@ -240,6 +267,12 @@ enum replacement_mode
 			default => self::converted,
 		};
 	}
+}
+
+/** A retained collection exposes an independent address once its child contracts are satisfied. */
+interface retained_element_provider
+{
+	public function supports_element_arguments(): bool;
 }
 
 /** Native member operations and layout are validated at publication and native compilation. */
@@ -509,8 +542,13 @@ enum generic_collection_layout: string
 	{
 		if ($this === self::sequence) return 'scpp_ir::sequence';
 		if ($this === self::hash_vector) return 'scpp_ir::vector_hash';
-		return 'scpp::' . match ($this) {
-			self::vector => 'vector_int64',
+		return 'scpp::' . ($this === self::vector ? 'vector_int64' : $this->table_policy());
+	}
+
+	/** Native table identifiers are independent of wrapper namespaces. */
+	public function table_policy(): string
+	{
+		return match ($this) {
 			self::hash_int64 => 'hash_int64_int64',
 			self::hash_string => 'hash_int64_string',
 			default => $this->value,
@@ -792,20 +830,11 @@ interface iterable_type
 /** A protected selection can lend its live slot for a synchronous call. */
 interface writable_iteration_type
 {
-	/** Begin traversal with a private selected key independent of the source loop variable. @param string[] $lines */
-	public function lower_cpp_writable_iteration_open(array &$lines /** list<string> */, string $receiver, int $loop_start): void;
-	public function lower_cpp_writable_iteration_close(): string;
-	public function lower_cpp_iteration_read(string $receiver, int $loop_start): string;
-	public function lower_cpp_iteration_replace(string $receiver, int $loop_start, string $value): string;
-	public function lower_cpp_iteration_reference(string $receiver, int $loop_start): string;
 }
 
 /** Published traversal that can advance without materializing a value. */
 interface key_iterable_type extends iterable_type
 {
-	public function lower_cpp_iteration_next_key(string $receiver, string $output, string $prefix = ''): string;
-	/** Null when the selected value cannot be read from a slot by the emitter. */
-	public function lower_cpp_iteration_current_value(string $receiver, string $position = 'iteration_position'): ?string;
 }
 
 /** Unary observations on a published collection. Native uint8. */
@@ -826,8 +855,12 @@ interface counted_collection_type
 interface membership_type
 {
 	public function membership_error(type_definition $needle): ?string;
-	/** @param array<string,bool> $headers */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string;
+}
+
+/** This membership operation compares elements. */
+interface element_membership_type extends membership_type
+{
+	public function membership(type_definition $needle): vector_membership;
 }
 
 /** Probe a normalized key without insertion and observe the selected value's presence. */
@@ -837,10 +870,9 @@ interface indexed_presence_type
 	public function lower_cpp_key(ast_expression $syntax, string $key): string;
 }
 
-/** An application specialization supplies the associated key and native probe for a private overload. */
+/** An application specialization supplies a native probe for a private overload. */
 interface application_indexed_presence_type extends indexed_presence_type, application_collection_type
 {
-	public function entry_probe_key_type(): type_definition;
 	public function entry_presence_method(): string;
 }
 
@@ -947,7 +979,6 @@ interface python_snapshot_index_read_type extends python_index_read_type
 /** An immutable descriptor can reuse this provider's checked read while the owner is stable. */
 interface scoped_byte_read_type extends index_read_type
 {
-	public function byte_view_header(): string;
 	public function is_byte_length(runtime_function $function): bool;
 }
 
@@ -960,11 +991,9 @@ interface indexed_collection_type extends index_read_type
 /** Metadata-approved ordered initialization, using the existing checked element and append contracts. */
 interface sequence_initializer_type extends indexed_collection_type
 {
-	public function lower_cpp_empty_local(string $name): string;
 	/** Null selects ordered append; a binding selects private bulk transport. */
 	public function list_initialization(): ?initialization_transport;
 	public function write_type(): type_definition;
-	public function lower_cpp_sequence_append(ast_expression $element, int $conversion /** uint16 */, string $receiver, string $value): string;
 }
 
 /** Structural traversal selected by the canonical type and its publication. Native uint8. */
@@ -1028,6 +1057,24 @@ interface index_replace_type extends index_write_type
 interface indexed_mutation_type extends indexed_collection_type, index_replace_type
 {
 	public function lower_cpp_mutation_read(ast_expression $key, string $receiver, string $index): string;
+}
+
+/** Physical indexing is independent of permission to read, insert, or replace a slot. */
+enum native_index_layout
+{
+	case dense;
+	case table;
+
+	public static function of(?type_definition $type): ?self
+	{
+		if (!$type instanceof native_index_storage_type) return null;
+		return $type->collection_key() === null ? self::dense : self::table;
+	}
+}
+
+/** Native checked slots retain separate permissions for insertion and replacement. */
+interface native_index_storage_type extends standard_collection_arguments, indexed_mutation_type, readonly_index_lookup_type
+{
 }
 
 /** Member names use the same normalized keys and slot operations as bracket access. */
@@ -1394,7 +1441,7 @@ abstract class type_definition
 			|| $this instanceof type_nullable_string || $this instanceof type_result_int64 || $this instanceof type_result_string);
 		$available = type_registry::HAS_ASYNC_FRAMES || $direct;
 		if (!$available || !type_registry::async_value($this)) return null;
-		return $bindings[$this::class] = new async_task_binding($this->concrete_identity(), $split_scalar);
+		return $bindings[$this::class] = new async_task_binding(cooperative_split_scalar: $split_scalar);
 	}
 
 	/** Exact label domain for a single constant selection. */
@@ -1652,11 +1699,8 @@ abstract class type_definition
 		if ($this !== $right && ($this instanceof generic_parameter_type || $right instanceof generic_parameter_type)) {
 			$left_binder = $this instanceof generic_parameter_type;
 			$binder = $left_binder ? $this : $right;
-			if (($left_binder ? $right : $this) !== type_registry::integer() || !$binder->integer_operation($operator)) return null;
-			if ($left_binder) $left_conversion = value_conversion::integer_widen;
-			else $right_conversion = value_conversion::integer_widen;
-			if ($compound && $left_binder) $write_back = value_conversion::integer_checked;
-			return $execution = type_registry::integer();
+			if (($left_binder ? $right : $this) !== type_registry::integer() || !$binder->promises(Generic_Capabilities::INTEGER)) return null;
+			return $execution = type_registry::integer_promotion($operator, $compound, $left_binder, $left_conversion, $right_conversion, $write_back);
 		}
 		if ($this !== $right || $operator === binary_operator::power) {
 			$execution = type_registry::numeric_promotion($this, $right, $operator, $compound, $left_conversion, $right_conversion, $write_back);
@@ -1809,11 +1853,6 @@ abstract class type_definition
 		$value->settle_unary($result);
 	}
 
-	public function lower_cpp_unary(unary_operator $operator, string $operand): string
-	{
-		throw new \LogicException('Unary lowering unavailable for type: ' . $this->name);
-	}
-
 	/** Conditions are a separate semantic boundary from typed boolean conversion. */
 	public function prepare_condition(ast_expression $value): void
 	{
@@ -1915,12 +1954,13 @@ abstract class type_definition
 			// Scalar conversion, checked extraction and wrapping reuse the typed-destination plan.
 			$context = conversion_context::typed_destination;
 		}
-		if (($this instanceof generic_parameter_type || $source instanceof generic_parameter_type)
-			&& in_array($context, [conversion_context::explicit_cast, conversion_context::typed_destination, conversion_context::compound_write_back], true)) {
-			if ($this instanceof generic_parameter_type && $this->promises(Generic_Capabilities::INTEGER)
-				&& $source === type_registry::integer()) return value_conversion::integer_checked;
-			if ($source instanceof generic_parameter_type && $source->promises(Generic_Capabilities::INTEGER)
-				&& $this === type_registry::integer()) return value_conversion::integer_widen;
+		if ($this instanceof generic_parameter_type || $source instanceof generic_parameter_type) {
+			$to_binder = $this instanceof generic_parameter_type;
+			$binder = $to_binder ? $this : $source;
+			if (($to_binder ? $source : $this) === type_registry::integer() && $binder->promises(Generic_Capabilities::INTEGER)) {
+				$conversion = type_registry::integer_conversion($context, $to_binder);
+				if ($conversion !== null) return $conversion;
+			}
 		}
 		if ($this instanceof aggregate_result_type_definition && $source !== $this && !$source instanceof carrier_sentinel_type_definition) {
 			if ($this->consumes_payload() && $value instanceof ast_name_expression && $source === $this->payload_type) {

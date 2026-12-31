@@ -56,12 +56,17 @@ final class generic_parameter_type extends type_definition
 
 	public function supports_compound(binary_operator $operator): bool
 	{
-		return type_registry::INTEGER_COMPOUNDS && $this->integer_operation($operator);
+		return $this->promises(Generic_Capabilities::INTEGER) && in_array($operator, type_registry::INTEGER_COMPOUNDS, true);
 	}
 
 	public function integer_operation(binary_operator $operator): bool
 	{
 		return $this->promises(Generic_Capabilities::INTEGER) && in_array($operator, type_registry::INTEGER_ARITHMETIC, true);
+	}
+
+	public function numeric_execution_strategy(binary_operator $operator): ?numeric_execution
+	{
+		return $this->integer_operation($operator) ? numeric_execution::native_word : null;
 	}
 
 	public function binary_result(binary_operator $operator, type_definition $right): ?type_definition
@@ -113,6 +118,19 @@ final class generic_function_instance
 		$this->origin = $origin;
 		$this->function = $function;
 		$this->target->publish($function);
+	}
+}
+
+/** A closed value can supply storage directly or through its managed element operations. */
+final class generic_storage_provider
+{
+	public private(set) string $slot;
+	public private(set) bool $element;
+
+	public function __construct(string $slot, bool $element = false)
+	{
+		$this->slot = $slot;
+		$this->element = $element;
 	}
 }
 
@@ -232,18 +250,24 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			return $value === null ? null : Type_Resolution::collection('vector', $value, null);
 		}
 		if ($type instanceof hash_type_definition && !$type instanceof weak_hash_type) {
-			$value = $this->substitute($binders, $type->value_type, $symbols, $dependencies);
-			$key = $this->substitute($binders, $type->key_type, $symbols, $dependencies);
+			$value = $this->substitute($binders, $type->collection_element(), $symbols, $dependencies);
+			$key = $this->substitute($binders, $type->collection_key(), $symbols, $dependencies);
 			return $value && $key ? Type_Resolution::collection('hash', $value, $key) : null;
 		}
 		return $type;
+	}
+
+	/** A free table operation observes its receiver. Value projections substitute a binder or composed input. */
+	public function projection_type(shared_generic_plan $plan, physical_projection $reference): type_definition
+	{
+		return $reference->table_input() ? $this->parameter_type(0) : $this->descriptor_type($plan, $reference->slot);
 	}
 
 	/** Translate a symbolic demand back to the exact canonical type supplied by this call. */
 	public function descriptor_type(shared_generic_plan $plan, int $slot): type_definition
 	{
 		if ($plan->vector_output && $slot === count($this->generic_arguments)) return $this->output;
-		if ($plan->collection === 'hash') return $slot === 0 ? $this->parameters[0]->value_type : $this->parameters[0]->key_type;
+		if ($plan->collection === 'hash') return $slot === 0 ? $this->parameters[0]->collection_element() : $this->parameters[0]->collection_key();
 		if (isset($this->generic_arguments[$slot])) return $this->generic_arguments[$slot];
 		$input = array_search($slot, $plan->inputs, true);
 		if ($input === false) throw new \LogicException('Unbound physical parameter');
@@ -255,9 +279,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		// One shared activation can own several simultaneous snapshots. If their
 		// maximum charge exceeds the shared frame, retain ordinary typed delivery.
-		if ($plan->snapshots && !$plan->staged_scratch) foreach ($this->generic_arguments as $argument) {
-			if ($argument instanceof buffer_type_definition && $argument->inline
-				&& $argument->storage_bound() + 7 > intdiv(Generic_Capabilities::FRAME_BYTES, $plan->snapshots)) return false;
+		foreach ($this->generic_arguments as $argument) {
+			if (!$plan->fits_inline_argument($argument)) return false;
 		}
 		// Record member projections cannot stand in for the independent vector result.
 		if ($plan->vector_output && $this->generic_arguments[0] instanceof record_type_definition) return false;
@@ -269,7 +292,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			if ($plan->collection === 'rows') return Element_Provider::fixed_slot($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
 			if (in_array($plan->collection, ['vector', 'header'], true)) {
-				if (Generic_Policy::projected_locals() && isset($plan->uses['buffer']) && !in_array(count($this->generic_arguments), $plan->inputs, true)) {
+				// A local owner has no receiver parameter. Its result binder supplies the heap or inline range.
+				if (Generic_Policy::projected_locals() && (isset($plan->uses['buffer']) || isset($plan->uses['inline-buffer']))
+					&& !in_array(count($this->generic_arguments), $plan->inputs, true)) {
 					if (!Element_Provider::range($this->generic_arguments[$plan->result])) return false;
 				} elseif (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === 'vector')) return false;
 				if ($plan->collection === 'header') return true;
@@ -278,9 +303,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			// Its range descriptor supplies commit and drop without exposing any collection operation.
 			$replace = !$plan->collection && !$plan->edges && isset($plan->uses['replace']);
 			foreach ($this->generic_arguments as $type) {
-				if (Element_Provider::value($type, $plan->storage_only)) continue;
-				if (!$replace || !Element_Provider::composed_record($type)
-					|| !Physical_Storage::fits_record($type, $plan->snapshots + 1)) return false;
+				if ($plan->storage_only ? Element_Provider::borrow($type) : Element_Provider::fixed_slot($type)) continue;
+				if (!$replace || !Element_Provider::staged_replacement($type, $plan->snapshots)) return false;
 			}
 			return true;
 		}
@@ -352,7 +376,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$collection = $unified ? Element_Contract::receiver($fn) : null;
 		$reference = $unified && Element_Contract::has_destination($fn);
 		$ordinary = $unified && ($collection || ($reference && $fn->return_type_def() === type_void::instance()) || in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true) || in_array($fn->return_type_def(), $binders, true))
-			&& (array_all($arguments, static fn($type) => Element_Provider::value($type, true))
+			&& (array_all($arguments, Element_Provider::borrow(...))
 				|| ($collection instanceof buffer_type_definition && Generic_Policy::compact_buffers()
 					&& array_all($arguments, Element_Provider::range(...))));
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
@@ -375,7 +399,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				$binding->parameters[] = $concrete;
 				continue;
 			}
-			$key = $collection instanceof hash_type_definition && $input === $collection->key_type;
+			$key = $collection instanceof hash_type_definition && $input === $collection->collection_key();
 			if ($ordinary && ($input instanceof generic_parameter_type || ($p->mode === passing_mode::value
 				&& ($key || $input === type_registry::integer() || $input === type_bool::instance())))) {
 				$binding->parameters[] = $binding->substitute($binders, $input);
@@ -396,10 +420,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$result = $fn->return_type_def();
 		$fixed = ($vector || $collection || $reference) && ($result === type_bool::instance() || $result === type_void::instance())
 			|| ($ordinary && ($result === type_bool::instance() || $result instanceof type_nullable_int64));
-		if (!$fixed && !($collection instanceof hash_type_definition && $result === $collection->value_type) && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
+		if (!$fixed && !($collection instanceof hash_type_definition && $result === $collection->collection_element()) && $result !== type_registry::integer() && !Generic_Capabilities::symbolic($result)) return null;
 		$output = $binding->substitute($binders, $result);
 		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output === type_bool::instance()))) return null;
-		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::value($output, true))) return null;
+		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::borrow($output))) return null;
 		$binding->output = $output;
 		return $binding;
 	}
@@ -442,7 +466,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($type instanceof nullable_type_definition && vector_storage_kind::word_slot($type->operand_payload())) return 'optional';
 		if ($type instanceof enum_type_definition) $type = $type->storage();
 		if ($type->integer_value_bits() !== null) {
-			$bits = $type->integer_value_bits() + (int)$type->integer_is_signed();
+			$bits = 8 * Physical_Storage::integer_stride($type);
 			return $bits === 64 ? 'word' : (string)$bits;
 		}
 		return null;
@@ -452,9 +476,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public static function table_policy(type_definition $type): ?string
 	{
 		if (!$type instanceof hash_type_definition) return null;
-		if ($type->value_type === type_registry::integer() && Resolved_Value::storage_mode($type->key_type) === value_storage_mode::shared) return 'hash_owner';
-		if (!($layout = generic_collection_layout::of($type) ?? $type->normalized_word_table())) return null;
-		return $layout === generic_collection_layout::hash_vector ? $layout->value : substr($layout->cpp(), strlen('scpp::'));
+		if ($type->collection_element() === type_registry::integer() && Resolved_Value::storage_mode($type->collection_key()) === value_storage_mode::shared) return 'hash_owner';
+		return (generic_collection_layout::of($type) ?? $type->normalized_word_table())?->table_policy();
 	}
 
 	public static function collection(type_definition $type): bool
@@ -470,12 +493,13 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	}
 
 	/** Independent copy and drop for a closed call value. Physical word slots still require their own width. */
-	public static function storage_provider(type_definition $type): ?string
+	public static function storage_provider(type_definition $type): ?generic_storage_provider
 	{
 		// Exact storage and identity preserve all bits even outside the arithmetic domain.
-		if (type_registry::is_numeric_scalar($type) || $type->integer_value_bits() === 64) return 'word';
-		if ($slot = Element_Provider::managed_slot($type)) return 'element_' . $slot;
-		return $type === type_string::instance() ? 'string' : generic_collection_layout::of($type)?->value;
+		if (type_registry::is_numeric_scalar($type) || $type->integer_value_bits() === 64) return new generic_storage_provider('word');
+		if ($slot = Element_Provider::managed_slot($type)) return new generic_storage_provider($slot, element: true);
+		$slot = $type === type_string::instance() ? 'string' : generic_collection_layout::of($type)?->value;
+		return $slot === null ? null : new generic_storage_provider($slot);
 	}
 
 	private static function copy_provider(type_definition $type): bool
@@ -750,8 +774,8 @@ final class Generic_Functions
 	public static function vector_element(type_definition $type): ?type_definition
 	{
 		if ($type instanceof vector_type_definition) return $type->element_type;
-		return $type instanceof record_type_definition && $type->application?->origin->standard_family === 'vector'
-			? $type->application->arguments[0] : null;
+		$shape = $type instanceof record_type_definition ? $type->standard_arguments() : null;
+		return $shape?->collection_family() === 'vector' ? $shape->collection_element() : null;
 	}
 
 	/** Identify a reference to the binder itself, including when nested in a vector. */
@@ -817,7 +841,7 @@ final class Generic_Capabilities
 	public static function symbolic(type_definition $type): bool
 	{
 		if ($type instanceof dense_storage_type) return self::symbolic($type->element_type);
-		if ($type instanceof hash_type_definition) return self::symbolic($type->value_type) || self::symbolic($type->key_type);
+		if ($type instanceof hash_type_definition) return self::symbolic($type->collection_element()) || self::symbolic($type->collection_key());
 		return $type instanceof generic_parameter_type;
 	}
 
@@ -873,30 +897,20 @@ final class Generic_Capabilities
 	public static function element_evidence(type_definition $type): bool
 	{
 		if ($type instanceof generic_parameter_type) return $type->promises(self::ELEMENT);
-		if ($type instanceof vector_type_definition || $type instanceof hash_type_definition) {
-			if ($type instanceof vector_type_definition) {
-				if (!self::supports_element($type->element_type)) return false;
-			} elseif (!self::supports_element($type->value_type) || !$type->key_type->has_hash_policy()
-				|| !self::supports_element($type->key_type)) return false;
+		if ($type instanceof retained_element_provider) {
+			if (!$type->supports_element_arguments()) return false;
 			// A symbolic application is checked again once its actual provider is known.
 			if (self::symbolic($type)) return true;
 		}
-		$facts = $type->storage_facts();
-		if ($facts & Value_Storage::IN_PLACE_ONLY) return false;
-		// Physical transfer preserves the logical lifetime even when public move is unavailable.
-		// A nullable slot masks its payload's authored drop and must prove both states.
-		$inline = Resolved_Value::storage_mode($type) === value_storage_mode::inline && Resolved_Value::allows_absence($type)
-			? $type->resolved_payload() : $type;
-		if ($inline->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP)) {
-			if ($inline === $type) {
-				if (!$type instanceof record_type_definition || !Element_Provider::record_lifetime($type)) return false;
-			} elseif (!$type instanceof nullable_record_type_definition || !Element_Provider::range($type)) return false;
-		}
-		return $type->supports_storage() && $type->supports_value_copy() && $type->supports_copy_assignment()
-			&& Value_Storage::evidence($facts, 'copy_constructible') === true
-			&& Value_Storage::evidence($facts, 'nothrow_move_constructible') === true
-			&& Value_Storage::evidence($facts, 'nothrow_destructible') === true
-			&& (Value_Storage::evidence($facts, 'nothrow_move_assignable') === true || Value_Storage::can_replace($facts));
+		$lifetime = Physical_Storage::lifetime($type);
+		return $lifetime && self::element_storage($type, $lifetime);
+	}
+
+	/** Consume a complete physical proof before publishing the declaring record's semantic mask. */
+	public static function element_storage(type_definition $type, physical_lifetime $lifetime): bool
+	{
+		return $lifetime->supports_element_storage() && $type->supports_storage()
+			&& $type->supports_value_copy() && $type->supports_copy_assignment();
 	}
 
 	/** Representation alone does not grant arithmetic to transport types or enums. */

@@ -103,16 +103,10 @@ final class ast_if_statement extends ast_branch_statement
 }
 
 /** A case or default label and its statement body. */
-final class ast_switch_arm extends ast_branch_arm implements ast_dispatch_clause
+final class ast_switch_arm extends ast_branch_arm
 {
 	/** Prepared flow fact for an explicit native fallthrough annotation. */
 	public bool $falls_through = false;
-
-	/** @return list<ast_expression> */
-	public function case_labels(): array
-	{
-		return $this->condition === null ? [] : [$this->condition];
-	}
 }
 
 /** A switch subject and its ordered case bodies. */

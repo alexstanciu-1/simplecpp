@@ -82,6 +82,7 @@ function prepareResourceModules(object $publication, array &$plan): void {
             $native = textValue(at($row, 'native'));
             requireThat(preg_match('/^[a-z][a-z_0-9]*$/D', $native) === 1 && !isset($ops[$native]), 'Invalid or duplicate module operation');
             $params = listValue(at($row, 'parameters'));
+            requireThat(count($params) <= 32, 'Too many module function parameters');
             $required = $row->required ?? count($params);
             requireThat(is_int($required) && $required >= 0 && $required <= count($params), 'Invalid module arity');
             $includes = [];

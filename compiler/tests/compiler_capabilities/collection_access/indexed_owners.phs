@@ -18,12 +18,20 @@ function fail(vector<Row> &$rows):int {
     throw new Exception("stop");
 }
 
+struct InlineRow {public int $value;}
+$row InlineRow;
+$inline vector<InlineRow>=[$row];
+$inline[0]->value=3;
+if ($inline[0]->value!==3 || $row->value!==0) {return 6;}
+
 $first=new Row();
 $second=new Row();
 $rows vector<Row>=[$first,$second];
 $rows[0]->value=2;
 $rows[find() ?? 99]->value=81;
 if ($first->value!==2 || $second->value!==81) {return 1;}
+$rows[0]->value+=3;
+if ($first->value!==5) {return 7;}
 $rows[index()]->value=resetRows($rows);
 if ($second->value!==17 || $rows[0]->value!==0) {return 2;}
 $map hash<Row,string>=["x"=>$first];

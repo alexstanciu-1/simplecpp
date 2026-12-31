@@ -1,0 +1,38 @@
+function combine<A,B>(A $a, B $b):int where A:Integer, B:Integer {
+    return ($a + $a) + 100 * ($b + $b);
+}
+function mixed_width<A,T>(A $other, T $x):int where T:Integer {
+    return ($x + (T)2) + 1;
+}
+function step<T>(T &$counter):int where T:Integer {
+    $counter += 1;
+    return (int)$counter;
+}
+function apply<T>(T &$slot, T &$counter):void where T:Integer {
+    $slot += step<T>($counter);
+}
+function divide<T>(T &$slot, T &$counter):void where T:Integer {
+    $slot /= step<T>($counter) - 9;
+}
+function narrow<T>(T &$slot, T &$counter):void where T:Integer {
+    $slot = (T)(step<T>($counter) + 250);
+}
+function ordinary_step(byte &$counter):int {
+    $counter += 1;
+    return (int)$counter;
+}
+$slot byte = 250;
+$counter byte = 2;
+if (cli_argc() > 1) { $counter = (byte)8; }
+try {
+    if (cli_argc() === 3) { $slot += ordinary_step($counter); }
+    else if (cli_argc() === 4) { divide<byte>($slot, $counter); }
+    else if (cli_argc() === 5) { narrow<byte>($slot, $counter); }
+    else { apply<byte>($slot, $counter); }
+} finally {
+    echo (int)$slot, "|", (int)$counter;
+}
+echo "|", combine<byte,int8>((byte)255, (int8)-1);
+echo "|", combine<int8,byte>((int8)-1, (byte)255);
+echo "|", mixed_width<int,byte>(12, (byte)255);
+return 8;

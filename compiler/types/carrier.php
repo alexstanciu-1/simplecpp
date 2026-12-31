@@ -641,7 +641,7 @@ final class nullable_record_type_definition extends application_optional_type im
 	public function storage_facts(): int /** uint32 */
 	{
 		$facts = $this->payload_lifetime();
-		return Value_Storage::MANAGED | ($facts & ~(Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP | Value_Storage::OPTIONAL_ELEMENT));
+		return Value_Storage::MANAGED | ($facts & ~(Value_Storage::AUTHORED_DROP_MASK | Value_Storage::OPTIONAL_ELEMENT));
 	}
 
 	/** Only installed optionals with an owned, published parameter may cross suspension. */
@@ -688,7 +688,7 @@ final class nullable_record_type_definition extends application_optional_type im
 	private function payload_lifetime(): int /** uint32 */
 	{
 		$facts = $this->payload_type->storage_facts();
-		return Element_Provider::nullable_inline_nested_payload($this->payload_type)
+		return Lifetime_Evidence::nested_payload($this->payload_type)
 			? $facts | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT : $facts;
 	}
 
@@ -758,7 +758,7 @@ final class nullable_record_type_definition extends application_optional_type im
 			|| $type instanceof record_handle_definition || $type instanceof owned_callable_type) return false;
 		if ($type instanceof record_type_definition) {
 			return $type->layout_ready() && $type->base() === null && !$type->declaration instanceof ast_payload_enum_declaration
-				&& !($type->storage_facts() & (Value_Storage::AUTHORED_DROP | Value_Storage::NESTED_DROP))
+				&& !($type->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)
 				&& array_all($type->declaration->fields, static fn(ast_instance_field $field) => self::reserved_owner_child($field->type_def()));
 		}
 		return $type->scalar_kind() === value_kind::string || $type->scalar_kind() === value_kind::boolean
@@ -907,11 +907,11 @@ final class aggregate_result_type_definition extends result_type_definition
 	}
 
 	/** Check the published result shape without replacing the applied collection identity. */
-	public static function authored_collection(string $family, type_definition $type): bool
+	public static function authored_collection_service(string $family, type_definition $type): ?string
 	{
 		$collection = library_collection::authored($type);
 		return $collection !== null && defined(type_registry::class . '::AUTHORED_AGGREGATE_RESULTS')
-			&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $collection->name . '>']);
+			? (type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $collection->name . '>'] ?? null) : null;
 	}
 
 	/** The packed-history catalog supplies a complete managed false-only box carrier. */

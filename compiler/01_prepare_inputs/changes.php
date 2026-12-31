@@ -314,7 +314,8 @@ final class Project_Changes
 				}
 				self::scan($path, $files, $excluded, $visited, $compiler, $dependency_roots);
 			}
-			elseif (is_file($path) && ((!$compiler) || (pathinfo($path, \PATHINFO_EXTENSION) === 'php'))) {
+			elseif (is_file($path) && (!$compiler || pathinfo($path, \PATHINFO_EXTENSION) === 'php'
+				|| $path === dirname(__DIR__) . '/types/sdk_roles.json')) {
 				self::file($path, $files);
 			}
 		}

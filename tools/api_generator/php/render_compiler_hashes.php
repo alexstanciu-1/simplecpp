@@ -78,8 +78,7 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             $initialization = "\tprivate initialization_transport \$initialization;\n\tpublic function keyed_initialization(): initialization_transport { return \$this->initialization; }\n";
             $initializationSetup = "\t\t\$this->initialization = new initialization_transport($entry, $input, $factory, {$init['inline_entries']});\n";
         }
-        $writable = compilerWritableIteration(hashConcreteRecipe($hash), $hash['traversal'], $traits, $code);
-        $writableInterface = $writable === '' ? '' : ', writable_iteration_type';
+        $writableInterface = compilerWritableIteration(hashConcreteRecipe($hash), $hash['traversal']);
         $probes = $provider->indexed_probes;
         $probe = isset($runtime['regex_mode_hashes'][$hash['name']]) ? $probes->regex : $probes->ordinary;
         $publishedProbe = $probes->source_index && ($probe->payloads === 'all' || in_array($hash['value'], $probe->payloads, true));
@@ -95,7 +94,6 @@ function compilerHashTypes(mixed $metadata, ?array $runtime, array $definitions)
             '@declarations@' => compilerCollectionDeclarations($provider),
             '@indexed_probe@' => $publishedProbe ? "\tpublic function supports_indexed_presence(): bool { return true; }\n"
                 . "\tpublic function indexed_presence_header(): ?string { return " . var_export($probe->header, true) . "; }\n" : '',
-            '@writable_iteration@' => $writable === '' ? '' : "\tuse $writable;\n",
             '@coalescing_interface@' => $coalescing->source_index ? ', coalescing_index_read_type' : '',
             '@coalescing_lookup@' => $coalescing->source_index ? str_replace('@coalescing_lookup@', $coalescing->member,
                 readFile(__DIR__ . '/../templates/collections/compiler_coalescing_lookup.php.tpl')) : '',
@@ -174,6 +172,5 @@ function compilerApplicationEntryProbe(array $values, array $definitions): strin
         elseif (isset($definitions[$value])) $tests[] = '$this->value_type === type_' . $definitions[$value]['class'] . '::instance()';
     }
     if ($tests === []) return '';
-    return "\tpublic function supports_indexed_presence(): bool { return " . implode(' || ', $tests) . "; }\n"
-        . "\tpublic function entry_probe_key_type(): type_definition { return \$this->key_type; }\n";
+    return "\tpublic function supports_indexed_presence(): bool { return " . implode(' || ', $tests) . "; }\n";
 }

@@ -142,7 +142,7 @@ trait Llvm2_Sparse
 	{
 		if (!$this->trusted_sparse->managed_rows) return '';
 		if ($slot === null) throw new \LogicException('Missing concrete sparse entry layout');
-		return 'ptr ' . $this->physical_descriptor('buffer_' . compact_buffer::provider($slot)) . ', ';
+		return 'ptr ' . $this->physical_descriptor(lowered_descriptor::range(compact_buffer::provider($slot))) . ', ';
 	}
 
 	private function replace_sparse_member(string $id, string $ctx, string $target, string $source, ?int $member): string

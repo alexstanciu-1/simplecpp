@@ -16,7 +16,7 @@ trait Lowered_Foreach
 		$source = $s->source_value;
 		$type = $source->member_type();
 		$this->begin_flow();
-		$borrowed = $source->member_borrow === null && $source instanceof ast_name_expression && ($type instanceof type_vector_int64
+		$borrowed = $source->member_borrow === null && $source instanceof ast_name_expression && (vector_storage_kind::of($type) === vector_storage_kind::integers
 			|| ($type instanceof segment_type && $type->key !== null)
 			|| ($type instanceof generator_type_definition && $type->iteration_key_type() !== type_string::instance()
 				&& $type->iteration_value_type() === type_int64::instance()));
@@ -28,15 +28,16 @@ trait Lowered_Foreach
 	private function traverse(ast_foreach_statement $s, type_definition $type): void
 	{
 		$source = $s->source_value;
+		$storage = vector_storage_kind::of($type);
 		if ($source->member_borrow !== null && self::nullable_native_vector($source->type_def())) {
 			$select = $this->nullable_vector_selector($source);
 			$table = $select();
-			if ($type instanceof type_vector_int64) $this->scalar_vector_loop($s, $table, $select);
+			if ($storage === vector_storage_kind::integers) $this->scalar_vector_loop($s, $table, $select);
 			else $this->string_vector_loop($s, $table, $select);
 		} elseif (($source->member_borrow !== null && self::nullable_hash($source->type_def()))
 			|| ($type instanceof hash_type_definition && self::native_collection($type)
-				&& ($type->value_type instanceof vector_type_definition || self::flagged_capture($type->value_type))
-				&& !$s->keys_only && !$s->value instanceof ast_writable_element)) {
+				&& ($type->collection_element() instanceof vector_type_definition || self::flagged_capture($type->collection_element()))
+				&& !$s->keys_only && $s->mode !== iteration_delivery::borrowed_write)) {
 			$this->native_hash_loop($s);
 		} elseif ($source->member_borrow !== null && ($kind = self::owner_optional($source->type_def())) !== null) {
 			$slot = $this->optional_operand($source, $kind, value_conversion::identity);
@@ -48,13 +49,13 @@ trait Lowered_Foreach
 		elseif ($type instanceof segment_type && $type->key !== null) $this->hash_segment_loop($s, $type);
 		elseif (self::box_kind($type) !== null) $this->box_loop($s);
 		elseif ($type instanceof fixed_array_type || $type instanceof constant_table_type) $this->fixed_loop($s);
-		elseif ($type instanceof type_vector_int64) {
+		elseif ($storage === vector_storage_kind::integers) {
 			$table = $source instanceof ast_await_expression || $source instanceof ast_call_expression || $source instanceof ast_collection_expression
 				? $this->scalar_collection_operand($source) : $this->pack($source);
 			$this->scalar_vector_loop($s, $table);
-		} elseif ($type instanceof type_vector_string) $this->string_vector_loop($s);
-		elseif ($type instanceof vector_type_definition && ($type instanceof type_vector_float64 || self::published_optional_collection($type))
-			&& !$s->value instanceof ast_writable_element) $this->native_vector_loop($s, $type);
+		} elseif ($storage === vector_storage_kind::strings) $this->string_vector_loop($s);
+		elseif ($type instanceof vector_type_definition && ($storage === vector_storage_kind::floating || self::published_optional_collection($type))
+			&& $s->mode !== iteration_delivery::borrowed_write) $this->native_vector_loop($s, $type, $storage);
 		elseif ($type instanceof vector_type_definition) $this->sequence_loop($s);
 		elseif ($type instanceof weak_key_map_type) $this->weak_identity_loop($s, $type);
 		elseif ($type instanceof hash_type_definition) $this->hash_loop($s);
@@ -62,9 +63,9 @@ trait Lowered_Foreach
 	}
 
 	/** Use the native cursor to copy each element before running the loop body. */
-	private function native_vector_loop(ast_foreach_statement $s, vector_type_definition $type): void
+	private function native_vector_loop(ast_foreach_statement $s, vector_type_definition $type, ?vector_storage_kind $storage): void
 	{
-		if ($s->keys_only || $s->value instanceof ast_writable_element || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if ($s->keys_only || $s->mode === iteration_delivery::borrowed_write || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		$source = $s->source_value;
 		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression
 			|| ($source instanceof ast_call_expression && $source->reference_origin() !== null)) {
@@ -82,7 +83,7 @@ trait Lowered_Foreach
 		$this->function->store($position, 0);
 		$destination = $s->destination;
 		$out = $destination === $s->value
-			? ($this->locals[spl_object_id($destination)] = $type instanceof type_vector_float64
+			? ($this->locals[spl_object_id($destination)] = $storage === vector_storage_kind::floating
 				? $this->function->place('f64') : $this->native_value_slot('nullable_string'))
 			: ($this->aliases[$destination->short_name] ?? $this->locals[spl_object_id($destination)] ?? Scalar_Lowering::unsupported($s));
 		$arguments = [$receiver, new lowered_runtime_argument('int_ref', $position), new lowered_runtime_argument('exact_int', $extent)];
@@ -110,7 +111,7 @@ trait Lowered_Foreach
 	/** Snapshot weak identities once. Each visited owner lives only for the current loop body. */
 	private function weak_identity_loop(ast_foreach_statement $s, weak_key_map_type $type): void
 	{
-		if ($s->keys_only || $s->value instanceof ast_writable_element || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
+		if ($s->keys_only || $s->mode === iteration_delivery::borrowed_write || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		if ($this->declarations->weak_identity !== []) {
 			$this->authored_weak_identity_loop($s, $type);
 			return;

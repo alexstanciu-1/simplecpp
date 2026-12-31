@@ -68,7 +68,7 @@ def vectors(case, verify_ir, inject, work, root, build, check, module, *, verify
         fixed_caller_batches(case,verify_ir,inject,work,build)
         shared_root_throw(case,verify_ir,work,module)
         collection_names(case,work,build,check,module)
-        composition(case,verify_ir,inject,work,build,check)
+        composition(case, verify_rollback, work, check)
         from composition_checks import selected_destinations, owner_policies, mutation_trace
         owner_policies(case,verify_ir,inject,work)
         selected_destinations(case)
@@ -89,7 +89,7 @@ def vectors(case, verify_ir, inject, work, root, build, check, module, *, verify
         cursor_snapshot(case, work, module)
         live_hash_cursor(case, work, module)
         keys(case,work,root,build)
-        maps(case,verify_ir,inject,work,root,build,check)
+        maps(case,verify_ir,verify_rollback,work,root,build,check)
         from hash_checks import mixed_authored_rows
         mixed_authored_rows(case, root)
         from nullable_hash_checks import verify as nullable_hashes, verify_reserved_int_hash_range, verify_reserved_scalar_children
@@ -1138,7 +1138,7 @@ def collection_names(case,work,build,check,module):
         module.update(saved)
         helper.unlink()
 
-def composition(case, verify_ir, inject, work, build, check):
+def composition(case, verify_rollback, work, check):
     case('nested_copy','''
         $v vector<vector<int>> = [[1,2],[3]];  $v[]=$v[0]; $w=$v; $v[0][0]=7; echo
         $v[0][0],$w[0][0],$v[2][0]; $v->remove(0);  echo $v[0][0];
@@ -1239,11 +1239,13 @@ def composition(case, verify_ir, inject, work, build, check):
         $x byte=99;echo (int)relay<byte>($x);
     ''',out='7699')
 
-    # Fail successive application allocations, including inner string copies.
-    for name,start,end,out in [('record_atomic',1,8,'0'),('nested_atomic',9,20,'1'+LONG),
-                               ('nested_replace',11,16,LONG)]:
-        for n in range(start,end+1):
-            verify_ir(name,1,out,FAILURE,lambda ir:inject(ir,n))
+    # Count across all units. The surrounding construction and the final diagnostic
+    # read also allocate. Only failures inside the update must preserve the old value.
+    verify_rollback('record_atomic', range(4, 12), '0', '3')
+    verify_rollback('nested_atomic', range(12, 24), '1'+LONG, '3'+LONG)
+    verify_rollback('nested_replace', range(13, 17), LONG, LONG.upper())
+    verify_rollback('nested_atomic', range(24, 28), '3', '3'+LONG)
+    verify_rollback('nested_replace', range(17, 20), '', LONG.upper())
 
     source='struct Row {public string $s;} $r Row;$r->s="abc";$v vector<Row>;$v[]=$r;$w=$v[0];echo $w->s;'
     check(source,out='abc',name='composed_edit')

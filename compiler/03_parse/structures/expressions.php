@@ -154,15 +154,6 @@ enum value_projection
 enum result_observation: int
 {
 	case null_payload = 2;
-
-	/** Observe each operand before evaluation of its sibling can replace its storage. */
-	public function lower_operand(ast_expression $syntax, string $operand): string
-	{
-		$type = $syntax->type_def();
-		if ($type instanceof carrier_type_definition) return $type->lower_result_observation($this, $operand);
-		if ($type === type_null::instance()) return $syntax instanceof ast_keyword_expression ? 'true' : '((void)(' . $operand . '), true)';
-		return $operand;
-	}
 }
 
 /** Scalar operation to perform only inside the two-payload branch of a carrier comparison.
@@ -287,7 +278,7 @@ class ast_binary_expression extends ast_expression
 	/** METHODS */
 	public function settle_membership(type_definition $receiver, ?ast_collection_call $probe): void
 	{
-		$this->membership = $receiver instanceof vector_type_definition ? $receiver->membership($this->left->type_def()) : $probe;
+		$this->membership = $receiver instanceof element_membership_type ? $receiver->membership($this->left->type_def()) : $probe;
 		$this->settle_binary(type_bool::instance(), $receiver);
 	}
 

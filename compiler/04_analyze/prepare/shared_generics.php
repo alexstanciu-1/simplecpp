@@ -3,25 +3,6 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Distinct projections of the same binder may coexist in one private signature. */
-enum generic_projection
-{
-	case element;
-	case delivery;
-	case equality;
-	case hashing;
-	case table;
-	case entry;
-	case storage;
-	case stride;
-	case buffer;
-	case inline_buffer;
-	case inline_codec;
-	case transfer;
-	case initialize;
-
-}
-
 /** Binders precede composed positions in first-use order. */
 final class shared_generic_plan
 {
@@ -29,6 +10,8 @@ final class shared_generic_plan
 	/** One fixed slot covers the current normalized word, string and qualified collection transports. */
 	public const int SLOT_BYTES = Generic_Capabilities::SLOT_BYTES;
 	public const int FRAME_BYTES = Generic_Capabilities::FRAME_BYTES;
+	/** A dynamically aligned slot may start up to seven bytes after the preceding value. */
+	public const int ALIGNMENT_PADDING /** uint8 */ = 7;
 
 	/** PROPERTIES */
 	public private(set) string $link_name;
@@ -59,7 +42,7 @@ final class shared_generic_plan
 		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [], bool $inline_buffer = false)
 	{
 		$this->link_name = $name;
-		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots) & -8;
+		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots) & ~self::ALIGNMENT_PADDING;
 		if ($buffer) $this->uses[$inline_buffer ? 'inline-buffer' : 'buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
@@ -89,6 +72,15 @@ final class shared_generic_plan
 		$this->staged_scratch = true;
 	}
 
+	/** Charge each simultaneous inline owner in this frame. Independent staged copies can spill. */
+	public function fits_inline_argument(type_definition $type): bool
+	{
+		if (!$this->snapshots || $this->staged_scratch || !$type instanceof buffer_type_definition || !$type->inline) {
+			return true;
+		}
+		return $type->storage_bound() + self::ALIGNMENT_PADDING <= intdiv(self::FRAME_BYTES, $this->snapshots);
+	}
+
 	public function observe_call(self $child): void
 	{
 		$this->callees[$child->name] = $child->convention();
@@ -104,7 +96,7 @@ final class shared_generic_plan
 	/** Compact construction or observation can expose a constant physical descriptor. */
 	public function owner_chain(): bool
 	{
-		return isset($this->record->providers['init']) || (bool)$this->record?->temporaries;
+		return $this->record?->initializes_owner() || (bool)$this->record?->temporaries;
 	}
 
 	/** Transitive providers belong to this publication, never the reusable prepared summary. */
@@ -157,64 +149,66 @@ final class shared_generic_plan
 		return true;
 	}
 
-	/** @return array<string,array{int|string,generic_projection}> Stable descriptor names in binder order. */
+	/** @return array<string,physical_projection> Stable descriptor names in binder order. */
 	public function projections(): array
 	{
 		$providers = $this->value_projections();
-		foreach ($this->destinations as $index => $slot) $providers["slot$index"] = [$slot, generic_projection::element];
+		foreach ($this->destinations as $index => $slot) $providers["slot$index"] = new physical_projection($slot, generic_projection::element, $index);
 		return $providers;
 	}
 
-	/** @return array<string,array{int|string,generic_projection}> */
+	/** @return array<string,physical_projection> */
 	public function value_projections(): array
 	{
 		// Projected calls already rebound every child layout through its own call edge.
 		// A transitive use says nothing about the caller's result binder.
 		if ($this->record) return $this->record->providers;
 		$layouts = [];
-		if (isset($this->uses['buffer'])) $layouts['layout' . $this->result] = [$this->result, generic_projection::buffer];
+		if (isset($this->uses['buffer'])) $layouts['layout' . $this->result] = new physical_projection($this->result, generic_projection::buffer);
 		if (isset($this->uses['inline-buffer'])) {
-			$layouts['inline_layout' . $this->result] = [$this->result, generic_projection::inline_buffer];
-			$layouts['inline_codec' . $this->result] = [$this->result, generic_projection::inline_codec];
+			$layouts['inline_layout' . $this->result] = new physical_projection($this->result, generic_projection::inline_buffer);
+			$layouts['inline_codec' . $this->result] = new physical_projection($this->result, generic_projection::inline_codec);
 		}
 		return $layouts + $this->value_arguments();
 	}
 
-	/** @return array<string,array{int|string,generic_projection}> */
+	/** @return array<string,physical_projection> */
 	private function value_arguments(): array
 	{
 		if ($this->callbacks || $this->vector_output) {
 			$providers = [];
-			foreach ($this->needs as $i) $providers["d$i"] = [$i, generic_projection::element];
+			foreach ($this->needs as $i) $providers["d$i"] = new physical_projection($i, generic_projection::element);
 			if ($this->vector_output) {
-				$providers['dv'] = [$this->result, generic_projection::storage];
-				$providers['init'] = [$this->result, generic_projection::initialize];
+				$providers['dv'] = new physical_projection($this->result, generic_projection::storage);
+				$providers['init'] = new physical_projection($this->result, generic_projection::initialize);
 			}
 			return $providers;
 		}
 		if ($this->collection === 'header') return [];
 		if ($this->collection === 'hash') {
-			$projections = $this->table_only ? [] : ['d0' => [0, generic_projection::element]];
-			if ($this->key_snapshot) $projections['d1'] = [1, generic_projection::storage];
-			$projections['table'] = [1, generic_projection::table];
-			if (isset($this->uses['entry'])) $projections['entry_table'] = [1, generic_projection::entry];
+			$projections = $this->table_only ? [] : ['d0' => new physical_projection(0, generic_projection::element)];
+			if ($this->key_snapshot) $projections['d1'] = new physical_projection(1, generic_projection::storage);
+			$projections['table'] = new physical_projection(1, generic_projection::table);
+			if (isset($this->uses['entry'])) $projections['entry_table'] = new physical_projection(1, generic_projection::entry);
 			return $projections;
 		}
 		if (!$this->whole) {
-			$ordered = ['d0' => [$this->result, generic_projection::element]];
-			if ($this->collection === 'vector' && isset($this->uses['stride'])) $ordered['stride0'] = [$this->result, generic_projection::stride];
-			if ($this->equality) $ordered['eq'] = [$this->result, generic_projection::equality];
+			$ordered = ['d0' => new physical_projection($this->result, generic_projection::element)];
+			if ($this->collection === 'vector' && isset($this->uses['stride'])) $ordered['stride0'] = new physical_projection($this->result, generic_projection::stride);
+			if ($this->equality) $ordered['eq'] = new physical_projection($this->result, generic_projection::equality);
 			return $ordered;
 		}
 		$ordered = [];
-		foreach ($this->needs as $i) $ordered["d$i"] = [$i, $this->shapes ? generic_projection::storage : generic_projection::element];
+		foreach ($this->needs as $i) $ordered["d$i"] = new physical_projection($i, $this->shapes ? generic_projection::storage : generic_projection::element);
 		return $ordered;
 	}
 
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $this->projections(), $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
+		// Compare the ordered obligations by value across independent preparations.
+		$projections = array_map(static fn(physical_projection $projection): array => $projection->tuple(), $this->projections());
+		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $projections, $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
 			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? [])];
 	}
 
@@ -254,10 +248,18 @@ final class shared_generic_plan
 	}
 
 	/** STATIC METHODS */
-	/** Bound fixed slots and the padding required for each dynamically aligned forward. */
-	public static function fits(int $count, int $padding = 0): bool
+	/** Reserve whole scratch slots for a local owner before its element is bound. */
+	public static function buffer_slots(buffer_type_definition $type): int /** uint32 */
 	{
-		return $count <= intdiv(self::FRAME_BYTES, (self::SLOT_BYTES + $padding + 7) & ~7);
+		$header = $type->wide ? sequence_header::wide : sequence_header::compact;
+		return intdiv($header->shared_bound($type->inline) + self::SLOT_BYTES - 1, self::SLOT_BYTES);
+	}
+
+	/** Bound fixed slots and the padding required for each dynamically aligned forward. */
+	public static function fits(int $count /** uint64 */, int $padding /** uint8 */ = 0): bool
+	{
+		$stride = (self::SLOT_BYTES + $padding + self::ALIGNMENT_PADDING) & ~self::ALIGNMENT_PADDING;
+		return $count <= intdiv(self::FRAME_BYTES, $stride);
 	}
 }
 

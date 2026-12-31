@@ -277,9 +277,9 @@ trait Scalar_Cpp_Function
 			if ($step instanceof collection_leaf) {
 				require_once __DIR__ . '/generics.php';
 				if ($step->receiver->inline_slots) $this->uses_inline_buffers = true;
-				if ($step->buffer !== null || str_starts_with($step->op, 'sparse_') || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
+				if ($step->uses_buffer() || str_starts_with($step->op, 'sparse_') || str_starts_with($step->op, 'buffer_') || $step->op === 'truncate') $this->uses_sequences = true;
 				// A single body can use both table and vector operations, in either parameter order.
-				if ($step->policy === null && $step->buffer === null) $this->module_headers['dense_vector'] = $this->header('scpp/detail/shared_vector_storage.hpp');
+				if ($step->policy === null && !$step->uses_buffer()) $this->module_headers['dense_vector'] = $this->header('scpp/detail/shared_vector_storage.hpp');
 				$text .= Cpp_Generics::leaf($step, $this->value($step->index));
 				continue;
 			}
@@ -355,7 +355,8 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_vector_binding) {
 				$source = $this->value($step->source);
-				$text .= "    auto& {$step->slot->name} = $source.iteration_reference($step->index);\n";
+				// A loop may transfer control without using its checked element binding.
+				$text .= "    [[maybe_unused]] auto& {$step->slot->name} = $source.iteration_reference($step->index);\n";
 				continue;
 			}
 			if ($step instanceof lowered_hash_slot) {
@@ -369,7 +370,7 @@ trait Scalar_Cpp_Function
 				if (in_array($step->table->type, ['hash_callable', 'hash_integer_owner', 'hash_identity_owner'], true)
 					|| lowered_weak_hash::tryFrom($step->table->type)?->iteration_slot() === builtin_drop::weak) $current .= '.control';
 				if (in_array($step->table->type, ['hash_record', 'hash_record_string'], true)) $current = "*reinterpret_cast<{$step->slot->type}*>($current.data)";
-				$text .= "    auto& {$step->slot->name} = $current;\n";
+				$text .= "    [[maybe_unused]] auto& {$step->slot->name} = $current;\n";
 				continue;
 			}
 			if ($step instanceof lowered_destination_append) {

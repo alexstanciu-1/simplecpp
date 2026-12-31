@@ -34,7 +34,7 @@ trait Lowered_Returns
 	private function return_value(ast_return_statement $statement): void
 	{
 		if ($this->function->signature->output === 'element') {
-			if (isset($this->function->signature->shared?->record->providers['init'])) {
+			if ($this->function->signature->shared?->record?->initializes_owner()) {
 				$out = new scalar_place('out', 'element');
 				$value = $statement->value;
 				if ($frame = end($this->finalizers)) {
@@ -65,10 +65,9 @@ trait Lowered_Returns
 				$this->function->instructions[] = new collection_word_result($this->value($statement->value));
 			} elseif ($statement->value && (!$this->result_local || !$statement->value instanceof ast_name_expression
 				|| !$statement->value->refers_to($this->result_local))) {
-				$target = $this->binders[$this->function->signature->shared->result] ?? null;
+				$target = $this->result_binder();
 				$source = $statement->value;
-				if ($this->integer_element && $source->type_def() instanceof generic_parameter_type
-					&& $source->type_def()->promises(Generic_Capabilities::INTEGER)) {
+				if ($this->integer_element($source->type_def())) {
 					// Preparation consumed the binding. The Integer descriptor supplies the trivial byte transfer.
 					$source = self::moved_source($source) ?? $source;
 				}
@@ -104,7 +103,7 @@ trait Lowered_Returns
 			$body = $statement->parent;
 			if (Lowered_Declarations::collection_record($statement->value->type_def()) && $body instanceof ast_function_body
 				&& !$frame && named_record_return($body, true) !== null && $body->statements[array_key_last($body->statements)] === $statement) {
-				$this->copy_record($result, $this->reference($statement->value), transfer_members: true, fresh: true);
+				$this->copy_record($result, $this->reference($statement->value), physical_operation::relocate);
 			} elseif ($field === null) $this->initialize_record_value($result, $statement->value);
 			else $this->copy_record($result, $this->reference($statement->value), move_sequence: $field);
 			if (!$frame && $statement === $this->transfer_return) {
@@ -124,7 +123,7 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::integer;
 			return;
 		}
-		if ($this->word_result !== null && (!Lowered_Declarations::signed_word_integer($this->word_result)
+		if ($this->word_result !== null && (!$this->word_result->integer_fits_int64()
 			|| Lowered_Declarations::subword_integer($this->word_result) || self::word_scalar($statement->value->type_def())
 			|| ($statement->conversion() & value_conversion::EXTRACT) || $statement->conversion() === value_conversion::unbox_typed)) {
 			$this->function->return_value = $this->word_operand($this->word_result, $statement->value, $statement->conversion());
@@ -150,8 +149,7 @@ trait Lowered_Returns
 			$this->return_direct_carrier($layout, $statement->value, $statement->conversion());
 			return;
 		}
-		if (lowered_word_result::tryFrom($this->function->signature->output) !== null
-			|| in_array($this->function->signature->output, ['result_string', 'result_mixed', 'result_dynamic', 'exception'], true)) {
+		if (lowered_word_result::tryFrom($layout) !== null || isset(lowered_layout::INDIRECT_PAYLOADS[$layout]) || $layout === 'exception') {
 			$value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion(),
 				snapshot: $this->function->signature->root_exception_result || in_array($this->function->signature->output, ['result_mixed', 'result_dynamic'], true));
 			if ($this->finalizers && $statement->value instanceof ast_name_expression

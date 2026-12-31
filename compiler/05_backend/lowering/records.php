@@ -34,7 +34,7 @@ trait Lowered_Records
 				// A previous branch may have established the local. Keep it intact if construction throws.
 				$stage = $this->record_layout_slot($this->function->layouts[$place->type]);
 				$this->initialize_record($stage, $value);
-				$this->copy_record($place, $stage, move_strings: true, transfer_members: true);
+				$this->copy_record($place, $stage, physical_operation::commit, move_strings: true);
 			} else $this->initialize_record_value($place, $value);
 		});
 		foreach ($this->pending_records[$place->name] ?? [] as $live) $this->function->store($live, 1);
@@ -176,7 +176,7 @@ trait Lowered_Records
 			$conversion = $call->conversion($position);
 			$values[$payload->field] = match ($payload->operand) {
 				payload_enum_operand::owner => $this->shared_argument($argument, $conversion),
-				payload_enum_operand::text_snapshot => $this->snapshot_payload_string($argument, $conversion),
+				payload_enum_operand::text_snapshot => $this->materialize_string($argument, $conversion),
 				payload_enum_operand::text => $this->string_operand($argument, $conversion),
 				payload_enum_operand::word => $this->word_operand($payload->type, $argument, $conversion),
 			};
@@ -195,14 +195,6 @@ trait Lowered_Records
 			} else $this->function->store($target, $name === 'case_tag' ? $case->tag : ($values[$name] ?? 0));
 		}
 		return $slot;
-	}
-
-	/** A later payload expression can mutate the storage read by this argument. */
-	private function snapshot_payload_string(ast_expression $argument, int $conversion /** uint16 */): scalar_place
-	{
-		$value = $this->function->place('string');
-		$this->initialize_string($value, $argument, $conversion);
-		return $value;
 	}
 
 	/** Construct in local storage or assign a previously snapshotted whole value. */
@@ -283,7 +275,7 @@ trait Lowered_Records
 						$this->function->instructions[] = new lowered_owner_write($value, owner_opcode::empty, null, null, false);
 					}
 				}
-				$this->copy_record($place, $building, move_strings: true, transfer_members: true);
+				$this->copy_record($place, $building, physical_operation::commit, move_strings: true);
 			});
 			return;
 		}
@@ -332,8 +324,7 @@ trait Lowered_Records
 			} elseif ($field_type instanceof nullable_record_type_definition) {
 				$values[$field->short_name] = $this->optional_record_argument($field_type, $argument, $construction->conversion($i));
 			} elseif ($field->type_def() === type_string::instance()) {
-				$value = $this->function->place('string');
-				$this->initialize_string($value, $argument, $construction->conversion($i));
+				$value = $this->materialize_string($argument, $construction->conversion($i));
 				$values[$field->short_name] = $value;
 			} elseif (($layout_name = $this->declarations->carrier($field_type)?->direct) !== null) {
 				$values[$field->short_name] = $this->carrier_snapshot($layout_name, $argument, $construction->conversion($i));
@@ -522,7 +513,8 @@ trait Lowered_Records
 				$nested = $field->type_def();
 				$transfer = Lowered_Declarations::collection_record($nested) || ($nested->supports_value_move()
 					&& !$this->function->layouts[$place->type]->subobject_drops && !isset($this->declarations->destructors[$nested->name]));
-				$this->copy_record($place, $values[$field->short_name], true, transfer_members: $transfer, heap: $heap, arm_inline_fields: $arm_inline_fields);
+				$this->copy_record($place, $values[$field->short_name], physical_operation::write(false, $transfer),
+					move_strings: true, heap: $heap, arm_inline_fields: $arm_inline_fields);
 			} elseif ($completed instanceof scalar_place && $field->type_def() instanceof record_type_definition) {
 				$this->copy_field($this->function->layouts[$base->type], $field->short_name, $place, $completed, heap: $heap);
 			} elseif ($completed !== null) $this->function->store($place, $completed);

@@ -219,13 +219,7 @@ final class Authored_Roles
 		if (count($package->exports) !== count($roles)) throw $invalid;
 		$bindings = [];
 		foreach ($roles as $name => [$inputs, $labels, $result, $borrows, $writes]) {
-			$export = $package->exports['func:' . $name] ?? null;
-			if (!$export instanceof library_function || $export->parameters !== $inputs || $export->parameter_names !== $labels
-				|| $export->return_type_def() !== $result) throw $invalid;
-			foreach ($inputs as $slot => $_) {
-				if ($export->is_reference($slot) !== (bool)($writes & (1 << $slot))
-					|| $export->is_const_reference($slot) !== (bool)($borrows & (1 << $slot))) throw $invalid;
-			}
+			$export = self::verified_export($package, $name, $inputs, $labels, $result ?? throw $invalid, $borrows, $invalid, $writes);
 			if ($name === 'json_document_parse_default') {
 				$bindings['json_document_parse'][1][2] = $export;
 				continue;
@@ -565,14 +559,7 @@ final class Authored_Roles
 			|| array_diff($services, $package->services ?? [])) throw $invalid;
 		$bindings = [];
 		foreach ($operations as $name => [$operation, $inputs, $result, $readonly, $parameters]) {
-			$export = $package->exports['func:datetime\\' . $operation] ?? null;
-			if (!$export instanceof library_function || $export->parameters !== $inputs
-				|| $export->return_type_def() !== $result || $export->parameter_names !== $parameters) throw $invalid;
-			foreach ($inputs as $slot => $_) {
-				if ($export->is_reference($slot) || $export->is_const_reference($slot) !== (bool)($readonly & (1 << $slot))) {
-					throw $invalid;
-				}
-			}
+			$export = self::verified_export($package, 'datetime\\' . $operation, $inputs, $parameters, $result, $readonly, $invalid);
 			$source = new runtime_function($name, $inputs, $result, $export->symbol, '',
 				const_reference_mask: $readonly, required_module: 'runtime-datetime-utc', synchronous_reader: true);
 			$bindings[] = [$source, $export];
@@ -627,12 +614,7 @@ final class Authored_Roles
 		];
 		$targets = [];
 		foreach ($operations as $operation => [$inputs, $labels]) {
-			$export = $package->exports['func:datetime\\' . $operation] ?? null;
-			if (!$export instanceof library_function || $export->parameters !== $inputs || $export->parameter_names !== $labels
-				|| $export->return_type_def() !== $text) throw $invalid;
-			foreach ($inputs as $slot => $_) {
-				if (!$export->is_const_reference($slot) || $export->is_reference($slot)) throw $invalid;
-			}
+			$export = self::verified_export($package, 'datetime\\' . $operation, $inputs, $labels, $text, 3, $invalid);
 			$targets[count($inputs)] = $export;
 		}
 		return [new runtime_function('date', [$text, $timestamp], $text, $targets[2]->symbol, '',
@@ -678,12 +660,7 @@ final class Authored_Roles
 		];
 		$targets = [];
 		foreach ($operations as $operation => [$inputs, $labels]) {
-			$export = $package->exports['func:datetime\\' . $operation] ?? null;
-			if (!$export instanceof library_function || $export->parameters !== $inputs
-				|| $export->return_type_def() !== $result || $export->parameter_names !== $labels) throw $invalid;
-			foreach ($inputs as $slot => $_) {
-				if (!$export->is_const_reference($slot) || $export->is_reference($slot)) throw $invalid;
-			}
+			$export = self::verified_export($package, 'datetime\\' . $operation, $inputs, $labels, $result, 3, $invalid);
 			$targets[count($inputs)] = $export;
 		}
 		return [new runtime_function('strtotime', [$text, $timestamp], $result, $targets[2]->symbol, '',
@@ -749,12 +726,7 @@ final class Authored_Roles
 		if (count($package->exports) !== count($roles)) throw $invalid;
 		$bindings = [];
 		foreach ($roles as $name => [$inputs, $labels, $result, $borrow]) {
-			$export = $package->exports['func:' . $name] ?? null;
-			if (!$export instanceof library_function || $export->parameters !== $inputs
-				|| $export->parameter_names !== $labels || $export->return_type_def() !== $result) throw $invalid;
-			foreach ($inputs as $slot => $_) {
-				if ($export->is_reference($slot) || $export->is_const_reference($slot) !== (bool)($borrow & (1 << $slot))) throw $invalid;
-			}
+			$export = self::verified_export($package, $name, $inputs, $labels, $result ?? throw $invalid, $borrow, $invalid);
 			$source = new runtime_function($name, $inputs, $result, $export->symbol, '',
 				const_reference_mask: $borrow, required_module: 'runtime-ui', synchronous_reader: true, parameter_names: $labels);
 			$bindings[$name] = [$source, $export];
@@ -791,12 +763,7 @@ final class Authored_Roles
 		if (count($package->exports) !== count($roles)) throw $invalid;
 		$bindings = [];
 		foreach ($roles as $name => [$inputs, $labels, $result, $borrow]) {
-			$export = $package->exports['func:' . $name] ?? null;
-			if (!$export instanceof library_function || $export->parameters !== $inputs
-				|| $export->parameter_names !== $labels || $export->return_type_def() !== $result) throw $invalid;
-			foreach ($inputs as $slot => $_) {
-				if ($export->is_reference($slot) || $export->is_const_reference($slot) !== (bool)($borrow & (1 << $slot))) throw $invalid;
-			}
+			$export = self::verified_export($package, $name, $inputs, $labels, $result ?? throw $invalid, $borrow, $invalid);
 			$source = new runtime_function($name, $inputs, $result, $export->symbol, '',
 				const_reference_mask: $borrow, required_module: 'runtime-fcgi', synchronous_reader: true, parameter_names: $labels);
 			$bindings[$name] = [$source, $export];
@@ -1483,13 +1450,8 @@ final class Authored_Roles
 			}
 			$targets = [];
 			foreach ($operations as $arity => $operation) {
-				$export = $package->exports['func:regex\\' . $operation] ?? null;
-				if (!$export instanceof library_function || $export->parameters !== array_slice($parameters, 0, $arity)
-					|| $export->return_type_def() !== $result || $export->parameter_names !== array_slice($names, 0, $arity)) throw $invalid;
-				foreach ($export->parameters as $i => $type) {
-					if ($export->is_reference($i) !== (bool)($writable & (1 << $i))
-						|| $export->is_const_reference($i) !== (bool)($readonly & (1 << $i))) throw $invalid;
-				}
+				$export = self::verified_export($package, 'regex\\' . $operation, array_slice($parameters, 0, $arity),
+					array_slice($names, 0, $arity), $result, $readonly, $invalid, $writable);
 				$targets[$arity] = $export;
 			}
 			$public_name = $fixed[$name][0] ?? match ($name) {
@@ -1550,38 +1512,25 @@ final class Authored_Roles
 				$prefix = Library_Regex_Callback::prefix($identity);
 				$parameters = [$text, Library_Regex_Callback::installed($identity, $package->nominal_headers), $subject, $word, $word, $word];
 				$return = $result->canonical(true);
-				$export = $package->exports['func:regex\\callback_' . $prefix . $family] ?? null;
-				if (!$export instanceof library_function || $export->parameters !== $parameters
-					|| $export->return_type_def() !== $return || $export->parameter_names !== $labels) throw $invalid;
-				foreach ($parameters as $slot => $_) {
-					if ($export->is_reference($slot) !== ($slot === 4) || $export->is_const_reference($slot) !== ($slot < 3)) throw $invalid;
-				}
+				$export = self::verified_export($package, 'regex\\callback_' . $prefix . $family, $parameters, $labels, $return, 7, $invalid, 16);
 				$source = new runtime_function('preg_replace_callback', $parameters, $return, $export->symbol, '',
 					required_parameters: 3, reference_mask: 16, const_reference_mask: 7, required_module: 'runtime-regex',
 					parameter_names: $labels, synchronous_reader: true);
 				$key = $prefix === '' && $family === 'scalar' ? 'preg_replace_callback' : 'preg_replace_callback_' . $prefix . $family;
 				$bindings[$key] = [$source, array_fill(3, 4, $export)];
 				if ($count >= 146 && ($identity !== Library_Regex_Callback::BOXED || $count >= 275)) {
-					$writer = $package->exports['func:regex\\callback_rules_' . $prefix . $family] ?? null;
 					$ordered_parameters = $parameters;
 					$ordered_parameters[0] = library_collection::for_identity('vector<string>');
-					if (!$writer instanceof library_function || $writer->parameters !== $ordered_parameters
-						|| $writer->return_type_def() !== $return || $writer->parameter_names !== $labels) throw $invalid;
-					foreach ($ordered_parameters as $slot => $_) {
-						if ($writer->is_reference($slot) !== ($slot === 4) || $writer->is_const_reference($slot) !== ($slot < 3)) throw $invalid;
-					}
+					$writer = self::verified_export($package, 'regex\\callback_rules_' . $prefix . $family,
+						$ordered_parameters, $labels, $return, 7, $invalid, 16);
 					$ordered[$source->symbol] = $writer;
 				}
 				if ($count >= 178 && ($identity !== Library_Regex_Callback::BOXED || $count >= 275)) {
-					$table = $package->exports['func:regex\\callback_table_' . $prefix . $family] ?? null;
 					$table_type = library_collection::regex_callback_table($parameters[1]);
 					$table_parameters = [$table_type, $subject, $word, $word, $word];
 					$table_labels = ['pattern', 'subject', 'limit', 'count', 'flags'];
-					if (!$table instanceof library_function || $table->parameters !== $table_parameters
-						|| $table->return_type_def() !== $return || $table->parameter_names !== $table_labels) throw $invalid;
-					foreach ($table_parameters as $slot => $_) {
-						if ($table->is_reference($slot) !== ($slot === 3) || $table->is_const_reference($slot) !== ($slot < 2)) throw $invalid;
-					}
+					$table = self::verified_export($package, 'regex\\callback_table_' . $prefix . $family,
+						$table_parameters, $table_labels, $return, 3, $invalid, 8);
 					$table_source = new runtime_function('preg_replace_callback_array', $table_parameters, $return, $table->symbol, '',
 						required_parameters: 2, reference_mask: 8, const_reference_mask: 3, required_module: 'runtime-regex',
 						parameter_names: $table_labels, synchronous_reader: true);
@@ -1616,20 +1565,10 @@ final class Authored_Roles
 		$list = library_collection::for_identity('vector<string>');
 		$integer_keys = library_collection::for_identity('hash<string,int64>');
 		$string_keys = library_collection::for_identity('hash<string,string>');
-		$find = static function(string $name, array $parameters, type_definition $result, array $labels, int $readonly, int $writable) use ($package): library_function {
-			$export = $package->exports['func:regex\\' . $name] ?? null;
-			$invalid = new \RuntimeException('Incompatible Runtime 2 ordered regex rule export');
-			if (!$export instanceof library_function || $export->parameters !== $parameters
-				|| $export->return_type_def() !== $result || $export->parameter_names !== $labels) throw $invalid;
-			foreach ($parameters as $slot => $_) {
-				if ($export->is_reference($slot) !== (bool)($writable & (1 << $slot))
-					|| $export->is_const_reference($slot) !== (bool)($readonly & (1 << $slot))) throw $invalid;
-			}
-			return $export;
-		};
+		$invalid = new \RuntimeException('Incompatible Runtime 2 ordered regex rule export');
 		$readers = [
-			$integer_keys->name => $find('rule_values_int', [$integer_keys, $word, $word], $list, ['source', 'limit', 'stop'], 1, 0),
-			$string_keys->name => $find('rule_values_string', [$string_keys, $word, $word], $list, ['source', 'limit', 'stop'], 1, 0),
+			$integer_keys->name => self::verified_export($package, 'regex\\rule_values_int', [$integer_keys, $word, $word], ['source', 'limit', 'stop'], $list, 1, $invalid),
+			$string_keys->name => self::verified_export($package, 'regex\\rule_values_string', [$string_keys, $word, $word], ['source', 'limit', 'stop'], $list, 1, $invalid),
 		];
 		$operations = [];
 		foreach (['filter', 'replace'] as $mode) {
@@ -1641,8 +1580,8 @@ final class Authored_Roles
 			] as $family => [$subject, $result]) {
 				foreach (['literal'=>$text, 'list'=>$list] as $kind => $replacement) {
 					$name = $mode . '_' . $family . '_rule_' . $kind;
-					$operations['preg_' . $mode][$subject->name][$kind] = $find($name, [$list, $replacement, $subject, $word, $word],
-						$result->canonical(true), ['pattern', 'replacement', 'subject', 'limit', 'count'], 7, 16);
+					$operations['preg_' . $mode][$subject->name][$kind] = self::verified_export($package, 'regex\\' . $name,
+						[$list, $replacement, $subject, $word, $word], ['pattern', 'replacement', 'subject', 'limit', 'count'], $result->canonical(true), 7, $invalid, 16);
 				}
 			}
 		}
@@ -1650,8 +1589,8 @@ final class Authored_Roles
 			$mixed = library_value::mixed_box->canonical(true);
 			$result = library_value::sentinel_mixed->canonical(true);
 			foreach (['literal'=>$text, 'list'=>$list] as $kind => $replacement) {
-				$operations['preg_filter']['mixed'][$kind] = $find('filter_mixed_rule_' . $kind,
-					[$list, $replacement, $mixed, $word, $word], $result, ['pattern', 'replacement', 'subject', 'limit', 'count'], 3, 16);
+				$operations['preg_filter']['mixed'][$kind] = self::verified_export($package, 'regex\\filter_mixed_rule_' . $kind,
+					[$list, $replacement, $mixed, $word, $word], ['pattern', 'replacement', 'subject', 'limit', 'count'], $result, 3, $invalid, 16);
 			}
 		}
 		return [$operations, $readers];

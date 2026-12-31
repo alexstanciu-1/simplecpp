@@ -61,7 +61,7 @@ trait Llvm2_Nullable
 			$type = $this->buffer_type($key);
 			if (count($layout['members']) > 1) {
 				$type = $this->record_type($payload);
-				$compound = $this->physical_descriptor('element_' . $payload->name);
+				$compound = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $payload->name));
 			}
 			$align = $layout['alignment'];
 			$size = $layout['size'];
@@ -259,9 +259,9 @@ IR;
 			throw new \LogicException('Unqualified inline nullable descriptor');
 		}
 		$type = $this->record_type($record);
-		$descriptor = $this->physical_descriptor("element_$payload");
-		$retire = $this->bound_call($descriptor, 'retire');
-		$authored = $this->nullable_authored_payload($record);
+		$descriptor = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $payload));
+		$retire = $this->bound_call($descriptor, physical_operation::retire);
+		$authored = $this->element_binding($record->name)->private_discard;
 		$release = $authored ? "$name.release" : "$name.drop";
 		$policy = $authored ? ', i1 %published' : '';
 		$drop = !$authored ? '' : <<<IR

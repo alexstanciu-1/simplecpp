@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Storage capabilities for records whose fields can use native member-wise lifetime. */
-final readonly class lowered_stored_value
+final class lowered_stored_value
 {
 	/** Lowered storage kind => [native spelling, reserved 64-bit words]. */
 	public const array NATIVE_MEMBERS = [
@@ -14,7 +14,7 @@ final readonly class lowered_stored_value
 		'vector_bool_t' => ['scpp::vector_bool_t', 3],
 	];
 
-	public function __construct(public string $source_name)
+	public function __construct(public private(set) string $source_name)
 	{
 	}
 
@@ -25,6 +25,14 @@ final readonly class lowered_stored_value
 			? new self($type->declaration->name()) : null;
 	}
 
+	/** Select a directly embeddable member by its storage contract. Native spelling is output only. */
+	public static function direct_member(type_definition $member, bool $allow_wrappers): bool
+	{
+		if (Lowered_Declarations::integer($member) || Scalar_Function_Lowering::word_scalar($member)) return true;
+		$kind = $member === type_string::instance() ? 'string' : ($allow_wrappers ? vector_storage_kind::of($member)?->value : null);
+		return $kind !== null && isset(self::NATIVE_MEMBERS[$kind]);
+	}
+
 	/** Check that every embedded member supports native copy, move and destruction. */
 	private static function native_members(record_type_definition $type): bool
 	{
@@ -33,8 +41,7 @@ final readonly class lowered_stored_value
 			$member = $field->type_def();
 			if ($member instanceof record_type_definition) {
 				if ($member->declaration->method('__destruct') !== null || !self::native_members($member)) return false;
-			} elseif (!Lowered_Declarations::integer($member) && !Scalar_Function_Lowering::word_scalar($member)
-				&& !in_array(ltrim($member->cpp_type(), ':'), array_column(self::NATIVE_MEMBERS, 0), true)) return false;
+			} elseif (!self::direct_member($member, true)) return false;
 		}
 		return true;
 	}

@@ -53,6 +53,8 @@ final class lowered_layout
 	public const int SPARSE_FIELD /** uint8 */ = 2;
 	public const array DIRECT_WORDS = ['i64', 'u64', 'f64', ...self::NARROW_WORDS];
 	public const array NARROW_WORDS = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32'];
+	/** Checked results whose successful payload is passed through a storage address. */
+	public const array INDIRECT_PAYLOADS = ['result_string' => 'string', 'result_mixed' => 'mixed', 'result_dynamic' => 'dynamic'];
 	/** Packed payloads use the same checked conversion and word load as their scalar type. */
 	public const array NARROW_NULLABLE_PAYLOADS = [
 		'ir_nullable_i8' => type_int8::class, 'ir_nullable_u8' => type_uint8::class,
@@ -116,6 +118,8 @@ final class lowered_layout
 	public private(set) bool $ordered_inline_cleanup;
 	/** @var array<string,array{string,int,int}>|null Physical slot, mode and extent, only for published ranges. */
 	public private(set) ?array $range_fields = null;
+	/** Shared ownership of settled evidence for a concrete range. Synthetic and unbound layouts have no source product. */
+	public private(set) ?physical_type_description $physical = null;
 
 	/** CONSTRUCTOR */
 	/**
@@ -185,11 +189,33 @@ final class lowered_layout
 		return $this->nullable_reserved_element || $this->nullable_inline_element;
 	}
 
+	/** Share one settled product with embedded records, including payloads behind a presence word.
+	 * @param array<string,lowered_layout> $layouts
+	 */
+	private function select_product(physical_type_description $description, array $layouts): void
+	{
+		if ($this->physical !== null || $this->provider !== null) return;
+		$this->physical = $description;
+		foreach ($description->composition?->children ?? [] as $field => $child) {
+			if ($child->composition === null) continue;
+			$kind = $this->fields[$field] ?? null;
+			if (isset($layouts[$kind])) $layouts[$kind]->select_product($child, $layouts);
+		}
+	}
+
 	/** Publish the transitive lifetime data only for records used as physical elements.
 	 * @param array<string,lowered_layout> $layouts
 	 */
-	public function require_range(array $layouts, bool $projected = false): void
+	public function require_range(array $layouts, bool $projected = false,
+		record_type_definition|nullable_record_type_definition|null $type = null): void
 	{
+		if ($type !== null && $this->physical === null && $this->provider === null && Generic_Policy::compact_buffers()) {
+			$record = $type instanceof nullable_record_type_definition ? $type->payload_type : $type;
+			if ($record->layout_ready() && $record->supports_inline_layout()) {
+				$description = Physical_Storage::describe($type, physical_position::value);
+				if ($description !== null) $this->select_product($description, $layouts);
+			}
+		}
 		if ($projected) $this->composed_range = true;
 		if (!$this->composed_range || $this->range_fields !== null) return;
 		$this->range_fields = $this->physical_fields();
@@ -209,7 +235,7 @@ final class lowered_layout
 		foreach ($this->fields as $field => $kind) {
 			$slot = $this->buffer_slot($field);
 			if (isset($this->root_exception_fields[$field])) $kind = 'shared';
-			$guard = Physical_Storage::guard_offset($kind);
+			$guard = $this->physical?->composition?->children[$field]->guard_offset ?? Physical_Storage::guard_offset($kind);
 			if (($guard && $slot !== null) || ($this->active_cases && ($guard || $slot !== null))) {
 				throw new \LogicException('Incompatible record field lifetime modes');
 			}
@@ -217,6 +243,22 @@ final class lowered_layout
 				: [compact_buffer::provider($slot), $this->sparse_field($field) ? self::SPARSE_FIELD : (compact_buffer::wide($slot) ? 64 : 32), compact_buffer::extent($slot)];
 		}
 		return $children;
+	}
+
+	/** Select children of an inline snapshot in layout order. Wide or inline owners need their own header operations.
+	 * @return iterable<string,lowered_descriptor>
+	 */
+	public function descriptor_fields(): iterable
+	{
+		foreach ($this->physical_fields() as $field => [$kind]) {
+			if (in_array($field, $this->owned_subobjects, true)) continue;
+			$owner = $this->buffer_slot($field);
+			if ($owner !== null && compact_buffer::erased_owner($owner)) {
+				yield $field => lowered_descriptor::range($kind);
+			} else {
+				yield $field => new lowered_descriptor(descriptor_role::element, $owner === null ? $kind : "compact_$owner");
+			}
+		}
 	}
 
 	/** A trivial tagged aggregate can travel by value. Initialize even its inactive words. */
@@ -301,7 +343,17 @@ final class lowered_layout
 	/** Native value fields whose lifetimes begin in the owned payload. */
 	public function has_native_fields(): bool
 	{
-		return $this->managed_value || $this->owned_base || $this->owned_member || $this->record_tables !== [] || array_intersect($this->fields, [...self::APPLICATION_HASH_MEMBERS, ...self::HASH_MEMBERS, ...array_keys(type_registry::BOXED_STORAGE), ...array_keys(self::OPTIONAL_COLLECTION_WORDS), ...array_keys(self::NATIVE_FIELDS)]) !== [] || $this->sequence_elements !== [] || in_array('vector', $this->fields, true) || in_array('nullable_string', $this->fields, true) || in_array('string', $this->fields, true) || in_array('vector_string', $this->fields, true) || in_array('vector_bool_t', $this->fields, true) || in_array('weak', $this->fields, true);
+		if ($this->managed_value || $this->owned_base || $this->owned_member || $this->record_tables || $this->sequence_elements) return true;
+		foreach ($this->fields as $field => $kind) {
+			if ($kind === 'weak' || ($kind !== 'sequence' && $this->native_field($field))) return true;
+		}
+		return false;
+	}
+
+	/** A heap payload with shared handles also needs its fields initialized before publication. */
+	public function needs_owner_initialization(): bool
+	{
+		return $this->has_native_fields() || in_array('shared', $this->fields, true);
 	}
 
 	/** Heap fields with language-level cleanup must be destroyed in member order. */
@@ -346,7 +398,7 @@ final class lowered_layout
 	{
 		$type = $this->fields[$field];
 		return isset($this->record_tables[$type]) || isset(self::OPTIONAL_COLLECTION_WORDS[$type]) || isset(self::NATIVE_FIELDS[$type])
-			|| in_array($type, ['string', 'nullable_string', 'vector', 'vector_string', 'vector_bool_t', 'sequence', ...self::HASH_MEMBERS, ...self::APPLICATION_HASH_MEMBERS, ...array_keys(type_registry::BOXED_STORAGE)], true);
+			|| in_array($type, ['string', 'nullable_string', ...self::VECTOR_MEMBERS, 'sequence', ...self::HASH_MEMBERS, ...self::APPLICATION_HASH_MEMBERS, ...array_keys(type_registry::BOXED_STORAGE)], true);
 	}
 
 	/** Inline collection slots copy the complete payload, including any embedded scalar-only records.
@@ -414,7 +466,10 @@ final class lowered_layout
 
 	public static function scalar_carrier(string $name): self
 	{
-		if (isset(self::NARROW_NULLABLE_PAYLOADS[$name])) return new self($name, ['present' => 'u8', 'payload' => substr($name, strlen('ir_nullable_'))]);
+		if (isset(self::NARROW_NULLABLE_PAYLOADS[$name])) {
+			$payload = self::NARROW_NULLABLE_PAYLOADS[$name]::instance();
+			return new self($name, ['present' => 'u8', 'payload' => Lowered_Declarations::integer_layout_kind($payload)]);
+		}
 		return new self($name, ['present' => 'i64', 'payload' => 'i64']);
 	}
 }
@@ -736,13 +791,7 @@ final class Lowered_Declarations
 			$local_transport = $type instanceof record_type_definition ? $type->source_result_transport($optional->family) : null;
 			$checked_result_service = null;
 			if (Generic_Policy::projected_locals() && isset($fields['error']) && $type instanceof nullable_type_definition) {
-				$checked_result_service = match ($type->resolved_payload()) {
-					type_int64::instance(), type_uint8::instance() => 'authored-result-nullable-int',
-					type_bool::instance() => 'authored-result-nullable-bool',
-					type_float64::instance() => 'authored-result-nullable-float',
-					type_string::instance() => 'authored-result-nullable-string',
-					default => null,
-				};
+				$checked_result_service = type_registry::AUTHORED_AGGREGATE_RESULTS[$optional->name] ?? null;
 			}
 			if (Generic_Policy::projected_locals() && aggregate_result_type_definition::supports_word_enum($optional->family, $type)) {
 				$checked_result_service = 'authored-result-enum';
@@ -765,16 +814,10 @@ final class Lowered_Declarations
 			if (!$optional->has_error_alternative() && $local_transport === source_result_transport::compact_record) {
 				$sentinel_result_service = 'authored-sentinel-compact-record';
 			}
-			if (Generic_Policy::projected_locals() && aggregate_result_type_definition::authored_collection($optional->family, $type)) {
-				if ($optional->has_error_alternative()) $checked_result_service = 'authored-result-vector-string';
-				else $sentinel_result_service = match (library_collection::authored($type)->name) {
-					'vector<string>' => 'authored-sentinel-vector-string',
-					'hash<string,string>' => 'authored-sentinel-hash-string',
-					'hash<string,int64>' => 'authored-sentinel-hash-int-string',
-					'vector<vector<string>>' => 'authored-sentinel-vector-string-rows',
-					'vector<hash<string,string>>' => 'authored-sentinel-vector-named-rows',
-					Library_Regex_Offset::VECTOR => Library_Regex_Offset::SERVICE,
-				};
+			if (Generic_Policy::projected_locals()
+				&& ($service = aggregate_result_type_definition::authored_collection_service($optional->family, $type)) !== null) {
+				if ($optional->has_error_alternative()) $checked_result_service = $service;
+				else $sentinel_result_service = $service;
 			}
 			if (Generic_Policy::projected_locals()) {
 				$sentinel_result_service ??= aggregate_result_type_definition::authored_inline_record_sentinel($optional->family, $type);
@@ -788,7 +831,7 @@ final class Lowered_Declarations
 					|| $fields !== ['present' => 'i64', 'payload' => 'unique', 'error' => 'exception']) {
 					throw new \LogicException('Unqualified cooperative checked unique result layout');
 				}
-				$cooperative_slot = new lowered_slot_layout(24, 8);
+				$cooperative_slot = new lowered_slot_layout(new physical_geometry(24, 8));
 			}
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields,
 				managed_value: true, optional_payload: $type instanceof record_type_definition ? $type->name : null,
@@ -829,8 +872,8 @@ final class Lowered_Declarations
 	private function collect_buffer_child(type_definition $child, string $word, array &$layouts, ast_node $site): void
 	{
 		while ($child instanceof buffer_type_definition) $child = $child->element_type;
-		if ($child instanceof nullable_record_type_definition) $this->collect_optional_record_layout($child, $layouts, $site)->require_range($layouts);
-		if ($child instanceof record_type_definition) $this->collect_layout($child, $layouts)->require_range($layouts);
+		if ($child instanceof nullable_record_type_definition) $this->collect_optional_record_layout($child, $layouts, $site)->require_range($layouts, type: $child);
+		if ($child instanceof record_type_definition) $this->collect_layout($child, $layouts)->require_range($layouts, type: $child);
 		if (lowered_layout::carrier_layout_name($word)) $layouts[$word] ??= lowered_layout::scalar_carrier($word);
 	}
 
@@ -842,24 +885,19 @@ final class Lowered_Declarations
 		if (isset($layouts[$name])) return $layouts[$name];
 		if ($record instanceof ast_payload_enum_declaration) {
 			if (isset($this->layouts[$name])) return $layouts[$name] = $this->layouts[$name];
-			$fields = [];
-			$text = [];
-			$owners = [];
+			$fields = Physical_Storage::variant_fields($record);
+			$managed = in_array('string', $fields, true) || in_array('shared', $fields, true);
 			$positions = [];
 			foreach ($record->variants as $variant) {
 				$slots = self::variant_slots($variant);
 				foreach ($slots as $position => $slot) {
 					$positions[$position][$slot->field][] = $variant->tag;
-					if ($slot->storage === 'string') $text[$slot->field] = $slot->storage;
-					elseif ($slot->storage === 'shared') $owners[$slot->field] = $slot->storage;
-					else $fields[$slot->field] = $slot->storage;
 				}
 				$this->payload_enum_slots[spl_object_id($variant)] = $slots;
 			}
 			$active_cases = [];
 			foreach ($positions as $position) $active_cases += $position;
-			$fields['case_tag'] = 'i64';
-			return $layouts[$name] = $this->layouts[$name] = new lowered_layout($name, $text + $owners + $fields, managed_value: $text !== [] || $owners !== [],
+			return $layouts[$name] = $this->layouts[$name] = new lowered_layout($name, $fields, managed_value: $managed,
 				composed_range: Element_Provider::composed_record($type), active_cases: $active_cases,
 				tagged_text_empty_case: Element_Provider::tagged_text_empty_case($type));
 		}
@@ -879,7 +917,7 @@ final class Lowered_Declarations
 			$base = $this->collect_layout($parent, $layouts);
 			$has_optional_fields = $base->has_optional_fields;
 			$authored_base_drop = $parent->declaration->method('__destruct') !== null;
-			$owned_base = $base->has_native_fields() || in_array('shared', $base->fields, true);
+			$owned_base = $base->needs_owner_initialization();
 			$base_drops = $authored_base_drop || $base->subobject_drops;
 			if ($track_subobjects && $base_drops) {
 				$owned_subobjects[lowered_layout::BASE] = lowered_layout::COMPLETE . 'base';
@@ -977,7 +1015,7 @@ final class Lowered_Declarations
 				$child = $t->element_type;
 				if ($child instanceof record_type_definition) {
 					$nested = $this->collect_layout($child, $layouts);
-					$nested->require_range($layouts, projected: true);
+					$nested->require_range($layouts, projected: true, type: $child);
 					$word = $nested->name;
 				}
 				else {
@@ -1022,7 +1060,7 @@ final class Lowered_Declarations
 				if ($element instanceof record_type_definition) {
 					if ($element->declaration->kind !== record_kind::structure && !($t instanceof buffer_type_definition && Element_Provider::composed_record($element))) Scalar_Lowering::unsupported($field);
 					$nested = $this->collect_layout($element, $layouts);
-					if ($t instanceof buffer_type_definition) $nested->require_range($layouts);
+					if ($t instanceof buffer_type_definition) $nested->require_range($layouts, type: $element);
 					$compact = $t instanceof buffer_type_definition && Generic_Policy::compact_buffers();
 					if (!($t instanceof buffer_type_definition && $nested->composed_range) && $nested->stored_value === null
 						&& ((!$nested->scalar_fields_only($layouts, allow_empty: $compact) && !self::vector_value_record($element))
@@ -1082,13 +1120,13 @@ final class Lowered_Declarations
 		foreach ($owned_subobjects as $flag) $fields[$flag] = 'i64';
 		if ($record->is_restricted_union) {
 			$bytes = 0;
-			foreach ($fields as $kind) $bytes = max($bytes, self::union_storage_size($kind, $layouts)[0]);
+			foreach ($fields as $kind) $bytes = max($bytes, self::union_storage($kind, $layouts)->size);
 			$words = max(1, intdiv($bytes + 7, 8));
 			$overlay = Element_Provider::scalar_union_slot($type);
 			if ($overlay !== null && $overlay !== [8 * (1 + $words), 8]) throw new \LogicException('Scalar union overlay layout mismatch');
 			return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name,
 				[lowered_layout::UNION_ACTIVE => 'i64'] + $fields, union_words: $words,
-				scalar_union_slot: $overlay === null ? null : new lowered_slot_layout(...$overlay));
+				scalar_union_slot: $overlay === null ? null : new lowered_slot_layout(new physical_geometry(...$overlay)));
 		}
 		$cooperative_slot = async_task_binding::cooperative_words() && $type->supports_cooperative_inline_result()
 			? lowered_slot_layout::cooperative_record($fields) : null;
@@ -1108,32 +1146,27 @@ final class Lowered_Declarations
 		return $field->initializer === null || ($field->initializer instanceof ast_collection_expression && !$field->initializer->elements);
 	}
 
-	/** @param array<string,lowered_layout> $layouts
-	 * @return array{int,int} Size and alignment in the scalar backend native ABI.
+	/** Native storage for a restricted union arm, including nested records and fixed arrays.
+	 * @param array<string,lowered_layout> $layouts
 	 */
-	private static function union_storage_size(string $kind, array $layouts): array
+	private static function union_storage(string $kind, array $layouts): physical_geometry
 	{
 		if (isset($layouts[$kind])) {
 			$layout = $layouts[$kind];
-			if ($layout->union_words !== 0) return [8 * (1 + $layout->union_words), 8];
-			$size = 0;
-			$align = 1;
+			if ($layout->union_words !== 0) return new physical_geometry(8 * (1 + $layout->union_words), 8);
+			$product = new physical_layout_builder();
 			foreach ($layout->fields as $field) {
-				[$member_size, $member_align] = self::union_storage_size($field, $layouts);
-				$size = intdiv($size + $member_align - 1, $member_align) * $member_align + $member_size;
-				$align = max($align, $member_align);
+				$member = self::union_storage($field, $layouts);
+				$product->append($member->stride, $member->alignment);
 			}
-			return [max(1, intdiv($size + $align - 1, $align) * $align), $align];
+			return $product->geometry();
 		}
-		if (str_starts_with($kind, 'bytes_')) return [(int)substr($kind, 6), 1];
-		$width = match ($kind) {
-			'i64', 'u64', 'f64' => 8,
-			'i32', 'u32' => 4,
-			'i16', 'u16' => 2,
-			'i8', 'u8', 'bool' => 1,
-			default => throw new \LogicException("Unexpected restricted union storage: $kind"),
-		};
-		return [$width, $width];
+		if (str_starts_with($kind, 'bytes_')) return new physical_geometry((int)substr($kind, 6), 1);
+		if ($kind !== 'bool' && !in_array($kind, lowered_layout::DIRECT_WORDS, true)) {
+			throw new \LogicException("Unexpected restricted union storage: $kind");
+		}
+		$width = $kind === 'bool' ? 1 : lowered_slot_layout::width($kind);
+		return new physical_geometry($width, $width);
 	}
 
 	/**
@@ -1212,7 +1245,7 @@ final class Lowered_Declarations
 	 * @param array<string,lowered_layout> $layouts */
 	private static function plain_subobject_storage(string $kind, array $layouts): bool
 	{
-		if (!isset($layouts[$kind])) return in_array($kind, ['i64', 'u64', 'f64', ...lowered_layout::NARROW_WORDS], true) || str_starts_with($kind, 'bytes_');
+		if (!isset($layouts[$kind])) return in_array($kind, lowered_layout::DIRECT_WORDS, true) || str_starts_with($kind, 'bytes_');
 		if (!$layouts[$kind]->fields || $layouts[$kind]->optional_payload !== null) return false;
 		foreach ($layouts[$kind]->fields as $field) if (!self::plain_subobject_storage($field, $layouts)) return false;
 		return true;
@@ -1243,9 +1276,7 @@ final class Lowered_Declarations
 	private static function direct_native_fields(type_definition $type, bool $vectors): bool
 	{
 		foreach ($type->declaration->fields as $field) {
-			$member = $field->type_def();
-			if ($member === type_string::instance() || self::integer($member) || Scalar_Function_Lowering::word_scalar($member)) continue;
-			if (!$vectors || !isset(lowered_stored_value::NATIVE_MEMBERS[vector_storage_kind::of($member)?->value])) return false;
+			if (!lowered_stored_value::direct_member($field->type_def(), $vectors)) return false;
 		}
 		return true;
 	}
@@ -1424,10 +1455,7 @@ final class Lowered_Declarations
 	/** Handle sequence slots have identical pointer storage and distinct retain policies. */
 	public static function sequence_handle(type_definition $element): ?builtin_drop
 	{
-		if ($element instanceof owned_callable_type) return builtin_drop::shared;
-		$owner = Resolved_Value::record_owner($element);
-		if ($owner === null) return null;
-		$kind = self::signature_owner($owner);
+		$kind = self::retained_owner($element);
 		return $kind === builtin_drop::unique ? null : $kind;
 	}
 
@@ -1504,12 +1532,6 @@ final class Lowered_Declarations
 		return ($signed ? 'i' : 'u') . ($bits + (int)$signed);
 	}
 
-	/** The full integer domain fits a signed 64-bit value in the private IR. */
-	public static function signed_word_integer(type_definition $type): bool
-	{
-		return $type->integer_fits_int64();
-	}
-
 	/** The integer domain needs fewer value bits than the signed IR word. */
 	public static function subword_integer(type_definition $type): bool
 	{
@@ -1531,7 +1553,7 @@ final class Lowered_Declarations
 
 	public static function integer_enum(enum_type_definition $type): bool
 	{
-		return self::signed_word_integer($type->backing());
+		return $type->backing()->integer_fits_int64();
 	}
 
 	public static function integer(type_definition $type): bool
@@ -1557,8 +1579,7 @@ final class Lowered_Declarations
 			}
 			return new lowered_global('g_' . self::symbol($global->name()), $initial, $layout);
 		}
-		if ($global->parent instanceof ast_record_declaration && $type instanceof record_type_definition
-			&& $type->application?->origin->standard_family !== null) {
+		if ($global->parent instanceof ast_record_declaration && self::collection_record($type)) {
 			$layouts->require_generic_layout($type);
 			$name = 'g_' . self::symbol($global->name());
 			$kind = 'r_' . self::symbol($type->name);

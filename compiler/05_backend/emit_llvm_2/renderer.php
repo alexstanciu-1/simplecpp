@@ -254,31 +254,6 @@ final class Llvm2_Renderer
 		return $result . (in_array('...', $types, true) ? " $args" : '') . " @$name";
 	}
 
-	/** Apply the prepared integer width before narrowing. */
-	private function bounds(string $word, int $bits /** uint8 */ = 32, bool $signed = true, bool $entry = true): string
-	{
-		[$lo, $hi] = Lowered_Declarations::integer_bounds(($signed ? 'i' : 'u') . $bits);
-		$id = '%bounds.' . $this->next++;
-		$this->requirements->need($entry ? 'entry' : 'checked-word');
-		return "  $id.lo = icmp sge i64 $word, $lo\n  $id.hi = icmp sle i64 $word, $hi\n"
-			. "  $id = and i1 $id.lo, $id.hi\n"
-			. $this->guard($id, $entry ? 'Entry return is outside native int range' : 'integer_cast_out_of_range');
-	}
-
-	/** Convert binary64 bits only after proving the requested integer range. */
-	private function float_to_integer(string $id, string $a, int $bits /** uint8 */, bool $signed, ?\Closure $guard = null): string
-	{
-		// Exclude NaN and out-of-word values before fptosi. Narrow only after truncation toward zero.
-		$this->requirements->need('checked-word');
-		$text = "  $id.fp = bitcast i64 $a to double\n"
-			. "  $id.lo = fcmp oge double $id.fp, 0xC3E0000000000000\n"
-			. "  $id.hi = fcmp olt double $id.fp, 0x43E0000000000000\n"
-			. "  $id.ok = and i1 $id.lo, $id.hi\n"
-			. ($guard === null ? $this->guard("$id.ok", 'integer_cast_out_of_range') : $guard("$id.ok", 'integer_cast_out_of_range'))
-			. "  $id = fptosi double $id.fp to i64\n";
-		return $text . ($bits === 64 ? '' : $this->bounds($id, $bits, $signed, false));
-	}
-
 	/** Direct inline records carry their actual LLVM type beside the ordinary failure word. */
 	private function result_layout(scalar_signature $s): Llvm2_Return
 	{
@@ -313,7 +288,7 @@ final class Llvm2_Renderer
 			return $this->builder_init($value->type, '%out') . $this->transfer($value, '%out', true, $id)
 				. $this->drops() . $this->delivery->send('0');
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place && in_array($value->type, ['result_string', 'result_mixed', 'result_dynamic'], true)) {
+		if ($kind === scalar_return::result && $value instanceof scalar_place && isset(lowered_layout::INDIRECT_PAYLOADS[$value->type])) {
 			$ops = $this->indirect_result_ops($value->type);
 			if ($this->function->signature->direct_task_staging()) {
 				return "  call void $ops.move(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
@@ -368,8 +343,8 @@ final class Llvm2_Renderer
 		$record = $fn->signature->shared?->record;
 		foreach ($fn->scratch_backing as $name => $backing) {
 			$descriptor = $fn->forwarded_storage[$name] ?? null;
-			$slot = $record?->providers[$descriptor][0] ?? null;
 			if (!$record || $descriptor === null || isset($fn->staged_storage[$name])) continue;
+			$slot = $record->providers[$descriptor]->slot ?? null;
 			$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
 			$groups[$backing][$name] = [$limit > Generic_Capabilities::SLOT_BYTES ? $descriptor : null,
 				max(Generic_Capabilities::SLOT_BYTES, $limit)];
@@ -467,7 +442,7 @@ final class Llvm2_Renderer
 			}
 			if ($place->type === 'element') {
 				$id = $fn->forwarded_storage[$place->name] ?? null;
-				$slot = $record?->providers[$id][0] ?? null;
+				$slot = $id === null ? null : ($record?->providers[$id]->slot ?? null);
 				$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
 				if (!$record && $id !== null && $plan?->scratch_limit !== null) $limit = $plan->scratch_limit;
 				$staged = isset($fn->staged_storage[$place->name]);
@@ -514,10 +489,10 @@ final class Llvm2_Renderer
 				continue;
 			}
 			$type = self::fixed_bytes($place->type) ?? self::narrow($place->type)
+				?? (isset(lowered_layout::INDIRECT_PAYLOADS[$place->type]) ? $this->indirect_result_type($place->type) : null)
 				?? (lowered_word_result::tryFrom($place->type) === null ? null : '{i64, i64}') ?? match ($place->type) {
 				'i64', 'u64', 'f64', 'pending' => 'i64',
 				'shared', 'weak', 'unique', 'file_link', 'exception' => 'ptr',
-				'result_string', 'result_mixed', 'result_dynamic' => $this->indirect_result_type($place->type),
 				'element' => "[" . Generic_Capabilities::SLOT_BYTES . " x i8]",
 				'text_builder' => $this->buffer_type($this->builder_key()),
 				'string_parts_builder' => $this->parts_builder_type(),
@@ -676,7 +651,7 @@ final class Llvm2_Renderer
 			$out = $step->result;
 			$publish = '';
 			$word_result = lowered_word_result::tryFrom($s->output) !== null;
-			if (in_array($s->output, ['result_string', 'result_mixed', 'result_dynamic'], true)) {
+			if (isset(lowered_layout::INDIRECT_PAYLOADS[$s->output])) {
 				$out = "$label.payload";
 				$type = $this->indirect_result_type($s->output);
 				$load .= "  %$out = getelementptr $type, ptr $id, i32 0, i32 1\n";
@@ -759,28 +734,11 @@ final class Llvm2_Renderer
 			case scalar_opcode::string_size:
 				return $this->text_call('size_of', [$a], $step->result);
 			case scalar_opcode::checked_integer:
-				if ($args[1] === 8 && !$args[2]) $this->requirements->need('checked-byte');
-				return $this->bounds($a, $args[1], (bool)$args[2], false) . "  $id = add i64 $a, 0\n";
 			case scalar_opcode::float_to_integer:
-				return $this->float_to_integer($id, $a, $args[1], (bool)$args[2]);
 			case scalar_opcode::truncate_integer:
 			case scalar_opcode::shift_left:
 			case scalar_opcode::shift_right:
-				$bits = $args[1];
-				$extend = $args[2] ? 'sext' : 'zext';
-				$text = '';
-				if ($step->op !== scalar_opcode::truncate_integer) {
-					$this->requirements->need('checked-shifts');
-					$count = self::operand($args[3]);
-					$op = $step->op === scalar_opcode::shift_left ? 'shl' : ($args[2] ? 'ashr' : 'lshr');
-					$text = "  $id.ok = icmp ult i64 $count, $bits\n" . $this->guard("$id.ok", 'shift_count_out_of_range');
-					if ($bits === 64) return $text . "  $id = $op i64 $a, $count\n";
-					$text .= "  $id.input = trunc i64 $a to i$bits\n  $id.count = trunc i64 $count to i$bits\n"
-						. "  $id.raw = $op i$bits $id.input, $id.count\n";
-				} else {
-					$text = "  $id.raw = trunc i64 $a to i$bits\n";
-				}
-				return $text . "  $id = $extend i$bits $id.raw to i64\n";
+				return $this->integer_width_operation($step, $id, $a);
 			case scalar_opcode::exit_check:
 				return $this->bounds($a) . "  $id = add i64 $a, 0\n";
 			case scalar_opcode::echo_php_bool:
@@ -942,7 +900,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_owner_member) {
 			return "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $step->offset\n";
 		}
-		if ($step instanceof lowered_owner_construct && ($step->width !== null || isset($this->function->signature->shared?->record->providers['init']))) {
+		if ($step instanceof lowered_owner_construct && ($step->width !== null || $this->function->signature->shared?->record?->initializes_owner())) {
 			// Only compact dense owners have a zero empty state and bytewise consuming transfer.
 			$this->globals['memset'] = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n";
 			$width = $step->width ?? "$id.width";
@@ -966,7 +924,7 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_member_init && isset(type_registry::NULLABLE_STORAGE[$step->slot->type])) {
 			return '  call void ' . $this->nullable_ops($step->slot->type) . ".init(ptr %{$step->slot->name})\n";
 		}
-		if ($step instanceof lowered_field_commit) return $this->commit_element($step->target, $step->source, $step->provider, $id);
+		if ($step instanceof lowered_field_commit) return $this->commit_element($step->target, $step->source, $step->binding, $id);
 		if ($step instanceof lowered_layout_query) return $this->layout_query($step);
 		if ($step instanceof lowered_string_format) return $this->format_word($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->constant_table) return $this->constant_read($step, $id);

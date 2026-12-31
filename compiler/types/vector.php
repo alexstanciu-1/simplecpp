@@ -168,11 +168,31 @@ enum vector_membership
  * Resolved vector<T> identity supplied by runtime publication, with checked element access and mutation.
  * Copies and by-value calls use the common conversion path; instance fields default to empty.
  */
-abstract class vector_type_definition extends dense_storage_type implements readonly_index_lookup_type, appendable_collection_type, indexed_mutation_type, native_sequence_type, iterable_type, membership_type
+abstract class vector_type_definition extends dense_storage_type implements native_index_storage_type, appendable_collection_type, native_sequence_type, iterable_type, element_membership_type, retained_element_provider
 {
 	use indexed_entry_read;
 	use checked_indexed_mutation;
 	use collection_specializations;
+
+	public function collection_family(): string
+	{
+		return 'vector';
+	}
+
+	public function collection_element(): type_definition
+	{
+		return $this->element_type;
+	}
+
+	public function collection_key(): ?type_definition
+	{
+		return null;
+	}
+
+	public function supports_element_arguments(): bool
+	{
+		return Generic_Capabilities::supports_element($this->element_type);
+	}
 
 	public function supports_value_copy(): bool
 	{
@@ -189,11 +209,6 @@ abstract class vector_type_definition extends dense_storage_type implements read
 			|| $element instanceof enum_type_definition || $element instanceof record_type_definition
 			|| ($element instanceof record_owner_type && $element->supports_value_copy())) return $facts | Value_Storage::CARRIER | Value_Storage::OPTIONAL_ELEMENT;
 		return $facts;
-	}
-
-	public function lower_cpp_empty_local(string $name): string
-	{
-		return $this->cpp_type() . " $name{}";
 	}
 
 	public function structural_encoding(): ?encoding_shape
@@ -239,36 +254,5 @@ abstract class vector_type_definition extends dense_storage_type implements read
 			return "$floating >= -0x1p63 && $floating < 0x1p63 && static_cast<scpp::int64>($floating) == $integer"
 				. " && static_cast<double>(static_cast<scpp::int64>($floating)) == $floating";
 		} else return "static_cast<scpp::int64>($key) == static_cast<scpp::int64>($item)";
-	}
-
-	/**
-	 * Use the same cursor as foreach and return on the first match.
-	 * @param array<string,bool> $headers
-	 */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string
-	{
-		$slot = $this->iteration_output_type();
-		$item = $slot === null ? 'item' : 'item.value';
-		$type = $needle->type_def();
-		$element = $this->element_type;
-		if ($type instanceof shared_record_type_definition && $element instanceof shared_record_type_definition) {
-			$match = "($key).ptr == $item.ptr";
-		} elseif ($type === type_null::instance() && $element instanceof shared_record_type_definition) {
-			$match = "((void)($key), $item.ptr == nullptr)";
-		} elseif ($type instanceof shared_record_type_definition && $element === type_null::instance()) {
-			$match = "($key).ptr == nullptr";
-		} elseif ($type === $element) {
-			$match = "$key == $item";
-		} elseif ((type_registry::is_numeric_scalar($element) || $element === type_bool::instance())
-			&& (type_registry::is_numeric_scalar($type) || $type === type_bool::instance())) {
-			$match = $this->numeric_membership_test($type, $key, $item);
-		} else {
-			return '((void)(' . $key . '), (void)(' . $receiver . '), false)';
-		}
-		$output = $slot ?? $element->cpp_type();
-		$next = $this->lower_cpp_iteration_next('sequence', 'item', null);
-		return '([&]() { const auto& sequence = ' . $receiver . '; ' . $output . ' item{}; '
-			. $this->lower_cpp_iteration_storage(false) . $this->lower_cpp_iteration_initialize('sequence')
-			. ' while (' . $next . ') { if (' . $match . ') return true; } return false; }())';
 	}
 }

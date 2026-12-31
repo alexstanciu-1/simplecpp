@@ -32,19 +32,21 @@ final readonly class lowered_record_table
 	public static function from(type_definition $type): ?self
 	{
 		$kind = Scalar_Function_Lowering::record_hash($type);
-		if ($kind !== null && $type->value_type instanceof nullable_record_type_definition) {
-			$optional = $type->value_type;
+		if ($kind === null) return null;
+		$value = $type->collection_element();
+		if ($value instanceof nullable_record_type_definition) {
+			$optional = $value;
 			$payload = $optional->payload_type;
 			$drop = $payload->declaration->method('__destruct') === null ? [] : [
 				new lowered_subobject_drop(['payload'], $payload->name, 'r_' . Lowered_Declarations::symbol($payload->name)),
 			];
 			return new self($kind, Lowered_Declarations::optional_record_name($optional), [], $drop, true);
 		}
-		if ($kind === null || !Lowered_Declarations::managed_record($type->value_type)) return null;
+		if (!Lowered_Declarations::managed_record($value)) return null;
 		$owners = [];
 		$drops = [];
-		if (!self::members($type->value_type, [], $owners, $drops)) return null;
-		return new self($kind, 'r_' . Lowered_Declarations::symbol($type->value_type->name), $owners, array_reverse($drops));
+		if (!self::members($value, [], $owners, $drops)) return null;
+		return new self($kind, 'r_' . Lowered_Declarations::symbol($value->name), $owners, array_reverse($drops));
 	}
 
 	/**
@@ -144,6 +146,16 @@ enum lowered_hash_storage: string
 	public function nested_table(): bool
 	{
 		return $this->nested_key() !== null;
+	}
+
+	/** A cursor and its nested snapshot must agree on the key transport. */
+	public function key_slot(): string
+	{
+		return $this->nested_key() ?? $this->native_optional_key()?->value ?? match ($this) {
+			self::optional_text, self::string_owners => 'string',
+			self::identity_owners => 'shared',
+			default => 'i64',
+		};
 	}
 
 	/** Copying a table copies these values. A shared slot retains its original pointee. */
@@ -336,10 +348,7 @@ trait Lowered_Hashes
 					$this->bound_call($read, $signature, $this->function->field($out, 'payload'), $owner);
 					$this->function->store($this->function->field($out, 'present'), 1);
 				} elseif ($out->type === 'nullable_string') {
-					$text = $this->function->place('string');
-					$this->function->instructions[] = new lowered_string_init($text, '');
-					$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
-					++$this->next_guard;
+					$text = $this->string_literal_slot('');
 					$this->bound_call($read, $signature, $text, $owner);
 					if (carrier_storage::reserved_layout($out->type) !== null) {
 						$this->function->define(scalar_opcode::nullable_take, [$out, $text]);
@@ -410,9 +419,7 @@ trait Lowered_Hashes
 		foreach ($operands as $i => $operand) {
 			$parameter = $call->named->slots[$i] ?? $i;
 			if ($parameter === 0) {
-				$table = $operand instanceof ast_call_expression && $operand->reference_origin() === null
-					? $this->call($operand) : $this->collection_place($operand);
-				if (!$table instanceof scalar_place) Scalar_Lowering::unsupported($operand);
+				$table = $this->hash_lookup_receiver($operand);
 				$args[0] = new lowered_runtime_argument(substr($fn->parameters[0]->cpp_type(), strlen('scpp::')), $table);
 			} else {
 				$key = $this->hash_key($operand);
@@ -487,8 +494,9 @@ trait Lowered_Hashes
 	private function probe_application_hash(ast_index_expression $index, scalar_place $out): string
 	{
 		$table = $this->hash_lookup_receiver($index->receiver);
-		if (lowered_hash_storage::tryFrom($table->type)?->entry_lifetime() !== builtin_drop::nullable_string
-			&& !in_array($table->type, ['hash_record', 'hash_record_string', 'hash_callable', 'hash_integer_owner', 'hash_identity_owner'], true)) Scalar_Lowering::unsupported($index);
+		$lifetime = lowered_hash_storage::tryFrom($table->type)?->entry_lifetime();
+		if (!in_array($lifetime, [builtin_drop::nullable_string, builtin_drop::shared], true)
+			&& !in_array($table->type, ['hash_record', 'hash_record_string'], true)) Scalar_Lowering::unsupported($index);
 		return $this->function->define(scalar_opcode::hash_probe, [$table, $this->hash_key($index->index), $out]);
 	}
 
@@ -497,10 +505,7 @@ trait Lowered_Hashes
 	{
 		if ($initialize) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
 		$this->scoped(function () use ($slot, $source) {
-			$selected = $this->function->place('shared');
-			$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::empty, null, null, true);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
-			++$this->next_guard;
+			$selected = $this->empty_shared_slot();
 			$this->probe_application_hash($source->left, $selected);
 			$fallback = $this->label('absent');
 			$done = $this->label('selected');
@@ -562,13 +567,16 @@ trait Lowered_Hashes
 	/** Reuse the ordinary table slot for a by-value descriptor. */
 	public static function table_drop(type_definition $type): ?builtin_drop
 	{
-		return self::word_hash_storage($type) ?? self::record_hash($type) ?? self::application_hash_result($type) ?? self::owner_hash_kind($type);
+		return self::word_hash_storage($type) ?? self::record_hash($type) ?? self::application_hash_result($type);
 	}
 
+	/** Use the table's published slot or its owned application layout. */
 	public static function collection_slot(type_definition $type): ?string
 	{
-		if (self::published_text_collection($type) && $type instanceof hash_type_definition) return self::native_value_name($type);
-		if ($type instanceof hash_type_definition) return lowered_record_table::from($type)?->name ?? self::table_drop($type)?->value;
+		if (native_index_layout::of($type) === native_index_layout::table) {
+			if (self::published_text_collection($type)) return self::native_value_name($type);
+			return lowered_record_table::from($type)?->name ?? self::table_drop($type)?->value;
+		}
 		if (self::nullable_native_vector($type) || self::nullable_hash($type) || $type instanceof type_vector_float64) return self::native_value_name($type);
 		return null;
 	}
@@ -616,7 +624,7 @@ trait Lowered_Hashes
 		if (($native = self::native_integer_hash($type)) !== null) return $native;
 		if (!$type instanceof hash_type_definition) return null;
 		$value = $type->value_type;
-		if ($value !== type_bool::instance() && !Lowered_Declarations::signed_word_integer($value)
+		if ($value !== type_bool::instance() && !$value->integer_fits_int64()
 			&& !Lowered_Declarations::integer($value)) return null;
 		if (Lowered_Declarations::owner_kind($type->key_type) === builtin_drop::shared) return builtin_drop::hash_owner;
 		if ($type->key_type === type_string::instance()) return builtin_drop::hash_string;
@@ -703,63 +711,93 @@ trait Lowered_Hashes
 		return $this->function->place($kind);
 	}
 
+	/** A writable path needs a nested table recipe or one of the dedicated outer adapters. */
+	private static function nested_hash_mutation(type_definition $root): bool
+	{
+		$kind = self::application_hash_field($root);
+		return $kind !== null && (lowered_hash_storage::tryFrom($kind)?->nested_table()
+			|| in_array($kind, ['hash_vector', 'hash_optional_text', 'weak_identity_flags', 'weak_identity_owners'], true));
+	}
+
 	/** Select the concrete table representation stored directly in a class field. */
 	public static function application_hash_field(type_definition $type): ?string
 	{
-		if (($optional_word = self::optional_word_hash($type)) !== null) return $optional_word->value;
-		if ($type instanceof hash_type_definition && $type instanceof application_collection_type
-			&& self::nullable_native_vector($type->value_type) && $type->value_type->supports_collection_copy()
-			&& $type->value_type->storage === type_registry::OPTIONAL_TABLE_VALUE) {
-			$key = lowered_nullable_hash_key::for_type($type->key_type);
-			if ($key === lowered_nullable_hash_key::text) return lowered_hash_storage::string_optional_vector->value;
-			if (Lowered_Declarations::word_hash_key($type->key_type)) return lowered_hash_storage::integer_optional_vector->value;
-		}
 		if ($type instanceof weak_key_map_type) {
 			$value = $type->iteration_value_type();
 			if ($value === type_bool::instance()) return 'weak_identity_flags';
 			if (Lowered_Declarations::owner_kind($value) === builtin_drop::shared) return 'weak_identity_owners';
 			return null;
 		}
-		if ($type instanceof hash_type_definition && Lowered_Declarations::word_hash_key($type->key_type)) {
-			$inner = $type->value_type;
-			if ($type instanceof application_collection_type && $inner instanceof type_nullable_string) return lowered_hash_storage::integer_optional_text->value;
-			if ($inner instanceof vector_type_definition && Lowered_Declarations::sequence_handle($inner->element_type) !== null) return lowered_hash_storage::word_sequences->value;
-			if (lowered_weak_hash::from_type($inner) === lowered_weak_hash::string_observers) return lowered_hash_storage::word_observer_tables->value;
-			if ($inner instanceof hash_type_definition && $inner->key_type === type_string::instance() && self::owner_hash_kind($inner->value_type) === builtin_drop::hash_integer_owner) return lowered_hash_storage::grouped_owner_tables->value;
-			if (self::owner_hash_kind($inner) === builtin_drop::hash_callable) return lowered_hash_storage::word_owner_tables->value;
-			if (self::word_hash_storage($inner) === builtin_drop::hash_string) return lowered_hash_storage::word_flag_tables->value;
+		if (native_index_layout::of($type) !== native_index_layout::table) return null;
+		if (($optional_word = self::optional_word_hash($type)) !== null) return $optional_word->value;
+		$key = $type->collection_key();
+		$value = $type->collection_element();
+		$application = $type instanceof application_collection_type;
+		$word = Lowered_Declarations::word_hash_key($key);
+		if ($application && self::nullable_native_vector($value) && $value->supports_collection_copy()
+			&& $value->storage === type_registry::OPTIONAL_TABLE_VALUE) {
+			if (lowered_nullable_hash_key::for_type($key) === lowered_nullable_hash_key::text) return lowered_hash_storage::string_optional_vector->value;
+			if ($word) return lowered_hash_storage::integer_optional_vector->value;
 		}
 		if (self::integer_vector_hash($type)) return lowered_hash_storage::integer_vectors->value;
-		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance()) {
-			$inner_type = $type->value_type;
-			if ($type instanceof application_collection_type && $inner_type instanceof type_nullable_string) return lowered_hash_storage::optional_text->value;
-			if ($inner_type instanceof application_collection_type && $inner_type instanceof hash_type_definition
-				&& $inner_type->key_type === type_string::instance() && $inner_type->value_type instanceof type_nullable_string) return lowered_hash_storage::optional_text_tables->value;
-			if ($inner_type instanceof hash_type_definition && $inner_type->key_type === type_string::instance()
-				&& self::word_hash_storage($inner_type->value_type) === builtin_drop::hash_int64) return lowered_hash_storage::string_integer_table_maps->value;
-			if (self::string_hash($inner_type) && $inner_type->key_type === type_string::instance()) return lowered_hash_storage::string_text_tables->value;
-			if (lowered_weak_hash::from_type($inner_type) === lowered_weak_hash::string_observers) return lowered_hash_storage::string_observer_tables->value;
-			if (self::owner_hash_kind($inner_type) === builtin_drop::hash_integer_owner) return lowered_hash_storage::integer_owner_tables->value;
-			if (self::owner_hash_kind($inner_type) === builtin_drop::hash_callable) return lowered_hash_storage::string_owner_tables->value;
-			$inner = self::word_hash_storage($inner_type);
-			if ($inner === builtin_drop::hash_string) return 'hash_nested_string';
-			if ($inner === builtin_drop::hash_int64) return 'hash_nested_integer';
+		$row = match (true) {
+			$word => self::word_key_row($value, $application),
+			$key === type_string::instance() => self::text_key_row($value, $application),
+			default => null,
+		};
+		return $row?->value ?? lowered_weak_hash::from_type($type)?->value ?? self::owner_hash_kind($type)?->value;
+	}
+
+	/** Select nested sequence and table entries supported by normalized word keys. */
+	private static function word_key_row(type_definition $value, bool $application): ?lowered_hash_storage
+	{
+		if ($application && $value instanceof type_nullable_string) return lowered_hash_storage::integer_optional_text;
+		if (native_index_layout::of($value) === native_index_layout::dense) {
+			if (Lowered_Declarations::sequence_handle($value->collection_element()) !== null) return lowered_hash_storage::word_sequences;
+			return null;
 		}
-		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance()
-			&& $type->value_type instanceof hash_type_definition && $type->value_type->key_type === type_string::instance()
-			&& $type->value_type->value_type === type_vector_int64::instance()) return 'hash_string_vector_table';
-		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance() && $type->value_type instanceof vector_type_definition) {
-			$vector = $type->value_type;
-			if ($vector === type_vector_int64::instance()) return 'hash_string_vector';
-			if ($type instanceof application_collection_type && $vector === type_vector_string::instance()) return lowered_hash_storage::string_text_vectors->value;
-			if (self::nested_sequence($vector) || Lowered_Declarations::vector_value_record($vector->element_type) || Lowered_Declarations::sequence_handle($vector->element_type) !== null || self::native_integer_hash($vector->element_type) === builtin_drop::hash_string) return 'hash_string_sequence';
+		if (lowered_weak_hash::from_type($value) === lowered_weak_hash::string_observers) return lowered_hash_storage::word_observer_tables;
+		if (native_index_layout::of($value) === native_index_layout::table && $value->collection_key() === type_string::instance()
+			&& self::owner_hash_kind($value->collection_element()) === builtin_drop::hash_integer_owner) return lowered_hash_storage::grouped_owner_tables;
+		if (self::owner_hash_kind($value) === builtin_drop::hash_callable) return lowered_hash_storage::word_owner_tables;
+		return self::word_hash_storage($value) === builtin_drop::hash_string ? lowered_hash_storage::word_flag_tables : null;
+	}
+
+	/** Keep text-key entry recipes separate from the key and lifetime policy of the inner table. */
+	private static function text_key_row(type_definition $value, bool $application): ?lowered_hash_storage
+	{
+		if ($application && $value instanceof type_nullable_string) return lowered_hash_storage::optional_text;
+		$layout = native_index_layout::of($value);
+		if ($layout === native_index_layout::dense) {
+			if ($value === type_vector_int64::instance()) return lowered_hash_storage::string_vectors;
+			if ($application && $value === type_vector_string::instance()) return lowered_hash_storage::string_text_vectors;
+			$element = $value->collection_element();
+			return self::nested_sequence($value) || Lowered_Declarations::vector_value_record($element)
+				|| Lowered_Declarations::sequence_handle($element) !== null || self::native_integer_hash($element) === builtin_drop::hash_string
+				? lowered_hash_storage::string_sequences : null;
 		}
-		return lowered_weak_hash::from_type($type)?->value ?? self::owner_hash_kind($type)?->value;
+		if ($layout !== native_index_layout::table) return null;
+		if ($value->collection_key() === type_string::instance()) {
+			$inner = $value->collection_element();
+			if ($value instanceof application_collection_type && $inner instanceof type_nullable_string) return lowered_hash_storage::optional_text_tables;
+			if (self::word_hash_storage($inner) === builtin_drop::hash_int64) return lowered_hash_storage::string_integer_table_maps;
+			if (self::string_hash($value)) return lowered_hash_storage::string_text_tables;
+			if ($inner === type_vector_int64::instance()) return lowered_hash_storage::string_vector_tables;
+		}
+		if (lowered_weak_hash::from_type($value) === lowered_weak_hash::string_observers) return lowered_hash_storage::string_observer_tables;
+		return match (self::owner_hash_kind($value) ?? self::word_hash_storage($value)) {
+			builtin_drop::hash_integer_owner => lowered_hash_storage::integer_owner_tables,
+			builtin_drop::hash_callable => lowered_hash_storage::string_owner_tables,
+			builtin_drop::hash_string => lowered_hash_storage::string_string_tables,
+			builtin_drop::hash_int64 => lowered_hash_storage::string_integer_tables,
+			default => null,
+		};
 	}
 
 	private static function integer_vector_hash(type_definition $type): bool
 	{
-		return $type instanceof hash_type_definition && $type->key_type === type_int64::instance() && $type->value_type === type_vector_int64::instance();
+		return native_index_layout::of($type) === native_index_layout::table && $type->collection_key() === type_int64::instance()
+			&& $type->collection_element() === type_vector_int64::instance();
 	}
 
 	/** Initialize a hash local and arm its table cleanup. */
@@ -769,7 +807,7 @@ trait Lowered_Hashes
 		$value = $type->value_type;
 		$kind = match (true) {
 			($application = self::application_hash_field($type)) !== null => builtin_drop::from($application),
-			self::record_hash($type) !== null => self::record_hash($type),
+			($record = self::record_hash($type)) !== null => $record,
 			$type->key_type === type_int64::instance() && $value instanceof hash_type_definition
 				&& $value->key_type === type_int64::instance() && $value->value_type === type_int64::instance() => builtin_drop::hash_nested,
 			default => self::word_hash_storage($type) ?? Scalar_Lowering::unsupported($local),
@@ -874,9 +912,8 @@ trait Lowered_Hashes
 				} elseif ($kind === builtin_drop::hash_nested) {
 					$value = $this->function->place('hash_int64');
 					$this->initialize_hash($value, builtin_drop::hash_int64, $expr);
-				} elseif (isset($this->function->record_tables[$slot->type])) {
-					$value = $this->stage_hash_record($expr);
-				} elseif (in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true)) {
+				} elseif (isset($this->function->record_tables[$slot->type])
+					|| in_array($kind, [builtin_drop::hash_record, builtin_drop::hash_record_string], true)) {
 					$value = $this->stage_hash_record($expr);
 				} elseif (self::word_hash_storage($src->type_def()) !== null) $value = $this->word_operand($src->type_def()->value_type, $expr, $entry->conversion);
 				else $value = $this->word_operand(type_int64::instance(), $expr, $entry->conversion);
@@ -927,8 +964,7 @@ trait Lowered_Hashes
 		if ($word !== null) return $this->value($e);
 		if ($type !== type_string::instance()) Scalar_Lowering::unsupported($e);
 		if ($borrow_text) return $this->string_operand($e, $e->operand_conversion());
-		$slot = $this->function->place('string');
-		$this->initialize_string($slot, $e, $e->operand_conversion());
+		$slot = $this->materialize_string($e, $e->operand_conversion());
 		return $slot;
 	}
 
@@ -1031,10 +1067,7 @@ trait Lowered_Hashes
 	/** Keep an observed owner alive until the enclosing presence check finishes. */
 	private function probed_hash_owner(scalar_place $table, scalar_place|int|string $key): scalar_place
 	{
-		$slot = $this->function->place('shared');
-		$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
-		++$this->next_guard;
+		$slot = $this->empty_shared_slot();
 		$this->function->define(scalar_opcode::hash_probe, [$table, $key, $slot]);
 		return $slot;
 	}
@@ -1202,11 +1235,7 @@ trait Lowered_Hashes
 		$this->function->instructions[] = $body;
 		$this->scoped(function () use ($s, $key, $value) {
 			if ($key !== null) {
-				$copy = $this->function->place('string');
-				$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $copy, $key);
-				$this->function->instructions[] = lowered_cleanup_local::owned_storage($copy);
-				++$this->next_guard;
-				$this->locals[spl_object_id($s->key)] = $copy;
+				$this->locals[spl_object_id($s->key)] = $this->copy_string_slot($key);
 			}
 			$this->locals[spl_object_id($s->value)] = $value;
 			$this->publish_iteration_value($s, $value);
@@ -1221,10 +1250,11 @@ trait Lowered_Hashes
 	private function hash_loop(ast_foreach_statement $s, ?\Closure $source = null): void
 	{
 		$type = $s->source_value->member_type();
-		$optional_record = $type->value_type instanceof nullable_record_type_definition;
-		$application = Lowered_Declarations::owner_kind($type->key_type) === builtin_drop::shared || self::word_hash_storage($type) === null;
+		$value_type = $type->collection_element();
+		$optional_record = $value_type instanceof nullable_record_type_definition;
+		$application = Lowered_Declarations::owner_kind($type->collection_key()) === builtin_drop::shared || self::word_hash_storage($type) === null;
 		$weak = lowered_weak_hash::from_type($type);
-		$borrow = $application && $s->value instanceof ast_writable_element;
+		$borrow = $application && $s->mode === iteration_delivery::borrowed_write;
 		$optional_word = self::optional_word_hash($type);
 		$native_optional = lowered_hash_storage::tryFrom(self::application_hash_field($type) ?? '')?->native_optional_value();
 		if ((($weak?->iteration_slot() === builtin_drop::shared || $optional_word !== null || $native_optional !== null || $optional_record) && $borrow) || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
@@ -1234,11 +1264,15 @@ trait Lowered_Hashes
 		$limit = $this->function->define(scalar_opcode::hash_limit, [$table]);
 		$contract = $this->function->record_tables[$table->type] ?? null;
 		$nested = lowered_hash_storage::tryFrom($table->type);
-		$native_vector = self::published_text_collection($type) ? Lowered_Declarations::native_vector_storage($type->value_type) : null;
+		$native_vector = self::published_text_collection($type) ? Lowered_Declarations::native_vector_storage($value_type) : null;
 		$nested_element = $nested?->nested_table() ? $nested->entry_lifetime()->value : $native_vector;
-		$key = $this->function->place($nested_element !== null ? ($nested?->nested_key() ?? 'string') : ($optional_word?->key_slot() ?? $nested?->native_optional_key()?->value ?? $weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
-			'hash_string', 'hash_optional_text', 'hash_string_string', 'hash_callable', 'hash_record_string' => 'string', 'hash_owner', 'hash_identity_owner' => 'shared', default => 'i64'
-		}));
+		$key_kind = $nested_element !== null ? ($nested?->nested_key() ?? 'string')
+			: ($optional_word?->key_slot() ?? $nested?->key_slot() ?? $weak?->key_slot() ?? match ($contract?->kind->value ?? $table->type) {
+				'hash_string', 'hash_string_string', 'hash_record_string' => 'string',
+				'hash_owner' => 'shared',
+				default => 'i64',
+			});
+		$key = $this->function->place($key_kind);
 		if ($key->type === 'shared' && ($s->key !== null || $s->keys_only)) {
 			$this->function->instructions[] = new lowered_owner_write($key, owner_opcode::empty, null, null, true);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $key);
@@ -1246,24 +1280,27 @@ trait Lowered_Hashes
 		}
 		if ($key->type === 'string') {
 			$this->function->instructions[] = new lowered_string_init($key, '');
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($key);
-			++$this->next_guard;
+			$this->guard_native_slot($key);
 		}
 		if ($s->keys_only) {
 			$this->hash_key_loop($s, $table, $position, $limit, $key);
 			return;
 		}
-		$optional_layout = $optional_word === null ? null : self::optional_word_layout($type->value_type);
-		$record_output = $optional_record ? $this->optional_iteration_slot($s, $type->value_type) : null;
-		$element_type = $record_output?->storage->type ?? $optional_layout ?? $native_optional ?? $nested_element ?? $weak?->iteration_slot()->value ?? match ($contract?->kind->value ?? $table->type) {
-			'hash_optional_text', 'hash_integer_optional_text' => 'nullable_string', 'hash_record', 'hash_record_string' => $this->declarations->layout($type->value_type, $this->function, true)->name,
-			'hash_string_string', 'hash_string_int64' => 'string', 'hash_callable', 'hash_integer_owner', 'hash_identity_owner' => 'shared', 'hash_byte' => 'u8', 'hash_vector' => 'vector', 'hash_nested' => 'hash_int64', default => 'i64',
-		};
+		$optional_layout = $optional_word === null ? null : self::optional_word_layout($value_type);
+		$record_output = $optional_record ? $this->optional_iteration_slot($s, $value_type) : null;
+		$element_type = $record_output?->storage->type ?? $optional_layout ?? $native_optional ?? $nested_element
+			?? $nested?->entry_lifetime()?->value ?? $weak?->iteration_slot()->value ?? match ($contract?->kind->value ?? $table->type) {
+				'hash_record', 'hash_record_string' => $this->declarations->layout($value_type, $this->function, true)->name,
+				'hash_string_string', 'hash_string_int64' => 'string',
+				'hash_byte' => 'u8',
+				'hash_nested' => 'hash_int64',
+				default => 'i64',
+			};
 		if ($optional_layout !== null) $this->carrier_layout($optional_layout);
 		$out = $record_output?->storage ?? match (true) {
 			$borrow => $this->function->temporary_place($element_type),
-			$native_optional !== null => $this->opaque_slot($type->value_type),
-			$contract !== null => $this->record_slot($type->value_type),
+			$native_optional !== null => $this->opaque_slot($value_type),
+			$contract !== null => $this->record_slot($value_type),
 			default => $this->function->place($element_type),
 		};
 		if ($out->type === 'nullable_string' && !$borrow) {
@@ -1273,8 +1310,7 @@ trait Lowered_Hashes
 		}
 		if ($out->type === 'string' && !$borrow) {
 			$this->function->instructions[] = new lowered_string_init($out, '');
-			$this->function->instructions[] = lowered_cleanup_local::owned_storage($out);
-			++$this->next_guard;
+			$this->guard_native_slot($out);
 		}
 		if (in_array($out->type, ['shared', 'weak'], true) && !$borrow) {
 			$this->function->instructions[] = new lowered_owner_write($out, owner_opcode::empty, null, null, true);
@@ -1282,7 +1318,7 @@ trait Lowered_Hashes
 			++$this->next_guard;
 		}
 		if (!$borrow && ($nested_element !== null || $out->type === 'vector' || $out->type === 'hash_int64')) {
-			if ($out->type === 'sequence') $this->sequence_op(sequence_action::initialize, $type->value_type, $out);
+			if ($out->type === 'sequence') $this->sequence_op(sequence_action::initialize, $value_type, $out);
 			else $this->function->define(in_array($out->type, ['vector', 'vector_string'], true)
 				? scalar_opcode::vector_init : scalar_opcode::hash_init, [$out]);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($out->type), $out);
@@ -1331,11 +1367,7 @@ trait Lowered_Hashes
 			$this->scoped(function () use ($s, $table, $key, $out, $transport, $borrow, $position, $optional_record, $native_cursor) {
 				if ($s->key !== null) {
 					if ($key->type === 'string') {
-						$copy = $this->function->place('string');
-						$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $copy, $key);
-						$this->function->instructions[] = lowered_cleanup_local::owned_storage($copy);
-						++$this->next_guard;
-						$this->locals[spl_object_id($s->key)] = $copy;
+						$this->locals[spl_object_id($s->key)] = $this->copy_string_slot($key);
 					} elseif ($key->type === 'shared') $this->locals[spl_object_id($s->key)] = $key;
 					else $this->initialize($s->key, $this->function->load($key));
 				}
@@ -1344,7 +1376,7 @@ trait Lowered_Hashes
 				$id = spl_object_id($s->value);
 				$this->locals[$id] = $this->iteration_binding($s, $out);
 				if ($borrow) $this->function->instructions[] = new lowered_hash_binding($table, $position, $out, $native_cursor);
-				elseif ($s->value instanceof ast_writable_element) {
+				elseif ($s->mode === iteration_delivery::borrowed_write) {
 					$slot = $this->function->temporary_place($out->type);
 					$this->function->instructions[] = new lowered_hash_binding($table, $position, $slot, $native_cursor);
 					$this->locals[$id] = $slot;
@@ -1374,11 +1406,7 @@ trait Lowered_Hashes
 		$this->function->instructions[] = $body;
 		$this->scoped(function () use ($s, $key) {
 			if ($s->destination === $s->value && $key->type === 'string') {
-				$copy = $this->function->place('string');
-				$this->function->instructions[] = new lowered_string_transfer(string_transfer::copy, $copy, $key);
-				$this->function->instructions[] = lowered_cleanup_local::owned_storage($copy);
-				++$this->next_guard;
-				$this->locals[spl_object_id($s->value)] = $copy;
+				$this->locals[spl_object_id($s->value)] = $this->copy_string_slot($key);
 			} elseif ($s->destination === $s->value && $key->type === 'i64') {
 				$this->initialize($s->value, $this->function->load($key));
 			} elseif ($key->type === 'string' && ($dest = $this->locals[spl_object_id($s->destination)] ?? null) instanceof scalar_place && $dest->type === 'string') {

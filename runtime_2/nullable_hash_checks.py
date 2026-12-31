@@ -108,7 +108,7 @@ def verify_reserved_int_hash_range(case, build, verify_rollback):
         }
     ''', out=grown)
     # The outer reserve grows keys, nullable values, hashes and the index in order.
-    verify_rollback(name, (31, 32, 33, 34), 'saved:' + grown + '|retry|' + grown, grown)
+    verify_rollback(name, (37, 38, 39, 40), 'saved:' + grown + '|retry|' + grown, grown)
 
     verify_reserved_integral_key_hash_range(case, verify_rollback)
     for element in ('hash<float,byte>', 'hash<float,string>', 'hash<bool,int>'):
@@ -189,7 +189,7 @@ def verify_reserved_integral_key_hash_range(case, verify_rollback):
         grown = f'3:false:true:0:{heap}'
         case(name, source, out=grown)
         # Deny each outer reserve allocation, including the nullable value range.
-        verify_rollback(name, (27, 28, 29, 30), 'saved:' + grown + '|retry|' + grown, grown)
+        verify_rollback(name, (33, 34, 35, 36), 'saved:' + grown + '|retry|' + grown, grown)
 
 
 def verify_reserved_scalar_children(case, build, verify_rollback):
@@ -302,7 +302,7 @@ def verify_reserved_scalar_children(case, build, verify_rollback):
         else:
             prior = f'[{none}=>null, {first}=>"original heap text stays available"]'
             incoming = f'[{none}=>null, {first}=>"replacement first heap text", {last}=>"replacement last heap text"]'
-            acquisitions = (32, 33, 34, 35, 36, 37)
+            acquisitions = (35, 36, 37, 38, 39, 40)
         for marker, value in (('shape', shape), ('none', none), ('first', first),
                               ('last', last), ('prior', prior), ('next', incoming)):
             source = source.replace(f'@{marker}@', value)
@@ -359,7 +359,7 @@ def verify_reserved_nested_hash_value(case, build, verify_rollback):
         }
     ''', out='armed|2:replacement nested heap text|replacement nested heap text')
     # Deny each acquisition while copying the two nested presence states.
-    verify_rollback(name, range(71, 80), 'armed|1:original nested heap text|replacement nested heap text',
+    verify_rollback(name, range(83, 92), 'armed|1:original nested heap text|replacement nested heap text',
                     'armed|2:replacement nested heap text|replacement nested heap text')
 
     for shape in ('hash<?hash<string,string>,int>', 'hash<?hash<string,byte>,string>'):
@@ -468,7 +468,7 @@ try {
 }
 ''', out=copied)
     # Reject the four owner buffers and each heap text acquisition after retaining source keys.
-    verify_rollback(name, (32, 33, 34, 35, 36, 37),
+    verify_rollback(name, (35, 36, 37, 38, 39, 40),
                     'armed|1:original heap-text value:heap-text for incoming second key|D3|D2|D1|', copied)
 
     build('class Key {} $owner ?hash<int,weak<Key>> = null;', reject='HashKey')

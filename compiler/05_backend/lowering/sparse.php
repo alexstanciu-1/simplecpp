@@ -166,7 +166,9 @@ final class Sparse_Provider_Loop
 	{
 		if (!$plan->record?->has_sparse() || !Generic_Policy::sparse_guard() || $body->signature->async) return [];
 		$equal = $hash = [];
-		foreach ($plan->projections() as $name => [$slot, $kind]) {
+		foreach ($plan->projections() as $name => $reference) {
+			$slot = $reference->slot;
+			$kind = $reference->kind;
 			if ($kind === generic_projection::equality) $equal[$name] = $slot;
 			if ($kind === generic_projection::hashing) $hash[$slot] = $name;
 		}

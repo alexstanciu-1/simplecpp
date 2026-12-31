@@ -603,8 +603,7 @@ trait Lowered_Carriers
 					$text = $this->function->place('string');
 					$this->function->instructions[] = $this->enum_text($text, $source->guarded_member->receiver->type_def()->payload_type,
 						$this->function->load($receiver), $source->enum_property === dependency_use::enum_name);
-					$this->function->instructions[] = lowered_cleanup_local::owned_storage($text);
-					++$this->next_guard;
+					$this->guard_native_slot($text);
 					$this->function->instructions[] = new lowered_nullable_string_write($selected, $text);
 				});
 				$this->function->instructions[] = new lowered_nullable_string_write($destination, $selected);
@@ -658,8 +657,7 @@ trait Lowered_Carriers
 		} elseif ($conversion === (value_conversion::WRAP | value_conversion::identity) && $source->type_def() === type_string::instance()) {
 			$operand = $this->string_operand($source);
 		} elseif (($conversion & value_conversion::WRAP) && $conversion !== (value_conversion::WRAP | value_conversion::identity)) {
-			$operand = $this->function->place('string');
-			$this->initialize_string($operand, $source, $conversion & ~value_conversion::WRAP);
+			$operand = $this->materialize_string($source, $conversion & ~value_conversion::WRAP);
 		} else Scalar_Lowering::unsupported($source);
 		$this->function->instructions[] = new lowered_nullable_string_write($destination, $operand);
 	}
@@ -795,7 +793,7 @@ trait Lowered_Carriers
 	 * @param list<cpp_adapter_parameter> $parameters
 	 * @param list<lowered_runtime_argument> $args */
 	private function bind_input(type_definition $type, scalar_place $slot, array &$parameters, array &$args,
-		?string $peer = null, string $word = 'input'): bool
+		?string $peer = null): bool
 	{
 		if ($this->carrier_name($type) === null) {
 			$parameters[] = new cpp_adapter_parameter($type, $peer ?? 'input', cpp_adapter_mode::const_reference);
@@ -804,7 +802,7 @@ trait Lowered_Carriers
 		}
 		$payload = $type->payload_type;
 		$parameters[] = new cpp_adapter_parameter(type_bool::instance(), $peer === null ? 'present' : $peer . '_present', cpp_adapter_mode::value);
-		$parameters[] = new cpp_adapter_parameter($payload, $peer === null ? $word : $peer . '_value', cpp_adapter_mode::value);
+		$parameters[] = new cpp_adapter_parameter($payload, $peer === null ? 'input' : $peer . '_value', cpp_adapter_mode::value);
 		$args[] = new lowered_runtime_argument('bool', $this->function->load($this->function->field($slot, 'present')));
 		$args[] = new lowered_runtime_argument(self::payload_argument($payload), $this->function->load($this->function->field($slot, 'payload')));
 		return true;
@@ -875,8 +873,7 @@ trait Lowered_Carriers
 			$name = $this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 			$this->carrier_layout($name);
 			$out = $this->function->place($name);
-			$this->function->store($this->function->field($out, 'present'), 0);
-			$this->function->store($this->function->field($out, 'payload'), 0);
+			$this->clear_direct_carrier($out);
 			$this->with_present_receiver($source, function (scalar_place $receiver) use ($source, $name, $out) {
 				if ($source->enum_property === dependency_use::enum_value) {
 					$this->function->store($this->function->field($out, 'present'), 1);
@@ -928,7 +925,7 @@ trait Lowered_Carriers
 			$this->scoped(fn() => $this->bound_call($source, $this->published_direct_signature($source), $place));
 			return $place;
 		}
-		if (($lookup = $source->runtime_binding()) instanceof position_lookup_function) {
+		if ($lookup instanceof position_lookup_function) {
 			$key = $lookup->parameters[1];
 			$index = $this->reference($source->receiver);
 			$this->function->instructions[] = new lowered_position_lookup($place, $index, $key->name,
@@ -1304,7 +1301,7 @@ trait Lowered_Carriers
 		}
 		$throws = $source->right instanceof ast_throw_expression;
 		$same_carrier = !$throws && $source->left->type_def() === $source->right->type_def();
-		if ((!$floating && !Lowered_Declarations::integer($source->type_def()) && !self::narrow_integer($source->type_def())
+		if ((!$floating && !Lowered_Declarations::integer($source->type_def()) && !Lowered_Declarations::narrow_integer($source->type_def())
 				&& !in_array($source->type_def(), [type_bool::instance(), type_uint8::instance()], true))
 			|| (!$throws && !$same_carrier && $source->right->type_def() !== $source->type_def())) Scalar_Lowering::unsupported($source);
 		$this->begin_flow();

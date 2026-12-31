@@ -20,7 +20,8 @@ function sdk_map_operations(array $map): string
         $symbol = $method['symbol'];
         $code .= Cpp_Generics::import_declaration($symbol, $projection->providers, count($projection->places));
         $args = [];
-        foreach ($projection->providers as [$slot, $kind]) {
+        foreach ($projection->providers as $provider) {
+            [$slot, $kind] = $provider->tuple();
             $type = match ($slot) {0=>'Value', 1=>'Key', 'word'=>'scpp::int64'};
             $args[] = match ($kind) {
                 generic_projection::element, generic_projection::stride => "&map_element<$type>",

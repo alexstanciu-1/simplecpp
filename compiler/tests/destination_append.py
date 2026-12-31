@@ -92,6 +92,7 @@ def prove(work, flavor, library, *, quick=False):
 
     try:
         baseline = run([], [])
+        assert all(b'friend struct destination_' not in data for data in baseline.values())
         selected = run(['scan'], ['scan'], ['scan'])
         assert all(selected[p] == text for p, text in baseline.items() if p.suffix == '.hpp')
         # Exercise allocation failure in the helper used by this production bundle.

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Published hash<V,K> identity; e.g. hash<int,string>. Empty construction, keyed writes and value-copy reads are supported. */
-abstract class hash_type_definition extends type_definition implements readonly_index_lookup_type, indexed_mutation_type, counted_collection_type, membership_type
+abstract class hash_type_definition extends type_definition implements native_index_storage_type, counted_collection_type, membership_type, retained_element_provider
 {
 	use indexed_entry_read;
 	use checked_indexed_mutation;
@@ -25,6 +25,27 @@ abstract class hash_type_definition extends type_definition implements readonly_
 	}
 
 	/** METHODS */
+	public function collection_family(): string
+	{
+		return 'hash';
+	}
+
+	public function collection_element(): type_definition
+	{
+		return $this->value_type;
+	}
+
+	public function collection_key(): ?type_definition
+	{
+		return $this->key_type;
+	}
+
+	public function supports_element_arguments(): bool
+	{
+		return Generic_Capabilities::supports_element($this->value_type) && $this->key_type->has_hash_policy()
+			&& Generic_Capabilities::supports_element($this->key_type);
+	}
+
 	/** The existing integer tables normalize small values, except for the separately published byte table. */
 	public function normalized_word_table(): ?generic_collection_layout
 	{
@@ -68,14 +89,6 @@ abstract class hash_type_definition extends type_definition implements readonly_
 			return 'Membership requires key type ' . $this->key_type->name;
 		}
 		return null;
-	}
-
-	/** @param array<string,bool> $headers */
-	public function lower_cpp_membership(ast_expression $needle, string $key, string $receiver, array &$headers /** array<string,bool> */): string
-	{
-		$binding = $this->presence_function();
-		$headers[$binding->header] = true;
-		return '(' . $receiver . ').' . $binding->symbol . '(' . $this->lower_cpp_key($needle, $key) . ')';
 	}
 }
 
@@ -243,16 +256,6 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	{
 		return "($receiver).live_next({$prefix}iteration_position, {$prefix}iteration_limit, $value, "
 			. ($key === null ? 'nullptr' : '&' . $key) . ')';
-	}
-
-	public function lower_cpp_iteration_next_key(string $receiver, string $output, string $prefix = ''): string
-	{
-		return "($receiver).live_next_key({$prefix}iteration_position, {$prefix}iteration_limit, $output)";
-	}
-
-	public function lower_cpp_iteration_current_value(string $receiver, string $position = 'iteration_position'): ?string
-	{
-		return null;
 	}
 
 	/** STATIC METHODS */

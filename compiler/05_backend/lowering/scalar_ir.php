@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/control_ir.php';
+require_once __DIR__ . '/projection_binding.php';
 
 /** Scalar instructions produce i64 values. Direct calls can also borrow i64 places. */
 enum scalar_opcode: string
@@ -401,8 +402,8 @@ final class scalar_signature
 	public private(set) ?scalar_signature $projected = null;
 	/** Fresh result storage is inactive until this call returns normally. */
 	public private(set) ?scalar_place $fresh_result = null;
-	/** @var list<?string> Null selects the retained append policy for a physical snapshot. */
-	public private(set) array $descriptors = [];
+	/** @var list<?lowered_descriptor> Optional providers retain their position even when absent. */
+	public private(set) array $bindings = [];
 	/** @var array<int,string> Physical callback adapters by input position. */
 	public private(set) array $adapters = [];
 	/** A symbolic caller passes its own private parameters in the callee's projection order. */
@@ -478,21 +479,21 @@ final class scalar_signature
 	{
 		$template = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn->shared_body;
 		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null,
-			$this->void || ($template->return_type_def() instanceof record_type_definition && !isset($plan->record->providers['init'])), output: $this->output, buffers: $this->buffers);
+			$this->void || ($template->return_type_def() instanceof record_type_definition && !$plan->record?->initializes_owner()), output: $this->output, buffers: $this->buffers);
 		$physical->shared = $plan;
 		$receiver = $fn instanceof generic_call_binding ? $fn->receiver : null;
 		$values = $receiver ? compact_buffer::forward_values($receiver) : null;
-		foreach ($plan->projections() as [$i, $kind]) {
+		foreach ($plan->projections() as $reference) {
+			$i = $reference->slot;
+			$kind = $reference->kind;
 			$type = record_projection::provider_type($fn, $i, $kind);
-			if ($values && $kind === generic_projection::buffer && $type === $values->type_def()->element_type) {
-				$physical->descriptors[] = 'buffer_forward_' . compact_buffer::slot($type);
-			} else $physical->bind_projection($kind, $type, $i === $plan->result || $i === 'result');
+			$forward = $values && $kind === generic_projection::buffer && $type === $values->type_def()->element_type;
+			$physical->bind_projection(projection_binding::resolve($plan, $reference, $type, $i === $plan->result || $i === 'result', $forward));
 		}
 		foreach ($template->parameters as $i => $parameter) {
 			if (!$parameter->type_def() instanceof generic_parameter_type) continue;
 			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $fn->parameters[$i]->type_def();
-			if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type) && !Element_Provider::composed_record($type))
-				$physical->input_members[$i] = current($type->declaration->fields)->short_name;
+			$physical->bind_input_member($i, $type);
 		}
 		$this->projected = $physical;
 	}
@@ -502,7 +503,8 @@ final class scalar_signature
 	{
 		$this->shared = $plan;
 		$this->forwarded = true;
-		$this->descriptors = $providers;
+		$this->bindings = array_map(static fn(string $provider): lowered_descriptor =>
+			new lowered_descriptor(descriptor_role::parameter, $provider), $providers);
 	}
 
 	public function forward_element(shared_generic_plan $plan): void
@@ -510,18 +512,28 @@ final class scalar_signature
 		$this->forward_providers($plan, array_keys($plan->projections()));
 	}
 
+	/** A result field takes its binder's value provider independently of writable parameter overrides. */
+	public function projected_binding(int|string $slot): lowered_descriptor
+	{
+		foreach (array_values($this->shared->projections()) as $position => $reference) {
+			if ($reference->matches($slot, generic_projection::element)) {
+				return $this->bindings[$position] ?? throw new \LogicException('Missing projected element binding');
+			}
+		}
+		throw new \LogicException('Unbound projected result element');
+	}
+
 	/** Bind the private calling convention after semantic substitution. */
 	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
 	{
 		$this->shared = $plan;
-		foreach ($plan->projections() as [$i, $projection]) {
-			$type = $projection === generic_projection::table || $projection === generic_projection::entry ? $binding->parameter_type(0) : $binding->descriptor_type($plan, $i);
-			$this->bind_projection($projection, $type, $i === ($plan->collection === 'hash' ? 0 : $plan->result));
+		foreach ($plan->projections() as $reference) {
+			$type = $binding->projection_type($plan, $reference);
+			$result = $reference->slot === ($plan->collection === 'hash' ? 0 : $plan->result);
+			$this->bind_projection(projection_binding::resolve($plan, $reference, $type, $result));
 		}
-		foreach ($plan->inputs as $index => $slot) {
-			$input = $binding->parameter_type($index);
-			if (!$plan->storage_only && $input instanceof record_type_definition && Lowered_Declarations::managed_record($input) && !Element_Provider::composed_record($input))
-				$this->input_members[$index] = current($input->declaration->fields)->short_name;
+		if (!$plan->storage_only) {
+			foreach (array_keys($plan->inputs) as $index) $this->bind_input_member($index, $binding->parameter_type($index));
 		}
 		foreach ($plan->callbacks as $index => $borrow) {
 			$input = $binding->parameter_type($index)->inputs[0];
@@ -559,94 +571,36 @@ final class scalar_signature
 	public function for_destinations(array $arguments): self
 	{
 		$bound = $this;
-		$position = count($this->descriptors) - count($this->shared->destinations);
-		foreach ($this->shared->destinations as $index => $_) {
+		foreach (array_values($this->shared->projections()) as $position => $reference) {
+			$index = $reference->destination;
+			if ($index === null) continue;
 			$place = $arguments[$index];
-			if ($place instanceof scalar_place && $place->type === 'i64'
-				&& in_array(substr($this->descriptors[$position], strlen('element_')), lowered_layout::NARROW_WORDS, true)) {
+			$binding = $this->bindings[$position];
+			if ($place instanceof scalar_place && $place->type === 'i64' && $binding?->role === descriptor_role::element
+				&& in_array($binding->slot, lowered_layout::NARROW_WORDS, true)) {
 				if ($bound === $this) $bound = clone $this;
-				$bound->descriptors[$position] = 'element_i64';
+				$bound->bindings[$position] = new lowered_descriptor(descriptor_role::element, 'i64');
 			}
-			++$position;
 		}
 		return $bound;
 	}
 
-	/** Free calls and record projections share one physical provider selection. */
-	private function bind_projection(generic_projection $projection, type_definition $type, bool $result): void
+	/** A transparent managed input uses its single member's descriptor. */
+	private function bind_input_member(int $index /** uint32 */, type_definition $type): void
 	{
-		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()
-			&& in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery, generic_projection::stride], true)) {
-			$kind = 'compact_' . compact_buffer::owner($type);
-			$this->descriptors[] = $projection === generic_projection::storage ? $kind : 'element_' . $kind;
-			return;
+		if (Lowered_Declarations::managed_record($type) && !Element_Provider::composed_record($type)) {
+			$this->input_members[$index] = current($type->declaration->fields)->short_name;
 		}
-		// The exact Runtime 2 error slot owns the same strong control pointer as a shared slot.
-		if (Generic_Policy::projected_locals() && $type instanceof type_exception
-			&& in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery], true)) {
-			$this->descriptors[] = 'element_shared';
-			return;
-		}
-		$this->descriptors[] = match ($projection) {
-			generic_projection::hashing => 'key_hash_' . generic_call_binding::equality_provider($type),
-			generic_projection::equality => ($this->shared->record?->has_sparse() && (generic_call_binding::equality_provider($type) === 'word'))
-				? 'key_equal_word' : 'equal_' . ($type instanceof nullable_type_definition
-				? carrier_storage::direct_name($type) : generic_call_binding::equality_provider($type)),
-			generic_projection::initialize => 'init_' . ($type instanceof record_type_definition
-				? $this->element_storage($type, false) : generic_collection_layout::of($type)->value),
-			generic_projection::table => 'policy_' . generic_call_binding::table_policy($type),
-			generic_projection::entry => 'element_' . ($type->normalized_word_table() ? 'i64' : $this->element_storage($type->value_type, false)),
-			generic_projection::transfer => ($type instanceof private_value_transfer_type && Lowered_Declarations::owned_text_storage($type))
-				|| Element_Provider::composed_record($type)
-				? 'buffer_' . compact_buffer::slot($type) : null,
-			generic_projection::buffer => 'buffer_' . compact_buffer::slot($type),
-			generic_projection::inline_buffer => 'buffer_' . ($type === type_nullable_string::instance() ? 'shared' : compact_buffer::slot($type)),
-			generic_projection::inline_codec => $type === type_nullable_string::instance() ? 'inline_codec_text' : null,
-			generic_projection::stride => 'element_' . $this->element_storage($type, false),
-			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
-				&& record_type_definition::struct_field_type($type) !== $type ? 'element_required'
-					: 'element_' . $this->element_storage($type instanceof enum_type_definition ? $type->storage() : $type, $result && !$this->shared->fixed_result),
-			generic_projection::storage => Lowered_Declarations::shared_slot($type) ? 'element_shared'
-				: generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage'),
-		};
 	}
 
-	/** Aggregate slots retain their physical type through the result reload. */
-	private function element_storage(type_definition $type, bool $result): string
+	/** Apply only the result facts carried by this projection. Other providers may follow it. */
+	private function bind_projection(projection_binding $binding): void
 	{
-		if ($slot = Element_Provider::managed_slot($type)) return $slot;
-		if ($type instanceof native_field_value) return Scalar_Function_Lowering::native_value_name($type);
-		if ($type instanceof nullable_record_type_definition) {
-			if ($result) $this->managed_output = true;
-			return Lowered_Declarations::optional_record_name($type);
-		}
-		if ($type->integer_value_bits() === 64) return 'i64';
-		if ($type === type_string::instance()) return 'string';
-		if ($layout = generic_collection_layout::of($type)) return $layout->value;
-		if ($kind = Scalar_Function_Lowering::collection_slot($type)) return $kind;
-		if ($owner = Lowered_Declarations::sequence_handle($type)) return $owner->value;
-		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
-			if ($this->shared->storage_only || Element_Provider::composed_record($type)) {
-				$kind = 'r_' . Lowered_Declarations::symbol($type->declaration->name());
-				if ($result) {
-					$this->managed_output = true;
-					$this->output = $kind;
-				}
-				return $kind;
-			}
-			if ($result) {
-				$this->element_member = current($type->declaration->fields)->short_name;
-				$this->output = 'string';
-			}
-			return 'string';
-		}
-		$kind = match (true) {
-			$type instanceof record_type_definition => 'r_' . Lowered_Declarations::symbol($type->name),
-			$type instanceof nullable_type_definition => carrier_storage::direct_name($type),
-			default => Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type),
-		};
-		if ($result) $this->result_slot = $kind;
-		return $kind;
+		$this->bindings[] = $binding->descriptor;
+		if ($binding->managed_output) $this->managed_output = true;
+		if ($binding->output !== null) $this->output = $binding->output;
+		if ($binding->element_member !== null) $this->element_member = $binding->element_member;
+		if ($binding->result_slot !== null) $this->result_slot = $binding->result_slot;
 	}
 
 	public function owner_result(): bool
@@ -667,11 +621,17 @@ final class scalar_signature
 		return !$this->async && $this->native_result_storage instanceof native_module_value && field_lifetime::guarded($this->output);
 	}
 
+	/** Select the caller-owned output convention independently of fresh construction. */
 	public function indirect_result(): bool
 	{
-		if ($this->native_result_storage !== null || $this->boxed_result()) return true;
-		return $this->native_task_carrier || $this->record_table !== null || $this->record_result || $this->return_origin === null && (isset(lowered_layout::NATIVE_POINTER_FIELDS[$this->output]) || lowered_hash_storage::tryFrom($this->output) !== null || lowered_weak_hash::tryFrom($this->output) !== null || in_array($this->output, ['optional_sequence', 'optional_owner_hash', 'text_builder', 'string_parts_builder', 'sequence', 'hash_owner', 'hash_callable', 'hash_identity_owner', 'hash_integer_owner', 'hash_record', 'hash_record_string', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'vector', 'vector_string', 'string', 'nullable_string', 'exception', 'result_int64', 'result_string', 'result_mixed', 'result_dynamic', 'result_or_false_mixed'], true)
-			|| Generic_Policy::projected_locals() && lowered_word_result::tryFrom($this->output) !== null);
+		if ($this->native_result_storage !== null || $this->native_task_carrier || $this->record_table !== null || $this->record_result) return true;
+		if ($this->return_origin !== null) return false;
+		return $this->boxed_result() || isset(lowered_layout::NATIVE_POINTER_FIELDS[$this->output])
+			|| isset(lowered_layout::INDIRECT_PAYLOADS[$this->output]) || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$this->output])
+			|| lowered_hash_storage::tryFrom($this->output) !== null || lowered_weak_hash::tryFrom($this->output) !== null
+			|| in_array($this->output, [...lowered_layout::HASH_MEMBERS, 'hash_owner', 'text_builder', 'string_parts_builder',
+				'sequence', 'vector', 'vector_string', 'string', 'nullable_string', 'result_int64', 'result_or_false_mixed'], true)
+			|| Generic_Policy::projected_locals() && lowered_word_result::tryFrom($this->output) !== null;
 	}
 
 	/** These task results own a native payload until delivery or frame destruction. */
@@ -807,7 +767,8 @@ final class scalar_function
 		$guard = $this->instructions[$last] ?? null;
 		$copy = $this->instructions[$last - 1] ?? null;
 		if ($guard instanceof lowered_cleanup_local && $guard->receiver === $slot
-			&& $copy instanceof lowered_element && $copy->action === element_action::copy && $copy->to === $slot
+			&& $copy instanceof lowered_element && $copy->binding?->operation === physical_operation::acquire
+			&& $copy->binding->primitive === element_action::copy && $copy->to === $slot
 			&& isset($this->forwarded_storage[$slot->name]) && !isset($this->staged_storage[$slot->name])) {
 			$this->scoped_scratch[$slot->name] = true;
 		}
@@ -900,11 +861,12 @@ final class scalar_function
 	}
 
 	/** A projected callee acquires into inactive storage before committing to an initialized field. */
-	public function projected_output(scalar_place $slot, string $provider): lowered_field_commit
+	public function projected_output(scalar_place $slot, lowered_descriptor $provider): lowered_field_commit
 	{
 		$fresh = $this->place('element');
-		if (str_starts_with($provider, 'element_compact_')) $fresh->bind_buffer(substr($provider, 16));
-		elseif (isset($this->layouts[$slot->type]) && $provider === 'element_' . $slot->type)
+		$owner = $provider->role === descriptor_role::element ? compact_buffer::nested_owner($provider->slot) : null;
+		if ($owner !== null) $fresh->bind_buffer($owner);
+		elseif ($provider->role === descriptor_role::element && isset($this->layouts[$slot->type]) && $provider->slot === $slot->type)
 			$this->projected_storage[$fresh->name] = $slot->type;
 		return new lowered_field_commit($slot, $fresh, $provider);
 	}

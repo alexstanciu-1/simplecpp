@@ -1,5 +1,6 @@
 """Private acquisition, independent owner copies and projected result publication."""
-from generic_checks import bodies
+import re
+from generic_checks import bodies, hash_bodies
 from managed_checks import LONG, FAILURE
 
 
@@ -154,7 +155,7 @@ def projections(case, verify_ir, inject, work):
     bodies(work,'projected_fields',1)
 
 
-def map_factories(case, verify_ir, inject, work):
+def map_factories(case, verify_rollback, work):
     # The returned owner spans four compact buffers. Each frame owns its snapshots.
     make = '''
         function make<T>(T $x):hash<T,int>{
@@ -166,14 +167,14 @@ def map_factories(case, verify_ir, inject, work):
         $v=relay<string>("abcdefghijklmnopqrstuvwxyz");
         $w=relay<int>(7);echo $v[1],$w[1];
     ''',out=LONG+'7')
-    ir=bodies(work,'map_factory_forward',8)
+    ir=hash_bodies(work, 'map_factory_forward', (), helpers=('make', 'relay'))
     assert 'load i64, ptr %dresult' in ir and 'ptr %hashword' in ir
     case('map_factory_temp',make+'''
         function project<T>(T $x):T{$h=make<T>($x);return $h[1];}
         $v vector<string> = ["abcdefghijklmnopqrstuvwxyz"];
         $w=project<vector<string>>($v);$v[0]="changed";echo $w[0];
     ''',out=LONG)
-    bodies(work,'map_factory_temp',11)
+    hash_bodies(work, 'map_factory_temp', (), vector=('at', 'append', 'replace'), helpers=('make', 'project'))
     case('map_factory_reorder','''
         function entry<V,K>(V $v,K $k):hash<V,K> where K:HashKey {
             $m hash<V,K>;$m[$k]=$v;return $m;
@@ -183,13 +184,12 @@ def map_factories(case, verify_ir, inject, work):
         }
         $a=flip<string,int>("k",7);$b=flip<int,string>(3,"ok");echo $a["k"],$b[3];
     ''',out='7ok')
-    bodies(work,'map_factory_reorder',8)
+    hash_bodies(work, 'map_factory_reorder', (), helpers=('entry', 'flip'))
     case('map_factory_rollback',make+'''
         $v hash<string,int> = [2=>"old"];
         try{$v=make<string>("abcdefghijklmnopqrstuvwxyz");}finally{echo $v[1]??$v[2];}
     ''',out=LONG)
-    for n in (1,2):
-        verify_ir('map_factory_rollback',1,'old',FAILURE,lambda ir:inject(ir,n))
+    verify_rollback('map_factory_rollback', range(5, 13), 'old', LONG)
 
 
 def selected_destinations(case):
@@ -247,7 +247,7 @@ def selected_destinations(case):
     ''',out='13217')
 
 
-def enum_storage(case,work,build):
+def enum_storage(case,work):
     # Inert alternatives have fully initialized scalar lanes, even when the tag changes.
     case('enum_storage','''
         enum Data{case Pair(int,byte);case Other(bool);case Empty;}
@@ -263,7 +263,8 @@ def enum_storage(case,work,build):
         $m[1]=pass_value<Data>($m[1]);$v[1]=$p;
         foreach($m as $k=>$x){echo $k,match($x){Data::Pair($a,$c)=>$a+(int)$c,Data::Other($b0)=>$b0?8:9,Data::Empty=>0,};}
     ''',out='12622830')
-    bodies(work,'enum_storage',15)
+    hash_bodies(work, 'enum_storage', ('has', 'insert_initial', 'size', 'key_at', 'value_at'),
+                vector=('at', 'append', 'replace'), helpers=('pass_value',))
     case('backed_enum_hash_values', '''
         enum Signed:int {case Negative=-7; case Positive=12;}
         enum Unsigned:int {case Zero=0; case High=255;}
@@ -276,10 +277,12 @@ def enum_storage(case,work,build):
         echo enum_value($signed["first"]), ":", enum_value($signed["next"]), "|",
             enum_value($unsigned["first"]), ":", enum_value($unsigned["next"]);
     ''',out='-7:12|255:0')
-    build('''
+    case('enum_owned_payload','''
         enum Data{case Pair(string);case Empty;}
         $v vector<Data>=[Data::Pair("owned")];
-    ''',reject='Unsupported composed storage')
+        $copy=$v[0];$v[0]=Data::Empty;
+        echo match($copy){Data::Pair($s)=>$s,Data::Empty=>"empty",};
+    ''',out='owned')
 
 
 def owner_policies(case, verify_ir, inject, work):
@@ -381,7 +384,11 @@ def mutation_trace(case, work):
             }
         }
     ''',out=''.join(trace))
-    bodies(work,'nested_mutations',15)
+    # Eleven hash methods and four vector methods share these three generic key helpers.
+    helpers = {'runtime_hash_position', 'runtime_hash_rebuild', 'runtime_hash_vacancy'}
+    ir = bodies(work, 'nested_mutations', 11 + 4 + len(helpers))
+    actual = set(re.findall(r'^define i64 @fn_g\.(runtime_hash_[^ (]+)', ir, re.M))
+    assert actual == helpers, actual
 
 
 def optional_storage(case,work,build):

@@ -217,13 +217,6 @@ abstract class ast_node
 	}
 }
 
-/** Prepared dispatch visits a clause's labels in source order. Default clauses have none. */
-interface ast_dispatch_clause
-{
-	/** @return list<ast_expression> */
-	public function case_labels(): array;
-}
-
 /** Declaration families that can share a duplicate chain for the same symbol key. */
 enum declaration_duplicate_category: int /** uint8 */ {
 	case local_binding = 1;
@@ -675,12 +668,6 @@ interface ast_chain_site
 /** The first guarded step is always a field access or member invocation. */
 interface ast_member_site extends ast_chain_site
 {
-}
-
-/** The authored occurrence owns either a written field name or a key expression. */
-interface boxed_key_site
-{
-	public function index_operand(): ?ast_expression;
 }
 
 /**

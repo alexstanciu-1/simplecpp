@@ -1,4 +1,85 @@
 {
+    "collection-transport-v1": {
+        "generator": {
+            "pinned_positions": ["int"],
+            "pinned_entries": [["int", "int"]],
+            "reads": ["int", "string", "bool"]
+        },
+        "sparse_cursor": {
+            "common": [["int", "int"]],
+            "source": [["string", "string"], ["string", "int"]]
+        },
+        "nullable_reserved": {
+            "positions": ["int", "string", "byte", "bool", "float"],
+            "entries": [["int", "int"], ["int", "byte"], ["int", "string"], ["string", "int"], ["string", "byte"], ["string", "string"]]
+        },
+        "reset": {
+            "shared_value_keys": ["string", "uint32"],
+            "shared_key_values": ["string"],
+            "weak_value_keys": ["uint32"],
+            "nested_shared_keys": [["string", "string"], ["string", "uint64"], ["uint32", "string"]],
+            "callback_free_keys": ["string"],
+            "nested_vector_elements": ["int", "string"]
+        },
+        "result": {
+            "positions": ["int", "byte", "bool", "float"],
+            "entries": [["int", "int"], ["string", "int"], ["string", "string"], ["int", "string"], ["byte", "string"], ["bool", "string"], ["float", "string"], ["string", "byte"], ["string", "int16"]],
+            "compound_keys": ["string"],
+            "nullable_text_keys": ["string"],
+            "identity_values": ["string"],
+            "nested_positions": ["string", "int"],
+            "nested_entries": ["string"]
+        },
+        "snapshot": {
+            "positions": ["int", "string", "byte", "float"],
+            "entries": [["int", "string"], ["string", "string"], ["byte", "string"], ["int", "int"], ["int", "byte"], ["string", "int"]],
+            "record_fields": [["int", "string"]],
+            "shared_result_keys": ["string"]
+        },
+        "callback": {
+            "positions": ["int", "string"],
+            "entries": [["int", "string"]],
+            "writable_positions": ["int"],
+            "readonly_positions": ["byte"],
+            "readonly_entries": [["string", "string"], ["int", "int"], ["int", "byte"]]
+        },
+        "dispatch": {
+            "ref_entries": [["bool", "string"]],
+            "ref_scalars": ["int", "float", "bool", "string", "byte"]
+        },
+        "transform": {
+            "record_fields": [["int", "string"], ["string", "int"]],
+            "identity_values": ["int"],
+            "shared_value_keys": ["string"]
+        },
+        "cooperative": {
+            "parameter_positions": ["int", "bool"],
+            "parameter_entries": [["string", "int"], ["int", "int"]],
+            "positions": ["int", "string"],
+            "entries": [["int", "int"], ["int", "string"], ["string", "string"], ["string", "int"], ["byte", "int"]]
+        },
+        "counter": {
+            "keys": ["int", "string"]
+        }
+    },
+    "collection-roles-v1": {
+        "Collection": [1, {"size": ["int"], "value_at": [0, "int"]}],
+        "List": [1, {"size": ["int"], "at": [0, "int"]}],
+        "Map": [2, {"size": ["int"], "at": [0, 1], "has": ["bool", 1], "key_at": [1, "int"], "value_at": [0, "int"]}],
+        "Appendable": [1, {"append": ["void", 0]}],
+        "IndexReplaceable": [2, {"replace": ["void", 1, 0]}],
+        "IndexInsertable": [2, {"put": ["void", 1, 0]}]
+    },
+    "standard-collections-v1": {
+        "vector": {
+            "constraints": ["Element"],
+            "roles": {"List": [0], "Appendable": [0], "IndexReplaceable": [0, "int"]}
+        },
+        "hash": {
+            "constraints": ["Element", "HashKey"],
+            "roles": {"Map": [0, 1], "IndexInsertable": [0, 1], "IndexReplaceable": [0, 1]}
+        }
+    },
     "managed-v1": {
         "php:func:explode": [
             "split_php",

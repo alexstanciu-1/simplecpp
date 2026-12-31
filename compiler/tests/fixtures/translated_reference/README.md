@@ -12,6 +12,8 @@ descriptor fixtures preserve the builtin and application shadow call bodies,
 which the test compiles and executes.
 
 The translated vector renderer must publish `scpp_vector_Record.hpp` while a
-prepared source demands it. The fixed record and vector-support headers let
+prepared source demands it. The vector reference omits the obsolete destination
+friend removed from the concrete recipe during the physical operations audit.
+The fixed record and vector-support headers let
 the native consumer compile against the renderer's copy. The production
 application is built separately from the IR → C++ bundle for the same edits.

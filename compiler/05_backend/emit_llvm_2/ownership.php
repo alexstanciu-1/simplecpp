@@ -602,7 +602,7 @@ IR;
 			} elseif ($action->destructor instanceof lowered_cursor_contract) {
 				$text .= $this->close_cursor($action->destructor, $action->name);
 			} elseif ($action->destructor instanceof lowered_descriptor_drop) {
-				$text .= $this->release_element_scratch($action, $action->destructor, $id);
+				$text .= $this->release_element_scratch($action, $action->destructor->provider, $id);
 				if (isset($this->function->staged_storage[$action->name])) {
 					$stage = $this->scratch_storage();
 					$text .= "  call void $stage.release(ptr %$action->name, i1 %$action->name.stack)\n";
@@ -644,7 +644,7 @@ IR;
 				$text .= $this->reset_owner("%$action->name", $id);
 			} elseif ($action->destructor instanceof builtin_drop && lowered_word_result::tryFrom($action->destructor->value) !== null) {
 				$text .= $this->drop_word_result("%$action->name", $id);
-			} elseif (in_array($action->destructor, [builtin_drop::result_string, builtin_drop::result_mixed, builtin_drop::result_dynamic], true)) {
+			} elseif ($action->destructor instanceof builtin_drop && isset(lowered_layout::INDIRECT_PAYLOADS[$action->destructor->value])) {
 				$ops = $this->indirect_result_ops($action->destructor->value);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
 			} elseif ($action->destructor === builtin_drop::shared || $action->destructor === builtin_drop::exception) {

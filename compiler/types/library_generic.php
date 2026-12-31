@@ -5,6 +5,33 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../04_analyze/prepare/shared_generics.php';
 
+/** Public constraints and their masks come from the registry. Each archive ABI supports a closed subset. */
+enum library_constraint_profile
+{
+	case ordinary;
+	case tagged;
+	case record;
+
+	/** Reject promises without a representation in the selected archive format. */
+	public function flags(mixed $name): ?int
+	{
+		$allowed = match ($name) {
+			'Integer', 'Element' => true,
+			'Copyable' => $this === self::tagged,
+			'HashKey' => $this === self::record,
+			default => false,
+		};
+		return $allowed ? (Generic_Capabilities::FLAGS[$name] ?? null) : null;
+	}
+
+	public function constraint(int $flags /** int64 */): ?string
+	{
+		if ($flags === Generic_Capabilities::IMPLICIT_ELEMENT) $flags = Generic_Capabilities::ELEMENT;
+		$name = array_search($flags, Generic_Capabilities::FLAGS, true);
+		return $this->flags($name) !== null ? $name : null;
+	}
+}
+
 /** A bodyless declaration. Its provider supplies the definition and its caller supplies the descriptors. */
 final class library_generic extends ast_function_declaration
 {
@@ -23,16 +50,12 @@ final class library_generic extends ast_function_declaration
 		if (!is_array($signature) || !is_array($abi) || ($abi['version'] ?? null) !== ($standalone ? 2 : 1)
 			|| !is_array($signature['binders'] ?? null) || !array_is_list($signature['binders'])
 			|| !is_array($signature['parameters'] ?? null) || !array_is_list($signature['parameters'])) throw $invalid;
+		$profile = $standalone ? library_constraint_profile::tagged : library_constraint_profile::ordinary;
 		$flags = [];
 		foreach ($signature['binders'] as $binder) {
 			$name = $binder['name'] ?? null;
 			if (!self::identifier($name) || isset($flags[$name]) || Type_Resolution::registered_builtin($name)) throw $invalid;
-			$flags[$name] = match ($binder['constraint'] ?? null) {
-				'Integer' => Generic_Capabilities::INTEGER,
-				'Element' => Generic_Capabilities::ELEMENT,
-				'Copyable' => $standalone ? Generic_Capabilities::COPY : throw $invalid,
-				default => throw $invalid,
-			};
+			$flags[$name] = $profile->flags($binder['constraint'] ?? null) ?? throw $invalid;
 		}
 		$names = array_keys($flags);
 		$result = $signature['result'] ?? null;
@@ -90,14 +113,10 @@ final class library_generic extends ast_function_declaration
 			|| $plan->writes || $plan->destinations || $plan->equality || $plan->optional || $plan->fixed_result || $plan->vector_output) throw $error;
 		// Private backing can spill, but publication cannot limit the Element domain.
 		if ($standalone && $plan->scratch_limit !== null && !$plan->staged_scratch) throw $error;
+		$profile = $standalone ? library_constraint_profile::tagged : library_constraint_profile::ordinary;
 		$binders = $params = $projections = [];
 		foreach ($fn->generic_parameters as $name => $flags) {
-			$constraint = match ($flags) {
-				Generic_Capabilities::INTEGER => 'Integer',
-				Generic_Capabilities::IMPLICIT_ELEMENT, Generic_Capabilities::ELEMENT => 'Element',
-				Generic_Capabilities::COPY => $standalone ? 'Copyable' : throw $error,
-				default => throw $error,
-			};
+			$constraint = $profile->constraint($flags) ?? throw $error;
 			$binders[] = ['name'=>$name, 'constraint'=>$constraint];
 		}
 		$types = array_values($fn->generic_arguments);
@@ -107,7 +126,7 @@ final class library_generic extends ast_function_declaration
 			$params[] = ['name'=>$p->name(), 'mode'=>$p->mode->name, 'binder'=>$slot];
 		}
 		if (array_search($fn->return_type_def(), $types, true) !== $plan->result) throw $error;
-		foreach ($plan->projections() as [$slot, $kind]) $projections[] = [$slot, $kind->name];
+		foreach ($plan->projections() as $projection) $projections[] = [$projection->slot, $projection->kind->name];
 		$abi = $standalone
 			? ['version'=>2, 'symbol'=>'fn_' . $plan->tagged_link_name(), 'return'=>'tagged-i64', 'destination'=>'fresh-trailing-pointer']
 			: ['version'=>1, 'symbol'=>'scpp_g_' . Link_Identity::symbol($plan->link_name)];

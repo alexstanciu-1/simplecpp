@@ -1,0 +1,33 @@
+data struct Row {
+    public int $id;
+    public string $text;
+    public function __destruct() { echo "D", $this->id; }
+}
+
+function transfer<T>(buffer<T> &$target, const buffer<T> &$source): void {
+    $target->copy_from(0, $source, 0, 2);
+    $target->grow_and_copy_from(4, 0, $source, 0, 2);
+}
+
+$src Row = {id: 2, text: "source-text-longer-than-inline-storage"};
+$old Row = {id: 9, text: "prior-text-longer-than-inline-storage"};
+$source buffer<Row>;
+$dest buffer<Row>;
+$source->grow_to(2);
+$dest->grow_to(2);
+$source->construct_next($src);
+$source->construct_next($src);
+$dest->construct_next($old);
+echo "[";
+$dest->copy_from(0, $source, 0, 2);
+echo "A";
+$dest->grow_and_copy_from(3, 0, $source, 0, 2);
+echo "B";
+$dest->truncate(1);
+transfer<Row>($dest, $source);
+echo "]";
+$dest->erase(0);
+echo "C";
+$dest->clear();
+echo "E";
+return 0;

@@ -107,11 +107,11 @@ final class Cpp_Generics
 			$prefix = $slot ? "auto* $slot = " : '';
 			return "    {$prefix}{$s->policy}($op, $base, $index, $key, $input, $result);\n";
 		}
-		if ($s->buffer !== null) {
+		if ($s->uses_buffer()) {
 			$header = $s->receiver->wide_header ? 'wide_buffer_header' : 'buffer_header';
 			$max = $s->receiver->wide_header ? 'INT64_MAX' : 'UINT32_MAX';
 			$b = $s->receiver->type === 'sequence' ? "(&$base)" : "static_cast<scpp_ir::{$header}*>(const_cast<void*>(static_cast<const void*>($base)))";
-			$l = str_starts_with($s->buffer, 'buffer_') ? Scalar_Cpp::buffer_layout(substr($s->buffer, 7)) : "*$s->buffer";
+			$l = $s->buffer !== null && str_starts_with($s->buffer, 'buffer_') ? Scalar_Cpp::buffer_layout(substr($s->buffer, 7)) : "*$s->buffer";
 			if ($s->receiver->type === 'sequence' || $s->input?->type === 'i64') $input = "&$input";
 			if ($n = $s->receiver->inline_slots) {
 				$count = $s->receiver->wide_header ? 'uint64_t' : 'uint32_t';
@@ -203,12 +203,12 @@ final class Cpp_Generics
 	}
 
 	/** Declare the same descriptor-first boundary for application and private module callers.
-	 * @param array<string,array{int|string,generic_projection}> $descriptors
+	 * @param array<string,physical_projection> $descriptors
 	 * @param array<string,string> $headers */
 	public static function import_declaration(string $symbol, array $descriptors, int $inputs, array &$headers = []): string
 	{
 		$params = [];
-		foreach ($descriptors as [, $projection]) $params[] = self::parameter($projection, $headers);
+		foreach ($descriptors as $projection) $params[] = self::parameter($projection->kind, $headers);
 		$params = [...$params, ...array_fill(0, $inputs, 'const void*'), 'void*'];
 		return 'extern "C" void ' . $symbol . '(' . implode(', ', $params) . ");\n";
 	}
@@ -362,9 +362,9 @@ final class Cpp_Generics
 		}
 		foreach ($bodies as $plan) {
 			$params = [];
-			$unused = $plan->record?->has_sparse() ? '[[maybe_unused]] ' : '';
-			foreach ($plan->projections() as $name => [, $projection]) {
-				$params[] = $unused . self::parameter($projection, $headers) . " $name";
+			// An ABI projection may be needed only by the caller, even for a dense shared body.
+			foreach ($plan->projections() as $name => $projection) {
+				$params[] = '[[maybe_unused]] ' . self::parameter($projection->kind, $headers) . " $name";
 			}
 			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($slot < 0 ? "raw$i" : "p$i");
 			$params[] = '[[maybe_unused]] void* out';
@@ -390,13 +390,16 @@ final class Cpp_Generics
 	{
 		$kind = $step->callee->output;
 		$forward = $step->callee->forwarded;
-		$args = $forward ? $step->callee->descriptors : array_map(static function (?string $provider): string {
+		$args = array_map(static function (?lowered_descriptor $provider): string {
 			if ($provider === null) return 'nullptr';
-			if (str_starts_with($provider, 'buffer_')) return '&' . Scalar_Cpp::buffer_layout(substr($provider, 7));
-			if (str_starts_with($provider, 'init_r_')) return '&scpp_generic::construct_owner<' . substr($provider, 5) . '>';
-			if (str_starts_with($provider, 'init_')) return '&scpp_generic::construct<' . generic_collection_layout::from(substr($provider, 5))->cpp() . '>';
-			return "&g_$provider";
-		}, $step->callee->descriptors);
+			if ($provider->role === descriptor_role::parameter) return $provider->name;
+			if (($range = $provider->range_provider()) !== null) return '&' . Scalar_Cpp::buffer_layout($range);
+			if ($provider->role === descriptor_role::initialize) {
+				$wrapper = generic_collection_layout::tryFrom($provider->slot);
+				return $wrapper ? '&scpp_generic::construct<' . $wrapper->cpp() . '>' : "&scpp_generic::construct_owner<$provider->slot>";
+			}
+			return "&g_$provider->name";
+		}, $step->callee->bindings);
 		$setup = '';
 		foreach ($inputs as $i => $input) {
 			if ($adapter = $step->callee->adapters[$i] ?? null) {

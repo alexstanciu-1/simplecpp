@@ -62,7 +62,7 @@ final class Iteration_Observation
 	/** Called only for a provider with validated element access. Keep admission and key delivery intact. */
 	public static function eligible(ast_foreach_statement $loop): bool
 	{
-		if ($loop->mode !== iteration_delivery::owned || $loop->keys_only || $loop->destination !== $loop->value
+		if (!$loop->item_call || $loop->sparse_next || $loop->mode !== iteration_delivery::owned || $loop->keys_only || $loop->destination !== $loop->value
 			|| $loop->conversion !== value_conversion::identity || !$loop->value->type_def() instanceof scoped_byte_read_type
 			|| !$loop->value->type_def()->private_copy_allocation_only()
 			|| !$loop->source_value instanceof ast_name_expression) return false;

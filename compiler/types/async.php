@@ -3,44 +3,29 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** One resolved task ABI, shared by signature admission, dependency collection and C++ lowering. */
+/** Prepared delivery permissions for one result in the selected runtime. */
 final class async_task_binding
 {
 	/** PROPERTIES */
-	private string $identity;
+	public private(set) bool $cooperative_split_scalar;
+	public private(set) bool $cooperative_checked_nullable_int;
+	public private(set) bool $cooperative_shared_or_weak;
+	public private(set) bool $cooperative_inline_record;
+	public private(set) bool $cooperative_collection;
+	public private(set) bool $cooperative_checked_unique;
 
 	/** CONSTRUCTOR */
-	public function __construct(string $identity, public private(set) bool $cooperative_split_scalar = false,
-		public private(set) bool $cooperative_checked_nullable_int = false, public private(set) bool $cooperative_shared_or_weak = false,
-		public private(set) bool $cooperative_inline_record = false, public private(set) bool $cooperative_collection = false,
-		public private(set) bool $cooperative_checked_unique = false)
+	/** Keep each cooperative delivery permission independent of the other result forms. */
+	public function __construct(bool $cooperative_split_scalar = false, bool $cooperative_checked_nullable_int = false,
+		bool $cooperative_shared_or_weak = false, bool $cooperative_inline_record = false,
+		bool $cooperative_collection = false, bool $cooperative_checked_unique = false)
 	{
-		$this->identity = $identity;
-	}
-
-	/** METHODS */
-	/**
-	 * A suspending unit needs the complete promise. The emitter collects private demand by concrete task name.
-	 * @param array<string,bool> $headers
-	 * @param array<string,type_definition> $application_results
-	 */
-	public function require_definition(string $root, type_definition $type, array &$headers /** array<string,bool> */, array &$application_results /** array<string,type_definition> */): string
-	{
-		$name = $this->cpp_name($root);
-		$headers['coroutine'] = true;
-		$application_results[$name] = $type;
-		return $name;
-	}
-
-	/** A producer prototype needs only a forward declaration. */
-	public function forward_name(string $root): string
-	{
-		return 'class ' . $this->cpp_name($root);
-	}
-
-	public function cpp_name(string $root): string
-	{
-		return 'scpp_async_task_' . Cpp_Identifier::qualified_path($this->identity);
+		$this->cooperative_split_scalar = $cooperative_split_scalar;
+		$this->cooperative_checked_nullable_int = $cooperative_checked_nullable_int;
+		$this->cooperative_shared_or_weak = $cooperative_shared_or_weak;
+		$this->cooperative_inline_record = $cooperative_inline_record;
+		$this->cooperative_collection = $cooperative_collection;
+		$this->cooperative_checked_unique = $cooperative_checked_unique;
 	}
 
 	/** STATIC METHODS */
@@ -55,20 +40,11 @@ final class async_task_binding
 	{
 		if (!self::cooperative_words() || !Generic_Policy::compact_buffers()
 			|| !$type instanceof record_type_definition || !$type->supports_inline_layout() || !$type->supports_value_copy()) return false;
-		$kind = $type->application?->origin->standard_family;
-		$arguments = $type->application?->arguments ?? [];
-		$word = type_int64::instance();
-		$text = type_string::instance();
-		return match ($kind) {
-			'vector' => $arguments === [$word] || $arguments === [$text],
-			'hash' => in_array($arguments, [[$word, $word], [$word, $text], [$text, $text], [$text, $word], [type_uint8::instance(), $word]], true),
-			default => false,
-		};
-	}
-
-	public static function header_path(string $task): string
-	{
-		return 'units/' . $task . '.hpp';
+		$shape = $type->standard_arguments();
+		if (!$shape) return false;
+		$key = $shape->collection_key();
+		return $key === null ? Collection_Transport::matches('cooperative', 'positions', $shape->collection_element())
+			: Collection_Transport::matches('cooperative', 'entries', $shape->collection_element(), $key);
 	}
 }
 
@@ -83,11 +59,6 @@ trait concrete_async_task
 		return true;
 	}
 
-	protected function async_task_identity(): string
-	{
-		return $this->concrete_identity();
-	}
-
 	/** Cache the concrete task binding after checking delivery support in the selected runtime. */
 	public function async_task(): ?async_task_binding
 	{
@@ -97,24 +68,12 @@ trait concrete_async_task
 		$direct_copyable_owner = $cooperative && ($this instanceof shared_record_type_definition || $this instanceof weak_record_type_definition)
 			&& !$this->payload->exception_descendant();
 		if (async_task_binding::supports_cooperative_collection($this)) {
-			return $this->task_binding = new async_task_binding($this->async_task_identity(), cooperative_collection: true);
+			return $this->task_binding = new async_task_binding(cooperative_collection: true);
 		}
 		$direct_record = $cooperative && $this instanceof record_type_definition && $this->supports_cooperative_inline_result();
 		if ((!type_registry::HAS_ASYNC_FRAMES && !$direct_unique && !$direct_copyable_owner && !$direct_record)
 			|| (!$direct_record && !$this->supports_async_storage())) return null;
-		return $this->task_binding = new async_task_binding($this->async_task_identity(),
-			cooperative_shared_or_weak: $direct_copyable_owner, cooperative_inline_record: $direct_record);
-	}
-}
-
-/** Nominal value tasks keep their original declaration-based publication keys. */
-trait nominal_async_task
-{
-	use concrete_async_task;
-
-	protected function async_task_identity(): string
-	{
-		return $this->declaration->symbol_key();
+		return $this->task_binding = new async_task_binding(cooperative_shared_or_weak: $direct_copyable_owner, cooperative_inline_record: $direct_record);
 	}
 }
 
@@ -133,10 +92,10 @@ trait composed_async_task
 		if ($payload === null) return null;
 		if ($payload->cooperative_inline_record && !type_registry::HAS_ASYNC_FRAMES) {
 			if (!$this instanceof nullable_record_type_definition || !$this->payload_type instanceof record_type_definition) return null;
-			return $this->task_binding ??= new async_task_binding($this->concrete_identity(), cooperative_inline_record: true);
+			return $this->task_binding ??= new async_task_binding(cooperative_inline_record: true);
 		}
 		if ($this instanceof aggregate_result_type_definition && $this->supports_cooperative_unique_result()) {
-			return $this->task_binding ??= new async_task_binding($this->concrete_identity(), cooperative_checked_unique: true);
+			return $this->task_binding ??= new async_task_binding(cooperative_checked_unique: true);
 		}
 		if ($payload->cooperative_checked_unique || $payload->cooperative_checked_nullable_int
 			|| (($payload->cooperative_shared_or_weak || $payload->cooperative_collection)
@@ -145,8 +104,8 @@ trait composed_async_task
 			// Qualify the wrapper's owned error slot separately from its nullable payload.
 			if (!$this instanceof aggregate_result_type_definition || !$this->has_error_alternative()
 				|| !$this->payload_type instanceof type_nullable_int64) return null;
-			return $this->task_binding ??= new async_task_binding($this->concrete_identity(), cooperative_checked_nullable_int: true);
+			return $this->task_binding ??= new async_task_binding(cooperative_checked_nullable_int: true);
 		}
-		return $this->task_binding ??= new async_task_binding($this->concrete_identity());
+		return $this->task_binding ??= new async_task_binding();
 	}
 }

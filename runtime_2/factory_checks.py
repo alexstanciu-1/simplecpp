@@ -274,7 +274,9 @@ def chains(case,check,build,work):
                 name='chain_'+policy+str(n)
                 split(name,a,b,reverse=bool(n))
                 ir=bodies(work,name,5)
-                assert ('alwaysinline' in ir)==(policy=='visible')
+                # Internal width adapters may always inline under either visibility policy.
+                inline = re.findall(r'call i64 @fn_g\.(relay|pick|wrap)\(.*\) alwaysinline', ir)
+                assert sorted(inline) == (['pick', 'relay', 'relay', 'wrap'] if policy == 'visible' else []), inline
                 assert ('available_externally' in ir)==(policy=='visible')
     finally:
         if old is None:os.environ.pop('SCPP_GENERIC_VISIBILITY',None)

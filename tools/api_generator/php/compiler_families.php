@@ -20,6 +20,121 @@ function compilerCapabilityFlags(object $compiler): array {
     return [array_slice($flags, 0, count($public), true), $flags, $implications];
 }
 
+/** Validate finite transport qualifications without granting type admission by spelling. */
+function compilerCollectionTransport(object $catalog, array $definitions, array $types): array {
+    $available = [];
+    foreach ($definitions as $definition) foreach ($definition['aliases'] as $name) {
+        $available[$name] = $definition;
+    }
+    $groups = at($catalog, 'collection-transport-v1');
+    $schema = [
+        'generator' => ['pinned_positions' => ['value'], 'pinned_entries' => ['value', 'key'], 'reads' => ['value']],
+        'sparse_cursor' => ['common' => ['value', 'key'], 'source' => ['value', 'key']],
+        'nullable_reserved' => ['positions' => ['value'], 'entries' => ['value', 'key']],
+        'reset' => ['shared_value_keys' => ['key'], 'shared_key_values' => ['value'], 'weak_value_keys' => ['key'],
+            'nested_shared_keys' => ['key', 'key'], 'callback_free_keys' => ['key'], 'nested_vector_elements' => ['value']],
+        'result' => ['positions' => ['value'], 'entries' => ['value', 'key'], 'compound_keys' => ['key'],
+            'nullable_text_keys' => ['key'], 'identity_values' => ['value'], 'nested_positions' => ['value'], 'nested_entries' => ['value']],
+        'snapshot' => ['positions' => ['value'], 'entries' => ['value', 'key'], 'record_fields' => ['value', 'value'],
+            'shared_result_keys' => ['key']],
+        'callback' => ['positions' => ['value'], 'entries' => ['value', 'key'], 'writable_positions' => ['value'],
+            'readonly_positions' => ['value'], 'readonly_entries' => ['value', 'key']],
+        'dispatch' => ['ref_entries' => ['value', 'key'], 'ref_scalars' => ['value']],
+        'transform' => ['record_fields' => ['value', 'value'], 'identity_values' => ['value'], 'shared_value_keys' => ['key']],
+        'cooperative' => ['parameter_positions' => ['value'], 'parameter_entries' => ['value', 'key'],
+            'positions' => ['value'], 'entries' => ['value', 'key']],
+        'counter' => ['keys' => ['key']],
+    ];
+    fields($groups, array_keys($schema));
+    $result = [];
+    foreach ($schema as $operation => $roles) {
+        $group = at($groups, $operation);
+        fields($group, array_keys($roles));
+        foreach ($roles as $role => $slots) {
+            $rows = listValue(at($group, $role));
+            $seen = $selected = [];
+            foreach ($rows as $row) {
+                $names = count($slots) === 1 ? [$row] : listValue($row);
+                requireThat(count($names) === count($slots), "Invalid collection transport arity: $operation/$role");
+                $classes = [];
+                $active = true;
+                foreach ($names as $i => $name) {
+                    requireThat(is_string($name) && (isset($available[$name]) || isset($types[$name])),
+                        "Unknown collection transport type: $operation/$role");
+                    // Reduced publications omit optional integer providers. Validate the entire tuple even then.
+                    if (!isset($available[$name])) {
+                        $active = false;
+                        $classes[] = $name;
+                        continue;
+                    }
+                    $definition = $available[$name];
+                    $classes[] = $definition['class'];
+                    $strategy = $definition['strategy'];
+                    requireThat(in_array($strategy, ['integer', 'string'], true)
+                        || ($strategy === 'transport' && isset($types[$definition['class']]))
+                        || ($slots[$i] === 'value' && in_array($strategy, ['boolean', 'floating'], true)),
+                        "Invalid collection transport {$slots[$i]}: $operation/$role");
+                }
+                $id = implode(',', $classes);
+                requireThat(!isset($seen[$id]), "Duplicate collection transport: $operation/$role");
+                $seen[$id] = true;
+                if ($active) $selected[] = $row;
+            }
+            $result[$operation][$role] = $selected;
+        }
+    }
+    return $result;
+}
+
+/** Resolve the compiler-owned role contracts once for source and installed providers. */
+function compilerCollectionRoles(object $catalog, array $constraints, array $flags): array {
+    $roles = $standard = [];
+    $declarations = object(at($catalog, 'collection-roles-v1'));
+    foreach ($declarations as $role => $contract) {
+        requireThat(isset($flags[$role]) && !isset($constraints[$role]) && is_array($contract) && count($contract) === 2
+            && !in_array($role, ['Countable', 'Iterable', 'KeyIterable', 'ElementAccess', 'WritableIteration'], true),
+            "Invalid collection role: $role");
+        [$arity, $methods] = $contract;
+        // The first missing method determines the diagnostic, so keep declaration order.
+        requireThat($methods instanceof \stdClass && in_array($arity, [1, 2], true), "Invalid collection role signature: $role");
+        $methods = get_object_vars($methods);
+        requireThat($methods !== [], "Empty collection role: $role");
+        foreach ($methods as $method => $signature) {
+            requireThat(recordIdentifier($method) && listValue($signature), "Invalid collection method: $method");
+            foreach ($signature as $i => $slot) {
+                requireThat((is_int($slot) && $slot >= 0 && $slot < $arity) || in_array($slot, ['bool', 'int'], true)
+                    || ($i === 0 && $slot === 'void'), "Invalid collection method slot: $role::$method");
+            }
+        }
+        $roles[$role] = [$arity, $methods];
+    }
+    $families = at($catalog, 'standard-collections-v1');
+    fields($families, ['vector', 'hash']);
+    // Preserve the installed SDK binding order independently of JSON object ordering.
+    foreach (['vector', 'hash'] as $family) {
+        $row = at($families, $family);
+        fields($row, ['constraints', 'roles']);
+        $binders = listValue(at($row, 'constraints'));
+        $adoptions = at($row, 'roles');
+        requireThat($adoptions instanceof \stdClass, "Invalid standard collection roles: $family");
+        $required = get_object_vars($adoptions);
+        $map = $family === 'hash';
+        requireThat(count($binders) === ($map ? 2 : 1) && count($required) === 3
+            && isset($required[$map ? 'Map' : 'List'], $required[$map ? 'IndexInsertable' : 'Appendable'],
+                $required['IndexReplaceable'], $roles['IndexReplaceable'][1]['replace']), "Invalid standard collection: $family");
+        foreach ($binders as $constraint) requireThat(is_string($constraint) && isset($constraints[$constraint]),
+            "Invalid standard collection constraint: $family");
+        foreach ($required as $role => $arguments) {
+            requireThat(isset($roles[$role]) && count(listValue($arguments)) === $roles[$role][0],
+                "Unknown or incomplete standard collection role: $family/$role");
+            foreach ($arguments as $i => $slot) requireThat($slot === (isset($binders[$i]) ? $i : 'int'),
+                "Invalid standard collection slot: $family/$role");
+        }
+        $standard[$family] = ['constraints' => $binders, 'roles' => $required];
+    }
+    return [$roles, $standard];
+}
+
 /** Generate the transitive closure once, including compiler-only observations. */
 function compilerGenericPromises(array $requirements): array {
     requireThat(count($requirements) <= 32, 'Generic capability mask overflow');
@@ -270,6 +385,79 @@ function compilerPromotionPermissions(object $compiler, array $requirements): vo
                 $conversion->promotion_operators, names($promotion->operators))));
         }
     }
+}
+
+/** Select physical operations from validated integer rows. Source admission still belongs to the operand pair. */
+function compilerIntegerStrategy(array $row, string $operator): ?string {
+    if ($row['result'] !== 'int64') return null;
+    return match ($row['lowering']) {
+        'zero_checked_divide', 'zero_checked_remainder' => 'quotient',
+        'checked_shift' => 'shift',
+        'native' => in_array($operator, ['bit_and', 'bit_or', 'bit_xor'], true) ? 'bitwise' : 'arithmetic',
+        default => null,
+    };
+}
+
+/** Intersect the actual permissions in both directions. Split rows can authorize disjoint operator subsets. */
+function compilerIntegerFamily(object $compiler, array $definitions, array $types, array $binary, array $promotions, array $conversions): array {
+    $groups = $operators = $pairs = $compounds = [];
+    foreach ($binary['int64'] ?? [] as $op => $row) {
+        $strategy = compilerIntegerStrategy($row, $op);
+        if ($strategy === null) continue;
+        $groups[$strategy][] = "binary_operator::$op";
+        if ($strategy === 'arithmetic' || $strategy === 'quotient') $operators[] = $op;
+    }
+    foreach ($promotions as $left => $rows) foreach ($rows as $row) {
+        if ($row['execution'] !== 'int64' || $row['result'] !== 'int64') continue;
+        $right = $row['right'];
+        if ($left !== 'int64' && $right !== 'int64') continue;
+        if ($row[$left === 'int64' ? 'right_conversion' : 'left_conversion'] !== 'integer_widen') continue;
+        foreach ($row['operators'] as $op) $pairs[$left][$right][] = $op;
+        if ($row['write_back'] === ($right === 'int64' ? 'integer_checked' : 'identity')) {
+            foreach ($row['compound_operators'] as $op) $compounds[$left][$right][] = $op;
+        }
+    }
+    $contexts = ['explicit_cast', 'typed_destination', 'compound_write_back'];
+    $toBinder = $fromBinder = $contexts;
+    $commonMax = PHP_INT_MAX;
+    $writable = $wordWrites = $operators;
+    foreach ($definitions as $name => $definition) {
+        if ($definition['strategy'] !== 'integer') continue;
+        $commonMax = min($commonMax, PHP_INT_MAX >> (63 - digits($types[$name])));
+        $same = $compiler->arithmetic->$name ?? null;
+        $operators = array_intersect($operators, array_keys((array) ($same->operators ?? [])));
+        if (!($same->compound ?? false)) {
+            $writable = [];
+            if ($name === 'int64') $wordWrites = [];
+        }
+        if ($name === 'int64') continue;
+        $operators = array_intersect($operators, $pairs[$name]['int64'] ?? [], $pairs['int64'][$name] ?? []);
+        $writable = array_intersect($writable, $compounds[$name]['int64'] ?? []);
+        $wordWrites = array_intersect($wordWrites, $compounds['int64'][$name] ?? []);
+        $in = $conversions['int64:' . $name] ?? null;
+        $out = $conversions[$name . ':int64'] ?? null;
+        $toBinder = array_intersect($toBinder, ($in['operation'] ?? null) === 'checked_integer' ? $in['contexts'] : []);
+        $fromBinder = array_intersect($fromBinder, ($out['operation'] ?? null) === 'integer_widen' ? $out['contexts'] : []);
+    }
+    $strategies = $casts = '';
+    foreach ($groups as $strategy => $cases) {
+        $strategies .= "\t\t\t" . implode(', ', $cases) . " => integer_strategy::$strategy,\n";
+    }
+    foreach ($contexts as $context) {
+        $in = in_array($context, $toBinder, true) ? 'value_conversion::integer_checked' : 'null';
+        $out = in_array($context, $fromBinder, true) ? 'value_conversion::integer_widen' : 'null';
+        if ($in !== $out) $casts .= "\t\t\tconversion_context::$context => \$to_binder ? $in : $out,\n";
+    }
+    $permissions = static fn(array $allowed): string => implode(', ', array_map(
+        static fn(string $op): string => "binary_operator::$op", array_intersect($operators, $allowed)));
+    return [
+        '@integer_word_compounds@' => $permissions($wordWrites),
+        '@integer_common_max@' => (string)$commonMax,
+        '@integer_compounds@' => $permissions($writable),
+        '@integer_arithmetic@' => $permissions($operators),
+        '@integer_strategies@' => $strategies,
+        '@integer_conversions@' => $casts,
+    ];
 }
 
 /** Replace complete validated family groups, preserving the writable side of compound promotion. */
