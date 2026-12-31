@@ -5922,12 +5922,12 @@ final class Preparation
 					if ($symbol !== null) $this->dependencies?->watch($symbol, $this->owner,
 						$call instanceof ast_named_call ? Dependency_Watches::PARAMETER_NAMES : 0);
 					$method = $symbol?->declaration();
+					// Installed fields can publish members without a generated native collection type.
 					if ($method === null && !$static && $record instanceof record_type_definition && $call->member_separator === token_kind::dot
-						&& ($published = Type_Resolution::published_collection($record)) !== null) {
+						&& ($published = library_collection::authored($record) ?? Type_Resolution::published_collection($record)) !== null) {
 						$availability = $call->root()->type_availability;
 						$key = $call->source()->flavor->name . ':' . $published->name . ':' . $name;
-						$installed = $record->application->origin->root()->type_availability->source_collection === $record->application->origin->standard_family
-							? $availability->runtime_field_member($key) : null;
+						$installed = $record->source_arguments() ? $availability->runtime_field_member($key) : null;
 						$binding = $installed ?? runtime_functions::resolve($key);
 						if ($binding instanceof runtime_function && ($installed !== null || Collection_IO::published($binding, $availability))) {
 							$this->runtime_call($call, $binding, $receiver);

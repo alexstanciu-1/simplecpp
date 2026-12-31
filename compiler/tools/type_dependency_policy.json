@@ -1339,9 +1339,9 @@
             "scope": "Preparation::call",
             "rule": "static-call",
             "reference": "library_collection::authored",
-            "count": 1,
+            "count": 2,
             "category": "external-abi",
-            "reason": "The installed reader or callback adapter requires proof of the selected library origin and associated arguments.",
+            "reason": "The direct callback input and installed fields member receiver each require the selected library origin and exact associated arguments, even without a native collection type.",
             "contract": "specs/native_abi.md",
             "fixture": "compiler/tests/provider_contracts.php"
         },

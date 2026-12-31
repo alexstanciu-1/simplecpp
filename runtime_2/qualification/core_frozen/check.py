@@ -90,6 +90,14 @@ def qualify(sdk, work, reference):
         verify(executable, work)
         print(f'{mode} matched all {len(CASES)} unchanged Core outcomes', flush=True)
 
+    # The fields member belongs to the exact published receiver, not every vector.
+    wrong = work / 'wrong_receiver'
+    wrong.mkdir()
+    (wrong / 'module.json').write_text(json.dumps(dict(name='example', entry='main.js', sources=['main.js'])))
+    (wrong / 'main.js').write_text('function bad(values: vector<int>): string { return values.join(";"); }\nreturn 0;\n')
+    rejected = subprocess.run([sdk / 'scpp', 'build', wrong], capture_output=True, timeout=90)
+    assert rejected.returncode == 1 and b'Unknown method vector<int64>::join' in rejected.stderr, rejected
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
