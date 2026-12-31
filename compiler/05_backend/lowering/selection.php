@@ -914,10 +914,10 @@ trait Lowered_Selection
 		$this->function->instructions[] = $done;
 	}
 
-	/** Write required vector arms using their already resolved, identical value type.
+	/** Write required collection arms using their already resolved, identical value type.
 	 * @param \Closure(ast_expression): void $write
 	 */
-	private function write_vector_conditional(ast_ternary_expression $source, \Closure $write): void
+	private function write_collection_conditional(ast_ternary_expression $source, \Closure $write): void
 	{
 		$this->write_conditional($source, function (ast_expression $arm, int $conversion) use ($write) {
 			if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);

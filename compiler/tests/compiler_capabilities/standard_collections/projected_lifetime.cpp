@@ -16,6 +16,7 @@ struct alignas(64) Cell {
 struct Probe {
     std::size_t width = sizeof(Cell), alignment = alignof(Cell);
     bool fail = false;
+    Cell* target = nullptr;
 
     static Cell* checked(void* p, std::size_t count) {
         assert(count == 1 && reinterpret_cast<std::uintptr_t>(p) % alignof(Cell) == 0);
@@ -33,6 +34,11 @@ struct Probe {
     void discard(void* dst, std::size_t n, bool assigning = false) const noexcept {
         auto slot = checked(dst, n);
         assert(assigning == (slot->data != -1));
+        // Retirement observes the published value and can replace it again.
+        if (assigning && target) {
+            assert(slot != target && target->data == 9);
+            target->data = 11;
+        }
         slot->~Cell();
     }
     static void destroy(const Probe*, void* dst, std::size_t n) noexcept {
@@ -67,9 +73,11 @@ int main() {
         assert(dst.data == 7 && src.data == 9 && Cell::live == 2 && !Cell::dropped);
         layout.fail = false;
         assign(&descriptor, &dst, &dst);
-        assert(dst.data == 7 && Cell::live == 2 && Cell::moved == 1 && Cell::dropped == 2);
+        assert(dst.data == 7 && Cell::live == 2 && Cell::moved == 2 && Cell::dropped == 3);
+        layout.target = &dst;
         assign(&descriptor, &dst, &src);
-        assert(dst.data == 9 && src.data == 9 && Cell::live == 2 && Cell::moved == 2 && Cell::dropped == 4);
+        layout.target = nullptr;
+        assert(dst.data == 11 && src.data == 9 && Cell::live == 2 && Cell::moved == 4 && Cell::dropped == 6);
     }
     assert(!Cell::live);
 }

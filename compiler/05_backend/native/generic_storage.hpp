@@ -178,9 +178,16 @@ template<class Layout> struct range_value : element_descriptor {
     // Range move leaves a live source. A field commit consumes it.
     static void publish(const descriptor* d, void* dst, void* src) noexcept {
         auto l = static_cast<const range_value*>(d)->layout;
-        l->discard(static_cast<unsigned char*>(dst), 1, true);
-        l->move(l, static_cast<unsigned char*>(dst), static_cast<unsigned char*>(src), 1);
-        l->discard(static_cast<unsigned char*>(src), 1);
+        // The binding reserves aligned scratch for the displaced row. Only discard
+        // emptied shells before publication. Retiring members can write dst again.
+        auto* old = static_cast<unsigned char*>(aligned(__builtin_alloca(d->stride + d->alignment - 1), d->alignment));
+        auto* target = static_cast<unsigned char*>(dst);
+        auto* staged = static_cast<unsigned char*>(src);
+        l->move(l, old, target, 1);
+        l->discard(target, 1);
+        l->move(l, target, staged, 1);
+        l->discard(staged, 1);
+        l->discard(old, 1, true);
     }
     static void replace(const descriptor* d, void* dst, const void* src) {
         auto tmp = aligned(__builtin_alloca(d->stride + d->alignment - 1), d->alignment);

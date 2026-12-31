@@ -19,10 +19,9 @@ trait Scalar_Calls
 	private function pack(ast_expression $source): string|scalar_place
 	{
 		if ($source instanceof prepared_mutation) {
-			return $this->mutation_snapshot($source, function (scalar_place $target, $write) {
+			return $this->collection_mutation_result($source, function (scalar_place $target, $write) {
 				$value = $this->function->place($target->type);
 				$this->initialize_vector($value, $write->value);
-				$this->function->define(scalar_opcode::collection_assign, [$target, $value]);
 				return $value;
 			});
 		}
@@ -692,7 +691,8 @@ trait Scalar_Calls
 			&& !$physical->shared->fixed_result) return $this->record_source($site);
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
-		if ($destination === null && $signature->shared && isset(type_registry::NATIVE_STORAGE[$signature->output]))
+		if ($destination === null && $signature->shared
+			&& (isset(type_registry::NATIVE_STORAGE[$signature->output]) || self::native_collection($site->type_def())))
 			return $this->native_snapshot($site->type_def(), $site, value_conversion::identity);
 		// A discarded collection still needs a live destination and cleanup on the success edge.
 		if ($destination === null && $signature->shared !== null && $signature->output !== 'i64') {

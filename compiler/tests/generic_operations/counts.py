@@ -60,7 +60,7 @@ def check_definitions(text, llvm, mode):
                 assert f'_generic_internal_{len(callee)}_{callee}_internal_64_{identity}(' in body, body
             concrete[name] += 1
 
-    algorithms = set() if mode == '0' else {'stored', 'updated', 'small', 'large', 'forward'}
+    algorithms = set() if mode == '0' else {'assigned', 'stored', 'updated', 'small', 'large', 'forward'}
     adapters = set()
     if mode != '0':
         (adapters if llvm else algorithms).add('relay')

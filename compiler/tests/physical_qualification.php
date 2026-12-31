@@ -182,7 +182,7 @@ if (!Generic_Capabilities::supports_element($large) || !Element_Provider::borrow
 // Each independent record temporary may need seven bytes of alignment padding.
 $count = intdiv(Generic_Capabilities::FRAME_BYTES, 32 + 7);
 if (!Physical_Storage::fits_record($large, $count) || Physical_Storage::fits_record($large, $count + 1)
-	|| !Element_Provider::staged_replacement($large, $count - 1) || Element_Provider::staged_replacement($large, $count)) {
+	|| !Element_Provider::staged_replacement($large, $count - 2) || Element_Provider::staged_replacement($large, $count - 1)) {
 	throw new \RuntimeException('Staged copies exceeded their frame budget');
 }
 

@@ -329,7 +329,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				} elseif (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === generic_collection_projection::dense)) return false;
 				if ($plan->collection === generic_collection_projection::header) return true;
 			}
-			// A whole-value replacement can stage one acquisition alongside the body's private copies.
+			// Whole-value replacement stages both the incoming and displaced records.
 			// Its range descriptor supplies commit and drop without exposing any collection operation.
 			$replace = !$plan->collection && !$plan->edges && isset($plan->uses['replace']);
 			foreach ($this->generic_arguments as $type) {

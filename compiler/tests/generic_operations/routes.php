@@ -38,7 +38,7 @@ PHS;
 	$unit = (new Lowering_Publication($entry))->finish()[''];
 	$algorithms = array_keys($unit->algorithms);
 	sort($algorithms);
-	$expected = $projected ? ['forward','large','small','stored','updated'] : ['forward','large','relay','small','stored','updated'];
+	$expected = $projected ? ['assigned','forward','large','small','stored','updated'] : ['assigned','forward','large','relay','small','stored','updated'];
 	if ($algorithms !== ($shared ? $expected : [])) throw new \RuntimeException(json_encode($algorithms));
 	$actual = [];
 	foreach ($entry->file->functions() as $family) {
@@ -58,7 +58,7 @@ PHS;
 		if (count($events['concrete']['policy.disabled'] ?? []) !== 8) throw new \RuntimeException('Expected eight forced bodies');
 		return;
 	}
-	foreach (['element.value_form'=>['$x=$y','$x+=$y'], 'plan.missing_summary'=>['added','assigned']] as $reason => $sites) {
+	foreach (['element.value_form'=>['$x+=$y'], 'plan.missing_summary'=>['added']] as $reason => $sites) {
 		foreach ($sites as $site) {
 			if (!isset($events['declined'][$reason][$site])) throw new \RuntimeException("Missing $reason at $site");
 		}
@@ -69,7 +69,7 @@ PHS;
 	}
 }
 
-/** A method with a selected result currently loses its summary, unlike a direct field return. */
+/** Direct and selected field returns share their method bodies. */
 function check_method_routes(): void
 {
 	putenv('SCPP_SHARED_GENERICS=unified');
@@ -92,8 +92,8 @@ PHS;
 		$entry = (new Source_Frontend())->prepare(new source_file('main.phs', $source, flavor::php), new entry_target(31));
 		(new Lowering_Publication($entry))->finish();
 	});
-	if (!isset($events['direct']['shared']['plan.bound'], $events['selected']['declined']['method.summary'],
-		$events['selected']['concrete']['method.instance']) || isset($events['direct']['concrete'])) {
+	if (!isset($events['direct']['shared']['plan.bound'], $events['selected']['shared']['plan.bound'])
+		|| isset($events['direct']['concrete']) || isset($events['selected']['concrete'])) {
 		throw new \RuntimeException(json_encode($events));
 	}
 }

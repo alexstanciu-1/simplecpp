@@ -4808,8 +4808,8 @@
 1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_result_elvis	dispatch	ast_throw_expression
 1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_result_elvis	typed	ast_ternary_expression
 1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_selected_value	typed	ast_expression
-1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_vector_conditional	typed	ast_expression
-1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_vector_conditional	typed	ast_ternary_expression
+1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_collection_conditional	typed	ast_expression
+1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_collection_conditional	typed	ast_ternary_expression
 1	compiler/05_backend/lowering/selectors.php	Lowered_Selector::__construct	dispatch	ast_field_selector
 1	compiler/05_backend/lowering/selectors.php	Lowered_Selector::__construct	dispatch	ast_return_statement
 1	compiler/05_backend/lowering/selectors.php	lowered_selector_field::__construct	context	parent

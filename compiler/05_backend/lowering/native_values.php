@@ -364,6 +364,16 @@ trait Lowered_Native_Values
 	/** Apply the prepared conversion into native destination storage. */
 	private function write_native_value(scalar_place $slot, type_definition $target, ast_expression $source, int $conversion): void
 	{
+		if ($source instanceof prepared_mutation && $target === $source->type_def()
+			&& $conversion === value_conversion::identity && self::native_collection($target)) {
+			$result = $this->collection_mutation_result($source, function (scalar_place $destination, $write) use ($target) {
+				$snapshot = $this->opaque_slot($target);
+				$this->write_native_value($snapshot, $target, $write->value, $write->conversion());
+				return $snapshot;
+			});
+			$this->function->define(scalar_opcode::error_assign, [$slot, $result]);
+			return;
+		}
 		if ($target instanceof native_snapshot_value && self::buffer_read($source) && $target === $source->type_def()) {
 			$this->function->define(scalar_opcode::collection_move_replace, [$slot, $this->native_snapshot($target, $source, $conversion)]);
 			return;

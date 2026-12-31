@@ -76,10 +76,10 @@ final class Element_Provider
 		return Physical_Storage::owner_offsets($type) && self::composed_record($type);
 	}
 
-	/** Charge one additional acquisition alongside all snapshots live at the replacement. */
+	/** Reserve the incoming copy and displaced record alongside the live snapshots. */
 	public static function staged_replacement(type_definition $type, int $snapshots /** uint32 */): bool
 	{
-		return self::composed_record($type) && Physical_Storage::fits_record($type, $snapshots + 1);
+		return self::composed_record($type) && Physical_Storage::fits_record($type, $snapshots + 2);
 	}
 
 	/** A fixed ABI recipe. Materializing a snapshot also requires a separate size and alignment check. */

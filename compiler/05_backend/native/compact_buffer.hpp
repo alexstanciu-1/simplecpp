@@ -214,9 +214,11 @@ inline basic_buffer_header<Count> buffer_copy(const sequence_layout& l, const ba
 template<class Count>
 inline void buffer_replace(const sequence_layout& l, basic_buffer_header<Count>& dst, basic_buffer_header<Count>& src) noexcept {
     if (&dst == &src) return;
-    buffer_drop(l, dst);
+    // A retiring element can observe or replace either owner.
+    auto old = dst;
     dst = src;
     src = {};
+    buffer_drop(l, old);
 }
 template<class Count>
 inline void buffer_assign(const sequence_layout& l, basic_buffer_header<Count>& dst, const basic_buffer_header<Count>& src) {

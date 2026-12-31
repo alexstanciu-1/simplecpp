@@ -1330,14 +1330,31 @@ trait Lowered_Collections
 		return $out;
 	}
 
+	/** Acquire the requested result independently before replacing the selected collection. */
+	private function collection_mutation_result(ast_expression $expression, \Closure $acquire): scalar_place
+	{
+		return $this->mutation_snapshot($expression, function (scalar_place $target, $write) use ($acquire) {
+			$snapshot = $acquire($target, $write);
+			$this->function->define(scalar_opcode::collection_assign, [$target, $snapshot]);
+			return $snapshot;
+		});
+	}
+
 	/** Keep a native call result alive through its consumer, or snapshot an earlier local argument. */
 	private function string_vector_operand(ast_expression $argument, bool $copy): scalar_place
 	{
 		$argument = $this->awaited_operand($argument);
+		if ($argument instanceof prepared_mutation) {
+			return $this->collection_mutation_result($argument, function (scalar_place $target, $write) {
+				$snapshot = $this->string_vector_slot();
+				$this->write_string_vector($snapshot, $write->value, $write->conversion());
+				return $snapshot;
+			});
+		}
 		if ($argument instanceof ast_ternary_expression && $argument->when_true !== null
 			&& vector_storage_kind::of($argument->type_def()) === vector_storage_kind::strings) {
 			$slot = $this->string_vector_slot();
-			$this->write_vector_conditional($argument, function (ast_expression $arm) use ($slot) {
+			$this->write_collection_conditional($argument, function (ast_expression $arm) use ($slot) {
 				$selected = $this->string_vector_operand($arm, true);
 				$this->function->define(scalar_opcode::collection_move_replace, [$slot, $selected]);
 			});
@@ -1453,7 +1470,7 @@ trait Lowered_Collections
 		if ($source instanceof ast_ternary_expression && $source->when_true !== null
 			&& vector_storage_kind::of($source->type_def()) === vector_storage_kind::integers) {
 			$this->open_vector_slot($place);
-			$this->write_vector_conditional($source, function (ast_expression $arm) use ($place) {
+			$this->write_collection_conditional($source, function (ast_expression $arm) use ($place) {
 				$selected = $this->function->place('vector');
 				$this->initialize_vector($selected, $arm);
 				$this->function->define(scalar_opcode::collection_move_replace, [$place, $selected]);

@@ -960,7 +960,7 @@ trait Lowered_Sequences
 		if ($src instanceof ast_ternary_expression && $src->when_true !== null && $src->type_def() === $type) {
 			$slot = $this->empty_sequence_slot($type);
 			$element = $this->sequence_type($type);
-			$this->write_vector_conditional($src, function (ast_expression $arm) use ($type, $slot, $element) {
+			$this->write_collection_conditional($src, function (ast_expression $arm) use ($type, $slot, $element) {
 				$selected = $this->owned_sequence_value($type, $arm);
 				$this->function->instructions[] = new lowered_sequence_assignment(sequence_assignment::move, $element, $slot, $selected);
 			});

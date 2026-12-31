@@ -1,0 +1,5 @@
+function keep<T>(T $x):T { return $x; }
+function replaceSlot<T>(T &$slot,T $next):T { $old=$slot; $slot=$next; return $old; }
+function assigned<T>(T &$slot,T $next):T { return ($slot=$next); }
+function pick<T>(bool $flag,T $a,T $b):T { return $flag ? $a : $b; }
+function borrowed<T>(T &$slot,const T &$next):T { return ($slot=$next); }

@@ -373,6 +373,26 @@ trait Lowered_Elements
 			? 'entry_' . $this->table_policy($source) : $this->slot_stride($local->type_def());
 	}
 
+	/** Own the result before publishing the replacement. Retirement may reenter
+	 * the caller and overwrite the same slot. A failed transfer unwinds the result. */
+	private function element_assignment_result(scalar_place $result, ast_assignment_statement $write): void
+	{
+		$local = $write->local_def();
+		$type = $local->type_def();
+		$target = $this->locals[spl_object_id($local)];
+		$descriptor = $this->element_descriptor($type);
+		$destination = self::destination_provider($local);
+		$storage = $destination ?? $this->iteration_destination($local);
+		$this->scoped(function () use ($result, $type, $write, $target, $descriptor, $storage, $destination) {
+			$this->element_construct($result, $write->value, $type);
+			$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $result);
+			++$this->next_guard;
+			$source = $storage ? $this->slot_input($result, $type, $storage) : $result;
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace,
+				$target, $source, $storage ?? $descriptor, $destination !== null);
+		}, $result);
+	}
+
 	/** Named values have a live source. Acquire other expressions before committing the replacement. */
 	private function replace_element(ast_assignment_statement $statement): void
 	{
@@ -475,6 +495,14 @@ trait Lowered_Elements
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
+		if ($value instanceof ast_ternary_expression) {
+			$this->write_conditional($value, fn(ast_expression $arm) => $this->element_construct($to, $arm, $target));
+			return;
+		}
+		if ($value instanceof ast_condition_assignment && !$value->operator) {
+			$this->element_assignment_result($to, $value->mutation());
+			return;
+		}
 		if (($value instanceof ast_probe_word) && ($value->op === '__runtime_sparse_read')) {
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to,
 				$this->sparse_slot($value), $this->element_descriptor($value->type_def()));

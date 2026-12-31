@@ -199,3 +199,24 @@ until G10 supplies a compatible interface. The inventory retires the
 constant-range decline. The G01 unified fixture now emits six shared bodies
 on C++ and five shared bodies plus five typed bridges on LLVM 2. Both emit
 ten remaining concrete bodies for returned assignment and compound results.
+
+### G06 Element delivery and replacement
+
+Assignment results own the incoming snapshot through retirement. Selection
+constructs only the chosen arm. C++ collection results use the same prepared
+mutation for vectors and tables. Composed record commits reserve space for
+the incoming and displaced records. Compact heap and inline buffers publish
+before retiring the old elements.
+
+Each backend passed 45 direct controls and five shared algorithms across nine
+types with no concrete generic instances in the values fixture. The replacement
+fixture checked seven shared algorithms, aliases, six failing runs and reentry.
+The managed record trace changed from D1:22 to D2:92 on compact C++. Heap and
+inline buffers both exposed two entries and retained the destructor edits.
+The reference LLVM record probe passed too. The projected lifetime witness
+passed ASan and UBSan with leak detection disabled under ptrace. All 26 focused
+CTests, both dependency profiles, LLVM verification and style passed.
+
+The unified baseline retains five concrete compound-result bodies per backend.
+LLVM 2 also has five typed relay bridges. Noncompact C++ still specializes the
+managed Box probe. Keep that route visible for G10 and G11.

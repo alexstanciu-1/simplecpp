@@ -515,7 +515,7 @@ final class Element_Contract
 			}
 			return true;
 		}
-		if ($this->record && ($s::class === ast_local_declaration::class || $s::class === ast_assignment_statement::class)) {
+		if ($s::class === ast_local_declaration::class || $s::class === ast_assignment_statement::class) {
 			$local = $s instanceof ast_local_declaration ? $s : $s->local_def();
 			if ($local instanceof ast_local_declaration && Physical_Storage::direct_field_word($local->type_def())) {
 				$value = $s instanceof ast_local_declaration ? $s->initializer : $s->value;
@@ -723,6 +723,12 @@ final class Element_Contract
 				|| Generic_Routes::decline($arg, 'element.callback_argument', __METHOD__, __LINE__);
 		}
 		if ($value instanceof ast_keyword_expression && $value->type_def()->scalar_kind() === value_kind::boolean) return true;
+		if ($value instanceof ast_condition_assignment && $value->type_def() instanceof generic_parameter_type
+			&& !$value->operator && $value->write::class === ast_assignment_statement::class
+			&& !$value->write->selected && !$value->write->branches) return $this->observe($value->write);
+		if ($value instanceof ast_ternary_expression && $value->when_true && $value->type_def() instanceof generic_parameter_type
+			&& $value->true_conversion === value_conversion::identity && $value->false_conversion === value_conversion::identity)
+			return $this->expression($value->condition) && $this->delivery($value->when_true) && $this->delivery($value->when_false);
 		if ($value instanceof ast_update_expression) return $this->observe($value->update);
 		if ($value instanceof ast_unary_expression && $value->type_def() instanceof generic_parameter_type)
 			return $this->expression($value->operand);

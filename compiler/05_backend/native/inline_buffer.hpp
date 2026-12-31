@@ -120,13 +120,35 @@ struct inline_access {
         } else publish(h);
         other.count(0);
     }
+    // Inline owner size is bounded at binding. Each temporary uses the same
+    // alignment as the live elements, including over-aligned record layouts.
+    size_t scratch_bytes() const noexcept {
+        return bytes(l.width, l.alignment, slots) + l.alignment - 1;
+    }
+    inline_access scratch(void* p) const noexcept {
+        const auto mask = l.alignment - 1;
+        return {l, reinterpret_cast<void*>((reinterpret_cast<uintptr_t>(p) + mask) & ~mask), slots};
+    }
     void replace(void* src) const noexcept {
         if (raw == src) return;
+        if (l.destroy) {
+            auto old = scratch(__builtin_alloca(scratch_bytes()));
+            old.take(raw);
+            take(src);
+            old.drop();
+            return;
+        }
         drop();
         take(src);
     }
     void assign(const void* src) const {
         if (src == raw) return;
+        if (l.destroy) {
+            auto next = scratch(__builtin_alloca(scratch_bytes()));
+            next.copy(src);
+            replace(next.raw);
+            return;
+        }
         const auto h = inline_access(l,src,slots).view();
         if (h.live > slots) {
             auto next = buffer_copy(l,h);

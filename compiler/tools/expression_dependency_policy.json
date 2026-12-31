@@ -1901,6 +1901,100 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "category": "contract",
+      "reason": "Collect write requirements and both selected deliveries from the existing prepared expression.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/values.py",
+      "sites": [
+        [
+          "Element_Contract::expression",
+          "dispatch",
+          {
+            "ast_condition_assignment": 1,
+            "ast_ternary_expression": 1
+          }
+        ],
+        [
+          "Element_Contract::expression",
+          "static",
+          {
+            "ast_assignment_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/elements.php",
+      "category": "producer",
+      "reason": "Deliver the selected arm into inactive storage and hold the committed snapshot through retirement.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/replacement.py",
+      "sites": [
+        [
+          "Lowered_Elements::element_construct",
+          "dispatch",
+          {
+            "ast_condition_assignment": 1,
+            "ast_ternary_expression": 1
+          }
+        ],
+        [
+          "Lowered_Elements::element_construct",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowered_Elements::element_assignment_result",
+          "typed",
+          {
+            "ast_assignment_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collections.php",
+      "category": "producer",
+      "reason": "Acquire a collection snapshot before committing the prepared mutation.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/values.py",
+      "sites": [
+        [
+          "Lowered_Collections::collection_mutation_result",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/hashes.php",
+      "category": "producer",
+      "reason": "Initialize and guard table storage before delivering the selected arm.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/values.py",
+      "sites": [
+        [
+          "Lowered_Hashes::initialize_hash",
+          "dispatch",
+          {
+            "ast_ternary_expression": 1
+          }
+        ],
+        [
+          "Lowered_Hashes::initialize_hash",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
     }
   ]
 }
