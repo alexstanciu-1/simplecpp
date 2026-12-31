@@ -59,7 +59,7 @@ OPTIONAL = ('lookup', 'lazy', 'read', 'put', 'present')
 KEYS = [('string', '"null"', '"zero"', '"missing"', '"full"'), ('int', '1', '2', '3', '4')]
 
 
-def program():
+def program(reserved_text=False):
     source, runs, expected, failures = [OWNERS], [], [], []
     for route in ROUTES:
         generic = route != 'direct'
@@ -166,6 +166,28 @@ function {runner}():void {{
 }}''')
         runs.append(f'if (cli_argc()===1) flags_{route}();')
         expected.append('true:false:true|')
+        if reserved_text:
+            # The SDK reserves an absence tag inside the text slot. A selected
+            # heap string must survive replacement of the original table entry.
+            target = f'{route}_lookup<?string,string>' if generic else 'direct_optional_text'
+            if not generic:
+                body = OPERATIONS['lookup'].replace('V', '?string').replace('K', 'string')
+                source.append(f'function {target}{body}')
+            failures.append((1, b'3', b'coalesce_selected_branch_has_no_usable_value_domain\n'))
+            source.append(f'''function text_{route}():void {{
+    $a hash<?string,string> = ["k"=>null,"z"=>"","f"=>"old retained row stored on heap"];
+    if (cli_argc()==={len(failures)+1}) {{
+        try {{ echo {target}($a,"k",null)??"none"; }} finally {{ echo count($a); }}
+    }}
+    if (cli_argc()>1) return;
+    $fallback ?string="fallback stored on heap very long";
+    $saved={target}($a,"f",$fallback);
+    $a["f"]=null;
+    echo {target}($a,"k",$fallback)??"none",":",{target}($a,"z",$fallback)??"none",":",
+        $saved??"none",":",{target}($a,"m",$fallback)??"none","|";
+}}''')
+            runs.append(f'text_{route}();')
+            expected.append('fallback stored on heap very long::old retained row stored on heap:fallback stored on heap very long|')
     return '\n'.join(source + runs + ['return 8;']), ''.join(expected).encode(), failures
 
 
@@ -173,7 +195,7 @@ def verify(work, sdk):
     os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
     check = ['php', Path(__file__).with_name('keyed_presence.php')]
     subprocess.run(check + ([sdk] if sdk else []), check=True)
-    source, expected, failures = program()
+    source, expected, failures = program(reserved_text=sdk is not None)
     app = work / 'app'
     app.mkdir()
     module = dict(name='app', general_api=True, dependencies={'runtime': {'modules': ['numeric']}})
@@ -206,9 +228,11 @@ def verify(work, sdk):
     assert Counter(shared) == Counter('shared_' + name for name in (*OPERATIONS, 'relay')), shared
     special = ['special_' + name for name in OPERATIONS for _ in TYPES] + ['special_' + name for name in REENTRY]
     special += ['special_' + name for name in OPTIONAL for _ in KEYS] + ['special_lookup']
+    if sdk:
+        special.append('special_lookup')
     assert Counter(concrete) == Counter(special), concrete
     if sdk:
-        assert '@physical.presence_word' in text and '@physical.presence_always' in text
+        assert all('@physical.presence_' + kind in text for kind in ('word', 'always', 'text'))
     else:
         assert 'g_policy_hash_optional_word' in text and 'g_policy_hash_string_optional_word' in text
     print('LLVM 2' if sdk else 'C++', 'keyed reads, writes and lazy fallback passed')

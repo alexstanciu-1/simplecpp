@@ -12,14 +12,14 @@ registered = {(row['file'], row['scope'], row['route'], row['reason']) for row i
 
 # One conditional event may report multiple reasons. The route and reason
 # literals are the only quoted fields before the compiler source location.
-events = re.compile(r'Generic_Routes::(record|decline|unavailable)\(([^;]*?),\s*__METHOD__,\s*__LINE__\)')
+events = re.compile(r'Generic_Routes::(record|decline|unavailable)\(([^;]*?),\s*__METHOD__,\s*__LINE__(?:, \$context)?\)')
 observed = set()
 for file in (compiler / '04_analyze/prepare').glob('*.php'):
     source = file.read_text()
     if 'Generic_Routes::' not in source:
         continue
     sites = list(events.finditer(source))
-    assert len(sites) == source.count('Generic_Routes::'), file
+    assert len(sites) == source.count('Generic_Routes::') - source.count('Generic_Routes::attempt(') - source.count('Generic_Routes::failure('), file
     for site in sites:
         prefix = source[:site.start()]
         owner = re.findall(r'^(?:final )?class (\w+)', prefix, re.M)[-1]

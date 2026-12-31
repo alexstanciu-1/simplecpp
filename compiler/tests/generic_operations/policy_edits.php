@@ -11,6 +11,8 @@ $record = 'data struct Cell<A> { public A $value; public function read<B>(B $n):
 $main = '$p Cell<int> = {value:3}; echo keep<int>(7),$p->read<int>(1); return 8;';
 $specialized_function = "#[Specialize]\n" . $function;
 $specialized_record = str_replace('public function', "#[Specialize]\npublic function", $record);
+$noisy = str_replace('return $this->value;', 'echo "read"; return $this->value;', $record);
+$specialized_noisy = str_replace('public function', "#[Specialize]\npublic function", $noisy);
 $changes = [
 	[$function . "\n" . $record, $main, null],
 	[$specialized_function . "\n" . $record, $main, null],
@@ -18,9 +20,17 @@ $changes = [
 	[$specialized_function . "\n" . $record, $main, null],
 	[$specialized_function . "\n" . $specialized_record, $main, null],
 	[$function . "\n" . $specialized_record, $main, null],
+	[$function . "\n" . $noisy, $main, 'Unavailable shared implementation for Cell::read<A=int64, B=int64>'],
+	[$function . "\n" . $specialized_noisy, $main, null],
 	[$function . "\n" . $record, $main, null],
 ];
 $unchanged_through = array_key_last($changes);
+$probe = 'data struct Probe<A> { public A $value; public function select<B>(B $x):B { return $x; } }';
+foreach (['int>(1)', '?string>(null)', 'int>(1)'] as $binding) {
+	$model = $function . "\n" . $record . "\n" . $probe . "\n"
+		. 'function run():void { $p Probe<int>={value:7}; $copy=$p->select<' . $binding . '; }';
+	$changes[] = [$model, 'run(); ' . $main, $binding[0] === '?' ? 'Unavailable descriptor for Probe::select<A=int64, B=nullable<string>>' : null];
+}
 
 $work = sys_get_temp_dir() . '/scpp-policy-' . bin2hex(random_bytes(8));
 mkdir($work);
@@ -35,7 +45,7 @@ try {
 	foreach ($changes as $edit => [$source, , $error]) {
 		if ($error) continue;
 		$specialized = str_contains($source, $specialized_function);
-		$method = str_contains($source, $specialized_record);
+		$method = str_contains($source, $specialized_record) || str_contains($source, $specialized_noisy);
 		$base = "$work/fresh-$edit";
 		$data = json_decode(file_get_contents("$base/$manifest"), true, flags: JSON_THROW_ON_ERROR);
 		$checked = [];

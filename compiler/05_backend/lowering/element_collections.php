@@ -196,7 +196,7 @@ trait Element_Collections
 		$this->function->instructions[] = $missing;
 		$this->scoped(function () use ($out, $value, $present, $provider) {
 			$this->element_construct($out, $value->right);
-			// Homogeneous nullable words select a usable payload or fail on an empty fallback.
+			// Homogeneous nullable values require a usable payload from the selected fallback.
 			$this->function->instructions[] = new element_observation($out, $present, $provider);
 			$this->function->define(scalar_opcode::coalesce_checked, [$this->function->load($present), 0]);
 		});

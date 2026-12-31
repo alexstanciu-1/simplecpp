@@ -13,10 +13,15 @@ from policy import check
 from semantic import ROUTES
 
 
+BORROWS = [('byte', '241', '2'), ('int16', '-513', '1'), ('float', '6.75', '1.5')]
+
+
 def program():
     source = ['function fail(int &$n):int { ++$n; throw new Exception("stop"); }',
               'function increment(int &$n):int { echo "R"; return ++$n; }',
               'function step(int $n):int { echo $n; return $n+1; }']
+    for actual, _, change in BORROWS:
+        source.append(f'function bump_{actual}({actual} &$x):int {{ $x+={change}; return (int)$x; }}')
     calls = []
     for route in ROUTES:
         generic = route != 'direct'
@@ -26,6 +31,7 @@ def program():
             ('relay', '<B,A>(A $n,callback<B,A> $op):B', f'return {route}_apply<A,B>($n,$op);'),
             ('edit', '<A,B>(A &$n,callback<B,A&> $op):B', 'return $op($n);'),
             ('twice', '<B,A>(A $n,callback<A,A> $op):A where A:Integer', 'return $op($op((A)($n+1)));'),
+            ('sum', '<A>(A $n,callback<int,A> $op):int', '$saved=$op($n); return $saved+$op($n);'),
             ('keep', '<A>(A $n):A', 'return $n;'),
             ('save', '<A>(A $n,callback<A,A> $op):A', f'$saved=$op($n); return {route}_keep<A>($op($saved));'),
         ]:
@@ -44,11 +50,17 @@ echo {route}_twice{pair}($n,step(...)),":",{route}_save{one}($n,step(...)),"|";
 try {{ echo {route}_edit{pair}($n,fail(...)); }} catch (Exception $e) {{ echo "E",$n,"|"; }}
 $snapshot_{route}=fn():int=>{route}_apply{pair}($n,fn($x)=>$x+1);
 $n=90;
-echo $snapshot_{route}(),";";
+echo $snapshot_{route}(),":",{route}_sum{one}($n,step(...)),";";
 ''')
+        for actual, start, _ in BORROWS:
+            target = f'{route}_edit<{actual},int>' if generic else f'direct_edit_{actual}'
+            if not generic:
+                source.append(f'function {target}({actual} &$x,callback<int,{actual}&> $op):int {{return $op($x);}}')
+            var = f'$input_{route}_{actual}'
+            calls.append(f'{var} {actual}={start}; echo {target}({var},bump_{actual}(...)),":",(int){var},"|";')
     calls.append('''echo shared_relay<int,byte>((byte)249,fn($n)=>(int)$n+10),":",
     shared_relay<byte,byte>((byte)243,fn($n)=>$n);''')
-    return '\n'.join(source + calls + ['return 8;']), b'44|R4:4|567:456|E5|6;' * len(ROUTES) + b'259:243'
+    return '\n'.join(source + calls + ['return 8;']), b'44|R4:4|567:456|E5|6:9090182;243:243|-512:-512|8:8|' * len(ROUTES) + b'259:243'
 
 
 def verify(work, sdk):
@@ -56,7 +68,7 @@ def verify(work, sdk):
     source, expected = program()
     app = work / 'app'
     app.mkdir()
-    (app / 'module.json').write_text(json.dumps(dict(name='app', general_api=True)))
+    (app / 'module.json').write_text(json.dumps(dict(name='app', general_api=True, dependencies={'runtime': {'modules': ['numeric']}})))
     (app / 'main.phs').write_text(source)
     if sdk:
         exe = subprocess.check_output([sdk / 'scpp', 'build', app], text=True).strip()
@@ -81,9 +93,10 @@ def verify(work, sdk):
     text = (generated / manifest['sources'][manifest['entry']]).read_text()
     shared = re.findall(r'^(?:define i64 @fn_g\.|extern "C" [^\n]*?void scpp_g_)(\w+)\([^\n]*\) \{', text, re.M)
     concrete = re.findall(r'^[^\n;]*?fn_Q_\w+_generic_internal_\d+_(\w+)_internal_64_[a-f0-9]{64}\([^\n]*\) \{', text, re.M)
-    names = ('apply', 'relay', 'edit', 'twice', 'keep', 'save')
+    names = ('apply', 'relay', 'edit', 'twice', 'sum', 'keep', 'save')
     assert Counter(shared) == Counter('shared_' + name for name in names), shared
-    assert Counter(concrete) == Counter('special_' + name for name in names), concrete
+    controls = ['special_' + name for name in names] + ['special_edit'] * len(BORROWS)
+    assert Counter(concrete) == Counter(controls), concrete
     for form, call in [('inline', 'echo apply<int>(3,fn($n)=>$n+$x);'),
                        ('local', '$op=fn(int $n):int=>$n+$x; echo apply<int>(3,$op);')]:
         case = 'function apply<T>(T $x,callback<T,T> $op):T { return $op($x); } $x=1;' + call

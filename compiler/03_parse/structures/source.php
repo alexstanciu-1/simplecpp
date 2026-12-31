@@ -283,6 +283,8 @@ final class ast_file_node extends ast_node
 
 	public function publish_generic_method(ast_function_declaration $method): void
 	{
+		if (!$method->generic_method_origin?->physical_specialization && !$method->shared_body)
+			throw new \LogicException('Unmarked generic method requires a shared implementation');
 		$this->generic_methods[$method->symbol_key()] = $method;
 	}
 

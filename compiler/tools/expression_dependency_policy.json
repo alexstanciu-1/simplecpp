@@ -2404,6 +2404,69 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/generic_routes.php",
+      "category": "tooling",
+      "reason": "Format the original call location and the declaring family of a generic method for a failed physical binding.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/methods.py",
+      "sites": [
+        [
+          "Generic_Routes::failure",
+          "typed",
+          {
+            "ast_node": 1,
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Generic_Routes::failure",
+          "context",
+          {
+            "parent": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/generics.php",
+      "category": "tooling",
+      "reason": "Keep the requesting call site for deferred generic diagnostics until the caller is invalidated.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/policy_edits.php",
+      "sites": [
+        [
+          "Generic_Functions::request",
+          "typed",
+          {
+            "ast_node": 1
+          }
+        ],
+        [
+          "Generic_Record_Methods::request",
+          "typed",
+          {
+            "ast_node": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Compare a recursive call against the enclosing declaration binders even if a prior statement prevented sharing.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/forwarding.py",
+      "sites": [
+        [
+          "Preparation::generic_call",
+          "context",
+          {
+            "parent": 1
+          }
+        ]
+      ]
     }
   ]
 }

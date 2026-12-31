@@ -1,4 +1,4 @@
-"""Pin G01 pre-optimization generic definitions and execution for five distinct actuals."""
+"""Check shared body counts for five actuals, even with the retired opt-out in the environment."""
 import argparse
 from collections import Counter
 import json
@@ -31,12 +31,10 @@ def program():
 
 
 def check_definitions(text, llvm, mode):
-    # Inspect definitions only. A prepared shared_body binding with no emitted
-    # symbol is counted separately by routes.php. Here a typed forwarder which
-    # calls a shared body is a bridge, not another copy of that algorithm.
+    # Prepared bindings without emitted symbols are covered separately in routes.php.
     prefix = r'^define [^@\n]+@' if llvm else r'^(?:extern "C" [^\n]*?void |int64_t )'
     pattern = prefix + r'(fn_g\.\w+|scpp_g_\w+|fn_Q_\w+)\([^\n]*\) \{\n(.*?)^\}'
-    shared, bridges, concrete = Counter(), Counter(), Counter()
+    shared = Counter()
     seen = set()
     for symbol, body in re.findall(pattern, text, re.M | re.S):
         assert symbol not in seen, symbol
@@ -47,29 +45,10 @@ def check_definitions(text, llvm, mode):
             if name == 'relay':
                 assert ('@fn_g.stored(ptr ' if llvm else 'scpp_g_stored(d0,') in body, body
             continue
-        match = re.fullmatch(r'fn_Q_\w+_generic_internal_(\d+)_(\w+)_internal_64_([a-f0-9]{64})', symbol)
-        assert match, symbol
-        length, name, identity = match.groups()
-        assert int(length) == len(name)
-        if 'call i64 @fn_g.' in body or 'scpp_g_' in body:
-            assert name == 'relay' and 'call i64 @fn_g.stored(ptr @physical.integer.' in body, body
-            bridges[name] += 1
-        else:
-            if name in ('forward', 'relay'):
-                callee = 'large' if name == 'forward' else 'stored'
-                assert f'_generic_internal_{len(callee)}_{callee}_internal_64_{identity}(' in body, body
-            concrete[name] += 1
+        raise AssertionError(f'Unexpected typed generic definition {symbol}')
 
-    algorithms = set() if mode == '0' else {'added', 'assigned', 'stored', 'updated', 'small', 'large', 'forward'}
-    adapters = set()
-    if mode != '0':
-        algorithms.add('relay')
-    fallback = set(BINARY + UNARY) - algorithms - adapters
-    assert shared == Counter(algorithms), shared
-    assert bridges == Counter(dict.fromkeys(adapters, len(ACTUALS))), bridges
-    assert concrete == Counter(dict.fromkeys(fallback, len(ACTUALS))), concrete
-    print('LLVM 2' if llvm else 'C++', mode, 'algorithms', shared.total(),
-          'typed bridges', bridges.total(), 'concrete bodies', concrete.total())
+    assert shared == Counter(BINARY + UNARY), shared
+    print('LLVM 2' if llvm else 'C++', 'legacy environment', mode, 'shared algorithms', shared.total())
 
 
 def verify(work, sdk, mode):

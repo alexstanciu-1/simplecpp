@@ -978,6 +978,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public private(set) array $generic_arguments /** array<string,type_definition> */ = [];
 	/** Source-local return edge, before graph closure. */
 	public private(set) ?shared_generic_plan $generic_summary = null;
+	/** Source-local reason a valid symbolic operation has no shared implementation. */
+	public private(set) ?string $generic_failure = null;
 	/** Signature-only binding to the prepared declaration owned by this unit. */
 	public private(set) ?ast_function_declaration $shared_body = null;
 	/** Settled implementation or adapter convention after all sources join. */
@@ -1065,9 +1067,10 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->projection_export = $export;
 	}
 
-	public function summarize_generic(?shared_generic_plan $summary): void
+	public function summarize_generic(?shared_generic_plan $summary, ?string $failure = null): void
 	{
 		$this->generic_summary = $summary;
+		$this->generic_failure = $summary ? null : $failure;
 	}
 
 	public function bind_shared_body(?self $body): void
@@ -1269,6 +1272,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function reset_preparation(): void
 	{
 		$this->generic_summary = $this->shared_plan = $this->shared_body = null;
+		$this->generic_failure = null;
 		$this->projection_export = null;
 		$this->return_type_def = null;
 		$this->reference_return_origin = null;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use scpp\compiler\{entry_target, Generic_Policy, Lowering_Publication, Module_Loader, Program_Frontend, scalar_function};
+use scpp\compiler\{entry_target, Lowering_Publication, Module_Loader, Program_Frontend, scalar_function};
 
 require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
@@ -40,7 +40,7 @@ foreach (['authored_generic_records', 'authored_generics', 'shared_generics', 'u
 		}
 	}
 	if ($other || count($ordinary) !== count(array_unique($ordinary))) throw new RuntimeException("Unexpected body in $name");
-	if (Generic_Policy::route() && ($argv[2] ?? '') === '--verify') {
+	if (($argv[2] ?? '') === '--verify') {
 		$expected = match ($name) {
 			'authored_generic_records' => [15, [], []],
 			'authored_generics' => [3, [], []],

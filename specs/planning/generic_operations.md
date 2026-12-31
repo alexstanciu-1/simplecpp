@@ -317,3 +317,35 @@ test runs on demand without --smoke. Eight checks including symbolic incremental
 equivalence passed again. Thirteen freshly staged LLVM 2 groups, opt-18, both
 dependency scans and compiler style passed. The reference LLVM nullable relay
 also ran successfully, and projected member IR passed opt-18 verification.
+
+### G11 — Explicit implementation policy
+
+Shared compilation is the default. Only a source declaration marked
+`#[Specialize]` may publish an independent typed body. A record bridge
+still forwards to its shared algorithm. Removing the environment switch also
+changes the persisted build key. Both legacy settings produced eight shared
+algorithms and no implicit source bodies in the count fixture.
+
+Preparation keeps the requesting site and reports the declaration, applied
+binders and failed operation. A missing child summary includes the forwarding
+chain and failing location. Direct recursion checks run even when an earlier
+statement prevented a shared summary. Twelve incremental edits cover policy,
+invalid source, unavailable method transport and recovery with fresh output
+comparisons. The record layout edit also exercises omitted integer and managed
+text initializers. Unsupported conversions and absent initializers still need
+their own operation. Both targets emitted ten shared projected bodies and
+twenty explicit controls, with no implicit instances.
+
+The fixed SDK key, callback and handle transports now request specialization
+explicitly. Fields and both regex publication profiles retained their pins.
+The callback checks include borrowed byte, int16 and float and fixed integer
+results. LLVM 2 uses the published tagged nullable text layout and existing
+range lifetime for keyed presence. The C++ handle layout still lacks that
+operation. Managed callback results and local capturing closures inside
+shared algorithms remain outside the verified convention.
+
+All 42 focused CTests passed, along with thirteen freshly staged LLVM 2
+groups, opt-18, retained and fresh policy edits, the quick authored record
+edits, symbolic incremental checks, installed sparse frontend and both
+dependency scans. The inventory accounts for 174 observed route reasons.
+G12 owns the remaining legacy comparison drivers and consumer review.

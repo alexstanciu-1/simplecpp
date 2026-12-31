@@ -17,6 +17,20 @@ references for language behavior.
 - Identify the origin of linked support code. Compiling a C++ helper to LLVM
   or storing it outside this folder does not make it an LLVM-authored primitive.
 
+### Private generic helpers in installed modules
+
+The fields and regex packages export separate integer-key and string-key
+entry points. Their private hash helpers use `#[Specialize]` for these two
+fixed table layouts. This keeps iteration, key ownership and writes in the
+same representation as the corresponding exported entry. The packed-history
+regex package makes the same choice for its boxed callback tables.
+
+The two private helpers that construct nullable match-all columns have two
+element layouts. A nullable string stores a text payload, while a nullable
+offset capture also stores its match offset. Each helper builds and publishes
+the nested vectors using the caller's concrete element lifetime. These
+choices stay private to the package and add no generic exports.
+
 ## R2-2 synchronous failure transport
 
 The internal build profile uses the ordinary module loader, preparation,

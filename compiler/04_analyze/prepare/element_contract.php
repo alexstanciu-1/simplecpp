@@ -920,9 +920,9 @@ final class Element_Contract
 					return Generic_Routes::decline($value, 'element.indexed_slot', __METHOD__, __LINE__);
 				return $this->expression($base) && $this->expression($value->index);
 			}
-			$call = $value->record_call ?? null;
+			$constructor = $call = $value->record_call ?? null;
 			if ($call) {
-				if (count($call->arguments) !== count($value->type_def()->declaration->fields))
+				if (count($call->named->slots) !== count($value->type_def()->declaration->fields))
 					return Generic_Routes::decline($value, 'element.constructor_arity', __METHOD__, __LINE__);
 			} elseif ($value instanceof ast_call_expression && $value->has_direct_signature()) {
 				$call = $value;
@@ -996,6 +996,18 @@ final class Element_Contract
 				if ($call->conversion($i) !== value_conversion::identity) return Generic_Routes::decline($arg, 'element.argument_conversion', __METHOD__, __LINE__);
 				if (!$this->expression($arg)) return false;
 				++$this->slots;
+			}
+			// Named construction places defaults after all written operands.
+			if ($constructor && count($call->arguments) < count($call->named->slots)) {
+				$fields = array_values($value->type_def()->declaration->fields);
+				foreach (array_slice($call->named->slots, count($call->arguments)) as $slot) {
+					$field = $fields[$slot];
+					if (!$field->initializer) return Generic_Routes::decline($value, 'element.constructor_arity', __METHOD__, __LINE__);
+					if ($field->conversion !== value_conversion::identity)
+						return Generic_Routes::decline($field->initializer, 'element.argument_conversion', __METHOD__, __LINE__);
+					if (!$this->expression($field->initializer)) return false;
+					++$this->slots;
+				}
 			}
 			return true;
 		}
@@ -1238,7 +1250,7 @@ final class Element_Contract
 			$callback = $p->type_def();
 			if ($callback instanceof callback_type_definition) {
 				if ($p->mode !== passing_mode::value || count($callback->inputs) !== 1 || $callback->reference_origin !== null
-					|| $callback->variadic_slot !== null || !$callback->result instanceof generic_parameter_type)
+					|| $callback->variadic_slot !== null || (!$callback->result instanceof generic_parameter_type && !$callback->result->signed_word_scalar()))
 					return Generic_Routes::unavailable($p, 'element.callback_signature', __METHOD__, __LINE__);
 				$borrow = $callback->input_mode(0) !== passing_mode::value;
 				if ($borrow && $this->collection ? $callback->inputs[0] !== $this->collection
@@ -1267,15 +1279,16 @@ final class Element_Contract
 		if ($callbacks || $this->vector_output) {
 			$output = $this->vector_output?->collection_element() ?? $fn->return_type_def();
 			$slot = array_search($output, $binders, true);
-			if ($slot === false || ($this->edges && (!$callbacks || $this->collection || $this->vector_output))
+			$fixed = $callbacks && !$this->vector_output && $output->signed_word_scalar();
+			if (($slot === false && !$fixed) || ($this->edges && (!$callbacks || $this->collection || $this->vector_output))
 				|| $this->replacement || $this->equality || $this->slot_access || $this->removal
 				|| ($this->vector_output && $output->promises(Generic_Capabilities::INTEGER))
 				|| !shared_generic_plan::fits($this->slots) || $table) return Generic_Routes::unavailable($fn, 'element.callback_or_vector_plan', __METHOD__, __LINE__);
 			foreach ($callbacks as $i => $_) if ($fn->parameters[$i]->type_def()->result !== $output)
 				return Generic_Routes::unavailable($fn->parameters[$i], 'element.callback_result', __METHOD__, __LINE__);
 			$kind = $this->collection ? ($this->slots === 0 ? generic_collection_projection::header : generic_collection_projection::dense) : null;
-			return new shared_generic_plan($fn->name(), $inputs, $this->vector_output ? count($binders) : $slot,
-				false, [], required: $this->required, edges: $this->edges, cost: $this->cost, collection: $kind, callbacks: $callbacks, vector_output: $this->vector_output !== null, ranges: $ranges);
+			return new shared_generic_plan($fn->name(), $inputs, $this->vector_output ? count($binders) : ($fixed ? null : $slot),
+				false, [], fixed_result: $fixed, required: $this->required, edges: $this->edges, cost: $this->cost, collection: $kind, callbacks: $callbacks, vector_output: $this->vector_output !== null, ranges: $ranges);
 		}
 		// Header operations never materialize an element. Isolated stores can still use a retained slot provider.
 		$observation = !$this->slot_access && !$this->slots && !in_array($result, $inputs, true) && $fn->return_type_def() !== $type;
@@ -1458,7 +1471,7 @@ final class Element_Contract
 		$element = match (true) {
 			$collection instanceof buffer_type_definition => $collection->element_type,
 			$layout === native_index_layout::table => $collection->collection_element(),
-			$collection !== null => $binders[0],
+			$collection !== null, $result->signed_word_scalar() && self::has_callback($fn) => $binders[0],
 			count($binders) === 1 && ($result->scalar_kind() === value_kind::boolean || $result->return_behavior() === return_behavior::no_value
 				|| ($result->signed_word_scalar() && $binders[0]->promises(Generic_Capabilities::INTEGER))) => $binders[0],
 			default => $result,

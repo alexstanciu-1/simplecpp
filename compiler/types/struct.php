@@ -1085,7 +1085,7 @@ final class record_type_definition extends inheritable_type_definition implement
 			} elseif ($argument !== null) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Type arguments require an authored generic method: ' . $name);
 			}
-			return $dependencies->generic_record_methods(true)->request($this->declaration, $method, $symbols, $dependencies, $watcher, $element);
+			return $dependencies->generic_record_methods(true)->request($this->declaration, $method, $symbols, $dependencies, $watcher, $element, $call);
 		}
 		for ($type = $this; $type !== null; $type = $type->base()) {
 			$dependencies?->watch($symbols->entry($type->declaration->symbol_key()), $watcher);

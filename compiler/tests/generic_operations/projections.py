@@ -36,6 +36,26 @@ function choose<T>(const vector<Pair<T>> &$v,bool $left):T { return $left ? $v[0
 function forwarded<T>(bool $left,const vector<Pair<T>> &$v):T { return choose<T>($v,$left); }
 function change<T>(vector<Pair<T>> &$v,T $n):T { return $v[0]->right=$n; }
 """
+# Defaults before and after the binder are acquired after the explicit named operands.
+DEFAULTS = """
+data struct Defaults<T> where T:Copyable {
+    public int $source_id=7;
+    public T $value;
+    public string $label="default string retained after return";
+    public int $revision=9;
+}
+function with_defaults<T>(T $x):Defaults<T> where T:Copyable {
+    $out Defaults<T>={value:$x};
+    return $out;
+}
+function overridden<T>(T $x):Defaults<T> where T:Copyable {
+    return {revision:42,value:$x,source_id:3};
+}
+$a=with_defaults<int>(81);
+$b=overridden<string>("payload");
+echo $a->source_id,":",$a->value,":",$a->label,":",$a->revision,"|";
+echo $b->source_id,":",$b->value,":",$b->label,":",$b->revision;
+"""
 NEGATIVE = """
 data struct Box<T> where T:Copyable { public T $value; }
 function invalid<T>(const vector<Box<T>> &$v):int where T:Copyable { return count($v); }
@@ -98,6 +118,8 @@ function pair_{actual}():void {{
         calls.append(f'pair_{actual}();')
         a, b = first.strip('"'), second.strip('"')
         expected.append(f'{a}:{b}:{a}:{a}:{a}:93|')
+    calls.append(DEFAULTS)
+    expected.append('7:81:default string retained after return:9|3:payload:default string retained after return:42')
     return '\n'.join(source + calls + ['return 8;']), ''.join(expected).encode()
 
 
@@ -130,7 +152,7 @@ def verify(work, sdk):
     shared = re.findall(r'^(?:define [^@\n]+@fn_g\.|extern "C" [^\n]*?void scpp_g_)(\w+)\([^\n]*\) \{', text, re.M)
     concrete = re.findall(r'^[^\n;]*?fn_Q_\w+_generic_internal_\d+_(\w+)_internal_64_[a-f0-9]{64}\([^\n]*\) \{', text, re.M)
     names = DENSE | KEYED
-    assert Counter(shared) == Counter('shared_' + name for name in names) + Counter(['choose', 'forwarded', 'change']), shared
+    assert Counter(shared) == Counter('shared_' + name for name in names) + Counter(['choose', 'forwarded', 'change', 'with_defaults', 'overridden']), shared
     explicit = Counter('special_' + name for name in names for _ in TYPES)
     assert Counter(concrete) == explicit, concrete
 

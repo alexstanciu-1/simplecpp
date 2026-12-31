@@ -7,12 +7,12 @@ require_once __DIR__ . '/../../boot.php';
 require_once __DIR__ . '/../../05_backend/emit_cpp/program.php';
 
 /** Collect decision sites while preparing the same source with each physical convention. */
-function check_routes(bool $projected, bool $shared): void
+function check_routes(bool $projected, string $legacy): void
 {
 	Generic_Policy::select_compact($projected);
 	Generic_Policy::select_projected_locals($projected);
 	putenv('SCPP_GENERIC_VISIBILITY=shared');
-	putenv('SCPP_SHARED_GENERICS=' . ($shared ? 'unified' : '0'));
+	putenv("SCPP_SHARED_GENERICS=$legacy");
 	$source = file_get_contents(__DIR__ . '/counts.phs') . <<<'PHS'
 
 $x int=1;
@@ -39,7 +39,7 @@ PHS;
 	$algorithms = array_keys($unit->algorithms);
 	sort($algorithms);
 	$expected = ['added','assigned','forward','large','relay','small','stored','updated'];
-	if ($algorithms !== ($shared ? $expected : [])) throw new \RuntimeException(json_encode($algorithms));
+	if ($algorithms !== $expected) throw new \RuntimeException(json_encode($algorithms));
 	$actual = [];
 	foreach ($entry->file->functions() as $family) {
 		if (!$family->is_generic_template()) continue;
@@ -54,11 +54,7 @@ PHS;
 		sort($names);
 		if ($names !== $reported) throw new \RuntimeException(json_encode([$route,$names,$events]));
 	}
-	if (!$shared) {
-		if (count($events['concrete']['policy.disabled'] ?? []) !== 8) throw new \RuntimeException('Expected eight forced bodies');
-		return;
-	}
-	if (array_keys($events['concrete']['function.fallback'] ?? []) !== []) throw new \RuntimeException(json_encode($events['concrete']));
+	if (!empty($events['concrete'])) throw new \RuntimeException(json_encode($events['concrete']));
 	if ($projected && !isset($events['shared']['plan.bound']['relay'],
 		$events['bridge']['function.record']['updated'], $events['bridge']['function.record']['small'])) {
 		throw new \RuntimeException(json_encode($events));
@@ -68,7 +64,6 @@ PHS;
 /** Direct and selected field returns share their method bodies. */
 function check_method_routes(): void
 {
-	putenv('SCPP_SHARED_GENERICS=unified');
 	$source = <<<'PHS'
 data struct Duo<A,B> {
     public A $a;
@@ -95,8 +90,9 @@ PHS;
 }
 
 foreach ([false, true] as $projected) {
-	check_routes($projected, true);
-	check_routes($projected, false);
+	// A stale environment must not opt ordinary functions out of shared preparation.
+	check_routes($projected, 'unified');
+	check_routes($projected, '0');
 }
 check_method_routes();
 
@@ -120,4 +116,4 @@ Generic_Routes::observe(static function () use (&$outer): void {
 });
 $prepare();
 if ($outer !== 1 || $inner !== 1) throw new \RuntimeException('Observer escaped preparation');
-echo "Shared plans, rejected expressions, forwarding, bridges and forced bodies accounted for\n";
+echo "Shared plans, forwarding and bridges preserved under legacy environment settings\n";

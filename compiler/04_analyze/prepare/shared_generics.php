@@ -394,11 +394,11 @@ final class Shared_Generics
 	/** @param array<string,ast_function_declaration> $methods */
 	public function __construct(private array $methods = [])
 	{
-		$this->policy = str_replace('unified-', '', Generic_Policy::current());
+		$this->policy = Generic_Policy::visibility();
 	}
 
 	/** METHODS */
-	/** Keep the specialized reference for declarations outside the measured address convention. */
+	/** Resolve the reachable shared graph before publishing a binding. */
 	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding|ast_function_declaration|null $binding,
 		?Dependency_Watches $dependencies = null): ?shared_generic_plan
 	{
@@ -448,7 +448,16 @@ final class Shared_Generics
 			foreach ($summary->edges as $edge) {
 				$target = $this->methods[$edge->target] ?? $fn->root()->type_availability->imported('func:' . $edge->target) ?? $symbols->resolve('func:' . $edge->target);
 				$child = $target?->generic_summary;
-				if (!$child) return Generic_Routes::unavailable($fn, 'plan.child_summary', __METHOD__, __LINE__);
+				if (!$child) {
+					$chain = [];
+					foreach ($active as $ancestor => $_) {
+						$caller = $owners[$ancestor];
+						$chain[] = ($caller->generic_method_origin ?? $caller)->short_name;
+					}
+					$chain[] = ($target?->generic_method_origin ?? $target)?->short_name ?? $edge->target;
+					$context = implode(' -> ', $chain) . ($target?->generic_failure ? " ($target->generic_failure)" : '');
+					return Generic_Routes::unavailable($fn, 'plan.child_summary', __METHOD__, __LINE__, $context);
+				}
 				if ($child->destinations && $summary->shapes) return Generic_Routes::unavailable($fn, 'plan.child_destination', __METHOD__, __LINE__);
 				if ($child->callbacks && !$summary->callbacks) return Generic_Routes::unavailable($fn, 'plan.child_callback', __METHOD__, __LINE__);
 				if ($child->vector_output) return Generic_Routes::unavailable($fn, 'plan.child_output', __METHOD__, __LINE__);

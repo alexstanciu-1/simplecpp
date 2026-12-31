@@ -214,11 +214,13 @@ trait Lowered_Field_Places
 			}
 		} elseif ($call = $source->record_call ?? null) {
 			$names = array_keys($fields);
-			foreach ($call->arguments as $i => $arg) {
+			foreach ($call->named->slots as $i => $position) {
+				$name = $names[$position];
+				$arg = $call->arguments[$i] ?? $fields[$name]->initializer;
 				// A member copied into another struct field keeps the field's own absence policy.
 				$slot = $arg instanceof ast_field_expression
 					? $this->copy_leaf($this->reference($arg), $arg->type_def()) : $this->element_acquire($arg);
-				$result[$names[$call->named->slots[$i] ?? $i]] = $slot;
+				$result[$name] = $slot;
 				if ($scoped_result && $arg instanceof ast_field_expression && $arg->receiver instanceof ast_this_expression
 					&& $arg->type_def() instanceof generic_parameter_type) $this->function->allow_scratch_reuse($slot);
 			}

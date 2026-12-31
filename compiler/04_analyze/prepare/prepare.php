@@ -83,6 +83,7 @@ final class Preparation
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
 	private array $guard_reads /** array<uint32,uint32> */ = [];
 	private ?Element_Contract $element_contract = null;
+	private ?string $generic_failure = null;
 	private int $statement_visits /** uint32 */ = 0;
 	private int $expression_visits /** uint32 */ = 0;
 	private int $name_lookups /** uint32 */ = 0;
@@ -148,10 +149,10 @@ final class Preparation
 		if ($errors !== []) {
 			throw new diagnostic_group($errors);
 		}
-		$generic = $syntax->parent->is_symbolic_generic() && Generic_Policy::current() !== '';
+		$generic = $syntax->parent->is_symbolic_generic();
 		if ($generic) {
 			require_once __DIR__ . '/shared_generics.php';
-			$this->element_contract = Element_Contract::begin($syntax->parent);
+			$this->element_contract = Generic_Routes::attempt(static fn() => Element_Contract::begin($syntax->parent), $this->generic_failure);
 		}
 		try {
 			if ($syntax->lexical_root()->type_availability->byte_operations) $this->observation_calls = [];
@@ -183,7 +184,10 @@ final class Preparation
 		Last_Use_Transfer::prepare($syntax);
 		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
 			$target);
-		if ($generic) $syntax->parent->summarize_generic($contract?->summary($syntax->parent));
+		if ($generic) {
+			$summary = $contract ? Generic_Routes::attempt(static fn() => $contract->summary($syntax->parent), $this->generic_failure) : null;
+			$syntax->parent->summarize_generic($summary, $this->generic_failure);
+		}
 	}
 
 	/**
@@ -492,7 +496,8 @@ final class Preparation
 			}
 			if ($statement::class === ast_local_declaration::class && $statement->initializer instanceof ast_probe_word
 				&& $statement->initializer->op === '__runtime_sparse_read') $has_projection = true;
-			if ($this->element_contract && !$this->element_contract->observe($statement)) $this->element_contract = null;
+			if ($this->element_contract && !Generic_Routes::attempt(fn() => $this->element_contract->observe($statement), $this->generic_failure))
+				$this->element_contract = null;
 			$completion = ($completion & ~statement_completion::fallthrough) | $next;
 			$previous = $statement;
 		}
@@ -6312,7 +6317,10 @@ final class Preparation
 					$requirement->at($site)->check($arguments[$position]);
 			}
 		}
-		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $arguments, $this->symbols, $this->dependencies);
+		if ($this->owner->parent === $template && $arguments !== array_values($template->generic_arguments)) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Recursive generic calls cannot change the type argument: func:' . $template->name());
+		}
+		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $arguments, $this->symbols, $this->dependencies, $call);
 		$binding = $target instanceof generic_call_binding ? $target : null;
 		if ($binding === null) $this->dependencies->watch($target, $this->owner);
 		$conversions = $this->bind_arguments($call, $binding ? $template : $target->declaration(), $initializing, $prepared, $binding);
@@ -7161,11 +7169,14 @@ final class Preparation
 		foreach ($borrows ?? [] as $borrow) $this->require_storage_available($borrow, $borrow->reference_origin());
 		// Invocation follows every argument evaluation. Preserve earlier snapshots, invalidate future reads.
 		if ($writes !== []) $this->invalidate_references($call, $writes);
-		// Check the physical edge after ordinary admission. A shared body cannot implicitly
-		// become specialized to call a private implementation without a descriptor adapter.
-		if ($function instanceof ast_function_declaration && $function->physical_specialization) {
-			$caller = $this->owner->parent;
-			if ($caller->is_symbolic_generic() && !$caller->physical_specialization) {
+		// Check the edge after ordinary admission even when a prior operation prevented a shared summary.
+		if ($function instanceof ast_function_declaration && ($caller = $this->owner->parent)->is_symbolic_generic()) {
+			if ($binding?->receiver && $function->generic_method_origin && $caller->generic_method_origin === $function->generic_method_origin
+				&& $binding->generic_arguments !== record_projection::binders($caller)) {
+				throw new diagnostic($call->source(), $call->byte_start(),
+					'Recursive generic method calls cannot change the specialization: ' . $function->generic_method_origin->name());
+			}
+			if ($function->physical_specialization && !$caller->physical_specialization) {
 				throw new diagnostic($call->source(), $call->byte_start(), 'Shared generic call requires a physical adapter for specialized target: ' . $call->name);
 			}
 		}

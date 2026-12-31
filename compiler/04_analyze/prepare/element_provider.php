@@ -42,10 +42,13 @@ final class Element_Provider
 			&& self::composed_record($payload) && Lifetime_Evidence::guarded_payload($payload);
 	}
 
-	/** A missing tagged word owns no resources. Replacing it with the fallback needs no retirement. */
+	/** An absent slot must be inert before the fallback constructs a new value in place. */
 	public static function presence(type_definition $type): ?string
 	{
 		if (!Resolved_Value::allows_absence($type)) return 'always';
+		if (Generic_Policy::projected_locals() && Physical_Storage::published_optional_text($type)
+			&& Physical_Storage::describe($type, physical_position::value)?->representation === physical_representation::tagged
+			&& self::range($type)) return 'text';
 		$payload = Resolved_Value::implicit_nullable_payload($type);
 		return $payload && Physical_Storage::direct_field_word($payload) ? 'word' : null;
 	}

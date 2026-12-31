@@ -288,7 +288,7 @@ final class Physical_Storage
 	}
 
 	/** Scalar kind alone cannot authorize an optional payload's reserved representation. */
-	private static function published_optional_text(type_definition $type): bool
+	public static function published_optional_text(type_definition $type): bool
 	{
 		$payload = Resolved_Value::payload($type);
 		return $payload?->scalar_kind() === value_kind::string && type_registry::specialize('nullable', $payload) === $type;

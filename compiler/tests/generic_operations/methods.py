@@ -9,6 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from counts import invoke, measure, service
+from policy import check
 
 FREE = {
     'pick': '(int &$i,T $a,T $b):T { return match ($i++) { 0=>$a, default=>$b }; }',
@@ -56,6 +57,38 @@ function {name}():void {{
     return '\n'.join(['data struct Duo<A,B> { public A $a; public B $b;', *methods, '}', *source, 'return 8;']), ''.join(expected).encode()
 
 
+def unavailable(work, sdk):
+    source = """data struct Wrapper<A> {
+    public A $value;
+    public function noisy<B>(B $x):B { echo "read"; return $x; }
+}
+$b Wrapper<int>={value:7};
+$v=$b->noisy<string>("name");
+return 8;"""
+    # Report the operation and the original call, including both independent binders.
+    error = check(work / 'operation', sdk, source)
+    assert 'main.phs:6:4:' in error and 'main.phs:3:' in error, error
+    assert 'Unavailable shared implementation for Wrapper::noisy<A=int64, B=string>' in error, error
+    reason = 'element.output_type' if sdk else 'element.statement_form'
+    assert reason in error, error
+    relay = '    public function read<B>(B $x):B { return $this->noisy<B>($x); }'
+    chain = source.replace('    public function noisy', relay + '\n    public function noisy').replace('$b->noisy', '$b->read')
+    error = check(work / 'chain', sdk, chain)
+    assert 'main.phs:7:4:' in error and 'Wrapper::read<A=int64, B=string>' in error, error
+    assert 'read -> noisy' in error and reason in error and 'main.phs:4:' in error, error
+    # The unsupported output must not hide a changed recursive binder, even for coincident actuals.
+    recursive = source.replace('):B { echo "read"; return $x;', '):void { echo "read"; $this->noisy<A>($this->value);')
+    recursive = recursive.replace('$v=$b->noisy<string>("name")', '$b->noisy<int>(1)')
+    error = check(work / 'recursion', sdk, recursive)
+    assert 'main.phs:3:' in error and 'Recursive generic method calls cannot change the specialization: Wrapper::noisy' in error, error
+    # The body now shares, but this nullable owner cannot supply its field descriptor.
+    source = source.replace('echo "read"; ', '').replace('string>("name")', '?string>(null)')
+    error = check(work / 'provider', sdk, source)
+    assert 'main.phs:6:4:' in error and 'main.phs:3:' in error, error
+    assert 'Unavailable descriptor for Wrapper::noisy<A=int64, B=nullable<string>>' in error, error
+    assert 'plan.record_provider' in error, error
+
+
 def verify(work, sdk):
     os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
     source, expected = program()
@@ -88,6 +121,7 @@ def verify(work, sdk):
     names.extend(f'Q_3_Duo_member_{len(name)+7}_shared_{name}' for name in METHODS)
     assert Counter(shared) == Counter(names), shared
     assert Counter(concrete) == Counter('special_' + name for name in FREE | METHODS for _ in range(2)), concrete
+    unavailable(work, sdk)
     print('LLVM 2' if sdk else 'C++', len(shared), 'shared bodies,', len(concrete), 'explicit specializations')
 
 

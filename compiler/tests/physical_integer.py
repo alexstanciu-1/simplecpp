@@ -24,10 +24,13 @@ def observe(program):
         assert (run.returncode, run.stdout, run.stderr) == wanted, (program, count, run, wanted)
 
 
-def runtime_program(sdk, work, mode, installed=False):
+def runtime_program(sdk, work, route, installed=False):
     work.mkdir()
-    env = dict(os.environ, XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared', SCPP_SHARED_GENERICS=mode)
+    env = dict(os.environ, XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     app = shutil.copytree(Path(__file__).resolve().with_name('physical_integer'), work / 'app')
+    if route == 'concrete':
+        source = app / 'main.phs'
+        source.write_text(re.sub(r'^function (\w+)<', r'#[Specialize] function \1<', source.read_text(), flags=re.M))
     if installed:
         executable = subprocess.check_output([sdk / 'scpp', 'build', app], cwd=work, env=env, text=True).strip()
         generated = app / '.scpp/debug/compiler/generated'
@@ -45,19 +48,19 @@ def runtime_program(sdk, work, mode, installed=False):
     ir = (generated / bundle['sources'][bundle['entry']]).read_text()
     bodies = sorted(re.findall(r'^define i64 @fn_g\.(\w+)\(', ir, re.M))
     expected = ['apply', 'combine', 'divide', 'mixed_width', 'narrow', 'step']
-    assert bodies == ([] if mode == '0' else expected), bodies
+    assert bodies == ([] if route == 'concrete' else expected), bodies
     return Path(executable)
 
 
 def verify(sdk, work, installed):
-    modes = {'concrete': '0', 'shared': 'unified'}
-    prove(work, 'physical_integer.php', check_copy=False, cases=modes)
-    for route, mode in modes.items():
+    routes = ('concrete', 'shared')
+    prove(work, 'physical_integer.php', check_copy=False, cases=routes)
+    for route in routes:
         observe(work / route / 'program')
-        observe(runtime_program(sdk, work / ('llvm-' + route), mode))
+        observe(runtime_program(sdk, work / ('llvm-' + route), route))
         print(route, 'C++ and Runtime 2 integer operations passed')
     if installed:
-        observe(runtime_program(installed, work / 'installed', modes['shared'], installed=True))
+        observe(runtime_program(installed, work / 'installed', 'shared', installed=True))
         print('Installed Runtime 2 shared integer operations passed')
 
 

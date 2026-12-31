@@ -310,8 +310,9 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_callback_invoke) {
+				$output = self::sparse_operand($step->output);
 				$text .= "    { auto& cb = *static_cast<const scpp_generic::callback*>({$step->callback->name});"
-					. " cb.invoke(cb.target, {$step->input->name}, {$step->output->name}); }\n";
+					. " cb.invoke(cb.target, {$step->input->name}, $output); }\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_construct) {

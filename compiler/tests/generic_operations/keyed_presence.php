@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once ($argv[1] ?? dirname(__DIR__, 3)) . '/compiler/boot.php';
-putenv('SCPP_SHARED_GENERICS=unified');
+Generic_Policy::select_projected_locals(isset($argv[1]));
 $publication = new Symbol_Publication();
 $source = new source_file('keyed.phs', 'function provider<T>(T $x):T { return $x; } return 8;', flavor::php);
 $file = (new Source_Frontend())->collect($source, $publication);
@@ -23,7 +23,7 @@ foreach ([$header, $old] as $data) {
 	if ($loaded->interface_data() !== $data) throw new \RuntimeException('Map presence changed on installation');
 	foreach ([type_int64::instance(), type_nullable_int64::instance(), type_nullable_bool_t::instance(), type_nullable_string::instance()] as $type) {
 		$binding = generic_call_binding::bind($family, $fn, [$type]);
-		$expected = $type === type_int64::instance() || ($data === $header && $type !== type_nullable_string::instance());
+		$expected = $type === type_int64::instance() || ($data === $header && (isset($argv[1]) || $type !== type_nullable_string::instance()));
 		if (!$binding || $loaded->supplies($binding, []) !== $expected) throw new \RuntimeException("Invalid map presence provider for $type->name");
 	}
 }

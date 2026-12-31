@@ -196,6 +196,7 @@ function apply_callback_vector(const string &$pattern, const CallbackRenderers &
     }
 }
 
+#[Specialize]
 function collect_callback_hash<K>(const string &$pattern, const CallbackRenderers &$renderers,
                                   const hash<string,K> &$subject, int $limit, int &$count, int $flags,
                                   hash<string,K> &$output): bool where K:HashKey {

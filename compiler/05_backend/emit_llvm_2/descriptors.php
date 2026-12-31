@@ -296,7 +296,11 @@ IR;
 		}
 		if ($role === descriptor_role::presence) {
 			$name = "@physical.$id";
-			$body = $slot === 'always' ? 'ret i64 1' : "%tag = load i64, ptr %p, align 1\n  ret i64 %tag";
+			$body = match ($slot) {
+				'always' => 'ret i64 1',
+				'word' => "%tag = load i64, ptr %p, align 1\n  ret i64 %tag",
+				'text' => "%live = call i1 " . $this->nullable_ops('nullable_string') . ".present(ptr %p)\n  %word = zext i1 %live to i64\n  ret i64 %word",
+			};
 			$this->globals[$name] = "define internal i64 $name(ptr %p) nounwind {\n  $body\n}\n";
 			return $name;
 		}

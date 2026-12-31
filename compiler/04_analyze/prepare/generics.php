@@ -401,16 +401,15 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return Generic_Routes::unavailable($fn, 'binding.signature', __METHOD__, __LINE__);
 		$binders = array_values($fn->generic_arguments);
 		$binding = new self($family, $arguments);
-		$unified = Generic_Policy::route() === 'unified';
-		if ($unified) require_once __DIR__ . '/shared_generics.php';
-		if ($unified && $symbols && $dependencies && (Collection_Roles::mask($fn->return_type_def())
+		require_once __DIR__ . '/shared_generics.php';
+		if ($symbols && $dependencies && (Collection_Roles::mask($fn->return_type_def())
 			|| array_any($fn->parameters, static fn($p) => record_projection::row($p->type_def()) !== null || record_projection::fixed_reference($p) !== null))
 			&& array_all($fn->parameters, static fn($p) => $p->effective_default() === null)) {
 			return $binding->bind_application($fn, $symbols, $dependencies);
 		}
-		$collection = $unified ? Element_Contract::receiver($fn) : null;
-		$reference = $unified && Element_Contract::has_destination($fn);
-		$ordinary = $unified && ($collection || ($reference && $fn->return_type_def()->return_behavior() === return_behavior::no_value) || Physical_Storage::direct_field_word($fn->return_type_def()) || in_array($fn->return_type_def(), $binders, true))
+		$collection = Element_Contract::receiver($fn);
+		$reference = Element_Contract::has_destination($fn);
+		$ordinary = ($collection || ($reference && $fn->return_type_def()->return_behavior() === return_behavior::no_value) || Physical_Storage::direct_field_word($fn->return_type_def()) || in_array($fn->return_type_def(), $binders, true))
 			&& (array_all($arguments, Element_Provider::borrow(...))
 				|| ($collection instanceof buffer_type_definition && Generic_Policy::compact_buffers()
 					&& array_all($arguments, Element_Provider::range(...))));
@@ -472,8 +471,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$input = $type->inputs[0];
 		if ($input instanceof generic_parameter_type) return true;
 		return match ($type->input_mode(0)) {
-			passing_mode::reference => $input->signed_word_scalar(),
-			passing_mode::readonly_reference => $input->signed_word_scalar()
+			passing_mode::reference => Physical_Storage::normalized_word_slot($input),
+			passing_mode::readonly_reference => Physical_Storage::normalized_word_slot($input)
 				|| (native_index_layout::of($input) === native_index_layout::dense && vector_storage_kind::of($input) !== null),
 			passing_mode::value => Physical_Storage::direct_field_word($input) || Physical_Storage::byte_member($input)
 				|| Resolved_Value::storage_mode($input) === value_storage_mode::shared,
@@ -563,15 +562,15 @@ final class Generic_Functions
 	/** PROPERTIES */
 	/** @var array<string,generic_function_instance> Concrete argument identities joined with family identity. */
 	private array $instances /** array<string,generic_function_instance> */ = [];
-	/** @var array<int,array<string,bool>> Live caller edges to interned instances. */
-	private array $demands /** array<int,array<string,bool>> */ = [];
+	/** @var array<int,array<string,array{ast_node,?string}>> Live caller edges to interned instances. */
+	private array $demands /** array<int,array<string,array{ast_node,?string}>> */ = [];
 	/** @var array<string,ast_function_declaration> Implementations published by the preceding successful preparation. */
 	private array $published /** array<string,ast_function_declaration> */ = [];
 	/** @var array<string,ast_function_declaration> Live algorithm owners in experimental mode. */
 	public private(set) array $shared = [];
 	/** @var array<int,string> Source owning each live direct call edge. */
 	private array $caller_sources = [];
-	/** @var array<int,list<generic_call_binding>> */
+	/** @var array<int,list<array{generic_call_binding,ast_node}>> */
 	private array $bindings = [];
 	/** @var array<string,generic_visibility> Complete optimizer dependencies by consuming source. */
 	public private(set) array $visibility = [];
@@ -592,13 +591,13 @@ final class Generic_Functions
 
 	/** Give the caller a settled signature and defer body work to its owning source. @param type_definition[] $arguments */
 	public function request(ast_function_body $caller, symbol_entry $family, ast_function_declaration $origin,
-		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies): symbol_entry|generic_call_binding
+		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies, ast_node $site): symbol_entry|generic_call_binding
 	{
-		$binding = Generic_Policy::current() !== '' ? generic_call_binding::bind($family, $origin, $arguments, $symbols, $dependencies) : null;
+		$binding = Generic_Routes::attempt(static fn() => generic_call_binding::bind($family, $origin, $arguments, $symbols, $dependencies), $reason);
 		if ($origin instanceof library_generic) {
 			if (!$binding || (!$caller->parent->is_symbolic_generic() && !$binding->supplies($origin->shared_plan))) {
 				Generic_Routes::decline($caller, 'import.provider', __METHOD__, __LINE__);
-				throw new diagnostic($caller->source(), $caller->byte_start(), 'Unavailable descriptor for imported generic ' . $origin->name());
+				throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable descriptor for imported generic ' . $origin->name());
 			}
 			Generic_Routes::record($origin, 'shared', 'imported', __METHOD__, __LINE__);
 			$binding->publish($origin->shared_plan, null);
@@ -607,16 +606,16 @@ final class Generic_Functions
 		if ($binding !== null) {
 			if (!$caller->parent->is_symbolic_generic()) {
 				$id = spl_object_id($caller);
-				$this->bindings[$id][] = $binding;
+				$this->bindings[$id][] = [$binding, $site];
 				$this->caller_sources[$id] = $caller->dependency_source_key();
 			}
 			return $binding;
 		}
 		Generic_Routes::record($origin, 'request', $origin->physical_specialization ? 'policy.explicit'
-			: (Generic_Policy::current() === '' ? 'policy.disabled' : 'binding.unavailable'), __METHOD__, __LINE__);
+			: 'binding.unavailable', __METHOD__, __LINE__);
 		$key = $this->intern($family, $origin, $arguments, $symbols, $dependencies);
 		if (!$caller->parent->is_symbolic_generic()) {
-			$this->demands[spl_object_id($caller)][$key] = true;
+			$this->demands[spl_object_id($caller)][$key] ??= [$site, $reason];
 			$this->caller_sources[spl_object_id($caller)] = $caller->dependency_source_key();
 		}
 		return $this->instances[$key]->target;
@@ -634,21 +633,23 @@ final class Generic_Functions
 		return $key;
 	}
 
-	/** Resolve only reachable sites once all symbolic summaries are available. @return array<string,bool> */
+	/** Resolve only reachable sites once all symbolic summaries are available. @return array<string,array{ast_node,?string}> */
 	private function resolve_calls(int $id, ?Shared_Generics $graph, scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work): array
 	{
 		$keys = $this->demands[$id] ?? [];
-		foreach ($this->bindings[$id] ?? [] as $binding) {
+		foreach ($this->bindings[$id] ?? [] as [$binding, $site]) {
 			$family = $binding->generic_family;
 			$origin = $family->declaration();
 			// Preserve the prepared call binding. The declaration controls physical publication only.
-			$plan = $origin->physical_specialization ? null : $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding, $dependencies);
+			$reason = null;
+			$plan = $origin->physical_specialization ? null : Generic_Routes::attempt(
+				fn() => $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding, $dependencies), $reason);
 			$fallback = null;
 			if ($plan === null) {
 				Generic_Routes::record($origin, 'request', $origin->physical_specialization ? 'policy.explicit'
-					: ($graph ? 'plan.declined' : 'policy.disabled'), __METHOD__, __LINE__);
+					: 'plan.declined', __METHOD__, __LINE__);
 				$key = $this->intern($family, $origin, $binding->generic_arguments, $symbols, $dependencies);
-				$keys[$key] = true;
+				$keys[$key] ??= [$site, $reason];
 				$fallback = $this->instances[$key]->target;
 			}
 			if ($binding->publish($plan, $fallback)) $work?->change_source($this->caller_sources[$id]);
@@ -699,14 +700,14 @@ final class Generic_Functions
 		$pending = [];
 		foreach ($this->demands + $this->bindings as $caller => $_) {
 			if (!isset($private_bodies[$caller])) {
-				foreach ($this->resolve_calls($caller, $graph, $symbols, $dependencies, $work) as $key => $_) $pending[$key] = [];
+				foreach ($this->resolve_calls($caller, $graph, $symbols, $dependencies, $work) as $key => $request) $pending[$key] ??= [[], $request];
 			}
 		}
 		$seen = [];
 		$prepared = 0;
 		while ($pending !== []) {
 			$key = array_key_first($pending);
-			$ancestors = $pending[$key];
+			[$ancestors, [$site, $reason]] = $pending[$key];
 			unset($pending[$key]);
 			if (isset($seen[$key])) continue;
 			$seen[$key] = true;
@@ -719,7 +720,8 @@ final class Generic_Functions
 				$this->signature($item, $origin, $symbols, $dependencies);
 			}
 			$function = $item->function;
-			if (!$origin->physical_specialization && $graph && $origin->generic_summary?->record && $graph->demand($origin, $symbols, $function->dependency_source_key(), $function)) {
+			if (!$origin->physical_specialization && $graph && $origin->generic_summary?->record && Generic_Routes::attempt(
+				static fn() => $graph->demand($origin, $symbols, $function->dependency_source_key(), $function), $reason)) {
 				if (!$function->shared_body && ($prior = $function->optional_body())) {
 					$dependencies->forget($prior);
 					$prior->reset_preparation();
@@ -728,8 +730,10 @@ final class Generic_Functions
 				$function->bind_shared_body($origin);
 				continue;
 			}
-			Generic_Routes::record($origin, 'concrete', $origin->physical_specialization ? 'policy.explicit'
-				: ($graph ? 'function.fallback' : 'policy.disabled'), __METHOD__, __LINE__);
+			if (!$origin->physical_specialization) {
+				throw Generic_Routes::failure($origin, $site, $item->arguments, $reason ?? 'plan.provider');
+			}
+			Generic_Routes::record($origin, 'concrete', 'policy.explicit', __METHOD__, __LINE__);
 			$function->bind_shared_body(null);
 			if ($function->optional_body() === null) Parser::generic_body($function);
 			$body = $function->body();
@@ -739,12 +743,12 @@ final class Generic_Functions
 				++$prepared;
 			}
 			$ancestors[$item->family_key] = $key;
-			foreach ($this->resolve_calls(spl_object_id($body), $graph, $symbols, $dependencies, $work) as $callee => $_) {
+			foreach ($this->resolve_calls(spl_object_id($body), $graph, $symbols, $dependencies, $work) as $callee => $request) {
 				$family = $this->instances[$callee]->family_key;
 				if (isset($ancestors[$family]) && $ancestors[$family] !== $callee) {
 					throw new diagnostic($origin->source(), $origin->byte_start(), 'Recursive generic calls cannot change the type argument: ' . $family);
 				}
-				$pending[$callee] ??= $ancestors;
+				$pending[$callee] ??= [$ancestors, $request];
 			}
 		}
 		foreach ($this->published as $key => $previous) {
@@ -1039,7 +1043,7 @@ final class generic_record_method
 		$this->binding = $binding;
 	}
 
-	/** The abstract header or an actual fallback needs a publishable slot. */
+	/** Abstract headers and explicitly specialized implementations use a publishable slot. */
 	public function slot(): symbol_entry
 	{
 		return $this->target ??= new symbol_entry();
@@ -1058,8 +1062,8 @@ final class Generic_Record_Methods
 	/** PROPERTIES */
 	/** @var array<string,generic_record_method> Canonical receiver, authored method, and optional method argument. */
 	private array $methods /** array<string,generic_record_method> */ = [];
-	/** @var array<int,array<string,bool>> Current requests by caller identity. */
-	private array $demands /** array<int,array<string,bool>> */ = [];
+	/** @var array<int,array<string,array{ast_node,?string}>> First requested site per caller and method, released with the dependency watch. */
+	private array $demands /** array<int,array<string,array{ast_node,?string}>> */ = [];
 	/** @var array<int,string> Source for each call that depends on a method convention. */
 	private array $caller_sources = [];
 	/** @var array<string,bool> Abstract check roots in the current publication. */
@@ -1094,13 +1098,14 @@ final class Generic_Record_Methods
 
 	/** Settle the selected signature and defer body work to preparation of the defining source. */
 	public function request(ast_record_declaration $record, ast_function_declaration $origin, scope $symbols,
-		Dependency_Watches $dependencies, ?dependency_watcher $caller, ?type_definition $element = null): symbol_entry|generic_call_binding
+		Dependency_Watches $dependencies, ?dependency_watcher $caller, ?type_definition $element = null, ?ast_node $site = null): symbol_entry|generic_call_binding
 	{
 		$key = ($caller === null ? 'template:' : '') . spl_object_id($record) . ':' . $origin->short_name . ':' . ($element === null ? 'ordinary' : spl_object_id($element));
 		$item = $this->methods[$key] ?? new generic_record_method($record, $origin->short_name, $element);
-		if ($caller && !$item->binding && Generic_Policy::current() !== '') {
+		if ($caller && !$item->binding) {
 			$template = $this->template($record->generic_origin, $origin, $symbols, $dependencies);
-			$binding = generic_call_binding::method($template, $record->definition, $element, $symbols, $dependencies);
+			$binding = Generic_Routes::attempt(static fn() => generic_call_binding::method($template,
+				$record->definition, $element, $symbols, $dependencies), $binding_failure);
 			if ($binding) $item->bind($binding);
 		}
 		if (!$item->binding) $this->settle_signature($item, $origin, $symbols, $dependencies);
@@ -1108,7 +1113,7 @@ final class Generic_Record_Methods
 		if ($caller === null) $this->templates[$key] = true;
 		elseif (!$caller instanceof ast_function_body || !$caller->parent->is_symbolic_generic()) {
 			if ($caller instanceof ast_function_body) $this->caller_sources[spl_object_id($caller)] = $caller->dependency_source_key();
-			$this->demands[spl_object_id($caller)][$key] = true;
+			$this->demands[spl_object_id($caller)][$key] ??= [$site ?? $origin, $binding_failure ?? null];
 		}
 		return $item->binding ?? $item->target;
 	}
@@ -1187,13 +1192,14 @@ final class Generic_Record_Methods
 		}
 		$pending = [];
 		foreach ($this->demands as $caller => $keys) {
-			if (!isset($private_bodies[$caller])) $pending += array_fill_keys(array_keys($keys), []);
+			if (isset($private_bodies[$caller])) continue;
+			foreach ($keys as $key => $request) $pending[$key] ??= [[], $request];
 		}
 		$seen = $this->templates;
 		$prepared = 0;
 		while ($pending !== []) {
 			$key = array_key_first($pending);
-			$ancestors = $pending[$key];
+			[$ancestors, [$site, $failure]] = $pending[$key];
 			unset($pending[$key]);
 			if (isset($seen[$key])) continue;
 			$item = $this->methods[$key];
@@ -1204,7 +1210,8 @@ final class Generic_Record_Methods
 			$binding = $item->binding;
 			$abstract = $origin->shared_body;
 			if (!$origin->physical_specialization && $graph && $binding && $abstract?->generic_summary?->record
-				&& ($plan = $graph->demand($abstract, $symbols, $item->record->definition->dependency_source_key(), $binding, $dependencies))) {
+				&& ($plan = Generic_Routes::attempt(static fn() => $graph->demand($abstract, $symbols,
+					$item->record->definition->dependency_source_key(), $binding, $dependencies), $failure))) {
 				if ($binding->publish($plan, null)) $work?->change_source($item->record->definition->dependency_source_key());
 				if ($old = $item->target?->declaration()) {
 					$this->retire($old, $dependencies);
@@ -1212,12 +1219,17 @@ final class Generic_Record_Methods
 				}
 				continue;
 			}
-			if (!$origin->physical_specialization) Generic_Routes::record($origin, 'declined', !$graph ? 'policy.disabled'
-				: (!$binding ? 'method.binding' : (!$abstract?->generic_summary?->record ? 'method.summary' : 'method.plan')), __METHOD__, __LINE__);
-			if ($family->installed) throw new diagnostic($origin->source(), $origin->byte_start(), 'Unavailable installed member storage: ' . $origin->name());
+			if (!$origin->physical_specialization) {
+				Generic_Routes::record($origin, 'declined', $reason = !$binding ? 'method.binding'
+					: (!$abstract?->generic_summary?->record ? 'method.summary' : 'method.plan'), __METHOD__, __LINE__);
+				$arguments = $item->record->definition->application->arguments;
+				if ($item->element) $arguments[] = $item->element;
+				throw Generic_Routes::failure($abstract ?? $origin, $site, $arguments, $failure ?? $reason);
+			}
+			if ($family->installed) throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable installed member storage: ' . $origin->name());
 			$this->settle_signature($item, $origin, $symbols, $dependencies);
 			$method = $item->target?->declaration();
-			Generic_Routes::record($origin, 'concrete', $origin->physical_specialization ? 'policy.explicit' : 'method.instance', __METHOD__, __LINE__);
+			Generic_Routes::record($origin, 'concrete', 'policy.explicit', __METHOD__, __LINE__);
 			if ($binding?->publish(null, $item->target)) $work?->change_source($method->dependency_source_key());
 			if ($method->optional_body() === null) Parser::generic_body($method);
 			$body = $method->body();
@@ -1228,13 +1240,13 @@ final class Generic_Record_Methods
 			}
 			if (!$method->is_symbolic_generic()) $origin->root()->publish_generic_method($method);
 			if ($item->element !== null) $ancestors[$origin->name()] = $key;
-			foreach ($this->demands[spl_object_id($body)] ?? [] as $callee => $_) {
+			foreach ($this->demands[spl_object_id($body)] ?? [] as $callee => $call) {
 				$target = $this->methods[$callee];
 				$name = $target->binding?->name() ?? $target->origin->name();
 				if (isset($ancestors[$name]) && $ancestors[$name] !== $callee) {
 					throw new diagnostic($origin->source(), $origin->byte_start(), 'Recursive generic method calls cannot change the specialization: ' . $name);
 				}
-				$pending[$callee] ??= $ancestors;
+				$pending[$callee] ??= [$ancestors, $call];
 			}
 		}
 		foreach (array_diff_key($this->methods, $seen) as $key => $item) {

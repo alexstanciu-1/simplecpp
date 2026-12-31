@@ -159,6 +159,13 @@ function lower_local_buffers(string $client): structured_unit
 			$b->construct_next($x);
 			return $b->read_initialized(0);
 		}
+		#[Specialize]
+		function typed_inline<T>(T $x):T {
+			$b buffer<T,2>;
+			$b->construct_next($x);
+			return $b->read_initialized(0);
+		}
+		#[Specialize]
 		function oversized<T>(T $x):T {
 			$b buffer<T,100>;
 			$b->construct_next($x);
@@ -171,6 +178,19 @@ function lower_local_buffers(string $client): structured_unit
 	return (new Lowering_Publication($program))->finish()['locals.phs'];
 }
 
+foreach ([
+	'struct Large { public int $a; public int $b; public int $c; public int $d; } $v Large; $copy = via_inline<Large>($v); return 0;',
+	'$v ?string = null; $copy = via_inline<?string>($v); return 0;',
+] as $client) {
+	try {
+		lower_local_buffers($client);
+		throw new \RuntimeException('Missing fixed transport silently specialized');
+	}
+	catch (diagnostic|diagnostic_group $error) {
+		if (!str_contains($error->getMessage(), 'Unavailable descriptor for via_inline')) throw $error;
+	}
+}
+
 $unit = lower_local_buffers(<<<'PHS'
 	struct Large { public int $a; public int $b; public int $c; public int $d; }
 	$n byte = 255;
@@ -178,7 +198,7 @@ $unit = lower_local_buffers(<<<'PHS'
 	echo via_inline<int>(529), (int)via_inline<byte>($n);
 	echo oversized<int>(529);
 	$value Large;
-	$copy = via_inline<Large>($value);
+	$copy = typed_inline<Large>($value);
 	return 0;
 	PHS);
 $ir = (new Llvm2_Renderer())->render($unit, 'locals.phs');
@@ -192,7 +212,7 @@ if (substr_count($ir, 'define i64 @fn_g.via_heap(ptr %layout0, ptr %d0, ptr %str
 // Text publication is optional in the compiler checkout. Check lowering before target validation.
 $unit = lower_local_buffers(<<<'PHS'
 	$text ?string = null;
-	$again = via_inline<?string>($text);
+	$again = typed_inline<?string>($text);
 	echo via_heap<string>("abcdefghijklmnopqrstuvwxyz");
 	echo via_inline<string>("abcdefghijklmnopqrstuvwxyz");
 	return 0;

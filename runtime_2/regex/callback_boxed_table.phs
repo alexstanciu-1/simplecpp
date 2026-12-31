@@ -37,6 +37,7 @@ export function callback_table_boxed_vector(const hash<function<string(mixed)>,s
     return move($values);
 }
 
+#[Specialize]
 function collect_boxed_callback_table_hash<K>(const hash<function<string(mixed)>,string> &$pattern, const hash<string,K> &$subject,
                                               int $limit, int &$count, int $flags, hash<string,K> &$output): bool where K:HashKey {
     validate_boxed_callback_table($limit, $flags);
