@@ -1,7 +1,13 @@
 namespace filesystem;
 
 export function write_bytes(const string &$path, const string &$data): result<int> {
-    return filesystem_write_bytes($path, $data);
+    $code = 0;
+    $native = 0;
+    $count = filesystem_write_bytes($path, $data, $code, $native);
+    if ($count === -1) { return host_failure("fs_put: path contains a NUL byte", 0, 0); }
+    if ($count === -2) { return host_failure("fs_put: cannot open file", $code, $native); }
+    if ($count < 0) { return host_failure("fs_put: cannot write complete file", $code, $native); }
+    return $count;
 }
 
 export function write_bytes_or_false(const string &$path, const string &$data): result_or_false<int> {

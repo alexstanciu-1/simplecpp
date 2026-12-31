@@ -455,7 +455,7 @@ echo $error->get_message(),":",$stamp->mtime,":",$stamp->size;
             manifest[key] for key in ('support_sources', 'native_sources', 'helper_calls', 'bindings'))
     check_source('stamp-no-general', 'fs_file_stamp("no path");', 'Unknown function: fs_file_stamp', general_api=False)
     check_source('stamp-no-grant', '$stamp file_stamp;', 'Unknown or unsupported type: file_stamp', dependencies={})
-    check_source('stamp-private-stat', '$mtime=0; $size=0; filesystem_path_stat_words("",$mtime,$size);',
+    check_source('stamp-private-stat', '$mtime=0; $size=0; $regular=0; filesystem_path_stat_words("",$mtime,$size,$regular);',
                  'Unknown function: filesystem_path_stat_words')
     print('Installed nominal file_stamp passed across units in debug and release', flush=True)
 

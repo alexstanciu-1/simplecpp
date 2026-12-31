@@ -94,7 +94,7 @@ final class Project_Changes
 	 */
 	public static function capture(compilation_session $session, string $facts, string $output, array $optimize_functions /** list<string> */ = []): project_input_snapshot
 	{
-		if ($session->type_availability->interface_digest !== null) library_package::check_target($facts);
+		if ($session->type_availability->interface_digest !== null) library_package::check_target($facts, $session->runtime_2);
 		clearstatcache();
 		$files = [];
 		$modules = [];
@@ -110,9 +110,9 @@ final class Project_Changes
 		}
 		if ($session->generated_directory !== null) {
 			clearstatcache(true);
-			if (readlink($session->generated_directory) !== $session->generated_target) throw new \RuntimeException('Generator output changed during compilation; retry');
+			if (Generator_Publication::current($session->generated_directory) !== $session->generated_target) throw new \RuntimeException('Generator output changed during compilation; retry');
 			$dependency_roots[realpath($session->generated_directory)] = true;
-			$dependency_roots[$session->entry->root . '/.scpp-generations'] = true;
+			$dependency_roots[realpath($session->entry->root . '/.scpp-generations')] = true;
 		}
 		foreach ($session->modules as $name => $module)
 		{
@@ -124,7 +124,7 @@ final class Project_Changes
 			}
 			$sources = [];
 			foreach (($module === $session->entry || $session->runtime_2) ? $module->sources : [] as $unit) {
-				$path = $module->root . '/' . $unit->path;
+				$path = $unit->disk_path;
 				self::file($path, $files);
 				$sources[$unit->path] = new project_source_stamp($unit->flavor, $files[$path], null);
 				$source_paths[$path] = true;
@@ -164,7 +164,7 @@ final class Project_Changes
 
 	/** Confirm ambiguous source stamps on a private snapshot. @param string[][] $settled */
 	public static function confirm(project_input_snapshot $state, ?project_input_snapshot $baseline,
-		array &$settled /** array<string,list<string>> */): project_input_snapshot
+		array &$settled /** array<string,list<string>> */, ?compilation_session $session = null): project_input_snapshot
 	{
 		$digests = [];
 		foreach ($baseline?->modules ?? [] as $name => $module) {
@@ -173,7 +173,8 @@ final class Project_Changes
 				$source = $state->modules[$name]->sources[$path] ?? null;
 				if ($source === null || $old->stat->mtime !== $source->stat->mtime || $old->stat->size !== $source->stat->size) continue;
 				$started = time();
-				$digests[$name][$path] = self::digest($state->modules[$name]->root . '/' . $path);
+				$disk = $session?->modules[$name]->sources[$path]->disk_path ?? $state->modules[$name]->root . '/' . $path;
+				$digests[$name][$path] = self::digest($disk);
 				if (!self::needs_confirmation($source->stat->mtime, $started)) $settled[$name][] = $path;
 			}
 		}
@@ -208,7 +209,7 @@ final class Project_Changes
 		$previous_sources = self::sources($previous);
 		foreach ($session->units() as $unit)
 		{
-			$path = $unit->disk_path;
+			$path = $unit->module->root . '/' . $unit->path;
 			if (!isset($current_sources[$path])) {
 				continue;
 			}

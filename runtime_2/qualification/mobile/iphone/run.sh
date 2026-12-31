@@ -16,7 +16,7 @@ if [[ ! "$timeout" =~ ^[1-9][0-9]*$ ]]; then
   echo 'SCPP_IOS_SMOKE_TIMEOUT must be a positive number of seconds' >&2
   exit 2
 fi
-triple=$(python3 "$root/verify.py" bundle "$bundle" "$expected")
+triple=$(python3 -B "$root/verify.py" bundle "$bundle" "$expected")
 if [[ $(uname -s):$(uname -m) != Darwin:arm64 ]]; then
   echo 'The iPhone smoke needs an ARM64 macOS host with Xcode and an installed iPhone Simulator runtime' >&2
   exit 1
@@ -33,57 +33,62 @@ except subprocess.TimeoutExpired as error:
 ' "$@"
 }
 
-device_info=$(run_for 20 xcrun simctl list devices available --json | python3 -c '
-import json, sys
-requested = sys.argv[1]
-devices = [device for group in json.load(sys.stdin)["devices"].values() for device in group
-           if device.get("isAvailable") and device["name"].startswith("iPhone")
-           and device["state"] in ("Booted", "Booting", "Shutdown")
-           and (not requested or device["udid"] == requested)]
-if not devices:
-    raise SystemExit("No usable iPhone Simulator. Install a Simulator runtime or select an available iPhone UDID.")
-device = min(devices, key=lambda row: ("Booted", "Booting", "Shutdown").index(row["state"]))
-print(device["udid"], device["state"])
-' "$requested")
-read -r device state <<< "$device_info"
-
 mkdir -- "$output"
 output=$(cd -- "$output" && pwd)
+case ${SCPP_IOS_REQUIRE_MINIMUM:-0} in
+  0) policy=prefer ;;
+  1) policy=minimum ;;
+  *) echo 'SCPP_IOS_REQUIRE_MINIMUM must be 0 or 1' >&2; exit 2 ;;
+esac
+device_info=$(run_for 30 xcrun simctl list --json |
+  python3 -B "$root/simulator.py" --reports "$output/reports" --udid "$requested" --policy "$policy")
+read -r device state label <<< "$device_info"
+reports="$output/reports/$label"
+cat "$reports/simulator.json"
 app="$output/SimpleCppRuntime2IPhoneSmoke.app"
 executable="$app/SimpleCppRuntime2IPhoneSmoke"
-reports="$output/reports"
-mkdir -- "$app" "$reports"
+mkdir -- "$app"
 sdk="$output/sdk"
 mkdir -- "$sdk"
 archive="$sdk/libscpp_embedded_smoke_v1.a"
 cp -- "$bundle/manifest.json" "$output/sdk-manifest.json"
 cp -- "$bundle/manifest.json" "$bundle/embedded_smoke.h" "$bundle/libscpp_embedded_smoke_v1.a" "$sdk/"
-snapshot_triple=$(python3 "$root/verify.py" bundle "$sdk" "$expected")
+snapshot_triple=$(python3 -B "$root/verify.py" bundle "$sdk" "$expected")
 [[ "$snapshot_triple" == "$triple" ]]
 cp -- "$root/Info.plist" "$app/Info.plist"
 bundle_id="dev.simplecpp.runtime2.iphone-smoke.$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 minimum=${triple#arm64-apple-ios}
 minimum=${minimum%-simulator}
+# The iOS 18.0 installer rejects a plist requiring 18.0.0. Keep the LLVM
+# triple intact and omit only a redundant third zero component in the plist.
+if [[ "$minimum" =~ ^[0-9]+\.[0-9]+\.0$ ]]; then minimum=${minimum%.0}; fi
 plutil -replace CFBundleIdentifier -string "$bundle_id" "$app/Info.plist"
 plutil -insert MinimumOSVersion -string "$minimum" "$app/Info.plist"
+plutil -extract MinimumOSVersion raw -o - "$app/Info.plist" > "$reports/minimum.log"
+[[ "$(cat "$reports/minimum.log")" == 18.0 ]]
 
-sysroot=$(run_for 20 xcrun --sdk iphonesimulator --show-sdk-path)
+# First Xcode invocations after installing a runtime can exceed 20 seconds.
+inspect_timeout=20
+if [[ "$policy" == minimum ]]; then inspect_timeout=120; fi
+sysroot=$(run_for "$inspect_timeout" xcrun --sdk iphonesimulator --show-sdk-path)
 run_for 120 xcrun --sdk iphonesimulator clang -target "$triple" -isysroot "$sysroot" \
   -fobjc-arc -Wall -Wextra -Werror -I"$sdk" "$root/main.m" "$archive" \
   -framework Foundation -framework UIKit -framework WebKit \
   -Xlinker -map -Xlinker "$output/link-map.log" -o "$executable"
+python3 -B "$root/verify.py" simulator-binary "$executable"
+run_for "$inspect_timeout" xcrun vtool -show-build "$executable" > "$reports/simulator-build.log"
 grep -F "$archive(" "$output/link-map.log" > "$output/linked-archive.log"
-run_for 20 xcrun --sdk iphonesimulator otool -L "$executable" > "$output/libraries.log"
+run_for "$inspect_timeout" xcrun --sdk iphonesimulator otool -L "$executable" > "$output/libraries.log"
 if grep -Eq 'libc\+\+|libstdc\+\+' "$output/libraries.log"; then
   echo 'Unexpected direct C++ dependency' >&2
   exit 1
 fi
-run_for 30 codesign --force --sign - "$app"
-if [[ "$state" == Shutdown ]]; then
-  run_for 30 xcrun simctl boot "$device"
-fi
-run_for 180 xcrun simctl bootstatus "$device" -b
-run_for 120 xcrun simctl install "$device" "$app"
+run_for 120 codesign --force --sign - "$app"
+# A newly imported runtime can spend more than 30 seconds starting CoreSimulator.
+# Let bootstatus start a shut-down device and wait for migration in one bounded call.
+echo "Waiting for iPhone Simulator $device (initial state $state)"
+run_for 420 xcrun simctl bootstatus "$device" -b 2>&1 | tee "$reports/boot.log"
+run_for 240 xcrun simctl install "$device" "$app"
 finish() {
   local result=$?
   if (( result != 0 )); then
@@ -95,7 +100,8 @@ finish() {
 }
 trap finish EXIT
 container=$(run_for 60 xcrun simctl get_app_container "$device" "$bundle_id" data)
-run_for 150 xcrun simctl launch "$device" "$bundle_id" 2>&1 | tee "$output/launch.log"
+# CoreSimulatorBridge allows 300 seconds for a cold launch after migration.
+run_for 330 xcrun simctl launch "$device" "$bundle_id" 2>&1 | tee "$output/launch.log"
 
 deadline=$((SECONDS + timeout))
 until [[ -f "$container/Documents/report.json" ]]; do
@@ -111,4 +117,4 @@ for phase in initial attached detached; do
     cp -- "$container/Documents/$phase.json" "$reports/"
   fi
 done
-python3 "$root/verify.py" report "$reports"
+python3 -B "$root/verify.py" report "$reports" --policy "$policy"

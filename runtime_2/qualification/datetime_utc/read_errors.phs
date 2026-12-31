@@ -1,0 +1,28 @@
+$args = cli_arguments();
+$role = $args[1];
+$word = -17;
+$text = "prior";
+try {
+    if ($role === "wall") { $word = dt_now(); }
+    else if ($role === "mono") { $word = dt_monotonic_ms(); }
+    else if ($role === "microtime") { $text = microtime(); }
+    else if ($role === "local") { $text = dt_format_now("Y"); }
+    else if ($role === "date") { $text = date("U", null); }
+    else if ($role === "parse") { take($word, $ok) = strtotime("now"); }
+    else { return 1; }
+    return 2;
+} catch (Exception $error) {
+    if ($word !== -17 || $text !== "prior" || $error->get_file() !== "" || $error->get_line() !== 0) { return 3; }
+    echo $error->get_message(), "|";
+    try { throw $error; }
+    catch (SystemException $failure) {
+        if ($failure->domain !== SystemErrorDomain::Posix) { return 4; }
+        if ($failure->native_code === 5 && $failure->status !== SystemStatus::IoError) { return 5; }
+        if ($failure->native_code === 22 && $failure->status !== SystemStatus::InvalidArgument) { return 6; }
+        echo $failure->native_code;
+    }
+    catch (Exception $ordinary) { echo "ordinary"; }
+}
+if (date("U", 0) !== "0") { return 7; }
+take($word, $valid) = strtotime("", 0);
+if ($valid || $word !== -17) { return 8; }

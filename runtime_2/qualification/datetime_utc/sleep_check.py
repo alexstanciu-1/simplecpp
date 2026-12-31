@@ -51,6 +51,12 @@ echo "before|";
 try {
     relay_sleep($millis);
     echo "after";
+} catch (SystemException $failure) {
+    if ($failure->domain !== SystemErrorDomain::Posix) { return 1; }
+    echo $failure->get_message(),"|",$failure->get_file(),"|",$failure->get_line(),"|",$failure->native_code;
+    if ($failure->status === SystemStatus::InvalidArgument) { echo "|invalid"; }
+    else if ($failure->status === SystemStatus::IoError) { echo "|io"; }
+    else { return 2; }
 } catch (Exception $failure) {
     echo $failure->get_message(),"|",$failure->get_file(),"|",$failure->get_line();
 }
@@ -71,6 +77,7 @@ hook = work/'sleep-hook.c'
 hook.write_text(r'''
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -103,6 +110,7 @@ int clock_nanosleep(clockid_t clock, int flags, const struct timespec *request, 
         remaining->tv_sec = left_seconds;
         remaining->tv_nsec = left_nanos;
     }
+    errno = EACCES;  // clock_nanosleep returns its error directly.
     return status;
 }
 
@@ -118,11 +126,11 @@ run(['clang', '-std=c17', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', hoo
 plan = work/'plan'
 
 
-def observe(millis, rows, *, failed=False):
+def observe(millis, rows, *, failed=False, native=b""):
     plan.write_text(''.join(' '.join(map(str, row))+'\n' for row in rows))
     env = {**os.environ, 'LC_ALL': 'C', 'LD_PRELOAD': str(shared), 'PROBE_SLEEP_PLAN': str(plan)}
     assert run([exe, str(millis)], env=env, timeout=3) == (
-        b'before|datetime host sleep failed||0' if failed else b'before|after'
+        b'before|datetime host sleep failed||0' + native if failed else b'before|after'
     ), (millis, rows)
 
 
@@ -138,9 +146,14 @@ observe(2*86_400_000+1_250, [day, day, (1, 250_000_000, 0, 0, 0)])
 observe(86_400_005, [(86400, 0, 4, 86399, 937_500_000), (86399, 937_500_000, 4, 0, 500_000),
                     (0, 500_000, 0, 0, 0), (0, 5_000_000, 0, 0, 0)])
 observe(1, [(0, 1_000_000, 4, 0, 0), (0, 0, 0, 0, 0)])
-observe((1 << 63)-1, [day, day, (86400, 0, 22, 0, 0)], failed=True)
+observe((1 << 63)-1, [day, day, (86400, 0, 22, 0, 0)], failed=True, native=b"|22|invalid")
+observe(1, [(0, 1_000_000, 4, 0, 900), (0, 900, 5, 0, 0)], failed=True, native=b"|5|io")
 for seconds, nanos in ((-1, 0), (0, -1), (0, 1_000_000_000), (86400, 1), (86401, 0)):
     observe(1, [(0, 1_000_000, 4, seconds, nanos)], failed=True)
+
+exe = Path(os.fsdecode(run([php, stage/'scpp', 'build', app, '--release']).strip()))
+observe(1, [(0, 1_000_000, 4, 0, 900), (0, 900, 5, 0, 0)], failed=True, native=b"|5|io")
+observe(1, [(0, 1_000_000, 4, 0, 1_000_000_000)], failed=True)
 
 ordinary = work/'ordinary-void'
 ordinary.mkdir()

@@ -1,0 +1,11 @@
+if (capability_status(RuntimeCapability::WebView) !== RuntimeCapabilityStatus::NeedsHost) return 1;
+$app ui_app = ui_app_create();
+$window ui_window = ui_window_create($app, "Capability", 120, 80);
+$view webview = webview_create($window);
+if (capability_status(RuntimeCapability::WebView) !== RuntimeCapabilityStatus::Available) return 2;
+if (is_success(webview_create($window))) return 3;
+if (capability_status(RuntimeCapability::WebView) !== RuntimeCapabilityStatus::Available) return 4;
+webview_close($view);
+if (capability_status(RuntimeCapability::WebView) !== RuntimeCapabilityStatus::NeedsHost) return 5;
+ui_app_exit($app);
+echo "attached and detached";

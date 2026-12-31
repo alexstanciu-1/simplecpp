@@ -110,6 +110,14 @@ An invalid count or unwind publishes nothing. Preserve the old live prefix.
 Authored callers own growth and retries. Trust requires a qualified provider
 that actually respects the bound and initializes every reported byte.
 
+Revision 2 of the installed Runtime 2 observation catalog accepts a single
+`WritableBytes` argument in addition to the revision 1 scalar observations.
+The physical signature is `int64_t(unsigned char *, int64_t)`. The second
+argument is all remaining capacity. A discarded return still checks and
+commits the count. The publisher checks the selected function definition
+against that signature. The installed declaration and its implementing
+archive are both part of the SDK identity.
+
 A qualified binary64 input maps to C double without numeric conversion.
 Private decimal providers produce bounded fixed shortest, exact terminating
 or precision-controlled general digits. Presentation belongs to the caller.

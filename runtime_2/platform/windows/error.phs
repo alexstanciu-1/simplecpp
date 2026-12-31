@@ -1,0 +1,31 @@
+use function scpp\native\filesystem\file_code;
+
+function filesystem_host_error(int $code): SystemError {
+    return filesystem_saved_error($code, file_code());
+}
+
+function filesystem_saved_error(int $code, int $native): SystemError {
+    $error SystemError = { status: filesystem_error_status($code), domain: SystemErrorDomain::Win32, native_code: $native };
+    if ($native === 0) {
+        $error->domain = SystemErrorDomain::CRuntime;
+        $error->native_code = $code;
+    }
+    return $error;
+}
+
+// The selected close service reports the C runtime error directly.
+function filesystem_close_error(int $code): SystemError {
+    $error SystemError = { status: filesystem_error_status($code), domain: SystemErrorDomain::CRuntime, native_code: $code };
+    return $error;
+}
+
+// File status returns the Win32 code directly, independently of CRT errno.
+function filesystem_stat_error(int $code): SystemError {
+    $status = SystemStatus::Other;
+    if ($code === 2 || $code === 3) { $status = SystemStatus::NotFound; }
+    if ($code === 5 || $code === 32) { $status = SystemStatus::PermissionDenied; }
+    if ($code === 87 || $code === 123 || $code === 1113) { $status = SystemStatus::InvalidArgument; }
+    if ($code === 23 || $code === 1117) { $status = SystemStatus::IoError; }
+    $error SystemError = { status: $status, domain: SystemErrorDomain::Win32, native_code: $code };
+    return $error;
+}

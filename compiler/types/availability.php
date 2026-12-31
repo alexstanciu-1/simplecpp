@@ -150,10 +150,14 @@ final class type_availability
 	private ?runtime_function $runtime_filesystem_write = null;
 	/** @var array<string,runtime_function> Private checked pathname operations. */
 	private array $runtime_filesystem_operations = [];
+	/** @var array<string,array<string,native_handle_operation>> One declared service site per private owner method. */
+	public private(set) array $native_handle_methods = [];
 	private ?runtime_function $runtime_datetime_utc_error = null;
 	/** @var array<string,runtime_function|runtime_overloads> Installed fields roles by flavor-qualified spelling. */
 	private array $runtime_fields = [];
 	private ?runtime_function $runtime_field_value_error = null;
+	public private(set) bool $error_message_parameter = false;
+	public private(set) bool $originless_errors = false;
 	/** @var array<string,array{runtime_function,array<int,library_function>}> Verified targets by source role symbol. */
 	private array $runtime_field_exports = [];
 	private ?runtime_archive_collection_overloads $runtime_query = null;
@@ -495,8 +499,10 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
-	/** Grant RSS measurement and shell capture only to the trusted process publisher. */
-	public function bind_runtime_process_engine(): void
+	/** Grant RSS measurement and shell capture only to the trusted process publisher.
+	 * @param array<string,array{string,array<string,array{unit:string,field:string,method:string}>}> $handles
+	 */
+	public function bind_runtime_process_engine(bool $usage_only = false, array $handles = []): void
 	{
 		if ($this->library !== 'runtime-process' || $this->runtime_process_engine) {
 			throw new \LogicException('Expected an unbound private Runtime 2 process publisher');
@@ -510,6 +516,14 @@ final class type_availability
 				$word, 'process.peak_rss_kib', '', service_name: 'process-peak-rss'),
 			'func:process_current_rss_pages' => new runtime_function('process_current_rss_pages', [$word],
 				$word, 'process.current_rss_pages', '', reference_mask: 1, service_name: 'process-current-rss'),
+		];
+		if ($usage_only) {
+			if ($handles) throw new \LogicException('Unexpected pipe handles for RSS-only publication');
+			$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-process-rss');
+			return;
+		}
+		if (!$handles) throw new \LogicException('Expected private process pipe handle bindings');
+		$this->runtime_process_engine += [
 			'func:process_pipe_open' => new runtime_function('process_pipe_open', [$text],
 				$word, 'process.pipe_open', '', const_reference_mask: 1, synchronous_reader: true, service_name: $shell),
 			'func:process_pipe_read' => new runtime_function('process_pipe_read', [$word],
@@ -523,6 +537,7 @@ final class type_availability
 			'func:process_child_failure' => new runtime_function('process_child_failure', [$text],
 				type_registry::exception(), 'exception.originless', '', const_reference_mask: 1, synchronous_reader: true),
 		];
+		$this->bind_handle_operations($this->runtime_process_engine, $handles, 0);
 		$child = Runtime_Requirements::PROCESS_CHILD;
 		$operations = [
 			'sigchld'=>[[], $word, 0],
@@ -1157,8 +1172,29 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
-	/** Only the trusted stream publisher admits tokens for its shared payload. */
-	public function bind_runtime_io_stream_owner(): void
+	/** @param array<string,runtime_function> $operations
+	 * @param array<string,array{string,array<string,array{unit:string,field:string,method:string}>}> $handles
+	 */
+	private function bind_handle_operations(array &$operations, array $handles, int $empty): void
+	{
+		foreach ($handles as $name => [$effect, $owners]) {
+			$key = 'func:' . $name;
+			$binding = $operations[$key] ?? throw new \LogicException('Unknown native handle binding');
+			$operation = new native_handle_operation($binding, $effect, $owners, $empty);
+			foreach ($owners as $owner => $plan) {
+				$method = $plan['method'];
+				if (isset($this->native_handle_methods[$owner][$method])) throw new \LogicException('Duplicate SDK handle method');
+				$this->native_handle_methods[$owner][$method] = $operation;
+			}
+			$operations[$key] = $operation;
+		}
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-native-handles-v1|' . json_encode([$empty, $handles], JSON_THROW_ON_ERROR));
+	}
+
+	/** Only the trusted stream publisher admits tokens for its shared payload.
+	 * @param array<string,array{string,array<string,array{unit:string,field:string,method:string}>}> $handles
+	 */
+	public function bind_runtime_io_stream_owner(array $handles = []): void
 	{
 		$service = match ($this->library) {
 			'runtime-io' => Runtime_Requirements::IO_STREAM,
@@ -1208,11 +1244,13 @@ final class type_availability
 				$truth, 'io.stream_error', '', service_name: $service),
 		];
 		if ($service === Runtime_Requirements::IO_STREAM) {
+			if (!$handles) throw new \LogicException('Expected private stream handle bindings');
 			foreach (['stdin', 'stdout', 'stderr'] as $name) {
 				$role = 'io_host_' . $name;
 				$this->runtime_io_stream_owner["func:$role"] = new runtime_function($role, [],
 					$word, "io.stream_$name", '', service_name: Runtime_Requirements::IO_STDIO);
 			}
+			$this->bind_handle_operations($this->runtime_io_stream_owner, $handles, 0);
 		}
 	}
 
@@ -1232,32 +1270,27 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $package->providers], JSON_THROW_ON_ERROR));
 	}
 
-	/** Only the installation publisher supplies the private Linux filesystem adapters. */
-	public function bind_runtime_filesystem_access(): void
+	/** Only the installation publisher supplies the private filesystem operations.
+	 * @param array<string,array{string,array<string,array{unit:string,field:string,method:string}>}> $handles
+	 */
+	public function bind_runtime_filesystem_access(array $handles): void
 	{
 		$text = type_string::instance();
-		$read = type_registry::specialize('result', $text);
-		$write = type_registry::specialize('result', type_int64::instance());
-		if ($this->library !== 'runtime-filesystem' || $this->runtime_filesystem_read !== null || $read === null || $write === null) {
+		if ($this->library !== 'runtime-filesystem' || $this->runtime_filesystem_read !== null) {
 			throw new \LogicException('Expected an unbound Runtime 2 filesystem publisher');
 		}
-		$this->runtime_filesystem_read = new runtime_function('filesystem_read_bytes', [$text],
-			$read, 'filesystem.read', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-read');
-		$this->runtime_filesystem_write = new runtime_function('filesystem_write_bytes', [$text, $text],
-			$write, 'filesystem.write', '', const_reference_mask: 3, synchronous_reader: true, service_name: 'filesystem-write');
+		$word = type_int64::instance();
+		$this->runtime_filesystem_read = new runtime_function('filesystem_read_bytes', [$text, $word, $word, $word],
+			$text, 'filesystem.read', '', reference_mask: 14, const_reference_mask: 1, service_name: 'filesystem-read');
+		$this->runtime_filesystem_write = new runtime_function('filesystem_write_bytes', [$text, $text, $word, $word],
+			$word, 'filesystem.write', '', reference_mask: 12, const_reference_mask: 3, service_name: 'filesystem-write');
 		foreach (['exists', 'is_file', 'is_dir', 'is_link'] as $kind) {
 			$name = 'filesystem_path_' . $kind;
 			$this->runtime_filesystem_operations['func:' . $name] = new runtime_function($name, [$text], type_bool::instance(),
 				'filesystem.' . $kind, '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-status');
 		}
-		foreach (['size', 'mtime'] as $kind) {
-			$name = 'filesystem_path_' . $kind;
-			$this->runtime_filesystem_operations['func:' . $name] = new runtime_function($name, [$text], $write,
-				'filesystem.' . $kind, '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-measure');
-		}
-		$word = type_int64::instance();
 		$this->runtime_filesystem_operations['func:filesystem_path_stat_words'] = new runtime_function('filesystem_path_stat_words',
-			[$text, $word, $word], type_bool::instance(), 'filesystem.stat_words', '', reference_mask: 6,
+			[$text, $word, $word, $word], $word, 'filesystem.stat_words', '', reference_mask: 14,
 			const_reference_mask: 1, service_name: 'filesystem-measure');
 		foreach (['rename' => [$text, $text], 'mkdir' => [$text], 'rmdir' => [$text],
 			'remove' => [$text], 'unlink' => [$text], 'touch' => [$text], 'copy' => [$text, $text]] as $kind => $parameters) {
@@ -1266,19 +1299,21 @@ final class type_availability
 				'filesystem.' . $kind, '', const_reference_mask: (1 << count($parameters)) - 1,
 				synchronous_reader: true, service_name: 'filesystem-mutation');
 		}
-		$this->runtime_filesystem_operations['func:filesystem_resolve_path'] = new runtime_function('filesystem_resolve_path', [$text],
-			$read, 'filesystem.realpath', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-realpath');
+		$this->runtime_filesystem_operations['func:filesystem_resolve_path'] = new runtime_function('filesystem_resolve_path', [$text, $word],
+			$text, 'filesystem.realpath', '', reference_mask: 2, const_reference_mask: 1, service_name: 'filesystem-realpath');
 		$names = library_collection::for_identity('vector<string>');
 		$this->runtime_filesystem_operations['func:filesystem_scan_into'] = new runtime_function('filesystem_scan_into', [$names, $text],
-			$write, 'filesystem.scan_into', '', reference_mask: 1, const_reference_mask: 2, service_name: 'filesystem-scan-bridge');
+			$word, 'filesystem.scan_into', '', reference_mask: 1, const_reference_mask: 2, service_name: 'filesystem-scan-bridge');
 		$this->runtime_filesystem_operations['func:filesystem_scan_compare'] = new runtime_function('filesystem_scan_compare', [$names, $word, $word],
 			$word, 'filesystem.scan_compare', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-scan-bridge');
 		$this->runtime_filesystem_operations['func:filesystem_scan_swap'] = new runtime_function('filesystem_scan_swap', [$names, $word, $word],
 			type_void::instance(), 'filesystem.scan_swap', '', reference_mask: 1, service_name: 'filesystem-scan-bridge');
-		$this->runtime_filesystem_operations['func:filesystem_read_snapshot'] = new runtime_function('filesystem_read_snapshot', [$text, $word, $word],
-			$read, 'filesystem.snapshot', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-snapshot');
-		$this->runtime_filesystem_operations['func:filesystem_stage_path'] = new runtime_function('filesystem_stage_path', [$text],
-			$read, 'filesystem.stage', '', const_reference_mask: 1, synchronous_reader: true, service_name: 'filesystem-stage');
+		$this->runtime_filesystem_operations['func:filesystem_read_snapshot'] = new runtime_function('filesystem_read_snapshot',
+			[$text, $word, $word, $word, $word, $word], $text, 'filesystem.snapshot', '', reference_mask: 56,
+			const_reference_mask: 1, service_name: 'filesystem-snapshot');
+		$this->runtime_filesystem_operations['func:filesystem_stage_path'] = new runtime_function('filesystem_stage_path',
+			[$text, $word, $word, $word], $text, 'filesystem.stage', '', reference_mask: 14,
+			const_reference_mask: 1, service_name: 'filesystem-stage');
 		$pin = Runtime_Requirements::FILE_PIN;
 		$unit = type_void::instance();
 		$text_roles = [
@@ -1296,6 +1331,11 @@ final class type_availability
 				const_reference_mask: $borrow_mask, synchronous_reader: true, service_name: $pin);
 		}
 		$lock_roles = [
+			'open_base'=>[[], $word, 0],
+			'open_no_follow'=>[[], $word, 0],
+			'open_readwrite'=>[[], $word, 0],
+			'open_create'=>[[], $word, 0],
+			'would_block'=>[[], $word, 0],
 			'open'=>[[$text, $word], $word, 1],
 			'apply'=>[[$word, $word], $word, 0],
 			'close'=>[[$word], $word, 0],
@@ -1309,7 +1349,7 @@ final class type_availability
 				$parameters, $result, 'filesystem.lock_' . $operation, '', const_reference_mask: $borrow_mask,
 				synchronous_reader: true, service_name: Runtime_Requirements::FILE_LOCK);
 		}
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-filesystem-stage');
+		$this->bind_handle_operations($this->runtime_filesystem_operations, $handles, -1);
 	}
 
 	/** The trusted UTC publisher preserves the native diagnostic's unspecified origin. */
@@ -1359,18 +1399,6 @@ final class type_availability
 		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-mktime');
 	}
 
-	/** The local now formatter shares the existing checked realtime host read. */
-	public function bind_runtime_datetime_local_now(): void
-	{
-		if ($this->library !== 'runtime-datetime-utc' || $this->runtime_datetime_clock) {
-			throw new \LogicException('Expected an unbound Runtime 2 local-now datetime publisher');
-		}
-		$word = type_int64::instance();
-		$this->runtime_datetime_clock['func:datetime_realtime_parts'] = new runtime_function('datetime_realtime_parts',
-			[$word, $word], $word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock');
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-local-now');
-	}
-
 	/** Grant only the word qualification provider access to its primitive shims. */
 	public function bind_runtime_cooperative_scheduler(): void
 	{
@@ -1380,41 +1408,32 @@ final class type_availability
 		}
 		$word = type_int64::instance();
 		$this->runtime_cooperative_scheduler = [
-			'func:scheduler_wait_chunk' => new runtime_function('scheduler_wait_chunk', [$word], type_bool::instance(),
+			'func:scheduler_wait_chunk' => new runtime_function('scheduler_wait_chunk', [$word], $word,
 				'datetime.sleep_chunk', '', service_name: 'datetime-sleep'),
 			'func:scheduler_resume_frame' => new runtime_function('scheduler_resume_frame', [$word], type_void::instance(),
 				'cooperative.resume_frame', '', service_name: 'cooperative-frame-resume'),
 		];
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-cooperative-scheduler-probe');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-cooperative-scheduler-probe-v2');
 	}
 
-	/** Admit checked Linux clock reads only while publishing the private clock archive. */
+	/** Admit checked clock conversions only while publishing the private clock archive. */
 	public function bind_runtime_datetime_clock(): void
 	{
 		if ($this->library !== 'runtime-datetime-clock' || !$this->allows('runtime-numeric') || $this->runtime_datetime_clock) {
 			throw new \LogicException('Expected an unbound Runtime 2 datetime clock publisher');
 		}
 		$word = type_int64::instance();
-		$operations = [
-			'now_unix_seconds' => $word,
-			'now_unix_millis' => $word,
-			'monotonic_millis' => $word,
-			'monotonic_micros' => type_uint64::instance(),
-			'monotonic_nanos' => type_uint64::instance(),
-		];
 		$bindings = ['func:datetime_clock_failure' => new runtime_function('datetime_clock_failure', [type_string::instance()],
 			type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true)];
-		foreach ($operations as $operation => $type) {
-			$name = 'datetime_clock_' . $operation;
-			$bindings['func:' . $name] = new runtime_function($name, [$word], $type, 'datetime.clock.' . $operation, '',
-				reference_mask: 1, service_name: 'datetime-clock');
+		foreach (['signed'=>$word, 'unsigned'=>type_uint64::instance()] as $kind => $type) {
+			$name = 'datetime_scale_' . $kind;
+			$bindings['func:' . $name] = new runtime_function($name, [$word, $word, $word, $word], $type,
+				'datetime.scale.' . $kind, '', reference_mask: 8, service_name: 'datetime-clock');
 		}
-		$bindings['func:datetime_realtime_parts'] = new runtime_function('datetime_realtime_parts', [$word, $word],
-			$word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock');
-		$bindings['func:datetime_sleep_chunk'] = new runtime_function('datetime_sleep_chunk', [$word], type_bool::instance(),
+		$bindings['func:datetime_sleep_chunk'] = new runtime_function('datetime_sleep_chunk', [$word], $word,
 			'datetime.sleep_chunk', '', service_name: 'datetime-sleep');
 		$this->runtime_datetime_clock = $bindings;
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-clock');
+		$this->interface_digest = hash('sha256', $this->interface_digest . '|runtime-2-datetime-clock-v2');
 	}
 
 	/** Grant only the authored date publisher access to the private calendar and clock boundary. */
@@ -1425,8 +1444,6 @@ final class type_availability
 		}
 		$word = type_int64::instance();
 		$this->runtime_datetime_clock = [
-			'func:datetime_realtime_parts' => new runtime_function('datetime_realtime_parts', [$word, $word],
-				$word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock'),
 			'func:datetime_date_failure' => new runtime_function('datetime_date_failure', [type_string::instance()],
 				type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true),
 			'func:datetime_date_calendar' => new runtime_function('datetime_date_calendar', array_fill(0, 13, $word),
@@ -1444,8 +1461,6 @@ final class type_availability
 		$text = type_string::instance();
 		$word = type_int64::instance();
 		$this->runtime_datetime_clock = [
-			'func:datetime_realtime_parts' => new runtime_function('datetime_realtime_parts', [$word, $word],
-				$word, 'datetime.realtime_parts', '', reference_mask: 3, service_name: 'datetime-clock'),
 			'func:datetime_strtotime_failure' => new runtime_function('datetime_strtotime_failure', [$text],
 				type_registry::exception(), 'datetime.utc_error', '', const_reference_mask: 1, synchronous_reader: true),
 			'func:datetime_strtotime_native' => new runtime_function('datetime_strtotime_native', [$text, $word, $word],
@@ -1737,6 +1752,24 @@ final class type_availability
 	{
 		$copy = clone $this;
 		$copy->catalog_failures = true;
+		return $copy;
+	}
+
+	/** Keep native errors without an authored location in this provider unit. */
+	public function with_originless_errors(): self
+	{
+		$copy = clone $this;
+		$copy->originless_errors = true;
+		$copy->interface_digest = hash('sha256', $this->interface_digest . '|originless-errors');
+		return $copy;
+	}
+
+	/** Only the installed error declaration initializes the root message from argument zero. */
+	public function with_error_message_parameter(): self
+	{
+		$copy = clone $this;
+		$copy->error_message_parameter = true;
+		$copy->interface_digest = hash('sha256', $this->interface_digest . '|error-message-parameter');
 		return $copy;
 	}
 

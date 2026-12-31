@@ -4,6 +4,7 @@ class ShellOutputPipe {
 	private int $token = 0;
 
 	public function open(const string &$command): bool {
+		if ($this->token !== 0) { return false; }
 		$this->token = \process_pipe_open($command);
 		return $this->token !== 0;
 	}
@@ -12,9 +13,10 @@ class ShellOutputPipe {
 	public function failed(): bool { return \process_pipe_failed($this->token); }
 
 	public function close(): bool {
-		$token = $this->token;
+		if ($this->token === 0) { return false; }
+		$ok = \process_pipe_close($this->token);
 		$this->token = 0;
-		return \process_pipe_close($token);
+		return $ok;
 	}
 
 	public function __destruct() {

@@ -63,7 +63,7 @@ int closedir(DIR *dir) {
         if (getenv("SCAN_CLOSE_FAIL")) {
             MARK("close fault");
             status = -1;
-            saved = EIO;
+            saved = EBADF; // Distinct from the injected read error.
         }
     }
     errno = saved;

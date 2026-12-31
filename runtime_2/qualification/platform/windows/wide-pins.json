@@ -1,0 +1,11 @@
+{
+    "format": "runtime-2-windows-wide-v1",
+    "target": "windows-x86_64",
+    "inputs": {
+        "pcre2": "ed7650745d798107b2a818cb4b85a4a984f7425d0cf4194afa42810e4500885b",
+        "curl": "e487e50bcb1a20f7afcc312cca14597b50d2cf2afa28b80196257631b8747324",
+        "mariadb": "0b9fada2189b364c96236faefe66a0e92740e1846d8bd7e6e84c3702deea3be9",
+        "webview2": "0d766cae2dda8cebcf7fbea6eec46cd5b01d0c916c7847a2fec8c1807b0ca8f6",
+        "fcgi": "c708a7e7c05eb84e8f4eb904d5f622885aba705d571588e204f7502a953b97a3"
+    }
+}

@@ -75,6 +75,20 @@ Executable paths, cwd and arguments reject embedded NUL. Standard input and both
 captured outputs support binary data. Launch requires the default SIGCHLD disposition
 and exclusive ownership of child waits. Unsupported hosts return a checked error.
 
+On desktop Runtime 2, native failures during launch, observation, waiting,
+termination, capture or explicit close of a managed child use
+[SystemException](exceptions_v0_2.md). The same rule covers channel
+and fragment worker clock, readiness, read and write failures. Capture
+the original POSIX or Win32 code before cleanup. Preserve the existing
+message, empty source location, result layout and prior destination.
+
+A failed capture read can report the same message as premature EOF.
+Only the failed native call carries a system error. Invalid arguments,
+closed handles, elapsed channel deadlines, malformed worker replies
+and a later use of a handle whose wait ownership was already lost
+remain ordinary failures. An interrupted or temporarily unavailable
+transfer retains its existing retry behavior.
+
 process_poll, process_stop and process_close return result<bool>. A pending poll
 succeeds with false. A zero timeout disables timing out. Poll observes elapsed
 monotonic time and initiates termination when the timeout expires. Explicit stop

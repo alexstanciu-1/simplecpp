@@ -22,7 +22,7 @@ final class llvm_compile_job
 			$this->log = tmpfile();
 			if (!$this->log) throw new \RuntimeException('Cannot capture Clang diagnostics');
 			$this->process = proc_open([...$command, '-c', $input, '-o', $this->temporary],
-				[['file', '/dev/null', 'r'], $this->log, $this->log], $pipes);
+				[['null'], $this->log, $this->log], $pipes);
 			if (!$this->process) throw new \RuntimeException('Cannot start Clang for ' . $input);
 		}
 		catch (\Throwable $error) {

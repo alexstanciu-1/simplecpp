@@ -17,12 +17,17 @@ trait Llvm2_Filesystem_Scan_Bridge
 		}
 		$owner = self::operand($vector);
 		if ($step->operation === 'filesystem.scan_into') {
-			$path = $step->arguments[1]->value;
-			if (!$path instanceof scalar_place || $path->type !== 'string' || $step->result?->type !== 'result_int64') {
+			$path = ($step->arguments[1] ?? null)?->value;
+			if (count($step->arguments) !== 2 || !$path instanceof scalar_place
+				|| $path->type !== 'string' || $step->result?->type !== 'i64') {
 				throw new \LogicException('Unqualified Runtime 2 directory scan');
 			}
 			if (!isset($this->globals[$step->operation])) $this->filesystem_scan_bridge_helper($key);
-			return $this->filesystem_word_call('filesystem.scan_into', 'ptr ' . self::operand($path) . ", ptr $owner", $step->result, $id);
+			$label = substr($id, 1);
+			return "  $id = call i64 @filesystem.scan_into(ptr " . self::operand($path) . ", ptr $owner, ptr "
+				. self::operand($step->result) . ")\n  $id.failed = icmp ne i64 $id, 0\n"
+				. "  br i1 $id.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
+				. $this->propagate($id) . "$label.ok:\n";
 		}
 		$ops = $this->buffer_ops($key);
 		$left = self::operand($step->arguments[1]->value);
@@ -65,7 +70,7 @@ IR;
 	{
 		$layout = Llvm2_Target::filesystem_directory();
 		$this->filesystem_path_helper();
-		$this->filesystem_error_helper();
+		$capture = $this->filesystem_path_failure();
 		$vector = $this->buffer_type($key);
 		$bytes = compact_buffer::bytes($key);
 		$ops = $this->buffer_ops($key);
@@ -81,18 +86,9 @@ IR;
 		$append = '@' . Llvm2_Target::text()['roles']['append_text']['name'];
 		$this->globals['append_text'] = "declare i64 $append(ptr, ptr)\n";
 		$range = $this->foreign_byte_range('%source', '%name', '%name.size', '%view');
-		$invalid = $this->text_input('fs_scan: invalid path');
-		$enumerate = $this->text_input('fs_scan: cannot enumerate directory');
 		$oom = self::diagnostic('allocation_failed');
-		$delivery = Llvm2_Return::compact_word();
-		$type = $delivery->type();
-		$success = $delivery->send('0', '0');
-		$propagate = $delivery->send('%propagation');
-		$invalid_path = $delivery->send('%invalid.error');
-		$unavailable = $delivery->send('%enumerate.error');
-		$return = $delivery->finish();
 		$this->globals['filesystem.scan_into'] = <<<IR
-define internal $type @filesystem.scan_into(ptr %path.owner, ptr %out) {
+define internal i64 @filesystem.scan_into(ptr %path.owner, ptr %out, ptr %status) {
 entry:
   %fresh = alloca $vector, align 8
   %view = alloca {ptr,i64,i64}, align 8
@@ -102,7 +98,7 @@ entry:
 open:
   %directory = call $open(ptr %path)
   %opened = icmp ne ptr %directory, null
-  br i1 %opened, label %initialize, label %unavailable
+  br i1 %opened, label %initialize, label %native.error
 initialize:
   call void $ops.init(ptr %fresh)
   %errno = call $errno()
@@ -116,17 +112,17 @@ length:
   %length.slot = getelementptr inbounds i8, ptr %record, i64 {$layout['record_length_offset']}
   %record.length = load i16, ptr %length.slot, align {$layout['record_length_alignment']}
   %bounded = icmp ugt i16 %record.length, {$layout['name_offset']}
-  br i1 %bounded, label %terminator, label %read.error
+  br i1 %bounded, label %terminator, label %malformed
 terminator:
   %record.size = zext i16 %record.length to i64
   %available = sub nuw i64 %record.size, {$layout['name_offset']}
   %name = getelementptr inbounds i8, ptr %record, i64 {$layout['name_offset']}
   %end = call $find(ptr %name, i32 0, i64 %available)
   %terminated = icmp ne ptr %end, null
-  br i1 %terminated, label %size, label %read.error
+  br i1 %terminated, label %size, label %malformed
 size:
   %empty = icmp eq ptr %name, %end
-  br i1 %empty, label %read.error, label %dot
+  br i1 %empty, label %malformed, label %dot
 dot:
   %end.addr = ptrtoint ptr %end to i64
   %name.addr = ptrtoint ptr %name to i64
@@ -175,8 +171,15 @@ publish:
 finished:
   %code = load i32, ptr %errno, align {$layout['errno_alignment']}
   %eof = icmp eq i32 %code, 0
-  br i1 %eof, label %close, label %read.error
-read.error:
+  br i1 %eof, label %close, label %native.error
+native.error:
+{$capture}  %number = zext i32 %native to i64
+  %known = icmp ne i32 %native, 0
+  %reason = select i1 %known, i64 %number, i64 -2
+  store i64 %reason, ptr %status, align 8
+  br i1 %opened, label %close, label %done
+malformed:
+  store i64 -2, ptr %status, align 8
   br label %close
 full:
   br label %copy.failed
@@ -187,27 +190,24 @@ copy.failed:
   %copy.state = phi i64 [%state, %copy.error], [$oom, %full]
   br label %close
 close:
-  %outcome = phi i32 [0, %finished], [1, %read.error], [2, %copy.failed]
-  %propagation = phi i64 [0, %finished], [0, %read.error], [%copy.state, %copy.failed]
+  %ready = phi i1 [true, %finished], [false, %native.error], [false, %malformed], [false, %copy.failed]
+  %propagation = phi i64 [0, %finished], [0, %native.error], [0, %malformed], [%copy.state, %copy.failed]
   call $close(ptr %directory)
-  %ready = icmp eq i32 %outcome, 0
   br i1 %ready, label %success, label %drop
 success:
   call void $ops.drop(ptr %out)
   call void @llvm.memcpy.p0.p0.i64(ptr %out, ptr %fresh, i64 $bytes, i1 false)
-$success
+  store i64 0, ptr %status, align 8
+  ret i64 0
 drop:
   call void $ops.drop(ptr %fresh)
-  %native.error = icmp eq i32 %outcome, 1
-  br i1 %native.error, label %unavailable, label %propagate
-propagate:
-$propagate
+  ret i64 %propagation
 invalid:
-  %invalid.error = call i64 @filesystem.error(ptr $invalid)
-$invalid_path
-unavailable:
-  %enumerate.error = call i64 @filesystem.error(ptr $enumerate)
-$unavailable$return}
+  store i64 -1, ptr %status, align 8
+  br label %done
+done:
+  ret i64 0
+}
 
 IR;
 	}

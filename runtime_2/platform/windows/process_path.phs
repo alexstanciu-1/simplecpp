@@ -1,0 +1,16 @@
+function process_separator(int $byte): bool {
+    return $byte === 47 || $byte === 92;
+}
+
+function process_absolute_path(const string &$path): bool {
+    $size = strlen($path);
+    if ($size < 3) { return false; }
+    $letter = (int)$path[0] | 32;
+    if ($letter >= 97 && $letter <= 122 && (int)$path[1] === 58) {
+        return process_separator((int)$path[2]);
+    }
+    if (!process_separator((int)$path[0]) || !process_separator((int)$path[1])) { return false; }
+    $at = 2;
+    while ($at < $size && !process_separator((int)$path[$at])) { ++$at; }
+    return $at > 2 && $at + 1 < $size && !process_separator((int)$path[$at + 1]);
+}

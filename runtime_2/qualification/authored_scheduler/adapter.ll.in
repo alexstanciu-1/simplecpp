@@ -16,7 +16,8 @@ declare { i64, i64 } @authored_arm_timer(ptr, ptr, i64, i64)
 declare { i64, i64 } @authored_queue_child(ptr, ptr, i64, i64)
 declare { i64, i64 } @authored_complete(ptr, i64, ptr, ptr, ptr, i64, i64)
 declare { i64, i64 } @authored_take_terminal(ptr, ptr, ptr)
-declare { i64, i64 } @authored_drive(i64, ptr, ptr, ptr)
+declare { i64, i64 } @authored_drive(i64, ptr, ptr, ptr, ptr)
+declare hidden { i64, i64 } @authored_wait_failure(i64)
 
 define internal i64 @checked({ i64, i64 } %result) {
   %status = extractvalue { i64, i64 } %result, 1
@@ -122,6 +123,12 @@ define hidden void @scpp_r2_word_resume(ptr %frame) {
   ret void
 }
 
+define hidden i64 @scpp_r2_word_wait_error(i64 %native) {
+  %failure = call { i64, i64 } @authored_wait_failure(i64 %native)
+  %status = extractvalue { i64, i64 } %failure, 1
+  ret i64 %status
+}
+
 define hidden { i64, i64 } @scpp_r2_word_wait(ptr %root) {
   %loop = alloca %activation, align 8
   store %activation zeroinitializer, ptr %loop
@@ -132,7 +139,9 @@ define hidden { i64, i64 } @scpp_r2_word_wait(ptr %root) {
   %delay = getelementptr %activation, ptr %loop, i32 0, i32 1
   %token = ptrtoint ptr %root to i64
   call void @probe_event(i32 5)
-  %driven = call { i64, i64 } @authored_drive(i64 %token, ptr %loop, ptr %delay, ptr %done)
+  %native = alloca i64, align 8
+  store i64 0, ptr %native
+  %driven = call { i64, i64 } @authored_drive(i64 %token, ptr %loop, ptr %delay, ptr %done, ptr %native)
   %outcome = call i64 @checked({ i64, i64 } %driven)
   store ptr %prev, ptr @active
   %ok = icmp eq i64 %outcome, 0
@@ -147,8 +156,10 @@ blocked:
 retire:
   %token.pending = load i64, ptr %loop
   %pending = inttoptr i64 %token.pending to ptr
+  %code = load i64, ptr %native
   call void @retire_chain(ptr %pending, ptr %root)
-  ret { i64, i64 } { i64 0, i64 2 }
+  %failed = insertvalue { i64, i64 } { i64 0, i64 2 }, i64 %code, 0
+  ret { i64, i64 } %failed
 invalid:
   call void @probe_invalid(i64 %outcome)
   unreachable

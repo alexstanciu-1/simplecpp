@@ -2,19 +2,39 @@ class FilePinState {
     private int $descriptor = -1;
 
     public function acquire(const string &$path): int {
-        $opened = -4;
+        if ($this->descriptor >= 0) { return 0; }
         do {
-            $opened = filesystem_pin_host_open($path);
-        } while ($opened === -4);
-        if ($opened >= 0) { $this->descriptor = $opened; }
-        return $opened;
+            $this->descriptor = filesystem_pin_host_open($path);
+        } while ($this->descriptor === -4);
+        return $this->descriptor < 0 ? -$this->descriptor : 0;
     }
 
     public function __destruct() {
         if ($this->descriptor >= 0) { filesystem_pin_host_close($this->descriptor); }
     }
 
-    public function descriptor(): int { return $this->descriptor; }
+    public function identity(int &$device, int &$inode, int &$regular): int {
+        return filesystem_pin_host_fstat($this->descriptor, $device, $inode, $regular);
+    }
+
+    public function read(): result<string> {
+        $output = "";
+        $offset = 0;
+        $status = 0;
+        while (true) {
+            $chunk = filesystem_pin_host_read($this->descriptor, $offset, $status);
+            if ($status === 4) { continue; }
+            if ($status !== 0) {
+                $failure = filesystem_host_error($status);
+                return new SystemException("pin read: " . filesystem_pin_host_message($status), $failure);
+            }
+            $count = strlen($chunk);
+            if ($count === 0) { break; }
+            $output .= $chunk;
+            $offset += $count;
+        }
+        return move($output);
+    }
 }
 
 struct file_pin_handle {
@@ -23,17 +43,19 @@ struct file_pin_handle {
     public function open(const string &$path): result<bool> {
         $owner = new FilePinState();
         $opened = $owner->acquire($path);
-        if ($opened === -2) { return false; }
-        if ($opened < 0) {
-            return new Exception("pin open: " . filesystem_pin_host_message(-$opened));
+        if ($opened === 2) { return false; }
+        if ($opened !== 0) {
+            $failure = filesystem_host_error($opened);
+            return new SystemException("pin open: " . filesystem_pin_host_message($opened), $failure);
         }
 
         $device = 0;
         $inode = 0;
         $regular = 0;
-        $status = filesystem_pin_host_fstat($opened, $device, $inode, $regular);
+        $status = $owner->identity($device, $inode, $regular);
         if ($status !== 0) {
-            return new Exception("pin stat: " . filesystem_pin_host_message($status));
+            $failure = filesystem_host_error($status);
+            return new SystemException("pin stat: " . filesystem_pin_host_message($status), $failure);
         }
         if ($regular === 0) { return new Exception("pin requires a regular file"); }
 
@@ -41,8 +63,29 @@ struct file_pin_handle {
         return true;
     }
 
-    public static function descriptor(const file_pin_handle &$pin): int {
-        return $pin->state === null ? -1 : $pin->state->descriptor();
+    public static function present(const file_pin_handle &$pin): bool {
+        return $pin->state !== null;
+    }
+
+    public static function read(const file_pin_handle &$pin): result<string> {
+        if ($pin->state === null) { return new Exception("no pinned file"); }
+        return $pin->state->read();
+    }
+
+    public static function matches(const file_pin_handle &$pin, const string &$path): bool {
+        if (strlen($path) === 0 || str_contains($path, "\0")) { return false; }
+        $device = 0;
+        $inode = 0;
+        $regular = 0;
+        $status = filesystem_pin_host_lstat($path, $device, $inode, $regular);
+        if ($status !== 0) { return $pin->state === null && $status === 2; }
+        if ($pin->state === null || $regular === 0) { return false; }
+
+        $saved_device = 0;
+        $saved_inode = 0;
+        $saved_regular = 0;
+        $saved = $pin->state->identity($saved_device, $saved_inode, $saved_regular);
+        return $saved === 0 && $device === $saved_device && $inode === $saved_inode;
     }
 }
 
@@ -58,44 +101,13 @@ export function filesystem_pin_open(const string &$path): result<file_pin_handle
 }
 
 export function filesystem_pin_present(const file_pin_handle &$pin): bool {
-    return file_pin_handle::descriptor($pin) >= 0;
+    return file_pin_handle::present($pin);
 }
 
 export function filesystem_pin_read(const file_pin_handle &$pin): result<string> {
-    $descriptor = file_pin_handle::descriptor($pin);
-    if ($descriptor < 0) { return new Exception("no pinned file"); }
-
-    $output = "";
-    $offset = 0;
-    $status = 0;
-    while (true) {
-        $chunk = filesystem_pin_host_read($descriptor, $offset, $status);
-        if ($status === 4) { continue; }
-        if ($status !== 0) {
-            return new Exception("pin read: " . filesystem_pin_host_message($status));
-        }
-        $count = strlen($chunk);
-        if ($count === 0) { break; }
-        $output .= $chunk;
-        $offset += $count;
-    }
-    return move($output);
+    return file_pin_handle::read($pin);
 }
 
 export function filesystem_pin_matches(const file_pin_handle &$pin, const string &$path): bool {
-    if (strlen($path) === 0 || str_contains($path, "\0")) { return false; }
-
-    $descriptor = file_pin_handle::descriptor($pin);
-    $device = 0;
-    $inode = 0;
-    $regular = 0;
-    $status = filesystem_pin_host_lstat($path, $device, $inode, $regular);
-    if ($status !== 0) { return $descriptor < 0 && $status === 2; }
-    if ($descriptor < 0 || $regular === 0) { return false; }
-
-    $saved_device = 0;
-    $saved_inode = 0;
-    $saved_regular = 0;
-    $saved = filesystem_pin_host_fstat($descriptor, $saved_device, $saved_inode, $saved_regular);
-    return $saved === 0 && $device === $saved_device && $inode === $saved_inode;
+    return file_pin_handle::matches($pin, $path);
 }

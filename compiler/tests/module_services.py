@@ -4,7 +4,7 @@ import subprocess
 import time
 
 
-def check_fcgi(exe, out, error_env=None):
+def check_fcgi(exe, out, error_env=None, *, exchange=None):
     sock = out / 'service.sock'
     idle = subprocess.run([exe, 'idle'], cwd=out, capture_output=True, timeout=5)
     assert (idle.returncode, idle.stdout, idle.stderr) == (0, b'', b''), idle
@@ -17,7 +17,7 @@ def check_fcgi(exe, out, error_env=None):
     server = subprocess.Popen([exe], cwd=out, env=error_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         until = time.monotonic() + 5
-        while not sock.is_socket():
+        while not (sock.exists() if exchange else sock.is_socket()):
             if server.poll() is not None or time.monotonic() > until:
                 raise AssertionError('FastCGI listener failed to start')
             time.sleep(.01)
@@ -25,6 +25,9 @@ def check_fcgi(exe, out, error_env=None):
                 (b'012345678', b'Status: 413 Payload Too Large\r\nContent-Type: text/plain\r\nContent-Length: 0\r\n\r\n'),
                 (b'A\0B', b'Status: 201\r\nSet-Cookie: first=1\r\nSet-Cookie: second=2\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 3\r\n\r\nA\0B'),
                 (b'', b'Status: 500 Internal Server Error\r\nContent-Type: text/plain\r\nContent-Length: 0\r\n\r\n')):
+            if exchange:
+                assert exchange(sock, body) == expected
+                continue
             response = subprocess.run(['cgi-fcgi', '-bind', '-connect', sock], input=body,
                                       env={'PATH': os.defpath, 'REQUEST_METHOD': 'POST', 'REQUEST_URI': '/receipt?k=7',
                                            'QUERY_STRING': 'k=7', 'HTTP_X_PROBE': 'seen', 'CONTENT_LENGTH': str(len(body))},
@@ -39,11 +42,12 @@ def check_fcgi(exe, out, error_env=None):
         server.communicate()
 
 
-def check_mysqli(exe, out, mode, socket, default_endpoint=False, db_env=None, error_env=None):
+def check_mysqli(exe, out, mode, socket, default_endpoint=False, db_env=None, error_env=None, *, named_pipe=False):
     cases = [([], (0, b'batch|closed', b'')),
              (['invalid'], (1, b'batch|closed|final', b'invalid typed cursor layout code\n'))]
-    if socket:
-        (out / 'live.sock').symlink_to(socket.resolve())
+    if socket or named_pipe:
+        if not named_pipe:
+            (out / 'live.sock').symlink_to(socket.resolve())
         cases.append((['live', 'database'], (0, b'batch|closed|floats:1.25,-7.5|sum:-6.25|slice:1.25|bound:-2.5,6.25|query:123|rows:17,41|commit|buffered:9:41', b'')))
         cases.append((['live', 'database', 'invalid'], (1, b'batch|closed|retained:1.25', b'typed cursor slot has wrong type or is null\n')))
         cases.append((['live', 'database', 'php', 'receiver', 'forms'], (0, b'batch|closed|score:2.5|rows:4,4,17', b'')))

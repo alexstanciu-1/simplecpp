@@ -75,6 +75,7 @@ function boxedScalarPair(string $op, string $left, string $right, array $promoti
         if ($row['right'] === $right && in_array($op, $row['operators'], true)) $execution = $row['execution'];
     }
     if (in_array($right, $binary[$left][$op]['counts'] ?? [], true)) $execution = $left;
+    if ($execution === null) return null;
     $decision = $binary[$execution][$op] ?? null;
     return $decision !== null && isset($kinds[$decision['result']]) ? ['execution' => $execution] + $decision : null;
 }

@@ -1,0 +1,29 @@
+$args = cli_arguments();
+$path = $args[1];
+$case = $args[2];
+if ($case === "nul") { $path .= chr(0) . "ignored"; }
+$entries vector<string> = ["prior"];
+if ($args[3] === "scandir") {
+    take($entries, $ok) = scandir($path);
+    if ($ok || count($entries) !== 1 || $entries[0] !== "prior") { return 1; }
+    echo "false";
+    return 0;
+}
+take($entries, $error, $ok) = fs_scan($path);
+if ($ok || count($entries) !== 1 || $entries[0] !== "prior") { return 2; }
+$message = $case === "nul" ? "fs_scan: invalid path" : "fs_scan: cannot enumerate directory";
+if ($error->get_message() !== $message || $error->get_file() !== "" || $error->get_line() !== 0) { return 3; }
+try { throw $error; }
+catch (SystemException $failure) {
+    if (fs_is_windows()) {
+        if ($failure->domain !== SystemErrorDomain::Win32) { return 4; }
+    } else {
+        if ($failure->domain !== SystemErrorDomain::Posix) { return 5; }
+    }
+    if ($case === "missing" && $failure->status !== SystemStatus::NotFound) { return 6; }
+    if ($case === "denied" && $failure->status !== SystemStatus::PermissionDenied) { return 7; }
+    if ($case === "read" && $failure->status !== SystemStatus::IoError) { return 8; }
+    if ($case === "encoding" && $failure->status !== SystemStatus::InvalidArgument) { return 9; }
+    echo $failure->native_code;
+}
+catch (Exception $ordinary) { echo "ordinary"; }

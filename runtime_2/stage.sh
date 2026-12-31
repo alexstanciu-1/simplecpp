@@ -6,6 +6,20 @@ cd "$(dirname "$0")/.."
 dest=$(realpath -m "${1:?expected a new staging directory}")
 shift
 install_root=
+sdk_target=linux-x86_64
+if [[ ${1:-} == --target=* ]]; then
+  sdk_target=${1#--target=}
+  shift
+fi
+with_webview=false
+if [[ ${1:-} == --with-webview-provider ]]; then
+  if [[ "$sdk_target" != windows-x86_64 || $# != 1 ]]; then
+    echo '--with-webview-provider requires a Windows source stage' >&2
+    exit 1
+  fi
+  with_webview=true
+  shift
+fi
 sdk_profile=()
 activate_boxed=false
 activate_wide=false
@@ -47,7 +61,7 @@ if (( $# )); then
       ;;
   esac
   if ! $activate_boxed && ! $activate_async; then
-    echo 'Usage: stage.sh NEW_DIRECTORY [--boxed-sdk [--wide] [--cooperative-async] [--pcre2-input=/absolute/input.json] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]] [--threaded-workers]' >&2
+    echo 'Usage: stage.sh NEW_DIRECTORY [--target=ID] [--with-webview-provider | --boxed-sdk [--wide] [--cooperative-async] [--pcre2-input=/absolute/input.json] | --cooperative-async [--profile=BOXED_PROFILE | --boxed-sdk]] [--threaded-workers]' >&2
     exit 1
   fi
   if $activate_boxed; then
@@ -90,8 +104,24 @@ cp runtime_2/collection_reset_checks.py "$dest/"
 cp runtime_2/qualification/rollback.py "$dest/"
 mkdir "$dest/runtime_2"
 cp runtime_2/module.json runtime_2/numeric.module.json "$dest/runtime_2/"
+"$php_driver" runtime_2/platform/publish.php "$dest" "$sdk_target"
+if $activate_wide; then with_webview=true; fi
+"$php_driver" runtime_2/platform/install_services.php "$dest" "$with_webview"
 cp -r runtime_2/collections "$dest/runtime_2/"
 cp -r runtime_2/string runtime_2/publish_text.php runtime_2/publish_text_archive.php runtime_2/json runtime_2/publish_json.php runtime_2/publish_json_structural.php runtime_2/publish_json_document.php runtime_2/filesystem runtime_2/publish_filesystem.php runtime_2/fields runtime_2/publish_fields.php runtime_2/datetime runtime_2/publish_datetime_utc.php runtime_2/publish_datetime_clock.php runtime_2/publish_datetime_date.php runtime_2/publish_datetime_strtotime.php "$dest/"
+if [[ "$sdk_target" == windows-x86_64 ]]; then
+  cp runtime_2/platform/windows/{utf8.manifest,companion_input.php} "$dest/runtime_2/platform/windows/"
+  cp runtime_2/platform/windows/tools/install.php "$dest/install_windows.php"
+  cp runtime_2/platform/windows/tools/generator_publication.php "$dest/compiler/host/"
+  cp runtime_2/platform/windows/boxed_number_abi.c "$dest/json/"
+  cp runtime_2/platform/windows/utc_abi.c "$dest/datetime/"
+  cp runtime_2/platform/windows/clock_error.phs "$dest/datetime/"
+  cp runtime_2/platform/windows/clock.c "$dest/datetime/clock_abi.c"
+  cp runtime_2/platform/windows/{lexical,platform,error}.phs runtime_2/platform/windows/{error.json,snapshot.c} "$dest/filesystem/"
+elif [[ "$sdk_target" == macos-arm64 ]]; then
+  cp runtime_2/platform/apple/filesystem_abi.c "$dest/filesystem/"
+  cp runtime_2/platform/apple/clock.c "$dest/datetime/clock_abi.c"
+fi
 cp -r runtime_2/form runtime_2/publish_form.php "$dest/"
 cp -r runtime_2/process runtime_2/publish_process_peak_rss.php "$dest/"
 cp -r runtime_2/regex runtime_2/publish_regex.php "$dest/"
@@ -100,12 +130,28 @@ cp tools/unicode/LICENSE.txt "$dest/regex/LICENSE.unicode.txt"
 cp -r runtime_2/query runtime_2/publish_query.php "$dest/"
 cp runtime_next/src/fields/queries.phs "$dest/query/typed.phs"
 cp -r runtime_2/io runtime_2/publish_io.php "$dest/"
+if [[ "$sdk_target" == windows-x86_64 ]]; then
+  cp runtime_2/platform/windows/{child.c,shell_abi.c,process_path.phs,launch_error.phs} "$dest/process/"
+  cp runtime_2/platform/windows/io_abi.c "$dest/io/abi.c"
+  cp runtime_2/platform/windows/{unix_endpoint.c,unix_listener.h} "$dest/io/"
+fi
 cp -r runtime_2/ui runtime_2/webview runtime_2/publish_ui.php "$dest/"
+if [[ "$sdk_target" == windows-x86_64 ]]; then
+  cp runtime_2/platform/windows/{ui.c,ui_probe.c} "$dest/ui/"
+  if $with_webview; then
+    cp runtime_2/platform/windows/{webview.c,webview_json.h,webview_assets.h,webview_profile.h,path.h} "$dest/webview/"
+  fi
+fi
 cp -r runtime_2/fcgi runtime_2/publish_fcgi.php "$dest/"
+cp "$dest/process/process_path.phs" "$dest/fcgi/"
+if [[ "$sdk_target" == windows-x86_64 ]]; then
+  cp runtime_2/platform/windows/{fcgi_windows.h,fcgi_probe.c,unix_listener.h} "$dest/fcgi/"
+fi
 cp -r runtime_2/curl runtime_2/publish_curl.php "$dest/"
 cp -r runtime_2/mysqli runtime_2/publish_mysqli.php "$dest/"
 cp -r runtime_2/workers runtime_2/publish_worker_probe.php "$dest/"
 cp -r runtime_2/cooperative runtime_2/publish_cooperative.php "$dest/"
+cp "$dest/datetime/clock_error.phs" "$dest/cooperative/"
 cp runtime_2/publish_sparse_cursor.php "$dest/"
 awk -v capacity=runtime_2/qualification/sparse/capacity.phs '
   /public function next_live\(/ {
@@ -131,6 +177,8 @@ if [[ -n "$install_root" ]]; then
   "$php_driver" "$dest/compiler/metadata/publish.php" "$dest/compiler/generated" "${sdk_profile[@]}"
   "$php_driver" "$dest/publish_text.php"
   "$php_driver" "$dest/publish_text_archive.php" "$install_root/text-archive" -O2 >/dev/null
+  # The Release archive and selection are installed SDK inputs for every local consumer.
+  chmod 0644 "$dest"/compiler/generated/text-*.a "$dest"/compiler/generated/text-*.O2.native.json
   "$php_driver" "$dest/publish_sparse_cursor.php" >/dev/null
   "$php_driver" "$dest/publish_query.php" >/dev/null
   if $activate_boxed; then

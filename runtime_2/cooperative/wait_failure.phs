@@ -1,0 +1,6 @@
+namespace cooperative_scheduler;
+
+// The wait owner invokes this only after the pending chain has retired.
+export function wait_failure(int $native): bool {
+    throw \datetime\host_failure("runtime_2 cooperative wait failed", $native);
+}

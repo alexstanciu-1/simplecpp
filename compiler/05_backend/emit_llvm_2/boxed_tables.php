@@ -623,25 +623,28 @@ IR;
 		$view = $this->key_view('text');
 		$c = $this->literal('C');
 		$float_tag = type_registry::INLINE_BOXED_SCALARS['tags']['float64'];
+		$locale = Llvm2_Target::json_locale();
+		$mask = $locale['numeric_mask'];
+		$bindings = $locale['external'];
+		$create = $this->external('json_locale_create', $bindings);
+		$base = count($bindings['json_locale_create'][2]) === 3 ? ', ptr null' : '';
+		$free = $this->external('json_locale_free', $bindings);
+		$parse = $this->external('json_strtod_l', $bindings);
 		$this->globals['boxed.json.number'] ??= <<<IR
-declare ptr @newlocale(i32, ptr, ptr)
-declare void @freelocale(ptr)
-declare double @strtod_l(ptr, ptr, ptr)
-
 define internal i64 @boxed.json.number(ptr %text, ptr %out) {
 entry:
 $view
   br i1 %text.empty, label %absent, label %acquire
 acquire:
-  %locale = call ptr @newlocale(i32 2, ptr $c, ptr null)
+  %locale = call $create(i32 $mask, ptr $c$base)
   %failed = icmp eq ptr %locale, null
   br i1 %failed, label %allocation, label %convert
 allocation:
   ret i64 -1
 convert:
   %end = alloca ptr, align 8
-  %value = call double @strtod_l(ptr %text.data, ptr %end, ptr %locale)
-  call void @freelocale(ptr %locale)
+  %value = call $parse(ptr %text.data, ptr %end, ptr %locale)
+  call $free(ptr %locale)
   %stop = load ptr, ptr %end
   %expected = getelementptr i8, ptr %text.data, i64 %text.n
   %complete = icmp eq ptr %stop, %expected

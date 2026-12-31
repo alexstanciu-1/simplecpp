@@ -1,5 +1,12 @@
 namespace filesystem;
 
 export function stage_path(const string &$directory): result<string> {
-    return filesystem_stage_path($directory);
+    $code = 0;
+    $native = 0;
+    $operation = 0;
+    $path = filesystem_stage_path($directory, $code, $native, $operation);
+    if ($operation === 0) { return move($path); }
+    if ($operation === 1) { return host_failure("fs_stage: cannot reserve file", $code, $native); }
+    if ($operation === 2) { return host_failure("fs_stage: cannot seal reservation", $code, $native); }
+    return host_failure("fs_stage: invalid directory", 0, 0);
 }

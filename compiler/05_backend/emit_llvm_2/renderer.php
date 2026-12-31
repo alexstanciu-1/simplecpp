@@ -927,6 +927,17 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_field_commit) return $this->commit_element($step->target, $step->source, $step->binding, $id);
 		if ($step instanceof lowered_layout_query) return $this->layout_query($step);
 		if ($step instanceof lowered_string_format) return $this->format_word($step, $id);
+		if ($step instanceof lowered_runtime_call && $step->abi !== null) {
+			$plan = $step->abi;
+			if ($plan['inputs'] === ['WritableRecord']) return $this->native_record_output($step, $id);
+			if ($plan['output'] !== null) return $this->native_byte_output($step, $id);
+			if ($step->arguments || ($step->result && $step->result->type !== 'i64') || $plan['args'] !== [] || $plan['result'] !== 'i64'
+				|| $step->operation !== $plan['symbol'] || $plan['release'] || $plan['read'] || $plan['output'] || $plan['record']) {
+				throw new \LogicException('Unsupported native observation projection');
+			}
+			$host = $this->external('call', ['call'=>[$step->operation, 'i64', []]]);
+			return "  $id = call $host()\n" . ($step->result ? "  store i64 $id, ptr " . self::operand($step->result) . "\n" : '');
+		}
 		if ($step instanceof lowered_runtime_call && $step->constant_table) return $this->constant_read($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.arguments') return $this->entry_arguments($step->result, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'entry.environment') return $this->entry_environment($step->result, $step->arguments[0]->value, $id);
@@ -978,14 +989,13 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.sleep_chunk') return $this->datetime_sleep_chunk($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.strtotime') return $this->datetime_strtotime($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.date_calendar') return $this->datetime_date_calendar($step, $id);
-		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.realtime_parts') return $this->datetime_realtime_parts($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'datetime-clock') return $this->datetime_clock($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'datetime.mktime') return $this->datetime_mktime($step, $id);
 		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['datetime.utc_calendar', 'datetime.local_calendar'], true)) {
 			return $this->datetime_calendar($step, $id);
 		}
-		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['filesystem.read', 'filesystem.realpath', 'filesystem.snapshot', 'filesystem.stage'], true)) {
-			return $this->filesystem_text_call($step, $id);
+		if ($step instanceof lowered_runtime_call && in_array($step->operation, ['filesystem.realpath', 'filesystem.stage', 'filesystem.read', 'filesystem.snapshot'], true)) {
+			return $this->filesystem_owned_text($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === Runtime_Requirements::IO_UNIX) {
 			return $this->io_unix($step, $id);
@@ -1025,7 +1035,6 @@ final class Llvm2_Renderer
 			return $this->filesystem_pin($step, $id);
 		}
 		if ($step instanceof lowered_runtime_call && $step->operation === 'filesystem.stat_words') return $this->filesystem_stat_words($step, $id);
-		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-measure') return $this->filesystem_measure($step, $id);
 		if ($step instanceof lowered_runtime_call && ($step->declaration[0] ?? null) === 'filesystem-mutation') return $this->filesystem_mutation($step, $id);
 		if ($step instanceof lowered_runtime_call && $step->operation === 'numeric.word_fingerprint') return $this->published_word_fingerprint($step, $id);
 		if ($step instanceof lowered_inline_keyed_box) return $this->private_boxed_initializer($step, $id);

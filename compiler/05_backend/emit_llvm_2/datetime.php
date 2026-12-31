@@ -6,6 +6,19 @@ namespace scpp\compiler;
 /** Confine Linux calendar and clock objects to private provider boundaries. */
 trait Llvm2_Datetime
 {
+	/** Save the native code on the failed edge before any other host call. */
+	private function datetime_native_error(string $operation, string $status, string $result): string
+	{
+		$source = Llvm2_Target::datetime_error($operation)['source'];
+		if ($source === 'direct') return "  $result = sext i32 $status to i64\n";
+		$host = $this->external('datetime_clock_error');
+		if ($source === 'errno') {
+			return "  $result.address = call $host()\n  $result.code = load i32, ptr $result.address, align 4\n"
+				. "  $result = sext i32 $result.code to i64\n";
+		}
+		return "  $result.code = call $host()\n  $result = zext i32 $result.code to i64\n";
+	}
+
 	/** Call the qualified UTC or host-local calendar helper with writable scalar projections. */
 	private function datetime_calendar(lowered_runtime_call $step, string $id): string
 	{
@@ -91,7 +104,12 @@ IR;
 	private function datetime_mktime_helper(): void
 	{
 		$layout = Llvm2_Target::datetime_mktime();
-		$this->globals['mktime'] = "declare i64 @mktime(ptr)\n";
+		if (isset(Llvm2_Target::facts()['external']['datetime_mktime'])) {
+			$mktime = $this->external('datetime_mktime');
+		} else {
+			$this->globals['mktime'] = "declare i64 @mktime(ptr)\n";
+			$mktime = 'i64 @mktime';
+		}
 		$parameters = [];
 		$store = $load = '';
 		foreach ($layout['tm_offsets'] as $name => $offset) {
@@ -114,7 +132,7 @@ entry:
   store $geometry zeroinitializer, ptr %calendar, align $alignment
   %daylight = getelementptr inbounds i8, ptr %calendar, i64 {$layout['tm_isdst_offset']}
   store i32 -1, ptr %daylight, align 4
-{$store}  %epoch = call i64 @mktime(ptr %calendar)
+{$store}  %epoch = call $mktime(ptr %calendar)
   %ambiguous = icmp eq i64 %epoch, -1
   br i1 %ambiguous, label %normalized, label %done
 normalized:
@@ -176,143 +194,30 @@ IR;
 		return $text;
 	}
 
-	/** Return a single realtime reading to the authored string formatter. */
-	private function datetime_realtime_parts(lowered_runtime_call $step, string $id): string
-	{
-		$result = $step->result;
-		if (count($step->arguments) !== 2 || $result?->type !== 'i64'
-			|| ($step->declaration[0] ?? null) !== 'datetime-clock') {
-			throw new \LogicException('Unqualified Runtime 2 realtime parts call');
-		}
-		$args = [];
-		foreach ($step->arguments as $argument) {
-			$place = $argument->value;
-			if ($argument->kind !== 'int_ref' || !$place instanceof scalar_place || $place->type !== 'i64') {
-				throw new \LogicException('Unqualified Runtime 2 realtime part');
-			}
-			$args[] = 'ptr ' . self::operand($place);
-		}
-		$layout = Llvm2_Target::datetime_clock();
-		$this->datetime_clock_reader($layout);
-		$parts = implode(', ', $args);
-		$output = self::operand($result);
-		return "  $id = call i64 @datetime.clock.read(i32 {$layout['realtime']}, $parts)\n"
-			. "  store i64 $id, ptr $output\n";
-	}
-
-	/** Read and validate a clock sample before writing either ordinary integer slot.
-	 * @param array<string,int> $layout
+	/** The product may exceed signed word range before adding the fraction.
+	 * Keep the intermediate wide, including for the unsigned transport type.
 	 */
-	private function datetime_clock_reader(array $layout): void
-	{
-		if (isset($this->globals['datetime.clock.read'])) return;
-		$host = $this->external('datetime_clock_gettime');
-		$this->globals['datetime.clock.read'] = <<<IR
-define internal i64 @datetime.clock.read(i32 %clock, ptr %out.seconds, ptr %out.nanos) {
-entry:
-  %sample = alloca [{$layout['timespec_bytes']} x i8], align {$layout['timespec_alignment']}
-  %read = call $host(i32 %clock, ptr %sample)
-  %ready = icmp eq i32 %read, 0
-  br i1 %ready, label %component, label %failure
-component:
-  %seconds.addr = getelementptr inbounds i8, ptr %sample, i64 {$layout['seconds_offset']}
-  %seconds = load i64, ptr %seconds.addr, align 8
-  %nanos.addr = getelementptr inbounds i8, ptr %sample, i64 {$layout['nanos_offset']}
-  %nanos = load i64, ptr %nanos.addr, align 8
-  %normal = icmp ult i64 %nanos, 1000000000
-  br i1 %normal, label %publish, label %failure
-publish:
-  store i64 %seconds, ptr %out.seconds, align 8
-  store i64 %nanos, ptr %out.nanos, align 8
-  ret i64 0
-failure:
-  %code = phi i64 [1, %entry], [2, %component]
-  ret i64 %code
-}
-
-IR;
-	}
-
-	/** Select the sampled clock, scale and rounding policy from the prepared operation. */
 	private function datetime_clock(lowered_runtime_call $step, string $id): string
 	{
-		$layout = Llvm2_Target::datetime_clock();
-		[$clock, $units, $divisor, $floor, $unsigned] = match ($step->operation) {
-			'datetime.clock.now_unix_seconds' => [$layout['realtime'], 1, 1000000000, 1, 0],
-			'datetime.clock.now_unix_millis' => [$layout['realtime'], 1000, 1000000, 0, 0],
-			'datetime.clock.monotonic_millis' => [$layout['monotonic'], 1000, 1000000, 0, 0],
-			'datetime.clock.monotonic_micros' => [$layout['monotonic'], 1000000, 1000, 0, 1],
-			'datetime.clock.monotonic_nanos' => [$layout['monotonic'], 1000000000, 1, 0, 1],
-			default => throw new \LogicException('Unknown Runtime 2 clock operation'),
+		$unsigned = match ($step->operation) {
+			'datetime.scale.signed' => false,
+			'datetime.scale.unsigned' => true,
+			default => throw new \LogicException('Unknown clock conversion'),
 		};
-		$argument = $step->arguments[0] ?? null;
-		$status = $argument?->value;
-		$result = $step->result;
-		if (count($step->arguments) !== 1 || $argument?->kind !== 'int_ref' || !$status instanceof scalar_place
-			|| $status->type !== 'i64' || $result?->type !== ($unsigned ? 'u64' : 'i64')) {
-			throw new \LogicException('Unqualified Runtime 2 clock call');
+		if (array_column($step->arguments, 'kind') !== ['int', 'int', 'int', 'int_ref']
+			|| $step->result?->type !== ($unsigned ? 'u64' : 'i64')) {
+			throw new \LogicException('Unqualified Runtime 2 clock conversion');
 		}
-		if (!isset($this->globals['datetime.clock'])) $this->datetime_clock_helper($layout);
-		$state = self::operand($status);
-		$output = self::operand($result);
-		return "  $id = call i64 @datetime.clock(i32 $clock, i64 $units, i64 $divisor, i1 $floor, i1 $unsigned, ptr $state)\n"
-			. "  store i64 $id, ptr $output\n";
+		[$seconds, $units, $fraction, $status] = array_map(static fn($arg) => self::operand($arg->value), $step->arguments);
+		$extend = $unsigned ? 'zext' : 'sext';
+		return "  $id.s = sext i64 $seconds to i128\n  $id.u = sext i64 $units to i128\n  $id.f = sext i64 $fraction to i128\n"
+			. "  $id.whole = mul nsw i128 $id.s, $id.u\n  $id.wide = add nsw i128 $id.whole, $id.f\n"
+			. "  $id.word = trunc i128 $id.wide to i64\n  $id.back = $extend i64 $id.word to i128\n"
+			. "  $id.ok = icmp eq i128 $id.wide, $id.back\n  $id.status = select i1 $id.ok, i64 0, i64 3\n"
+			. "  store i64 $id.status, ptr $status\n  store i64 $id.word, ptr " . self::operand($step->result) . "\n";
 	}
 
-	/**
-	 * One clock sample, followed by checked conversion from normalized seconds and nanoseconds.
-	 * @param int[] $layout Verified clock and timespec facts indexed by field.
-	 */
-	private function datetime_clock_helper(array $layout): void
-	{
-		$this->datetime_clock_reader($layout);
-		$this->globals['datetime.clock'] = <<<IR
-define internal i64 @datetime.clock(i32 %clock, i64 %units, i64 %divisor, i1 %floor, i1 %unsigned, ptr %status) {
-entry:
-  %seconds.input = alloca i64, align 8
-  %nanos.input = alloca i64, align 8
-  %read = call i64 @datetime.clock.read(i32 %clock, ptr %seconds.input, ptr %nanos.input)
-  %ready = icmp eq i64 %read, 0
-  br i1 %ready, label %convert, label %failure
-convert:
-  %seconds = load i64, ptr %seconds.input, align 8
-  %nanos = load i64, ptr %nanos.input, align 8
-  ; Work on the nonnegative fraction first. A truncated negative sample rounds up if
-  ; the fraction has a remainder, whereas whole Unix seconds are already floored.
-  %fraction = udiv i64 %nanos, %divisor
-  %remainder = urem i64 %nanos, %divisor
-  %negative = icmp slt i64 %seconds, 0
-  %subunit = icmp ne i64 %remainder, 0
-  %negative.remainder = and i1 %negative, %subunit
-  %truncate = xor i1 %floor, true
-  %correction = and i1 %negative.remainder, %truncate
-  %next = zext i1 %correction to i64
-  %adjusted = add nuw i64 %fraction, %next
-  %seconds.wide = sext i64 %seconds to i128
-  %units.wide = zext i64 %units to i128
-  %fraction.wide = zext i64 %adjusted to i128
-  %whole = mul nsw i128 %seconds.wide, %units.wide
-  %value = add nsw i128 %whole, %fraction.wide
-  %minimum = select i1 %unsigned, i128 0, i128 -9223372036854775808
-  %maximum = select i1 %unsigned, i128 18446744073709551615, i128 9223372036854775807
-  %too.low = icmp slt i128 %value, %minimum
-  %too.high = icmp sgt i128 %value, %maximum
-  %overflow = or i1 %too.low, %too.high
-  br i1 %overflow, label %failure, label %publish
-publish:
-  %word = trunc i128 %value to i64
-  store i64 0, ptr %status
-  ret i64 %word
-failure:
-  %code = phi i64 [%read, %entry], [3, %convert]
-  store i64 %code, ptr %status
-  ret i64 0
-}
-
-IR;
-	}
-
-	/** Lower one qualified sleep chunk to the host helper and store its completion flag. */
+	/** Lower one qualified sleep chunk to the host helper and store its native status. */
 	private function datetime_sleep_chunk(lowered_runtime_call $step, string $id): string
 	{
 		$milliseconds = $step->arguments[0] ?? null;
@@ -324,8 +229,8 @@ IR;
 		if (!isset($this->globals['datetime.sleep_chunk'])) $this->datetime_sleep_helper(Llvm2_Target::datetime_clock());
 		$duration = self::operand($milliseconds->value);
 		$output = self::operand($result);
-		return "  $id = call i1 @datetime.sleep_chunk(i64 $duration)\n"
-			. "  $id.word = zext i1 $id to i64\n  store i64 $id.word, ptr $output\n";
+		return "  $id = call i64 @datetime.sleep_chunk(i64 $duration)\n"
+			. "  store i64 $id, ptr $output\n";
 	}
 
 	/**
@@ -335,8 +240,9 @@ IR;
 	private function datetime_sleep_helper(array $layout): void
 	{
 		$host = $this->external('datetime_clock_nanosleep');
+		$error = $this->datetime_native_error('sleep', '%status', '%native');
 		$this->globals['datetime.sleep_chunk'] = <<<IR
-define internal i1 @datetime.sleep_chunk(i64 %milliseconds) {
+define internal i64 @datetime.sleep_chunk(i64 %milliseconds) {
 entry:
   %prior = sub i64 %milliseconds, 1
   %bounded = icmp ult i64 %prior, 86400000
@@ -356,7 +262,7 @@ sleep:
   store i64 %seconds.next, ptr %request.seconds, align 8
   store i64 %nanos.next, ptr %request.nanos, align 8
   %status = call $host(i32 {$layout['monotonic']}, i32 0, ptr %request, ptr %remaining)
-  switch i32 %status, label %failure [
+  switch i32 %status, label %host.failed [
     i32 0, label %success
     i32 {$layout['interrupted']}, label %remainder
   ]
@@ -374,9 +280,13 @@ remainder:
   %valid = or i1 %short, %day
   br i1 %valid, label %sleep, label %failure
 success:
-  ret i1 true
+  ret i64 0
+host.failed:
+{$error}  %known = icmp sgt i64 %native, 0
+  %code = select i1 %known, i64 %native, i64 -1
+  ret i64 %code
 failure:
-  ret i1 false
+  ret i64 -1
 }
 
 IR;

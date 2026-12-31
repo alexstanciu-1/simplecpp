@@ -1,0 +1,77 @@
+name: Windows native Core qualification
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [codex/v02-platform-windows, codex/v02-mp-windows-check]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: joined
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/v0.1/
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - name: Inventory native toolchain and require actual symbolic links
+        shell: pwsh
+        run: |
+          "C:\Program Files\LLVM\bin" >> $env:GITHUB_PATH
+          $env:PATH = "C:\Program Files\LLVM\bin;$env:PATH"
+          git -C joined rev-parse HEAD
+          php -n -v
+          ninja --version
+          Get-Command clang, lld-link, llvm-ar, llvm-readobj, ninja, python | Select-Object Name, Source
+          $log = & ./joined/runtime_2/qualification/platform/windows/probe.ps1 | Tee-Object -FilePath "$env:RUNNER_TEMP/native.txt"
+          $log
+          if (($log -match 'SKIP') -or !($log -match 'PASS file, directory and dangling symbolic links')) {
+            throw 'Windows symbolic-link privilege required for this qualification'
+          }
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          path-type: inherit
+          install: rsync
+      - name: Stage the joined Windows SDK
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          export SCPP_PHP_EXECUTABLE=php.exe
+          bash joined/runtime_2/stage.sh "$(cygpath -u "$RUNNER_TEMP")/sdk" --target=windows-x86_64
+      - name: Publish Core and compare all frozen results on Windows
+        shell: pwsh
+        run: |
+          python -B joined/runtime_2/qualification/platform/windows/frozen.py joined "$env:RUNNER_TEMP/sdk" "$env:RUNNER_TEMP/core"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B joined/runtime_2/qualification/platform/check_handles.py "$env:RUNNER_TEMP/sdk"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B joined/runtime_2/qualification/platform/windows/utf8.py "$env:RUNNER_TEMP/sdk"
+      - name: Verify native filesystem errors, cleanup and retry
+        shell: pwsh
+        run: |
+          foreach ($check in 'platform/check_system_error.py', 'platform/windows/file_errors.py', 'filesystem_scan/native_errors.py') {
+            python -B "joined/runtime_2/qualification/$check" "$env:RUNNER_TEMP/sdk"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

@@ -123,6 +123,9 @@ with tempfile.TemporaryDirectory(prefix='scpp-child-hook-') as interposer:
         assert run(native/'native-child-main', fixture, work) == expected
         simulate(native/'native-child-fault')
 
+    # The same diagnostic as a failed pread, but no native code was supplied.
+    cases.append(('short-read', b'process_result/read: Input/output error|prior',
+                  '6 files 2 pipes 2 forks 2 reaped 2 signals 4 preads 10/10 descriptors'))
     sources = stage/'process'
     detached = sources.rename(work/'detached authoring source')
     try:
@@ -153,8 +156,8 @@ def reject(mutate, reason):
 
 
 reject(lambda data: data['records']['process_output']['fields'][4].__setitem__(1, 'int64'),
-       b'Incompatible Runtime 2 process lifecycle exports')
-reject(lambda data: data['records']['process_output']['fields'].reverse(), b'Incompatible Runtime 2 process lifecycle exports')
+       b'Invalid Runtime 2 inline record interface: process_output')
+reject(lambda data: data['records']['process_output']['fields'].reverse(), b'Invalid Runtime 2 inline record interface: process_output')
 reject(lambda data: data['requires'].update(collections='0'*64), b'Incompatible Runtime 2 collections generation')
 
 for name, text, failure in (

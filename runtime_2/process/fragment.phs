@@ -20,7 +20,7 @@ class FragmentWorker {
         $error = 0;
         $token = 0;
         $stage = process_fragment_launch($php, "", $arguments, 1, $token, $error);
-        if ($stage !== 0) { throw process_child_failure(child_start_message($stage, $error)); }
+        if ($stage !== 0) { throw child_start_failure($stage, $error); }
         $this->token = $token;
         if ($this->line() !== "SCPP-FN/1") { $this->fail("unexpected worker version"); }
     }
@@ -32,10 +32,14 @@ class FragmentWorker {
     }
 
     private function fail(string $reason): never {
+        $this->fail_with_error($reason, 0);
+    }
+
+    private function fail_with_error(string $reason, int $error): never {
         $count = process_fragment_stderr($this->token);
         if ($count > 0) { $reason .= ": " . process_channel_take($this->token, $count); }
         $this->discard();
-        throw process_child_failure("process_fragment: " . $reason);
+        throw child_operation_failure("process_fragment: " . $reason, $error, false);
     }
 
     private function discard(): void {
@@ -53,7 +57,7 @@ class FragmentWorker {
         if (!process_child_owned($this->token)) { throw process_child_failure("process_fragment: inherited worker"); }
         $this->closed = true;
         $error = process_child_close_token($this->token);
-        if ($error !== 0) { throw process_child_failure("process_close: " . process_child_error_text($error)); }
+        if ($error !== 0) { throw child_operation_failure("process_close", $error, true); }
         $this->token = 0;
         $this->pending = "";
         $this->consumed = 0;
@@ -65,19 +69,21 @@ class FragmentWorker {
 
     private function deadline(): int {
         $now = process_channel_now();
-        if ($now < 0) { $this->fail("worker clock failed"); }
+        if ($now < 0) { $this->fail_with_error("worker clock failed", -$now); }
         return $now > 9223372036854775807 - 30000000000 ? 9223372036854775807 : $now + 30000000000;
     }
 
-    private function ready(bool $writing, int $deadline): bool {
+    private function ready(bool $writing, int $deadline): int {
         $ready = 0;
         while ($ready === 0) {
             $now = process_channel_now();
-            if ($now < 0 || $now >= $deadline) { return false; }
+            if ($now < 0) { return $now; }
+            if ($now >= $deadline) { return 0; }
             $millis = 1 + ($deadline - $now - 1) / 1000000;
             $ready = process_fragment_ready($this->token, $writing ? 1 : 0, $millis);
         }
-        return $ready > 0 && ($ready & 4) === 0;
+        if ($ready < 0) { return $ready; }
+        return ($ready & 4) === 0 ? 1 : 0;
     }
 
     private function send(const string &$text): void {
@@ -86,26 +92,31 @@ class FragmentWorker {
         if ($length === 0) { return; }
         $deadline = $this->deadline();
         while ($sent < $length) {
-            if (!$this->ready(true, $deadline)) { $this->fail("worker write failed"); }
+            $ready = $this->ready(true, $deadline);
+            if ($ready <= 0) { $this->fail_with_error("worker write failed", -$ready); }
             $count = process_channel_send($this->token, $text, $sent);
             if ($count === -4 || $count === -11) { continue; }
-            if ($count <= 0) { $this->fail("worker write failed"); }
+            if ($count <= 0) { $this->fail_with_error("worker write failed", -$count); }
             $sent += $count;
             if ($sent < $length) { $deadline = $this->deadline(); }
         }
     }
 
-    private function fill(): bool {
+    private function fill(): int {
         $deadline = $this->deadline();
-        while ($this->ready(false, $deadline)) {
+        $ready = $this->ready(false, $deadline);
+        while ($ready > 0) {
             $count = process_channel_receive($this->token);
-            if ($count === -4 || $count === -11) { continue; }
-            if ($count <= 0) { return false; }
+            if ($count === -4 || $count === -11) {
+                $ready = $this->ready(false, $deadline);
+                continue;
+            }
+            if ($count <= 0) { return $count; }
             $this->pending = process_channel_take($this->token, $count);
             $this->consumed = 0;
-            return true;
+            return 1;
         }
-        return false;
+        return $ready;
     }
 
     private function line(): string {
@@ -113,8 +124,9 @@ class FragmentWorker {
         while (strlen($line) < 127) {
             $length = strlen($this->pending);
             if ($this->consumed === $length) {
-                if (!$this->fill()) {
-                    $this->fail($line === "" ? "worker disconnected or timed out" : "invalid worker reply");
+                $filled = $this->fill();
+                if ($filled <= 0) {
+                    $this->fail_with_error($line === "" ? "worker disconnected or timed out" : "invalid worker reply", -$filled);
                 }
                 $length = strlen($this->pending);
             }
@@ -143,7 +155,8 @@ class FragmentWorker {
         while ($size > 0) {
             $available = strlen($this->pending) - $this->consumed;
             if ($available === 0) {
-                if (!$this->fill()) { $this->fail("incomplete worker reply"); }
+                $filled = $this->fill();
+                if ($filled <= 0) { $this->fail_with_error("incomplete worker reply", -$filled); }
                 $available = strlen($this->pending);
             }
             $count = $size < $available ? $size : $available;

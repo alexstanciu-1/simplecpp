@@ -111,13 +111,19 @@ def database(work, clang):
 
 
 @contextmanager
-def private_database(work, *, default_endpoint=False, server_env=None):
+def private_database(work, *, default_endpoint=False, server_env=None, tls=False):
     sock = work/'db.sock'
     transport = ['--skip-networking']
     if default_endpoint:
         transport = ['--bind-address=127.0.0.1', '--port=3306']
         if os.getuid() == 0:
             transport.append('--user=root')
+    if tls:
+        cert, key = work / 'server.pem', work / 'server.key'
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+                        '-subj', '/CN=localhost', '-keyout', key, '-out', cert],
+                       check=True, capture_output=True)
+        transport.extend(['--ssl-cert=' + str(cert), '--ssl-key=' + str(key)])
     subprocess.run(['mariadb-install-db','--no-defaults','--datadir='+str(work/'data'),
                     '--auth-root-authentication-method=normal'], stdout=subprocess.DEVNULL,check=True,
                    env=dict(os.environ, TMPDIR=str(work.resolve())))

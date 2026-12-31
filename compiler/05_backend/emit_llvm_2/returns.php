@@ -125,7 +125,8 @@ trait Llvm2_Failures
 	private function builtin_identity(): void
 	{
 		$this->ownership();
-		$this->globals['builtin.finish'] = "define linkonce_odr hidden void @builtin.finish(ptr %self, i1 %armed) { ret void }\n@builtin.descriptor = private constant %owner_descriptor {ptr @builtin.finish,ptr null,ptr null}\n";
+		$group = $this->identity_comdat('@builtin.finish');
+		$this->globals['builtin.finish'] = "define linkonce_odr hidden void @builtin.finish(ptr %self, i1 %armed)$group { ret void }\n@builtin.descriptor = private constant %owner_descriptor {ptr @builtin.finish,ptr null,ptr null}\n";
 	}
 
 	/** Return an owned root exception for checked storage failures. */

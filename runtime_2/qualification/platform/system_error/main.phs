@@ -1,0 +1,98 @@
+$args = cli_arguments();
+$path = $args[1];
+$missing = $path . "/missing.lock";
+$prior = true;
+try {
+    try {
+        take($prior, $error, $ok) = missing_lock($missing);
+        if ($ok) { return 1; }
+        throw $error;
+    } catch (Exception $root) {
+        $message = $root->get_message();
+        if (!str_contains($message, "lock open: ") || strlen($message) <= 11) { return 2; }
+        throw $root;
+    } finally { echo "finally|"; }
+} catch (SystemException $failure) {
+    if ($failure->status !== SystemStatus::NotFound) { return 3; }
+    if (fs_is_windows()) {
+        if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 3) { return 4; }
+    } else {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 2) { return 5; }
+    }
+    echo $failure->get_message(), "|";
+}
+if (!$prior) { return 6; }
+$stamp file_stamp = ["mtime" => -8, "size" => 17];
+take($stamp, $stamp_error, $found) = missing_stamp($missing);
+if ($found || $stamp->mtime !== -8 || $stamp->size !== 17) { return 9; }
+try { throw $stamp_error; }
+catch (SystemException $failure) {
+    if ($failure->get_message() !== "fs_file_stamp: cannot stat path" || $failure->status !== SystemStatus::NotFound) { return 10; }
+    if (fs_is_windows()) {
+        if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 3) { return 11; }
+    } else {
+        if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 2) { return 12; }
+    }
+}
+for ($i = 0; $i < 2; ++$i) {
+    $word = -37;
+    take($word, $measure_error, $measured) = missing_measure($missing, $i === 0);
+    if ($measured || $word !== -37) { return 13; }
+    try { throw $measure_error; }
+    catch (SystemException $failure) {
+        $expected = $i === 0 ? "fs_size: cannot determine file size" : "fs_mtime: cannot stat path";
+        if ($failure->get_file() !== "" || $failure->get_line() !== 0) { return 17; }
+        if ($failure->get_message() !== $expected || $failure->status !== SystemStatus::NotFound) { return 14; }
+        if (fs_is_windows()) {
+            if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 3) { return 15; }
+        } else {
+            if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 2) { return 16; }
+        }
+    }
+}
+$resolved = "prior";
+$written = -9;
+for ($kind = 0; $kind < 5; ++$kind) {
+    $message = "fs_realpath: cannot resolve path";
+    if ($kind === 1) { $message = "fs_get: cannot open file"; }
+    if ($kind === 2) { $message = "fs_stage: cannot reserve file"; }
+    if ($kind === 3) { $message = "fs_put: cannot open file"; }
+    if ($kind === 4) { $message = "fs_read_snapshot: initial metadata mismatch"; }
+    try {
+        if ($kind === 3) {
+            take($written, $put_error, $saved) = fs_put($missing, "data");
+            if ($saved || $written !== -9) { return 26; }
+            throw $put_error;
+        }
+        take($resolved, $path_error, $found) = missing_text($missing, $kind);
+        if ($found || $resolved !== "prior") { return 19; }
+        throw $path_error;
+    } catch (SystemException $failure) {
+        if ($failure->get_message() !== $message || $failure->status !== SystemStatus::NotFound
+            || $failure->get_file() !== "" || $failure->get_line() !== 0) { return 20; }
+        if (fs_is_windows()) {
+            if ($failure->domain !== SystemErrorDomain::Win32 || $failure->native_code !== 3) { return 21; }
+        } else {
+            if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 2) { return 22; }
+        }
+    }
+}
+take($resolved, $invalid, $found) = missing_text($missing . "\0suffix", 0);
+if ($found || $resolved !== "prior") { return 23; }
+try { throw $invalid; }
+catch (SystemException $unexpected) { return 24; }
+catch (Exception $expected) {
+    if ($expected->get_message() !== "fs_realpath: cannot resolve path") { return 25; }
+}
+$pin file_pin_handle = fs_pin_open($missing);
+if (fs_pin_present($pin)) { return 7; }
+$first = fs_lock_empty();
+$second = fs_lock_empty();
+$held bool = fs_lock_try($first, $path);
+$busy bool = fs_lock_try($second, $path);
+if (!$held || $busy || !(bool)fs_lock_release($first)) { return 8; }
+try { throw new ClientFailure("ordinary"); }
+catch (Exception $ordinary) {
+    if (!str_contains($ordinary->get_file(), "main.phs") || $ordinary->get_line() <= 0) { return 18; }
+    echo $ordinary->get_message();
+}

@@ -1,0 +1,3 @@
+function process_absolute_path(const string &$path): bool {
+    return str_starts_with($path, "/");
+}

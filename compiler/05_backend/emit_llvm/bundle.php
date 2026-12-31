@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../../host/path.php';
 require_once __DIR__ . '/../emit_llvm_2/text_archive.php';
 require_once __DIR__ . '/../emit_llvm_2/sparse_provider.php';
 require_once __DIR__ . '/../emit_llvm_2/target.php';
@@ -104,6 +105,7 @@ final class Llvm_Bundle
 	public function publish(prepared_program $program, llvm_program_output $output, ?string $key = null, ?string $text_archive = null): void
 	{
 		[$native, $links] = Cpp_Bundle_Assembly::native_inputs($program, preserve_ordered_duplicates: true);
+		foreach ($program->session?->source_services ?? [] as [, , $object]) $links[] = $object;
 		$library_services = $program->session?->library_services ?? [];
 		if ($program->session?->type_availability->has_runtime_form() && !array_any($output->sources,
 			static fn(llvm_source_output $unit): bool => $unit->requirements->uses_runtime_form)) {
@@ -192,6 +194,11 @@ final class Llvm_Bundle
 			if ($cooperative_pin !== null) $data['private_cooperative_pin'] = $cooperative_pin;
 			if ($worker_pin !== null) $data['private_worker_pin'] = $worker_pin;
 			if ($program->session?->runtime_2) {
+				foreach (Sdk_Target::descriptor()['import_libraries'] ?? [] as $service => $_) {
+					if (array_any($library_services, static fn(?array $roles): bool => in_array($service, $roles ?? [], true))) {
+						$data['runtime_import_services'][] = $service;
+					}
+				}
 				foreach (Llvm2_Target::SYSTEM_COMPANIONS as $marker => [$service, $package]) {
 					$from_library = array_any($library_services,
 						static fn(?array $roles): bool => in_array($service, $roles ?? [], true));
@@ -201,6 +208,21 @@ final class Llvm_Bundle
 					if ($package !== null && !isset($program->session->library_providers[$package])) {
 						throw new \RuntimeException("Expected a pinned Runtime 2 provider for $service");
 					}
+					$static = Sdk_Target::descriptor()['static_companions'][$service] ?? null;
+					if ($static !== null) {
+						$archives = $program->session->modules[$static]->artifacts ?? [];
+						$dlls = isset(Sdk_Target::descriptor()['runtime_dlls'][$service]);
+						if ($package !== $static || count($archives) < 2 || array_diff($archives, $links)
+							|| (!$dlls && !in_array($service, $data['runtime_import_services'] ?? [], true))) {
+							throw new \RuntimeException("Missing pinned static companion for $service");
+						}
+						if ($dlls && !in_array($service, $data['runtime_dll_services'] ?? [], true)) {
+							$data['runtime_dll_services'][] = $service;
+						}
+						continue;
+					}
+					// One selected import plan replaces every system library marker for this service.
+					if (in_array($service, $data['runtime_import_services'] ?? [], true)) continue;
 					$data[$marker] = true;
 				}
 			}
@@ -275,7 +297,7 @@ final class Llvm_Bundle
 			}
 		}
 		foreach ($data['link_inputs'] as $path) {
-			if (!str_starts_with($path, '/') || !preg_match('/\.(a|so)$/D', $path)) {
+			if (!Host_Path::is_absolute($path) || !preg_match('/\.(a|so)$/D', $path)) {
 				throw new \RuntimeException('Expected prebuilt LLVM link input');
 			}
 		}

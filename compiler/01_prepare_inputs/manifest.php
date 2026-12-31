@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../host/path.php';
+
 /** Manifest and submodule aliases queued during graph activation. */
 final class module_activation_request
 {
@@ -177,6 +179,7 @@ final class Module_Loader
 			$flavor = $this->source_flavor($file, $definition->type);
 			if ($flavor === null) continue;
 			$definition->sources[$file] ??= $flavor;
+			$definition->generated_paths[$file] = Generator_Publication::source($file, $published_target);
 			if ($library) $definition->source_digests[$file] = $digest;
 		}
 		ksort($definition->sources, \SORT_STRING);
@@ -410,7 +413,7 @@ final class Module_Loader
 			if ($artifacts || $document['defaults'] || get_object_vars($document['modules'])) throw new \RuntimeException('Authored dependencies require a single published interface');
 			$sparse = str_starts_with($this->value_abi ?? '', 'runtime_2-') && $this->runtime !== null && $name === Llvm2_Sparse_Provider::MODULE
 				&& in_array(Llvm2_Sparse_Provider::ALIAS, $this->runtime_requested, true)
-				&& $path === $this->runtime . '/' . Llvm2_Sparse_Provider::ALIAS . '/module.json';
+				&& $path === realpath($this->runtime) . DIRECTORY_SEPARATOR . Llvm2_Sparse_Provider::ALIAS . DIRECTORY_SEPARATOR . 'module.json';
 			$package = $kind === 'archive' ? library_package::load($root, $name, $document['publication'] ?? '', $this->value_abi, $sparse)
 				: ($this->source_library ?? throw new \RuntimeException('Use build for source library dependencies'))($path, $name);
 			$this->verify_runtime_collections($name, $package);
@@ -590,13 +593,13 @@ final class Module_Loader
 	{
 		$catalog = $this->manifest_path($this->runtime);
 		$name = 'runtime-json-structural';
-		$root = dirname($catalog) . '/json-structural';
+		$root = dirname($catalog) . DIRECTORY_SEPARATOR . 'json-structural';
 		if (!in_array('json', $this->runtime_requested, true)
 			|| ($this->documents[$catalog]->modules['json-structural'] ?? null) !== 'json-structural') {
 			throw new \RuntimeException('Missing installed Runtime 2 JSON structural reader');
 		}
 		$path = $this->manifest_path("$root/module.json");
-		if ($path !== "$root/module.json") throw new \RuntimeException('Expected an installed Runtime 2 JSON structural reader');
+		if ($path !== $root . DIRECTORY_SEPARATOR . 'module.json') throw new \RuntimeException('Expected an installed Runtime 2 JSON structural reader');
 		$manifest = $this->document($path);
 		if (($manifest['name'] ?? null) !== $name || ($manifest['kind'] ?? null) !== 'archive'
 			|| !is_string($manifest['publication'] ?? null) || count($manifest) !== 3) {
@@ -714,10 +717,10 @@ final class Module_Loader
 		$alias = Llvm2_Sparse_Provider::ALIAS;
 		if (!in_array($alias, $this->runtime_requested, true)) return null;
 		$catalog = $this->manifest_path($this->runtime);
-		$root = dirname($catalog) . '/' . $alias;
+		$root = dirname($catalog) . DIRECTORY_SEPARATOR . $alias;
 		$package = $this->packages[Llvm2_Sparse_Provider::MODULE] ?? null;
 		if (($this->documents[$catalog]->modules[$alias] ?? null) !== $alias
-			|| ($this->paths[Llvm2_Sparse_Provider::MODULE] ?? null) !== "$root/module.json"
+			|| ($this->paths[Llvm2_Sparse_Provider::MODULE] ?? null) !== $root . DIRECTORY_SEPARATOR . 'module.json'
 			|| ($package !== null && $package->sparse_cursor === null)) {
 			throw new \RuntimeException('Expected an installed Runtime 2 sparse cursor provider');
 		}
@@ -729,7 +732,7 @@ final class Module_Loader
 	{
 		$catalog = $this->manifest_path($this->runtime);
 		$name ??= 'runtime-' . $alias;
-		$path = dirname($catalog) . '/' . $alias . '/module.json';
+		$path = dirname($catalog) . DIRECTORY_SEPARATOR . $alias . DIRECTORY_SEPARATOR . 'module.json';
 		if (($this->documents[$catalog]->modules[$alias] ?? null) !== $alias
 			|| ($this->paths[$name] ?? null) !== $path || !isset($this->packages[$name])) {
 			throw new \RuntimeException("Expected an installed Runtime 2 $label archive");
@@ -739,7 +742,7 @@ final class Module_Loader
 
 	private function relative(string $root, string $path): string
 	{
-		return str_starts_with($path, '/') ? $path : $root . '/' . $path;
+		return Host_Path::is_absolute($path) ? $path : $root . '/' . $path;
 	}
 
 	/**
@@ -833,7 +836,7 @@ final class Module_Loader
 		$protected = array_fill_keys(array_keys($this->documents), true);
 		$sources = [];
 		foreach ($module->sources as $unit) {
-			$protected[realpath($root . '/' . $unit->path)] = true;
+			$protected[realpath($unit->disk_path)] = true;
 			$sources[$unit->path] = $unit->flavor->value;
 		}
 		$modules = [$module->name => (object) $sources];

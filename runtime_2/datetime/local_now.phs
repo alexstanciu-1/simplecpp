@@ -2,14 +2,10 @@ namespace datetime;
 
 // The caller already evaluated and held the pattern before the single host sample.
 export function format_local_now(const string &$format): string {
-	$seconds = 0;
-	$nanos = 0;
-	$status = \datetime_realtime_parts($seconds, $nanos);
-	if ($status === 1) {
-		throw utc_failure("datetime host clock read failed");
-	}
+	$sample ClockSample;
+	$status = read_sample($sample, false);
 	if ($status !== 0) {
 		throw utc_failure("datetime host clock sample is invalid");
 	}
-	return format_local($format, $seconds);
+	return format_local($format, $sample->seconds);
 }

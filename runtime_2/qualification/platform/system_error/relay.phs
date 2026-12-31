@@ -1,0 +1,24 @@
+final class ClientFailure extends Exception {
+    public function __construct(string $ignored) {}
+}
+
+function missing_lock(string $path): result<bool> {
+    $out = fs_lock_empty();
+    return fs_lock_try($out, $path, true);
+}
+
+function missing_stamp(string $path): result<file_stamp> {
+    return fs_file_stamp($path);
+}
+
+function missing_measure(string $path, bool $size): result<int> {
+    if ($size) { return fs_size($path); }
+    return fs_mtime($path);
+}
+
+function missing_text(string $path, int $kind): result<string> {
+    if ($kind === 1) { return fs_get($path); }
+    if ($kind === 2) { return fs_stage($path); }
+    if ($kind === 4) { return fs_read_snapshot($path, 0, 0); }
+    return fs_realpath($path);
+}

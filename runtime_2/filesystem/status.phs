@@ -1,0 +1,9 @@
+function filesystem_error_status(int $code): SystemStatus {
+    if ($code === 2) { return SystemStatus::NotFound; }
+    if ($code === 13 || $code === 1) { return SystemStatus::PermissionDenied; }
+    if ($code === 22) { return SystemStatus::InvalidArgument; }
+    if ($code === 17) { return SystemStatus::AlreadyExists; }
+    if ($code === 5) { return SystemStatus::IoError; }
+    if ($code === 28) { return SystemStatus::NoSpace; }
+    return SystemStatus::Other;
+}

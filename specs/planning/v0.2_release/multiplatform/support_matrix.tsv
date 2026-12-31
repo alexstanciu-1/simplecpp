@@ -1,0 +1,167 @@
+host	target	required	status	evidence
+linux-x86_64	native	Core run	focused pass	08b5994 CI 52745816809
+linux-x86_64	native	Wide run	focused pass	08b5994 CI 52745816780
+wsl2-x86_64	native	Core run	10 cases both modes	8a3d7ea WSL2
+wsl2-x86_64	native	Wide run	original and boxed both modes	1fc8e1b3 isolated Ubuntu dependencies
+linux-arm64	native	Core run	focused pass	08b5994 CI 52745816809
+linux-arm64	native	Wide run	focused pass	08b5994 CI 52745816780
+windows-server-2025-x86_64	native	Core supplementary	10 cases both modes, symlinks, UTF-8	dd96efd CI 52754184651
+windows10-x86_64	native	Core run (optional)	experimental, untested on 19045	90bd261e older SDK import check only
+windows10-x86_64	native	Wide run (optional)	experimental, untested on 19045	90bd261e older SDK import check only
+windows11-x86_64	native	Core run	timers, workers and JSON passed	e4e1ad3 Windows build 26300
+windows11-x86_64	native	Wide run	filesystem, IO, process, numeric, datetime, JSON, regex and local curl focused passes	0eb0fc30, 1fc8e1b3, 82d04dbd and 7185a1b8 Windows build 26300
+macos-arm64	native	Core run	10 cases both modes	6f58314 CI 52751147567
+macos-arm64	native	Wide run	40 checks including duplex and ordinary selections passed	6a505f4a CI 52760447511
+linux-x86_64	linux-arm64	cross build and run	starter passed	08b5994 CI 52745816783
+macos-arm64	ios-arm64-simulator	run	probe passed	40ea70bf CI 52759689479
+macos-arm64	ios-arm64-device	link	probe passed	5d8b03c CI 52742462807
+linux-x86_64	android-arm64-api33	link	probe passed	40ea70bf CI 52759689479
+linux-x86_64	android-x86_64-api33	emulator run	probe passed	40ea70bf CI 52759689479
+linux-x86_64	android-x86_64-api35	emulator run	probe passed	40ea70bf CI 52759689479
+windows-x86_64	android-arm64-api33	link	native NDK link passed	797b5a17 CI 52758930272
+windows-x86_64	android-x86_64-api33	emulator run	host-linked JNI passed on Linux emulator	797b5a17 CI 52758930272
+windows-x86_64	android-x86_64-api35	emulator run	host-linked JNI passed on Linux emulator	797b5a17 CI 52758930272
+macos-arm64	android-arm64-api33	link	native NDK link passed	797b5a17 CI 52758930272
+macos-arm64	android-x86_64-api33	emulator run	host-linked JNI passed on Linux emulator	797b5a17 CI 52758930272
+macos-arm64	android-x86_64-api35	emulator run	host-linked JNI passed on Linux emulator	797b5a17 CI 52758930272
+linux-x86_64	native	Core offline package	focused pass	indexed package inputs 59e640d2 CI 52755873218
+linux-x86_64	native	Wide offline package	focused pass	indexed package inputs 59e640d2 CI 52755873218
+linux-arm64	native	Core offline package	focused pass	indexed package inputs 59e640d2 CI 52755873218
+linux-arm64	native	Wide offline package	focused pass	indexed package inputs 59e640d2 CI 52755873218
+linux-x86_64	linux-arm64	optional Core offline target	install, rejection, rollback, removal, native execution	14066de4 CI 52755692932
+wsl2-x86_64	native	platform_info	private imports and four input mismatches rejected, both modes	ab54ba60 WSL2
+windows11-x86_64	native	platform_info	private imports and four input mismatches rejected, both modes	37d0079c development stage on Windows build 26300
+wsl2-x86_64	native	WebView capability	four statuses, attachment failure and detach, both modes	f968087f WSL2 Xvfb
+linux-x86_64	linux-arm64	optional Wide offline target	emulated x64 install, incomplete receipt rejection, Core rollback, native ARM64 execution	90a4a46 CI 52759234958
+windows11-x86_64	native	MySQLi offline client	Debug and Release, checked failure, DLL rollback, reuse, relocation, clean	e40227e9 Windows build 26300
+windows11-x86_64	native	FastCGI responder	Debug and Release, binary, oversize, abandonment, errors, cleanup	d1e41775 Windows build 26300
+wsl2-x86_64	native	SystemException	lock open, typed rethrow, missing pin, contention, declaration mismatch and recovery in both build profiles with mismatch in Debug	41510cc3 WSL2
+windows11-x86_64	native	SystemException	Win32 missing path code 3, typed rethrow, missing pin, contention in both modes and changed declaration rejection in Debug	41510cc3 Windows build 26300
+windows11-x86_64	native	UI	native window aliases, events, final release and import selection in both modes	41510cc3 Windows build 26300
+windows11-x86_64	native	WebView2	HTML, folder, isolated website, evaluation and host transitions in Debug and Release	3a5fe099 with desktop observation changes on Windows build 26300
+windows11-x86_64	native	platform_info version	10.0.26300, changed inputs rejected and restored, Core NotInSdk in both profiles	3934d415 Windows host
+wsl2-x86_64	native	platform_info version	live 6.6.87.2-microsoft-standard-WSL2 in both modes	3934d415 WSL2
+macos-arm64	native	SystemException	typed lock error and rollback, both modes	41510cc3 CI 52764836325, separate platform-only link failure
+windows11-x86_64	native	Core and Wide installer	Debug and Release installed clients, relocation, altered receipts and notices, wrong provider and existing destination	4c908687 Windows build 26300
+macos-arm64	native	standalone platform observer and Wide	staged SDK passed after optional observer link repair	bc91052e CI 52766335244
+linux-x86_64	linux-arm64	cross build and run	native execution passed after embedded publisher repair	d8870916 CI 52766530492
+linux-x86_64	native	Core and Wide	installed replays passed	d8870916 CI 52766530472 and 52766530459
+linux-arm64	native	Core and Wide	installed replays passed	d8870916 CI 52766530472 and 52766530459
+windows11-x86_64	native	private Core and Wide host pack	relocated offline clients, System32 PATH, missing tools and notices refused, standalone execution after SDK retirement	5c5bd9d9 Windows build 26300 with MSVC and Windows SDK libraries
+wsl2-x86_64	native	clock record output	109 conversion and failure checks, record mismatch, staged write rollback, microtime and catalog recovery	2947d366
+windows11-x86_64	native	typed microtime	Debug and Release installed calendar, clock and datetime callers	5f2a0ba5 Windows build 26300
+windows11-x86_64	native	typed clock provider	installed datetime and numeric replay passed in Debug and Release	2947d366 Windows build 26300
+linux-x86_64	linux-arm64	optional Wide offline target	native x64 consumer installed prebuilt target, rejected incomplete receipt, rolled back, ARM64 ran matching builds	20c62094 CI 52763121765
+linux-x86_64	native	shared clock sampler	Core and Wide passed	8693ddd5 CI 52769902066 and 52769902148
+linux-arm64	native	shared clock sampler	Core and Wide passed	8693ddd5 CI 52769902066 and 52769902148
+linux-x86_64	linux-arm64	shared clock sampler	cross build and native execution passed	8693ddd5 CI 52769901982
+wsl2-x86_64	native	shared clock sampler	independent publishers, single sample, malformed ABI, scoped SDK access, catalog rollback, clock, date, local now and strtotime passed	8693ddd5
+windows11-x86_64	native	shared clock sampler	Debug and Release calendar, clock, local time, date and strtotime passed	8693ddd5 Windows build 26300
+wsl2-x86_64	native	typed file failures	EACCES stat and acquisition, EIO unlock, close and pin read, owner cleanup and retry	fe88b646 both modes
+windows11-x86_64	native	typed file failures	lock open, contention, locked byte read retained Win32 33, retry after unlock	fe88b646 Windows build 26300 both modes
+wsl2-x86_64	native	project generator	focused CTest passed twice with the standard SDK	fa4556bd
+windows11-x86_64	native	private Wide SDK and selectors	installed original and boxed clients, diagnostic recovery, reuse, relink, failed edit rollback, exact restoration, detached client, SDK retirement	fa4556bd Windows build 26300 both modes
+wsl2-x86_64	native	installed Wide selectors	9 selected outputs, 13 diagnostics, warm reuse, preflight rejection, exact restoration, detached client	fa4556bd both modes with prior native deep Invoice oracle
+macos-arm64	native	private Wide package	relocated SDK and detached application, selector verification and checked failures in both modes	20d09927 with 2d4a12b3 CI 52769647656 on macOS 15.8.3
+macos-arm64	ios-arm64-simulator	restored private payload	NeedsHost to Available to NeedsHost on iOS 18	20d09927 with 2d4a12b3 CI 52769647656
+macos-arm64	ios-arm64-device	restored private payload	unsigned device link	20d09927 with 2d4a12b3 CI 52769647656
+linux-x86_64	native	offline Core and Wide package	network-disabled clean Ubuntu, relocated selector tool digest, reuse and rollback, detached client in both profiles	361cbc7c CI 52771575817
+linux-arm64	native	offline Core and Wide package	network-disabled clean Ubuntu, relocated selector tool digest, reuse and rollback, detached client in both profiles	361cbc7c CI 52771575817
+windows11-x86_64	native	isolated Core and Wide consumer	explicit library sets, absent tool PATH, import rejection and recovery, missing engine override and cache ownership	20dce9a0 Windows build 26300 with Community libraries
+windows11-x86_64	native	joined WebView2	HTML, evaluation, replies, folder, isolated website, duplicate host, close in both profiles	5d1e7c79 Windows build 26300
+windows-server-2022-x86_64	native	supplementary installed Core	Windows-adjusted frozen cases and UTF-8 passed	44f65fef CI 52773730557
+windows-server-2025-x86_64	native	supplementary installed Core	Windows-adjusted frozen cases and UTF-8 passed	44f65fef CI 52773730557
+linux-x86_64	android-x86_64-api33	offline Core target	add, doctor, JNI export, emulation, rollback and removal passed	69a30011 CI 52773458602
+linux-x86_64	android-x86_64-api35	offline Core and Wide target	add, doctor, JNI export, emulation, rollback and removal passed	69a30011 CI 52773458602
+linux-x86_64	android-arm64-api33	offline Core and Wide target	JNI link passed	69a30011 CI 52773458602
+windows11-x86_64	android-arm64-api33	offline Core and Wide target	identical JNI link across profiles	fdc4aa40 Windows build 26300
+windows11-x86_64	android-x86_64-api33	offline Core and Wide target	identical JNI link across profiles	fdc4aa40 Windows build 26300
+windows11-x86_64	android-x86_64-api35	offline Core and Wide target	identical JNI link across profiles	fdc4aa40 Windows build 26300
+wsl2-x86_64	native	private descriptor ownership	10 rejected mutations, catalog recovery and 10 unchanged Core cases in both modes	c619b7e1 relocated SDK
+linux-x86_64	native	private descriptor ownership	10 rejected mutations and catalog recovery	c619b7e1 CI 52774922831
+linux-arm64	native	private descriptor ownership	10 rejected mutations and catalog recovery	c619b7e1 CI 52774922831
+windows-server-2022-x86_64	native	private descriptor ownership	10 rejected mutations, catalog recovery and 10 Windows Core cases in both modes	c619b7e1 CI 52774923114
+windows-server-2025-x86_64	native	private descriptor ownership	10 rejected mutations, catalog recovery and 10 Windows Core cases in both modes	c619b7e1 CI 52774923114
+linux-x86_64	native	offline Core and Wide after installer integration	relocated packages, indexed origins and notices passed	fccf51db CI 52775994598
+linux-arm64	native	offline Core and Wide after installer integration	relocated packages, indexed origins and notices passed	fccf51db CI 52775994598
+linux-x86_64	linux-arm64	detached Core regression	selection before compiler loading, native cross build, rollback and removal passed	fccf51db CI 52775994598
+linux-x86_64	native	all twelve Wide providers	installed Debug and Release, real local services and WebView passed	8baed78c CI 52775315650
+linux-arm64	native	all twelve Wide providers	installed Debug and Release, real local services and WebView passed	8baed78c CI 52775315650
+windows11-x86_64	native	relocated Wide after shared installer	original, boxed, selector rollback, detached client and standalone execution passed	9016bcd8 Windows build 26300
+wsl2-x86_64	native	opaque stream ownership	seven rejected edits and publication recovery	04751344
+linux-x86_64	native	installed public stream operations	lifecycle, bytes, lines, position, CSV, standard streams and detached stdout passed in both modes	04751344 dev002
+windows11-x86_64	native	representative Wide module clients	all twelve in Debug and Release including Windows Connector/C against private WSL MariaDB	2fe9e2a4 plus installer and lock changes, eda22384 harness, build 26300
+macos-arm64	native	isolated package consumer	Debug and Release, 44 notices, clock and selector recovery passed on producer host	fccf51db with b546cf09 CI 52776337442
+macos-arm64	ios-arm64-simulator	restored iPhone pair	Simulator execution and separate unsigned device link passed	fccf51db with b546cf09 CI 52776337442
+macos-arm64	android	offline installer	three NDK doctors and JNI links, upgrade and rollback passed	fccf51db with b546cf09 CI 52776337442
+linux-x86_64	android-x86_64	offline installed clients	Core API 33 and 35 and Wide API 35 passed	f44b1dc3 CI 52776992828
+wsl2-x86_64	native	standard streams	ten rejected handle edits, catalog recovery and matching publication generation	1847fc13
+wsl2-x86_64	native	cooperative CPU selection	ten unchanged Core outcomes passed in both modes	0953441b
+linux-x86_64	native	installed public stream operations	borrowed standard streams and owned file clients passed both modes	0953441b dev002
+windows11-x86_64	native	joined Wide after standard stream changes	selector rollback and standalone after retiring the SDK passed	2c62cdd2 Windows build 26300
+wsl2-x86_64	native	private stream owner proof	owned file lifecycle, alias invalidation, exact errors and unopened behavior passed both modes	60a5b256
+wsl2-x86_64	native	file stamp failure	typed POSIX error and prior destination passed both modes	e073d678
+windows11-x86_64	native	file stamp failure	typed Win32 error and prior destination passed both modes	e073d678 Windows build 26300
+linux-x86_64	native	installed filesystem replay	file stamp, predicates, scalar metadata, paths, mutations and four queue CLI cases passed	e073d678 dev002
+linux-x86_64	native	host input and notice checks	Core and Wide offline replay passed	1c6203e6 CI 52779360427
+linux-arm64	native	host input and notice checks	Core and Wide offline replay passed	1c6203e6 CI 52779360427
+linux-x86_64	native	scalar metadata	19 general and PHP rows matched, full installed filesystem replay passed	6e589b97 dev002
+wsl2-x86_64	native	typed metadata errors	original empty error origin, user location and preserved output passed both modes	6e589b97
+windows11-x86_64	native	typed metadata errors	original empty error origin, user location and preserved output passed both modes	6e589b97 Windows build 26300
+macos-arm64	native	joined SDK package	relocated consumer, iPhone pair and optional Android transactions passed	2c62cdd2 CI 52778288795
+linux-x86_64	native	compiler and runtime preflight	default suite 994/994 at 24 jobs in 92.18s	6e589b97 dev002
+windows11-x86_64	native	private Wide package	50 native files and 17 notices verified, missing inputs rejected	520ab719 Windows build 26300
+windows11-x86_64	native	private Core package	30 native files and 8 notices verified, missing inputs rejected	64c3dcec Windows build 26300
+windows11-x86_64	native	standalone deployment	Core and Wide ran after SDK removal in both modes	67fd7c0b Windows build 26300
+wsl2-x86_64	native	relocated Core	package replay and altered manifest recovery passed	6e589b97
+wsl2-x86_64	native	process pipe	owner validation and fault cleanup passed	dd2a82ab
+linux-x86_64	native	Core and Wide	installed provider checks passed	dd2a82ab CI 52782624200 and 52782624000
+linux-arm64	native	Core and Wide	installed provider checks passed	dd2a82ab CI 52782624200 and 52782624000
+linux-x86_64	linux-arm64	cross execution	passed	dd2a82ab CI 52782623802
+linux-x86_64	native	independent Wide	28 cases in both modes and live services passed	7e1fb71f CI 52783592687
+linux-arm64	native	independent Wide	28 cases in both modes and live services passed	7e1fb71f CI 52783592687
+linux-x86_64	native	Core and Wide source availability	APT source versions and member hashes passed	6ccd1d80 CI 52784161739
+linux-arm64	native	Core and Wide source availability	APT source versions and member hashes passed	6ccd1d80 CI 52784161739
+macos-arm64	android-x86_64-api33	host-linked JNI	emulator passed	138ebf66 CI 52785370790
+macos-arm64	android-x86_64-api35	host-linked JNI	emulator passed	138ebf66 CI 52785370790
+wsl2-x86_64	native	Wide relocation	offline builds and standalone desktop passed	138ebf66
+linux-x86_64	native	support preflight	18 of 19 passed, E06 missing baseline flag in verifier	835a789a dev002
+linux-x86_64	native	focused E06	instrumented providers and clients passed	38ab80d2 dev002
+linux-x86_64	native	installed filesystem	sanitizers and 19 pathname rows passed	38ab80d2 dev002
+windows11-x86_64	native	typed file failures	read write and staging retained original native error	38ab80d2 Windows build 26300
+macos-arm64	native	independent Wide	62 client checks passed, separate selector publication timed out	138ebf66 CI 52785370790
+linux-x86_64	linux-arm64	Wide host offline link	missing ld.lld-18, digest comparison skipped	138ebf66 CI 52785370790
+windows11-x86_64	native	snapshot failure	Win32 33 retained, stale observation ordinary in both modes	b95669fd Windows build 26300
+wsl2-x86_64	native	typed filesystem	cross-unit snapshot checks passed in both modes	b95669fd WSL2
+windows11-x86_64	native	private Core and Wide replay	all 64 Wide checks and four standalone applications passed	78965bd7 Windows build 26300
+windows11-x86_64	native	clock, sleep and nested wait	Win32 failure, no-code fallback and retry passed in both modes	1c4334b2 Windows build 26300
+linux-x86_64	native	Wide clock errors	24 injected cases across four publishers passed	5fc6d878 CI 52791364216
+linux-arm64	native	Wide clock errors	24 injected cases across four publishers passed	5fc6d878 CI 52791364216
+linux-x86_64	native	relocated Core timer	typed host failure and malformed interruption passed	c61b7967 CI 52792081576
+linux-arm64	native	relocated Core timer	typed host failure and malformed interruption passed	c61b7967 CI 52792081576
+windows11-x86_64	native	post-launch process failures	wait, capture, channel and fragment plus ordinary process clients passed in both modes	c303996a Windows build 26300
+wsl2-x86_64	native	channel double failure	transfer error survived cleanup error and explicit close retry passed	c303996a WSL2
+linux-x86_64	native	default regression	994 of 994 passed with 24 jobs	eb2d46ed dev002
+linux-x86_64	native	installed composition	G03 and G04 passed, 10116 and 116 cases	eb2d46ed dev002
+wsl2-x86_64	native	relocated Core and Wide	offline builds and standalone passed	eb2d46ed qualification.md
+linux-x86_64	android-x86_64-api33	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+linux-x86_64	android-x86_64-api35	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+macos-arm64	android-x86_64-api33	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+macos-arm64	android-x86_64-api35	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+windows-server-2025-x86_64	android-x86_64-api33	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+windows-server-2025-x86_64	android-x86_64-api35	JNI WebView	emulator passed	eb2d46ed CI 52793520594
+windows11-x86_64	native	installed process	ordinary and injected failures passed in both modes	eb2d46ed Windows build 26300
+windows11-x86_64	native	clock, sleep and nested wait	six injected failure, fallback and recovery checks passed	eb2d46ed Windows build 26300
+macos-arm64	native	relocated SDK and independent Wide	62 checks and detached selector passed on producer	eb2d46ed CI 52793520594 job 163412608925
+linux-x86_64	linux-arm64	offline Core and Wide	cross build matched native execution for both profiles	eb2d46ed CI 52793520594 job 163427936381
+linux-x86_64	native	installed Core and Wide matrix	19 of 19 with sanitizers, both stages unchanged	eb2d46ed dev002 report 244f2daa
+windows11-x86_64	native	private Core and Wide	64 Wide checks, both worker waits, timers and four standalone programs passed	eb2d46ed Windows build 26300 drivers 72609631
+windows11-x86_64	android-arm64-api33	offline export	Core and Wide JNI matched	eb2d46ed Windows build 26300 drivers 72609631
+windows11-x86_64	android-x86_64-api33	offline export	Core and Wide JNI matched	eb2d46ed Windows build 26300 drivers 72609631
+windows11-x86_64	android-x86_64-api35	offline export	Core and Wide JNI matched	eb2d46ed Windows build 26300 drivers 72609631
+hosted	joined	all 30 jobs and evidence validator	passed on attempt 3	eb2d46ed CI 52793520594
+macos-arm64	native	staged Core and Wide	passed on macOS 15.8.3	eb2d46ed CI 52793520594
+macos-arm64	ios-arm64-simulator	WebView lifecycle	passed on 18.x, minimum tracked separately	eb2d46ed CI 52793520594
+macos-arm64	ios-arm64-device	device link	passed, no physical execution claim	eb2d46ed CI 52793520594
+macos-arm64	ios-arm64-simulator	iOS 18.0 observed minimum	22A3351 WebView transitions, rollback, retry and cleanup passed	eb2d46ed SDK with 606934df harness CI 52818603998 attempt 3
+macos-arm64	native	supplemental offline consumer	detached Debug and Release Wide passed on producer, 62 clients passed	353d9445 CI 52826627906

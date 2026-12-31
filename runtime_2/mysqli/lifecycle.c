@@ -2,6 +2,9 @@
 #include <limits.h>
 #include <errno.h>
 #include <locale.h>
+#if defined(__APPLE__)
+#include <xlocale.h>
+#endif
 #include <math.h>
 #include <stdint.h>
 #include <stddef.h>
@@ -12,7 +15,20 @@
 #include <mariadb/mysql.h>
 #include <mariadb/errmsg.h>
 
-_Static_assert(CHAR_BIT == 8 && sizeof(void *) == 8 && sizeof(unsigned long) == 8, "Connector/C LP64");
+_Static_assert(CHAR_BIT == 8 && sizeof(void *) == 8 && sizeof(size_t) == 8, "Connector/C host words");
+#ifdef _WIN32
+_Static_assert(sizeof(unsigned long) == 4, "Connector/C LLP64");
+typedef _locale_t scpp_numeric_locale;
+#define scpp_new_locale() _create_locale(LC_NUMERIC, "C")
+#define scpp_drop_locale _free_locale
+#define scpp_parse_real _strtod_l
+#else
+_Static_assert(sizeof(unsigned long) == 8, "Connector/C LP64");
+typedef locale_t scpp_numeric_locale;
+#define scpp_new_locale() newlocale(LC_NUMERIC_MASK, "C", NULL)
+#define scpp_drop_locale freelocale
+#define scpp_parse_real strtod_l
+#endif
 _Static_assert(sizeof(my_ulonglong) == 8 && sizeof(unsigned int) == 4, "Connector/C status words");
 _Static_assert(MYSQL_STATUS_READY == 0 && SERVER_STATUS_IN_TRANS == 1 && SERVER_STATUS_AUTOCOMMIT == 2,
     "Connector/C cached server status");
@@ -68,7 +84,7 @@ int64_t scpp_mysqli_transaction_status(int64_t token) {
 int64_t scpp_mysqli_query(int64_t token, const char *sql, size_t length, int64_t *result) {
     MYSQL *mysql = connection(token);
     *result = 0;
-    if (mysql_real_query(mysql, sql, length)) return 0;
+    if (length > ULONG_MAX || mysql_real_query(mysql, sql, (unsigned long)length)) return 0;
     if (!mysql_field_count(mysql)) return 1;
     MYSQL_RES *rows = mysql_store_result(mysql);
     if (!rows) return 0;
@@ -88,7 +104,7 @@ static MYSQL_STMT *statement(int64_t token) { return (MYSQL_STMT *)(uintptr_t)to
 int64_t scpp_mysqli_stmt_init(int64_t token) { return (int64_t)(uintptr_t)mysql_stmt_init(connection(token)); }
 
 int64_t scpp_mysqli_stmt_prepare(int64_t token, const char *sql, size_t length) {
-    return mysql_stmt_prepare(statement(token), sql, length) == 0;
+    return length <= ULONG_MAX && mysql_stmt_prepare(statement(token), sql, (unsigned long)length) == 0;
 }
 
 void scpp_mysqli_stmt_close(int64_t token) { (void)mysql_stmt_close(statement(token)); }
@@ -251,7 +267,7 @@ const char *scpp_mysqli_stmt_reader_name(int64_t token, int64_t index, int64_t *
 
 /* Copy a complete long cell into storage owned by the active reader. */
 static int prepared_overflow(struct scpp_mysqli_prepared_reader *reader, unsigned int index, char **bytes, size_t *capacity) {
-    const unsigned long count = reader->columns[index].length;
+    const size_t count = reader->columns[index].length;
     if (count >= INT64_MAX) return -1;
     if (count >= *capacity) {
         char *allocated = realloc(*bytes, count + 1);
@@ -261,7 +277,7 @@ static int prepared_overflow(struct scpp_mysqli_prepared_reader *reader, unsigne
     }
     MYSQL_BIND bind = reader->bindings[index];
     bind.buffer = *bytes;
-    bind.buffer_length = count;
+    bind.buffer_length = (unsigned long)count;
     if (mysql_stmt_fetch_column(reader->stmt, &bind, index, 0)) return 1;
     (*bytes)[count] = 0;
     return 0;
@@ -367,7 +383,7 @@ struct scpp_mysqli_direct_reader {
     MYSQL_RES *result;
     MYSQL_ROW row;
     const unsigned long *lengths;
-    locale_t numeric_locale;
+    scpp_numeric_locale numeric_locale;
     union scpp_mysqli_direct_value values[];
 };
 
@@ -389,12 +405,12 @@ int64_t scpp_mysqli_direct_reader(int64_t width) {
 
 void scpp_mysqli_direct_dispose(int64_t token) {
     struct scpp_mysqli_direct_reader *reader = direct_reader(token);
-    if (reader->numeric_locale) freelocale(reader->numeric_locale);
+    if (reader->numeric_locale) scpp_drop_locale(reader->numeric_locale);
     free(reader);
 }
 
 int64_t scpp_mysqli_direct_send(int64_t token, const char *sql, size_t count) {
-    return mysql_real_query(connection(token), sql, count) == 0;
+    return count <= ULONG_MAX && mysql_real_query(connection(token), sql, (unsigned long)count) == 0;
 }
 
 int64_t scpp_mysqli_direct_fields(int64_t token) { return mysql_field_count(connection(token)); }
@@ -505,12 +521,12 @@ int64_t scpp_mysqli_direct_next(int64_t token, const char *codes, int64_t width)
             return -2;
         if (codes[i] == 'd') {
             if (!reader->numeric_locale) {
-                reader->numeric_locale = newlocale(LC_NUMERIC_MASK, "C", NULL);
+                reader->numeric_locale = scpp_new_locale();
                 if (!reader->numeric_locale) return -3;
             }
             char *end;
             errno = 0;
-            const double parsed = strtod_l(data, &end, reader->numeric_locale);
+            const double parsed = scpp_parse_real(data, &end, reader->numeric_locale);
             if (!count || end != data + count || errno || !isfinite(parsed)) return -2;
             reader->values[i].real = parsed;
         }
@@ -534,8 +550,8 @@ struct scpp_mysqli_slot {
     uint64_t kind;
     const void *address;
 };
-typedef void (*scpp_mysqli_text_view)(const void *slot, const char **data, unsigned long *size);
-typedef int64_t (*scpp_mysqli_mixed_view)(const void *slot, uint64_t *bits, const char **data, unsigned long *size);
+typedef void (*scpp_mysqli_text_view)(const void *slot, const char **data, uint64_t *size);
+typedef int64_t (*scpp_mysqli_mixed_view)(const void *slot, uint64_t *bits, const char **data, uint64_t *size);
 
 enum { scpp_mysqli_mixed_slot = 0x100u };
 
@@ -595,7 +611,7 @@ static MYSQL_BIND *new_scalar_capture(size_t count) {
 
 /* The descriptor borrows its scalar or counted text until synchronous execution completes. */
 static bool bind_scalar(MYSQL_BIND *bind, unsigned char code, unsigned char expected, int64_t kind,
-                        void *number, const char *data, unsigned long length) {
+                        void *number, const char *data, uint64_t length) {
     if (kind == 'n') {
         bind->buffer_type = MYSQL_TYPE_NULL;
         return true;
@@ -606,7 +622,8 @@ static bool bind_scalar(MYSQL_BIND *bind, unsigned char code, unsigned char expe
         bind->buffer_type = expected == 'i' ? MYSQL_TYPE_LONGLONG : MYSQL_TYPE_DOUBLE;
     } else {
         bind->buffer = (void *)data;
-        bind->buffer_length = length;
+        if (length > ULONG_MAX) return false;
+        bind->buffer_length = (unsigned long)length;
         bind->buffer_type = code == 'b' ? MYSQL_TYPE_BLOB : MYSQL_TYPE_STRING;
     }
     return true;
@@ -624,7 +641,7 @@ int64_t scpp_mysqli_retained_capture(int64_t token) {
         const unsigned char code = (unsigned char)slot->kind;
         const unsigned char expected = scalar_code_kind(code);
         const char *data = NULL;
-        unsigned long length = 0;
+        uint64_t length = 0;
         int64_t kind = expected;
         if (slot->kind & scpp_mysqli_mixed_slot) {
             kind = retained->views.mixed(slot->address, &bits[i], &data, &length);
@@ -642,7 +659,7 @@ int64_t scpp_mysqli_retained_capture(int64_t token) {
 }
 
 typedef int64_t (*scpp_mysqli_boxed_row_view)(const void *rows, int64_t index, uint64_t *bits,
-                                            const char **data, unsigned long *size);
+                                            const char **data, uint64_t *size);
 
 int64_t scpp_mysqli_values_capture(const char *types, int64_t count, const void *rows,
                                   scpp_mysqli_boxed_row_view row_view) {
@@ -657,7 +674,7 @@ int64_t scpp_mysqli_values_capture(const char *types, int64_t count, const void 
             return -2;
         }
         const char *data = NULL;
-        unsigned long length = 0;
+        uint64_t length = 0;
         MYSQL_BIND *bind = &bindings[i];
         const int64_t kind = row_view(rows, i, &bits[i], &data, &length);
         if (!bind_scalar(bind, code, expected, kind, &bits[i], data, length)) {
@@ -680,7 +697,7 @@ struct scpp_mysqli_value {
     uint64_t kind;
     union { int64_t integer; double real; } number;
     const char *data;
-    unsigned long count;
+    uint64_t count;
 };
 
 _Static_assert(sizeof(struct scpp_mysqli_value) == 32 && offsetof(struct scpp_mysqli_value, number) == 8
@@ -777,11 +794,12 @@ void scpp_mysqli_batch_column_real(int64_t token, int64_t row, uint64_t bits) {
 int64_t scpp_mysqli_batch_column_text(int64_t token, int64_t row, const char *data, size_t count) {
     struct scpp_mysqli_batch_cell *cell = &batch_column(token)->cells[row];
     if (!count) return 1;
+    if (count > ULONG_MAX) return 0;
     char *copy = malloc(count);
     if (!copy) return 0;
     memcpy(copy, data, count);
     cell->payload.text = copy;
-    cell->length = count;
+    cell->length = (unsigned long)count;
     return 1;
 }
 
@@ -814,7 +832,7 @@ void scpp_mysqli_batch_stage(int64_t token, int64_t row, int64_t capture, int64_
 _Static_assert(_Generic(&mysql_stmt_attr_set, my_bool (*)(MYSQL_STMT *, enum enum_stmt_attr_type, const void *): 1, default: 0)
     && STMT_ATTR_ARRAY_SIZE == 201 && STMT_INDICATOR_NONE == 0 && STMT_INDICATOR_NULL == 1,
     "Connector/C array binding ABI");
-_Static_assert(sizeof(int64_t) == sizeof(double) && sizeof(void *) == sizeof(unsigned long), "Connector/C array cells");
+_Static_assert(sizeof(int64_t) == sizeof(double) && sizeof(void *) == sizeof(int64_t), "Connector/C array cells");
 
 /* The capture owns the contiguous arrays, while their text pointers borrow the batch's snapshot. */
 int64_t scpp_mysqli_batch_stage_bulk(int64_t token, int64_t capture, int64_t index) {

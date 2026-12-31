@@ -224,11 +224,21 @@ IR;
 		return $name;
 	}
 
+	/** Keep a single address for each identity on targets requiring explicit COMDAT groups. */
+	private function identity_comdat(string $symbol): string
+	{
+		if (!(Llvm2_Target::facts()['odr_comdat'] ?? false)) return '';
+		$group = '$' . substr($symbol, 1);
+		$this->globals[$group] = "$group = comdat any\n";
+		return ' comdat';
+	}
+
 	/** Link equivalent prepared identities across units while retaining distinct addresses. */
 	private function owner_key(string $role, string $id): string
 	{
 		$name = '@owner.' . $role . '.' . $id;
-		$this->globals[$name] = "$name = linkonce_odr hidden constant i8 0\n";
+		$group = $this->identity_comdat($name) === '' ? '' : ', comdat';
+		$this->globals[$name] = "$name = linkonce_odr hidden constant i8 0$group\n";
 		return $name;
 	}
 

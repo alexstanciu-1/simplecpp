@@ -30,6 +30,8 @@ final class compilation_session
 	/** Native shared-owning immutable type export selection for this application. */
 	public private(set) type_availability $type_availability;
 	public private(set) ?native_abi_package $native_abi;
+	/** @var array<string,array{source_unit,native_abi_package,string}> */
+	public private(set) array $source_services = [];
 	/** @var array[]|null Installed physical roles shared across units of the SDK generation. */
 	public private(set) ?array $primitives = null;
 	/** @var array<string,string>|null Qualified resources of the isolated SDK. */
@@ -47,6 +49,8 @@ final class compilation_session
 	/** Optional ordinary algorithms need catalogued failures alone. */
 	private ?source_unit $field_functions = null;
 	private ?source_unit $field_value_error = null;
+	private ?source_unit $system_error_source = null;
+	private ?source_unit $originless_errors = null;
 	/** @var array<string,string> Module generations needed at link time, including private dependencies. */
 	public private(set) array $library_providers = [];
 	/** @var array<string,library_package> Verified direct and default archive packages by name. */
@@ -282,6 +286,7 @@ final class compilation_session
 		$api = $this->type_availability->interface_digest;
 		return $this->value_abi . $this->sdk_generation . $api . $this->native_abi?->fingerprint
 			. ($this->field_functions ? "\0runtime-fields:" . $this->field_functions->key : '')
+			. ($this->originless_errors ? "\0originless-errors:" . $this->originless_errors->key : '')
 			. ($this->field_value_error ? "\0runtime-field-value-error:" . $this->field_value_error->key : '')
 			. ($this->runtime_worker_lifetime ? "\0runtime-worker-lifetime:" . $this->runtime_worker_lifetime->key : '')
 			. ($this->runtime_sparse_cursor ? "\0runtime-sparse-cursor:" . $this->runtime_sparse_cursor->key : '')
@@ -311,6 +316,16 @@ final class compilation_session
 			throw new \LogicException('Expected an unbound Runtime 2 fields algorithm unit');
 		}
 		$this->field_functions = $unit;
+	}
+
+	/** Preserve an existing host error boundary when its implementation moves to SDK source. */
+	public function authorize_originless_errors(source_unit $unit): void
+	{
+		if (!$this->runtime_2 || !$this->type_availability->library || $this->originless_errors !== null
+			|| ($this->entry->sources[$unit->path] ?? null) !== $unit) {
+			throw new \LogicException('Expected an unbound SDK error provider unit');
+		}
+		$this->originless_errors = $unit;
 	}
 
 	/** Grant the native field value errors only to the installed fields role source. */
@@ -347,6 +362,56 @@ final class compilation_session
 			throw new \LogicException('Expected an authorized sparse provider input');
 		}
 		$this->runtime_sparse_cursor = $unit;
+	}
+
+	/** One SDK declaration defines the shared error prefix for both producers and consumers. */
+	public function attach_system_error(): void
+	{
+		$name = 'r2_system_error';
+		$root = dirname(__DIR__, 2) . '/runtime_2/platform';
+		$path = "$root/system_error.phs";
+		$digest = Sdk_Target::descriptor()['system_error_source'] ?? null;
+		if (!$this->runtime_2 || isset($this->modules[$name]) || !is_string($digest) || is_link($root)
+			|| is_link($path) || !is_file($path) || hash_file('sha256', $path) !== $digest) {
+			throw new \RuntimeException('Incompatible SDK system error declaration');
+		}
+		$module = new module($name, $root);
+		$unit = new source_unit($module, 'system_error.phs', flavor::php, true, $digest);
+		$module->sources[$unit->path] = $this->system_error_source = $unit;
+		$this->entry->dependencies[$name] = $this->modules[$name] = $module;
+		$this->sdk_generation = hash('sha256', $this->sdk_generation . ':system-error:' . $digest);
+	}
+
+	/** Grant only the exact, digest-checked SDK unit its private native declarations. */
+	public function attach_source_services(): void
+	{
+		$root = dirname(__DIR__, 2) . '/runtime_2';
+		foreach (Sdk_Target::descriptor()['source_services'] ?? [] as $name => $row) {
+			$module = $this->modules[$name] ?? null;
+			if (!$module || $module === $this->entry) continue;
+			$directory = $row['directory'] ?? '';
+			$stem = $row['stem'] ?? '';
+			if (!$this->runtime_2 || $this->type_availability->library !== null || $module->sources || $module->dependencies || $module->artifacts
+				|| !is_string($directory) || !preg_match('/^[a-z][a-z0-9_]*$/D', $directory)
+				|| !is_string($stem) || !preg_match('/^[a-z][a-z0-9_]*$/D', $stem)
+				|| $name !== "runtime-$directory" || $module->manifest !== realpath("$root/$directory.module.json")
+				|| $module->root !== realpath($root) || is_link("$root/$directory")) {
+				throw new \RuntimeException('Expected an installed SDK source module');
+			}
+			$base = "$root/$directory/$stem";
+			foreach (['json', 'h', 'phs', 'a'] as $ext) {
+				$file = "$base.$ext";
+				if (!is_file($file) || is_link($file) || hash_file('sha256', $file) !== ($row['files']["$stem.$ext"] ?? null)) {
+					throw new \RuntimeException("Incompatible SDK source service $name.$ext");
+				}
+			}
+			$unit = new source_unit($module, "$directory/$stem.phs", flavor::php, true, $row['files']["$stem.phs"]);
+			$package = native_abi_package::scalar_services("$base.json", "$base.h", "$directory/$stem.phs");
+			$module->sources[$unit->path] = $unit;
+			$this->source_services[$unit->key] = [$unit, $package, "$base.a"];
+			$this->entry->dependencies[$name] = $module;
+			$this->sdk_generation = hash('sha256', $this->sdk_generation . $package->fingerprint . $unit->content_digest);
+		}
 	}
 
 	/** Attach only the selected source object and its verified physical service to an application. */
@@ -406,6 +471,10 @@ final class compilation_session
 	public function availability_for(source_unit $unit): type_availability
 	{
 		$types = $this->type_availability;
+		$service = $this->source_services[$unit->key] ?? null;
+		if ($service && $service[0] === $unit && $service[1]->allows($unit)) return $types->with_buffer_operations(true)->with_native($service[1]);
+		if ($unit === $this->system_error_source) return $types->with_error_message_parameter();
+		if ($unit === $this->originless_errors) $types = $types->with_originless_errors();
 		if ($unit === $this->field_functions) $types = $types->with_catalog_failures();
 		if ($unit === $this->field_value_error) $types = $types->with_field_value_error();
 		if (($this->runtime_buffers[$unit->key] ?? null) === $unit) $types = $types->with_buffer_operations($this->runtime_2, $this->source_collections[$unit->key] ?? null);
@@ -594,11 +663,11 @@ final class source_unit
 
 	/** @param ?string $content_digest The host's pin for an installed source. */
 	public function __construct(module $module, string $path, flavor $flavor, bool $qualified = false,
-		public private(set) ?string $content_digest = null)
+		public private(set) ?string $content_digest = null, ?string $physical_path = null)
 	{
 		$this->owner = \WeakReference::create($module);
 		$this->key = $qualified ? $module->name . '/' . $path : $path;
-		$this->disk_path = $module->root . '/' . $path;
+		$this->disk_path = $module->root . '/' . ($physical_path ?? $path);
 		$this->path = $path;
 		$this->flavor = $flavor;
 	}

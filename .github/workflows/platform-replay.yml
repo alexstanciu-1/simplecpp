@@ -1,0 +1,71 @@
+name: Joined SDK platform replay
+run-name: Joined SDK platform replay at ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/v02-mp-replay]
+
+permissions:
+  contents: read
+
+# Relative workflow calls use the caller's commit. Each provider keeps its own
+# host prerequisites, build steps, native checks and evidence files.
+jobs:
+  linux:
+    uses: ./.github/workflows/mp-linux.yml
+  linux-wide:
+    uses: ./.github/workflows/mp-linux-wide.yml
+  linux-parity:
+    uses: ./.github/workflows/mp-linux-parity.yml
+  linux-tools:
+    uses: ./.github/workflows/mp-linux-tools.yml
+  linux-cross:
+    uses: ./.github/workflows/mp-linux-cross.yml
+  linux-target:
+    uses: ./.github/workflows/mp-linux-target.yml
+  linux-android:
+    uses: ./.github/workflows/mp-linux-android.yml
+  desktop-android:
+    uses: ./.github/workflows/mp-android-cross.yml
+  windows:
+    uses: ./.github/workflows/mp-windows.yml
+  apple:
+    uses: ./.github/workflows/mp-apple.yml
+  apple-tools:
+    uses: ./.github/workflows/mp-apple-tools.yml
+  evidence:
+    permissions:
+      contents: read
+      actions: read
+    if: always()
+    needs: [linux, linux-wide, linux-parity, linux-tools, linux-cross, linux-target,
+            linux-android, desktop-android, windows, apple, apple-tools]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every hosted workflow to pass on this commit
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Hosted results for \`$GITHUB_SHA\`"
+            echo '| Workflow | Result |'
+            echo '| --- | --- |'
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$RESULTS"
+            echo
+            echo 'Windows 11, WSL2, dev002 and distribution review require separate evidence at this revision.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -e 'length == 11 and all(.[]; .result == "success")' <<< "$RESULTS"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: runtime_2/qualification/platform
+      - name: Verify the exact commit, runner and required steps of every matrix job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" |
+            python3 -B runtime_2/qualification/platform/check_replay.py "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

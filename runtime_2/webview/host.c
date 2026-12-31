@@ -13,6 +13,12 @@
 _Static_assert(sizeof(void *) == 8 && sizeof(gsize) == 8, "WebKitGTK 4.1 Linux LP64 target");
 
 /* The transport queue owns only copies of values supplied by WebKit callbacks. */
+static _Thread_local uint64_t attached_views;
+
+int64_t scpp_webview_host_attached(void) {
+    return attached_views != 0;
+}
+
 struct scpp_webview_event {
     struct scpp_webview_event *next;
     int64_t order;
@@ -28,6 +34,7 @@ struct scpp_webview_signals {
     struct scpp_webview_event *first;
     struct scpp_webview_event *last;
     gboolean app_page;
+    gboolean attached;
 };
 
 static char *capture_text(const char *text) {
@@ -295,7 +302,11 @@ void scpp_webview_host_load_folder(WebKitWebView *view) {
 
 int64_t scpp_webview_host_attach(GtkWidget *window, WebKitWebView *view) {
     if (gtk_widget_in_destruction(window) || gtk_bin_get_child(GTK_BIN(window))) return 0;
+    struct scpp_webview_signals *signals = g_object_get_data(G_OBJECT(view), "scpp-webview-signals");
+    if (!signals || signals->attached) return 0;
     gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
+    signals->attached = TRUE;
+    ++attached_views;
     gtk_widget_show(GTK_WIDGET(view));
     return 1;
 }
@@ -371,6 +382,7 @@ void scpp_webview_host_reply(WebKitWebView *view, int64_t request, int64_t ok, c
 
 void scpp_webview_host_drop(WebKitWebView *view) {
     struct scpp_webview_signals *signals = g_object_get_data(G_OBJECT(view), "scpp-webview-signals");
+    if (signals->attached) --attached_views;
     g_signal_handlers_disconnect_by_data(view, signals);
     if (signals->app_page) g_signal_handlers_disconnect_by_data(webkit_web_view_get_user_content_manager(view), view);
     gtk_widget_destroy(GTK_WIDGET(view));

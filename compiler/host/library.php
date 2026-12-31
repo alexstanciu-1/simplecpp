@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../metadata/sdk_target.php';
+
 require_once __DIR__ . '/../05_backend/lowering/requirements.php';
 
 /** One build's dependency traversal. Each library has an isolated ordinary preparation session. */
@@ -42,7 +44,7 @@ final class Library_Build
 			$remaining = array_diff_key($session->modules, [$session->entry->name=>true] + $session->library_providers);
 			if ($sparse !== null) unset($remaining[Llvm2_Sparse_Provider::MODULE]);
 			foreach ($remaining as $name => $module) {
-				if (!$module->sources && !$module->artifacts && $module->manifest && dirname($module->manifest) === $catalog) {
+				if (!$module->sources && !$module->artifacts && $module->manifest && dirname($module->manifest) === realpath($catalog)) {
 					unset($remaining[$name]);
 				}
 			}
@@ -50,6 +52,7 @@ final class Library_Build
 				throw new \RuntimeException('runtime_2 supports ordinary scalar libraries only');
 			}
 			$session->select_scalar_target();
+			$session->attach_source_services();
 			if ($sparse instanceof library_package) $session->attach_sparse_archive($sparse);
 			elseif ($sparse !== null) $session->attach_sparse_cursor(...$sparse);
 			if ($session->type_availability->library === null && async_task_binding::cooperative_words()
@@ -75,7 +78,17 @@ final class Library_Build
 			} elseif ($json !== null && inline_box_type_definition::has_private_json_probe()) {
 				$this->preflight_json_structural($loader, $session);
 			}
-			if (($filesystem = $loader->runtime_filesystem_package()) !== null) {
+			$filesystem = $loader->runtime_filesystem_package();
+			$process = $loader->runtime_process_package();
+			$clocks = ['runtime-datetime-utc', 'runtime-datetime-clock', 'runtime-datetime-date', 'runtime-datetime-strtotime'];
+			if ($filesystem !== null || $process !== null || isset($session->modules['runtime-platform'])
+				|| $session->cooperative_archive_pin !== null || array_intersect_key($session->modules, array_flip($clocks))
+				|| in_array(Runtime_Requirements::PROCESS_CHILD, $session->library_services['runtime-process'] ?? [], true)
+				|| in_array($session->type_availability->library, ['runtime-filesystem', 'runtime-process',
+					'runtime-cooperative-scheduler-probe', ...$clocks], true)) {
+				$session->attach_system_error();
+			}
+			if ($filesystem !== null) {
 				$session->type_availability->bind_runtime_filesystem($filesystem);
 				$session->entry->dependencies['runtime-filesystem'] = $session->modules['runtime-filesystem'];
 			}
@@ -105,7 +118,7 @@ final class Library_Build
 				$session->type_availability->bind_runtime_mysqli($mysqli);
 				$session->entry->dependencies['runtime-mysqli'] = $session->modules['runtime-mysqli'];
 			}
-			if (($process = $loader->runtime_process_package()) !== null) {
+			if ($process !== null) {
 				$session->type_availability->bind_runtime_process_usage($process);
 				$session->entry->dependencies['runtime-process'] = $session->modules['runtime-process'];
 			}
@@ -300,7 +313,7 @@ final class Library_Build
 		if ($session->runtime_2) require_once __DIR__ . '/../05_backend/emit_llvm_2/renderer.php';
 		elseif ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/unit.php';
 		else require_once __DIR__ . '/../05_backend/emit_cpp/unit.php';
-		library_package::check_target($this->facts);
+		library_package::check_target($this->facts, $session->runtime_2);
 		$root = self::directory($output);
 		$dir = self::directory($work . '/library-' . ($this->llvm ? 'llvm' : 'cpp'));
 		if ($root === $session->entry->root || is_file("$root/module.json") &&
@@ -539,7 +552,7 @@ final class Library_Build
 		require_once __DIR__ . '/native_build.php';
 		if ($runtime_2) {
 			$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O0','-g']], default_collections: true);
-			$facts ??= dirname(__DIR__) . '/metadata/linux-x86_64.json';
+			$facts ??= Sdk_Target::path();
 		} else {
 			$fields = ['cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++']];
 			if ($reference) $fields['runtime_provider'] = 'native-reference';

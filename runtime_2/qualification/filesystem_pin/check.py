@@ -43,6 +43,11 @@ $alias=$pin;
 $destination string="prior";
 take($destination,$error,$ok)=fs_pin_read($alias);
 if ($ok || $destination !== "prior" || !fs_pin_present($pin)) { return 1; }
+try { throw $error; }
+catch (SystemException $failure) {
+    if ($failure->domain !== SystemErrorDomain::Posix || $failure->native_code !== 5
+        || $failure->status !== SystemStatus::IoError || !str_contains($failure->get_message(), "pin read: ")) { return 2; }
+}
 echo "verified";
 ''')
 hook = root/'pin-probe.so'

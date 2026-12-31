@@ -113,6 +113,7 @@ int waitid(idtype_t type, id_t pid, siginfo_t *info, int flags) {
 ssize_t pread(int fd, void *target, size_t count, off_t offset) {
     ssize_t (*next)(int, void *, size_t, off_t) = dlsym(RTLD_NEXT, "pread");
     if (selected) ++reads;
+    if (mode("short-read") && reads == 4) return 0;
     if (mode("read") && reads == 4) { errno = EIO; return -1; }
     return next(fd, target, count, offset);
 }

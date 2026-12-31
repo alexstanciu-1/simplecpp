@@ -1,6 +1,7 @@
 """Qualify the installed Runtime 2 filesystem snapshot result."""
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -24,7 +25,7 @@ def file(path, data, time_ns=mtime * 10**9):
     os.utime(path, ns=(time_ns, time_ns))
 
 def run_snapshot(program, *, path=name, expected_time=mtime, size=4, setup=None,
-                 args=(), scenario="", phase=0, ordinal=1, initial_bytes=b"a\0bc"):
+                 args=(), scenario="", fail_cleanup=False, phase=0, ordinal=1, initial_bytes=b"a\0bc"):
     with tempfile.TemporaryDirectory() as work_dir:
         work = Path(work_dir)
         file(work / name, initial_bytes)
@@ -33,13 +34,14 @@ def run_snapshot(program, *, path=name, expected_time=mtime, size=4, setup=None,
         run = subprocess.run([program, path, str(expected_time), str(size), *args],
                              cwd=work, capture_output=True, timeout=5,
                              env=dict(os.environ, SNAPSHOT_PATH=path, SNAPSHOT_SCENARIO=scenario,
+                                      SNAPSHOT_FAIL_CLEANUP="1" if fail_cleanup else "0",
                                       SNAPSHOT_ALLOC_PHASE=str(phase), SNAPSHOT_ALLOC_COUNT=str(ordinal)))
     return run.returncode, run.stdout, run.stderr.decode().splitlines()
 
 
-def check_cases(program, reference):
+def check_cases(program, reference, typed):
     def check(label, *, path=name, expected_time=mtime, size=4, setup=None, args=(),
-              data=None, message=None, events=valid, scenario=""):
+              data=None, message=None, native=None, events=valid, scenario=""):
         inputs = dict(path=path, expected_time=expected_time, size=size, setup=setup, args=args, scenario=scenario)
         actual = run_snapshot(program, **inputs)
         expected = b"PMS|success:" + str(len(data)).encode() + b":" + data if data is not None else (
@@ -47,6 +49,16 @@ def check_cases(program, reference):
         assert actual == (0, expected, events), (label, actual[:1], actual[1][:75], actual[2])
         if reference:
             assert run_snapshot(reference, **inputs) == actual, label
+        if message is not None:
+            status = {errno.ENOENT: "missing", errno.EACCES: "denied", errno.EIO: "io"}.get(native, "other")
+            detail = "ordinary" if native is None else f"{native}|{status}"
+            expected_failure = (0, f"fs_read_snapshot: {message}|{detail}".encode(), events)
+            for client in typed:
+                observed = run_snapshot(client, **inputs)
+                assert observed == expected_failure, (client, label, observed, expected_failure)
+                if "C" in events and scenario != "close-error":
+                    observed = run_snapshot(client, fail_cleanup=True, **inputs)
+                    assert observed == expected_failure, (client, label, observed, expected_failure)
         print(label, repr(actual[1][:75]), " ".join(actual[2]))
 
     check("raw bytes", data=b"a\0bc")
@@ -59,7 +71,7 @@ def check_cases(program, reference):
     check("same identity, size, seconds and different bytes", setup=lambda w: file(w / name, b"edit"), data=b"edit")
     check("stale mtime", expected_time=mtime-1, message="initial metadata mismatch", events=initial)
     check("stale size", size=3, message="initial metadata mismatch", events=initial)
-    check("missing path", path="absent", message="initial metadata mismatch", events=initial)
+    check("missing path", path="absent", native=errno.ENOENT, message="initial metadata mismatch", events=initial)
     check("terminal symlink", path="link", setup=lambda w: (w/"link").symlink_to(name), message="initial metadata mismatch", events=initial)
     check("directory", path="folder", setup=lambda w: (w/"folder").mkdir(), message="initial metadata mismatch", events=initial)
     check("FIFO", path="fifo", setup=lambda w: os.mkfifo(w/"fifo"), message="initial metadata mismatch", events=initial)
@@ -68,33 +80,35 @@ def check_cases(program, reference):
         file(work/"real/entry", b"a\0bc")
         (work/"link").symlink_to("real", target_is_directory=True)
     check("intermediate symlink", path="link/entry", setup=directory_link, data=b"a\0bc")
-    check("trailing slash on file", path=name+"/", message="initial metadata mismatch", events=initial)
+    check("trailing slash on file", path=name+"/", native=errno.ENOTDIR, message="initial metadata mismatch", events=initial)
     check("empty path", path="", message="invalid path or size", events=[])
     check("NUL path", args=["nul"], message="invalid path or size", events=[])
     check("negative size", size=-1, message="invalid path or size", events=[])
     check("upper signed size", size=(1<<63)-1, message="initial metadata mismatch", events=initial)
 
-    check("initial-lstat-error", scenario="initial-lstat-error", message="initial metadata mismatch", events=initial)
-    check("open-error", scenario="open-error", message="opened file changed", events=[*initial, open_mark])
-    check("opened-fstat-error", scenario="opened-fstat-error", message="opened file changed", events=[*opened, "C"])
+    check("initial-lstat-error", scenario="initial-lstat-error", native=errno.EIO, message="initial metadata mismatch", events=initial)
+    check("open-error", scenario="open-error", native=errno.EACCES, message="opened file changed", events=[*initial, open_mark])
+    check("opened-fstat-error", scenario="opened-fstat-error", native=errno.EIO, message="opened file changed", events=[*opened, "C"])
     check("replacement before open", scenario="replace-before-open", setup=lambda w: file(w/"replacement", b"diff"),
           message="opened file changed", events=[*opened, "C"])
     def raced_link(work):
         file(work/"other", b"a\0bc")
         (work/"replacement").symlink_to("other")
-    check("symlink replacement before open", scenario="symlink-before-open", setup=raced_link,
+    check("symlink replacement before open", scenario="symlink-before-open", native=errno.ELOOP, setup=raced_link,
           message="opened file changed", events=[*initial, open_mark])
     check("interrupted read", scenario="eintr", data=b"a\0bc",
           events=[*opened, "R1:5", "R2:5", "R3:1", "F2", "L2", "C"])
-    check("read-error", scenario="read-error", message="read failed", events=[*opened, "R1:5", "C"])
+    check("read-error", scenario="read-error", native=errno.EIO, message="read failed", events=[*opened, "R1:5", "C"])
+    check("stale after interrupted read", scenario="eintr-shrink", message="file changed during read",
+          events=[*opened, "R1:5", "R2:5", "R3:3", "C"])
     check("growth", scenario="grow-during-read", message="file changed during read", events=[*opened, "R1:5", "C"])
     check("shrink", scenario="shrink-during-read", message="file changed during read", events=[*opened, "R1:5", "R2:3", "C"])
     check("replacement during read", scenario="replace-during-read", setup=lambda w: file(w/"replacement", b"diff"),
           message="file changed during read")
-    check("final-fstat-error", scenario="final-fstat-error", message="file changed during read", events=[*valid[:-2], "C"])
-    check("final-lstat-error", scenario="final-lstat-error", message="file changed during read")
-    check("close-error after actual release", scenario="close-error", message="close failed")
-    check("close-error after heap acquisition", scenario="close-error", size=9000,
+    check("final-fstat-error", scenario="final-fstat-error", native=errno.EIO, message="file changed during read", events=[*valid[:-2], "C"])
+    check("final-lstat-error", scenario="final-lstat-error", native=errno.EIO, message="file changed during read")
+    check("close-error after actual release", scenario="close-error", native=errno.EIO, message="close failed")
+    check("close-error after heap acquisition", scenario="close-error", native=errno.EIO, size=9000,
           setup=lambda w: file(w / name, b"x" * 9000), message="close failed",
           events=[*opened, "R1:8192", "R2:809", "R3:1", "F2", "L2", "C"])
 
@@ -118,11 +132,12 @@ def deny(stage, app, diagnostic):
     assert b"Fatal error" not in result.stderr, result
 
 
-def instrument(stage, work, name, archive):
-    app = project(work, name, (HERE/(name + ".phs")).read_text())
-    built = run([PHP, stage/"scpp", "build", app], cwd=stage)
+def instrument(stage, work, name, archive, mode="debug"):
+    app = project(work, name + "_" + mode, (HERE/(name + ".phs")).read_text())
+    flags = ["--release"] if mode == "release" else []
+    built = run([PHP, stage/"scpp", "build", app, *flags], cwd=stage)
     assert built.returncode == 0, built
-    generated = app/".scpp/debug/compiler/generated"
+    generated = app/".scpp"/mode/"compiler/generated"
     manifest = json.loads((generated/"llvm-manifest.json").read_text())
     assert manifest["link_inputs"] == [str(archive)], manifest["link_inputs"]
     for field in ("native_sources", "helper_calls", "bindings", "support_sources"):
@@ -131,7 +146,7 @@ def instrument(stage, work, name, archive):
     assert "@runtime_2/text" in manifest["sources"]
     executable = app/"instrumented"
     wrappers = ["lstat", "open", "fstat", "read", "close", "malloc", "free"]
-    wrapped = run([os.getenv("CLANG", "clang"), "-O1", "-Wno-override-module", "-fuse-ld=lld",
+    wrapped = run([os.getenv("CLANG", "clang"), "-O2" if mode == "release" else "-O1", "-Wno-override-module", "-fuse-ld=lld",
                    *(generated/path for path in manifest["sources"].values()), archive, HERE/"trace.c",
                    *("-Wl,--wrap=" + symbol for symbol in wrappers), "-o", executable], cwd=work)
     assert wrapped.returncode == 0, wrapped
@@ -150,6 +165,9 @@ def check_allocation(program, reference):
     for phase, ordinal, expected in cases:
         actual = run_snapshot(program, phase=phase, ordinal=ordinal, **inputs)
         assert actual == expected, (phase, ordinal, actual, expected)
+        if phase == 1:
+            failed_close = run_snapshot(program, phase=phase, ordinal=ordinal, fail_cleanup=True, **inputs)
+            assert failed_close == expected, (phase, ordinal, failed_close, expected)
         print(f"allocation {phase}/{ordinal}", repr(actual[1]), " ".join(actual[2]))
     if reference:
         for phase, expected in [
@@ -195,13 +213,16 @@ def main():
         deny(stage, project(work, "no_grant", simple, dependencies={}), "Unknown function")
         deny(stage, project(work, "no_general", simple, general_api=False), "Unknown function")
         deny(stage, project(work, "no_stamp", 'fs_file_stamp("path");', general_api=False), "Unknown function")
-        deny(stage, project(work, "no_intrinsic", 'filesystem_read_snapshot("path", 1, 0);'), "Unknown function")
+        private = '$code = 0; $native = 0; $op = 0; filesystem_read_snapshot("path", 1, 0, $code, $native, $op);'
+        deny(stage, project(work, "no_intrinsic", private), "Unknown function")
         sources = stage/"filesystem"
         detached = work/"detached-filesystem"
         sources.rename(detached)
         try:
             program = instrument(stage, work, "snapshot", archive)
-            check_cases(program, reference/"native-out/run" if reference else None)
+            typed = [instrument(stage, work, "typed", archive, mode) for mode in ("debug", "release")]
+            check_cases(program, reference/"native-out/run" if reference else None, typed)
+            print("Debug and Release confirmed native codes, ordinary mismatches and first failure before cleanup")
             allocation = instrument(stage, work, "allocation", archive)
             check_allocation(allocation, reference/"native-fail-out/run" if reference else None)
         finally:

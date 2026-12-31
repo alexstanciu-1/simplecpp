@@ -1,34 +1,7 @@
 #include "embedded_smoke.h"
+#include "observation.h"
 
-extern int64_t scpp_embedded_authored_observe(int64_t os, int64_t architecture, int64_t readiness);
-
-static int64_t observed_os(void)
-{
-#if defined(__ANDROID__)
-    return 5;
-#elif defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
-    return 4;
-#elif defined(__APPLE__)
-    return 3;
-#elif defined(_WIN32)
-    return 2;
-#elif defined(__linux__)
-    return 1;
-#else
-    return 0;
-#endif
-}
-
-static int64_t observed_architecture(void)
-{
-#if defined(__aarch64__) || defined(_M_ARM64)
-    return 2;
-#elif defined(__x86_64__) || defined(_M_X64)
-    return 1;
-#else
-    return 0;
-#endif
-}
+extern int64_t scpp_embedded_authored_observe(int64_t readiness);
 
 static char *append(char *destination, const char *text)
 {
@@ -45,7 +18,7 @@ int32_t scpp_embedded_smoke_v1(const scpp_embedded_smoke_host_v1 *host,
     if (!host || host->version != 1 || !destination || !written) return 1;
 
     const int64_t readiness = host->webview_host_ready ? host->webview_host_ready(host->context) : -1;
-    const int64_t observation = scpp_embedded_authored_observe(observed_os(), observed_architecture(), readiness);
+    const int64_t observation = scpp_embedded_authored_observe(readiness);
     if (observation < 0) return 2;
     const size_t os = (size_t)(observation >> 2) & 7;
     const size_t architecture = (size_t)(observation >> 5) & 3;

@@ -1,0 +1,30 @@
+function once(int &$calls, const string &$source): string {
+    $calls += 1;
+    return $source;
+}
+
+$args = cli_arguments();
+$path = $args[1];
+if (count($args) > 2) { $path = $path . chr(0) . "ignored"; }
+$prior = "prior";
+$calls = 0;
+take($prior, $error, $ok) = fs_stage(once($calls, $path));
+if ($ok || $prior !== "prior" || $calls !== 1) { return 1; }
+if ($error->get_file() !== "" || $error->get_line() !== 0) { return 2; }
+try { throw $error; }
+catch (SystemException $failure) {
+    if (fs_is_windows()) {
+        if ($failure->domain !== SystemErrorDomain::Win32) { return 3; }
+    } else {
+        if ($failure->domain !== SystemErrorDomain::Posix) { return 4; }
+    }
+    echo $failure->get_message(), "|", $failure->native_code, "|";
+    if ($failure->status === SystemStatus::NotFound) { echo "missing"; }
+    else if ($failure->status === SystemStatus::PermissionDenied) { echo "denied"; }
+    else if ($failure->status === SystemStatus::AlreadyExists) { echo "exists"; }
+    else if ($failure->status === SystemStatus::NoSpace) { echo "space"; }
+    else if ($failure->status === SystemStatus::IoError) { echo "io"; }
+    else if ($failure->status === SystemStatus::Other) { echo "other"; }
+    else { return 5; }
+}
+catch (Exception $failure) { echo $failure->get_message(), "|ordinary"; }

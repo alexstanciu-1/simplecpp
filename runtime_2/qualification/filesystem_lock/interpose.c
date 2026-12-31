@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static int descriptor = -1;
@@ -28,6 +29,16 @@ void *malloc(size_t size) {
     return __libc_malloc(size);
 }
 
+int fstat(int fd, struct stat *info) {
+    int (*native_stat)(int, struct stat *) = dlsym(RTLD_NEXT, "fstat");
+    if (fd > 2 && !closes && (mode_is("stat") || mode_is("pin-stat"))) {
+        descriptor = fd;
+        errno = EACCES;
+        return -1;
+    }
+    return native_stat(fd, info);
+}
+
 int flock(int fd, int operation) {
     int (*native_flock)(int, int) = dlsym(RTLD_NEXT, "flock");
     if (operation != LOCK_UN) {
@@ -35,6 +46,10 @@ int flock(int fd, int operation) {
         descriptor = fd;
         if (++acquisitions == 1) {
             errno = EINTR;
+            return -1;
+        }
+        if (acquisitions == 2 && mode_is("acquire")) {
+            errno = EACCES;
             return -1;
         }
     } else {
@@ -67,7 +82,12 @@ pid_t getpid(void) {
 }
 
 __attribute__((destructor)) static void verify(void) {
-    if (acquisitions != 2 || closes != 1 || descriptor >= 0) abort();
+    if (mode_is("pin-stat")) {
+        if (acquisitions || unlocks || closes != 1 || descriptor >= 0) abort();
+        return;
+    }
+    if (acquisitions != (mode_is("acquire") ? 3u : 2u) ||
+        closes != (mode_is("stat") || mode_is("acquire") ? 2u : 1u) || descriptor >= 0) abort();
     unsigned expected = mode_is("inherited") ? 0 : (mode_is("unlock") ? 2 : 1);
     if (unlocks != expected || denied != (unsigned)mode_is("allocation")) abort();
 }

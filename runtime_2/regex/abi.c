@@ -65,13 +65,21 @@ static int check_repeat(void) {
     return ok;
 }
 
+static int read_version(const char *text, int *major, int *minor) {
+#ifdef _WIN32
+    return sscanf_s(text, "%d.%d", major, minor);
+#else
+    return sscanf(text, "%d.%d", major, minor);
+#endif
+}
+
 int main(void) {
     char version[64];
     int major, minor;
     int size = pcre2_config(PCRE2_CONFIG_VERSION, NULL);
     if (size <= 0 || size > (int)sizeof version
         || pcre2_config(PCRE2_CONFIG_VERSION, version) < 0
-        || sscanf(version, "%d.%d", &major, &minor) != 2 || major != PCRE2_MAJOR || minor != PCRE2_MINOR) return 1;
+        || read_version(version, &major, &minor) != 2 || major != PCRE2_MAJOR || minor != PCRE2_MINOR) return 1;
     int error;
     PCRE2_SIZE error_offset;
     const PCRE2_UCHAR pattern[] = "(?<z>a)(?<beta>b)";

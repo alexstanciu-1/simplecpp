@@ -172,7 +172,7 @@ IR;
 	{
 		if (isset($this->globals['io.stream_open'])) return;
 		$this->filesystem_path_helper();
-		$open = $this->external('filesystem_open');
+		$open = $this->external('io_open', Llvm2_Target::io_stream_external());
 		$this->globals['io.stream_open'] = <<<IR
 define internal i64 @io.stream_open(ptr %path.owner, ptr %mode.owner) {
 entry:
