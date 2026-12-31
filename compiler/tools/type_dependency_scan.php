@@ -34,7 +34,7 @@ final class Type_Dependency_Scan
 	 *
 	 * @return array[]
 	 */
-	public function scan(string $source): array /** list<array{uint64,string,string,string}> */
+	public function scan(string $source, ?\Closure $classify = null): array /** list<array{uint64,string,string,string}> */
 	{
 		$this->tokens = [];
 		$this->aliases = [];
@@ -55,7 +55,7 @@ final class Type_Dependency_Scan
 			$previous = $this->tokens[$i - 1] ?? null;
 			if ($token->id === T_NAMESPACE) $this->aliases = [];
 			if (($token->id === T_USE) && ($scope === '<file>') && ($next?->text !== '(')) {
-				$i = $this->imports($i + 1);
+				$i = $this->imports($i + 1, $classify === null);
 				continue;
 			}
 			if ($token->is([T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM, T_FUNCTION]) && ($previous?->id !== T_DOUBLE_COLON)) {
@@ -84,6 +84,14 @@ final class Type_Dependency_Scan
 				$pending = null;
 			}
 
+			if ($classify !== null) {
+				if ($token->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE])) {
+					$name = $this->aliases[strtolower($text)] ?? self::basename($text);
+					$rule = $classify($name, $previous, $next);
+					if ($rule !== null) $this->sites[] = [$token->line, $scope, $rule, $name];
+				}
+				continue;
+			}
 			if ($token->is([ord('('), ord('['), ord('{'), T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES, T_ATTRIBUTE])) {
 				$contexts[] = $this->dispatch($i, end($contexts) ?: '');
 			}
@@ -101,7 +109,7 @@ final class Type_Dependency_Scan
 	}
 
 	/** Consume a single, comma-separated or grouped import, retaining aliases for later uses. */
-	private function imports(int $i /** uint32 */): int /** uint32 */
+	private function imports(int $i /** uint32 */, bool $record): int /** uint32 */
 	{
 		for (; isset($this->tokens[$i]); ++$i) {
 			$token = $this->tokens[$i];
@@ -115,7 +123,7 @@ final class Type_Dependency_Scan
 				$i += 2;
 			}
 			$this->aliases[$alias] = $name;
-			if (self::concrete($name) || self::predicate($name)) $this->sites[] = [$token->line, '<file>', 'import', $name];
+			if ($record && (self::concrete($name) || self::predicate($name))) $this->sites[] = [$token->line, '<file>', 'import', $name];
 		}
 		return $i;
 	}
