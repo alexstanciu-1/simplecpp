@@ -142,8 +142,13 @@ trait Lowered_Control
 
 	/** Apply one prepared operation. Only a postfix step delivers the pre-store snapshot. */
 	private function apply_slot_mutation(ast_assignment_statement|ast_field_assignment|ast_update_statement $write,
-		scalar_place $slot, type_definition $type): int|string
+		scalar_place $slot, type_definition $type, ?ast_local_binding $local = null): int|string
 	{
+		if ($this->integer_element($type)) {
+			$local ??= $write->local_def();
+			$destination = self::destination_provider($local);
+			return $this->integer_mutation($write, $slot, $type, $destination ?? $this->iteration_destination($local), $destination !== null);
+		}
 		if ($write instanceof ast_update_statement) return $this->update_slot($write, $slot, $type);
 		$field = $write instanceof ast_field_assignment;
 		$operator = $field ? null : $write->operator;
@@ -257,7 +262,7 @@ trait Lowered_Control
 			$result = $this->apply_slot_mutation($write, $slot, $type);
 			foreach ($steps as $index => $step) {
 				if ($after !== null) $after($index, $result);
-				$result = $this->apply_slot_mutation($step, $slot, $type);
+				$result = $this->apply_slot_mutation($step, $slot, $type, $this->integer_element($type) ? $write->local_def() : null);
 			}
 			return $result;
 		};
@@ -303,13 +308,7 @@ trait Lowered_Control
 		$type = $s->local_def()->type_def();
 		$place = $this->aliases[$s->name] ?? $this->locals[$id];
 		if ($this->integer_element($type)) {
-			$local = $s->local_def();
-			$destination = self::destination_provider($local);
-			$old = $this->element_load($place, $this->element_descriptor($type));
-			$new = $this->numeric_update($s, $old, $type);
-			$this->checked_integer_store($type, $place, $new, $destination ?? $this->iteration_destination($local), $destination !== null);
-			$place = $old;
-			$result = $new;
+			return $this->apply_slot_mutation($s, $place, $type);
 		} else {
 			// A temporary defined inside an operand scope cannot name a local after that scope ends.
 			if (!$place instanceof scalar_place && $this->depth > 0) $place = $this->locals[$id] = $this->materialize_word($place, $type);

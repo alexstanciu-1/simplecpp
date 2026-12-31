@@ -67,7 +67,7 @@ final class Cpp_Scalar_Uses
 				$this->count($step->index);
 			} elseif ($step instanceof lowered_segment_slot || $step instanceof lowered_sequence_op) $this->count($step->index);
 			elseif ($step instanceof lowered_exit || $step instanceof scalar_store || $step instanceof lowered_string_format) $this->count($step->value);
-			elseif ($step instanceof lowered_branch) {
+			elseif ($step instanceof lowered_branch || $step instanceof integer_quotient) {
 				$this->count($step->left);
 				$this->count($step->right);
 			} elseif ($step instanceof lowered_runtime_call) {

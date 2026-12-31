@@ -220,3 +220,25 @@ CTests, both dependency profiles, LLVM verification and style passed.
 The unified baseline retains five concrete compound-result bodies per backend.
 LLVM 2 also has five typed relay bridges. Noncompact C++ still specializes the
 managed Box probe. Keep that route visible for G10 and G11.
+
+### G07 Composed results and selected writes
+
+Prepared mutations now contribute requirements through their settled write.
+Selection visits the prepared leaves and keeps the selected local provider
+through every continuation. Integer compounds, updates and assignments use the
+same checked store for value and statement forms. C++ folding counts both
+quotient operands so an update feeding division or remainder is evaluated once.
+
+Both backends passed eight direct and local compound pairs including aliases,
+casts, calls and 24 failing runs. Seven Element and five Integer selection
+algorithms covered match, ternary, selected and chained writes, single
+evaluation and 30 failing runs each backend. Nullable word locals passed
+144 successful observations and 48 failures each, including present zero,
+absent fallback and continued coalescing assignment. All 30 focused CTests,
+fresh staged LLVM verification, dependency profiles and compiler style passed.
+
+The unified eight-function fixture now has zero duplicated implementations.
+C++ emits eight shared functions. LLVM 2 emits seven shared functions and
+five typed relay forwarders. G09 tracks the fixed reference parameter ABI
+and relay route. A nullable symbolic payload still needs a published carrier.
+These tests use an existing nullable word carrier. G08 owns indexed leaves.

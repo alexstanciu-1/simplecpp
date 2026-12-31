@@ -600,7 +600,13 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/integer.py ${group} --sdk ${runtime2_sdk}/current)
     endif()
   endforeach()
-  foreach(case values replacement)
+  add_test(NAME compiler_generic_selection_integer_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/selection.py --integer)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_selection_integer_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/selection.py --integer --sdk ${runtime2_sdk}/current)
+  endif()
+  foreach(case values replacement composition selection coalescing)
     add_test(NAME compiler_generic_${case}_cpp COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/${case}.py)
     if(TARGET scpp_runtime2_sdk)

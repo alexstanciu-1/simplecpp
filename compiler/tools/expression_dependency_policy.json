@@ -1830,7 +1830,7 @@
           "dispatch",
           {
             "ast_unary_expression": 1,
-            "ast_update_expression": 1
+            "ast_update_statement": 1
           }
         ],
         [
@@ -1844,7 +1844,7 @@
           "Element_Contract::observe",
           "dispatch",
           {
-            "ast_parameter_declaration": 1
+            "ast_parameter_declaration": 2
           }
         ]
       ]
@@ -1913,8 +1913,8 @@
           "Element_Contract::expression",
           "dispatch",
           {
-            "ast_condition_assignment": 1,
-            "ast_ternary_expression": 1
+            "ast_ternary_expression": 1,
+            "ast_match_expression": 1
           }
         ],
         [
@@ -1938,7 +1938,7 @@
           "dispatch",
           {
             "ast_condition_assignment": 1,
-            "ast_ternary_expression": 1
+            "ast_selection_expression": 1
           }
         ],
         [
@@ -1992,6 +1992,148 @@
           "typed",
           {
             "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "category": "contract",
+      "reason": "Record local and parameter destinations for each prepared alternative before choosing physical providers.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/selection.py",
+      "sites": [
+        [
+          "Element_Contract::observe",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Element_Contract::observe",
+          "dispatch",
+          {
+            "ast_local_binding": 1,
+            "ast_name_expression": 1,
+            "ast_storage_write": 1,
+            "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "category": "contract",
+      "reason": "Collect both operands of lazy coalescing without making the fallback unconditional.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/coalescing.py",
+      "sites": [
+        [
+          "Element_Contract::expression",
+          "dispatch",
+          {
+            "ast_binary_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/control.php",
+      "category": "producer",
+      "reason": "Carry the original binding through updates that continue a writable expression.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/selection.py",
+      "sites": [
+        [
+          "Lowered_Control::apply_slot_mutation",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/selection.php",
+      "category": "producer",
+      "reason": "Retain the provider of the selected leaf for subsequent writes.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/selection.py",
+      "sites": [
+        [
+          "Lowered_Selection::selected_mutation",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/elements.php",
+      "category": "producer",
+      "reason": "Retain one destination through a chain and construct only the final snapshot.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/selection.py",
+      "sites": [
+        [
+          "Lowered_Elements::element_assignment_result",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Lowered_Elements::replace_element",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Lowered_Elements::element_mutation_result",
+          "typed",
+          {
+            "ast_expression": 2
+          }
+        ],
+        [
+          "Lowered_Elements::element_mutation_result",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/elements.php",
+      "category": "producer",
+      "reason": "Apply the prepared Integer write and return the previous value for postfix updates.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/composition.py",
+      "sites": [
+        [
+          "Lowered_Elements::integer_mutation",
+          "context",
+          {
+            "postfix": 1
+          }
+        ],
+        [
+          "Lowered_Elements::integer_mutation",
+          "dispatch",
+          {
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Lowered_Elements::integer_mutation",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_update_statement": 1
           }
         ]
       ]

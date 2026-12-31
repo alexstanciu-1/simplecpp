@@ -7242,7 +7242,7 @@ final class Preparation
 	}
 
 	/** @return \Generator<int,ast_expression> A nonzero key selects the proven-present side of coalescing. */
-	private static function destination_leaves(ast_expression $target, bool $present = false): \Generator
+	public static function destination_leaves(ast_expression $target, bool $present = false): \Generator
 	{
 		if ($target->completion() === return_behavior::no_continuation) return;
 		if ($target instanceof ast_ternary_expression) {

@@ -289,6 +289,21 @@ final class Element_Contract
 	public function observe(ast_statement $s): bool
 	{
 		++$this->cost;
+		if ($s instanceof ast_storage_write && isset($s->selected)) {
+			$selection = $s->selected;
+			if (!$this->expression($selection)) return false;
+			if (isset($s->branches) && !$selection instanceof prepared_mutation) {
+				foreach (Preparation::destination_leaves($selection) as $leaf) {
+					if (!$leaf instanceof ast_name_expression || !($local = $leaf->local_binding()) instanceof ast_local_binding)
+						return Generic_Routes::decline($leaf, 'element.destination_provider', __METHOD__, __LINE__);
+					if ($local instanceof ast_parameter_declaration) $this->write_parameter($local);
+				}
+			}
+			$this->replacement = true;
+			if ($s instanceof ast_update_statement) return true;
+			++$this->slots;
+			return $this->delivery($s->value);
+		}
 		if ($s instanceof ast_return_statement && $s->value && $s->conversion() === value_conversion::integer_checked)
 			$this->constant_range($s->value, null);
 		if ($s::class === ast_local_declaration::class && $s->initialization() === value_conversion::integer_checked)
@@ -351,6 +366,7 @@ final class Element_Contract
 		if ($s::class === ast_update_statement::class && !$s->selected && !$s->branches) {
 			$local = $s->local_def();
 			$type = $local->type_def();
+			if (Physical_Storage::direct_field_word($type)) return true;
 			if (!$this->whole && $type instanceof generic_parameter_type && $type->supports_update($s->operator)) {
 				if ($local instanceof ast_parameter_declaration) $this->write_parameter($local);
 				$this->replacement = true;
@@ -517,8 +533,10 @@ final class Element_Contract
 		}
 		if ($s::class === ast_local_declaration::class || $s::class === ast_assignment_statement::class) {
 			$local = $s instanceof ast_local_declaration ? $s : $s->local_def();
-			if ($local instanceof ast_local_declaration && Physical_Storage::direct_field_word($local->type_def())) {
+			if ($local instanceof ast_local_declaration && (Physical_Storage::direct_field_word($local->type_def())
+				|| self::nullable_word($local->type_def()))) {
 				$value = $s instanceof ast_local_declaration ? $s->initializer : $s->value;
+				if (self::nullable_word($local->type_def()) && (!$value || $value->type_def()->scalar_kind() === value_kind::null)) return true;
 				if (!$value) return Generic_Routes::decline($s, 'element.word_initializer', __METHOD__, __LINE__);
 				return $this->expression($value);
 			}
@@ -723,13 +741,25 @@ final class Element_Contract
 				|| Generic_Routes::decline($arg, 'element.callback_argument', __METHOD__, __LINE__);
 		}
 		if ($value instanceof ast_keyword_expression && $value->type_def()->scalar_kind() === value_kind::boolean) return true;
-		if ($value instanceof ast_condition_assignment && $value->type_def() instanceof generic_parameter_type
-			&& !$value->operator && $value->write::class === ast_assignment_statement::class
-			&& !$value->write->selected && !$value->write->branches) return $this->observe($value->write);
+		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
+			&& self::nullable_word($value->left->type_def()) && $value->type_def()->signed_word_scalar())
+			return $this->expression($value->left) && $this->expression($value->right);
+		if ($value instanceof prepared_mutation) {
+			$write = $value->mutation();
+			if ($write instanceof ast_update_statement || $write::class === ast_assignment_statement::class)
+				return $this->observe($write);
+		}
+		if ($value instanceof ast_match_expression && $value->type_def() instanceof generic_parameter_type) {
+			if (!$this->expression($value->subject)) return false;
+			foreach ($value->arms as $arm) {
+				foreach ($arm->labels as $label) if (!$this->expression($label)) return false;
+				if (!$this->delivery($arm->result)) return false;
+			}
+			return true;
+		}
 		if ($value instanceof ast_ternary_expression && $value->when_true && $value->type_def() instanceof generic_parameter_type
 			&& $value->true_conversion === value_conversion::identity && $value->false_conversion === value_conversion::identity)
 			return $this->expression($value->condition) && $this->delivery($value->when_true) && $this->delivery($value->when_false);
-		if ($value instanceof ast_update_expression) return $this->observe($value->update);
 		if ($value instanceof ast_unary_expression && $value->type_def() instanceof generic_parameter_type)
 			return $this->expression($value->operand);
 		if ($value instanceof ast_not_expression && $value->operand->type_def()->supports_scalar_condition())
@@ -1248,6 +1278,11 @@ final class Element_Contract
 	}
 
 	/** STATIC METHODS */
+	private static function nullable_word(type_definition $type): bool
+	{
+		return Resolved_Value::implicit_nullable_payload($type)?->signed_word_scalar() ?? false;
+	}
+
 	/** Only direct receiver-field copies participate in the scoped lowering pool. */
 	private static function receiver_scratch_field(ast_expression $value): bool
 	{

@@ -744,7 +744,7 @@ trait Lowered_Selection
 		$branches = $first->branches;
 		$last = $steps ? $steps[array_key_last($steps)]->branches ?? $branches : $branches;
 		// Compatible locals can share the entire RHS after joining their addresses.
-		if (($common = $branches->common_slot) !== null) {
+		if (($common = $branches->common_slot) !== null && !$this->integer_element($common->type_def())) {
 			$slot = $this->selected_reference($first->selected);
 			$type = $common->type_def();
 			$value = 0;
@@ -795,7 +795,7 @@ trait Lowered_Selection
 			foreach ([$write, ...$tail] as $index => $step) {
 				if ($after !== null && $index > 0) $after($index - 1, $word);
 				if ($result === null && $this->discard_managed_step($slot, $step, $type)) continue;
-				$word = $this->apply_slot_mutation($step, $slot, $type);
+				$word = $this->apply_slot_mutation($step, $slot, $type, $this->integer_element($type) ? $leaf->local_binding() : null);
 			}
 			$deliver($word);
 		});

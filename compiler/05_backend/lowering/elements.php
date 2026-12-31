@@ -373,11 +373,28 @@ trait Lowered_Elements
 			? 'entry_' . $this->table_policy($source) : $this->slot_stride($local->type_def());
 	}
 
+	/** Keep the selected destination and its provider together for the entire chain.
+	 * Only the last write constructs the requested result. */
+	private function element_mutation_result(scalar_place $result, ast_expression $expression): void
+	{
+		[, $first, $steps] = $this->mutation_chain($expression);
+		$commit = function (?ast_expression $leaf) use ($result, $first, $steps) {
+			$local = $leaf ? $leaf->local_binding() : $first->local_def();
+			$write = $leaf ? $first->branches->operation($leaf) : $first;
+			foreach ($steps as $step) {
+				$this->replace_element($write, $local);
+				$write = $step->branches?->operation($leaf) ?? $step;
+			}
+			$this->element_assignment_result($result, $write, $local);
+		};
+		if (isset($first->branches)) $this->visit_destination($first->selected, $commit);
+		else $commit(null);
+	}
+
 	/** Own the result before publishing the replacement. Retirement may reenter
 	 * the caller and overwrite the same slot. A failed transfer unwinds the result. */
-	private function element_assignment_result(scalar_place $result, ast_assignment_statement $write): void
+	private function element_assignment_result(scalar_place $result, ast_assignment_statement $write, ast_local_binding $local): void
 	{
-		$local = $write->local_def();
 		$type = $local->type_def();
 		$target = $this->locals[spl_object_id($local)];
 		$descriptor = $this->element_descriptor($type);
@@ -394,9 +411,9 @@ trait Lowered_Elements
 	}
 
 	/** Named values have a live source. Acquire other expressions before committing the replacement. */
-	private function replace_element(ast_assignment_statement $statement): void
+	private function replace_element(ast_assignment_statement $statement, ?ast_local_binding $local = null): void
 	{
-		$local = $statement->local_def();
+		$local ??= $statement->local_def();
 		$type = $local->type_def();
 		$target = $this->locals[spl_object_id($local)];
 		$destination = self::destination_provider($local);
@@ -495,12 +512,12 @@ trait Lowered_Elements
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
-		if ($value instanceof ast_ternary_expression) {
+		if ($value instanceof ast_selection_expression) {
 			$this->write_conditional($value, fn(ast_expression $arm) => $this->element_construct($to, $arm, $target));
 			return;
 		}
-		if ($value instanceof ast_condition_assignment && !$value->operator) {
-			$this->element_assignment_result($to, $value->mutation());
+		if ($value instanceof ast_condition_assignment && !$value->operator && !$this->integer_element($value->type_def())) {
+			$this->element_mutation_result($to, $value);
 			return;
 		}
 		if (($value instanceof ast_probe_word) && ($value->op === '__runtime_sparse_read')) {
@@ -618,10 +635,20 @@ trait Lowered_Elements
 			$destination = self::destination_provider($local);
 			$storage = $destination ?? $this->iteration_destination($local);
 		}
-		$descriptor = $this->element_descriptor($type);
-		$left = $this->element_load($slot, $descriptor);
-		$value = $this->compound_word($site, $type, $left);
-		$this->checked_integer_store($type, $slot, $value, $storage, $destination !== null);
+		$this->integer_mutation($site, $slot, $type, $storage, $destination !== null);
+	}
+
+	/** Read before the RHS, commit once and preserve the requested prefix or postfix snapshot. */
+	private function integer_mutation(ast_assignment_statement|ast_update_statement $site, scalar_place $slot,
+		type_definition $type, ?string $storage, bool $destination): int|string
+	{
+		$update = $site instanceof ast_update_statement;
+		if ($update || $site->operator) {
+			$old = $this->element_load($slot, $this->element_descriptor($type));
+			$value = $update ? $this->numeric_update($site, $old, $type) : $this->compound_word($site, $type, $old);
+		} else $value = $this->word_operand($type, $site->value, $site->conversion());
+		$this->checked_integer_store($type, $slot, $value, $storage, $destination);
+		return $update && $site->postfix ? $old : $value;
 	}
 
 	private function element_word(ast_expression $value): string

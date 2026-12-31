@@ -18,6 +18,7 @@ summary	04_analyze/prepare/element_contract.php	Element_Contract::storage	119	de
 summary	04_analyze/prepare/element_contract.php	Element_Contract::storage	126	declined	element.storage_argument	A relay argument lacks a matching named local, slot or identity conversion.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::storage	128	declined	element.storage_reference	A writable relay operand must be a binder.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::operation	187-248	static	summary.collection	Cardinality, key operations, buffer operations and dense mutations have separate receiver, key, storage and delivery gates.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	298	declined	element.destination_provider	A selected leaf needs its own physical destination provider. Collection leaves are tracked in G08.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	284-300	static	summary.relay	A qualified readonly tail relay uses whole storage. Projected locals track private snapshots for edge forwarding.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	308	declined	element.buffer_initializer	A projected local buffer needs a matching element and an empty collection initializer.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	313	declined	element.buffer_scratch	The buffer header exceeds the shared frame after charging live slots.

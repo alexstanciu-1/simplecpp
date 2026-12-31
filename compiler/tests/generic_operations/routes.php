@@ -38,7 +38,7 @@ PHS;
 	$unit = (new Lowering_Publication($entry))->finish()[''];
 	$algorithms = array_keys($unit->algorithms);
 	sort($algorithms);
-	$expected = $projected ? ['assigned','forward','large','small','stored','updated'] : ['assigned','forward','large','relay','small','stored','updated'];
+	$expected = $projected ? ['added','assigned','forward','large','small','stored','updated'] : ['added','assigned','forward','large','relay','small','stored','updated'];
 	if ($algorithms !== ($shared ? $expected : [])) throw new \RuntimeException(json_encode($algorithms));
 	$actual = [];
 	foreach ($entry->file->functions() as $family) {
@@ -58,11 +58,7 @@ PHS;
 		if (count($events['concrete']['policy.disabled'] ?? []) !== 8) throw new \RuntimeException('Expected eight forced bodies');
 		return;
 	}
-	foreach (['element.value_form'=>['$x+=$y'], 'plan.missing_summary'=>['added']] as $reason => $sites) {
-		foreach ($sites as $site) {
-			if (!isset($events['declined'][$reason][$site])) throw new \RuntimeException("Missing $reason at $site");
-		}
-	}
+	if (array_keys($events['concrete']['function.fallback'] ?? []) !== ($projected ? ['relay'] : [])) throw new \RuntimeException(json_encode($events['concrete']));
 	if ($projected && !isset($events['declined']['plan.scratch_forwarding']['relay'],
 		$events['bridge']['function.record']['updated'], $events['bridge']['function.record']['small'])) {
 		throw new \RuntimeException('Lost projected forwarding or record bridge evidence');
