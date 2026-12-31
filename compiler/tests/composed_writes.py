@@ -10,6 +10,7 @@ from writable_inline_paths import llvm
 
 
 CASES = {
+    'callback': b'RA6:B1|A6',
     'recheck': b'R4:5:5:b:1|aXY:aXY|fallbackA:YB:fallbackA:YB|2:2:2',
     'nested': b'[]bczcz|[rz]bc|919|0243',
     'reentry': b'D2|2:9:1|SD7V6:4:30D4',

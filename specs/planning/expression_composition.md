@@ -104,3 +104,7 @@ An active unique borrow now surrounds the keys and RHS that could invalidate it.
 The 31-case selection, ten additional focused CTests, nine freshly staged LLVM 2 cases and both dependency profiles passed locally. The tests cover destructor reentry, hash removal, reinsertion, relocation, changed keys and branches, nested numeric and managed writes, nullable receivers, fixed bytes, post-commit conversion failure, unique interference and edit recovery. Additional checks covered generator abandonment, throwing arguments and suspension. They do not independently qualify Runtime 2 coroutine timing.
 
 A nullable collection field remains unavailable where the native metadata rejects the declaration. Direct indexed text continuation now works. Conditional text insertion, unsupported physical element snapshots and unproven inline or unique lifetimes remain restricted. Authored by-value reads retain their own result cleanup. Native checked slot reads do not force a temporary record. The seven type-dependency occurrences in the extracted index helpers moved with the implementation and remain in the temporary ledger.
+
+### E10 checkpoint before generic work
+
+One concrete callback case passed on C++ and the local E09 LLVM 2 stage with trace `RA6:B1|A6`. The argument replaces the callable field. The first call uses the original target and the next call uses its replacement. Both skipped calls remain silent. This is a partial checkpoint. Pause for discussion before continuing generic work. E10, E11, E12, GC14G and GC15 remain open.

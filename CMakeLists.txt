@@ -1451,7 +1451,7 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/discard_expressions.py ${case} --sdk ${runtime2_sdk}/current)
     endif()
   endforeach()
-  foreach(case writes values edits selection presence branches references managed selection_edits reentry reselect nested recheck)
+  foreach(case writes values edits selection presence branches references managed selection_edits reentry reselect nested recheck callback)
     add_test(NAME compiler_composed_${case}_cpp COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/composed_writes.py ${case})
     if(TARGET scpp_runtime2_sdk)
