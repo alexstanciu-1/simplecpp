@@ -674,8 +674,7 @@ PHP, ['@float@' => 'type_' . $definitions[$floatProvider]['class'], '@integer@' 
 		$left_family = self::numeric_promotion_family($left);
 		$right_family = self::numeric_promotion_family($right);
 		if ($left_family === 0 || $right_family === 0) return null;
-@power@		if ($left === $right) return null;
-		if ($compound) {
+@power@		if ($compound) {
 			$mask = ($left_family << 3) | $right_family;
 			return match ($operator) {
 @compounds@				default => null,
@@ -691,6 +690,7 @@ PHP, ['@float@' => 'type_' . $definitions[$floatProvider]['class'], '@integer@' 
 	public static function numeric_promotion(type_definition $left, type_definition $right, binary_operator $operator,
 		bool $compound, ?int &$left_conversion, ?int &$right_conversion, ?int &$write_back = null): ?type_definition
 	{
+		if ($left === $right@same_domain_promotion@) return null;
 @specific@		$execution = self::numeric_promotion_execution($left, $right, $operator, $compound);
 		if ($execution === null) return null;
 		$conversion = $execution->scalar_kind() === value_kind::floating ? value_conversion::numeric_floating : value_conversion::integer_widen;
@@ -703,6 +703,7 @@ PHP, ['@float@' => 'type_' . $definitions[$floatProvider]['class'], '@integer@' 
 PHP;
     return strtr($method, [
         '@specific@' => $specific, '@power@' => $power,
+        '@same_domain_promotion@' => $power === '' ? '' : ' && $operator !== binary_operator::power',
         '@integral_exponent@' => $power === '' ? '' : ' || ($operator === binary_operator::power && $conversion === value_conversion::numeric_floating)',
         '@families@' => $familyCases, '@binary@' => $binaryDispatch, '@compounds@' => $compoundDispatch,
     ]);

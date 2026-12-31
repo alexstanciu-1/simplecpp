@@ -2518,7 +2518,6 @@
 2	compiler/types/definition.php	type_definition	hint	buffer_type_definition
 1	compiler/types/definition.php	type_definition::buffer_type	hint	buffer_type_definition
 3	compiler/types/definition.php	type_definition::buffer_type	new	buffer_type_definition
-1	compiler/types/definition.php	type_definition::calculation	registry	type_registry::integer
 1	compiler/types/definition.php	type_definition::conversion_headers	instanceof	carrier_type_definition
 1	compiler/types/definition.php	type_definition::evaluate_constant	instanceof	boxed_type_definition
 1	compiler/types/definition.php	type_definition::evaluate_constant	instanceof	carrier_type_definition
@@ -2532,7 +2531,6 @@
 1	compiler/types/definition.php	type_definition::prepare_conversion	instanceof	carrier_sentinel_type_definition
 5	compiler/types/definition.php	type_definition::prepare_conversion	instanceof	carrier_type_definition
 1	compiler/types/definition.php	type_definition::prepare_conversion	instanceof	inline_box_type_definition
-1	compiler/types/definition.php	type_definition::prepare_conversion	registry	type_registry::integer
 1	compiler/types/definition.php	type_definition::prepare_conversion	static-call	aggregate_result_type_definition::authored_boxed_sentinel
 1	compiler/types/definition.php	type_definition::prepare_conversion	static-call	inline_box_type_definition::has_private_json_probe
 1	compiler/types/definition.php	type_definition::prepare_local_initializer	instanceof	nullable_type_definition

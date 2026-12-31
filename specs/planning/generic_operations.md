@@ -150,3 +150,27 @@ with independent grants and seven lifetime withdrawals. Copy-only forwarding
 still emitted two shared algorithms and returned 8 with output `7ok` on both
 backends. Eleven targeted physical checks and eight final focused CTests
 passed, along with staged LLVM verification, policy, style and dependency scans.
+
+### G04 common preparation
+
+Semantic_Operations now selects direct or promoted calculation, the execution
+domain, input conversions and write-back independently of the expression shape.
+It checks the same binder/word relationship for scalar conversions. Carrier
+projection, copy checks and destination facts stay with their existing owners.
+The generator owns the exceptional same-domain promotion. Computed constants
+check published operations before applying the existing folding subset.
+
+The facts comparison exposed a difference for strict Integer identity. The
+symbolic operation now publishes the predicate and storage-preservation facts
+used by concrete providers. Two independent Integer binders remain distinct
+even if both actual arguments are byte. The scanner retired two direct word
+lookups in type_definition.
+
+Nineteen focused CTests passed. The staged and local preparation probes checked
+seven Integer providers and Element lifetimes. Both backends emitted ten shared
+algorithms and ten explicit instances with the same concrete effect trace.
+Nine range failures per backend preserved the expected preceding effect,
+exit status and diagnostic. Both dependency profiles, LLVM verification and
+style passed. The G01 fallback baseline still holds. In a separate probe,
+a two-binder algorithm shared under projected Runtime 2 and specialized under
+the C++ legacy storage profile. Recheck that distinction in G09–G11.

@@ -1806,6 +1806,17 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/semantic_operations.php",
+      "scope": "Semantic_Operations::conversion",
+      "rule": "typed",
+      "reference": "ast_expression",
+      "count": 1,
+      "category": "contract",
+      "reason": "Pass the evaluated source to conversion providers for constant proofs, diagnostics and copy permissions independently of syntax.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/semantic.php"
     }
   ]
 }

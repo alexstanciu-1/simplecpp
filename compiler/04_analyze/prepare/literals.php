@@ -160,18 +160,19 @@ final class Literal_Declaration_Preparation
 	{
 		if ($retry) $expr->reset_preparation();
 		$integer = type_registry::integer();
+		$flavor = $expr->source()->flavor;
 		if ($expr instanceof ast_integer_expression) {
 			$integer->prepare_literal($expr);
 			return $expr->constant();
 		}
 		if ($expr::class === ast_name_expression::class
-			&& ($expr->constant_only || $expr->source()->flavor !== flavor::php)) {
+			&& ($expr->constant_only || $flavor !== flavor::php)) {
 			return self::reference($expr, $owner, $symbols, $dependencies, $path);
 		}
 		if ($expr instanceof ast_binary_expression) {
 			$left = self::operand($expr->left, $owner, $symbols, $dependencies, $path, $retry);
 			$right = self::operand($expr->right, $owner, $symbols, $dependencies, $path, $retry);
-			if ($integer->binary_result($expr->operator, $integer) === $integer) {
+			if ($integer->calculation($expr->operator, $integer, $flavor) === $integer) {
 				if ($expr->operator === binary_operator::divide || $expr->operator === binary_operator::remainder) {
 					if ($right === 0) throw new diagnostic($expr->source(), $expr->byte_start(), 'Division by zero in integer constant');
 					if ($left === PHP_INT_MIN && $right === -1) throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant out of range');
@@ -194,7 +195,8 @@ final class Literal_Declaration_Preparation
 				if ($value !== null) throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant out of range');
 			}
 		}
-		if ($expr instanceof ast_unary_expression && $expr->operator !== unary_operator::bit_not) {
+		if ($expr instanceof ast_unary_expression && $expr->operator !== unary_operator::bit_not
+			&& $integer->unary_result($expr->operator) === $integer) {
 			$value = self::operand($expr->operand, $owner, $symbols, $dependencies, $path, $retry);
 			if ($expr->operator === unary_operator::negative) {
 				if ($value === PHP_INT_MIN) throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant out of range');

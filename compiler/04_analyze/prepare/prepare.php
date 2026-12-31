@@ -3937,7 +3937,7 @@ final class Preparation
 				}
 				if ($boxed) {
 					$fallback = $right === null ? value_conversion::identity
-						: $provider->prepare_scalar_conversion($syntax->right, conversion_context::typed_destination);
+						: Semantic_Operations::conversion($provider, $syntax->right, conversion_context::typed_destination);
 					$syntax->settle_binary($provider, right: $fallback);
 					return;
 				}
@@ -4915,7 +4915,7 @@ final class Preparation
 				}
 			}
 			elseif ($type instanceof owned_callable_type || $type instanceof callback_type_definition) {
-				$type->prepare_scalar_conversion($argument, conversion_context::typed_destination);
+				Semantic_Operations::conversion($type, $argument, conversion_context::typed_destination);
 			}
 			elseif ($argument->type_def() !== $type) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? $call->name . ' requires ' . $type->diagnostic_name()
@@ -5088,7 +5088,7 @@ final class Preparation
 		}
 		$conversion = $type instanceof boxed_type_definition && $type->supports_box_interpolation($flavor)
 			? $string->prepare_conversion($site, conversion_context::explicit_cast)
-			: $string->prepare_scalar_conversion($site, conversion_context::explicit_cast);
+			: Semantic_Operations::conversion($string, $site, conversion_context::explicit_cast);
 		return new prepared_text_format(conversion: $conversion);
 	}
 

@@ -1777,22 +1777,8 @@ abstract class type_definition
 	final public function calculation(binary_operator $operator, type_definition $right, flavor $flavor, bool $compound = false,
 		?type_definition &$execution = null, ?int &$left_conversion = null, ?int &$right_conversion = null, ?int &$write_back = null): ?type_definition
 	{
-		if (($compound && !$this->supports_compound($operator)) || !$this->binary_syntax_allowed($operator, $flavor)) return null;
-		$left_conversion = $right_conversion = $write_back = value_conversion::identity;
-		if ($this !== $right && ($this instanceof generic_parameter_type || $right instanceof generic_parameter_type)) {
-			$left_binder = $this instanceof generic_parameter_type;
-			$binder = $left_binder ? $this : $right;
-			if (($left_binder ? $right : $this) !== type_registry::integer() || !$binder->promises(Generic_Capabilities::INTEGER)) return null;
-			return $execution = type_registry::integer_promotion($operator, $compound, $left_binder, $left_conversion, $right_conversion, $write_back);
-		}
-		if ($this !== $right || $operator === binary_operator::power) {
-			$execution = type_registry::numeric_promotion($this, $right, $operator, $compound, $left_conversion, $right_conversion, $write_back);
-			if ($execution !== null) return $execution->binary_result($operator, $execution)
-				?? throw new \LogicException('Missing result for a generated numeric promotion');
-		}
-		$execution = $this;
-		$result = $this->binary_result($operator, $right);
-		return $compound && $result !== $this ? null : $result;
+		return Semantic_Operations::calculation($this, $operator, $right, $flavor, $compound,
+			$execution, $left_conversion, $right_conversion, $write_back);
 	}
 
 	/** Attach ordinary binary facts through generated type admission. */
@@ -2037,14 +2023,6 @@ abstract class type_definition
 			// Scalar conversion, checked extraction and wrapping reuse the typed-destination plan.
 			$context = conversion_context::typed_destination;
 		}
-		if ($this instanceof generic_parameter_type || $source instanceof generic_parameter_type) {
-			$to_binder = $this instanceof generic_parameter_type;
-			$binder = $to_binder ? $this : $source;
-			if (($to_binder ? $source : $this) === type_registry::integer() && $binder->promises(Generic_Capabilities::INTEGER)) {
-				$conversion = type_registry::integer_conversion($context, $to_binder);
-				if ($conversion !== null) return $conversion;
-			}
-		}
 		if ($this instanceof aggregate_result_type_definition && $source !== $this && !$source instanceof carrier_sentinel_type_definition) {
 			if ($this->consumes_payload() && $value instanceof ast_name_expression && $source === $this->payload_type) {
 				throw new diagnostic($value->source(), $value->byte_start(), 'Move a named owner into the result with move()');
@@ -2107,7 +2085,7 @@ abstract class type_definition
 		if (($source instanceof carrier_type_definition) && ($source->payload_type === $this)) {
 			return value_conversion::identity | value_conversion::EXTRACT;
 		}
-		$conversion = $this->prepare_scalar_conversion($value, $context);
+		$conversion = Semantic_Operations::conversion($this, $value, $context);
 		return $conversion | $transport;
 	}
 

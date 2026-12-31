@@ -67,6 +67,8 @@ final class generic_parameter_type extends type_definition
 
 	public function numeric_execution_strategy(binary_operator $operator): ?numeric_execution
 	{
+		if (!$this->promises(Generic_Capabilities::INTEGER)) return null;
+		if (type_registry::integer_guarantee($operator, true, true) === 'boolean') return numeric_execution::predicate;
 		return $this->integer_operation($operator) ? numeric_execution::native_word : null;
 	}
 

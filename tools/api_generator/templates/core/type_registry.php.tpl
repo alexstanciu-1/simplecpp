@@ -148,6 +148,12 @@ final class type_registry
 		};
 	}
 
+	/** Canonical promotion peer published by the current numeric module. */
+	public static function is_integer_word(type_definition $type): bool
+	{
+		return $type === self::integer();
+	}
+
 	/** Only active arithmetic providers qualify, independently of storage width. */
 	public static function is_integer_provider(type_definition $type): bool
 	{

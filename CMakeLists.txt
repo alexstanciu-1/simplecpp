@@ -592,6 +592,14 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/inventory.py)
   add_test(NAME compiler_generic_routes COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/routes.php)
+  add_test(NAME compiler_generic_semantic COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.php)
+  add_test(NAME compiler_generic_semantic_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.py)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_semantic_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.py --sdk ${runtime2_sdk}/current)
+  endif()
   add_test(NAME compiler_generic_guarantees COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/guarantees.php)
   add_test(NAME compiler_generic_element COMMAND ${PHP_EXECUTABLE}
