@@ -463,7 +463,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (Resolved_Value::storage_mode($type) === value_storage_mode::shared) return 'word';
 		if ($type === type_bool::instance()) return '8';
 		if ($type === type_float64::instance()) return 'f64';
-		if ($type instanceof nullable_type_definition && vector_storage_kind::word_slot($type->operand_payload())) return 'optional';
+		if ($type instanceof nullable_type_definition && Physical_Storage::normalized_word_slot($type->operand_payload())) return 'optional';
 		if ($type instanceof enum_type_definition) $type = $type->storage();
 		if ($type->integer_value_bits() !== null) {
 			$bits = 8 * Physical_Storage::integer_stride($type);

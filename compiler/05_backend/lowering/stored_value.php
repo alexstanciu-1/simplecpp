@@ -29,7 +29,7 @@ final class lowered_stored_value
 	public static function direct_member(type_definition $member, bool $allow_wrappers): bool
 	{
 		if (Lowered_Declarations::integer($member) || Scalar_Function_Lowering::word_scalar($member)) return true;
-		$kind = $member === type_string::instance() ? 'string' : ($allow_wrappers ? vector_storage_kind::of($member)?->value : null);
+		$kind = $member->scalar_kind() === value_kind::string ? 'string' : ($allow_wrappers ? vector_storage_kind::of($member)?->value : null);
 		return $kind !== null && isset(self::NATIVE_MEMBERS[$kind]);
 	}
 

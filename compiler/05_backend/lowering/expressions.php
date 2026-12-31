@@ -211,7 +211,7 @@ trait Scalar_Expressions
 		}
 		if ($this->function->signature->shared?->record && ($value instanceof ast_field_expression
 			|| ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration))
-			&& ($value->type_def()->signed_word_scalar() || $value->type_def()->scalar_kind() === value_kind::boolean)) {
+			&& Physical_Storage::direct_field_word($value->type_def())) {
 			$word = $this->function->place();
 			$this->function->instructions[] = new lowered_element($value->type_def()->scalar_kind() === value_kind::boolean ? element_action::flag : element_action::word, $word, $this->reference($value));
 			return $this->function->load($word);
@@ -405,7 +405,7 @@ trait Scalar_Expressions
 			return $this->function->load($place);
 		}
 		if ($value instanceof ast_call_expression && $value->type_def() instanceof record_type_definition) return $this->read_call($value);
-		if ($value instanceof ast_field_expression && self::published_field($value) && ($value->type_def()->signed_word_scalar() || $value->type_def()->scalar_kind() === value_kind::boolean)) {
+		if ($value instanceof ast_field_expression && self::published_field($value) && Physical_Storage::direct_field_word($value->type_def())) {
 			$place = $this->function->place();
 			$this->function->instructions[] = $this->native_field($value, $place);
 			return $this->function->load($place);

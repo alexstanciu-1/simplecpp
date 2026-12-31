@@ -20,19 +20,29 @@ final class lowered_weak_control_word implements lowered_operation
 trait Lowered_Weak_Identity
 {
 	/** METHODS */
+	/** Calls, iteration and field storage must agree on the installed value transport. */
+	public static function weak_identity_storage(type_definition $value): ?builtin_drop
+	{
+		return match (true) {
+			$value->scalar_kind() === value_kind::boolean => builtin_drop::weak_identity_flags,
+			Lowered_Declarations::owner_kind($value) === builtin_drop::shared => builtin_drop::weak_identity_owners,
+			default => null,
+		};
+	}
+
 	/** Pin the selected receiver and evaluate arguments in written order before invoking the installed helper. */
 	private function weak_identity_call(ast_call_expression $site, weak_key_map_type $type, ?scalar_place $destination = null): int|string
 	{
-		$owners = $type->iteration_value_type() !== type_bool::instance();
-		$method = match ($site->name) {
+		$owners = (self::weak_identity_storage($type->iteration_value_type()) ?? Scalar_Lowering::unsupported($site)) === builtin_drop::weak_identity_owners;
+		$method = match ($binding = $site->runtime_binding()->name()) {
 			'get' => $owners ? 'get_owner' : 'get_flag',
 			'prune_expired' => 'prune',
-			default => $site->name,
+			default => $binding,
 		};
 		$helper = $this->declarations->weak_identity[$method];
 		$owner_get = $method === 'get_owner';
 		$out = !$owner_get && !$helper->void ? $this->function->place() : null;
-		$this->scoped(function () use ($site, $owners, $helper, $owner_get, $destination, $out) {
+		$this->scoped(function () use ($site, $owners, $helper, $owner_get, $destination, $out, $method) {
 			$table = $this->collection_place($site->receiver);
 			$operands = [];
 			foreach ($site->arguments as $written => $argument) {
@@ -43,7 +53,7 @@ trait Lowered_Weak_Identity
 			}
 			$args = [$table];
 			if ($operands) $args[] = $operands[0];
-			if ($site->name === 'put') {
+			if ($method === 'put') {
 				$args[] = $owners ? 0 : $operands[1];
 				$args[] = $owners ? $operands[1] : $this->empty_shared_slot(guard: false);
 				$args[] = (int)$owners;
@@ -67,7 +77,7 @@ trait Lowered_Weak_Identity
 	{
 		$table = $this->collection_place($s->source_value);
 		$provider = $this->declarations->weak_identity;
-		$owners = $type->iteration_value_type() !== type_bool::instance();
+		$owners = (self::weak_identity_storage($type->iteration_value_type()) ?? Scalar_Lowering::unsupported($s)) === builtin_drop::weak_identity_owners;
 		$keys = $this->empty_sequence_slot($this->declarations->weak_identity_cursor);
 		$index = $this->function->place();
 		$this->function->store($index, 0);

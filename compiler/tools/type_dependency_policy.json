@@ -1410,6 +1410,138 @@
             "reason": "Typed return of the stored shared payload declaration.",
             "contract": "specs/compiler_frontends.md",
             "fixture": "compiler/tests/preparation_owner_views.php"
+        },
+        {
+            "file": "compiler/05_backend/lowering/field_places.php",
+            "scope": "Lowered_Field_Places::construct_leaf",
+            "rule": "name",
+            "reference": "i64",
+            "count": 1,
+            "category": "physical",
+            "reason": "The normalized IR slot requires an address when acquiring an element by descriptor.",
+            "contract": "compiler/types/physical_storage.php",
+            "fixture": "compiler/tests/physical_collections.phs"
+        },
+        {
+            "file": "compiler/05_backend/lowering/field_places.php",
+            "scope": "Lowered_Field_Places::forward_places",
+            "rule": "instanceof",
+            "reference": "record_type_definition",
+            "count": 1,
+            "category": "physical",
+            "reason": "Only inline record arguments have independent field addresses at the projected call boundary. Handles travel as elements.",
+            "contract": "compiler/types/physical_storage.php",
+            "fixture": "compiler/tests/physical_collections.phs"
+        },
+        {
+            "file": "compiler/05_backend/lowering/stored_value.php",
+            "scope": "lowered_stored_value::from",
+            "rule": "hint",
+            "reference": "record_type_definition",
+            "count": 1,
+            "category": "physical",
+            "reason": "The input declaration owns the drop method and its member layout.",
+            "contract": "compiler/types/physical_storage.php",
+            "fixture": "compiler/tests/indexed_owner_target.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/stored_value.php",
+            "scope": "lowered_stored_value::native_members",
+            "rule": "hint",
+            "reference": "record_type_definition",
+            "count": 1,
+            "category": "physical",
+            "reason": "The recursive layout walk takes an inline declaration.",
+            "contract": "compiler/types/physical_storage.php",
+            "fixture": "compiler/tests/indexed_owner_target.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/stored_value.php",
+            "scope": "lowered_stored_value::native_members",
+            "rule": "instanceof",
+            "reference": "record_type_definition",
+            "count": 1,
+            "category": "physical",
+            "reason": "Recurse into embedded inline fields only. An owner handle has its own lifetime recipe.",
+            "contract": "compiler/types/physical_storage.php",
+            "fixture": "compiler/tests/indexed_owner_target.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/collection_io.php",
+            "scope": "Collection_IO::__construct",
+            "rule": "registry",
+            "reference": "type_registry::string",
+            "count": 1,
+            "category": "external-abi",
+            "reason": "Regex replacement callbacks must return the published text value.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_regex_rewrites.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/collection_io.php",
+            "scope": "Collection_IO::renderer",
+            "rule": "registry",
+            "reference": "type_registry::string",
+            "count": 2,
+            "category": "external-abi",
+            "reason": "The callback writer binding requires a canonical text subject or the exact registered application with text elements.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_regex_rewrites.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/collections.php",
+            "scope": "Lowered_Collections::nullable_collection_entry_presence",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 1,
+            "category": "physical",
+            "reason": "The native entry presence adapter returns a predicate.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/coalesce_hash_native.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/collections.php",
+            "scope": "Lowered_Collections::nullable_collection_mutation",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 1,
+            "category": "physical",
+            "reason": "The conditional update adapter uses a Boolean probe before evaluating the fallback.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/coalesce_hash_native.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/hashes.php",
+            "scope": "Lowered_Hashes::native_collection_call",
+            "rule": "registry",
+            "reference": "type_registry::integer",
+            "count": 1,
+            "category": "physical",
+            "reason": "The dense native indexing adapter converts the position to a signed word.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/indexed_updates_native.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/hashes.php",
+            "scope": "Lowered_Hashes::native_hash_loop",
+            "rule": "registry",
+            "reference": "type_registry::integer",
+            "count": 1,
+            "category": "physical",
+            "reason": "The native cursor and limit use signed word storage independent of the key and value types.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/hash_operations_native.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/hashes.php",
+            "scope": "Lowered_Hashes::native_hash_loop",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 1,
+            "category": "physical",
+            "reason": "The native cursor returns a success predicate for each step.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/hash_operations_native.py"
         }
     ]
 }

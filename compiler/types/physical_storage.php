@@ -378,6 +378,18 @@ final class Physical_Storage
 		return $layout && ($layout->size + $layout->alignment - 1 <= intdiv(Generic_Capabilities::FRAME_BYTES, $count));
 	}
 
+	/** Only these scalar results can be delivered into an independent normalized word. */
+	public static function normalized_word_slot(type_definition $type): bool
+	{
+		return $type->scalar_kind() === value_kind::boolean || type_registry::is_numeric_scalar($type);
+	}
+
+	/** A shared field place can transfer these values directly as a word or a normalized flag. */
+	public static function direct_field_word(type_definition $type): bool
+	{
+		return $type->signed_word_scalar() || $type->scalar_kind() === value_kind::boolean;
+	}
+
 	public static function byte_member(type_definition $type): bool
 	{
 		return $type->integer_value_bits() === 8 && !$type->integer_is_signed();

@@ -219,8 +219,8 @@ trait Lowered_Sequences
 	{
 		if ($element instanceof enum_type_definition) {
 			$backing = $element->backing();
-			if ($backing === type_int64::instance() || $backing === type_string::instance()) return 'i64';
-			if ($backing === type_uint8::instance()) return 'u8';
+			if ($backing->signed_word_scalar() || $backing->scalar_kind() === value_kind::string) return 'i64';
+			if (Lowered_Declarations::integer_layout_kind($backing) === 'u8') return 'u8';
 			$element = $backing;
 		}
 		if (!Lowered_Declarations::narrow_integer($element)) return null;
@@ -352,7 +352,7 @@ trait Lowered_Sequences
 		}
 		if ($type instanceof boxed_type_definition) return $this->boxed_input($type, $value, $conversion);
 		if ($type instanceof native_snapshot_value) return $this->native_snapshot($type, $value, $conversion);
-		if ($type === type_string::instance()) return $this->string_operand($value, $conversion);
+		if ($type->scalar_kind() === value_kind::string) return $this->string_operand($value, $conversion);
 		if ($type instanceof nullable_record_type_definition) return $this->optional_record_argument($type, $value, $conversion);
 		if ($type instanceof nullable_type_definition) return $this->optional_collection_value($type, $value, $conversion);
 		if ($handle = Lowered_Declarations::sequence_handle($type)) return $this->owner_snapshot($handle, $value, $conversion);
@@ -502,7 +502,7 @@ trait Lowered_Sequences
 			return $slot;
 		}
 		$type = $e->receiver->type_def();
-		if (!$type instanceof vector_type_definition || $type === type_vector_int64::instance()) Scalar_Lowering::unsupported($e);
+		if (!$type instanceof vector_type_definition || vector_storage_kind::of($type) === vector_storage_kind::integers) Scalar_Lowering::unsupported($e);
 		$base = $this->sequence_source($e->receiver);
 		$result = $this->function->temporary_place($this->sequence_type($type));
 		$this->sequence_op(sequence_action::select, $type, $base, $result, $this->value($e->index));
@@ -664,7 +664,7 @@ trait Lowered_Sequences
 		if (vector_storage_kind::of($type)?->scalar_wrapper()) {
 			$this->function->instructions[] = new lowered_runtime_call('at', $type->cpp_headers()[0], [
 				new lowered_runtime_argument($table->type, $table), new lowered_runtime_argument('exact_int', $index),
-			], $output, native_access::method, float_result_bits: $type->element_type === type_float64::instance());
+			], $output, native_access::method, float_result_bits: $type->element_type->scalar_kind() === value_kind::floating);
 			return;
 		}
 		$slot = $this->function->temporary_place($output->type);
@@ -673,7 +673,7 @@ trait Lowered_Sequences
 			$this->function->define(scalar_opcode::box_assign, [$output, $slot]);
 			return;
 		}
-		if ($type->element_type === type_string::instance()) {
+		if ($type->element_type->scalar_kind() === value_kind::string) {
 			$this->store_string($output, $slot, false);
 			return;
 		}
@@ -717,12 +717,9 @@ trait Lowered_Sequences
 		foreach ($site->arguments as $i => $argument) {
 			if (($site->named->slots[$i] ?? $i) !== $source_index) {
 				$callback = $this->transform_closure($argument) ?? Scalar_Lowering::unsupported($argument);
-			} elseif ($argument instanceof ast_field_expression && $argument->receiver->type_def() instanceof shared_record_type_definition) {
-				$type = $argument->receiver->type_def();
-				$owner = $this->owner_snapshot(builtin_drop::shared, $argument->receiver);
-				$base = $this->function->require_owner($owner, $this->declarations->layout($type->payload, $this->function, true));
-				$source = $this->function->field($base, $argument->field);
-			} elseif ($argument->type_def() !== type_vector_int64::instance()) {
+			} elseif ($argument instanceof ast_field_expression && Resolved_Value::storage_mode($argument->receiver->type_def()) === value_storage_mode::shared) {
+				$source = $this->record_field_place($argument, retain_shared: true);
+			} elseif (vector_storage_kind::of($argument->type_def()) !== vector_storage_kind::integers) {
 				$source = $this->vector_address($argument, vector_storage_kind::of($argument->type_def()));
 			} elseif ($argument instanceof ast_name_expression) {
 				$source = $this->pack($argument);
@@ -742,7 +739,7 @@ trait Lowered_Sequences
 		$type = $fn->parameters[$fn->source_index];
 		if (!$type instanceof vector_type_definition) return null;
 		if (vector_storage_kind::of($type->element_type) === vector_storage_kind::strings || self::application_callback_row($type)) return $type;
-		return $type->element_type instanceof record_type_definition && $site->type_def() === type_vector_string::instance() ? $type : null;
+		return $type->element_type instanceof record_type_definition && vector_storage_kind::of($site->type_def()) === vector_storage_kind::strings ? $type : null;
 	}
 
 	/** Require a matching capture representation for the selected callback row. */
@@ -818,7 +815,7 @@ trait Lowered_Sequences
 	private function map_record_vector(ast_call_expression $site, collection_transform_function $fn, vector_type_definition $type, scalar_place $result): void
 	{
 		$source_index = $fn->source_index;
-		if ($fn->parameters[$source_index] !== type_vector_int64::instance() || !$type->element_type instanceof record_type_definition) Scalar_Lowering::unsupported($site);
+		if (vector_storage_kind::of($fn->parameters[$source_index]) !== vector_storage_kind::integers || !$type->element_type instanceof record_type_definition) Scalar_Lowering::unsupported($site);
 		[$input, $callback] = $this->record_transform_operands($site, $source_index);
 		$limit = $this->function->define(scalar_opcode::vector_size, [$input]);
 		$position = $this->function->place();

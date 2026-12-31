@@ -363,7 +363,7 @@ trait Lowered_Collections
 	/** Apply the prepared vector operation after evaluating the receiver and arguments in order. */
 	private function vector_member_call(ast_call_expression $site, vector_type_definition $type): int|string
 	{
-		$out = $site->type_def() === type_void::instance() ? null : $this->function->place();
+		$out = $site->type_def()->return_behavior() === return_behavior::no_value ? null : $this->function->place();
 		$this->scoped(function () use ($site, $type, $out) {
 			$kind = vector_storage_kind::of($type);
 			$writable = $site->runtime_binding()->is_reference(0);
@@ -371,7 +371,7 @@ trait Lowered_Collections
 			$receiver = $site->receiver->member_borrow
 				? $this->nullable_vector_selector($site->receiver, $writable)()
 				: $this->vector_address($site->receiver, $kind);
-			$count = $site->arguments ? $this->word_operand(type_int64::instance(), $site->arguments[0], $site->conversion(1)) : null;
+			$count = $site->arguments ? $this->word_operand($site->runtime_binding()->parameters[1], $site->arguments[0], $site->conversion(1)) : null;
 			if ($site->name === 'has' || $site->name === 'capacity') {
 				$word = $site->name === 'has' ? $this->function->define(scalar_opcode::sequence_has, [$receiver, $count])
 					: $this->function->define(scalar_opcode::sequence_capacity, [$receiver]);
@@ -419,10 +419,11 @@ trait Lowered_Collections
 	private function scalar_collection_operand(ast_expression $src): scalar_place
 	{
 		$src = $this->awaited_operand($src);
+		$integer_vector = vector_storage_kind::of($src->type_def()) === vector_storage_kind::integers;
 		if (($src instanceof ast_call_expression && $src->reference_origin() === null)
-			|| ($src instanceof ast_index_expression && $src->type_def() === type_vector_int64::instance() && native_index_layout::of($src->receiver->type_def()) === native_index_layout::table)
+			|| ($src instanceof ast_index_expression && $integer_vector && native_index_layout::of($src->receiver->type_def()) === native_index_layout::table)
 			|| $src instanceof ast_collection_expression || $src instanceof ast_keyed_collection_expression) {
-			if ($src->type_def() === type_vector_int64::instance()) {
+			if ($integer_vector) {
 				$slot = $this->function->place('vector');
 				$this->initialize_vector($slot, $src);
 			} else {
@@ -464,9 +465,12 @@ trait Lowered_Collections
 	private function nullable_collection_operands(ast_expression $source, ?ast_expression $key, bool $write, ?\Closure $select = null, bool $defer = false): array
 	{
 		$carrier = $source->member_borrow;
-		$slot = $select === null
-			? ($write || $source instanceof ast_field_expression ? $this->collection_place($source) : ($carrier instanceof type_nullable_string ? $this->nullable_string_operand($source) : $this->runtime_carrier_operand($source)))
-			: null;
+		$slot = match (true) {
+			$select !== null => null,
+			$write || $source instanceof ast_field_expression => $this->collection_place($source),
+			carrier_storage::of($carrier) === carrier_storage::nullable_text => $this->nullable_string_operand($source),
+			default => $this->runtime_carrier_operand($source),
+		};
 		$mode = $write ? cpp_adapter_mode::reference : cpp_adapter_mode::const_reference;
 		$parameters = [new cpp_adapter_parameter($carrier, 'receiver', $mode)];
 		$args = [];
@@ -506,7 +510,7 @@ trait Lowered_Collections
 	{
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
-		if ($operation === collection_cardinality::empty && $carrier instanceof type_nullable_string
+		if ($operation === collection_cardinality::empty && carrier_storage::of($carrier) === carrier_storage::nullable_text
 			&& carrier_storage::reserved_layout('nullable_string') !== null) {
 			$slot = $select !== null ? $select() : $this->nullable_string_operand($source);
 			$count = $this->function->define(scalar_opcode::string_size, [$this->checked_nullable_text($slot)]);
@@ -581,7 +585,7 @@ trait Lowered_Collections
 				$payload = $carrier->lower_cpp_borrow('receiver');
 				$key = $type->lower_cpp_key($entry->index, 'key');
 				$entry_present = $type->lower_cpp_entry_presence($payload, $key);
-				$recipe = new cpp_inline_adapter('nullable_collection_entry_present', $parameters, type_bool::instance(),
+				$recipe = new cpp_inline_adapter('nullable_collection_entry_present', $parameters, type_registry::boolean(),
 					"return $present && ($entry_present);", false, headers: [...$carrier->cpp_headers(), ...$type->cpp_headers()]);
 				$this->numeric_recipe($recipe, $args, $out);
 			});
@@ -597,7 +601,7 @@ trait Lowered_Collections
 		$source = $site->receiver;
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
-		if ($carrier instanceof type_nullable_string && carrier_storage::reserved_layout('nullable_string') !== null) {
+		if (carrier_storage::of($carrier) === carrier_storage::nullable_text && carrier_storage::reserved_layout('nullable_string') !== null) {
 			$slot = $source instanceof ast_field_expression ? $this->collection_place($source) : $this->nullable_string_operand($source);
 			$index = $this->value($site->index);
 			$this->function->store($out, $this->function->define(scalar_opcode::string_at, [$this->checked_nullable_text($slot), $index]));
@@ -607,7 +611,7 @@ trait Lowered_Collections
 		$read = $type->lower_cpp_index($site->index, $carrier->lower_cpp_borrow('receiver'), 'key');
 		$recipe = new cpp_inline_adapter('nullable_collection_read', $parameters, $site->type_def(), "return $read;", false,
 			headers: [...$carrier->cpp_headers(), ...$type->cpp_headers()]);
-		$this->numeric_recipe($recipe, $args, $out, $site->type_def() === type_float64::instance());
+		$this->numeric_recipe($recipe, $args, $out, $site->type_def()->scalar_kind() === value_kind::floating);
 	}
 
 	/** Evaluate a store's operands before borrowing the stored collection for the native operation. */
@@ -616,7 +620,7 @@ trait Lowered_Collections
 		$source = $site->receiver;
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
-		if ($site instanceof ast_index_assignment && $carrier instanceof type_nullable_string && carrier_storage::reserved_layout('nullable_string') !== null) {
+		if ($site instanceof ast_index_assignment && carrier_storage::of($carrier) === carrier_storage::nullable_text && carrier_storage::reserved_layout('nullable_string') !== null) {
 			$slot = $this->collection_place($source);
 			$index = $this->value($site->index);
 			$value = $this->word_operand($type->write_type(), $site->value, $site->conversion());
@@ -653,7 +657,7 @@ trait Lowered_Collections
 	 */
 	private function nullable_collection_value(ast_index_assignment|ast_append_statement|ast_index_compound $site, type_definition $type): array
 	{
-		if ($type === type_string::instance()) return ['string', $this->string_operand($site->value, $site->conversion())];
+		if ($type->scalar_kind() === value_kind::string) return ['string', $this->string_operand($site->value, $site->conversion())];
 		$kind = self::payload_argument($type, 'exact_int');
 		return [$kind, $this->word_operand($type, $site->value, $site->conversion())];
 	}
@@ -715,7 +719,7 @@ trait Lowered_Collections
 		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce && $type instanceof conditional_index_store_type) {
 			$key = $type->lower_cpp_key($target->index, 'key');
 			$presence = $type->lower_cpp_entry_presence($receiver, $key);
-			$recipe = new cpp_inline_adapter('nullable_collection_entry_presence', $parameters, type_bool::instance(), "return $presence;", false, headers: $headers);
+			$recipe = new cpp_inline_adapter('nullable_collection_entry_presence', $parameters, type_registry::boolean(), "return $presence;", false, headers: $headers);
 			$present = $this->function->place();
 			$this->numeric_recipe($recipe, $args, $present);
 			$write = $this->label('absent');
@@ -735,8 +739,8 @@ trait Lowered_Collections
 		}
 		$read = $type->lower_cpp_mutation_read($target->index, $receiver, 'key');
 		$recipe = new cpp_inline_adapter('nullable_collection_mutation_read', $parameters, $value_type, "return $read;", false, headers: $headers);
-		$float = $value_type === type_float64::instance();
-		if ($value_type === type_string::instance()) {
+		$float = $value_type->scalar_kind() === value_kind::floating;
+		if ($value_type->scalar_kind() === value_kind::string) {
 			if (!$site instanceof ast_index_compound || !$site->string_append
 				|| $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 			$item = $this->function->place('string');
@@ -749,8 +753,7 @@ trait Lowered_Collections
 			$this->numeric_recipe($recipe, $args, $slot, $float);
 			if ($site instanceof ast_index_update) {
 				$old = $this->function->load($slot);
-				$item = Lowered_Declarations::subword_integer($value_type)
-					? $this->numeric_update($site, $old, $value_type) : $this->updated_word($site->operator, $old);
+				$item = $this->numeric_update($site, $old, $value_type);
 			} else {
 				$this->scalar_compound($site, $slot, $value_type);
 				$item = $this->function->load($slot);
@@ -814,12 +817,12 @@ trait Lowered_Collections
 			$index = $hash_leaf ? $this->hash_key($key) : $this->value($key);
 		}
 		if ($site instanceof ast_index_compound && $site->string_append
-			&& ($leaf === type_vector_string::instance() || self::string_hash($leaf))) {
+			&& (vector_storage_kind::of($leaf) === vector_storage_kind::strings || self::string_hash($leaf))) {
 			$this->append_indexed_text($site, $index, $select, $hash_leaf);
 			return;
 		}
 		if ($site instanceof ast_index_compound && $site->operator === binary_operator::coalesce && ($hash_leaf
-			|| ($leaf instanceof native_index_storage_type && $leaf->collection_element() instanceof shared_record_type_definition))) {
+			|| ($leaf instanceof native_index_storage_type && Resolved_Value::storage_mode($leaf->collection_element()) === value_storage_mode::shared))) {
 			$this->nested_coalesce_store($site, $leaf, $index, $select);
 			return;
 		}
@@ -840,13 +843,13 @@ trait Lowered_Collections
 			$old = $this->function->define($hash_leaf ? scalar_opcode::hash_at : scalar_opcode::vector_at, [$select(), $index]);
 			// A checked integer vector slot always contains a value, including zero.
 			if (!$hash_leaf && $site instanceof ast_index_compound && $site->operator === binary_operator::coalesce) return;
-			$value = $this->indexed_integer_result($site, $old, type_int64::instance());
+			$value = $this->indexed_integer_result($site, $old, $site->target->type_def());
 		} elseif (self::integer_vector_hash($leaf)) {
 			$value = $this->function->place('vector');
 			$this->initialize_vector($value, $site->value);
 		} elseif (self::owner_hash_kind($leaf) === builtin_drop::hash_callable) {
 			$value = $this->shared_argument($site->value, $site->conversion());
-		} else $value = $this->word_operand(type_int64::instance(), $site->value, $site->conversion());
+		} else $value = $this->word_operand($leaf->write_type(), $site->value, $site->conversion());
 		$table = $select();
 		if ($hash_leaf && $index === null) {
 			$this->function->instructions[] = new lowered_runtime_call('append', 'scpp/hashes.hpp', [
@@ -953,7 +956,7 @@ trait Lowered_Collections
 			$this->box_path_write($site, $site->prepared_root ?? $target->receiver, $target->receiver, $target->index);
 			return;
 		}
-		if ($coalesce && $layout === native_index_layout::dense && $type->collection_element() instanceof shared_record_type_definition) {
+		if ($coalesce && $layout === native_index_layout::dense && Resolved_Value::storage_mode($type->collection_element()) === value_storage_mode::shared) {
 			$table = $this->collection_place($target->receiver);
 			$index = $this->value($target->index);
 			$element = $this->function->temporary_place('shared');
@@ -1040,7 +1043,7 @@ trait Lowered_Collections
 			$read = $hash !== null ? scalar_opcode::hash_at : scalar_opcode::vector_at;
 			$old = $this->function->define($read, [$table, $key]);
 			if ($coalesce && $hash === null) return;
-			$item = $this->indexed_integer_result($site, $old, type_int64::instance());
+			$item = $this->indexed_integer_result($site, $old, $element);
 			// Hash set inserts a missing key. Mutation must reject removal by the RHS.
 			if ($hash !== null && $site instanceof ast_index_compound) $this->function->define($read, [$table, $key]);
 		}
@@ -1127,12 +1130,17 @@ trait Lowered_Collections
 	/** Extract a checked vector before replacement, preserving the destination on failure. */
 	private function write_string_vector(scalar_place $slot, ast_expression $source, int $conversion): void
 	{
-		if ($source->type_def() instanceof type_result_vector_string || self::optional_text_vector($source->type_def())
-			|| self::falseable_string_vector($source->type_def()) || ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def()))) {
-			$this->write_native_value($slot, type_vector_string::instance(), $source, $conversion);
+		$type = $source->type_def();
+		$target = $source->value_type();
+		if (vector_storage_kind::of($target) !== vector_storage_kind::strings) Scalar_Lowering::unsupported($source);
+		$native_result = in_array(value_projection::resolve($type), [value_projection::checked, value_projection::false_sentinel], true)
+			&& carrier_storage::of($type) !== carrier_storage::aggregate;
+		if ($native_result || self::optional_text_vector($type)
+			|| ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def()))) {
+			$this->write_native_value($slot, $target, $source, $conversion);
 			return;
 		}
-		if ($conversion !== value_conversion::identity || $source->type_def() !== type_vector_string::instance()) Scalar_Lowering::unsupported($source);
+		if ($conversion !== value_conversion::identity || $type !== $target) Scalar_Lowering::unsupported($source);
 		$this->function->define(scalar_opcode::collection_assign, [$slot, $this->string_vector_operand($source, false)]);
 	}
 
@@ -1165,7 +1173,7 @@ trait Lowered_Collections
 	{
 		$argument = $this->awaited_operand($argument);
 		if ($argument instanceof ast_ternary_expression && $argument->when_true !== null
-			&& $argument->type_def() === type_vector_string::instance()) {
+			&& vector_storage_kind::of($argument->type_def()) === vector_storage_kind::strings) {
 			$slot = $this->string_vector_slot();
 			$this->write_vector_conditional($argument, function (ast_expression $arm) use ($slot) {
 				$selected = $this->string_vector_operand($arm, true);
@@ -1190,7 +1198,8 @@ trait Lowered_Collections
 			$this->map_vector_entries($argument, $input, $slot);
 			return $slot;
 		}
-		if ($argument instanceof ast_call_expression && ($fn = $this->runtime_binding($argument, type_vector_string::instance())) !== null) {
+		if ($argument instanceof ast_call_expression && vector_storage_kind::of($argument->type_def()) === vector_storage_kind::strings
+			&& ($fn = $this->runtime_binding($argument, $argument->type_def())) !== null) {
 			$slot = $this->string_vector_slot();
 			$this->function->instructions[] = $this->runtime_call($fn, $argument, $slot);
 			return $slot;
@@ -1233,7 +1242,7 @@ trait Lowered_Collections
 	{
 		$out = $this->function->place();
 		$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call(
-			$source->receiver, 'at', $source->index, $out, float_result_bits: $source->type_def() === type_float64::instance()));
+			$source->receiver, 'at', $source->index, $out, float_result_bits: $source->type_def()->scalar_kind() === value_kind::floating));
 		return $this->function->load($out);
 	}
 
@@ -1280,7 +1289,7 @@ trait Lowered_Collections
 		}
 		$source = $this->awaited_operand($source);
 		if ($source instanceof ast_ternary_expression && $source->when_true !== null
-			&& $source->type_def() === type_vector_int64::instance()) {
+			&& vector_storage_kind::of($source->type_def()) === vector_storage_kind::integers) {
 			$this->open_vector_slot($place);
 			$this->write_vector_conditional($source, function (ast_expression $arm) use ($place) {
 				$selected = $this->function->place('vector');
@@ -1289,7 +1298,7 @@ trait Lowered_Collections
 			});
 			return;
 		}
-		if (self::nullable_native_vector($type = $source->type_def()) && $type->payload_type === type_vector_int64::instance()) {
+		if (self::nullable_native_vector($type = $source->type_def()) && vector_storage_kind::of($type->payload_type) === vector_storage_kind::integers) {
 			$this->open_vector_slot($place);
 			$this->copy_nullable_vector_payload($place, $source);
 			return;
@@ -1316,8 +1325,9 @@ trait Lowered_Collections
 		if ($join) $this->parallel_join($place, $source);
 		if ($hash_read) $this->hash_read_into($source, $place);
 		if ($source instanceof ast_collection_expression) {
+			$element_type = $source->type_def()->collection_element();
 			foreach ($source->elements as $i => $element) {
-				$value = $this->word_operand(type_int64::instance(), $element, $source->element_conversion($i));
+				$value = $this->word_operand($element_type, $element, $source->element_conversion($i));
 				$this->function->define(scalar_opcode::vector_append, [$place, $value]);
 			}
 		}
@@ -1367,7 +1377,7 @@ trait Lowered_Collections
 		$recipe = new cpp_inline_adapter('nullable_iteration_payload', $parameters, $type,
 			'return const_cast<' . $type->cpp_type() . '*>(&' . $carrier->lower_cpp_borrow('receiver') . ');',
 			false, headers: $carrier->cpp_headers());
-		$kind = $type === type_vector_int64::instance() ? 'vector' : 'vector_string';
+		$kind = Lowered_Declarations::native_vector_storage($type) ?? Scalar_Lowering::unsupported($source);
 		return function () use ($recipe, $args, $kind) {
 			$slot = $this->function->temporary_place($kind);
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],
@@ -1425,10 +1435,10 @@ trait Lowered_Collections
 		$type = $binding->type_def();
 		$id = spl_object_id($binding);
 		$record = $this->function->signature->shared?->record;
-		if ($record && $type !== type_registry::integer()) {
+		if ($record && !$type->signed_word_scalar()) {
 			$this->locals[$id] = $this->element_acquire($call, staged_iteration: $record->staged_iteration);
 		}
-		elseif ($type === type_string::instance()) $this->locals[$id] = $this->string_operand($call);
+		elseif ($type->scalar_kind() === value_kind::string) $this->locals[$id] = $this->string_operand($call);
 		elseif (($owner = Lowered_Declarations::sequence_handle($type)) !== null) $this->locals[$id] = $this->owner_snapshot($owner, $call);
 		elseif ($type instanceof native_snapshot_value || $type instanceof buffer_type_definition || Element_Provider::managed_slot($type)) {
 			$this->locals[$id] = $this->physical_input($type, $call, value_conversion::identity);

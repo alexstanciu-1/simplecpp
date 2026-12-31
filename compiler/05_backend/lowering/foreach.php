@@ -18,8 +18,8 @@ trait Lowered_Foreach
 		$this->begin_flow();
 		$borrowed = $source->member_borrow === null && $source instanceof ast_name_expression && (vector_storage_kind::of($type) === vector_storage_kind::integers
 			|| ($type instanceof segment_type && $type->key !== null)
-			|| ($type instanceof generator_type_definition && $type->iteration_key_type() !== type_string::instance()
-				&& $type->iteration_value_type() === type_int64::instance()));
+			|| ($type instanceof generator_type_definition && $type->iteration_key_type()?->scalar_kind() !== value_kind::string
+				&& $type->iteration_value_type()->signed_word_scalar()));
 		if ($borrowed) $this->traverse($s, $type);
 		else $this->scoped(fn() => $this->traverse($s, $type));
 	}
@@ -29,20 +29,21 @@ trait Lowered_Foreach
 	{
 		$source = $s->source_value;
 		$storage = vector_storage_kind::of($type);
+		$layout = native_index_layout::of($type);
 		if ($source->member_borrow !== null && self::nullable_native_vector($source->type_def())) {
 			$select = $this->nullable_vector_selector($source);
 			$table = $select();
 			if ($storage === vector_storage_kind::integers) $this->scalar_vector_loop($s, $table, $select);
 			else $this->string_vector_loop($s, $table, $select);
 		} elseif (($source->member_borrow !== null && self::nullable_hash($source->type_def()))
-			|| ($type instanceof hash_type_definition && self::native_collection($type)
-				&& ($type->collection_element() instanceof vector_type_definition || self::flagged_capture($type->collection_element()))
+			|| ($layout === native_index_layout::table && self::native_collection($type)
+				&& (native_index_layout::of($type->collection_element()) === native_index_layout::dense || self::flagged_capture($type->collection_element()))
 				&& !$s->keys_only && $s->mode !== iteration_delivery::borrowed_write)) {
 			$this->native_hash_loop($s);
 		} elseif ($source->member_borrow !== null && ($kind = self::owner_optional($source->type_def())) !== null) {
 			$slot = $this->optional_operand($source, $kind, value_conversion::identity);
 			$select = fn() => $this->optional_collection_payload($slot);
-			if ($type instanceof vector_type_definition) $this->sequence_loop($s, $select);
+			if ($layout === native_index_layout::dense) $this->sequence_loop($s, $select);
 			else $this->hash_loop($s, $select);
 		} elseif ($type instanceof generator_type_definition) $this->cursor_loop($s);
 		elseif (($next = $type->iteration()?->iteration_method()) !== null) $this->iterator_method_loop($s, $next);
@@ -54,11 +55,11 @@ trait Lowered_Foreach
 				? $this->scalar_collection_operand($source) : $this->pack($source);
 			$this->scalar_vector_loop($s, $table);
 		} elseif ($storage === vector_storage_kind::strings) $this->string_vector_loop($s);
-		elseif ($type instanceof vector_type_definition && ($storage === vector_storage_kind::floating || self::published_optional_collection($type))
+		elseif ($layout === native_index_layout::dense && ($storage === vector_storage_kind::floating || self::published_optional_collection($type))
 			&& $s->mode !== iteration_delivery::borrowed_write) $this->native_vector_loop($s, $type, $storage);
-		elseif ($type instanceof vector_type_definition) $this->sequence_loop($s);
+		elseif ($layout === native_index_layout::dense) $this->sequence_loop($s);
 		elseif ($type instanceof weak_key_map_type) $this->weak_identity_loop($s, $type);
-		elseif ($type instanceof hash_type_definition) $this->hash_loop($s);
+		elseif ($layout === native_index_layout::table) $this->hash_loop($s);
 		else Scalar_Lowering::unsupported($s);
 	}
 
@@ -116,6 +117,7 @@ trait Lowered_Foreach
 			$this->authored_weak_identity_loop($s, $type);
 			return;
 		}
+		$kind = self::weak_identity_storage($type->iteration_value_type()) ?? Scalar_Lowering::unsupported($s);
 		$table = $this->collection_place($s->source_value);
 		$cursor = $this->function->place('hash_identity_cursor');
 		$this->function->define(scalar_opcode::hash_begin_live, [$table, $cursor]);
@@ -125,8 +127,8 @@ trait Lowered_Foreach
 		$test = $this->continues[$id] = $this->label('next');
 		$end = $this->breaks[$id] = $this->label('exhausted');
 		$this->function->instructions[] = $test;
-		$this->scoped(function () use ($s, $type, $table, $cursor, $end) {
-			$value = $this->function->place(Lowered_Declarations::owner_kind($type->iteration_value_type())?->value ?? 'i64');
+		$this->scoped(function () use ($s, $kind, $table, $cursor, $end) {
+			$value = $this->function->place($kind === builtin_drop::weak_identity_owners ? 'shared' : 'i64');
 			$args = [$table, $cursor, $value];
 			if ($s->key !== null) $args[] = $this->locals[spl_object_id($s->key)] = $this->function->place('shared');
 			foreach (array_slice($args, 2) as $slot) if ($slot->type === 'shared') {

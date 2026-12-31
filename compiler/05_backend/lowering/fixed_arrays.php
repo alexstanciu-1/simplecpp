@@ -9,8 +9,7 @@ trait Lowered_Fixed_Arrays
 	/** One checked reader is shared by direct indexing and ordered traversal. */
 	private function constant_table_source(ast_expression $receiver): lowered_constant_table
 	{
-		if ($receiver instanceof ast_qualified_data) $this->discard_static_qualifier($receiver->receiver);
-		$key = $receiver->declaration()->symbol_key();
+		$key = $this->constant_key($receiver, $receiver->declaration());
 		$table = $this->declarations->constant_tables[$key];
 		$this->function->constants[$key] = $table->dump();
 		return $table;
@@ -52,10 +51,8 @@ trait Lowered_Fixed_Arrays
 	/** Select addressable storage for a fixed-array operand. */
 	private function fixed_source(ast_expression $e): scalar_place
 	{
-		if ($e instanceof ast_field_expression && $e->receiver->type_def() instanceof shared_record_type_definition) {
-			$owner = $this->owner_snapshot(builtin_drop::shared, $e->receiver);
-			$base = $this->function->require_owner($owner, $this->declarations->layout($e->receiver->type_def()->payload, $this->function, true));
-			return $this->function->field($base, $e->field);
+		if ($e instanceof ast_field_expression && Resolved_Value::storage_mode($e->receiver->type_def()) === value_storage_mode::shared) {
+			return $this->record_field_place($e, retain_shared: true);
 		}
 		if (!$e instanceof ast_index_expression) return $this->reference($e);
 		return $this->fixed_element($this->fixed_source($e->receiver), $e->receiver->type_def(), $this->value($e->index));
@@ -67,9 +64,9 @@ trait Lowered_Fixed_Arrays
 		$type = $s->source_value->type_def();
 		$table = $type instanceof constant_table_type ? $this->constant_table_source($s->source_value) : null;
 		$base = $table === null ? $this->fixed_source($s->source_value) : null;
-		$element = $type->element;
+		$element = $type->iteration_value_type();
 		$binding = spl_object_id($s->destination);
-		$out = $this->locals[$binding] ??= $this->function->place($element instanceof fixed_array_type ? 'bytes_' . $element->bytes : ($element === type_string::instance() ? 'string' : 'i64'));
+		$out = $this->locals[$binding] ??= $this->function->place($element instanceof fixed_array_type ? 'bytes_' . $element->bytes : (Lowered_Declarations::owned_text_storage($element) ?? 'i64'));
 		if (!$out instanceof scalar_place || !in_array($s->conversion, [value_conversion::identity, value_conversion::integer_widen], true)) Scalar_Lowering::unsupported($s);
 		$position = $this->function->place();
 		$this->function->store($position, 0);
@@ -84,7 +81,7 @@ trait Lowered_Fixed_Arrays
 		$this->scoped(function () use ($base, $table, $type, $index, $element, $out, $s, $position) {
 			if ($table !== null) {
 				$this->function->instructions[] = $this->constant_table_read($table, $index, $out);
-				if ($element === type_string::instance()) {
+				if (Lowered_Declarations::owned_text_storage($element) !== null) {
 					$this->guard_native_slot($out);
 				}
 			} else {

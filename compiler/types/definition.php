@@ -438,12 +438,6 @@ enum vector_storage_kind: string
 		return $this->scalar_wrapper() ? 'scpp/vectors.hpp' : ($this === self::text_rows ? 'scpp/regex/capture_types.hpp' : null);
 	}
 
-	/** Only these scalar results can be delivered into an independent normalized word. */
-	public static function word_slot(type_definition $type): bool
-	{
-		return $type === type_bool::instance() || type_registry::is_numeric_scalar($type);
-	}
-
 	/** The retained shift must own every required drop, including the vacated tail. */
 	public static function removable(type_definition $type): bool
 	{
@@ -454,11 +448,11 @@ enum vector_storage_kind: string
 	/** Only retained copies can include native text members. Byte replacement requires all words. */
 	public static function plain_slot(type_definition $type, bool $allow_text = false): bool
 	{
-		if (self::word_slot($type)) return true;
+		if (Physical_Storage::normalized_word_slot($type)) return true;
 		if (!$type instanceof record_type_definition || $type->base() !== null || $type->declaration->method('__destruct') !== null) return false;
 		foreach ($type->declaration->fields as $field) {
 			$member = $field->type_def();
-			if (!self::word_slot($member) && !($allow_text && $member === type_string::instance())) return false;
+			if (!Physical_Storage::normalized_word_slot($member) && !($allow_text && $member->scalar_kind() === value_kind::string)) return false;
 		}
 		return true;
 	}
@@ -467,7 +461,7 @@ enum vector_storage_kind: string
 	public static function replaceable(type_definition $type): bool
 	{
 		if ($type instanceof nullable_type_definition) {
-			return $type->supports_collection_copy() && (self::word_slot($type->payload_type) || $type->payload_type === type_string::instance());
+			return $type->supports_collection_copy() && (Physical_Storage::normalized_word_slot($type->payload_type) || $type->payload_type->scalar_kind() === value_kind::string);
 		}
 		return self::transferable($type);
 	}
@@ -484,7 +478,7 @@ enum vector_storage_kind: string
 	/** The descriptor copy must accept both the physical slot and the call representation. */
 	public static function direct_element(type_definition $type): bool
 	{
-		return $type === type_registry::integer() || $type === type_string::instance()
+		return $type->signed_word_scalar() || $type->scalar_kind() === value_kind::string
 			|| in_array(self::of($type), [self::integers, self::strings], true);
 	}
 }

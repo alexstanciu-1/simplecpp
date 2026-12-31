@@ -132,7 +132,7 @@ trait Lowered_Field_Places
 		$address = true;
 		if ($value instanceof ast_string_expression) $from = $this->materialize_string($value, value_conversion::identity);
 		elseif (!$value instanceof ast_field_expression && !$value instanceof ast_name_expression
-			&& in_array($value->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
+			&& Physical_Storage::direct_field_word($value->type_def())) {
 			$from = $this->function->place();
 			$this->function->store($from, $this->value($value));
 		} else {
@@ -273,7 +273,7 @@ trait Lowered_Field_Places
 		elseif ($site->receiver) $ordered['this'] = $this->field_source($site->receiver);
 		foreach ($site->arguments as $i => $argument) {
 			$slot = $site->named->slots[$i] ?? $i;
-			if (in_array($owner->parameters[$slot]->type_def(), [type_bool::instance(), type_registry::integer()], true)) {
+			if (Physical_Storage::direct_field_word($owner->parameters[$slot]->type_def())) {
 				// Fixed scalar arguments cross this boundary as normalized words.
 				$ordered[$slot] = $this->function->place();
 				$this->function->store($ordered[$slot], $this->value($argument));

@@ -45,10 +45,10 @@ enum collection_abi
 		$key = $collection?->collection_key();
 		$filter = $binding->name() === 'preg_filter';
 		return 'scpp_rules_' . match (true) {
-			$subject === type_string::instance() => $filter ? 'filter' : 'replace',
+			$subject->scalar_kind() === value_kind::string => $filter ? 'filter' : 'replace',
 			$subject instanceof type_mixed && $filter => 'mixed',
-			$key === type_string::instance() => 'text',
-			$key === type_int64::instance() => 'word',
+			$key?->scalar_kind() === value_kind::string => 'text',
+			$key?->signed_word_scalar() => 'word',
 			$collection && $key === null => $filter ? 'word' : 'list',
 			default => throw new \LogicException('Unpublished rule subject'),
 		};
@@ -65,7 +65,7 @@ enum collection_abi
 		if ($result === $text && $fn->required_parameters === 2) {
 			$values = $source === $text ? ($params[1] ?? null) : $source;
 			if (count($params) === 2 && ($source === $text || $params[1] === $text)
-				&& ($values === $vector || ($values instanceof hash_type_definition && $values->collection_element() === $text))) {
+				&& ($values === $vector || (native_index_layout::of($values) === native_index_layout::table && $values->collection_element() === $text))) {
 				return self::join;
 			}
 		}
@@ -81,10 +81,10 @@ enum collection_abi
 		if ($fn->required_module === 'runtime-regex') {
 			$integer = type_int64::instance();
 			$rows = $result->result_protocol()?->payload_type;
-			if ($rows instanceof hash_type_definition && $rows->collection_element() === $text && $rows->collection_key() === $text
+			if (native_index_layout::of($rows) === native_index_layout::table && $rows->collection_element() === $text && $rows->collection_key() === $text
 				&& $fn->name() === 'regex_match_named' && $params === [$text, $text, $integer]
 				&& $result->family === 'result_or_false' && $fn->required_parameters === 2) return self::match_row;
-			if ($rows instanceof hash_type_definition && $rows->collection_element() === $text && $result->family === 'result_or_false') {
+			if (native_index_layout::of($rows) === native_index_layout::table && $rows->collection_element() === $text && $result->family === 'result_or_false') {
 				$input = $params[2] ?? null;
 				if ($rows->collection_key() === $integer && $params === [$text, $vector] && $fn->required_parameters === 2
 					&& $fn->is_const_reference(1) && !$fn->is_reference(1)) return self::grep_map;
@@ -98,7 +98,7 @@ enum collection_abi
 					};
 				}
 			}
-			if ($rows instanceof vector_type_definition && ($rows->collection_element() === $vector || $rows->collection_element() instanceof hash_type_definition)
+			if (native_index_layout::of($rows) === native_index_layout::dense && ($rows->collection_element() === $vector || native_index_layout::of($rows->collection_element()) === native_index_layout::table)
 				&& $result->family === 'result_or_false' && $params === [$text, $text, $integer] && $fn->required_parameters === 2) {
 				return match ($fn->name()) {
 					'regex_match_all', 'regex_match_all_named' => self::match_rows,
@@ -106,7 +106,7 @@ enum collection_abi
 					default => throw new \RuntimeException('Unknown nested match producer'),
 				};
 			}
-			if ($fn->name() === 'preg_split_offsets' && $rows instanceof vector_type_definition && $result->family === 'result_or_false'
+			if ($fn->name() === 'preg_split_offsets' && native_index_layout::of($rows) === native_index_layout::dense && $result->family === 'result_or_false'
 				&& $params === [$text, $text, $integer, $integer] && $fn->required_parameters === 2) return self::split_rows;
 			$rows = $params[2] ?? null;
 			if ($result === type_result_or_false_int64::instance() && $fn->required_parameters === 3 && $fn->is_reference(2)
@@ -139,7 +139,7 @@ enum collection_abi
 		}
 		// Native resources borrow a read-only list and keep their original result protocol.
 		if ($fn->required_module === 'runtime-mysqli' && $source instanceof runtime_handle_type
-			&& ($params[1] ?? null) instanceof vector_type_definition && $fn->is_const_reference(1)
+			&& native_index_layout::of($params[1] ?? null) === native_index_layout::dense && $fn->is_const_reference(1)
 			&& !$fn->is_reference(1) && $result === type_bool::instance() && $fn->required_parameters === count($params)) {
 			$integer = type_int64::instance();
 			if (count($params) === 2 && in_array($params[1]->collection_element(), [$integer, type_float64::instance(), $text], true)) {
@@ -206,7 +206,7 @@ final class Collection_IO extends runtime_function
 			$this->abi = collection_abi::callback;
 			$row = $binding->callback->signature->inputs[0];
 			if ($row instanceof native_index_storage_type) $row = $resolve($row);
-			$this->callback = callable_signature_index::element(new callback_type_definition(type_string::instance(), [$row]));
+			$this->callback = callable_signature_index::element(new callback_type_definition(type_registry::string(), [$row]));
 			if ($binding->table) $params[0] = $resolve($params[0], $this->callback);
 			else $params[1] = $this->callback;
 		} else $this->abi = $rules === null ? collection_abi::signature($binding) : collection_abi::ordered_rules;
@@ -234,11 +234,15 @@ final class Collection_IO extends runtime_function
 	public static function renderer(regex_callback_function $binding, \Closure $resolve): self
 	{
 		$subject = $binding->parameters[$binding->table ? 1 : 2];
+		$collection = $subject instanceof native_index_storage_type ? $subject : null;
+		$key = $collection?->collection_key();
+		// Native callback writers require the exact published text collection, including its key representation.
+		$published = $collection !== null && $collection === type_registry::specialize($collection->collection_family(), type_registry::string(), $key);
 		$shape = match (true) {
-			$subject === type_string::instance() => 'scalar',
-			$subject === type_vector_string::instance() => 'list',
-			$subject === type_hash_string_int64::instance() => 'word',
-			$subject === type_hash_string_string::instance() => 'text',
+			$subject === type_registry::string() => 'scalar',
+			$published && $key === null => 'list',
+			$published && $key->signed_word_scalar() => 'word',
+			$published && $key->scalar_kind() === value_kind::string => 'text',
 			default => throw new \LogicException('Unpublished callback subject'),
 		};
 		return new self($binding, $resolve, 'scpp_callback_' . $shape);
