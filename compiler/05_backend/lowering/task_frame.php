@@ -51,6 +51,8 @@ final class lowered_task_frame_plan
 			['kind' => 'i32', 'offset' => 52, 'role' => 'active_cleanup'],
 		];
 		if ($body->signature->direct_task_staging()) $this->places['output.slot'] = $this->add_slot('ptr', 'caller_staging');
+		// Only the private packed provider can retain a box across suspension.
+		$boxed_slots = inline_box_type_definition::has_private_packed_history() ? type_registry::BOXED_STORAGE : [];
 		$buffer_records = [];
 		$frame_records = [];
 		$record_output = $body->signature->record_result && $body->signature->direct_task_staging();
@@ -65,8 +67,8 @@ final class lowered_task_frame_plan
 				$buffer_records[$type] = $this->buffer_inputs[$index];
 				continue;
 			}
-			if ($mode === 'snapshot' && isset(type_registry::BOXED_STORAGE[$type]) && inline_box_type_definition::has_private_packed_history()) {
-				$this->places["p$index"] = $this->add_slot($type, 'owned_input', type_registry::BOXED_STORAGE[$type]['size']);
+			if ($mode === 'snapshot' && isset($boxed_slots[$type])) {
+				$this->places["p$index"] = $this->add_slot($type, 'owned_input', $boxed_slots[$type]['size']);
 				$this->owned_inputs[$index] = $type;
 				continue;
 			}
@@ -159,8 +161,8 @@ final class lowered_task_frame_plan
 				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', count($record->fields) * 8);
 				continue;
 			}
-			if (isset(type_registry::BOXED_STORAGE[$place->type]) && inline_box_type_definition::has_private_packed_history()) {
-				$this->places[$place->name] = $this->add_slot($place->type, 'owned_local', type_registry::BOXED_STORAGE[$place->type]['size']);
+			if (isset($boxed_slots[$place->type])) {
+				$this->places[$place->name] = $this->add_slot($place->type, 'owned_local', $boxed_slots[$place->type]['size']);
 				continue;
 			}
 			$kind = match ($place->type) {

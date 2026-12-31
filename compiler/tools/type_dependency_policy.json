@@ -1659,6 +1659,50 @@
             "reason": "After checking the same binder and its equality promise, the identity comparison publishes the canonical predicate result.",
             "contract": "specs/metaprogramming_contract.md",
             "fixture": "compiler/tests/physical_symbolic.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/mt_provisioning.php",
+            "scope": "Mt_Provisioning::batch",
+            "rule": "registry",
+            "reference": "type_registry::integer",
+            "count": 1,
+            "category": "registration",
+            "reason": "Publish the worker ordinal and batch callback result from the canonical signed word registration.",
+            "contract": "specs/expression_evaluation.md",
+            "fixture": "compiler/tests/incremental_mt_workers.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/cleanup.php",
+            "scope": "lowered_throw::literal_root",
+            "rule": "registry",
+            "reference": "type_registry::exception",
+            "count": 1,
+            "category": "physical",
+            "reason": "A literal throw constructs the root exception directly. Nullable roots share storage and derived exceptions need their own construction.",
+            "contract": "specs/expression_evaluation.md",
+            "fixture": "compiler/tests/exception_presence.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/parallel.php",
+            "scope": "Lowered_Parallel::parallel_job",
+            "rule": "instanceof",
+            "reference": "dense_storage_type",
+            "count": 1,
+            "category": "physical",
+            "reason": "The joined worker record stride requires the dense storage grant and a dense index layout.",
+            "contract": "specs/expression_evaluation.md",
+            "fixture": "compiler/tests/incremental_mt_workers.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/parallel.php",
+            "scope": "Lowered_Parallel::supports_segment",
+            "rule": "static-call",
+            "reference": "segment_type::supports_key",
+            "count": 1,
+            "category": "physical",
+            "reason": "Use the segment provider key contract before choosing the worker key transport.",
+            "contract": "specs/expression_evaluation.md",
+            "fixture": "compiler/tests/incremental_mt_workers.py"
         }
     ]
 }

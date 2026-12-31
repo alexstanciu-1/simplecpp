@@ -2173,11 +2173,10 @@ final class Preparation
 	/** Select the shared destination before lowering an assignment whose RHS can suspend. */
 	private function prepare_suspending_field_assignment(ast_field_assignment $statement): void
 	{
-		$base = $statement->target;
-		while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
-		if ($base instanceof ast_field_expression
-			&& $base->receiver->type_def() instanceof shared_record_type_definition
-			&& self::field_rhs_suspends($statement->value)) {
+		$target = $statement->target;
+		if (!$target instanceof ast_field_expression) return;
+		$base = $target->record_field_root();
+		if (Resolved_Value::shared_payload($base->receiver->type_def()) !== null && self::field_rhs_suspends($statement->value)) {
 			$statement->select_write_destination(field_write_selection::retain_before_rhs);
 		}
 	}

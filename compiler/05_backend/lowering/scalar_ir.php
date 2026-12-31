@@ -1114,6 +1114,14 @@ final class scalar_function
 				$text .= "  echo.string {$step->place->name}\n";
 				continue;
 			}
+			if ($step instanceof lowered_literal_comparison) {
+				$mode = $step->ordered ? 'ordered' : 'equal';
+				$bytes = 'bytes.' . bin2hex($step->bytes);
+				$owner = $step->owner->name;
+				$operands = $step->literal_left ? "$bytes, $owner" : "$owner, $bytes";
+				$text .= "  $step->result = compare.literal.$mode $operands\n";
+				continue;
+			}
 			if ($step instanceof lowered_output) {
 				$text .= '  echo.bytes ' . bin2hex($step->bytes) . "\n";
 				continue;

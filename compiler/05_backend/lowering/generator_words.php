@@ -211,7 +211,7 @@ trait Generator_Words
 	private static function owner_nullsafe(ast_expression $expression): bool
 	{
 		return $expression instanceof ast_nullsafe_member
-			&& $expression->guarded_member->receiver->type_def() instanceof shared_record_type_definition;
+			&& Resolved_Value::storage_mode($expression->guarded_member->receiver->type_def()) === value_storage_mode::shared;
 	}
 
 	/** A small cursor operation can evaluate word arithmetic directly. All other operations
@@ -225,14 +225,14 @@ trait Generator_Words
 			return $fn instanceof generic_call_binding || ($fn instanceof ast_function_declaration
 				&& ($fn->returns_reference || array_any($fn->parameters, static fn($p) => $p->mode !== passing_mode::value)));
 		}
-		if ($expr instanceof ast_cast_expression && $expr->operand->type_def() === type_string::instance()) return true;
+		if ($expr instanceof ast_cast_expression && $expr->operand->type_def()->scalar_kind() === value_kind::string) return true;
 		if ($expr::class !== ast_binary_expression::class && $expr::class !== ast_assignment_statement::class) return false;
 		if ($expr->operator === null || type_registry::integer_operation($expr->operator) === integer_strategy::arithmetic) return false;
 		if ($expr instanceof ast_assignment_statement && !Lowered_Declarations::word_value($expr->local_def()->type_def())) return false;
 		foreach ($this->frame_bindings($expr) as $binding) {
 			$type = $binding->type_def();
-			if (!Lowered_Declarations::word_value($type) && $type !== type_string::instance()
-				&& !$type instanceof strong_record_type_definition) return false;
+			if (!Lowered_Declarations::word_value($type) && $type->scalar_kind() !== value_kind::string
+				&& !Resolved_Value::is_strong_owner($type)) return false;
 		}
 		return true;
 	}
@@ -243,20 +243,20 @@ trait Generator_Words
 		if ($this->contract->capture_types !== ['i64'] || $this->contract->key_type !== null
 			|| $this->contract->value_type !== 'i64' || $capture === null) return false;
 		$field = $expression;
-		$field_type = type_bool::instance();
+		$sum = false;
 		if ($expression::class === ast_binary_expression::class && $expression->operator === binary_operator::add
 			&& ($expression->left_conversion | $expression->right_conversion) === value_conversion::identity
 			&& $expression->left instanceof ast_name_expression && $expression->left->local_binding() === $capture) {
 			$field = $expression->right;
-			$field_type = type_int64::instance();
+			$sum = true;
 		}
-		return $field instanceof ast_field_expression && $field->type_def() === $field_type
+		return $field instanceof ast_field_expression && ($sum ? $field->type_def()->signed_word_scalar() : $field->type_def()->scalar_kind() === value_kind::boolean)
 			&& $field->field_access === record_access::temporary_unique
 			&& ($call = $field->receiver) instanceof ast_call_expression && $call->has_direct_signature()
 			&& ($callee = $call->implementation()) instanceof ast_function_declaration && !$callee->is_async
 			&& !$callee->has_receiver() && !$callee->returns_reference && $callee->variadic_slot() === null
 			&& count($callee->parameters) === 1 && count($call->arguments) === 1
-			&& $callee->parameters[0]->mode === passing_mode::reference && $callee->parameters[0]->type_def() === type_int64::instance()
+			&& $callee->parameters[0]->mode === passing_mode::reference && $callee->parameters[0]->type_def()->signed_word_scalar()
 			&& $call->arguments[0] instanceof ast_name_expression && $call->arguments[0]->local_binding() === $capture;
 	}
 
@@ -267,9 +267,9 @@ trait Generator_Words
 			return $this->computed_operation($e, value_conversion::identity, $capture, temporary_word_projection: true);
 		if (Lowered_Declarations::word_value($e->type_def()) && ($this->uses_frame_operation($e) || $this->scalar_operation($e)))
 			return $this->computed_operation($e, value_conversion::identity, $capture);
-		if ($e->type_def() === type_bool::instance() && self::owner_condition($e))
+		if ($e->type_def()->scalar_kind() === value_kind::boolean && self::owner_condition($e))
 			return $this->computed_operation($e, value_conversion::identity, $capture);
-		if (in_array($e->type_def(), [type_int64::instance(), type_bool::instance(), type_uint8::instance()], true)
+		if ((Physical_Storage::direct_field_word($e->type_def()) || Physical_Storage::byte_member($e->type_def()))
 			&& (($e instanceof ast_field_expression && self::owner_field($e))
 				|| ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce && self::owner_nullsafe($e->left))
 				|| ($e instanceof ast_call_expression && self::call_uses_owner($e))
@@ -277,7 +277,7 @@ trait Generator_Words
 					&& self::owner_field($e->write->target)))) {
 			return $this->computed_operation($e, value_conversion::identity, $capture);
 		}
-		if (!in_array($e->type_def(), [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($e);
+		if (!Physical_Storage::direct_field_word($e->type_def())) Scalar_Lowering::unsupported($e);
 		if ($this->record_element !== null && $e instanceof ast_field_expression && $e->receiver instanceof ast_name_expression
 			&& $e->receiver->local_binding() === $this->record_element && ($this->record_element_layout->fields[$e->field] ?? null) === 'i64') {
 			return new generator_record_word($this->record_element_layout->name, $e->field);
@@ -293,9 +293,9 @@ trait Generator_Words
 			return new generator_vector_read($this->word_expression($e->index, $capture));
 		}
 		if ($this->boxed_element !== null && $e instanceof ast_cast_expression && $e->conversion() === value_conversion::unbox_explicit
-			&& $e->type_def() === type_int64::instance() && $e->operand instanceof ast_name_expression
+			&& $e->type_def()->signed_word_scalar() && $e->operand instanceof ast_name_expression
 			&& $e->operand->local_binding() === $this->boxed_element) return new generator_box_integer($e->operand->type_def()->name, false, $this->temporary_box);
-		if ($e instanceof ast_keyword_expression && $e->type_def() === type_bool::instance()) return (int)($e->word === 'true');
+		if ($e instanceof ast_keyword_expression && $e->type_def()->scalar_kind() === value_kind::boolean) return (int)($e->word === 'true');
 		if ($e instanceof ast_call_expression) return $this->word_call($e, $capture);
 		if ($e instanceof ast_integer_expression) return $e->integer();
 		if ($e instanceof ast_name_expression && ($binding = $e->local_binding()) !== null) return $this->word_binding($binding, $capture, $e);
@@ -303,10 +303,10 @@ trait Generator_Words
 			return new generator_word_binary(scalar_opcode::subtract, 0, $this->word_expression($e->operand, $capture));
 		}
 		if ($e::class === ast_binary_expression::class && ($e->left_conversion | $e->right_conversion) === value_conversion::identity) {
-			if (type_registry::integer_operation($e->operator) === integer_strategy::quotient && $e->execution_type() === type_int64::instance())
+			if (type_registry::integer_operation($e->operator) === integer_strategy::quotient && $e->execution_type()->signed_word_scalar())
 				return new generator_integer_division($this->word_expression($e->left, $capture), $this->word_expression($e->right, $capture),
 					$e->operator === binary_operator::remainder);
-			return new generator_word_binary(self::word_operator($e->operator, $e), $this->word_expression($e->left, $capture), $this->word_expression($e->right, $capture));
+			return new generator_word_binary(self::word_operator($e), $this->word_expression($e->left, $capture), $this->word_expression($e->right, $capture));
 		}
 		Scalar_Lowering::unsupported($e);
 	}
@@ -342,17 +342,18 @@ trait Generator_Words
 			if (isset($args[$slot])) continue;
 			$default = $signature->defaults[$slot] ?? null;
 			if ($parameter->mode !== passing_mode::value || !is_int($default)
-				|| !in_array($parameter->type_def(), [type_int64::instance(), type_bool::instance()], true)) Scalar_Lowering::unsupported($e);
+				|| !Physical_Storage::direct_field_word($parameter->type_def())) Scalar_Lowering::unsupported($e);
 			$args[$slot] = $default;
 		}
 		return new generator_word_call($signature, $args);
 	}
 
 	/** Select the integer opcode for a prepared generator expression. */
-	private static function word_operator(binary_operator $op, ast_node $site): scalar_opcode
+	private static function word_operator(ast_binary_expression|ast_assignment_statement $site): scalar_opcode
 	{
-		if (type_registry::integer_operation($op) !== integer_strategy::arithmetic) Scalar_Lowering::unsupported($site);
-		return Physical_Resolver::integer($op, type_registry::integer())->primitive;
+		if (type_registry::integer_operation($site->operator) !== integer_strategy::arithmetic
+			|| !$site->execution_type()->signed_word_scalar()) Scalar_Lowering::unsupported($site);
+		return Physical_Resolver::integer($site->operator, $site->execution_type())->primitive;
 	}
 
 	/** Lower a scalar assignment or prepared field write at the current resume state. */
@@ -377,19 +378,19 @@ trait Generator_Words
 			$id = spl_object_id($s);
 			$kind = Lowered_Declarations::reference_word($s->type_def()) ?? 'i64';
 			$slot = $this->word_slots[$id] = new generator_word_slot($this->word_count(), storage: $kind);
-			if ($s->initialization() !== value_conversion::identity || !in_array($s->type_def(), [type_int64::instance(), type_bool::instance()], true)) {
+			if ($s->initialization() !== value_conversion::identity || !Physical_Storage::direct_field_word($s->type_def())) {
 				$this->typed_words[$id] = true;
 				return $this->computed_operation($s, $s->initialization(), $capture);
 			}
 			return new generator_word_write($slot, $this->word_expression($s->initializer, $capture));
 		}
-		if ($s::class === ast_assignment_statement::class && in_array($s->local_def()->type_def(), [type_int64::instance(), type_bool::instance()], true) && $s->conversion() === value_conversion::identity) {
+		if ($s::class === ast_assignment_statement::class && Physical_Storage::direct_field_word($s->local_def()->type_def()) && $s->conversion() === value_conversion::identity) {
 			$slot = $this->word_binding($s->local_def(), $capture, $s);
 			$rhs = $this->word_expression($s->value, $capture);
-			if ($s->operator !== null) $rhs = new generator_word_binary(self::word_operator($s->operator, $s), $slot, $rhs);
+			if ($s->operator !== null) $rhs = new generator_word_binary(self::word_operator($s), $slot, $rhs);
 			return new generator_word_write($slot, $rhs);
 		}
-		if ($s::class === ast_update_statement::class && $s->local_def()->type_def() === type_int64::instance()) {
+		if ($s::class === ast_update_statement::class && $s->local_def()->type_def()->signed_word_scalar()) {
 			$slot = $this->word_binding($s->local_def(), $capture, $s);
 			return new generator_word_write($slot, new generator_word_binary($s->operator === update_operator::increment ? scalar_opcode::add : scalar_opcode::subtract, $slot, 1));
 		}

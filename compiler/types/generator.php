@@ -116,7 +116,8 @@ final class generator_type_definition extends type_definition implements iterabl
 			&& !$function->parent instanceof ast_method_owner && $function->parameters === [$parameter]
 			&& $parameter->mode === passing_mode::value && $parameter->default_value === null
 			&& !$parameter->type_reference instanceof ast_variadic_type_reference
-			&& in_array($this->key, [null, type_int64::instance(), type_string::instance()], true) && $this->element === type_int64::instance();
+			&& ($this->key === null || $this->key->signed_word_scalar() || $this->key->scalar_kind() === value_kind::string)
+			&& $this->element->signed_word_scalar();
 	}
 
 	/** STATIC METHODS */

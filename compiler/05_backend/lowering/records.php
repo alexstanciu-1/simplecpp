@@ -99,7 +99,7 @@ trait Lowered_Records
 		if (!$this->requirements?->provides('composed-elements') || !$source instanceof ast_index_expression
 			|| ($read = $source->collection_call)?->name !== 'at') return null;
 		$receiver = $read->receiver?->type_def();
-		if (!$receiver instanceof record_type_definition || $receiver->application?->origin->standard_family !== 'vector') return null;
+		if (!$receiver instanceof published_collection_application || $receiver->standard_arguments()?->collection_family() !== 'vector') return null;
 		$layout = $this->declarations->layout($type, $this->function, true);
 		if (!$layout->composed_range || $layout->has_heap_only_subobjects() || $layout->has_optional_fields
 			|| $layout->optional_payload !== null || $layout->active_cases || $layout->subobject_drops) return null;
@@ -137,14 +137,16 @@ trait Lowered_Records
 		}
 		if ($this->function->signature->sequence_element !== null && $fn->return_type_def()->element_type instanceof record_type_definition)
 			$this->declarations->layout($fn->return_type_def()->element_type, $this->function, true);
-		if ($fn->return_type_def() === type_segment_range::instance()) $this->range_layout();
-		if (lowered_layout::carrier_layout_name($output = $this->function->signature->output)) $this->carrier_layout($output);
+		$output = $this->function->signature->output;
+		if ($output === 'ir_segment_range') $this->range_layout();
+		if (lowered_layout::carrier_layout_name($output)) $this->carrier_layout($output);
 		foreach ($fn->parameters as $index => $p) {
 			if (($table = lowered_record_table::from($p->type_def())) !== null) {
 				$this->register_record_table($table, $p->type_def());
 			}
-			if ($p->type_def() === type_segment_range::instance()) $this->range_layout();
-			if (lowered_layout::carrier_layout_name($name = $this->function->signature->parameter_types[$index] ?? '')) $this->carrier_layout($name);
+			$name = $this->function->signature->parameter_types[$index] ?? '';
+			if ($name === 'ir_segment_range') $this->range_layout();
+			if (lowered_layout::carrier_layout_name($name)) $this->carrier_layout($name);
 			if ($p->type_def() instanceof record_type_definition) {
 				$record = $p->type_def();
 				$destructible = isset($this->declarations->destructors[$record->declaration->name()]);
@@ -219,8 +221,7 @@ trait Lowered_Records
 			$this->function->store($place, $this->value($source));
 			return;
 		}
-		$type = $source->type_def();
-		if ($type instanceof shared_record_type_definition) $type = $type->payload;
+		$type = Resolved_Value::shared_payload($source->type_def()) ?? $source->type_def();
 		if (($construction = $call ?? ($source->constructs_inline_record() ? $source : null)) !== null
 			&& ($constructor = $type->constructor()) !== null) {
 			$signature = $this->signatures[spl_object_id($constructor)] ?? Scalar_Lowering::unsupported($source);
@@ -300,14 +301,14 @@ trait Lowered_Records
 			$field = $fields[$slot];
 			$field_type = $field->type_def();
 			$storage = $this->function->layouts['r_' . Lowered_Declarations::symbol($field->parent->name())]->fields[$field->short_name] ?? null;
-			if ($field_type instanceof hash_type_definition) {
+			if (native_index_layout::of($field_type) === native_index_layout::table) {
 				if ($construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
 				if ($kind = self::word_hash_storage($field_type) ?? self::record_hash($field_type) ?? self::application_hash_result($field_type))
 					$values[$field->short_name] = $this->hash_snapshot($field_type, $kind, $argument);
 				elseif (self::string_hash($field_type)) $values[$field->short_name] = $this->physical_input($field_type, $argument, $construction->conversion($i));
 				else Scalar_Lowering::unsupported($argument);
-			} elseif ($field->type_def() instanceof boxed_type_definition) {
-				$values[$field->short_name] = $this->boxed_input($field->type_def(), $argument, $construction->conversion($i));
+			} elseif (self::box_kind($field_type) !== null) {
+				$values[$field->short_name] = $this->boxed_input($field_type, $argument, $construction->conversion($i));
 			} elseif ($storage === 'vector') {
 				$value = $this->function->place('vector');
 				$this->initialize_vector($value, $argument);
@@ -325,9 +326,9 @@ trait Lowered_Records
 			} elseif ($field_type instanceof dense_storage_type) {
 				if ($storage !== 'sequence' || $construction->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
 				$values[$field->short_name] = $this->owned_sequence_value($field_type, $argument);
-			} elseif ($field_type instanceof nullable_record_type_definition) {
+			} elseif (self::record_carrier($field_type) && $field_type->accepts_empty()) {
 				$values[$field->short_name] = $this->optional_record_argument($field_type, $argument, $construction->conversion($i));
-			} elseif ($field->type_def() === type_string::instance()) {
+			} elseif ($field_type->scalar_kind() === value_kind::string) {
 				$value = $this->materialize_string($argument, $construction->conversion($i));
 				$values[$field->short_name] = $value;
 			} elseif (($layout_name = $this->declarations->carrier($field_type)?->direct) !== null) {
@@ -416,9 +417,10 @@ trait Lowered_Records
 				$this->mark_owned_subobject($base, $field->short_name, $heap);
 				continue;
 			}
-			if ((self::string_hash($field->type_def()) || self::word_hash_storage($field->type_def()) !== null || self::application_hash_field($field->type_def()) !== null || self::record_hash($field->type_def()) !== null) && Lowered_Declarations::default_hash_storage($field) && !isset($values[$field->short_name])) continue;
-			if ($field->initializer === null && !isset($values[$field->short_name]) && ($field->type_def() === type_string::instance()
-				|| $field->type_def() instanceof type_vector_string || $field->type_def() instanceof type_vector_int64)) continue;
+			$field_type = $field->type_def();
+			if ((self::string_hash($field_type) || self::word_hash_storage($field_type) !== null || self::application_hash_field($field_type) !== null || self::record_hash($field_type) !== null) && Lowered_Declarations::default_hash_storage($field) && !isset($values[$field->short_name])) continue;
+			if ($field->initializer === null && !isset($values[$field->short_name]) && ($field_type->scalar_kind() === value_kind::string
+				|| in_array(vector_storage_kind::of($field_type), [vector_storage_kind::strings, vector_storage_kind::integers], true))) continue;
 			$place = $this->function->field($base, $field->short_name);
 			$completed = $values[$field->short_name] ?? null;
 			if ($completed instanceof lowered_optional_record) {
@@ -427,7 +429,7 @@ trait Lowered_Records
 				$this->mark_owned_subobject($base, $field->short_name, $heap);
 				continue;
 			}
-			if ($field->type_def() instanceof nullable_record_type_definition) {
+			if (self::record_carrier($field_type) && $field_type->accepts_empty()) {
 				if (isset($values[$field->short_name])) {
 					$this->copy_optional_record($this->optional_record_parts($place),
 						$this->optional_record_parts($values[$field->short_name]), consume: true);
@@ -456,7 +458,7 @@ trait Lowered_Records
 				}
 				continue;
 			}
-			if ($field->type_def() instanceof hash_type_definition && isset($values[$field->short_name])) {
+			if (native_index_layout::of($field_type) === native_index_layout::table && isset($values[$field->short_name])) {
 				$this->function->define(scalar_opcode::collection_move_replace, [$place, $values[$field->short_name]]);
 				continue;
 			}
@@ -509,7 +511,7 @@ trait Lowered_Records
 					$this->scoped(fn() => $this->write_owner($place, $field->initializer, false));
 				}
 			} elseif ($place->type === 'shared') {
-				if ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance()) Scalar_Lowering::unsupported($field);
+				if ($field->initializer !== null && $field->initializer->type_def()->scalar_kind() !== value_kind::null) Scalar_Lowering::unsupported($field);
 				$this->function->instructions[] = new lowered_empty_field($place);
 				if (isset($values[$field->short_name])) $this->function->instructions[] = new lowered_owner_write($place, owner_opcode::take, $values[$field->short_name], null, false);
 			} elseif (isset($values[$field->short_name]) && Lowered_Declarations::managed_record($field->type_def())) {

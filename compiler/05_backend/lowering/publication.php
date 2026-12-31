@@ -166,6 +166,9 @@ final class Lowering_Publication
 									&& $second->mode === passing_mode::value && $second->type_def()->scalar_kind() === value_kind::string));
 						$scalar_frame = $direct_frame && ($capture === null || ($single_value && $capture->type_def()->signed_word_scalar()));
 						$capture_type = $capture?->type_def();
+						$capture_mode = Resolved_Value::owner_mode($capture_type);
+						$yield_mode = Resolved_Value::owner_mode($yield_type);
+						$same_payload = $capture_mode !== null && $yield_mode !== null && $capture_type->payload === $yield_type->payload;
 						$collection_frame = $unit->requirements->provides('scalar-generator') && count($decl->parameters) === 1
 							&& $capture->mode === passing_mode::value
 							&& ($key_type === null || $word_key)
@@ -176,57 +179,57 @@ final class Lowering_Publication
 							&& $type->admits_boxed_capture($decl, $capture, $capture_type)) {
 							$private_snapshot = cursor_snapshot_kind::boxed_values;
 						}
-						$borrowed_collection = $collection_frame && $capture_type instanceof shared_record_type_definition
+						$borrowed_collection = $collection_frame && $capture_mode === value_storage_mode::shared
 							&& $this->has_pinnable_collection_field($capture_type->payload, $decl);
 						$shared_yield = $unit->requirements->provides('scalar-generator') && $single_value
-							&& $capture_type instanceof shared_record_type_definition && $key_type === null
+							&& $capture_mode === value_storage_mode::shared && $key_type === null
 							&& $yield_type === $capture_type;
 						$shared_field_yield = $unit->requirements->provides('scalar-generator') && $single_value
-							&& $capture_type instanceof shared_record_type_definition && $key_type === null
-							&& $yield_type instanceof shared_record_type_definition && !$yield_type->required
+							&& $capture_mode === value_storage_mode::shared && $key_type === null
+							&& $yield_mode === value_storage_mode::shared && Resolved_Value::allows_absence($yield_type)
 							&& Scalar_Function_Lowering::error_type($yield_type) === null
 							&& Scalar_Function_Lowering::error_type($capture_type) === null;
 						$keyed_weak_capture = $unit->requirements->provides('scalar-generator')
-							&& $word_key && $yield_type instanceof weak_record_type_definition
+							&& $word_key && $yield_mode === value_storage_mode::weak
 							&& $capture_type === $yield_type && $capture->mode === passing_mode::value
 							&& count($decl->parameters) === 2 && $second->mode === passing_mode::value
 							&& $second->type_def()->signed_word_scalar();
-						$weak_yield = $keyed_weak_capture || ($unit->requirements->provides('scalar-generator') && $yield_type instanceof weak_record_type_definition
+						$weak_yield = $keyed_weak_capture || ($unit->requirements->provides('scalar-generator') && $yield_mode === value_storage_mode::weak
 							&& (($key_type === null && ($capture === null || ($single_value && $capture_type === $yield_type)))
-								|| ($single_value && $capture_type instanceof shared_record_type_definition && !$capture_type->required
-									&& $capture_type->payload === $yield_type->payload
+								|| ($single_value && $capture_mode === value_storage_mode::shared && Resolved_Value::allows_absence($capture_type)
+									&& $same_payload
 									&& Scalar_Function_Lowering::error_type($capture_type) === null
 									&& ($key_type === null || ($text_key
 										&& $unit->requirements->provides('canonical-string'))))));
-						$shared_projection = $single_value && $capture_type instanceof shared_record_type_definition
+						$shared_projection = $single_value && $capture_mode === value_storage_mode::shared
 							&& Scalar_Function_Lowering::error_type($capture_type) === null
-							&& ($capture_type->required ? $yield_type->signed_word_scalar() : Physical_Storage::byte_member($yield_type));
-						$unique_projection = $yield_type->signed_word_scalar() && $capture_type instanceof unique_record_type_definition
+							&& (!Resolved_Value::allows_absence($capture_type) ? $yield_type->signed_word_scalar() : Physical_Storage::byte_member($yield_type));
+						$unique_projection = $yield_type->signed_word_scalar() && $capture_mode === value_storage_mode::unique
 							&& $capture->mode === passing_mode::value && $unit->requirements->provides('storage:unique')
 							&& ($single_value || (count($decl->parameters) === 2 && $second->mode === passing_mode::value
 								&& $second->type_def()->signed_word_scalar()));
 						$observer_projection = $single_value && $yield_type->signed_word_scalar()
-							&& $capture_type instanceof weak_record_type_definition;
+							&& $capture_mode === value_storage_mode::weak;
 						$shared_field_effects = $collection_frame && !$borrowed_collection && $single_value && $yield_type->signed_word_scalar()
-							&& $capture_type instanceof shared_record_type_definition && !$capture_type->required
+							&& $capture_mode === value_storage_mode::shared && Resolved_Value::allows_absence($capture_type)
 							&& Scalar_Function_Lowering::error_type($capture_type) === null;
 						$keyed_unique_capture = $unique_projection && $single_value && $text_key
 							&& $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string');
 						$owned_word_capture = $keyed_weak_capture || $keyed_unique_capture || ($direct_frame && !$borrowed_collection
 							&& ($shared_projection || $unique_projection || $observer_projection || $shared_field_effects));
 						$shared_lock_yield = $unit->requirements->provides('scalar-generator') && $single_value
-							&& $key_type === null && $capture_type instanceof weak_record_type_definition
-							&& $yield_type instanceof shared_record_type_definition && !$yield_type->required
-							&& Scalar_Function_Lowering::error_type($yield_type) === null && $yield_type->payload === $capture_type->payload;
+							&& $key_type === null && $capture_mode === value_storage_mode::weak
+							&& $yield_mode === value_storage_mode::shared && Resolved_Value::allows_absence($yield_type)
+							&& Scalar_Function_Lowering::error_type($yield_type) === null && $same_payload;
 						$shared_text_fields = $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string')
-							&& $single_value && $capture_type instanceof shared_record_type_definition
+							&& $single_value && $capture_mode === value_storage_mode::shared
 							&& Scalar_Function_Lowering::error_type($capture_type) === null
 							&& (($yield_type->scalar_kind() === value_kind::string && $text_key)
-								|| (!$capture_type->required && (($yield_type->scalar_kind() === value_kind::string && $key_type === null)
+								|| (Resolved_Value::allows_absence($capture_type) && (($yield_type->scalar_kind() === value_kind::string && $key_type === null)
 									|| ($yield_type->signed_word_scalar() && $text_key))));
 						$weak_text_key = $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string')
 							&& $single_value && $yield_type->signed_word_scalar() && $text_key
-							&& $capture_type instanceof weak_record_type_definition;
+							&& $capture_mode === value_storage_mode::weak;
 						$literal_text_key = $capture === null && $yield_type->signed_word_scalar()
 							&& $text_key
 							&& $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string');
@@ -234,7 +237,7 @@ final class Lowering_Publication
 							&& $unit->requirements->provides('scalar-generator') && $unit->requirements->provides('canonical-string')
 							&& $unit->requirements->provides('storage:unique');
 						$packed_weak_selection = $unit->requirements->provides('scalar-generator')
-							&& $yield_type instanceof weak_record_type_definition && $key_type === null
+							&& $yield_mode === value_storage_mode::weak && $key_type === null
 							&& count($decl->parameters) === 3 && $capture_type?->scalar_kind() === value_kind::boolean
 							&& $capture->mode === passing_mode::value && $second->mode === passing_mode::value
 							&& $second->type_def() === $yield_type && $decl->parameters[2]->mode === passing_mode::value
@@ -249,8 +252,8 @@ final class Lowering_Publication
 							$yield_type->scalar_kind() === value_kind::string => 'string',
 							Physical_Storage::byte_member($yield_type) => 'u8',
 							Lowered_Declarations::word_value($yield_type) => 'i64',
-							$yield_type instanceof shared_record_type_definition => 'shared',
-							$yield_type instanceof weak_record_type_definition => 'weak',
+							$yield_mode === value_storage_mode::shared => 'shared',
+							$yield_mode === value_storage_mode::weak => 'weak',
 							default => Scalar_Lowering::unsupported($decl),
 						};
 						if (($key_type !== null && !$word_key && !$text_key)
@@ -660,9 +663,9 @@ final class Lowering_Publication
 				type_registry::is_numeric_scalar($type) && Lowered_Declarations::subword_integer($type) => Lowered_Declarations::integer_layout_kind($type),
 				$type->scalar_kind() === value_kind::boolean => 'bool',
 				$type->scalar_kind() === value_kind::string => 'string',
-				$type instanceof shared_record_type_definition && !$type->required && Scalar_Function_Lowering::error_type($type) === null => 'shared',
-				$type instanceof weak_record_type_definition => 'weak',
-				$type instanceof unique_record_type_definition && $requirements->provides('storage:unique') => 'unique',
+				Resolved_Value::owner_mode($type) === value_storage_mode::shared && Resolved_Value::allows_absence($type) && Scalar_Function_Lowering::error_type($type) === null => 'shared',
+				Resolved_Value::owner_mode($type) === value_storage_mode::weak => 'weak',
+				Resolved_Value::owner_mode($type) === value_storage_mode::unique && $requirements->provides('storage:unique') => 'unique',
 				default => null,
 			};
 		}

@@ -343,8 +343,7 @@ final class lowered_throw implements lowered_operation
 	public function __construct(ast_throw_statement $s)
 	{
 		$e = $s->operation->operand;
-		if (!$e instanceof ast_new_expression || $e->type_def() !== type_registry::exception() || count($e->arguments) !== 1
-			|| !$e->arguments[0] instanceof ast_string_expression) Scalar_Lowering::unsupported($s);
+		if (!self::literal_root($e) || count($e->arguments) !== 1) Scalar_Lowering::unsupported($s);
 		$this->catalog_failure = $e->lexical_root()->type_availability->catalog_failures;
 		$this->message = $e->arguments[0]->bytes();
 		$this->file = $e->source()->logical_path ?? $e->source()->path;
@@ -355,6 +354,14 @@ final class lowered_throw implements lowered_operation
 	public function may_throw(): bool
 	{
 		return true;
+	}
+
+	/** STATIC METHODS */
+	/** Nullable roots and derived owners share the exception slot but cannot use the literal factory. */
+	public static function literal_root(ast_expression $operand): bool
+	{
+		return $operand instanceof ast_new_expression && $operand->type_def() === type_registry::exception()
+			&& ($operand->arguments[0] ?? null) instanceof ast_string_expression;
 	}
 }
 

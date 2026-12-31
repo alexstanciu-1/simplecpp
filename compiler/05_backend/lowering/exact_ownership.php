@@ -36,7 +36,7 @@ final class Exact_Ownership
 	private function __construct(private scalar_function $function, private bool $private_unique)
 	{
 		foreach ($function->places as $place) {
-			if (in_array($place->type, ['shared', 'weak', 'unique'], true)) $this->slots[$place->name] = $place;
+			if (builtin_drop::tryFrom($place->type)?->is_owner()) $this->slots[$place->name] = $place;
 		}
 	}
 

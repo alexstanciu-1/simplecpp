@@ -124,10 +124,11 @@ trait Lowered_Parallel
 		if ($installed) return $segment->is_caller_grant(true);
 		$element = $segment->element;
 		if ($segment->key === null) return $element instanceof record_type_definition
-			|| in_array($element, [type_int64::instance(), type_float64::instance(), type_bool::instance()], true);
-		if ($segment->key !== type_int64::instance() && $segment->key !== type_string::instance()) return false;
-		return $element instanceof record_type_definition || $element === type_int64::instance()
-			|| ($element === type_uint8::instance() && $segment->key === type_int64::instance());
+			|| Physical_Storage::direct_field_word($element)
+			|| ($element->scalar_kind() === value_kind::floating && type_registry::is_numeric_scalar($element));
+		if (!segment_type::supports_key($segment->key)) return false;
+		return $element instanceof record_type_definition || $element->signed_word_scalar()
+			|| ($segment->key->signed_word_scalar() && type_registry::is_numeric_scalar($element) && Physical_Storage::byte_member($element));
 	}
 
 	/** Materialize job descriptors and join the workers before exposing their results. */
@@ -235,13 +236,14 @@ trait Lowered_Parallel
 				// Keep the owner address until every bound has been evaluated. The
 				// provider resolves the live backing and checks all overlaps at join.
 				if ($segment->key === null) $vector = $this->collection_prefix($vector, $type);
-				$kind = $segment->key === null ? 0 : ($segment->key === type_string::instance() ? 2 : 1);
+				$kind = $segment->key === null ? 0 : ($segment->key->scalar_kind() === value_kind::string ? 2 : 1);
 				$record = $segment->element instanceof record_type_definition
 					? $this->sequence_type($segment->element->buffer_type())
 					: (new lowered_element_layout(compact_buffer::slot($segment->element)))->stride;
 			} else {
 				$kind = lowered_parallel_join::container_kind($vector);
-				if ($type instanceof vector_type_definition && $segment->element instanceof record_type_definition) {
+				if ($type instanceof dense_storage_type && native_index_layout::of($type) === native_index_layout::dense
+					&& $segment->element instanceof record_type_definition) {
 					$record = $this->sequence_type($type);
 				}
 			}
@@ -286,7 +288,7 @@ trait Lowered_Parallel
 		$this->scoped(function () use ($s, $table, $type, $position) {
 			$cursor = $this->function->load($position);
 			$key = $s->keys_only ? $s->value : $s->key;
-			if ($key !== null && $type->key === type_string::instance()) {
+			if ($key !== null && $type->key?->scalar_kind() === value_kind::string) {
 				if ($this->function->signature->caller_vector_segment) {
 					$slot = $this->locals[spl_object_id($key)] = $this->function->temporary_place('string');
 					$this->function->instructions[] = new lowered_segment_value_slot($table, $cursor, $slot, readonly: true, key: true);
@@ -296,13 +298,12 @@ trait Lowered_Parallel
 				}
 			} elseif ($key !== null) $this->initialize($key, $this->function->define(scalar_opcode::segment_key, [$table, $cursor]));
 			if (!$s->keys_only) {
-				if ($type->read_only && $type->element === type_int64::instance()) $this->initialize($s->value, $this->function->define(scalar_opcode::segment_value, [$table, $cursor]));
+				if ($type->read_only && $type->element->signed_word_scalar()) $this->initialize($s->value, $this->function->define(scalar_opcode::segment_value, [$table, $cursor]));
 				else {
 					$layout = match (true) {
 						$type->element instanceof record_type_definition => $this->declarations->layout($type->element, $this->function)->name,
 						$this->function->signature->caller_vector_segment => compact_buffer::slot($type->element),
-						$type->element === type_uint8::instance() => 'u8',
-						default => 'i64',
+						default => Lowered_Declarations::integer_layout_kind($type->element) ?? Scalar_Lowering::unsupported($s),
 					};
 					$slot = $this->function->temporary_place($layout);
 					$this->function->instructions[] = new lowered_segment_value_slot($table, $cursor, $slot, $type->read_only);

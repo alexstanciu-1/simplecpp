@@ -21,7 +21,7 @@ final readonly class generator_record_collection
 	public static function from(type_definition $type): ?self
 	{
 		$hash = Scalar_Function_Lowering::record_hash($type);
-		if ($hash === null && !$type instanceof vector_type_definition) return null;
+		if ($hash === null && native_index_layout::of($type) !== native_index_layout::dense) return null;
 		$element = $type->collection_element();
 		if (!$element instanceof record_type_definition || $element->declaration->kind !== record_kind::structure
 			|| $element->base() !== null || $element->declaration->method('__destruct') !== null
@@ -112,7 +112,7 @@ trait Generator_Records
 		foreach ($source->arguments as $i => $argument) {
 			$slot = $source->named->slots[$i] ?? $i;
 			$p = $constructor->parameters[$slot];
-			if ($p->type_def() !== type_int64::instance() || $p->mode !== passing_mode::value
+			if (!$p->type_def()->signed_word_scalar() || $p->mode !== passing_mode::value
 				|| $source->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);
 			$arguments[$slot] = $this->word_expression($argument, $capture);
 		}
@@ -131,10 +131,10 @@ trait Generator_Records
 			|| $type->base() !== null || $type->polymorphic() || $this->contract->key_type !== null
 			|| !in_array($this->contract->capture_types, [[], ['i64']], true)) return null;
 		foreach ($type->declaration->fields as $field) {
-			if ($field->type_def() !== type_int64::instance()) return null;
+			if (!$field->type_def()->signed_word_scalar()) return null;
 		}
 		foreach ($type->constructor()?->parameters ?? [] as $parameter) {
-			if ($parameter->mode !== passing_mode::value || $parameter->type_def() !== type_int64::instance()) return null;
+			if ($parameter->mode !== passing_mode::value || !$parameter->type_def()->signed_word_scalar()) return null;
 		}
 		$layout = $declarations->collect_layout($type, $this->layouts);
 		if (!$layout->fields || array_any($layout->fields, static fn(string $kind): bool => $kind !== 'i64')
@@ -154,7 +154,7 @@ trait Generator_Records
 		$field = null;
 		if ($source instanceof ast_name_expression && $source->local_binding() === $capture) {
 			$collection = $this->contract->record_collection;
-		} elseif ($this->contract->capture_type === 'shared' && $type instanceof vector_type_definition
+		} elseif ($this->contract->capture_type === 'shared' && native_index_layout::of($type) === native_index_layout::dense
 			&& $source instanceof ast_field_expression && $source->receiver instanceof ast_name_expression
 			&& $source->receiver->local_binding() === $capture) {
 			$collection = generator_record_collection::from($type);

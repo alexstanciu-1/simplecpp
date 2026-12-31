@@ -831,7 +831,7 @@ final class Scalar_Function_Lowering
 				$operand = $statement->operation->operand;
 				if ($this->write_authored_root_throw($operand)) continue;
 				$requirements = $this->requirements ?? $this->shared_throw_requirements;
-				if (!$operand instanceof ast_new_expression || $operand->type_def() !== type_registry::exception() || !($operand->arguments[0] ?? null) instanceof ast_string_expression) {
+				if (!lowered_throw::literal_root($operand)) {
 					$requirements?->require_at('exceptions', $statement);
 					$this->scoped(fn() => $this->function->define(scalar_opcode::error_throw, [$this->error_value($operand, 'exception')]));
 					continue;
