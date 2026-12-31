@@ -328,7 +328,7 @@ PHS;
 	private static function shape(prepared_selector_node $node, bool $root): array
 	{
 		$type = $node->type;
-		$object = $type instanceof record_type_definition;
+		$object = Resolved_Value::record_layout($type) === $type;
 		$sequence = $node->field !== null && selector_sequence_element($node->field, true) !== null;
 		$nullable = $node->nullable();
 		$payload = $node->payload();

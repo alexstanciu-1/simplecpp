@@ -18,8 +18,19 @@ final class cpp_boxed_path_lookup
 	}
 }
 
+/** Nested writes retain the parent keys and publish the modified children back to the root. */
+interface indexed_path_storage
+{
+	/** @param string[] $parent_keys */
+	public function lower_cpp_path_presence(string $root, array $parent_keys /** list<string> */, string $key): string;
+	/** @param string[] $parent_keys */
+	public function lower_cpp_path_read(string $root, array $parent_keys /** list<string> */, string $key): string;
+	/** @param string[] $parent_keys */
+	public function lower_cpp_path_store(string $root, array $parent_keys /** list<string> */, ?string $key, string $value, bool $require_leaf = false): string;
+}
+
 /** Canonical tagged scalar family. Runtime checks consume the actual payload, e.g. (int)$boxed. */
-abstract class boxed_type_definition extends type_definition implements bracket_cast_syntax, indexed_collection_type, indexed_mutation_type, conditional_index_store_type, membership_type
+abstract class boxed_type_definition extends type_definition implements bracket_cast_syntax, indexed_collection_type, indexed_mutation_type, conditional_index_store_type, membership_type, indexed_path_storage
 {
 	use copyable_value_type;
 	use same_type_subset;
@@ -28,6 +39,11 @@ abstract class boxed_type_definition extends type_definition implements bracket_
 	use collection_keyed_store;
 
 	use managed_value_storage;
+
+	public function requires_intact_compound_operands(): bool
+	{
+		return true;
+	}
 
 	public function structural_encoding(): ?encoding_shape
 	{
@@ -53,6 +69,41 @@ abstract class boxed_type_definition extends type_definition implements bracket_
 
 	/** Scalar interpolation is independent of literal-key interpolation. */
 	abstract public function supports_box_interpolation(flavor $flavor): bool;
+
+	protected function boxes_scalar(type_definition $source): bool
+	{
+		return $this->accepts_scalar($source);
+	}
+
+	/** Check the provider grant before reading through an optional payload. */
+	protected function prepare_carrier_input(type_definition $source, ast_expression $value): ?int /** ?uint16 */
+	{
+		if (!$this->supports_box_carrier_input($source, $value->source()->flavor)) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Boxing a carrier requires a box carrier-input provider');
+		}
+		$payload = Resolved_Value::implicit_nullable_payload($source);
+		return $value->source()->flavor === flavor::php && $payload !== null && $this->accepts_scalar($payload)
+			? value_conversion::box_nullable : null;
+	}
+
+	/** A value argument preserves a nullable destination. Other crossings use their own checked operation. */
+	protected function prepare_unboxing(type_definition $target, ast_expression $value, conversion_context $context,
+		int $transport /** uint16 */): ?int /** ?uint16 */
+	{
+		if ($target instanceof self && $transport === 0 && $context === conversion_context::explicit_cast
+			&& $target->admits_scalar_crossing($value, $this)) return value_conversion::box_family_scalar;
+		$argument = $context === conversion_context::value_argument;
+		$destination = $argument ? $target->operand_payload() : $target;
+		if (!$this->admits_extraction($destination, $argument ? conversion_context::typed_destination : $context)) {
+			throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported boxed conversion to ' . $target->name);
+		}
+		return $transport | match ($context) {
+			conversion_context::value_argument => value_conversion::boxed_nullable_argument,
+			conversion_context::typed_destination => value_conversion::unbox_typed,
+			conversion_context::explicit_cast => value_conversion::unbox_explicit,
+			conversion_context::assignment => value_conversion::unbox_assignment,
+		};
+	}
 
 	/** The full publication can normalize a carrier before boxing its active scalar value. */
 	public function supports_box_carrier_input(type_definition $source, flavor $flavor): bool
@@ -523,6 +574,16 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_private_tables() && type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['null_write'] === 'bootstrap';
 	}
 
+	public function supports_cooperative_parameter(): bool
+	{
+		return self::has_private_packed_history();
+	}
+
+	public function supports_callback_component(passing_mode $mode): bool
+	{
+		return false;
+	}
+
 	/** A packed dynamic alias may change its container through a readonly binding. */
 	public function mutates_referenced_value(): bool
 	{
@@ -601,6 +662,14 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	protected function supports_scalar_crossing_from(boxed_type_definition $source): bool
 	{
 		return self::has_private_packed_history() && $source instanceof self && $source !== $this;
+	}
+
+	protected function accepts_result_extraction(type_definition $source, conversion_context $context): bool
+	{
+		$result = $source->result_protocol();
+		return $result !== null && self::has_private_json_probe()
+			&& (($context === conversion_context::explicit_cast && $result->has_error_alternative())
+				|| ($result->success_payload() === $this && aggregate_result_type_definition::authored_boxed_sentinel($result->family, $this)));
 	}
 
 	/** Apply the packed-history extraction permissions before consulting the general matrix. */
@@ -818,7 +887,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return self::has_cpp_js_tables($flavor) || ($flavor === flavor::php && self::has_private_packed_history());
 	}
 
-	/** The packed-history catalog also admits JavaScript keyed literals with literal keys. */
+	/** The packed-history catalog also admits JavaScript keyed literals. */
 	public static function supports_keyed_table(flavor $flavor): bool
 	{
 		return ($flavor === flavor::php && self::has_private_materialized())

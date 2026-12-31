@@ -102,29 +102,17 @@ function check_dependencies(string $family, \Closure $sites, array $arguments /*
 		foreach ($remaining as $key => $lines) echo count($lines), "\t$key\n";
 		return 0;
 	}
-	$limits = [];
-	if ($mode !== '--strict') {
-		foreach (file(__DIR__ . '/' . $family . '_dependency_debt.tsv', FILE_IGNORE_NEW_LINES) as $row) {
-			[$count, $key] = explode("\t", $row, 2);
-			if (isset($limits[$key]) || !ctype_digit($count) || (int)$count < 1) throw new \RuntimeException("Invalid debt $row");
-			$limits[$key] = (int)$count;
-		}
-	}
 	$errors = 0;
 	foreach ($remaining as $key => $lines) {
-		foreach (array_slice($lines, $limits[$key] ?? 0) as $line) {
+		foreach ($lines as $line) {
 			++$errors;
 			fwrite(STDERR, "Unreviewed $family dependency at line $line\t$key\n");
 		}
 	}
-	foreach ([$limits, $allowed] as $i => $entries) {
-		foreach ($entries as $key => $count) {
-			if (str_starts_with($key, 'compiler/generated/')) continue;
-			if ($count > ($i ? 0 : count($remaining[$key] ?? []))) {
-				++$errors;
-				fwrite(STDERR, "Retire unused dependency allowance\t$key\n");
-			}
-		}
+	foreach ($allowed as $key => $count) {
+		if ($count === 0 || str_starts_with($key, 'compiler/generated/')) continue;
+		++$errors;
+		fwrite(STDERR, "Retire unused dependency allowance\t$key\n");
 	}
 	echo "Inspected $files PHP units and templates, ", array_sum(array_map('count', $remaining)), " migration sites, $errors errors\n";
 	return (int)($errors !== 0);

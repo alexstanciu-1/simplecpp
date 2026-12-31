@@ -23,6 +23,7 @@ FREE = {
 }
 METHODS = {
     'relayText': '(string &$s,string &$other,C $x):C { return PREFIXupdate<C>($s,$other,$x); }',
+    'assign': '(C $x,A $v):A { $this->a=$v; return $this->a; }',
     'read': '(int &$i,C $x):A { $i++; return $this->a; }',
     'write': '(C &$slot,C $x):C { return ($slot=$x); }',
     'forward': '(int &$i,C $x):B { return PREFIXpick<B>($i,$this->b,$this->b); }',
@@ -49,11 +50,12 @@ function {name}():void {{
     $other="replacement";
     echo $pair->{prefix}relayText<{a}>($s,$other,{x}),":",$s,":",$other,":";
     echo $pair->{prefix}read<{b}>($i,{y}),":",$pair->{prefix}forward<{a}>($i,{x}),":",$i,":";
+    echo $pair->{prefix}assign<{b}>({y},$slot),":",$pair->a,":";
     echo $pair->{prefix}write<{a}>($slot,{x}),":",$slot,"|";
 }}
 {name}();""")
-            u, v = x.strip('"'), y.strip('"')
-            expected.append(f'{u}:{u}:0:{u}:{u}:{u}:{u}:{u}:true:{u}:changed:{u}:replacement:replacement:{u}:{v}:5:{u}:{u}|')
+            u, v, previous = x.strip('"'), y.strip('"'), old.strip('"')
+            expected.append(f'{u}:{u}:0:{u}:{u}:{u}:{u}:{u}:true:{u}:changed:{u}:replacement:replacement:{u}:{v}:5:{previous}:{previous}:{u}:{u}|')
     return '\n'.join(['data struct Duo<A,B> { public A $a; public B $b;', *methods, '}', *source, 'return 8;']), ''.join(expected).encode()
 
 

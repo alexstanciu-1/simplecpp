@@ -141,8 +141,94 @@ and marked source declarations receive symbolic validation. The inventory
 distinguishes bridge signatures from separate executable bodies. The old
 environment override no longer changes application compilation.
 
-GC15 still requires the complete producer and consumer matrix, deeper probes,
-review of remaining type and expression dependencies, seven regressions,
-performance comparisons and the dev002 default suite. The ordinary dependency
-checks enforce the current ceiling. Passing them does not establish zero
-migration entries or qualify an unsupported physical operation.
+### GC15 — Qualification on dev002
+
+Both dependency checks now run strictly by default. Each inspected 461
+PHP units and templates in the C++ publication and 460 in the Runtime 2
+publication. Both reported zero migration sites and zero errors. The two
+temporary ledgers have been removed. The policies retain 830 type and 880
+expression exception groups with exact sites and counts, including syntax,
+producer implementations, registration, physical bindings and ABI contracts.
+No transition exceptions remain. The PHP style check covered 692 files.
+These checks detect the documented patterns. They cannot establish semantic
+equivalence for every new composition.
+
+The clean Clang default preset on dev002 used PHP 8.5, 24 build and test
+jobs and no historical archive. All 1,160 default tests passed in 126.57 s.
+After the reference LLVM cleanup repair all 1,160 passed again in 99.39 s.
+This includes retained compilation, capability removal and recovery,
+publication and authored, generated and hybrid collection checks.
+
+The [expression matrix](../../compiler/tests/expression_composition/README.md)
+passed 396 of 396 cells per backend on C++ and Runtime 2 LLVM 2. Each had
+316 execution cases and 80 expected diagnostics. Both also passed 14 depth
+cases through depth 64 and five direct throw cases. The separate suspension
+controls passed one case on C++ and two on LLVM 2. LLVM 2 units were checked
+with opt-18. The maximum tested depth is a probe, not a language limit.
+
+The final audit rerun passed exception presence, qualified constants and
+float match, Python identity chains, saved mapper delivery, implied readonly
+fields and weak-key values including edits.
+
+Qualification repaired owner snapshots during replacement, conditional
+managed map writes, saved boxed keys, returned writable references, throwing
+operands and delivery through suspended calls. The installed Regex checks
+passed including archive restoration with a 90-second build timeout.
+The boxed PHP and JavaScript checks include a key modified by the RHS.
+Earlier phase notes describe the restrictions observed at those checkpoints.
+
+#### Shared and explicitly specialized controls
+
+The supplemental unified composition run used the JSON and numeric profiles
+and 48 families. These are preparation, lowering and C++ and reference LLVM
+emission results. They do not represent 9,036 native executions.
+
+| Mode | Emitted | Expected rejection | Unpublished profile | Blocked in lowering |
+| --- | ---: | ---: | ---: | ---: |
+| Shared | 4,410 | 32 | 76 | 0 |
+| Explicit specialization | 4,386 | 32 | 76 | 24 |
+
+Seven shared rejection checks now require the exact missing record provider
+and binder tuple. The specialized and earlier compiler checks retain the
+concrete storage diagnostic. Two supplemental specialized suites still fail
+their full emission expectations. All 24 failures reproduce on db343eb828
+with matching case, stage and reason. All 24 shared controls emit on both
+revisions. Keep these cases visible in the matrix.
+
+* `iteration_destinations` has 16 cases across set, observe, forward and swap.
+* `nested_walks` has eight cases across free and method calls.
+
+Each family borrows vector slots of bool, uint16, int32 or uint32. A concrete
+reference parameter expects i64 storage. The existing diagnostic prevents
+access at the wrong width. Use the shared declaration for these operations.
+A follow-up should carry the actual reference layout through the private
+calling convention, including views, forwarding, swaps and returned aliases.
+Copying into a wide temporary and writing back would change observations
+through aliases and during exceptions.
+
+The composed generic and unified collection lifetime checks passed on C++
+and reference LLVM in specialized, shared, visible and inline modes with
+ASan and UBSan. The latter used static libc++, libc++abi and libunwind after
+a standalone throw of std::out_of_range reproduced a sanitizer mismatch in
+the host shared libraries. No sanitizer check was suppressed. Managed generic
+cleanup now declares the private discard helper when used, including when
+compact collection storage is disabled.
+
+#### Measurements
+
+The physical_measure.py fixture alternated db343eb828 and the candidate on
+dev002 with one warmup and five measured samples. Execution uses seven seeds.
+Times are medians in milliseconds. LLVM here is the reference emitter.
+The measurement preceded the final reference LLVM cleanup declaration fix.
+
+| Backend and revision | Prepare | Lower | Emit | Peak bytes | Source bytes | Overall build | Execution |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| C++ base | 5.94 | 1.33 | 0.96 | 32,323,432 | 25,002 | 1,286.63 | 48.89 |
+| C++ candidate | 7.21 | 1.56 | 1.06 | 33,724,000 | 26,094 | 1,287.40 | 49.19 |
+| LLVM base | 6.10 | 1.35 | 0.72 | 32,913,328 | 14,719 | 1,188.18 | 46.94 |
+| LLVM candidate | 7.33 | 1.41 | 0.72 | 34,300,472 | 14,719 | 1,183.93 | 46.69 |
+
+All four retained three bodies and six descriptors. Preparation increased
+by about 1.2–1.3 ms and peak memory by about 1.4 MB. Overall build and
+execution medians differed by less than 1% on this fixture. These samples
+do not establish a general performance bound or an LLVM 2 speedup.

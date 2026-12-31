@@ -1,0 +1,62 @@
+class Probe {
+    public int $n;
+    public function __construct(int $n) { $this->n=$n; }
+    public function __destruct() { echo "D",$this->n; }
+}
+function key():int { echo "K"; return 0; }
+function fallback():Probe { echo "F"; return new Probe(1); }
+function cut(hash<Probe,int> &$map, bool $fail, bool $restore):Probe {
+    echo "R";
+    $map->remove(0);
+    echo "E";
+    if ($fail) throw Exception::make("stop");
+    if ($restore) {
+        $map[1]=new Probe(8);
+        $map[0]=new Probe(7);
+    }
+    return new Probe(2);
+}
+function resume(bool $hit, bool $fail, bool $restore):void {
+    $map hash<Probe,int>=[];
+    if ($hit) $map[0]=new Probe(3);
+    try {
+        $saved=(($map[key()] ??= fallback())=cut($map,$fail,$restore));
+        echo "W",$saved->n,":",$map[0]->n;
+    } catch(Exception $e) { echo "X"; }
+    echo "C",count($map);
+}
+function unavailable():Probe { echo "T"; throw Exception::make("stop"); }
+function nullable():void {
+    $map hash<?Probe,int>=[];
+    $map[0]=null;
+    $a=($map[key()] ??= fallback());
+    $b=($map[key()] ??= unavailable());
+    $map->remove(0);
+    echo (int)($a !== null),":",(int)($a === $b);
+    try {
+        $never=($map[key()] ??= unavailable());
+        echo "bad";
+    } catch(Exception $e) { echo "X",count($map); }
+}
+function initial():string { echo "I"; return "long string that needs independent storage"; }
+function suffix(hash<string,int> &$map):string { echo "S"; $map[0]="changed"; return "!"; }
+function words():void {
+    $map hash<string,int>=[];
+    $a=(($map[key()] ??= initial()).=suffix($map));
+    $b=($map[key()] ??= initial());
+    $map[0]="new";
+    echo (int)($a === "long string that needs independent storage!"),":",(int)($a === $b),":",$map[0];
+}
+nullable();
+echo "|";
+words();
+echo "|";
+resume(false,true,false);
+echo "|";
+resume(true,true,false);
+echo "|";
+resume(false,false,true);
+echo "|";
+// The final removal fails the checked replacement and unwinds the incoming owner.
+resume(true,false,false);
+return 8;

@@ -15,7 +15,7 @@ shard() {
     export SCPP_GENERIC_VISIBILITY=visible
     case $mode in
         forced) options=(--specialize); filter='/.*/' ;;
-        previous) export SCPP_SHARED_GENERICS=unified; tool="$reference/compiler"; filter='/.*/' ;;
+        previous) export SCPP_SHARED_GENERICS=unified; tool="$reference/compiler"; options=(--reference); filter='/.*/' ;;
         *) export SCPP_GENERIC_VISIBILITY="$mode" ;;
     esac
     for ((n=id;n<${#suites[@]};n+=5)); do

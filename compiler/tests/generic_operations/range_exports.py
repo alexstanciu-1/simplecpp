@@ -69,6 +69,10 @@ def verify(work, sdk, smoke):
     app = work / 'app'
     app.mkdir()
     dependencies['runtime'] = dict(modules=['numeric'])
+    if sdk:
+        # The scalar build requests numeric widths only, independently of installed SDK defaults.
+        dependencies['runtime-numeric'] = dict(path=os.path.relpath(sdk / 'runtime_2/numeric.module.json', app))
+        del dependencies['runtime']
     (app / 'module.json').write_text(json.dumps(dict(name='app', general_api=True, dependencies=dependencies)))
     main = app / 'main.phs'
     if smoke:

@@ -52,6 +52,11 @@ final class callback_type_definition extends type_definition implements referenc
 	}
 
 	/** METHODS */
+	public function supports_callback_component(passing_mode $mode): bool
+	{
+		return false;
+	}
+
 	public function cycle_return_target(): ?statement_return_target
 	{
 		return null;

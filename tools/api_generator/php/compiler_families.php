@@ -79,7 +79,8 @@ function compilerCollectionTransport(object $catalog, array $definitions, array 
             'readonly_positions' => ['value'], 'readonly_entries' => ['value', 'key']],
         'dispatch' => ['ref_entries' => ['value', 'key'], 'ref_scalars' => ['value']],
         'transform' => ['record_fields' => ['value', 'value'], 'identity_values' => ['value'], 'shared_value_keys' => ['key']],
-        'cooperative' => ['parameter_positions' => ['value'], 'parameter_entries' => ['value', 'key'],
+        'cooperative' => ['parameter_scalars' => ['value'], 'parameter_nullable' => ['value'], 'parameter_enums' => ['key'],
+            'parameter_positions' => ['value'], 'parameter_entries' => ['value', 'key'],
             'positions' => ['value'], 'entries' => ['value', 'key']],
         'counter' => ['keys' => ['key']],
     ];
@@ -108,6 +109,15 @@ function compilerCollectionTransport(object $catalog, array $definitions, array 
                     $definition = $available[$name];
                     $classes[] = $definition['class'];
                     $strategy = $definition['strategy'];
+                    // The scheduler has separate storage for a direct byte and a nullable signed halfword.
+                    if ($operation === 'cooperative' && isset($types[$definition['class']])
+                        && in_array($role, ['parameter_scalars', 'parameter_nullable', 'parameter_enums'], true)) {
+                        $lane = $types[$definition['class']];
+                        requireThat(($lane['signed'] && $lane['bits'] === 64)
+                            || ($role === 'parameter_scalars' && !$lane['signed'] && $lane['bits'] === 8)
+                            || ($role === 'parameter_nullable' && $lane['signed'] && $lane['bits'] === 16),
+                            "Unsupported cooperative parameter lane: $role");
+                    }
                     requireThat(in_array($strategy, ['integer', 'string'], true)
                         || ($strategy === 'transport' && isset($types[$definition['class']]))
                         || ($slots[$i] === 'value' && in_array($strategy, ['boolean', 'floating'], true)),

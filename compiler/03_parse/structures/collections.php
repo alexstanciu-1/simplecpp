@@ -149,6 +149,14 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 	}
 
 	/** METHODS */
+	/** A dense element lends a slot. A lookup or a checked nullable container delivers a snapshot. */
+	public function receiver_lifetime(): receiver_lifetime
+	{
+		if ($this->collection_call !== null) return $this->collection_call->receiver_lifetime();
+		return native_index_layout::of($this->receiver->type_def()) === native_index_layout::dense
+			? receiver_lifetime::slot : receiver_lifetime::temporary;
+	}
+
 	public function select_probe(ast_collection_call $probe): void
 	{
 		$this->position_probe = $probe;
@@ -181,7 +189,7 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 			$root = $root->receiver;
 		}
 		if ($root === $row && !$computed_key) return null;
-		$place = $root->type_def() instanceof boxed_type_definition ? self::collection_storage_root($root) : null;
+		$place = $root->type_def() instanceof indexed_path_storage ? self::collection_storage_root($root) : null;
 		if ($computed_key && $root instanceof ast_name_expression && $root->source()->flavor === flavor::php
 			&& !($root instanceof ast_qualified_data || $root instanceof ast_called_type_name)
 			&& $root->type_def() instanceof named_key_access_type && $root->declaration() instanceof ast_global_declaration

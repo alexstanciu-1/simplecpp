@@ -75,7 +75,7 @@ enum collection_abi
 			return self::query;
 		}
 		if ($result->result_protocol()?->payload_type === $vector && $params === [$text] && $fn->required_parameters === 1
-			&& in_array($result->family, ['result', 'result_or_false'], true)) {
+			&& in_array($result->result_protocol()->projection, [value_projection::checked, value_projection::false_sentinel], true)) {
 			return self::scan;
 		}
 		if ($fn->required_module === 'runtime-regex') {
@@ -83,8 +83,8 @@ enum collection_abi
 			$rows = $result->result_protocol()?->payload_type;
 			if (native_index_layout::of($rows) === native_index_layout::table && $rows->collection_element() === $text && $rows->collection_key() === $text
 				&& $fn->name() === 'regex_match_named' && $params === [$text, $text, $integer]
-				&& $result->family === 'result_or_false' && $fn->required_parameters === 2) return self::match_row;
-			if (native_index_layout::of($rows) === native_index_layout::table && $rows->collection_element() === $text && $result->family === 'result_or_false') {
+				&& $result->false_only_sentinel() && $fn->required_parameters === 2) return self::match_row;
+			if (native_index_layout::of($rows) === native_index_layout::table && $rows->collection_element() === $text && $result->false_only_sentinel()) {
 				$input = $params[2] ?? null;
 				if ($rows->collection_key() === $integer && $params === [$text, $vector] && $fn->required_parameters === 2
 					&& $fn->is_const_reference(1) && !$fn->is_reference(1)) return self::grep_map;
@@ -99,14 +99,14 @@ enum collection_abi
 				}
 			}
 			if (native_index_layout::of($rows) === native_index_layout::dense && ($rows->collection_element() === $vector || native_index_layout::of($rows->collection_element()) === native_index_layout::table)
-				&& $result->family === 'result_or_false' && $params === [$text, $text, $integer] && $fn->required_parameters === 2) {
+				&& $result->false_only_sentinel() && $params === [$text, $text, $integer] && $fn->required_parameters === 2) {
 				return match ($fn->name()) {
 					'regex_match_all', 'regex_match_all_named' => self::match_rows,
 					'regex_match_all_pattern_order' => self::match_columns,
 					default => throw new \RuntimeException('Unknown nested match producer'),
 				};
 			}
-			if ($fn->name() === 'preg_split_offsets' && native_index_layout::of($rows) === native_index_layout::dense && $result->family === 'result_or_false'
+			if ($fn->name() === 'preg_split_offsets' && native_index_layout::of($rows) === native_index_layout::dense && $result->false_only_sentinel()
 				&& $params === [$text, $text, $integer, $integer] && $fn->required_parameters === 2) return self::split_rows;
 			$rows = $params[2] ?? null;
 			if ($result === type_result_or_false_int64::instance() && $fn->required_parameters === 3 && $fn->is_reference(2)
@@ -125,7 +125,7 @@ enum collection_abi
 			}
 		}
 		if ($fn->required_module === 'runtime-regex' && $result->result_protocol()?->payload_type === $vector
-			&& $result->family === 'result_or_false') {
+			&& $result->false_only_sentinel()) {
 			$integer = type_int64::instance();
 			if ($fn->required_parameters === 2) {
 				if ($params === [$text, $text, $integer]) return self::match_row;

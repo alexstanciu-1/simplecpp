@@ -408,11 +408,11 @@ trait Lowered_String_Output
 			return;
 		}
 		$lookup = prepared_map_lookup::immediate_for($expr);
-		if (($lookup || $expr instanceof ast_ternary_expression || $expr instanceof ast_match_expression) && $conversion === value_conversion::identity && $expr->type_def()->scalar_kind() === value_kind::string) {
+		if (($lookup || $expr instanceof ast_selection_expression) && $conversion === value_conversion::identity && $expr->type_def()->scalar_kind() === value_kind::string) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->guard_native_slot($place);
 			$write = function (ast_expression $arm, int $convert) use ($place) {
-				if ($arm instanceof ast_throw_expression) {
+				if ($arm->completion() === return_behavior::no_continuation) {
 					$this->write_selected_value($place, $arm);
 					return;
 				}
@@ -787,6 +787,10 @@ trait Lowered_String_Output
 				});
 				continue;
 			}
+			if ($format->output === text_output_transport::discard) {
+				$this->discard_expression($value);
+				return;
+			}
 			$this->direct_text_output($value, $format->output);
 		}
 	}
@@ -811,9 +815,6 @@ trait Lowered_String_Output
 				return;
 			case text_output_transport::tagged:
 				$this->scoped(fn() => $this->tagged_output($value));
-				return;
-			case text_output_transport::discard:
-				$this->value($value);
 				return;
 			case text_output_transport::floating:
 			case text_output_transport::unsigned_integer:

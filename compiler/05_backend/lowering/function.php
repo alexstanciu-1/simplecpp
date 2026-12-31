@@ -491,6 +491,15 @@ final class Scalar_Function_Lowering
 				$this->task_origins[count($this->function->places)] = $statement;
 			}
 			if (isset($this->function->return_kind)) Scalar_Lowering::unsupported($statement);
+			if ($statement::class === ast_local_declaration::class && $statement->initializer->completion() === return_behavior::no_continuation) {
+				$this->discard_expression($statement->initializer);
+				continue;
+			}
+			if ($statement::class === ast_assignment_statement::class && $statement->operator === null
+				&& $statement->value->completion() === return_behavior::no_continuation) {
+				$this->discard_expression($statement->value);
+				continue;
+			}
 			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->vector_output
 				&& $statement->type_def() instanceof vector_type_definition) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->function->place('element');

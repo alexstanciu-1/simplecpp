@@ -55,6 +55,10 @@ def verify(work, sdk, mode):
     app = work / 'app'
     app.mkdir()
     module = dict(name='app', general_api=True, dependencies={'runtime': {'modules': ['numeric']}})
+    if sdk:
+        # The scalar build requests numeric widths only, independently of installed SDK defaults.
+        module['dependencies']['runtime-numeric'] = dict(path=os.path.relpath(sdk / 'runtime_2/numeric.module.json', app))
+        del module['dependencies']['runtime']
     (app / 'module.json').write_text(json.dumps(module))
     (app / 'main.phs').write_text(program())
     generated = work / 'gen'

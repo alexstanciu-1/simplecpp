@@ -340,7 +340,7 @@ trait Lowered_Parallel
 	{
 		if ($range->type_def() !== type_segment_range::instance()) Scalar_Lowering::unsupported($range);
 		if ($range instanceof ast_name_expression) return $this->reference($range);
-		if ($range instanceof ast_ternary_expression || $range instanceof ast_match_expression) {
+		if ($range instanceof ast_selection_expression) {
 			$place = $this->function->place($this->range_layout());
 			$this->write_conditional($range, function (ast_expression $arm, int $conversion) use ($place) {
 				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);

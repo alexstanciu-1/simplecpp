@@ -524,12 +524,12 @@ foreach ([
 	],
 	'replace' => [
 		'$v=1; probe<int>($v,3); return $v;',
-		'function probe<T>(T &$x,T $y):void where T: Copyable%s {$x=move($y);}',
+		'#[Specialize] function probe<T>(T &$x,T $y):void where T: Copyable%s {$x=move($y);}',
 		[', Movable', '', ', Movable'], 'requires Movable',
 	],
 	'move' => [
 		'return probe<int>(3);',
-		'function probe<T>(T $x):T where T: Copyable%s {return move($x);}',
+		'#[Specialize] function probe<T>(T $x):T where T: Copyable%s {return move($x);}',
 		[', Movable', '', ', Movable'], 'requires Movable',
 	],
 	'isolation' => [
@@ -544,7 +544,7 @@ foreach ([
 	],
 	'copy' => [
 		'return probe<int>();',
-		'function probe<T>():int where T: DefaultConstructible%s {$x T; $y T=$x; return 1;}',
+		'#[Specialize] function probe<T>():int where T: DefaultConstructible%s {$x T; $y T=$x; return 1;}',
 		[', Copyable', '', ', Copyable'], 'requires Copyable',
 	],
 ] as $revision => [$main, $provider, $edits, $expected]) {

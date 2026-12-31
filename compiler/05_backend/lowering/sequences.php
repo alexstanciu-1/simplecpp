@@ -495,6 +495,7 @@ trait Lowered_Sequences
 			$this->scoped(fn() => $this->call($e, $slot));
 			return $slot;
 		}
+		if (self::explicit_selection($e)) return $this->sequence_snapshot($e->type_def(), $e);
 		if (!$e instanceof ast_index_expression) return $this->collection_place($e);
 		if (lowered_hash_storage::tryFrom(self::application_hash_field($e->receiver->type_def()) ?? '')?->entry_lifetime() === builtin_drop::sequence) {
 			$slot = $this->empty_sequence_slot($e->type_def());
@@ -957,7 +958,7 @@ trait Lowered_Sequences
 	/** Initialize and guard the destination before populating elements that may throw. */
 	private function sequence_snapshot(dense_storage_type $type, ast_expression $src): scalar_place
 	{
-		if ($src instanceof ast_ternary_expression && $src->when_true !== null && $src->type_def() === $type) {
+		if (self::explicit_selection($src) && $src->type_def() === $type) {
 			$slot = $this->empty_sequence_slot($type);
 			$element = $this->sequence_type($type);
 			$this->write_collection_conditional($src, function (ast_expression $arm) use ($type, $slot, $element) {

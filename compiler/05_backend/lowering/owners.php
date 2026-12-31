@@ -536,7 +536,7 @@ trait Lowered_Owners
 			return;
 		}
 		if ($e instanceof ast_binary_expression && $e->operator === binary_operator::coalesce
-			&& Resolved_Value::is_strong_owner($e->type_def())) {
+			&& (Resolved_Value::is_strong_owner($e->type_def()) || $e->type_def() instanceof stored_callable_source)) {
 			if ($e->left instanceof ast_index_expression && $e->left->coalescing_lookup !== null) Scalar_Lowering::unsupported($e);
 			$this->write_owner_fallback($slot, $e->left, $e->right, $e->right_conversion, $initialize);
 			return;
@@ -755,8 +755,8 @@ trait Lowered_Owners
 	/** An admitted shared view keeps the erased control pointer. Check required conversions before writing. */
 	private function write_owner_arm(scalar_place $slot, ast_expression $arm, int $conversion /** uint16 */): void
 	{
-		if ($arm instanceof ast_throw_expression) {
-			$this->throw_selected_expression($arm);
+		if ($arm->completion() === return_behavior::no_continuation) {
+			$this->discard_expression($arm);
 		} elseif (self::requires_owner($conversion)) {
 			$acquired = $this->shared_argument($arm, $conversion);
 			$this->function->instructions[] = lowered_owner_write::publish($slot, false, $acquired, consume: true);

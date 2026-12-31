@@ -110,7 +110,7 @@ enum call_qualifier: int /** uint8 */
 }
 
 /** A named callable used as an argument. The target is resolved against the expected parameter type. */
-final class ast_callable_reference extends ast_expression
+final class ast_callable_reference extends ast_expression implements reference_call_site
 {
 	/** Native non-owning stable symbol or selected static implementation. */
 	private ?named_callable_target $target = null;
@@ -193,7 +193,7 @@ final class ast_closure_capture extends ast_local_declaration
 }
 
 /** Owns the signature and body while its enclosing function owns incremental preparation. */
-final class ast_lambda_expression extends ast_expression implements statement_return_target, reference_call_node, reference_call_target
+final class ast_lambda_expression extends ast_expression implements statement_return_target, reference_call_node, reference_call_target, reference_call_site
 {
 	use ast_parameter_list;
 
@@ -324,6 +324,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) ?collection_cardinality $cardinality = null;
 	/** Prepared fact: reselect each reached prefix after the next key effect. */
 	public private(set) bool $project_cardinality = false;
+	/** Prepared fact: first written argument which exits before invocation, or null for a reachable call. */
+	public private(set) ?int $terminal_argument /** ?uint32 */ = null;
 	/** Prepared fact: evaluating the receiver or an argument can suspend this coroutine. */
 	public bool $suspending_operands = false;
 	/** Prepared fact: a direct method reprojects its retained receiver after the awaited argument. */
@@ -471,14 +473,20 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		if (!($function instanceof ast_function_declaration || $function instanceof generic_call_binding) || count($conversions) !== count($this->arguments)) {
 			throw new \LogicException('Invalid settled call');
 		}
-		$result = $function->return_type_def();
-		$this->settle_value($result instanceof class_union_type_definition ? ($result->receiver_view($this) ?? $result) : $result, null);
+		$result = $this->terminal_argument === null ? $function->return_type_def() : return_behavior::discarded(false);
+		$this->settle_value($result->call_result_type($this), null);
 		$this->function_symbol = $instance ?? $symbol;
 		$this->ancestor_dispatch = $ancestor_dispatch;
 		if (!$ancestor_dispatch && ($function instanceof generic_call_binding ? $function->receiver !== null : $function->has_receiver()) && $this->receiver?->member_type()->receiver_record() !== null) {
 			$this->receiver_access = record_access::select($this->receiver);
 		}
 		$this->conversions = $conversions;
+	}
+
+	/** Later arguments remain subject to ordinary preparation. */
+	public function stop_at_argument(int $index /** uint32 */): void
+	{
+		$this->terminal_argument ??= $index;
 	}
 
 	/** Mark the retained receiver of a qualified cooperative call. */
@@ -544,6 +552,16 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		return $this->function_symbol?->direct_signature() ?? throw new \LogicException('Call target is not settled or was removed');
 	}
 
+	public function receiver_lifetime(): receiver_lifetime
+	{
+		return $this->reference_origin() === null ? receiver_lifetime::returned : receiver_lifetime::slot;
+	}
+
+	public function value_delivery(): value_delivery
+	{
+		return $this->receiver_lifetime() === receiver_lifetime::slot ? value_delivery::copy : value_delivery::construct;
+	}
+
 	/** Return the caller's bound slot when this call yields a reference to one argument. */
 	public function reference_origin(): ?ast_local_binding
 	{
@@ -551,10 +569,10 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$slot = $function instanceof ast_function_declaration ? $function->reference_return_origin : null;
 		if ($this->function_symbol instanceof ast_local_binding) {
 			$type = $this->function_symbol->type_def();
-			$signature = $type instanceof callback_type_definition ? $type : $type->signature;
+			$signature = $type->invocation_signature();
 			$slot = $signature->reference_origin;
 		}
-		if ($this->qualifier === call_qualifier::stored_value) $slot = $this->receiver->type_def()->signature->reference_origin;
+		if ($this->qualifier === call_qualifier::stored_value) $slot = $this->receiver->type_def()->invocation_signature()->reference_origin;
 		if ($slot === null) return null;
 		$index = $this instanceof ast_named_call ? array_search($slot, $this->named->slots, true) : $slot;
 		$argument = $index === false ? null : ($this->arguments[$index] ?? null);
@@ -606,6 +624,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->cardinality = null;
 		$this->project_cardinality = false;
 		$this->suspending_operands = false;
+		$this->terminal_argument = null;
 		$this->reproject_suspended_receiver = false;
 		$this->stable_reads = 0;
 		$this->library_alias = false;

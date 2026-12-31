@@ -56,12 +56,29 @@ foreach (['result'=>value_projection::checked, 'result_or_false'=>value_projecti
 // A scoped word read is narrower than the set of fields the provider can load.
 $entry = prepare_access('class Row {public int $n; public bool $ok; public byte $tag;} '
 	. 'function make():Row {return new Row();} $a=make()->n; $b=make()->ok; $c=make()->tag; '
-	. '$rows hash<Row,string>; $d=$rows["x"]->n;');
+	. 'function &same(Row &$x):Row {return $x;} '
+	. '$rows hash<Row,string>; $d=$rows["x"]->n; $row=make(); $list vector<Row>=[$row]; '
+	. '$e=same($row)->n; $f=$list[0]->n; $g=lock(weak($row))->n; $h=(true ? $row : make())->n;');
 foreach ([0=>record_access::scoped_shared, 1=>record_access::scoped_shared,
-	2=>record_access::temporary_shared, 4=>record_access::temporary_shared] as $position => $access) {
+	2=>record_access::temporary_shared, 4=>record_access::temporary_shared,
+	7=>record_access::checked_shared, 8=>record_access::checked_shared,
+	9=>record_access::scoped_shared, 10=>record_access::temporary_shared] as $position => $access) {
 	if ($entry->body()->statements[$position]->initializer->field_access !== $access) {
 		throw new \RuntimeException("Wrong receiver lifetime at position $position");
 	}
 }
+
+// The static qualifier selects storage. Ordinary indexed preparation decides whether an operation is available.
+$qualified = <<<'PHS'
+class Bucket {
+    public static vector<int> $items=[1];
+    public static function edit():void {static::$items[0]=7;}
+}
+function pick():Bucket {return new Bucket();}
+pick()::$items[0]=3;
+Bucket::edit();
+PHS;
+prepare_access($qualified);
+reject_access($qualified . 'pick()::$items[]=3;', 'Append requires writable local storage');
 
 echo "Prepared access checks passed\n";

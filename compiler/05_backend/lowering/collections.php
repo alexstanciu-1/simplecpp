@@ -324,6 +324,65 @@ trait Lowered_Collections
 		$this->store_string($out, $this->guard_native_slot($item), owned: true);
 	}
 
+	/** A hit copies before releasing the borrow. A miss retains only the selector across the RHS.
+	 * @param list<ast_storage_write> $steps */
+	private function conditional_provider_snapshot(ast_index_compound $write, array $steps, ?\Closure $after): scalar_place
+	{
+		$this->begin_flow();
+		$entry = $write->target;
+		$type = $entry->type_def();
+		$record = $type->receiver_record() === $type;
+		$text = Lowered_Declarations::owned_text_storage($type) !== null;
+		$snapshot = fn() => match (true) {
+			$text => $this->string_literal_slot(''),
+			$record => $this->record_slot($type),
+			default => $this->empty_shared_slot()
+		};
+		$out = $snapshot();
+		$select = $this->collection_destination($entry->receiver);
+		$key = $this->hash_key($entry->index);
+		$store = $write->store_call;
+		$signature = $this->published_direct_signature($store);
+		$deliver = !$steps || $after !== null;
+		$miss = $this->label('absent');
+		$done = $this->label('selected');
+		$this->scoped(function () use ($select, $entry, $key, $miss, $type, $record, $text, $out, $deliver) {
+			$slot = $this->provider_slot($select(), $entry, $key, $miss);
+			if (Resolved_Value::allows_absence($type)) $this->branch_absent($this->slot_presence($slot, carrier_storage::of($type)), $miss);
+			if (!$deliver) return;
+			if ($text) $this->store_string($out, $slot, owned: false);
+			elseif ($record) $this->copy_record($out, $slot);
+			else $this->function->instructions[] = lowered_owner_write::publish($out, false, $slot);
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $miss;
+		foreach ([$write, ...$steps] as $i => $step) {
+			$keep = $i === count($steps) || $after !== null;
+			$this->scoped(function () use ($step, $i, $select, $store, $signature, $record, $key, $out, $keep, $entry, $text, $snapshot) {
+				$value = $keep ? $out : $snapshot();
+				if ($record) $this->copy_record($value, $this->record_source($step->value));
+				elseif ($text && $step->string_append) {
+					$this->read_provider_text($entry, $select(), $key, $value);
+					$this->append_operand($value, $step->value, $step->conversion());
+				} else {
+					$conversion = $i ? $step->conversion() : $store->conversion(1);
+					if ($text) $this->replace_string($value, $step->value, $conversion, null);
+					else $this->assign_owner($value, $step->value, $conversion);
+				}
+				$table = $select();
+				// Only the first miss permits insertion. Later writes must still find the selected key.
+				if ($i) $this->provider_slot($table, $entry, $key);
+				$this->emit_bound_call($store, $signature, null, $table, null, null, [$key, $value]);
+			});
+			if (!$i) {
+				$this->jump($done);
+				$this->function->instructions[] = $done;
+			}
+			if ($after !== null) $after($i, $out);
+		}
+		return $out;
+	}
+
 	/** Read an owned snapshot before effects, then use the provider's checked replacement operation. */
 	private function provider_update(ast_index_update|ast_index_compound $site): void
 	{
@@ -576,7 +635,7 @@ trait Lowered_Collections
 			vector_storage_kind::integers => $this->scalar_collection_operand($source),
 			vector_storage_kind::strings => $this->string_vector_operand($source, false),
 			vector_storage_kind::flags, vector_storage_kind::floating, vector_storage_kind::text_rows =>
-				$source instanceof ast_call_expression && $source->reference_origin() === null
+				self::explicit_selection($source) || ($source instanceof ast_call_expression && $source->reference_origin() === null)
 					? $this->native_snapshot($source->type_def(), $source, value_conversion::identity) : $this->collection_place($source),
 			default => $this->sequence_source($source),
 		};
@@ -642,7 +701,7 @@ trait Lowered_Collections
 	{
 		$src = $this->awaited_operand($src);
 		$integer_vector = vector_storage_kind::of($src->type_def()) === vector_storage_kind::integers;
-		if ($src instanceof prepared_mutation || ($src instanceof ast_call_expression && $src->reference_origin() === null)
+		if ($src instanceof prepared_mutation || self::explicit_selection($src) || ($src instanceof ast_call_expression && $src->reference_origin() === null)
 			|| ($src instanceof ast_index_expression && $integer_vector && native_index_layout::of($src->receiver->type_def()) === native_index_layout::table)
 			|| $src instanceof ast_collection_expression || $src instanceof ast_keyed_collection_expression) {
 			if ($integer_vector) {
@@ -1352,7 +1411,7 @@ trait Lowered_Collections
 			$this->jump($end);
 			$this->function->instructions[] = $absent;
 			$this->scoped(function () use ($source, $out) {
-				if ($source->right instanceof ast_throw_expression) $this->throw_selected_expression($source->right);
+				if ($source->right->completion() === return_behavior::no_continuation) $this->discard_expression($source->right);
 				else $this->write_string_vector($out, $source->right, value_conversion::identity);
 			});
 			$this->function->instructions[] = $end;
@@ -1381,7 +1440,7 @@ trait Lowered_Collections
 				return $snapshot;
 			});
 		}
-		if ($argument instanceof ast_ternary_expression && $argument->when_true !== null
+		if (self::explicit_selection($argument)
 			&& vector_storage_kind::of($argument->type_def()) === vector_storage_kind::strings) {
 			$slot = $this->string_vector_slot();
 			$this->write_collection_conditional($argument, function (ast_expression $arm) use ($slot) {
@@ -1497,7 +1556,7 @@ trait Lowered_Collections
 			return;
 		}
 		$source = $this->awaited_operand($source);
-		if ($source instanceof ast_ternary_expression && $source->when_true !== null
+		if (self::explicit_selection($source)
 			&& vector_storage_kind::of($source->type_def()) === vector_storage_kind::integers) {
 			$this->open_vector_slot($place);
 			$this->write_collection_conditional($source, function (ast_expression $arm) use ($place) {

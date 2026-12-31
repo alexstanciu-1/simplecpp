@@ -64,7 +64,7 @@ final class Element_Provider
 				|| $payload->scalar_kind() === value_kind::string;
 		}
 		return $type instanceof record_type_definition || $type instanceof retained_element_provider
-			|| $type instanceof native_field_value || $type instanceof owned_callable_type || $type->integer_value_bits() === 64;
+			|| $type instanceof native_field_value || $type instanceof stored_callable_source || $type->integer_value_bits() === 64;
 	}
 
 	/** An inline destination replaces one scalar independently of managed siblings. */
@@ -187,19 +187,15 @@ final class Element_Provider
 		}
 		$value = $arguments->collection_element();
 		$key = $arguments->collection_key();
-		$family = $arguments->collection_family();
-		$scalar_reset = match ($family) {
-			'vector' => type_registry::AUTHORED_SCALAR_VECTOR_RESET,
-			'hash' => type_registry::AUTHORED_SCALAR_HASH_RESET,
-			default => false,
-		};
+		// The source grant supplies the reset recipe. Keyed storage has an independent key lifetime.
+		$scalar_reset = $key === null ? type_registry::AUTHORED_SCALAR_VECTOR_RESET : type_registry::AUTHORED_SCALAR_HASH_RESET;
 		// The whole hash retires unsigned word keys through their qualified buffer.
 		$scalar_key = $key === null || ($key instanceof default_reset_type && $key->scalar_kind() !== null)
 			|| ($key->scalar_kind() === value_kind::integer && !$key->integer_is_signed() && $key->integer_value_bits() === 64);
 		if ($scalar_reset && $scalar_key && $value instanceof default_reset_type && $value->scalar_kind() !== null) {
 			return reset_intent::restore_default;
 		}
-		if (type_registry::AUTHORED_TEXT_RECORD_RESET && ($family === 'vector' || ($family === 'hash' && $key?->scalar_kind() === value_kind::string))
+		if (type_registry::AUTHORED_TEXT_RECORD_RESET && ($key === null || $key->scalar_kind() === value_kind::string)
 			&& self::text_record_reset($value)) {
 			return reset_intent::restore_default;
 		}
@@ -394,7 +390,7 @@ final class Element_Provider
 		}
 		if (generic_call_binding::collection($type)) return false;
 		// An owned target uses the ordinary retained shared slot, independent of its signature.
-		if ($type instanceof owned_callable_type) return Generic_Capabilities::supports_element($type);
+		if ($type instanceof stored_callable_source) return Generic_Capabilities::supports_element($type);
 		if ($type instanceof native_snapshot_value) {
 			if (!isset(type_registry::NATIVE_STORAGE[$type->name]) || !Generic_Capabilities::supports_element($type)) return false;
 			return Physical_Storage::describe($type, physical_position::dense_element)?->geometry->fits_shared_storage(null) === true;

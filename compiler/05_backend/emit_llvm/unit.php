@@ -150,7 +150,6 @@ final class Scalar_Llvm
 		$this->requirements = $unit->requirements;
 		$this->primitive_index = $unit->primitives['index'] ?? null;
 		if (Generic_Policy::compact_buffers()) {
-			$this->scalar_helpers['buffer_discard_one'] = "declare void @scpp_buffer_discard_one(ptr, ptr) nounwind\n";
 			foreach (['', '64'] as $suffix) {
 				$this->scalar_helpers["buffer_deliver$suffix"] = "declare void @scpp_buffer{$suffix}_deliver(ptr, ptr, ptr, ptr)\n";
 				$this->scalar_helpers["buffer_write_deliver$suffix"] = "declare void @scpp_buffer{$suffix}_write_deliver(ptr, ptr, i64, ptr, ptr)\n";

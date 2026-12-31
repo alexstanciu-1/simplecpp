@@ -37,17 +37,20 @@ trait Llvm_Boxes
 		return $flow->call("void @$name(" . implode(', ', $args) . ')', '', $actions);
 	}
 
-	/** Literal data lives in the unit. Only nonliteral snapshots require addresses in this activation.
+	/** Keep constant rows in the unit. A computed key patches a private copy after evaluating every operand.
 	 * @param lowered_cleanup_local[] $actions
 	 */
 	private function box_entries(lowered_runtime_call $step, Llvm_Control $flow, array $actions, string &$scratch): string
 	{
 		$id = $flow->name('entries');
 		$row = '{ ptr, i64, i64, ptr, i64 }';
-		$rows = [];
-		foreach ($step->box_plan->entries as $entry) {
+		$rows = $keys = [];
+		foreach ($step->box_plan->entries as $i => $entry) {
 			$key = is_string($entry->key) ? $this->literal($entry->key) : 'null';
-			$index = is_string($entry->key) ? strlen($entry->key) : $entry->key;
+			if ($entry->key instanceof lowered_runtime_argument) {
+				$keys[$i] = $entry->key;
+				$index = 0;
+			} else $index = is_string($entry->key) ? strlen($entry->key) : $entry->key;
 			$kind = $entry->kind?->value ?? 0;
 			$text = is_string($entry->payload) ? $this->literal($entry->payload) : 'null';
 			$payload = is_string($entry->payload) ? strlen($entry->payload) : $entry->payload;
@@ -57,11 +60,26 @@ trait Llvm_Boxes
 		$table = '@box.entries.' . $this->next_literal++;
 		$this->literal_definitions .= "$table = private unnamed_addr constant [$n x $row] [" . implode(', ', $rows) . "]\n";
 		$body = '';
+		if ($keys) {
+			$scratch .= "  %$id.rows = alloca [$n x $row]\n";
+			$body .= "  %$id.template = load [$n x $row], ptr $table\n  store [$n x $row] %$id.template, ptr %$id.rows\n";
+			$table = "%$id.rows";
+			foreach ($keys as $i => $key) {
+				$name = "$id.key.$i";
+				$index = self::operand($key->value);
+				if ($key->kind === 'string') {
+					[$bytes, $index] = $this->byte_span($key->value, $name, $body);
+					$body .= "  %$name.text = getelementptr $row, ptr $table, i64 $i\n  store ptr $bytes, ptr %$name.text\n";
+				}
+				$body .= "  %$name.index = getelementptr $row, ptr $table, i64 $i, i32 1\n  store i64 $index, ptr %$name.index\n";
+			}
+		}
 		$saved = 'null';
 		if ($step->arguments) {
 			$saved = "%$id";
 			$scratch .= "  $saved = alloca ptr, i64 " . count($step->arguments) . "\n";
 			foreach ($step->arguments as $i => $arg) {
+				if ($arg->kind !== $step->result->type) continue;
 				$slot = self::operand($arg->value);
 				$body .= "  %$id.$i = getelementptr ptr, ptr $saved, i64 $i\n  store ptr $slot, ptr %$id.$i\n";
 			}

@@ -160,7 +160,7 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	/** Weak maps preserve their own liveness policy and never bind to the standard map provider. */
 	private static function projected_container(type_definition $type): bool
 	{
-		return $type instanceof native_index_storage_type && !$type instanceof weak_hash_type;
+		return $type instanceof native_index_storage_type && $type->supports_standard_projection();
 	}
 }
 
@@ -200,9 +200,9 @@ class runtime_overloads implements published_runtime_call
 	/** Rank an exact selector before its published payload projection. @param array<string,runtime_function> $variants */
 	public function selector_type(type_definition $source, array $variants /** array<string,runtime_function> */, flavor $flavor): type_definition
 	{
-		if ($this->variant($source, $variants) !== null || !$source instanceof carrier_type_definition) return $source;
+		if ($this->variant($source, $variants) !== null || $source->operand_payload() === $source) return $source;
 		if ($flavor !== flavor::php || ($this->project_selector && $source->result_protocol() !== null)) {
-			return $this->project_selector ? $source->payload_type : $source;
+			return $this->project_selector ? $source->operand_payload() : $source;
 		}
 
 		$payload = $source->result_protocol() === null ? Resolved_Value::implicit_nullable_payload($source) : carrier_operand_payload($source);
@@ -500,7 +500,8 @@ final class prepared_collection_scan extends runtime_function
 		$this->delivery = scan_delivery::read;
 		$element = $read?->type_def();
 		$receiver = $source->member_type();
-		if ($element instanceof record_type_definition && $receiver instanceof published_collection_application && $receiver->standard_arguments()) {
+		if ($element !== null && Resolved_Value::record_layout($element) === $element
+			&& $receiver instanceof published_collection_application && $receiver->standard_arguments()) {
 			$this->delivery = $predicate && !$needle && ($element->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)
 				? scan_delivery::cursor : scan_delivery::snapshot;
 		}

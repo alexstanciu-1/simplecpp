@@ -33,6 +33,11 @@ final class generator_type_definition extends type_definition implements iterabl
 	}
 
 	/** METHODS */
+	public function supports_callback_component(passing_mode $mode): bool
+	{
+		return false;
+	}
+
 	public function supports_selection_result(): bool
 	{
 		return false;

@@ -13,7 +13,7 @@ final class generic_parameter_type extends type_definition
 	use hash_family_cache;
 
 	/** PROPERTIES */
-	private ?type_definition $vector = null;
+	private ?type_definition $positional = null;
 	private int $flags /** uint32 */;
 
 	/** CONSTRUCTOR */
@@ -108,8 +108,11 @@ final class generic_parameter_type extends type_definition
 
 	public function collection_type(string $family, ?type_definition $key): ?type_definition
 	{
-		if ($family !== 'vector' || !$this->promises(Generic_Capabilities::ELEMENT)) return null;
-		return $this->vector ??= type_registry::application_collection($family, $this, null);
+		if ($key !== null || !$this->promises(Generic_Capabilities::ELEMENT)) return null;
+		if ($this->positional?->collection_family() === $family) return $this->positional;
+		$collection = type_registry::application_collection($family, $this, null);
+		if (native_index_layout::of($collection) !== native_index_layout::dense) return null;
+		return $this->positional = $collection;
 	}
 
 	public function supports_inferred_local(): bool
@@ -251,10 +254,11 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			return $result;
 		}
-		if ($type instanceof owned_callable_type
-			&& array_any([$type->signature->result, ...$type->signature->inputs], Generic_Capabilities::symbolic(...))) {
-			$signature = $this->substitute($binders, $type->signature, $symbols, $dependencies);
-			return $signature instanceof callback_type_definition ? new owned_callable_type($signature) : null;
+		if ($type instanceof stored_callable_source) {
+			$original = $type->invocation_signature();
+			if (!array_any([$original->result, ...$original->inputs], Generic_Capabilities::symbolic(...))) return $type;
+			$signature = $this->substitute($binders, $original, $symbols, $dependencies);
+			return $signature instanceof callback_type_definition ? callable_signature_index::element($signature) : null;
 		}
 		if ($type instanceof callback_type_definition) {
 			$result = $this->substitute($binders, $type->result, $symbols, $dependencies);
@@ -275,7 +279,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$owner = $element->buffer_type($type->wide, $type->inline);
 			return $owner->storage_bound() <= Generic_Capabilities::FRAME_BYTES ? $owner : null;
 		}
-		if ($type instanceof native_index_storage_type && !$type instanceof weak_hash_type) {
+		if ($type instanceof native_index_storage_type && $type->supports_standard_projection()) {
 			$value = $this->substitute($binders, $type->collection_element(), $symbols, $dependencies);
 			$key = $type->collection_key();
 			if ($key !== null) {
@@ -530,7 +534,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 
 	public static function collection(type_definition $type): bool
 	{
-		return $type instanceof dense_storage_type || (native_index_layout::of($type) === native_index_layout::table && !$type instanceof weak_hash_type);
+		return $type instanceof dense_storage_type || (native_index_layout::of($type) === native_index_layout::table && $type->supports_standard_projection());
 	}
 
 	/** Borrowed collection addresses are opaque. Preserve specialization outside the qualified providers. */

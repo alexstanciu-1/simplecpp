@@ -16,6 +16,8 @@ export function implode_strings(const string &$separator, const vector<string> &
     return join_strings($array, $separator);
 }
 
+// These two exports bind distinct physical key tables for the private traversal.
+#[Specialize]
 function join_map<K>(const hash<string,K> &$values, const string &$separator):string where K:HashKey {
     $result string = "";
     $first = true;

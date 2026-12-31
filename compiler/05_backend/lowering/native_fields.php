@@ -61,7 +61,7 @@ trait Lowered_Native_Fields
 		}
 		if ($type->runtime_field($field->field) !== $field->type_def()) Scalar_Lowering::unsupported($field);
 		$carrier = $source->member_borrow;
-		if ($carrier?->family === 'result') {
+		if ($carrier?->result_protocol()?->has_error_alternative()) {
 			$from = $this->runtime_carrier_operand($source);
 			$member = $field->field . ($type instanceof runtime_field_getters ? '()' : '');
 			$payload = $carrier->lower_cpp_borrow('input');

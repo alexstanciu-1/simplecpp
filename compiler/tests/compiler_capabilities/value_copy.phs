@@ -1,3 +1,4 @@
+#[Specialize]
 function duplicate<T>(T $input):T where T: Copyable {
     $out T = $input;
     return $out;

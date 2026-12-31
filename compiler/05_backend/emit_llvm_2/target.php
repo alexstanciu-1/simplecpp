@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/../lowering/requirements.php';
 require_once __DIR__ . '/cooperative_archive.php';
 require_once __DIR__ . '/sparse_provider.php';
 require_once __DIR__ . '/worker_archive.php';

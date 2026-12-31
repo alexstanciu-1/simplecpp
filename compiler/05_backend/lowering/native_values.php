@@ -170,7 +170,7 @@ trait Lowered_Native_Values
 	{
 		$type = $source->type_def();
 		return $conversion === (value_conversion::EXTRACT | value_conversion::identity) && $type instanceof carrier_type_definition
-			&& (in_array($type->family, ['result', 'result_or_false', 'result_or_bool'], true) || self::nullable_native_vector($type) || self::nullable_hash($type) || self::native_nullable_handle_signature($type)) && $type->payload_type === $target;
+			&& ($type->result_protocol() !== null || self::nullable_native_vector($type) || self::nullable_hash($type) || self::native_nullable_handle_signature($type)) && $type->payload_type === $target;
 	}
 
 	/** Materialize a native carrier for a runtime call. */
@@ -194,7 +194,7 @@ trait Lowered_Native_Values
 			$this->write_native_value($slot, $type, $source, value_conversion::identity);
 			return $slot;
 		}
-		if (($source instanceof ast_ternary_expression || $source instanceof ast_match_expression)
+		if (($source instanceof ast_selection_expression)
 			&& $type instanceof carrier_type_definition && self::native_value($type)) {
 			if (self::string_result_carrier($type)) return $this->error_value($source, 'result_string');
 			$slot = $this->opaque_slot($type);
@@ -251,11 +251,10 @@ trait Lowered_Native_Values
 			return $this->guard_native_slot($slot);
 		}
 		if (!field_lifetime::guarded($name)) return null;
-		if ($source instanceof ast_match_expression || ($source instanceof ast_ternary_expression && $source->when_true !== null)) {
+		if (self::explicit_selection($source)) {
 			$slot = $this->guarded_native_slot($name);
 			$this->write_conditional($source, function (ast_expression $arm, int $convert) use ($slot, $type) {
-				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
-				else $this->commit_field($slot, $this->native_snapshot($type, $arm, $convert));
+				$this->commit_field($slot, $this->native_snapshot($type, $arm, $convert));
 			});
 			return $slot;
 		}
@@ -396,12 +395,11 @@ trait Lowered_Native_Values
 			$this->function->define(scalar_opcode::result_copy_payload, [$slot, $this->runtime_carrier_operand($source)]);
 			return;
 		}
-		if ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) {
+		if ($source instanceof ast_selection_expression) {
 			if ($conversion !== value_conversion::identity || $source->type_def() !== $target) Scalar_Lowering::unsupported($source);
 			if ($source instanceof ast_ternary_expression && $source->when_true === null) $this->write_result_elvis($slot, $source);
 			else $this->write_conditional($source, function (ast_expression $arm, int $convert) use ($slot, $target) {
-				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
-				else $this->write_native_value($slot, $target, $arm, $convert);
+				$this->write_native_value($slot, $target, $arm, $convert);
 			});
 			return;
 		}

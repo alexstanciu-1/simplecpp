@@ -112,7 +112,7 @@ trait Lowered_Errors
 	public static function boxed_result_slot(type_definition $type): ?string
 	{
 		if (!inline_box_type_definition::has_private_json_probe() || !$type instanceof carrier_type_definition
-			|| $type->family !== 'result' || !$type->payload_type instanceof inline_box_type_definition) return null;
+			|| !$type->result_protocol()?->has_error_alternative() || !$type->payload_type instanceof inline_box_type_definition) return null;
 		return 'result_' . $type->payload_type->name;
 	}
 
@@ -233,11 +233,10 @@ trait Lowered_Errors
 			$weak = $this->reference($e->operand);
 			if ($derived) $this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::lock, $weak, null, false);
 			else $this->function->define(scalar_opcode::error_lock, [$slot, $weak]);
-		} elseif (($e instanceof ast_ternary_expression || $e instanceof ast_match_expression) && $same && $conversion === value_conversion::identity) {
+		} elseif (($e instanceof ast_selection_expression) && $same && $conversion === value_conversion::identity) {
 			if ($e instanceof ast_ternary_expression && $e->when_true === null) $this->write_result_elvis($slot, $e);
 			else $this->write_conditional($e, function (ast_expression $arm, int $convert) use ($slot, $type) {
-				if ($arm instanceof ast_throw_expression) $this->write_selected_value($slot, $arm);
-				else $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]);
+				$this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]);
 			});
 		} elseif ($type === 'exception' && $exact && ($binding = self::originless_error($e)) !== null) {
 			$message = $this->string_operand($e->runtime_operands($binding)[0]);

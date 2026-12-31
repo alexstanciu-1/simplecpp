@@ -177,6 +177,12 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->requires_constructor_inputs() ? default_construction::deferred : default_construction::record;
 	}
 
+	/** A callback borrows an ordinary inline record. Published collection slots qualify separately. */
+	public function supports_callback_component(passing_mode $mode): bool
+	{
+		return $mode === passing_mode::readonly_reference;
+	}
+
 	/** A matching declaration name or field shape never grants a standard role. */
 	public function standard_arguments(): ?standard_collection_arguments
 	{
@@ -308,9 +314,9 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Inferred new owns a shared allocation. An exact destination may select inline or unique storage. */
 	public function construction_type(?type_definition $destination): type_definition
 	{
-		if ($destination instanceof nullable_record_type_definition) $destination = $destination->payload_type;
+		$destination = Resolved_Value::optional_payload($destination) ?? $destination;
 		if ($destination === $this || $this->declaration->is_restricted_union) return $this;
-		if ($destination instanceof unique_record_type_definition && $destination->payload === $this) return $destination;
+		if (Resolved_Value::owner_mode($destination) === value_storage_mode::unique && Resolved_Value::payload($destination) === $this) return $destination;
 		return $this->required;
 	}
 
@@ -431,8 +437,7 @@ final class record_type_definition extends inheritable_type_definition implement
 			foreach ($this->declaration->variants as $variant) {
 				foreach ($variant->payloads as $payload) {
 					$type = Type_Resolution::named($payload->written, $symbols, $this->declaration->namespace, $this, $this->dependencies);
-					$required_object = $type instanceof shared_record_type_definition && $type->required
-						&& !$type->payload->exception_descendant();
+					$required_object = Resolved_Value::required_shared_payload($type)?->exception_descendant() === false;
 					if (!$required_object && !$type?->supports_enum_payload()) {
 						throw new diagnostic($payload->source(), $payload->byte_start(), 'Unsupported enum payload type: ' . $payload->written->spelling());
 					}
@@ -568,12 +573,12 @@ final class record_type_definition extends inheritable_type_definition implement
 					continue;
 				}
 				$type = Type_Resolution::storage($field->type_reference, $symbols, $this->declaration->namespace, $this, $this->dependencies);
-				if ($type instanceof unique_record_type_definition) {
+				if (Resolved_Value::owner_mode($type) === value_storage_mode::unique) {
 					throw new diagnostic($field->source(), $field->type_reference->byte_start(), 'Instance fields with unique owners require move-only aggregate support');
 				}
 				if ($type !== null && $this->declaration->kind === record_kind::structure) {
 					$type = self::struct_field_type($type);
-				} elseif ($type instanceof shared_record_type_definition && $type->required
+				} elseif (Resolved_Value::required_shared_payload($type) !== null
 					&& !$data_input && $field->initializer === null && !isset($this->declaration->methods['__construct'])) {
 					throw new diagnostic($field->source(), $field->byte_start(), 'Required property needs a constructor: ' . $field->short_name);
 				}
@@ -598,7 +603,7 @@ final class record_type_definition extends inheritable_type_definition implement
 				} elseif ($type instanceof nullable_record_type_definition) {
 					$type->payload_type->prepare_layout($symbols, $active, $work, $failed);
 					$type->payload_type->require_carrier_storage($field);
-				} elseif (!($type instanceof record_handle_definition) && !$type?->supports_instance_field()) {
+				} elseif (Resolved_Value::owner_mode($type) === null && !$type?->supports_instance_field()) {
 					throw new diagnostic($field->source(), $field->type_reference->byte_start(),
 						'Unsupported instance field type: ' . $field->type_reference->spelling());
 				}
@@ -1184,8 +1189,13 @@ final class record_type_definition extends inheritable_type_definition implement
 		return $this->async_task() !== null;
 	}
 
+	public function supports_cooperative_parameter(): bool
+	{
+		return $this->supports_cooperative_word_parameter();
+	}
+
 	/** Cooperative frames can copy flat word records and tagged word payloads without active cleanup. */
-	public function supports_cooperative_word_parameter(): bool
+	private function supports_cooperative_word_parameter(): bool
 	{
 		if (!$this->supports_storage() || !$this->supports_inline_layout() || !$this->supports_value_copy()
 			|| $this->base() !== null || $this->application !== null || $this->declaration->kind !== record_kind::structure
@@ -1400,7 +1410,7 @@ final class record_type_definition extends inheritable_type_definition implement
 	/** Struct fields permit an empty class handle even when a value of the declared type requires presence. */
 	public static function struct_field_type(type_definition $declared): type_definition
 	{
-		return $declared instanceof shared_record_type_definition && $declared->required ? $declared->payload->shared : $declared;
+		return Resolved_Value::required_shared_payload($declared)?->shared ?? $declared;
 	}
 
 	/** Prepare each nested layout dependency in storage order, with the caller's active cycle path.
@@ -1459,6 +1469,11 @@ abstract class record_handle_definition extends type_definition implements modif
 	}
 
 	public function supports_async_parameter(): bool
+	{
+		return true;
+	}
+
+	public function supports_cooperative_parameter(): bool
 	{
 		return true;
 	}
@@ -1823,6 +1838,11 @@ final class class_union_type_definition extends type_definition implements recor
 		return $this->base->cpp_type();
 	}
 
+	public function call_result_type(ast_expression $site): type_definition
+	{
+		return $this->receiver_view($site) ?? $this;
+	}
+
 	/** A member receiver uses the native base view; forwarding a whole field retains the closed contract. */
 	public function receiver_view(ast_expression $value): ?shared_record_type_definition
 	{
@@ -1857,8 +1877,8 @@ final class class_union_type_definition extends type_definition implements recor
 	{
 		$source = $value->type_def();
 		if ($source === $this) return value_conversion::identity;
-		if ($source instanceof shared_record_type_definition && $source->required
-			&& ($source->payload->derives_from($this->first) || $source->payload->derives_from($this->second))) {
+		$payload = Resolved_Value::required_shared_payload($source);
+		if ($payload !== null && ($payload->derives_from($this->first) || $payload->derives_from($this->second))) {
 			return $source === $this->base ? value_conversion::identity : value_conversion::owner_view;
 		}
 		throw new diagnostic($value->source(), $value->byte_start(), 'Argument must belong to ' . $this->name);
@@ -1899,6 +1919,11 @@ final class intersection_type_definition extends type_definition implements reco
 		return 'scpp_intersection_' . bin2hex($this->name);
 	}
 
+	public function supports_callback_component(passing_mode $mode): bool
+	{
+		return false;
+	}
+
 	/** Select the occurrence's shared receiver before ordinary field or method preparation. */
 	public function receiver_view(ast_name_expression $syntax, scope $symbols, ast_function_body $body, ?Dependency_Watches $dependencies): ?shared_record_type_definition
 	{
@@ -1924,8 +1949,8 @@ final class intersection_type_definition extends type_definition implements reco
 			if ($from->base->payload->derives_from($this->capability->payload)) return value_conversion::intersection_base;
 			if ($from->capability->payload->derives_from($this->capability->payload)) return value_conversion::intersection_capability;
 		}
-		if ($from instanceof shared_record_type_definition && $from->required && $from->payload->derives_from($this->base->payload)
-			&& $from->payload->derives_from($this->capability->payload)) return value_conversion::owner_view;
+		$payload = Resolved_Value::required_shared_payload($from);
+		if ($payload?->derives_from($this->base->payload) && $payload->derives_from($this->capability->payload)) return value_conversion::owner_view;
 		throw new diagnostic($value->source(), $value->byte_start(), 'Argument must statically satisfy ' . $this->name);
 	}
 

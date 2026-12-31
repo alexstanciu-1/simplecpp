@@ -10,8 +10,9 @@ final class Stringable_Contract
     public static function target(type_definition $type, scope $symbols, bool $fallback = false): runtime_function|ast_function_declaration|null
     {
         $interface = $symbols->stringable;
-        if ($type instanceof shared_record_type_definition && $type->required && $interface !== null
-            && $type->payload->derives_from($interface->definition)) {
+        $payload = Resolved_Value::shared_payload($type);
+        if ($payload !== null && !Resolved_Value::allows_absence($type) && $interface !== null
+            && $payload->derives_from($interface->definition)) {
             return $interface->methods[self::METHOD];
         }
         return $type->native_string_formatter($fallback);

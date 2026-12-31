@@ -139,6 +139,18 @@ final class record_projection
 		$this->reads["$id/$field"] = true;
 	}
 
+	/** A receiver passes a field address directly. The binding must preserve the declared slot.
+	 * @param list<type_definition> $binders */
+	public function writable_receiver_field(ast_field_expression $field, array $binders /** list<type_definition> */): bool
+	{
+		$slot = Physical_Storage::binding_position($field->type_def(), $binders);
+		if (!is_int($slot) || !$this->require_type($field->type_def(), $binders)) return false;
+		$this->exact[$slot] = true;
+		$this->read($field->receiver, $field->field);
+		$this->write_receiver();
+		return true;
+	}
+
 	/** A struct field can admit absence even when the substituted value requires presence.
 	 * @param list<type_definition> $binders */
 	public function field_use(ast_expression $value, array $binders): void

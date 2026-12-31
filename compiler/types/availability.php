@@ -1926,7 +1926,7 @@ final class type_availability
 	{
 		if ($this->allows($module)) return true;
 		return !$type instanceof native_sequence_reader_type
-			&& !($type instanceof record_type_definition && $type->application?->origin->standard_family !== null);
+			&& !((Resolved_Value::record_layout($type) === $type) && $type->application?->origin->standard_family !== null);
 	}
 
 	/** Test the final binding after selector projection and any rewrite of input modes. */

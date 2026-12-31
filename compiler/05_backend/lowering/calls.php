@@ -64,6 +64,10 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
+		if ($site->terminal_argument !== null) {
+			$this->scoped(fn() => $this->arguments($site, $this->published_direct_signature($site), false));
+			return;
+		}
 		if ($site->runtime_binding() instanceof result_error_function
 			&& (($this->authored_text_result() && self::string_result_carrier($site->receiver->type_def()))
 				|| self::boxed_result_slot($site->receiver->type_def()) !== null
@@ -767,7 +771,7 @@ trait Scalar_Calls
 			return $this->function->load($result);
 		}
 		if ($source->type_def() instanceof segment_type) return $this->function->define(scalar_opcode::segment_size, [$this->reference($source)]);
-		if (self::box_kind($source->type_def()) !== null) return $this->function->define(scalar_opcode::box_size, [$this->reference($source)]);
+		if (self::box_kind($source->type_def()) !== null) return $this->function->define(scalar_opcode::box_size, [$this->box_operand($source)]);
 		if (self::native_collection($source->type_def())) {
 			$out = $this->function->place();
 			$this->scoped(fn() => $this->function->instructions[] = $this->native_collection_call($source, 'size', null, $out));
@@ -1087,6 +1091,10 @@ trait Scalar_Calls
 		$last_effect = $this->staged_record_boundary($site, $signature, $target instanceof ast_function_declaration ? $target : null, $binding);
 
 		foreach ($operands as $i => $operand) {
+			if ($site instanceof ast_call_expression && $site->terminal_argument === $i) {
+				$this->discard_expression($operand);
+				return [];
+			}
 			if (isset($saved[$i])) {
 				$args[$i] = $saved[$i];
 				continue;

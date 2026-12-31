@@ -138,11 +138,14 @@ trait Lowered_Field_Places
 	private function projected_member_store(ast_field_assignment $write, ?scalar_place $result = null,
 		array $steps /** list<ast_assignment_statement> */ = []): void
 	{
-		$target = $this->projected_member_place($write->target, true, $member);
+		$member = null;
+		$target = $write->target->receiver instanceof ast_this_expression
+			? $this->field_source($write->target->receiver)[$write->target->field]
+			: $this->projected_member_place($write->target, true, $member);
 		$type = $write->target->type_def();
 		$descriptor = $this->element_descriptor($type);
 		$this->commit_element_steps([$write, ...$steps], $type, $result, function (scalar_place $slot) use ($target, $descriptor, $member) {
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $target, $slot, $descriptor, member: $member);
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $target, $slot, $descriptor, destination_parameter: $member === null, member: $member);
 		});
 	}
 

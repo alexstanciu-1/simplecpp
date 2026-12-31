@@ -7,13 +7,13 @@ namespace scpp\compiler;
 final class Llvm_Generic_Lifetime
 {
 	/** Release an acquired local through its binder. */
-	public static function drop(lowered_cleanup_local $local, string $id): string
+	public static function drop(Scalar_Llvm $unit, lowered_cleanup_local $local, string $id): string
 	{
 		$d = $local->destructor->descriptor;
 		if ($local->destructor->private_range) {
 			$provider = $local->destructor->private_range;
 			$layout = $local->activate_result ? "@g_buffer_$provider" : "%$provider";
-			return "  call void @scpp_buffer_discard_one(ptr $layout, ptr %$local->name) nounwind\n";
+			return "  call void @{$unit->declare_private_discard()}(ptr $layout, ptr %$local->name) nounwind\n";
 		}
 		if ($local->activate_result) {
 			return "  %$id = load ptr, ptr getelementptr (%g.desc, ptr @g_$d, i32 0, i32 3)\n"

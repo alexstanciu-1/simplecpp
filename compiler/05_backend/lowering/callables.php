@@ -50,6 +50,7 @@ final class Lowered_Callables
 			if ($mode !== passing_mode::value || !self::synchronous_value($input, $collections)) return false;
 		}
 		return $type->result->return_behavior() === return_behavior::no_value || self::synchronous_value($type->result, $collections)
+			|| ($type->result instanceof stored_callable_source && !$owned)
 			|| ($owned && $type->result->scalar_kind() === value_kind::string && count($type->inputs) === 1
 				&& $type->input_mode(0) === passing_mode::value && Type_Resolution::authored_callback_collection($type->inputs[0]));
 	}
@@ -121,7 +122,7 @@ final class Lowered_Callables
 		$record_output = $type->reference_origin === null && $type->result instanceof record_type_definition
 			&& ($closure || Lowered_Declarations::collection_record($type->result))
 			&& $type->result->declaration->method('__destruct') === null;
-		$owner_output = Lowered_Declarations::signature_owner($type->result);
+		$owner_output = Lowered_Declarations::retained_owner($type->result);
 		$carrier_output = $local_closure && $type->reference_origin === null && $type->result instanceof nullable_type_definition
 			? carrier_storage::direct_name($type->result) : null;
 		$native_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::callback_snapshot($type->result);
@@ -228,7 +229,7 @@ final class Lowered_Callables
 			}
 		}
 		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot,
-			owner_payloads: $owners, owner_result_payload: $owner_output !== null ? $type->result->payload->name : null,
+			owner_payloads: $owners, owner_result_payload: $owner_output !== null ? Resolved_Value::payload($type->result)->name : null,
 			native_headers: array_unique($native_headers), default_symbols: $symbols,
 			native_result_storage: $native_output ? $type->result : null,
 			record_result: $record_output && Lowered_Declarations::managed_record($type->result),

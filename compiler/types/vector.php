@@ -184,6 +184,11 @@ abstract class vector_type_definition extends dense_storage_type implements inde
 		return "($receiver).scpp_escape_read_slot($index)";
 	}
 
+	public function supports_standard_projection(): bool
+	{
+		return true;
+	}
+
 	public function collection_family(): string
 	{
 		return 'vector';

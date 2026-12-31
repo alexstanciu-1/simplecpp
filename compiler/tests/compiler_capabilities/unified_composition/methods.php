@@ -507,8 +507,15 @@ function paired_cases(): Generator
 	}
 }
 
+/** Box fields are optional storage. Shared binding checks the field descriptor before an exact borrow can be prepared. */
+function box_borrow_diagnostic(bool $strict_descriptors, string $bindings): string
+{
+	if (!$strict_descriptors) return 'Reference argument requires exact storage type Box';
+	return "Unavailable descriptor for Duo::probe<$bindings> because the record cannot provide the required field operations (plan.record_provider at ";
+}
+
 /** Equality follows each independent binder through local comparisons and forwarded calls. */
-function predicate_cases(): Generator
+function predicate_cases(bool $strict_descriptors): Generator
 {
 	$types = equality_samples();
 	$constraints = ' where A:Element,Equatable,B:Element,Equatable';
@@ -532,7 +539,8 @@ function predicate_cases(): Generator
 			$fn = (str_contains($body,'inner')?$equal:'').duo($params,$body,$constraints);
 			if (($a==='Box' && str_contains($body,'inner<A>')) || ($b==='Box' && str_contains($body,'inner<B>'))) {
 				// A bare class in a struct has optional storage. Retain the original mismatch and its exact counterpart.
-				yield "$family/$a,$b,$c" => [$fn.$runs,'',null,'Reference argument requires exact storage type Box'];
+				$bindings = $a === 'Box' ? 'A=Box, B=int16, C=string' : 'A=bool_t, B=Box, C=int16';
+				yield "$family/$a,$b,$c" => [$fn.$runs,'',null,box_borrow_diagnostic($strict_descriptors,$bindings)];
 				$optional = str_replace([' Box=', '<Box,', ',Box>'], [' ?Box=', '<?Box,', ',?Box>'], $runs);
 				yield "$family/optional-$a,$b,$c" => [$fn,$optional,'$r && !$s && !$t && !$u'];
 			} else yield "$family/$a,$b,$c" => [$fn,$runs,'$r && !$s && !$t && !$u'];
@@ -808,7 +816,7 @@ function combined_cases(): Generator
 }
 
 /** One open receiver sees either required or optional class arguments. Copies of the entire record preserve empty fields. */
-function presence_cases(): Generator
+function presence_cases(bool $strict_descriptors): Generator
 {
 	$compare = 'function inner<T>(const T &$x,const T &$y):bool where T:Element,Equatable {return $x===$y;}';
 	$value = 'function inner<T>(T $x,T $y):bool where T:Element,Equatable {return $x===$y;}';
@@ -839,7 +847,7 @@ function presence_cases(): Generator
 			$fn = $helper.$head.($parts[3]??'').'public function probe<C>(C $unused,const A &$expected):'.$result.' {'.$body.'}}';
 			$id = "presence_$family/$state,$binding";
 			if ($binding==='Box' && in_array($family,['borrow','viaBorrow'],true)) {
-				yield $id => [$fn.$start.$call,'',null,'Reference argument requires exact storage type Box'];
+				yield $id => [$fn.$start.$call,'',null,box_borrow_diagnostic($strict_descriptors,'A=Box, B=int64, C=bool_t')];
 				continue;
 			}
 			$missing = $binding==='Box' && $state==='empty';

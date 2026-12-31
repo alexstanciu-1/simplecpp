@@ -144,7 +144,7 @@ trait Scalar_Expressions
 	}
 
 	/** Use the prepared lifetime policy when a write selects its field. */
-	private function field_write_destination(ast_field_expression|ast_name_expression $field): scalar_place
+	private function field_write_destination(ast_field_expression|ast_name_expression|ast_call_expression $field): scalar_place
 	{
 		return $field instanceof ast_field_expression && $field->write_selection === field_write_selection::retain_before_rhs
 			? $this->record_field_place($field, retain_shared: true) : $this->assignable_place($field);
@@ -391,7 +391,7 @@ trait Scalar_Expressions
 		if ($value instanceof ast_keyword_expression && in_array($value->word, ['true', 'false'], true)) return (int)($value->word === 'true');
 		if ($value->type_def() === type_segment_range::instance()) return $this->function->load($this->range_place($value));
 		if ($value instanceof ast_comparison_chain || $value instanceof ast_binary_expression && $value->operator->membership()) return $this->truth_word($value);
-		if ($value instanceof ast_match_expression || $value instanceof ast_ternary_expression || $value instanceof ast_not_expression
+		if ($value instanceof ast_selection_expression || $value instanceof ast_not_expression
 			|| ($value instanceof ast_binary_expression && ($value->operator->lazy() || self::predicate($value->operator) !== null))) {
 			$type = $value->type_def();
 			if (!Lowered_Declarations::word_value($type) && !$type instanceof record_type_definition) Scalar_Lowering::unsupported($value);

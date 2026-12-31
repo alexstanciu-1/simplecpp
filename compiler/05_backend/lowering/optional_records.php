@@ -203,7 +203,7 @@ trait Lowered_Optional_Records
 			$this->call_optional_record($source, $result->storage);
 			return $result;
 		}
-		if (($source instanceof ast_ternary_expression || $source instanceof ast_match_expression)
+		if (($source instanceof ast_selection_expression)
 			&& self::record_carrier($storage)) {
 			$result = $this->optional_record_storage($storage, $source);
 			$this->write_optional_record($result, $source, value_conversion::identity);
@@ -823,12 +823,12 @@ trait Lowered_Optional_Records
 	{
 		$source = $this->awaited_operand($source);
 		$this->scoped(function () use ($slot, $source, $conversion, $fresh) {
-			if ($source instanceof ast_throw_expression) {
+			if ($source->completion() === return_behavior::no_continuation) {
 				$this->write_selected_value($slot->storage, $source);
 				return;
 			}
 			if ($conversion === value_conversion::identity
-				&& ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression)) {
+				&& ($source instanceof ast_selection_expression)) {
 				if ($source instanceof ast_ternary_expression && $source->when_true === null && self::record_carrier($source->condition->type_def())) {
 					$this->write_inline_record_elvis($slot, $source);
 				} else {

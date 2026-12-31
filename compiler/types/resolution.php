@@ -43,7 +43,7 @@ final class Type_Resolution
 		?Dependency_Watches $dependencies): ?type_definition
 	{
 		if ($syntax->name === 'function' && $syntax->first_child !== null) {
-			return new owned_callable_type(self::callback_signature($syntax, $symbols, $namespace, $watcher, $dependencies));
+			return callable_signature_index::element(self::callback_signature($syntax, $symbols, $namespace, $watcher, $dependencies));
 		}
 		$bound = $syntax->first_child?->next_sibling;
 		if ($syntax->name !== 'buffer' && $bound instanceof ast_extent_reference) {
@@ -91,7 +91,7 @@ final class Type_Resolution
 			}
 			if ($is_parameter || ($syntax === $function->return_type_reference && !$function->returns_reference)) {
 				$function->watch_signature($dependencies);
-				return new owned_callable_type(self::callback_signature($syntax, $symbols, $function->namespace, $watcher, $dependencies));
+				return callable_signature_index::element(self::callback_signature($syntax, $symbols, $function->namespace, $watcher, $dependencies));
 			}
 		}
 		if ($syntax instanceof ast_compound_type_reference) {
@@ -102,7 +102,7 @@ final class Type_Resolution
 			$left = self::signature($syntax->first_child, $symbols, $function, $dependencies, watcher: $watcher);
 			$right = self::signature($syntax->first_child->next_sibling, $symbols, $function, $dependencies, watcher: $watcher);
 
-			if ($left instanceof shared_record_type_definition && $right instanceof shared_record_type_definition && $left->required && $right->required) {
+			if (Resolved_Value::required_shared_payload($left) !== null && Resolved_Value::required_shared_payload($right) !== null) {
 				if ($left->payload->declaration->kind === record_kind::interface_type) [$left, $right] = [$right, $left];
 				if ($left->payload->declaration->kind === record_kind::class_type && $right->payload->declaration->kind === record_kind::interface_type) {
 					return $left->payload->intersection($right);
@@ -197,8 +197,8 @@ final class Type_Resolution
 		$first = $syntax->first_child;
 		$left = self::named($first, $symbols, $namespace, $watcher, $dependencies);
 		$right = self::named($first->next_sibling, $symbols, $namespace, $watcher, $dependencies);
-		if ($left instanceof shared_record_type_definition && $right instanceof shared_record_type_definition
-			&& $left->required && $right->required && $left !== $right
+		if (Resolved_Value::required_shared_payload($left) !== null && Resolved_Value::required_shared_payload($right) !== null
+			&& $left !== $right
 			&& $left->payload->declaration->kind === record_kind::class_type && $right->payload->declaration->kind === record_kind::class_type) {
 			$union = $left->payload->class_union($right->payload);
 			if ($union !== null) return $union;
@@ -227,7 +227,7 @@ final class Type_Resolution
 		$variadic = null;
 		$boxed_part = $owner_part = $collection_part = null;
 		for ($part = $syntax->first_child; $part !== null; $part = $part->next_sibling) {
-			$type = self::named($part, $symbols, $namespace, $watcher, $dependencies, $types === []);
+			$type = self::named($part, $symbols, $namespace, $watcher, $dependencies, $types === [], allow_owned_callable: $types === []);
 			if ($types !== [] && $type !== null) self::require_parameter($type, $part);
 			if ($part instanceof ast_variadic_type_reference) {
 				if ($types === [] || !self::supports_variadic_pack($type)) {
@@ -418,8 +418,7 @@ final class Type_Resolution
 	{
 		if ($mode === passing_mode::value && self::authored_callback_collection($type)) return true;
 		if ($type !== null) $type = self::published_collection($type) ?? $type;
-		return $type !== null && !($type instanceof generator_type_definition || ($type instanceof record_type_definition && $mode !== passing_mode::readonly_reference)
-			|| $type instanceof intersection_type_definition || $type instanceof callback_type_definition || $type instanceof inline_box_type_definition);
+		return $type?->supports_callback_component($mode) ?? false;
 	}
 
 	/** Select storage for a nominal record without changing its declaration or the default for other uses. */
@@ -430,8 +429,7 @@ final class Type_Resolution
 		if ($syntax->name === 'value') {
 			$target = $child->next_sibling === null && $child->first_child === null
 				? self::named($child, $symbols, $namespace, $watcher, $dependencies) : null;
-			if (!$target instanceof shared_record_type_definition || !$target->required
-				|| $target->payload->declaration->kind !== record_kind::class_type) {
+			if (Resolved_Value::required_shared_payload($target)?->declaration->kind !== record_kind::class_type) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'value requires one concrete class');
 			}
 			$target->payload->require_complete_value($syntax, true);
@@ -440,16 +438,19 @@ final class Type_Resolution
 		}
 		if ($child->next_sibling === null) {
 			$payload = self::named($child, $symbols, $namespace, $watcher, $dependencies);
-			$record = $payload instanceof shared_record_type_definition ? $payload->payload : $payload;
-			if ($record instanceof record_type_definition && ($owner = $record->written_owner($syntax, $payload)) !== null) return $owner;
+			$record = Resolved_Value::declared_record($payload);
+			if ($record !== null && ($owner = $record->written_owner($syntax, $payload)) !== null) return $owner;
 		}
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), ucfirst($syntax->name) . ' type requires one struct payload: ' . $syntax->spelling());
 	}
 
 	/** Share canonical lookup and missing-symbol watches between local and inline field declarations. */
 	public static function named(ast_type_reference $syntax, scope $symbols, ?string $namespace, dependency_watcher $watcher,
-		?Dependency_Watches $dependencies, bool $allow_void = false): ?type_definition
+		?Dependency_Watches $dependencies, bool $allow_void = false, bool $allow_owned_callable = false): ?type_definition
 	{
+		if ($allow_owned_callable && $syntax->name === 'function' && $syntax->first_child !== null) {
+			return callable_signature_index::element(self::callback_signature($syntax, $symbols, $namespace, $watcher, $dependencies));
+		}
 		if (in_array($syntax->name, ['shared', 'weak', 'unique', 'value'], true) && $syntax->first_child !== null) {
 			return self::record_storage($syntax, $symbols, $namespace, $watcher, $dependencies);
 		}
@@ -484,7 +485,7 @@ final class Type_Resolution
 			if ($reserved === null && !self::published_collection_carrier('nullable', $target)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
 			}
-		} elseif ($target instanceof record_handle_definition && !($target instanceof shared_record_type_definition && $target->required)) {
+		} elseif (Resolved_Value::owner_mode($target) !== null && Resolved_Value::required_shared_payload($target) === null) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'An explicit record handle cannot be nullable');
 		}
 		return self::nullable_value($target) ?? throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
@@ -510,8 +511,7 @@ final class Type_Resolution
 		if ($dispatch_result && ($key === null || Collection_Transport::matches('snapshot', 'shared_result_keys', $key))) {
 			// Retained class results need a separate range lifetime proof.
 			$owner = Resolved_Value::record_owner($element);
-			if ($owner instanceof shared_record_type_definition && $owner->required
-				&& $owner->payload->declaration->kind === record_kind::class_type && Element_Provider::range($element)) return true;
+			if (Resolved_Value::required_shared_payload($owner)?->declaration->kind === record_kind::class_type && Element_Provider::range($element)) return true;
 		}
 		if ($key !== null) return Collection_Transport::matches('snapshot', 'entries', $element, $key);
 		return Collection_Transport::matches('snapshot', 'positions', $element)
@@ -682,11 +682,11 @@ final class Type_Resolution
 			&& $signature->input_mode(0) === passing_mode::value && $signature->reference_origin === null && $signature->variadic_slot === null;
 	}
 
-	/** Ordinary source vector observers and word callables use their checked scalar entry. */
+	/** Vector observers and word callables use their checked scalar entry. The collection declaration checks the key. */
 	private static function source_collection_callable(callback_type_definition $signature, ?type_definition $key): bool
 	{
 		if ($key === null && self::boolean_observer($signature)) return true;
-		return ($key === null || $key === type_string::instance()) && $signature->result === type_int64::instance()
+		return $signature->result === type_int64::instance()
 			&& ($signature->inputs === [] || ($signature->inputs === [type_int64::instance()]
 				&& $signature->input_mode(0) === passing_mode::value))
 			&& $signature->reference_origin === null && $signature->variadic_slot === null;
@@ -854,8 +854,7 @@ final class Type_Resolution
 		if ($family === 'weak_hash' && Generic_Policy::projected_locals() && isset($selection->standard_collections['hash'])) {
 			$record = Resolved_Value::declared_record($element);
 			$scalar_key = in_array($key, [type_string::instance(), type_int64::instance(), type_uint32::instance()], true);
-			$interface_key = $key instanceof shared_record_type_definition && $key->required
-				&& $key->payload->declaration->kind === record_kind::interface_type && Element_Provider::range($key);
+			$interface_key = Resolved_Value::required_shared_payload($key)?->declaration->kind === record_kind::interface_type && Element_Provider::range($key);
 			if ($record === null || $element !== $record->default_type() || (!$scalar_key && !$interface_key)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
 			}
@@ -874,7 +873,7 @@ final class Type_Resolution
 		$authored_record = $family === 'result' && $record_payload instanceof record_type_definition
 			&& $record_payload->application?->origin->standard_family === null
 			&& defined(type_registry::class . '::AUTHORED_RECORD_RESULTS') && type_registry::AUTHORED_RECORD_RESULTS;
-		$authored_owner = ($family === 'result' || ($family === 'result_or_false' && $element instanceof shared_record_type_definition))
+		$authored_owner = ($family === 'result' || ($family === 'result_or_false' && Resolved_Value::shared_payload($element) !== null))
 			&& aggregate_result_type_definition::authored_owner($element);
 		$authored_checked_class = $family === 'result' && aggregate_result_type_definition::authored_checked_class($element);
 		$authored_unique = $syntax->source()->flavor === flavor::php && aggregate_result_type_definition::authored_unique($family, $element);
@@ -896,7 +895,7 @@ final class Type_Resolution
 			&& ($authored_collection || self::published_collection_carrier($family, $element))) {
 			$record = Resolved_Value::payload($element);
 			if ($record instanceof record_type_definition) {
-				if (!$element instanceof record_handle_definition) $record->require_destruction($syntax, true);
+				if (Resolved_Value::owner_mode($element) === null) $record->require_destruction($syntax, true);
 				if ($watcher !== null) $dependencies?->watch($symbols->entry($record->declaration->symbol_key()), $watcher, dependency_use::record_result->value);
 			}
 			return aggregate_result_type_definition::of($family, $element);

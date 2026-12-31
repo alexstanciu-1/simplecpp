@@ -51,8 +51,7 @@ trait Lowered_Foreach
 		elseif (self::box_kind($type) !== null) $this->box_loop($s);
 		elseif ($type instanceof fixed_array_type || $type instanceof constant_table_type) $this->fixed_loop($s);
 		elseif ($storage === vector_storage_kind::integers) {
-			$table = $source instanceof ast_await_expression || $source instanceof ast_call_expression || $source instanceof ast_collection_expression
-				? $this->scalar_collection_operand($source) : $this->pack($source);
+			$table = $source instanceof ast_name_expression ? $this->pack($source) : $this->scalar_collection_operand($source);
 			$this->scalar_vector_loop($s, $table);
 		} elseif ($storage === vector_storage_kind::strings) $this->string_vector_loop($s);
 		elseif ($layout === native_index_layout::dense && ($storage === vector_storage_kind::floating || self::published_optional_collection($type))

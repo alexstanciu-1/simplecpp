@@ -58,6 +58,15 @@ def prove(work, flavor, library, cxx_flags=()):
         echo switchPick(1,{v}diag),":";
         try {{ echo switchPick(0,{v}diag); return 4; }}
         {checked} {{ {identity} echo "match:"; }}
+        try {{echo "A",match (1) {{ default => {thrown} }},"late";}}
+        {checked} {{ {identity} echo "all:"; }}
+        try {{echo match (1) {{ 1 => {thrown}, default => 7 }};}}
+        {checked} {{ {identity} echo "label:"; }}
+        try {{return ({thrown});}}
+        {checked} {{ {identity} echo "return:"; }}
+        {v}zero ??= {thrown};
+        try {{{v}absent ??= {thrown};}}
+        {checked} {{ {identity} echo "absent:"; }}
         echo conditionPick(2,{v}diag),":";
         try {{ echo conditionPick(0,{v}diag); return 6; }}
         {checked} {{ {identity} echo "done"; }}
@@ -68,7 +77,7 @@ def prove(work, flavor, library, cxx_flags=()):
     try:
         result = invoke(resident)
         assert 'error' not in result, result
-        expected = (0, b'L:0:0:L:F:coalesce:K:21:K:F:match:cleanup:22:F:cleanup:done', b'')
+        expected = (0, b'L:0:0:L:F:coalesce:K:21:K:F:match:AF:all:F:label:F:return:F:absent:cleanup:22:F:cleanup:done', b'')
         native(output, work / 'lazy', expected, library, cxx_flags=cxx_flags)
         before = artifacts(output)
         manifest = (output / 'manifest.json').read_bytes()
@@ -97,13 +106,11 @@ def prove(work, flavor, library, cxx_flags=()):
         prefix = local('diag', 'Diagnostic', 'new Diagnostic()') + local('present', '?int', '1')
         invalid = [
             (f'echo {v}present ?? throw 3; return 0;', 'shared descendant'),
+            (switch_pick + f'echo switchPick(({thrown}),missing());', 'Unknown function: missing'),
+            (f'echo ({thrown}) + missing();', 'Unknown function: missing'),
             (f'echo 1 ?? {thrown}; return 0;', 'published nullable carrier'),
-            (f'echo match (1) {{ default => {thrown} }}; return 0;', 'requires a value arm'),
             (f'echo match (1) {{ 1 => 7, default => throw 3 }}; return 0;', 'shared descendant'),
             (f'echo match (1) {{ 1 => 7, 2 => "other", default => {thrown} }}; return 0;', 'types must be identical'),
-            (f'echo match (1) {{ 1 => {thrown}, default => 7 }}; return 0;', 'requires a ?? fallback or match default'),
-            (f'return ({thrown});', 'requires a ?? fallback or match default'),
-            (f'{v}present ??= {thrown}; return 0;', 'requires a ?? fallback or match default'),
         ]
         for source, fragment in invalid:
             source_edit(entry, prefix + source)

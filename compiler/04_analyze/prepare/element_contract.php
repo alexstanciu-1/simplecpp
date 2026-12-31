@@ -648,7 +648,7 @@ final class Element_Contract
 			}
 		} elseif ($s instanceof ast_return_statement) {
 			if (!$s->value) return true;
-			if ($s->value->type_def() instanceof type_null) return $this->collection !== null
+			if ($s->value->type_def()->scalar_kind() === value_kind::null) return $this->collection !== null
 				|| Generic_Routes::decline($s, 'element.null_return', __METHOD__, __LINE__);
 			if (!$this->collection && !$this->whole
 				&& $this->element instanceof generic_parameter_type && $this->element->promises(Generic_Capabilities::INTEGER)
@@ -727,6 +727,7 @@ final class Element_Contract
 	private function projected_member(ast_field_expression $field, bool $write = false): bool
 	{
 		$base = $field->receiver;
+		if ($write && $base instanceof ast_this_expression) return $this->record->writable_receiver_field($field, $this->binders);
 		if (!$this->record->require_member($field, $this->binders, $write)) return false;
 		if ($base instanceof ast_name_expression) return $this->expression($base);
 		if (!$base instanceof ast_index_expression) return false;
@@ -1521,7 +1522,7 @@ final class Element_Contract
 			$row = $type->collection_element();
 			return native_index_layout::of($row) === native_index_layout::dense && $args === [$row->collection_element()] ? $type : null;
 		}
-		if ($layout === native_index_layout::table && !$type instanceof weak_hash_type) {
+		if ($layout === native_index_layout::table && $type->supports_standard_projection()) {
 			$key = $type->collection_key();
 			$value = $type->collection_element();
 			$bound_key = in_array($key, $args, true);

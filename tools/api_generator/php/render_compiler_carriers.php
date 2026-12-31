@@ -157,11 +157,11 @@ function compilerPeerEquality(mixed $carriers, array $promotions, array $binary,
         requireThat(array_diff($resultFamilies, $protocols) === [], 'Null comparison requires result families');
         $families = array_intersect($published, array_map(static fn($f) => var_export($f, true), $resultFamilies));
         $list = implode(', ', $families);
-        $observe = count($families) === count($protocols) ? '$carrier->result_protocol() !== null'
-            : "\$carrier instanceof carrier_type_definition && in_array(\$carrier->family, [$list], true)";
-        $observations = "\t\$carrier = \$left instanceof carrier_type_definition ? \$left : \$right;\n"
+        $observe = count($families) === count($protocols) ? '$carrier !== null'
+            : "\$carrier !== null && in_array(\$carrier->family, [$list], true)";
+        $observations = "\t\$carrier = \$left->result_protocol() ?? \$right->result_protocol();\n"
             . "\tif ($observe) {\n"
-            . "\t\t\$peer = \$carrier === \$left ? \$right : \$left;\n"
+            . "\t\t\$peer = \$left->result_protocol() !== null ? \$right : \$left;\n"
             . "\t\tif (\$peer === type_null::instance()) return new prepared_peer_equality(\$comparator, type_bool::instance(), observation: result_observation::null_payload);\n\t}\n";
     }
     $dispatch = "\tif (\$flavor !== flavor::$flavor) return null;\n"

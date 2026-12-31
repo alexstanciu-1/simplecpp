@@ -57,6 +57,9 @@
             "shared_value_keys": ["string"]
         },
         "cooperative": {
+            "parameter_scalars": ["int", "byte", "bool", "float", "string"],
+            "parameter_nullable": ["int", "int16", "bool", "float", "string"],
+            "parameter_enums": ["int", "string"],
             "parameter_positions": ["int", "bool"],
             "parameter_entries": [["string", "int"], ["int", "int"]],
             "positions": ["int", "string"],

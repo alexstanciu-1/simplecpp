@@ -40,6 +40,12 @@ def prove(work, flavor):
                 source += f'echo count(({family})[{entries}]);'
                 source += f'echo count(({family})[' + ','.join(['0'] * 33) + ']);'
                 expected += b'3333'
+        if flavor == 'php':
+            source += ('function selectBox():int {echo "S";return 1;}'
+                       '$a mixed=2;$b mixed=3;'
+                       '$picked mixed=match(selectBox()){1=>$a,default=>$b};'
+                       'echo (int)$picked,(int)(selectBox() ? $a : $b);')
+            expected += b'S2S2'
         source += 'return 8;'
         invalid = source.replace('(dynamic)[[3]]', '(dynamic)[(mixed)[3]]')
     edits = [(None, None, expected), (None, None, expected), ('main', invalid, 'Unsupported boxed conversion')]

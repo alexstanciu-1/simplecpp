@@ -338,11 +338,13 @@ trait Lowered_Hashes
 				$id = spl_object_id($read->arguments[0]);
 				$this->locals[$id] = $index;
 				$signature = $this->published_direct_signature($read);
-				if ($lookup->immediate) {
+				if ($out->type === 'shared') {
+					$this->bound_call($read, $signature, $out, $owner);
+				} elseif ($lookup->immediate) {
 					if ($read->type_def() instanceof record_type_definition || $out->type === 'string') {
 						$this->bound_call($read, $signature, $out, $owner);
 					} else $this->function->store($out, $this->bound_call($read, $signature, null, $owner));
-				} elseif (value_projection::resolve($read->type_def()) === value_projection::nullable || $out->type === 'shared') {
+				} elseif (value_projection::resolve($read->type_def()) === value_projection::nullable) {
 					$this->bound_call($read, $signature, $out, $owner);
 				} elseif ($read->type_def() instanceof record_type_definition) {
 					$this->bound_call($read, $signature, $this->function->field($out, 'payload'), $owner);
@@ -395,7 +397,7 @@ trait Lowered_Hashes
 	{
 		$out = $this->function->place();
 		$this->map_read($lookup, $out, fallback: function () use ($source, $out) {
-			if ($source->right instanceof ast_throw_expression) $this->write_selected_value($out, $source->right);
+			if ($source->right->completion() === return_behavior::no_continuation) $this->write_selected_value($out, $source->right);
 			else $this->function->store($out, $this->word_operand($source->type_def(), $source->right, $source->right_conversion));
 		});
 		return $this->function->load($out);
@@ -483,7 +485,7 @@ trait Lowered_Hashes
 			$slot = $this->coalescing_hash_lookup($source->left);
 			$this->function->store($out, $this->function->load($this->function->field($slot, 'payload')));
 			$this->write_absent_carrier($slot, function () use ($source, $out) {
-				if ($source->right instanceof ast_throw_expression) $this->throw_selected_expression($source->right);
+				if ($source->right->completion() === return_behavior::no_continuation) $this->discard_expression($source->right);
 				elseif ($source->left->type_def() === $source->right->type_def() && self::optional_word_hash($source->left->receiver->type_def()))
 					$this->function->store($out, $this->checked_payload($this->carrier_operand($source->right), scalar_opcode::coalesce_checked));
 				else $this->function->store($out, $this->word_operand($source->type_def(), $source->right, $source->right_conversion));
@@ -514,7 +516,7 @@ trait Lowered_Hashes
 			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $done, $fallback);
 			$this->function->instructions[] = $fallback;
 			$this->scoped(function () use ($source, $selected) {
-				if ($source->right instanceof ast_throw_expression) $this->throw_selected_expression($source->right);
+				if ($source->right->completion() === return_behavior::no_continuation) $this->discard_expression($source->right);
 				else $this->write_owner($selected, $source->right, false);
 			});
 			$this->jump($done);
@@ -841,7 +843,7 @@ trait Lowered_Hashes
 			++$this->next_guard;
 			return;
 		}
-		if ($src instanceof ast_ternary_expression && $src->when_true !== null) {
+		if (self::explicit_selection($src)) {
 			$this->function->define(scalar_opcode::hash_init, [$slot]);
 			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
 			++$this->next_guard;

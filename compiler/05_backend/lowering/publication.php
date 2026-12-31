@@ -294,7 +294,7 @@ final class Lowering_Publication
 					if ($decl->has_receiver() && !$decl->parent instanceof ast_enum_declaration) {
 						$result = $decl->return_type_def();
 						if (!$decl->parent instanceof ast_record_declaration
-							|| ($decl->has_virtual_dispatch() && !$result instanceof type_never && !Lowered_Declarations::dispatch_result($result))) Scalar_Lowering::unsupported($decl);
+							|| ($decl->has_virtual_dispatch() && $result->return_behavior() !== return_behavior::no_continuation && !Lowered_Declarations::dispatch_result($result))) Scalar_Lowering::unsupported($decl);
 					}
 					if ($decl->shared_plan !== null) {
 						$unit->algorithms[$decl->name()] = $decl->shared_plan;

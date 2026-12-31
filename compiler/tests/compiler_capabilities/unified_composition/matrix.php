@@ -10,6 +10,7 @@ require_once __DIR__.'/../specialize.php';
 require_once __DIR__.'/matrix_oracle.php';
 
 $specialize = in_array('--specialize', $argv, true);
+$strict_descriptors = !$specialize && !in_array('--reference', $argv, true);
 $suites = [
 	'basic' => [cases(), 372],
 	'methods' => [method_cases(), 301],
@@ -28,8 +29,8 @@ $suites = [
 	'mutations' => [mutation_cases(), 48],
 	'layouts' => [layout_cases(), 20],
 	'paired' => [paired_cases(), 16],
-	'predicates' => [predicate_cases(), 43],
-	'presence' => [presence_cases(), 56],
+	'predicates' => [predicate_cases($strict_descriptors), 43],
+	'presence' => [presence_cases($strict_descriptors), 56],
 	'fill' => [fill_cases(), 20],
 	'reordered' => [reordered_cases(), 40],
 	'inputs' => [record_input_cases(), 64],

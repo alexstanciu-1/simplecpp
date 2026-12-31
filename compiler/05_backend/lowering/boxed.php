@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** One normalized input to a keyed factory. A missing kind identifies a saved argument by index. */
 final class lowered_box_entry
 {
-	public function __construct(public private(set) int|string $key /** int64|string */, public private(set) ?value_kind $kind,
+	public function __construct(public private(set) int|string|lowered_runtime_argument $key /** int64|string|lowered_runtime_argument */, public private(set) ?value_kind $kind,
 		public private(set) int|string $payload /** int64|string */)
 	{
 	}
@@ -272,7 +272,7 @@ trait Lowered_Boxes
 		return $out;
 	}
 
-	/** Evaluate nonliteral values in source order and pass their snapshots to the keyed factory. */
+	/** Capture each computed key before its value. Validate duplicates after all entries have been evaluated. */
 	private function keyed_box_literal(builtin_drop $kind, ast_keyed_collection_expression $source): scalar_place
 	{
 		$type = $source->type_def();
@@ -283,14 +283,23 @@ trait Lowered_Boxes
 			foreach ($source->entries as $entry) {
 				$key = $entry->key;
 				$value = $entry->value;
-				if (!$key instanceof ast_string_expression && !$key instanceof ast_integer_expression) Scalar_Lowering::unsupported($key);
+				if ($key instanceof ast_string_expression || $key instanceof ast_integer_expression) {
+					$input_key = $key instanceof ast_string_expression ? $key->bytes() : $key->integer();
+					$key_operand = $key->type_def()->lower_cpp_literal($key);
+				} else {
+					$selected = $this->hash_key($key);
+					$text = $selected instanceof scalar_place;
+					$key_operand = 'key' . count($args);
+					$params[] = new cpp_adapter_parameter($key->operand_type(), $key_operand,
+						$text ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
+					$args[] = $input_key = new lowered_runtime_argument($text ? 'string' : 'int', $selected);
+				}
 				$literal = match (true) {
 					$value instanceof ast_collection_expression && !$value->elements && $value->type_def() === $type => $type->lower_cpp_empty(),
 					$value instanceof ast_string_expression, $value instanceof ast_integer_expression,
 					$value instanceof ast_float_expression, $value instanceof ast_keyword_expression => $value->type_def()->lower_cpp_literal($value),
 					default => null,
 				};
-				$input_key = $key instanceof ast_string_expression ? $key->bytes() : $key->integer();
 				if ($literal !== null) {
 					$tag = $value instanceof ast_collection_expression ? value_kind::container : $value->type_def()->scalar_kind();
 					$payload = match ($tag) {
@@ -313,7 +322,7 @@ trait Lowered_Boxes
 						: $this->boxed_input($type, $value, $entry->conversion);
 					$args[] = new lowered_runtime_argument($kind->value, $item);
 				}
-				$entries[] = '{' . $type->lower_cpp_key($key, $key->type_def()->lower_cpp_literal($key)) . ', ' . $operand . '}';
+				$entries[] = '{' . $type->lower_cpp_key($key, $key_operand) . ', ' . $operand . '}';
 			}
 			$expression = Cpp_List_Initialization::expression($type->keyed_initialization(), $entries);
 			$recipe = new cpp_inline_adapter('initialize_box', $params, $type, 'return ' . $expression . ';',
@@ -353,12 +362,12 @@ trait Lowered_Boxes
 			return;
 		}
 		$source_type = $source->type_def();
-		if ($source_type instanceof carrier_type_definition && ($source_type->family === 'result' || $source_type instanceof aggregate_result_type_definition)
+		if ($source_type instanceof carrier_type_definition && ($source_type->result_protocol()?->has_error_alternative() || $source_type instanceof aggregate_result_type_definition)
 			&& self::native_extract($local->type_def(), $source, $local->initialization())) {
 			$this->locals[spl_object_id($local)] = $this->converted_carrier_box($local->type_def(), $source, $local->initialization());
 			return;
 		}
-		if (($source instanceof ast_cast_expression || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
+		if ((self::explicit_selection($source) || $source instanceof ast_cast_expression || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
 			|| $source instanceof ast_call_expression && ($source->has_direct_signature() || self::buffer_read($source))
 			|| $source instanceof ast_index_expression && $source->collection_call || $source instanceof ast_binary_expression
 			|| $source instanceof ast_keyed_collection_expression && $source->entries) && $source->type_def() === $local->type_def()) {
@@ -928,7 +937,7 @@ trait Lowered_Boxes
 		$this->function->instructions[] = new lowered_branch('ne', $this->boxed_present($type, $out), 0, $done, $fallback);
 		$this->function->instructions[] = $fallback;
 		$this->scoped(function () use ($site, $type, $out) {
-			if ($site->right instanceof ast_throw_expression) $this->write_selected_value($out, $site->right);
+			if ($site->right->completion() === return_behavior::no_continuation) $this->write_selected_value($out, $site->right);
 			else $this->function->define(scalar_opcode::box_assign, [$out, $this->boxed_input($type, $site->right, $site->right_conversion)]);
 		});
 		$this->jump($done);
@@ -996,6 +1005,14 @@ trait Lowered_Boxes
 	{
 		$operand = $this->awaited_operand($operand);
 		$kind = self::box_kind($operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
+		if (self::explicit_selection($operand)) {
+			$slot = $this->empty_box($kind);
+			$this->write_conditional($operand, function (ast_expression $arm, int $conversion) use ($slot, $operand) {
+				$value = $this->boxed_input($operand->type_def(), $arm, $conversion);
+				$this->function->define(scalar_opcode::box_assign, [$slot, $value]);
+			});
+			return $slot;
+		}
 		if ($operand->checked_result instanceof aggregate_result_type_definition
 			&& aggregate_result_type_definition::authored_boxed_sentinel($operand->checked_result->family, $operand->type_def())) {
 			$slot = $this->empty_box($kind);
@@ -1255,7 +1272,8 @@ trait Lowered_Boxes
 		$this->scoped(function () use ($target, $out, $literal) {
 			$entries = [];
 			foreach ($literal->entries as $entry) {
-				$key = $this->boxed_index_key($entry->key);
+				// A value or later key can replace the source of a borrowed string.
+				$key = $this->hash_key($entry->key);
 				$entries[] = [$key, $this->boxed_input($target, $entry->value, $entry->conversion)];
 			}
 			$this->function->instructions[] = new lowered_inline_keyed_box($out, $entries);

@@ -199,12 +199,11 @@ trait Lowered_Numeric
 		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
 			&& ($this->carrier_name($source->left->type_def()) !== null || self::native_scalar_result($source->left->type_def()))) return $this->coalesce_scalar($source);
 		if ($source instanceof ast_ternary_expression && $source->when_true === null) return $this->short_word($source);
-		if ($source instanceof ast_match_expression || $source instanceof ast_ternary_expression) {
+		if ($source instanceof ast_selection_expression) {
 			$result = $this->function->place();
 			$type = $source->type_def();
 			$this->write_conditional($source, function (ast_expression $arm, int $conversion) use ($result, $type) {
-				if ($arm instanceof ast_throw_expression) $this->write_selected_value($result, $arm);
-				else $this->function->store($result, $this->word_operand($type, $arm, $conversion));
+				$this->function->store($result, $this->word_operand($type, $arm, $conversion));
 			});
 			return $this->function->load($result);
 		}
@@ -244,8 +243,13 @@ trait Lowered_Numeric
 	}
 
 	/** Apply the prepared conversion or compound operation to a selected local place. */
-	private function write_scalar_local(ast_assignment_statement $site, scalar_place $slot, type_definition $type): void
+	private function write_scalar_local(ast_assignment_statement $site, scalar_place|int|string $slot, type_definition $type): void
 	{
+		if (!$slot instanceof scalar_place) {
+			$id = spl_object_id($site->local_def());
+			$slot = $this->locals[$id] = $this->materialize_word($slot, $type);
+			unset($this->unplaced[$id]);
+		}
 		if ($site->operator === null) {
 			$conversion = $site->conversion();
 			$write = fn() => $this->function->store($slot, $this->word_operand($type, $site->value, $conversion));

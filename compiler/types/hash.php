@@ -31,6 +31,11 @@ abstract class hash_type_definition extends type_definition implements indexed_c
 		return default_construction::collection;
 	}
 
+	public function supports_standard_projection(): bool
+	{
+		return true;
+	}
+
 	public function collection_family(): string
 	{
 		return 'hash';
@@ -117,6 +122,12 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	}
 
 	/** METHODS */
+	/** The standard table cannot reproduce the live-only weak lookup and pruning policy. */
+	public function supports_standard_projection(): bool
+	{
+		return false;
+	}
+
 	/** @return array<string,type_definition> */
 	public function concrete_types(): array /** array<string,type_definition> */
 	{

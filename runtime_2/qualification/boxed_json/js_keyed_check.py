@@ -66,8 +66,26 @@ def verify_bundle(stage, generated, executable):
     assert re.findall(rb'\(NEEDED\).*\[(.*?)\]', dependencies) == [b'libc.so.6'], dependencies
 
 
+def computed_keys(stage, work):
+    project = source(work, 'computed-key', """
+$a=computed();
+echo (int)$a["q"],(int)$a[7],":",(string)$a["first"];
+""")
+    provider = project / 'provider.js'
+    provider.write_text(provider.read_text() + """
+function string_key(): string { echo "S"; return "q"; }
+function computed(): mixed {
+    let name = "first";
+    return [string_key() => mark(3), mark(7) => 5, name => (name = "other")];
+}
+""")
+    result = check.run([stage / 'scpp', 'run', project])
+    assert (result.stdout, result.stderr) == (b'S3735:other', b''), result
+
+
 def qualify(stage, work, references, allocations):
     work.mkdir()
+    computed_keys(stage, work)
     project = source(work, 'consumer')
     for profile, flags in [('debug', ()), ('release', ('--release',))]:
         command = [stage / 'scpp', 'build', project, *flags]
@@ -81,10 +99,10 @@ def qualify(stage, work, references, allocations):
         original = provider.read_bytes()
         binary = executable.read_bytes()
         try:
-            provider.write_bytes(original.replace(b'"left" => mark(1)', b'mark(0) => mark(1)'))
+            provider.write_bytes(original.replace(b'"left" => mark(1)', b'(mark(0) === 0) => mark(1)'))
             denied = check.run(command, check=False)
             assert denied.returncode == 1 and not denied.stdout, denied
-            assert b'Boxed literal key requires an integer or string literal' in denied.stderr, denied
+            assert b'Boxed container key requires int or string' in denied.stderr, denied
             assert executable.read_bytes() == binary
         finally:
             provider.write_bytes(original)

@@ -1,15 +1,18 @@
 """Exercise assignment snapshots, selected destinations and partial commits."""
 import argparse
+import json
 import os
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from app_namespace_native import ROOT
 from collection_goal_native import revisions
 from writable_inline_paths import llvm
 
 
 CASES = {
+    'provider': b'KFK1:1KTX0D1|KISK1:1:new|KFRD1EXC0|KRD3EXC0|KFRD1ED7W2:2C2D2D8|KRD3ED2',
     'callback': b'RA6:B1|A6',
     'recheck': b'R4:5:5:b:1|aXY:aXY|fallbackA:YB:fallbackA:YB|2:2:2',
     'nested': b'[]bczcz|[rz]bc|919|0243',
@@ -28,6 +31,22 @@ CASES = {
 EDITS = {'edits': 'composed_write_edits.php', 'selection_edits': 'composed_selection_edits.php'}
 
 
+def provider(work, source, expected):
+    # Link the standard library's map provider so both backends use projected storage.
+    app = work / 'app'
+    app.mkdir()
+    (app / 'module.json').write_text('{"name":"app","general_api":true}')
+    (app / 'main.phs').write_text(source)
+    config = work / 'toolchain.json'
+    config.write_text(json.dumps(dict(cxx='clang++', flags=['-std=c++23', '-stdlib=libc++', '-O0',
+                                                             '-I', str(ROOT / 'runtime/generated/public')])))
+    report = json.loads(subprocess.check_output([
+        os.getenv('PHP_EXECUTABLE', 'php'), ROOT / 'compiler/main.php', 'build', app,
+        ROOT / 'build/clang/native-layout/facts.json', work / 'out', work / 'bin', config, '--ir-cpp']))
+    result = subprocess.run([report['native']['executable']], capture_output=True, timeout=10)
+    assert (result.returncode, result.stdout, result.stderr) == expected, result
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', type=Path)
@@ -40,7 +59,13 @@ if __name__ == '__main__':
         else:
             source = Path(__file__).with_name(f'composed_{args.case}.phs').read_text()
             expected = CASES[args.case]
-            if args.sdk:
+            if args.case == 'provider':
+                result = (1, expected, b'hash_missing_key\n')
+                if args.sdk:
+                    llvm(Path(tmp), args.sdk.resolve(), source, result)
+                else:
+                    provider(Path(tmp), source, result)
+            elif args.sdk:
                 llvm(Path(tmp), args.sdk.resolve(), source, (8, expected, b''))
             else:
                 revisions(Path(tmp), 'php', {'main': source}, [(None, None, expected)])

@@ -111,7 +111,7 @@ final class type_exception extends inheritable_type_definition implements ordina
 		if (!$this->nullable && $source instanceof self && $source->nullable) {
 			return value_conversion::require_owner;
 		}
-		if ($source instanceof shared_record_type_definition && $source->payload->exception_descendant()) {
+		if (Resolved_Value::shared_payload($source)?->exception_descendant()) {
 			return !$this->nullable && Resolved_Value::allows_absence($source)
 				? value_conversion::require_owner_view : value_conversion::owner_view;
 		}
@@ -149,7 +149,7 @@ final class type_exception extends inheritable_type_definition implements ordina
 	/** The required and optional root and shared descendants retain both control and view. */
 	public static function uses_handle(type_definition $type): bool
 	{
-		return $type instanceof self || ($type instanceof shared_record_type_definition && $type->payload->exception_descendant());
+		return $type instanceof self || Resolved_Value::shared_payload($type)?->exception_descendant();
 	}
 
 	public static function instance(string $name, string $header, string $handle, string $factory, string $message): self

@@ -486,14 +486,14 @@ final class ast_clean_statement extends ast_reset_statement
 	public function prepare_reset(ast_local_binding $local): void
 	{
 		$type = $local->type_def();
-		if ($type instanceof record_type_definition && ($intent = Element_Provider::collection_reset($type)) !== null) {
+		if (Resolved_Value::record_layout($type) === $type && ($intent = Element_Provider::collection_reset($type)) !== null) {
 			$this->settle_reset($local, $intent);
 			return;
 		}
 		if (!$type instanceof default_reset_type && !Type_Resolution::published_collection($type) instanceof default_reset_type) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->diagnostic_name());
 		}
-		$this->settle_reset($local, $type instanceof owned_callable_type ? reset_intent::release : reset_intent::restore_default);
+		$this->settle_reset($local, $type instanceof stored_callable_source ? reset_intent::release : reset_intent::restore_default);
 	}
 }
 
@@ -524,14 +524,14 @@ final class ast_unset_statement extends ast_reset_statement
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot unset a native alias or reference parameter');
 		}
 		$type = $local->type_def();
-		if ($type instanceof carrier_type_definition && $type->accepts_empty()) {
+		if (Resolved_Value::optional_payload($type) !== null) {
 			$type->require_write($this, true);
 			$this->settle_reset($local, reset_intent::absence);
 			return;
 		}
 		$release = Resolved_Value::allows_absence($type)
 			&& in_array(Resolved_Value::storage_mode($type), [value_storage_mode::shared, value_storage_mode::weak], true);
-		if (!$release && !$type instanceof owned_callable_type) {
+		if (!$release && !$type instanceof stored_callable_source) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot unset storage of type ' . $type->name);
 		}
 		$this->settle_reset($local, reset_intent::release);
@@ -619,10 +619,11 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	/** A guarded store uses ordinary assignment conversion even if presence skips its RHS at runtime. */
 	public function prepare_coalescing_assignment(type_definition $storage, ?ast_local_binding $local = null): void
 	{
-		if (!($storage instanceof carrier_type_definition) || !$storage->supports_coalescing()) {
+		if (!$storage->supports_coalescing()) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Coalescing assignment requires a published nullable carrier');
 		}
-		$this->conversion = $storage->prepare_conversion($this->value, conversion_context::assignment);
+		$this->conversion = $this->value->completion() === return_behavior::no_continuation
+			? value_conversion::identity : $storage->prepare_conversion($this->value, conversion_context::assignment);
 		$storage->require_write($this, $this->conversion === value_conversion::empty_carrier);
 		if ($local !== null) $this->settle_binding($local);
 	}
@@ -645,7 +646,8 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	{
 		$right = $this->value->type_def();
 		$flavor = $this->source()->flavor;
-		$checked_rhs = $direct && $flavor === flavor::php && !$storage instanceof boxed_type_definition;
+		$intact = $storage->requires_intact_compound_operands();
+		$checked_rhs = $direct && $flavor === flavor::php && !$intact;
 		if ($storage->result_protocol() !== null || (!$checked_rhs && $right->result_protocol() !== null)) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Compound assignment requires an extracted result payload');
 		}
@@ -658,7 +660,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 				$right_payload = $right->operand_payload();
 			} else $right_payload = $right->operator_operand($this->value);
 		} else $right_payload = $right->update_operand($flavor, $direct);
-		if ($left_payload === null || $right_payload === null || $storage instanceof boxed_type_definition
+		if ($left_payload === null || $right_payload === null || $intact
 			|| ($left_payload !== $storage && $this instanceof ast_index_compound)) {
 			$storage->prepare_compound($this, $right);
 			return;

@@ -132,6 +132,11 @@ final class enum_type_definition extends type_definition implements nullable_pro
 		return true;
 	}
 
+	public function supports_cooperative_parameter(): bool
+	{
+		return $this->prepared() && Collection_Transport::matches('cooperative', 'parameter_enums', $this->backing());
+	}
+
 	public function supports_async_parameter(): bool
 	{
 		return true;

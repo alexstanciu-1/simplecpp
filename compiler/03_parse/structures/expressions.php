@@ -279,6 +279,11 @@ class ast_binary_expression extends ast_expression
 	}
 
 	/** METHODS */
+	public function possible_kinds(): int /** uint16 */
+	{
+		return $this->result_kinds ?: parent::possible_kinds();
+	}
+
 	/** A primitive calculation preserves a selected inline slot when both operands do. */
 	public function preserves_inline_storage(): bool
 	{
@@ -314,7 +319,7 @@ class ast_binary_expression extends ast_expression
 		$this->right_conversion = $right;
 		if (!$this->operator->logical() && $this->execution_type->operand_payload() === $this->execution_type) {
 			$this->left_conversion |= $this->left->operator_extraction();
-			if (!$this->right instanceof ast_throw_expression) $this->right_conversion |= $this->right->operator_extraction();
+			if ($this->right->completion() !== return_behavior::no_continuation) $this->right_conversion |= $this->right->operator_extraction();
 		}
 		$conversions = $this->left_conversion | $this->right_conversion;
 		$kind = $result->scalar_kind();

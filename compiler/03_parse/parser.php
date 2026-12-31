@@ -539,7 +539,7 @@ final class Parser
 			$key = null;
 			if (!$c->is(token_kind::variable)) {
 				$key = $this->literal_initializer('Destructuring keys must be integer or string literals');
-				if (!($key instanceof ast_integer_expression || $key instanceof ast_string_expression)) {
+				if (!$key instanceof ast_key_literal) {
 					throw new diagnostic($c->tokens->source, $c->offset(), 'Destructuring keys must be integer or string literals');
 				}
 				$c->take(token_kind::arrow, '=> after a destructuring key');
@@ -665,7 +665,7 @@ final class Parser
 			if ($target instanceof ast_call_expression || $target instanceof ast_nullsafe_member) {
 				return $this->call_statement($target);
 			}
-			if (!($target instanceof ast_field_expression) && !($target instanceof ast_name_expression)) {
+			if (!$target instanceof ast_storage_root) {
 				throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Expected writable struct field');
 			}
 			if ($this->cursor->is(token_kind::lbracket) || $this->computed_member_start()) {
@@ -1371,6 +1371,9 @@ final class Parser
 			$kind = $tokens[$i]->kind;
 			if ($depth === 0) {
 				if ($kind === $terminator || ($terminator === null && in_array($kind, [token_kind::comma, token_kind::semicolon, token_kind::rparen], true))) break;
+				// Empty brackets are append syntax, including after a grouped receiver.
+				if ($kind === token_kind::lbracket && ($tokens[$i + 1]->kind ?? null) === token_kind::rbracket
+					&& ($tokens[$i + 2]->kind ?? null) === token_kind::assign) return null;
 				if ($kind === token_kind::assign || binary_operator::compound($kind) !== null) {
 					if ($grouped) break;
 					return null;
@@ -2040,13 +2043,9 @@ final class Parser
 			return $this->call_statement($target, $terminator);
 		}
 		$this->check_write_receiver($receiver);
-		if ($receiver instanceof ast_called_type_name) throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Indexed late-static property writes are deferred');
-		if ($receiver instanceof ast_qualified_data) {
-			throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Indexed expression-qualified static property writes are deferred');
-		}
 		$mutation = $this->indexed_mutation($receiver, $index, $index_end, $computed, $terminator);
 		if ($mutation !== null) return $mutation;
-		if (!($receiver instanceof ast_name_expression || $receiver instanceof ast_field_expression || $receiver instanceof ast_index_expression)) {
+		if (!$receiver instanceof ast_index_path) {
 			throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Indexed assignment requires named or field storage');
 		}
 		return $this->index_store($receiver, $index, $terminator, $computed);
@@ -2206,7 +2205,7 @@ final class Parser
 			}
 			if ($flavor !== flavor::js && $this->cursor->is(token_kind::member)) {
 				if ($this->computed_member_start()) {
-					if ($field_target && ($value instanceof ast_field_expression || $value instanceof ast_name_expression)) break;
+					if ($field_target && $value instanceof ast_storage_root) break;
 					$key = $this->computed_member_key();
 					$value = new ast_computed_member_read($value, $key, $this->cursor->position());
 					continue;
@@ -2655,6 +2654,22 @@ final class Parser
 		return false;
 	}
 
+	/** Parentheses preserve the operand. PHP also admits immediate invocation of the selected value. */
+	private function grouped_invocation(int $start /** uint32 */, ast_expression $value): ast_expression
+	{
+		$c = $this->cursor;
+		if ($c->tokens->source->flavor === flavor::php && $c->is(token_kind::lparen)) {
+			if ($value instanceof ast_field_expression) return $this->call_arguments($start, $value->field, null, $value, call_qualifier::stored_value);
+			if ($value instanceof ast_name_expression && $value->end === $value->start + 1
+				&& $c->tokens->tokens[$value->start]->kind === token_kind::variable) {
+				return $this->call_arguments($start, $value->name, null, null, call_qualifier::local);
+			}
+			$name = $value instanceof ast_name_expression ? $value->name : 'parenthesized expression';
+			return $this->call_arguments($start, $name, null, $value, call_qualifier::stored_value);
+		}
+		return $value;
+	}
+
 	/** Parse one primary or prefix expression before postfix indexing. */
 	private function atom(bool $argument_operand = false): ast_expression
 	{
@@ -2806,7 +2821,8 @@ final class Parser
 				$this->arrow?->read($target->name, $at);
 				$c->take(token_kind::assign, '=');
 				$rhs = $this->assignment_value();
-				return new ast_condition_assignment($start, $c->take(token_kind::rparen, ') after assignment') + 1, $target, $rhs);
+				$value = new ast_condition_assignment($start, $c->take(token_kind::rparen, ') after assignment') + 1, $target, $rhs);
+				return $this->grouped_invocation($start, $value);
 			}
 			$python = $c->tokens->source->flavor === flavor::python;
 			if ($python && $c->is(token_kind::rparen)) return new ast_tuple_expression($start, $c->take(token_kind::rparen, ')') + 1);
@@ -2817,7 +2833,8 @@ final class Parser
 				$fallback = $this->assignment_value();
 				$end = $c->take(token_kind::rparen, ') after ??=') + 1;
 				if (!$c->is(token_kind::increment) && !$c->is(token_kind::decrement)) {
-					return new ast_condition_assignment($start, $end, $value, $fallback, binary_operator::coalesce);
+					$assignment = new ast_condition_assignment($start, $end, $value, $fallback, binary_operator::coalesce);
+					return $this->grouped_invocation($start, $assignment);
 				}
 				$this->check_write_receiver($value);
 				$write = new ast_index_compound($value, $fallback, binary_operator::coalesce, $end);
@@ -2834,16 +2851,7 @@ final class Parser
 				return new ast_tuple_expression($start, $c->take(token_kind::rparen, ')') + 1, $elements);
 			}
 			$c->take(token_kind::rparen, ')');
-			if ($c->tokens->source->flavor === flavor::php && $c->is(token_kind::lparen)) {
-				if ($value instanceof ast_field_expression) return $this->call_arguments($start, $value->field, null, $value, call_qualifier::stored_value);
-				if ($value instanceof ast_name_expression && $value->end === $value->start + 1
-					&& $c->tokens->tokens[$value->start]->kind === token_kind::variable) {
-					return $this->call_arguments($start, $value->name, null, null, call_qualifier::local);
-				}
-				$name = $value instanceof ast_name_expression ? $value->name : 'parenthesized expression';
-				return $this->call_arguments($start, $name, null, $value, call_qualifier::stored_value);
-			}
-			return $value;
+			return $this->grouped_invocation($start, $value);
 		}
 		if (($this->declaring_type !== null || $this->arrow !== null) && !$this->cursor->at_end()) {
 			$start = $this->cursor->position();
@@ -2978,7 +2986,7 @@ final class Parser
 	private function property_update(int $start /** uint32 */, ast_expression $target, update_operator $operator, bool $postfix,
 		?token_kind $terminator = token_kind::semicolon): ast_property_update
 	{
-		if (!($target instanceof ast_field_expression) && !($target instanceof ast_name_expression)) {
+		if (!$target instanceof ast_storage_root) {
 			throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Expected writable property');
 		}
 		$end = $this->statement_end($terminator);

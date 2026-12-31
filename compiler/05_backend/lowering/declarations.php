@@ -815,9 +815,8 @@ final class Lowered_Declarations
 				$checked_result_service = 'authored-result-record';
 			}
 			if (Generic_Policy::projected_locals() && isset($fields['error'])
-				&& (aggregate_result_type_definition::authored_owner($type) || ($optional->family === 'result'
-					&& (aggregate_result_type_definition::authored_checked_class($type)
-						|| $site->root()->type_availability->json_owner_result($type))))) {
+				&& (aggregate_result_type_definition::authored_owner($type) || aggregate_result_type_definition::authored_checked_class($type)
+					|| $site->root()->type_availability->json_owner_result($type))) {
 				$checked_result_service = 'authored-result-owner';
 			}
 			$sentinel_result_service = $boxed_sentinel ? library_value::MIXED_SENTINEL_SERVICE : null;
@@ -1422,7 +1421,7 @@ final class Lowered_Declarations
 	public static function dispatch_result(type_definition $type): bool
 	{
 		if (Type_Resolution::authored_value_call_collection($type, dispatch_result: true)) return true;
-		if ($type instanceof aggregate_result_type_definition && $type->family === 'result_or_false') {
+		if ($type instanceof aggregate_result_type_definition && $type->false_only_sentinel()) {
 			$payload = $type->payload_type;
 			if ($payload instanceof record_type_definition && $payload->name === 'file_stream'
 				&& $payload->declaration->archive_owner === 'runtime-io'

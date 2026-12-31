@@ -319,7 +319,7 @@ trait Lowered_Record_Values
 	private function initialize_record_value(scalar_place $slot, ast_expression $source, bool $fresh = false): void
 	{
 		if ($source instanceof ast_new_expression) $source = $source->archive_factory ?? $source;
-		if ($source instanceof ast_throw_expression) {
+		if ($source->completion() === return_behavior::no_continuation) {
 			$this->write_selected_value($slot, $source);
 			return;
 		}
@@ -348,7 +348,7 @@ trait Lowered_Record_Values
 			$this->payload_enum_value($source->payload_case, $source instanceof ast_call_expression ? $source : null, $slot);
 			return;
 		}
-		if ($source instanceof ast_ternary_expression || $source instanceof ast_match_expression) {
+		if ($source instanceof ast_selection_expression) {
 			$this->write_conditional($source, function ($arm, $conversion) use ($slot, $fresh) {
 				if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
 				$this->initialize_record_value($slot, $arm, $fresh);
@@ -387,7 +387,7 @@ trait Lowered_Record_Values
 	/** Selection yields an owned value even when an arm names an existing place. */
 	private static function selects_record_value(ast_expression $source): bool
 	{
-		return prepared_map_lookup::immediate_for($source) !== null || $source instanceof ast_ternary_expression || $source instanceof ast_match_expression
+		return prepared_map_lookup::immediate_for($source) !== null || $source instanceof ast_selection_expression
 			|| ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
 				&& $source->left->type_def() instanceof nullable_record_type_definition);
 	}

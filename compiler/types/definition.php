@@ -191,7 +191,7 @@ final class Value_Storage
 	public static function member(int $facts /** uint32 */, type_definition $member, bool $instance_field = false): int /** uint32 */
 	{
 		$operations = $member->storage_facts() & ~self::SOURCE_COPY;
-		if ($instance_field && $member instanceof inline_box_type_definition && $member->supports_composed_element_field()) {
+		if ($instance_field && $member->supports_composed_element_field()) {
 			$operations |= self::NATIVE;
 		}
 		if ($member->supports_value_copy()) $operations |= self::SOURCE_COPY;
@@ -222,11 +222,7 @@ enum value_delivery
 
 	public static function of(ast_expression $source, passing_mode $mode = passing_mode::value): self
 	{
-		if ($mode !== passing_mode::value) return self::borrow;
-		if ($source instanceof ast_ownership_expression && $source->transfer !== null) return self::consume;
-		if ($source instanceof ast_name_expression || $source instanceof ast_field_expression || $source instanceof ast_index_expression
-			|| ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return self::copy;
-		return self::construct;
+		return $mode === passing_mode::value ? $source->value_delivery() : self::borrow;
 	}
 }
 
@@ -261,7 +257,7 @@ enum replacement_mode
 	public static function prepare(type_definition $type, ast_expression $source, int $conversion /** uint16 */,
 		?ast_local_binding $local = null): self
 	{
-		if ($type instanceof carrier_type_definition) $type->require_write($source, $conversion === value_conversion::empty_carrier);
+		$type->require_write($source, $conversion === value_conversion::empty_carrier);
 		$identity = $conversion === value_conversion::identity && $source->type_def() === $type;
 		$delivery = $identity ? value_delivery::of($source) : value_delivery::construct;
 		if ($delivery === value_delivery::copy && !$type->supports_copy_assignment())
@@ -672,8 +668,7 @@ enum kind_support
 	/** A successful subexpression may rule out some of its type's possible kinds. */
 	public static function expression(ast_expression $value): int /** uint16 */
 	{
-		if ($value instanceof ast_binary_expression && $value->result_kinds) return $value->result_kinds;
-		return self::possible($value->type_def());
+		return $value->possible_kinds();
 	}
 
 	/** Zero denotes a type with no published observation. */
@@ -1105,6 +1100,8 @@ enum native_index_layout
 /** Native checked slots retain separate permissions for insertion and replacement. */
 interface native_index_storage_type extends standard_collection_arguments, indexed_mutation_type, readonly_index_lookup_type
 {
+	/** A standard provider may replace this storage only if it preserves the collection's access policy. */
+	public function supports_standard_projection(): bool;
 }
 
 /** Member names use the same normalized keys and slot operations as bracket access. */
@@ -1295,6 +1292,13 @@ final class Resolved_Value
 		return $type instanceof record_owner_type ? $type->record_owner() : null;
 	}
 
+	/** A nullable payload is stored inline. Optional shared and weak references use separate owner operations. */
+	public static function optional_payload(?type_definition $type): ?type_definition
+	{
+		return $type !== null && self::allows_absence($type) && self::storage_mode($type) === value_storage_mode::inline
+			? self::payload($type) : null;
+	}
+
 	public static function implicit_nullable_payload(type_definition $type): ?type_definition
 	{
 		return $type instanceof nullable_type_definition && $type->implicit_extraction() ? $type->resolved_payload() : null;
@@ -1309,6 +1313,12 @@ final class Resolved_Value
 	public static function shared_payload(?type_definition $type): ?record_type_definition
 	{
 		return self::owner_mode($type) === value_storage_mode::shared ? $type->receiver_record() : null;
+	}
+
+	/** A required class or interface view excludes nullable handles and borrowed union arms. */
+	public static function required_shared_payload(?type_definition $type): ?record_type_definition
+	{
+		return $type !== null && !self::allows_absence($type) ? self::shared_payload($type) : null;
 	}
 
 	/** Static qualification and construction can name a weak payload without borrowing it. */
@@ -1426,6 +1436,23 @@ abstract class type_definition
 		return $this->buffer ??= new buffer_type_definition($this);
 	}
 
+	/** A callable component must be expressible in the callback signature without a private frame. */
+	public function supports_callback_component(passing_mode $mode): bool
+	{
+		return true;
+	}
+
+	/** A private field adapter may provide native operations beyond standalone storage. */
+	public function supports_composed_element_field(): bool
+	{
+		return false;
+	}
+
+	/** Most complete value slots have no additional retirement check. */
+	public function require_write(ast_node $site, bool $clear): void
+	{
+	}
+
 	/** One layer for operator selection after the use has been admitted. */
 	public function operand_payload(): type_definition
 	{
@@ -1440,6 +1467,12 @@ abstract class type_definition
 
 	/** Compound and update participation is narrower than read access. */
 	public function update_operand(flavor $flavor, bool $direct = true): ?type_definition
+	{
+		return $this;
+	}
+
+	/** A declared call result may expose a receiver view specific to this occurrence. */
+	public function call_result_type(ast_expression $site): type_definition
 	{
 		return $this;
 	}
@@ -1495,6 +1528,15 @@ abstract class type_definition
 	public function supports_async_parameter(): bool
 	{
 		return $this instanceof application_collection_type || type_registry::async_value($this);
+	}
+
+	/** Cooperative frames qualify incoming values independently of task result delivery. */
+	public function supports_cooperative_parameter(): bool
+	{
+		if (!$this->supports_async_parameter()) return false;
+		$payload = Resolved_Value::optional_payload($this);
+		return $payload !== null ? Collection_Transport::matches('cooperative', 'parameter_nullable', $payload)
+			: Collection_Transport::matches('cooperative', 'parameter_scalars', $this);
 	}
 
 	/** Cache a binding only for an eligible canonical runtime value requested by a producer. */
@@ -1836,6 +1878,18 @@ abstract class type_definition
 		$value->settle_compound($execution, $lc, $rc, $back);
 	}
 
+	/** Generated carriers grant a plain-payload or throwing fallback. */
+	public function supports_coalescing(): bool
+	{
+		return false;
+	}
+
+	/** Dynamic destinations prepare both operands together and check their tags at runtime. */
+	public function requires_intact_compound_operands(): bool
+	{
+		return false;
+	}
+
 	/** Compound writes may remain unavailable even when ordinary arithmetic is supported. */
 	public function supports_compound(binary_operator $operator): bool
 	{
@@ -1972,9 +2026,9 @@ abstract class type_definition
 	final public function prepare_local_initializer(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$result = $value->type_def()->result_protocol();
-		if ($context === conversion_context::typed_destination && $result?->payload_type instanceof nullable_type_definition
+		if ($context === conversion_context::typed_destination && ($optional = Resolved_Value::optional_payload($result?->payload_type)) !== null
 			&& ($this === $result->payload_type || ($value->source()->flavor === flavor::php && $result->has_error_alternative()
-				&& $this === type_int64::instance() && $this === $result->payload_type->payload_type))) {
+				&& type_registry::is_integer_word($this) && $this === $optional))) {
 			$value->project_result_payload();
 			return $this->prepare_conversion($value, $context);
 		}
@@ -1999,6 +2053,31 @@ abstract class type_definition
 		return $this->prepare_conversion($value, $context);
 	}
 
+	/** An opaque result must explicitly grant an identity extraction into its private destination. */
+	protected function accepts_result_extraction(type_definition $source, conversion_context $context): bool
+	{
+		return false;
+	}
+
+	/** A destination may transport a wrapper intact instead of extracting its payload first. */
+	protected function prepare_carrier_input(type_definition $source, ast_expression $value): ?int /** ?uint16 */
+	{
+		return null;
+	}
+
+	/** Scalar payloads have to be admitted separately after a checked projection. */
+	protected function boxes_scalar(type_definition $source): bool
+	{
+		return false;
+	}
+
+	/** Null denotes an ordinary source. Only checked boxed sources can supply an unboxing operation. */
+	protected function prepare_unboxing(type_definition $target, ast_expression $value, conversion_context $context,
+		int $transport /** uint16 */): ?int /** ?uint16 */
+	{
+		return null;
+	}
+
 	/** Select scalar work once, with carrier transport encoded independently in the prepared integer. */
 	final public function prepare_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
@@ -2008,47 +2087,37 @@ abstract class type_definition
 			throw new diagnostic($value->source(), $value->byte_start(), 'Extract the result payload with take or an explicit cast');
 		}
 		if ($context === conversion_context::value_argument) {
-			if ($value->source()->flavor === flavor::php && $this instanceof carrier_type_definition && $source !== $this) {
-				if (!$this->accepts_empty() || ($source instanceof carrier_type_definition && $source->payload_type !== $this->payload_type)) {
+			if ($value->source()->flavor === flavor::php && $source !== $this
+				&& ($this->result_protocol() !== null || Resolved_Value::optional_payload($this) !== null)) {
+				$payload = Resolved_Value::optional_payload($this);
+				if ($payload === null || ($source->operand_payload() !== $source && $source->operand_payload() !== $payload)) {
 					throw new diagnostic($value->source(), $value->byte_start(),
 						'Cannot pass ' . $source->name . ' to a parameter of type ' . $this->name);
 				}
-				if ($source instanceof boxed_type_definition) {
-					if (!$source->admits_extraction($this->payload_type, conversion_context::typed_destination)) {
-						throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported boxed conversion to ' . $this->name);
-					}
-					return value_conversion::boxed_nullable_argument;
-				}
+				$argument = $source->prepare_unboxing($this, $value, $context, 0);
+				if ($argument !== null) return $argument;
 			}
 			// Scalar conversion, checked extraction and wrapping reuse the typed-destination plan.
 			$context = conversion_context::typed_destination;
 		}
-		if ($this instanceof aggregate_result_type_definition && $source !== $this && !$source instanceof carrier_sentinel_type_definition) {
-			if ($this->consumes_payload() && $value instanceof ast_name_expression && $source === $this->payload_type) {
+		if ($source !== $this && ($success = $this->result_protocol()?->success_payload($source)) !== null) {
+			if ($this->result_protocol()->consumes_payload() && $value instanceof ast_name_expression && $source === $success) {
 				throw new diagnostic($value->source(), $value->byte_start(), 'Move a named owner into the result with move()');
 			}
-			return value_conversion::RESULT_SUCCESS | $this->payload_type->prepare_conversion($value, $context);
+			return value_conversion::RESULT_SUCCESS | $success->prepare_conversion($value, $context);
 		}
 		$transport = 0;
 		if ($source instanceof carrier_type_definition) {
-			if ($source->payload_type === $this
-				&& ((($context === conversion_context::explicit_cast) && $source->result_protocol()?->has_error_alternative())
-					|| ($source instanceof aggregate_result_type_definition && aggregate_result_type_definition::authored_boxed_sentinel($source->family, $this)))
-				&& $this instanceof inline_box_type_definition && inline_box_type_definition::has_private_json_probe()) {
+			if ($source->payload_type === $this && $this->accepts_result_extraction($source, $context)) {
 				$source->require_extraction($value, $context);
 				return value_conversion::EXTRACT | value_conversion::identity;
 			}
-			if ($this instanceof boxed_type_definition && !$this->supports_box_carrier_input($source, $value->source()->flavor)) {
-				throw new diagnostic($value->source(), $value->byte_start(), 'Boxing a carrier requires a box carrier-input provider');
-			}
 			if ($source === $this) return $this->prepare_identity($value);
-			if ($value->source()->flavor === flavor::php && $this instanceof boxed_type_definition
-				&& ($payload = Resolved_Value::implicit_nullable_payload($source)) !== null && $this->accepts_scalar($payload)) {
-				return value_conversion::box_nullable;
-			}
+			$input = $this->prepare_carrier_input($source, $value);
+			if ($input !== null) return $input;
 			$source->require_extraction($value, $context);
 			$transport = value_conversion::EXTRACT;
-			if ($source instanceof aggregate_result_type_definition && $source->payload_type === $this) return $transport | value_conversion::identity;
+			if ($source->result_protocol()?->success_payload() === $this) return $transport | value_conversion::identity;
 			if (($context === conversion_context::explicit_cast) && $source->result_protocol()?->has_error_alternative()
 				&& ($source->payload_type->scalar_kind() === value_kind::string)
 				&& $this->from_string_policy($value->source()->flavor, $context) !== null) {
@@ -2057,7 +2126,7 @@ abstract class type_definition
 				$source = carrier_operand_payload($source)
 					?? throw new diagnostic($value->source(), $value->byte_start(), 'Carrier does not participate in payload conversion');
 				if ($source === $this) return $transport | value_conversion::identity;
-				if ($this instanceof boxed_type_definition && $this->accepts_scalar($source)) return $transport | value_conversion::box_scalar;
+				if ($this->boxes_scalar($source)) return $transport | value_conversion::box_scalar;
 			}
 		}
 		if (($source->scalar_kind() === value_kind::string)
@@ -2066,25 +2135,15 @@ abstract class type_definition
 				from_string_policy::signed_int64_decimal => self::prepare_signed_decimal_text($value, $transport),
 			};
 		}
-		// A PHP carrier destination applies this context to its payload, including boxed conversions.
-		if ($this instanceof carrier_type_definition && (!($source instanceof boxed_type_definition) || $value->source()->flavor === flavor::php)) {
-			return $this->prepare_construction($value, $context);
+		// PHP applies the conversion to the active payload. Other flavors first consult the source.
+		$wrap = $this->result_protocol() !== null || Resolved_Value::optional_payload($this) !== null;
+		if ($wrap && $value->source()->flavor === flavor::php) return $this->prepare_construction($value, $context);
+		if ($source !== $this) {
+			$unbox = $source->prepare_unboxing($this, $value, $context, $transport);
+			if ($unbox !== null) return $unbox;
 		}
-		if ($source instanceof boxed_type_definition && $source !== $this) {
-			if ($this instanceof boxed_type_definition && $transport === 0 && $context === conversion_context::explicit_cast
-				&& $this->admits_scalar_crossing($value, $source)) return value_conversion::box_family_scalar;
-			if (!$source->admits_extraction($this, $context)) {
-				throw new diagnostic($value->source(), $value->byte_start(), 'Unsupported boxed conversion to ' . $this->name);
-			}
-			return $transport | match ($context) {
-				conversion_context::typed_destination => value_conversion::unbox_typed,
-				conversion_context::explicit_cast => value_conversion::unbox_explicit,
-				conversion_context::assignment => value_conversion::unbox_assignment,
-			};
-		}
-		if (($source instanceof carrier_type_definition) && ($source->payload_type === $this)) {
-			return value_conversion::identity | value_conversion::EXTRACT;
-		}
+		if ($wrap) return $this->prepare_construction($value, $context);
+		if ($source !== $this && ($source->result_protocol()?->payload_type === $this || Resolved_Value::optional_payload($source) === $this)) return value_conversion::identity | value_conversion::EXTRACT;
 		$conversion = Semantic_Operations::conversion($this, $value, $context);
 		return $conversion | $transport;
 	}

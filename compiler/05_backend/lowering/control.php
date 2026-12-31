@@ -203,6 +203,9 @@ trait Lowered_Control
 		$after = $this->mutation_tests($expression, count($steps), $reject, $truth, $outer);
 		if ($continuation) $steps = [...$steps, ...$continuation];
 		if (isset($write->branches)) return $this->selected_snapshot($write, $steps, $commit, $after);
+		if ($write instanceof ast_index_compound && $write->operator === binary_operator::coalesce && $write->store_call) {
+			return $this->conditional_provider_snapshot($write, $steps, $after);
+		}
 		if ($write instanceof ast_index_assignment && Resolved_Value::shared_payload($base->type_def()) !== null)
 			return $this->indexed_owner_result($write, $base->target, $steps, $after);
 		if (($write instanceof ast_index_assignment || $write instanceof ast_index_compound)
@@ -414,6 +417,14 @@ trait Lowered_Control
 	private function discard_expression(ast_expression $expression): void
 	{
 		if ($expression->is_effect_free_literal()) return;
+		if ($expression->completion() === return_behavior::no_continuation) {
+			$this->begin_flow();
+			if ($expression instanceof ast_binary_expression && $expression->operator !== binary_operator::coalesce) {
+				$this->discard_expression($expression->left);
+				if ($expression->left->completion() !== return_behavior::no_continuation) $this->discard_expression($expression->right);
+				return;
+			}
+		}
 		if ($expression instanceof ast_call_expression) {
 			$this->scoped_call_statement($expression);
 			return;

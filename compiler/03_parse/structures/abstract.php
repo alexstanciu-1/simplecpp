@@ -437,6 +437,15 @@ enum expression_access
 	}
 }
 
+/** How a record receiver obtains its owner before projecting a field or calling a method. */
+enum receiver_lifetime
+{
+	case slot;
+	case temporary;
+	case returned;
+	case locked;
+}
+
 /** Literal producers can prove that evaluating and discarding their value loses no observable work. */
 trait literal_evaluation
 {
@@ -505,7 +514,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	public function project_result_payload(): type_definition
 	{
 		$type = $this->type_def();
-		if ($type instanceof aggregate_result_type_definition) {
+		if ($type->result_protocol()?->success_payload() !== null) {
 			$this->checked_result = $type;
 			$this->access = expression_access::detached;
 			$this->type_def = $type->payload_type;
@@ -518,10 +527,28 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		if (value_projection::resolve($this->type_def()) === value_projection::nullable) $this->nullable_present = true;
 	}
 
-	/** An explicit new with an inline destination follows the same initialization path as a default record. */
+	/** A producer can narrow the possible runtime kinds of a successful value. */
+	public function possible_kinds(): int /** uint16 */
+	{
+		return kind_support::possible($this->type_def());
+	}
+
+	/** Existing slots and explicit transfers override the default construction of a fresh value. */
+	public function value_delivery(): value_delivery
+	{
+		return value_delivery::construct;
+	}
+
+	/** Computed handles need a snapshot unless the producer can lend its actual slot. */
+	public function receiver_lifetime(): receiver_lifetime
+	{
+		return receiver_lifetime::temporary;
+	}
+
+	/** Construction producers report whether their destination is initialized in place. */
 	public function constructs_inline_record(): bool
 	{
-		return $this instanceof ast_struct_default || ($this instanceof ast_new_expression && $this->archive_factory === null && $this->type_def() instanceof record_type_definition);
+		return false;
 	}
 
 	public function member_type(): type_definition
@@ -541,7 +568,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		if ($type->result_protocol() !== null) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Extract the result payload before member access');
 		}
-		if ($type instanceof nullable_type_definition) $this->member_borrow = $type;
+		if (Resolved_Value::optional_payload($type) !== null) $this->member_borrow = $type;
 	}
 
 	/** Select a checked collection view without changing the receiver's storage type. */
@@ -549,8 +576,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	{
 		$type = $this->type_def();
 		$payload = Resolved_Value::implicit_nullable_payload($type);
-		if ($payload instanceof index_read_type || ($payload instanceof record_type_definition
-			&& $payload->application?->origin->standard_family !== null)) {
+		if ($payload instanceof index_read_type || ($payload instanceof published_collection_application && $payload->standard_arguments() !== null)) {
 			$this->prepare_member_borrow();
 		}
 		return $this->member_type();
@@ -709,11 +735,21 @@ abstract class ast_field_owner extends ast_node
 }
 
 /** An authored name, field or subscript in the receiver of an indexed write. */
-abstract class ast_index_path extends ast_expression {
+abstract class ast_index_path extends ast_expression
+{
+	public function value_delivery(): value_delivery
+	{
+		return value_delivery::copy;
+	}
 }
 
 /** A local or a field anchoring a checked path across evaluation of its keys and RHS. */
-abstract class ast_storage_root extends ast_index_path {
+abstract class ast_storage_root extends ast_index_path
+{
+	public function receiver_lifetime(): receiver_lifetime
+	{
+		return receiver_lifetime::slot;
+	}
 }
 
 /** Integer or string literal supplying an enum backing value or a destructuring key. */
