@@ -723,10 +723,7 @@ trait Lowered_Hashes
 	public static function application_hash_field(type_definition $type): ?string
 	{
 		if ($type instanceof weak_key_map_type) {
-			$value = $type->iteration_value_type();
-			if ($value === type_bool::instance()) return 'weak_identity_flags';
-			if (Lowered_Declarations::owner_kind($value) === builtin_drop::shared) return 'weak_identity_owners';
-			return null;
+			return $type->binding === weak_value_binding::word ? 'weak_identity_flags' : 'weak_identity_owners';
 		}
 		if (native_index_layout::of($type) !== native_index_layout::table) return null;
 		if (($optional_word = self::optional_word_hash($type)) !== null) return $optional_word->value;

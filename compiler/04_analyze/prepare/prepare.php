@@ -2489,7 +2489,8 @@ final class Preparation
 			if ($syntax instanceof ast_tuple_expression && !($type instanceof boxed_type_definition)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Tuple requires a mixed or dynamic destination');
 			}
-			if ($type instanceof buffer_type_definition && !$syntax->elements) {
+			if (!$syntax->elements && ($type instanceof buffer_type_definition
+				|| ($type instanceof empty_local_collection && $syntax->parent instanceof ast_local_declaration))) {
 				$syntax->settle_collection($type);
 				return;
 			}

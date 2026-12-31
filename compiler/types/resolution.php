@@ -858,7 +858,19 @@ final class Type_Resolution
 			}
 			return self::standard_collection('hash', $record->weak, $key, $syntax, $symbols, $watcher, $dependencies, weak_cache: true);
 		}
+		if ($collection === 'weak_key_map' && (!$key instanceof shared_record_type_definition || !$key->required)) {
+			throw new diagnostic($second->source(), $second->byte_start(), 'Weak-key map requires a non-null shared class or interface key');
+		}
+		if ($collection === 'weak_key_map' && $element instanceof record_type_definition) {
+			if ($watcher instanceof record_type_definition && !$element->layout_ready()) {
+				$watcher->defer_argument(new pending_generic_argument($element, $element, $child,
+					Generic_Capabilities::ELEMENT | Generic_Capabilities::DEFAULT_INIT, $syntax->source()->flavor, weak_value: true));
+			} else weak_value_binding::require_product($element, $child);
+		}
 		$published = self::collection($family, $element, $key);
+		if ($published === null && $collection === 'weak_key_map') {
+			throw new diagnostic($child->source(), $child->byte_start(), 'Weak-key value lacks a supported snapshot and default-on-miss binding: ' . $element->name);
+		}
 		if ($published instanceof application_collection_type && $selection !== null && !$selection->supplies_storage($published)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), "Type $family is not published by installed SDK");
 		}

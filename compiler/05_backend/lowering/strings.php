@@ -337,6 +337,12 @@ trait Lowered_String_Output
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
 	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
 	{
+		if ($expr instanceof ast_call_expression && self::weak_lookup($expr) !== null) {
+			$this->function->instructions[] = new lowered_string_init($place, '');
+			$this->guard_native_slot($place);
+			$this->call($expr, $place);
+			return;
+		}
 		if ($expr instanceof ast_field_expression) $expr = $expr->archive_read ?? $expr;
 		if ($expr instanceof ast_index_expression && $expr->collection_call) $expr = $expr->collection_call;
 		if ($conversion === value_conversion::identity && ($selected = $this->selected_string_operand($expr)) !== null) {

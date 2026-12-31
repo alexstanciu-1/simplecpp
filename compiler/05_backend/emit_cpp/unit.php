@@ -533,10 +533,9 @@ final class Scalar_Cpp
 			if ($flag !== null && ($drop = $this->defined_drops[$type] ?? null) !== null) {
 				$text .= '    if (row->' . self::field_name($flag) . ") cleanup_$type::drop(" . ($drop->needs_receiver() ? "&$slot" : '') . ");\n";
 			}
-			if ($flag !== null || ($field === lowered_layout::BASE && $layout->owned_base)) {
+			// A native destructor releases C++ members, but raw handles still need explicit retirement.
+			if ($flag !== null || ($field === lowered_layout::BASE && $layout->owned_base) || $nested?->managed_value) {
 				$text .= "    destroy_fields_$type(&$slot, ordered);\n";
-			} elseif ($nested?->managed_value) {
-				$text .= "    if (ordered) destroy_fields_$type(&$slot, true);\n";
 			} elseif (in_array($type, ['shared', 'weak'], true) && !isset($this->native_models->names[$name])) {
 				$text .= "    scpp_ir::drop_$type($slot);\n";
 			} elseif ($layout->native_field($field)) {

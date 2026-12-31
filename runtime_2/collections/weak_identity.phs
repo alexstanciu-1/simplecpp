@@ -2,9 +2,9 @@ namespace runtime_weak_identity;
 
 // Lowering delivers an existing control slot. No helper accesses its payload.
 final class OpaqueOwner {}
-data struct FlagRow {
+data struct WordRow {
     public weak<OpaqueOwner> $key;
-    public bool $value;
+    public int $value;
 }
 data struct OwnerRow {
     public weak<OpaqueOwner> $key;
@@ -13,7 +13,7 @@ data struct OwnerRow {
 
 final class Map {
     private bool $owners;
-    private buffer<FlagRow> $flags;
+    private buffer<WordRow> $words;
     private buffer<OwnerRow> $values;
     private hash<int,int> $index = [];
     private int $sweep = 0;
@@ -22,7 +22,7 @@ final class Map {
 
     public function used():int {
         if ($this->owners) { return $this->values->initialized_count(); }
-        return $this->flags->initialized_count();
+        return $this->words->initialized_count();
     }
 
     public function stored_count():int { return count($this->index); }
@@ -32,7 +32,7 @@ final class Map {
             $row = $this->values->read_initialized($i);
             return $row->key;
         }
-        $row = $this->flags->read_initialized($i);
+        $row = $this->words->read_initialized($i);
         return $row->key;
     }
 
@@ -41,8 +41,8 @@ final class Map {
         return $this->index[$id];
     }
 
-    public function flag_at(int $i):bool {
-        $row = $this->flags->read_initialized($i);
+    public function word_at(int $i):int {
+        $row = $this->words->read_initialized($i);
         return $row->value;
     }
 
@@ -58,7 +58,7 @@ final class Map {
         return 2147483647;
     }
 
-    public function write(int $id, weak<OpaqueOwner> $key, bool $flag, ?OpaqueOwner $value):void {
+    public function write(int $id, weak<OpaqueOwner> $key, int $word, ?OpaqueOwner $value):void {
         $position = $this->locate($id);
         if ($this->owners) {
             $row OwnerRow;
@@ -76,18 +76,18 @@ final class Map {
             }
             $this->values->construct_next($row);
         } else {
-            $row FlagRow;
+            $row WordRow;
             $row->key = $key;
-            $row->value = $flag;
+            $row->value = $word;
             if ($position >= 0) {
-                $this->flags->replace_initialized($position, $row);
+                $this->words->replace_initialized($position, $row);
                 return;
             }
-            $position = $this->flags->initialized_count();
-            if ($position === $this->flags->capacity()) {
-                $this->flags->grow_to($this->next_capacity($position));
+            $position = $this->words->initialized_count();
+            if ($position === $this->words->capacity()) {
+                $this->words->grow_to($this->next_capacity($position));
             }
-            $this->flags->construct_next($row);
+            $this->words->construct_next($row);
         }
         $published = false;
         try {
@@ -96,7 +96,7 @@ final class Map {
         } finally {
             if (!$published) {
                 if ($this->owners) { $this->values->truncate($position); }
-                else { $this->flags->truncate($position); }
+                else { $this->words->truncate($position); }
             }
         }
     }
@@ -110,9 +110,9 @@ final class Map {
             $this->index->remove($id);
             $this->values->replace_initialized($position, $empty);
         } else {
-            $empty FlagRow;
+            $empty WordRow;
             $this->index->remove($id);
-            $this->flags->replace_initialized($position, $empty);
+            $this->words->replace_initialized($position, $empty);
         }
         return true;
     }
@@ -143,8 +143,8 @@ final class Map {
             $key = $this->key_at($i);
             $id = __runtime_weak_identity($key);
             if ($id !== 0) {
-                if ($this->owners) { $next->write($id, $key, false, $this->owner_at($i)); }
-                else { $next->write($id, $key, $this->flag_at($i), null); }
+                if ($this->owners) { $next->write($id, $key, 0, $this->owner_at($i)); }
+                else { $next->write($id, $key, $this->word_at($i), null); }
             }
             $i = $i + 1;
         }
@@ -157,19 +157,19 @@ function sweep(const ?Map &$map):void {
     if ($map !== null) { $map->sweep_step(); }
 }
 
-function put(?Map &$map, const ?OpaqueOwner &$key, bool $flag, const ?OpaqueOwner &$value, bool $owners):void {
+function put(?Map &$map, const ?OpaqueOwner &$key, int $word, const ?OpaqueOwner &$value, bool $owners):void {
     $observed = weak($key);
     $id = __runtime_weak_identity($observed);
     sweep($map);
     if ($map === null) {
         $selected = new Map($owners);
-        $selected->write($id, $observed, $flag, $value);
+        $selected->write($id, $observed, $word, $value);
         $map = $selected;
     } elseif ($map->sparse()) {
         $map = $map->compacted();
-        $map->write($id, $observed, $flag, $value);
+        $map->write($id, $observed, $word, $value);
     } else {
-        $map->write($id, $observed, $flag, $value);
+        $map->write($id, $observed, $word, $value);
     }
 }
 
@@ -186,13 +186,14 @@ function remove(const ?Map &$map, const ?OpaqueOwner &$key):bool {
     return $map !== null && $map->erase($id);
 }
 
-function get_flag(const ?Map &$map, const ?OpaqueOwner &$key):bool {
+function get_word(const ?Map &$map, const ?OpaqueOwner &$key):int {
     $observed = weak($key);
     $id = __runtime_weak_identity($observed);
     sweep($map);
-    if ($map === null) { return false; }
+    if ($map === null) { return 0; }
     $position = $map->locate($id);
-    return $position >= 0 && $map->flag_at($position);
+    if ($position < 0) { return 0; }
+    return $map->word_at($position);
 }
 
 function get_owner(const ?Map &$map, const ?OpaqueOwner &$key):?OpaqueOwner {
@@ -227,7 +228,7 @@ function begin(const ?Map &$map, buffer<weak<OpaqueOwner>> &$keys):void {
 }
 
 function next(const ?Map &$map, const buffer<weak<OpaqueOwner>> &$keys, int &$index,
-    ?OpaqueOwner &$key, bool &$flag, ?OpaqueOwner &$value, bool $owners):bool {
+    ?OpaqueOwner &$key, int &$word, ?OpaqueOwner &$value, bool $owners):bool {
     if ($map === null) { return false; }
     while ($index < $keys->initialized_count()) {
         $observer = $keys->read_initialized($index);
@@ -238,7 +239,7 @@ function next(const ?Map &$map, const buffer<weak<OpaqueOwner>> &$keys, int &$in
         $position = $map->locate($id);
         if ($position < 0) { continue; }
         if ($owners) { $value = $map->owner_at($position); }
-        else { $flag = $map->flag_at($position); }
+        else { $word = $map->word_at($position); }
         $key = $owner;
         return true;
     }

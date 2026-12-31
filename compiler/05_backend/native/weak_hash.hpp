@@ -134,7 +134,7 @@ struct weak_identity_handles {
     static strong_key lock(const hash_observer& key) noexcept { return strong_key(key.live() ? key.control : nullptr); }
 };
 
-using weak_identity_flags = scpp::detail::weak_identity_table<strong_key, hash_observer, bool, weak_identity_handles>;
+using weak_identity_flags = scpp::detail::weak_identity_table<strong_key, hash_observer, int64_t, weak_identity_handles>;
 using weak_identity_owners = scpp::detail::weak_identity_table<strong_key, hash_observer, strong_key, weak_identity_handles>;
 
 using hash_identity_cursor = std::unique_ptr<scpp::detail::weak_identity_cursor<hash_observer>>;

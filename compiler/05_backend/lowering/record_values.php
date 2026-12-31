@@ -303,6 +303,7 @@ trait Lowered_Record_Values
 	/** Both managed and cooperative record producers write to designated storage. */
 	private function constructs_record_result(ast_call_expression $source): bool
 	{
+		if (self::weak_lookup($source) !== null) return true;
 		return Lowered_Declarations::managed_record($source->type_def()) || $this->stages_record_result($source);
 	}
 

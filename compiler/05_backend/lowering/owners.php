@@ -540,18 +540,9 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($e instanceof ast_call_expression && ($map = $e->receiver?->type_def()) instanceof weak_key_map_type
-			&& $e->runtime_binding() === $map->runtime_method('get')) {
+		if ($e instanceof ast_call_expression && ($map = self::weak_lookup($e)) !== null) {
 			if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
-			if ($this->declarations->weak_identity !== []) {
-				$this->weak_identity_call($e, $map, $slot);
-				return;
-			}
-			$this->scoped(function () use ($e, $slot) {
-				$table = $this->collection_place($e->receiver);
-				$key = $this->owner_snapshot(builtin_drop::shared, $e->arguments[0]);
-				$this->function->define(scalar_opcode::hash_read, [$table, $key, $slot]);
-			});
+			$this->weak_identity_call($e, $map, $slot);
 			return;
 		}
 		if ($e instanceof ast_call_expression && ($cache = $e->receiver?->type_def()) instanceof weak_hash_type

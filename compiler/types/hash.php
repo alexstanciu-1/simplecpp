@@ -265,8 +265,50 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	}
 }
 
-/** Typed compiler index. Stored observers share allocation identity across adjusted interface views. */
-final class weak_key_map_type extends type_definition implements application_collection_type, iterable_type
+/** Bind storage independently of the observer identity. Only retained values need a handle. */
+enum weak_value_binding
+{
+	case word;
+	case owner;
+	case text;
+	case product;
+
+	/** Select a transport from the value's copy, default and physical storage evidence. */
+	public static function resolve(type_definition $value): ?self
+	{
+		if ($value instanceof shared_record_type_definition && $value->required) return self::owner;
+		// Forward fields are checked by the enclosing layout before publication.
+		if ($value instanceof record_type_definition && !$value->layout_ready()) return self::product;
+		if (!default_construction::of($value)->available() || !Generic_Capabilities::supports_element($value)) return null;
+		$physical = Physical_Storage::describe($value, physical_position::value);
+		return match ($physical?->representation) {
+			physical_representation::scalar => $value->scalar_kind() === value_kind::boolean
+				|| ($physical->encoding?->signed && $physical->encoding->bits === 64) ? self::word : null,
+			physical_representation::opaque => $value->scalar_kind() === value_kind::string ? self::text : null,
+			physical_representation::product => Element_Provider::writable_product($value)
+				&& !$value->has_deferred_fields() && !$value->constructor()?->parameters
+				&& !$value->constructor()?->is_private && !$value->constructor()?->is_protected ? self::product : null,
+			default => null,
+		};
+	}
+
+	public static function require_product(record_type_definition $value, ast_type_reference $site): void
+	{
+		Generic_Capabilities::require_argument($value, $site, Generic_Capabilities::ELEMENT | Generic_Capabilities::DEFAULT_INIT,
+			'Weak-key value', $site->source()->flavor);
+		if (!$value->layout_ready() || self::resolve($value) !== self::product) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Weak-key value requires a copyable inline product with a supported default: ' . $value->name);
+		}
+	}
+
+	public function wrapped(): bool
+	{
+		return $this === self::text || $this === self::product;
+	}
+}
+
+/** Stored observers share allocation identity across adjusted interface views. */
+final class weak_key_map_type extends type_definition implements application_collection_type, iterable_type, empty_local_collection
 {
 	use stored_value_type;
 
@@ -275,7 +317,7 @@ final class weak_key_map_type extends type_definition implements application_col
 	private array $methods /** array<string,runtime_function|null> */ = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(private shared_record_type_definition $key, private type_definition $value)
+	public function __construct(private shared_record_type_definition $key, private type_definition $value, public private(set) weak_value_binding $binding)
 	{
 		parent::__construct('weak_key_map<' . $value->name . ',' . $key->name . '>');
 	}
@@ -349,7 +391,7 @@ final class weak_key_map_type extends type_definition implements application_col
 	{
 		$header = 'scpp/core/scalars.hpp';
 		return $this->methods[$name] ??= match ($name) {
-			'get' => new runtime_function($name, [$this, $this->key], $this->value instanceof shared_record_type_definition
+			'get' => new runtime_function($name, [$this, $this->key], $this->binding === weak_value_binding::owner
 				? $this->value->payload->shared : $this->value, $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
 			'put' => new runtime_function($name, [$this, $this->key, $this->value], type_void::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
 			'has', 'remove' => new runtime_function($name, [$this, $this->key], type_bool::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),

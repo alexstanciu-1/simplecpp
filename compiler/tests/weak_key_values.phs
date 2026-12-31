@@ -1,0 +1,129 @@
+interface Observer { public function token():int; }
+class Watcher implements Observer { public override function token():int {return 1;} }
+class Fact {public int $n=9;}
+class Tracked {public function __destruct() {echo "D";}}
+struct Payload {public ?Tracked $item;}
+struct Defaulted {
+    public int $n;
+    public function __construct() { $this->n=9;echo "C"; }
+}
+function retirement():void {
+    $map weak_key_map<Payload,Watcher>;
+    $key=new Watcher();
+    $v Payload;
+    $v->item=new Tracked();
+    $map->put($key,$v);
+    $v->item=null;
+    echo "A";
+    $map->put($key,$v);
+    echo "B";
+    $v->item=new Tracked();
+    $map->put($key,$v);
+    $v->item=null;
+    $snapshot=$map->get($key);
+    $map->remove($key);
+    echo "S";
+    $snapshot->item=null;
+    echo "E";
+}
+struct Revision {public int $number=7;}
+struct Entry {public int $n=11; public string $name="missing heap-backed record value";}
+class Index {
+    public weak_key_map<int,Observer> $words;
+    public weak_key_map<string,Observer> $names;
+    public weak_key_map<Entry,Observer> $entries;
+    public weak_key_map<Revision,Observer> $revisions;
+}
+
+function seed(Index $store):void {
+    $key Observer=new Watcher();
+    $entry Entry;
+    $store->entries->put($key,$entry);
+    $store->names->put($key,$entry->name);
+    $store->words->put($key,123);
+}
+function once(Observer $key,int &$calls):Observer { $calls++;return $key; }
+function make(int &$calls):int { $calls++;return -4294967297; }
+
+retirement();
+$defaults weak_key_map<Defaulted,Watcher>=[];
+$watcher=new Watcher();
+$default=$defaults->get($watcher);
+$defaults->put($watcher,$default);
+echo $defaults->get($watcher)->n;
+$store=new Index();
+$a Observer=new Watcher();
+$b Observer=new Watcher();
+$c Observer=new Watcher();
+$words weak_key_map<int,Observer>;
+$flags weak_key_map<bool,Observer>;
+$owners weak_key_map<Fact,Observer>;
+$names weak_key_map<string,Observer>;
+$entries weak_key_map<Entry,Observer>;
+$revisions weak_key_map<Revision,Observer>;
+if ($words->get($a)!==0 || $words->has($a) || $words->remove($a)) {return 10;}
+$words->put($a,0);
+if (!$words->has($a) || $words->get($a)!==0) {return 11;}
+$calls=0;
+$words->put(once($a,$calls),make($calls));
+if ($calls!==2 || $words->get($a)!==-4294967297) {return 12;}
+$words->put($b,4294967298);
+$sum=0;
+foreach ($words as $key=>$word) {
+    $sum+=$word;
+    if ($key===$a) { $words->put($b,4294967299);$words->put($c,15); }
+}
+if ($sum!==2 || !$words->remove($b) || $words->get($b)!==0) {return 13;}
+$flags->put($a,false);
+if (!$flags->has($a) || $flags->get($a) || $flags->get($b)) {return 14;}
+$owners->put($a,new Fact());
+$fact=$owners->get($a);
+if ($fact===null || $fact->n!==9 || $owners->get($b)!==null) {return 15;}
+$names->put($a,"");
+if (!$names->has($a) || $names->get($b)!=="") {return 16;}
+$text="this string must outlive the original input and a table overwrite";
+$names->put($a,$text);
+$saved=$names->get($a);
+$names->put($a,"changed");
+if ($saved!==$text || $names->get($a)!=="changed") {return 17;}
+$r Revision;
+$r->number=97;
+$revisions->put($a,$r);
+$store->revisions->put($b,$r);
+$r->number=2;
+$read=$revisions->get($a);
+$other=$store->revisions->get($b);
+$absent=$revisions->get($b);
+if ($read->number!==97 || $other->number!==97 || $absent->number!==7) {return 18;}
+$row Entry;
+$row->n=42;
+$row->name=$text;
+$entries->put($a,$row);
+$store->entries->put($a,$row);
+$row->n=55;
+$row->name="second";
+$entries->put($b,$row);
+$first=$entries->get($a);
+$first->name="independent";
+$copy=$entries->get($a);
+if ($copy->name!==$text || $copy->n!==42) {return 19;}
+$total=0;
+foreach ($entries as $k=>$entry) {
+    $total+=$entry->n;
+    if ($k===$a) { $row->n=100;$entries->put($b,$row);$entries->remove($a); }
+}
+if ($total!==142) {return 20;}
+$miss=$entries->get($a);
+if ($miss->name!=="missing heap-backed record value" || $miss->n!==11) {return 21;}
+seed($store);
+if ($store->entries->prune_expired()!==1 || $store->names->prune_expired()!==1 || $store->words->prune_expired()!==1) {return 22;}
+$store->words->put($a,4294967299);
+$store->names->put($a,$text);
+for ($i=0;$i<150;$i++) {seed($store);}
+$store->entries->prune_expired();
+$store->names->prune_expired();
+$store->words->prune_expired();
+foreach ($store->names as $name) {if ($name!==$text) {return 23;} echo "T";}
+foreach ($store->entries as $item) {if ($item->name!==$text) {return 24;} echo $item->n;}
+echo ":",$store->words->get($a);
+return 8;

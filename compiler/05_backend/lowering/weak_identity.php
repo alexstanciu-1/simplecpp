@@ -20,45 +20,124 @@ final class lowered_weak_control_word implements lowered_operation
 trait Lowered_Weak_Identity
 {
 	/** METHODS */
-	/** Pin the selected receiver and evaluate arguments in written order before invoking the installed helper. */
-	private function weak_identity_call(ast_call_expression $site, weak_key_map_type $type, ?scalar_place $destination = null): int|string
+	/** Only a published instance method carries a prepared receiver in parameter zero. */
+	private static function weak_lookup(ast_call_expression $site): ?weak_key_map_type
 	{
-		$owners = $type->iteration_value_type() !== type_bool::instance();
-		$method = match ($site->name) {
-			'get' => $owners ? 'get_owner' : 'get_flag',
-			'prune_expired' => 'prune',
-			default => $site->name,
-		};
-		$helper = $this->declarations->weak_identity[$method];
-		$owner_get = $method === 'get_owner';
-		$out = !$owner_get && !$helper->void ? $this->function->place() : null;
-		$this->scoped(function () use ($site, $owners, $helper, $owner_get, $destination, $out) {
+		$method = $site->runtime_binding();
+		if (!$method?->receiver_method || $site->name !== 'get') return null;
+		$map = $method->parameters[0];
+		return $map instanceof weak_key_map_type ? $map : null;
+	}
+
+	/** A private immutable snapshot uses ordinary owned-layout initialization and cleanup.
+	 * The table transports only the handle. Reads copy out before releasing that handle. */
+	private function weak_payload_layout(weak_key_map_type $type): lowered_layout
+	{
+		$kind = $type->binding === weak_value_binding::text ? 'string'
+			: $this->declarations->layout($type->iteration_value_type(), $this->function, true)->name;
+		$name = 'weak_payload_' . $kind;
+		$layout = $this->function->layouts[$name] ??= new lowered_layout($name, ['value' => $kind], owned_member: true);
+		$this->register_owned_layout($layout);
+		return $layout;
+	}
+
+	/** Snapshot the argument while its source and all preceding operands are still live. */
+	private function weak_snapshot(weak_key_map_type $type, ast_expression $argument, int $conversion): scalar_place
+	{
+		$layout = $this->weak_payload_layout($type);
+		$owner = $this->function->place('shared');
+		$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::allocate, null, null, true, default_layout: $layout);
+		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
+		++$this->next_guard;
+		$field = $this->function->field($this->function->require_owner($owner, $layout), 'value');
+		if ($type->binding === weak_value_binding::text) {
+			$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $field, $this->string_operand($argument, $conversion));
+		} else $this->initialize_record_value($field, $argument);
+		return $owner;
+	}
+
+	private function weak_output(weak_key_map_type $type): scalar_place
+	{
+		return $type->binding === weak_value_binding::text ? $this->string_literal_slot('')
+			: $this->record_slot($type->iteration_value_type());
+	}
+
+	private function weak_copy_out(weak_key_map_type $type, scalar_place $owner, scalar_place $out): void
+	{
+		$field = $this->function->field($this->function->require_owner($owner, $this->weak_payload_layout($type)), 'value');
+		if ($type->binding === weak_value_binding::text) {
+			$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $out, $field);
+		} else $this->copy_record($out, $field);
+	}
+
+	private function weak_iteration_value(weak_key_map_type $type, scalar_place $value): scalar_place
+	{
+		if (!$type->binding->wrapped()) return $value;
+		$out = $this->weak_output($type);
+		$this->weak_copy_out($type, $value, $out);
+		return $out;
+	}
+
+	/** Pin the receiver and snapshot arguments in written order for both providers. */
+	private function weak_identity_call(ast_call_expression $site, weak_key_map_type $type, ?scalar_place $destination = null): int|string|scalar_place
+	{
+		$owners = $type->binding !== weak_value_binding::word;
+		$owner_get = $site->name === 'get' && $owners;
+		$out = $owner_get || $site->name === 'put' ? null : $this->function->place();
+		if ($owner_get && $type->binding->wrapped()) $destination ??= $this->weak_output($type);
+		$this->scoped(function () use ($site, $type, $owners, $owner_get, $destination, $out) {
 			$table = $this->collection_place($site->receiver);
 			$operands = [];
 			foreach ($site->arguments as $written => $argument) {
 				$position = $site->named->slots[$written] ?? $written;
-				$operands[$position] = $position === 0 || $owners
-					? $this->owner_snapshot(builtin_drop::shared, $argument, $site->conversion($position + 1))
-					: $this->value($argument);
+				$conversion = $site->conversion($position + 1);
+				$operands[$position] = match (true) {
+					$position === 0, $type->binding === weak_value_binding::owner => $this->owner_snapshot(builtin_drop::shared, $argument, $conversion),
+					$type->binding->wrapped() => $this->weak_snapshot($type, $argument, $conversion),
+					default => $this->value($argument),
+				};
 			}
 			$args = [$table];
 			if ($operands) $args[] = $operands[0];
-			if ($site->name === 'put') {
-				$args[] = $owners ? 0 : $operands[1];
-				$args[] = $owners ? $operands[1] : $this->empty_shared_slot(guard: false);
-				$args[] = (int)$owners;
-			}
-			if ($owner_get) {
-				$selected = $this->empty_shared_slot();
-				$this->function->define(scalar_opcode::call, $args, $helper, $selected);
-				if ($destination !== null) {
-					$this->function->instructions[] = new lowered_owner_write($destination, owner_opcode::take, $selected, null, false);
+			$selected = $owner_get ? $this->empty_shared_slot() : null;
+			if ($this->declarations->weak_identity !== []) {
+				$method = match ($site->name) {
+					'get' => $owners ? 'get_owner' : 'get_word',
+					'prune_expired' => 'prune',
+					default => $site->name,
+				};
+				if ($site->name === 'put') {
+					$args[] = $owners ? 0 : $operands[1];
+					$args[] = $owners ? $operands[1] : $this->empty_shared_slot(guard: false);
+					$args[] = (int)$owners;
 				}
+				$result = $this->function->define(scalar_opcode::call, $args, $this->declarations->weak_identity[$method], $selected);
 			} else {
-				$result = $this->function->define(scalar_opcode::call, $args, $helper);
-				if ($out !== null) $this->function->store($out, $result);
+				if ($selected !== null) $args[] = $selected;
+				if ($site->name === 'put') $args[] = $operands[1];
+				$op = match ($site->name) {
+					'get' => $owners ? scalar_opcode::hash_read : scalar_opcode::hash_at,
+					'put' => scalar_opcode::hash_set, 'has' => scalar_opcode::hash_has,
+					'remove' => scalar_opcode::hash_remove, 'prune_expired' => scalar_opcode::hash_prune,
+				};
+				$result = $this->function->define($op, $args);
 			}
+			if ($out !== null) $this->function->store($out, $result);
+			if ($selected === null || $destination === null) return;
+			if ($type->binding === weak_value_binding::owner) {
+				$this->function->instructions[] = new lowered_owner_write($destination, owner_opcode::take, $selected, null, false);
+				return;
+			}
+			$this->short_selection($this->function->define(scalar_opcode::owner_present, [$selected]),
+				fn() => $this->weak_copy_out($type, $selected, $destination),
+				function () use ($type, $destination) {
+					if ($type->binding !== weak_value_binding::product) return;
+					$product = $type->iteration_value_type();
+					if (($ctor = $product->constructor()) === null) $this->initialize_fields($destination, $product, []);
+					else $this->invoke_constructor($product, $destination, $this->signatures[spl_object_id($ctor)], []);
+				});
 		});
+		if ($owner_get && $type->binding->wrapped()) return $destination;
 		return $out === null ? 0 : $this->function->load($out);
 	}
 
@@ -67,7 +146,7 @@ trait Lowered_Weak_Identity
 	{
 		$table = $this->collection_place($s->source_value);
 		$provider = $this->declarations->weak_identity;
-		$owners = $type->iteration_value_type() !== type_bool::instance();
+		$owners = $type->binding !== weak_value_binding::word;
 		$keys = $this->empty_sequence_slot($this->declarations->weak_identity_cursor);
 		$index = $this->function->place();
 		$this->function->store($index, 0);
@@ -76,12 +155,12 @@ trait Lowered_Weak_Identity
 		$test = $this->continues[$id] = $this->label('next');
 		$end = $this->breaks[$id] = $this->label('exhausted');
 		$this->function->instructions[] = $test;
-		$this->scoped(function () use ($s, $table, $provider, $owners, $keys, $index, $end) {
+		$this->scoped(function () use ($s, $type, $table, $provider, $owners, $keys, $index, $end) {
 			$key = $this->empty_shared_slot();
 			$value = $this->empty_shared_slot();
-			$flag = $this->function->place();
-			$this->function->store($flag, 0);
-			$ready = $this->function->define(scalar_opcode::call, [$table, $keys, $index, $key, $flag, $value, (int)$owners], $provider['next']);
+			$word = $this->function->place();
+			$this->function->store($word, 0);
+			$ready = $this->function->define(scalar_opcode::call, [$table, $keys, $index, $key, $word, $value, (int)$owners], $provider['next']);
 			$body = $this->label('item');
 			$miss = $this->label('miss');
 			$this->function->instructions[] = new lowered_branch('ne', $ready, 0, $body, $miss);
@@ -90,7 +169,7 @@ trait Lowered_Weak_Identity
 			$this->function->instructions[] = $body;
 			if ($s->key !== null) $this->locals[spl_object_id($s->key)] = $key;
 			else $this->function->instructions[] = new lowered_owner_write($key, owner_opcode::empty, null, null, false);
-			$selected = $owners ? $value : $flag;
+			$selected = $this->weak_iteration_value($type, $owners ? $value : $word);
 			$this->locals[spl_object_id($s->value)] = $selected;
 			$this->publish_iteration_value($s, $selected);
 			$this->block_statements($s->body);

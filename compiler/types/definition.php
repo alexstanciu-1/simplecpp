@@ -95,6 +95,11 @@ interface standard_collection_arguments
 	public function collection_key(): ?type_definition;
 }
 
+/** An empty local literal has the same storage as default construction. */
+interface empty_local_collection
+{
+}
+
 /** Generated concrete collection contract; canonical arguments serve layout planning, recipe data serves private lowering. */
 interface application_collection_type
 {
@@ -1306,7 +1311,7 @@ enum default_construction
 		return match (true) {
 			$type instanceof nullable_type_definition => self::absent,
 			$type instanceof shared_record_type_definition && $type->required => self::deferred,
-			$type instanceof record_handle_definition, $type instanceof owned_callable_type, $type instanceof type_exception, $type instanceof text_builder_type => self::empty,
+			$type instanceof empty_local_collection, $type instanceof record_handle_definition, $type instanceof owned_callable_type, $type instanceof type_exception, $type instanceof text_builder_type => self::empty,
 			$type instanceof record_type_definition => match (true) {
 				$type->declaration->archive_construction_forbidden() || $type->declaration instanceof ast_payload_enum_declaration => self::unavailable,
 				$type->requires_constructor_inputs() => self::deferred,

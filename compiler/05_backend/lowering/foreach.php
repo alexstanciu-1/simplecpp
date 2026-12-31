@@ -126,7 +126,7 @@ trait Lowered_Foreach
 		$end = $this->breaks[$id] = $this->label('exhausted');
 		$this->function->instructions[] = $test;
 		$this->scoped(function () use ($s, $type, $table, $cursor, $end) {
-			$value = $this->function->place(Lowered_Declarations::owner_kind($type->iteration_value_type())?->value ?? 'i64');
+			$value = $this->function->place($type->binding === weak_value_binding::word ? 'i64' : 'shared');
 			$args = [$table, $cursor, $value];
 			if ($s->key !== null) $args[] = $this->locals[spl_object_id($s->key)] = $this->function->place('shared');
 			foreach (array_slice($args, 2) as $slot) if ($slot->type === 'shared') {
@@ -141,6 +141,7 @@ trait Lowered_Foreach
 			$this->function->instructions[] = $miss;
 			$this->jump($end);
 			$this->function->instructions[] = $body;
+			$value = $this->weak_iteration_value($type, $value);
 			$this->locals[spl_object_id($s->value)] = $value;
 			$this->publish_iteration_value($s, $value);
 			$this->block_statements($s->body);

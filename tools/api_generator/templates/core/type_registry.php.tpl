@@ -215,8 +215,8 @@ final class type_registry
 	public static function application_collection(string $family, type_definition $element, ?type_definition $second): ?type_definition
 	{
 		if ($family === 'weak_key_map' && $second instanceof shared_record_type_definition && $second->required
-			&& ($element === type_bool::instance() || ($element instanceof shared_record_type_definition && $element->required))) {
-			return new weak_key_map_type($second, $element);
+			&& ($binding = weak_value_binding::resolve($element)) !== null) {
+			return new weak_key_map_type($second, $element, $binding);
 		}
 		if ($family === 'weak_hash' && $second?->hash_key_supported()) {
 			$record = $element instanceof shared_record_type_definition ? $element->payload : $element;

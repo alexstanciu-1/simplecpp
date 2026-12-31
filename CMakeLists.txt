@@ -1416,6 +1416,16 @@ if(BUILD_TESTING)
     add_test(NAME compiler_expression_path_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_access_paths.py ${case})
   endforeach()
+  add_test(NAME compiler_weak_values_cpp_edits COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py --edits)
+  add_test(NAME compiler_weak_values_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_weak_values_llvm2_edits COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py --edits --sdk ${runtime2_sdk}/current)
+    add_test(NAME compiler_weak_values_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py --sdk ${runtime2_sdk}/current)
+  endif()
   foreach(case matrix bounds edits)
     add_test(NAME compiler_php_inline_paths_cpp_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_inline_paths.py ${case})

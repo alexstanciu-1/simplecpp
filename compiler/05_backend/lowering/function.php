@@ -544,6 +544,19 @@ final class Scalar_Function_Lowering
 				$this->locals[spl_object_id($statement)] = $this->destructure_source($statement);
 				continue;
 			}
+			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof weak_key_map_type) {
+				if (!$statement->initializer instanceof ast_struct_default && !$statement->initializer instanceof ast_collection_expression) Scalar_Lowering::unsupported($statement);
+				if ($this->declarations->authored_weak_identity) $slot = $this->empty_shared_slot();
+				else {
+					$drop = builtin_drop::from(self::application_hash_field($statement->type_def()));
+					$slot = $this->function->place($drop->value);
+					$this->function->define(scalar_opcode::hash_init, [$slot]);
+					$this->function->instructions[] = new lowered_cleanup_local($drop, $slot);
+					++$this->next_guard;
+				}
+				$this->locals[spl_object_id($statement)] = $slot;
+				continue;
+			}
 			if ($statement::class === ast_local_declaration::class && $statement->type_def() instanceof position_index_type) {
 				$call = $statement->initializer;
 				$ids = $call->arguments[0];
