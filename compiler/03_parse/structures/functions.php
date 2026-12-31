@@ -51,7 +51,7 @@ final class ast_call_statement extends ast_statement
 }
 
 /** Direct task consumption, such as return await read_value(). */
-final class ast_await_expression extends ast_discardable_expression
+final class ast_await_expression extends ast_expression
 {
 	public private(set) ast_call_expression $operand;
 
@@ -72,12 +72,12 @@ final class ast_await_expression extends ast_discardable_expression
 	}
 }
 
-/** Discard the result of an admitted effectful expression at a statement boundary. */
+/** Discard the result of an expression at a statement boundary. */
 final class ast_discard_statement extends ast_statement
 {
-	public private(set) ast_discardable_expression $value;
+	public private(set) ast_expression $value;
 
-	public function __construct(ast_discardable_expression $value, int $end /** uint32 */)
+	public function __construct(ast_expression $value, int $end /** uint32 */)
 	{
 		parent::__construct($value->start, $end);
 		$this->value = $value;

@@ -107,14 +107,19 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'echo ","; echo ' . $prefix . '; echo ","; echo ' . $x . ';'
 		. $prefix . '=--' . $x . '; echo ","; echo ' . $prefix . '; echo ","; echo ' . $x . ';'
 		. $x . '=++' . $x . '; echo ","; echo ' . $x . ';'
-		. $x . '=--' . $x . '; echo ","; echo ' . $x . '; return 8;';
+		. $x . '=--' . $x . '; echo ","; echo ' . $x . ';';
+	$code .= 'echo "|"; echo ' . $x . '++; echo ","; echo ++' . $x . ';'
+		. $decl('result', 'int64', $x . '++ + 1') . 'echo ",",' . $var('result') . ';'
+		. $var('result') . '+=' . $x . '++; echo ",",' . $var('result') . ';'
+		. $decl('up', 'int64', '++' . $x . ' + 1') . 'echo ",",' . $var('up') . ';'
+		. $decl('down', 'int64', '--' . $x . ' + 1') . 'echo ",",' . $var('down') . ',",",' . $x . '; return 8;';
 	$entry = $prepare($code);
 	$before = serialize($entry);
 	$cpp = Lowered_Cpp_Program::standalone($entry);
 	verify(serialize($entry) === $before, 'Lowering mutated update facts');
 	Syntax_Inspection::file($entry->file);
 	Compilation_Inspection::body($entry->body());
-	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected . '2120230151510234,10,11,11,10,10,10,11,11,10,10,11,10')];
+	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex($expected . '2120230151510234,10,11,11,10,10,10,11,11,10,10,11,10|10,12,13,26,16,15,14')];
 	$postfix_entry = $prepare($decl('x', 'int64', '10') . $decl('escape', 'int64', $x . '++') . 'echo ' . $var('escape') . ',",",' . $x . '; return 8;');
 	$postfix = $postfix_entry->body()->statements[1]->initializer;
 	verify($postfix instanceof ast_update_expression && $postfix->update->local_def() === $postfix_entry->body()->statements[0]
@@ -137,21 +142,18 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	foreach ($forms as $form) {
 		rejects(fn() => $prepare($form . '; return 8;'), 'existing local');
 	}
-	foreach (['echo ' . $x . '++;', 'echo ++' . $x . ';', '++' . $x . '++;', '++1;', 'copy()++;', '++(int)' . $x . ';'] as $invalid) {
+	foreach (['++' . $x . '++;', '++1;', 'copy()++;', '++(int)' . $x . ';'] as $invalid) {
 		rejects(fn() => $prepare($decl('x', 'int', '1') . $invalid . 'return 8;'), 'Expected');
 	}
 	rejects(fn() => $prepare($decl('escape', 'int64', $x . '++') . 'return 8;'), 'existing local');
 	rejects(fn() => $prepare($decl('x', 'byte', '10') . $decl('escape', 'int64', $x . '--') . 'return 8;'), 'Update RHS requires an initialized int64 local');
 	rejects(fn() => $prepare($fn('copied', $param, 'int', $decl('escape', 'int64', $var('v') . '++') . 'return ' . $escape . ';')
 		. 'return copied(1);'), 'Update RHS requires an initialized int64 local');
-	rejects(fn() => $prepare($decl('x', 'int64', '10') . $decl('escape', 'int64', $x . '++ + 1') . 'return 8;'), 'Expected');
-	rejects(fn() => $prepare($decl('x', 'int64', '10') . $decl('escape', 'int64', '0') . $escape . '+=' . $x . '++; return 8;'), 'Expected');
 	foreach (['++', '--'] as $operator) {
 		$form = $operator . $x;
 		rejects(fn() => $prepare($decl('escape', 'int64', $form) . 'return 8;'), 'existing local');
 		rejects(fn() => $prepare($decl('x', 'byte', '10') . $decl('escape', 'int64', $form) . 'return 8;'),
 			'Update RHS requires an initialized int64 local');
-		rejects(fn() => $prepare($decl('x', 'int64', '10') . $decl('escape', 'int64', $form . ' + 1') . 'return 8;'), 'Expected');
 	}
 	$constant = $flavor === flavor::js ? 'const VALUE: int = 1;' : 'const int VALUE = 1;';
 	rejects(fn() => $prepare($constant . $var('VALUE') . '++; return 8;'), $flavor === flavor::php ? 'existing local' : 'constant');

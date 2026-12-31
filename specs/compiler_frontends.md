@@ -197,6 +197,8 @@ defines how expressions compose. These are language rules. Individual
 implementation slices may still diagnose an unsupported operation during
 preparation. Keep the written syntax, grouping, source ranges and parent
 links independent of the operation requested by the enclosing expression.
+Empty input is valid. A failed parse publishes no partial file. Analysis
+checks names, types, duplicate declarations and integer ranges.
 
 In the C++, PHP and JS flavors an expression followed by a semicolon
 discards its result. JS has no automatic semicolon insertion. In Python
@@ -440,7 +442,9 @@ The [integer-global slice](../compiler/docs/globals.md) adds file/namespace-leve
 They admit inferred or explicit int64 storage with signed decimal literal initialization
 before entry execution. Namespace-qualified reads work across files and functions;
 visible locals take precedence over unqualified globals. Ordinary top-level locals
-remain private to implicit main. Writes, other types and variable imports are deferred.
+remain private to implicit main. Writes require
+[namespace qualification](namespaces_v0_2.md#qualified-namespace-global-mutation).
+Variable imports remain deferred.
 Reads retain stable symbol entries with unknown constant values; initializer-only
 changes need not invalidate reader bodies, while removal/type changes do.
 

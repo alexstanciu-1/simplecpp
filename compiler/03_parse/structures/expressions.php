@@ -706,7 +706,7 @@ final class ast_isset_expression extends ast_expression
 }
 
 /** The detached value of a local update or a grouped coalescing indexed update. */
-final class ast_update_expression extends ast_discardable_expression
+final class ast_update_expression extends ast_expression
 {
 	public function __construct(public private(set) ast_update_statement $update)
 	{
@@ -747,13 +747,13 @@ final class ast_property_write_expression extends ast_expression
 	}
 }
 
-/** A parenthesized assignment tested by a control statement, e.g. while ((n = read()) >= 0). */
+/** An assignment used as an expression, e.g. while ((n = read()) >= 0). */
 final class ast_condition_assignment extends ast_expression
 {
 	public private(set) ?int $conversion /** uint16 */ = null;
 
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public private(set) ast_name_expression $target,
-		public private(set) ast_expression $value)
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public private(set) ast_expression $target,
+		public private(set) ast_expression $value, public private(set) ?binary_operator $operator = null)
 	{
 		parent::__construct($start, $end);
 		$this->attach_children([$target, $value]);

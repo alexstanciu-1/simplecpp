@@ -528,7 +528,13 @@ final class Preparation
 				}
 			}
 			elseif ($statement instanceof ast_discard_statement) {
-				$this->value($statement->value);
+				$value = $statement->value;
+				// E08 will lower all discarded results with their effects and cleanup.
+				if (!($value instanceof ast_await_expression || ($value instanceof ast_nullsafe_member && $value->operand instanceof ast_call_expression)
+					|| ($value instanceof ast_update_expression && $value->update instanceof ast_index_update))) {
+					throw new diagnostic($source, $value->byte_start(), 'Discarding this expression is not yet supported');
+				}
+				$this->value($value);
 			}
 			elseif ($statement instanceof ast_delay_statement) {
 				if (!$function->is_async) throw new diagnostic($source, $statement->byte_start(), 'Async timer requires an async function');
@@ -2350,6 +2356,10 @@ final class Preparation
 			$this->prepare_property_update($statement);
 			return;
 		}
+		// E06 will bind composed update destinations before evaluating the step.
+		if ($statement instanceof ast_update_statement && $statement->selected !== null) {
+			throw new diagnostic($statement->source(), $statement->byte_start(), 'Updating a composed destination is not yet supported');
+		}
 		$local = $this->assignment_local($statement, $statement->name);
 		if ($statement instanceof ast_reset_statement) {
 			$statement->prepare_reset($local);
@@ -2826,6 +2836,10 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_update_expression) {
+			// E06 will deliver ordinary indexed results. The grouped ??= update already saves its counter.
+			if ($syntax->update instanceof ast_index_update && $syntax->update->coalescing_write === null) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Indexed update results are not yet supported');
+			}
 			$this->write($syntax->update, consumes_result: true);
 			$syntax->settle_update();
 			return;
@@ -2838,6 +2852,10 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_condition_assignment) {
+			// E06 will deliver assignment results beyond a direct local condition.
+			if ($syntax->target::class !== ast_name_expression::class || $syntax->target->constant_only || $syntax->operator !== null) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Assignment results require a plain local assignment');
+			}
 			if (!$syntax->in_condition()) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Parenthesized assignment requires a control-statement condition');
 			$local = $this->assignment_local($syntax, $syntax->target->name);
 			if (!($local instanceof ast_local_declaration)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Condition assignment requires a declared local');

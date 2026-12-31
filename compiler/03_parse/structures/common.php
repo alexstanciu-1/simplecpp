@@ -749,9 +749,10 @@ class ast_update_statement extends ast_storage_write
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions, including the statement delimiter where present. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
-		update_operator $operator, bool $postfix)
+		update_operator $operator, bool $postfix, public private(set) ?ast_expression $selected = null)
 	{
 		parent::__construct($start, $end, $name);
+		$selected?->attach($this, observe: true);
 		$this->operator = $operator;
 		$this->postfix = $postfix;
 	}

@@ -768,7 +768,7 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 }
 
 /** A PHP ?-> guards member access and any consecutive checked indices. */
-final class ast_nullsafe_member extends ast_discardable_expression
+final class ast_nullsafe_member extends ast_expression
 {
 	/** PROPERTIES */
 	public private(set) ast_chain_site $operand;

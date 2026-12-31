@@ -602,6 +602,8 @@ final class Parser
 		if ($this->cursor->keyword('return')) {
 			return $this->return_statement();
 		}
+		$action = $this->expression_action(token_kind::semicolon);
+		if ($action !== null) return $action;
 		if ($this->expression_statement_start()) {
 			$value = $this->primary(field_target: true);
 			if ($value instanceof ast_update_expression && $value->update instanceof ast_index_update) {
@@ -659,6 +661,8 @@ final class Parser
 		if ($c->keyword('try')) return $this->try_statement($grammar, $collector);
 		if ($c->keyword('await')) return $this->await_statement(token_kind::newline);
 		if ($c->keyword('raise')) return $this->throw_statement('raise', token_kind::newline);
+		$action = $this->expression_action(token_kind::newline);
+		if ($action !== null) return $action;
 		if ($c->keyword('super') || $c->keyword('self') || ($c->is(token_kind::identifier)
 			&& ($c->next_is(token_kind::lparen) || $c->next_is(token_kind::dot) || $c->next_is(token_kind::lbracket)))) {
 			$value = $this->primary(field_target: true);
@@ -982,20 +986,25 @@ final class Parser
 		if ($c->is($initial ? token_kind::semicolon : token_kind::rparen)) return $items;
 		do {
 			$start = $c->position();
-			if ($this->update_start()) $item = $this->update_statement(null);
-			elseif ($this->file_call_start() || $this->property_statement_start() || $this->expression_statement_start() || $c->next_is(token_kind::lbracket)) {
-				$target = $this->primary();
-				if ($target instanceof ast_index_expression && ($c->is(token_kind::increment) || $c->is(token_kind::decrement))) {
-					throw new diagnostic($c->tokens->source, $c->offset(), 'Indexed updates in for headers are deferred');
+			$item = $this->expression_action(null);
+			if ($item === null) {
+				if ($this->update_start()) $item = $this->update_statement(null);
+				elseif ($this->file_call_start() || $this->property_statement_start() || $this->expression_statement_start() || $c->next_is(token_kind::lbracket)) {
+					$target = $this->primary();
+					if ($target instanceof ast_index_expression) {
+						$this->check_write_receiver($target);
+						$operator = $this->take_update_operator();
+						$item = new ast_index_update($start, $c->position(), $target, $operator, true);
+					} else {
+						$item = $target instanceof ast_call_expression ? new ast_call_statement($start, $c->position(), $target)
+							: $this->property_update($start, $target, $this->take_update_operator(), true, null);
+					}
+				} elseif ($initial) $item = $grammar->statement($this, $header, null);
+				else {
+					$name = $c->name($c->tokens->source->flavor === flavor::php ? token_kind::variable : token_kind::identifier);
+					$item = $this->assignment($start, $name, assignment_intent::existing_binding, null);
 				}
-				$item = $target instanceof ast_call_expression ? new ast_call_statement($start, $c->position(), $target)
-					: $this->property_update($start, $target, $this->take_update_operator(), true, null);
-			} elseif ($initial) $item = $grammar->statement($this, $header, null);
-			else {
-				$name = $c->name($c->tokens->source->flavor === flavor::php ? token_kind::variable : token_kind::identifier);
-				$item = $this->assignment($start, $name, assignment_intent::existing_binding, null);
 			}
-			if ($item instanceof ast_index_update) throw new diagnostic($c->tokens->source, $c->offset(), 'Indexed updates in for headers are deferred');
 			if ($item instanceof ast_local_declaration) $header->declare_local($item);
 			$items[] = $item;
 			if (!$c->is(token_kind::comma)) break;
@@ -1293,6 +1302,52 @@ final class Parser
 		return passing_mode::value;
 	}
 
+	/** Leave declaration and direct store syntax to the owning grammar. Nested writes belong to the value parser. */
+	private function expression_action(?token_kind $terminator): ?ast_statement
+	{
+		$c = $this->cursor;
+		$flavor = $c->tokens->source->flavor;
+		$start = $c->position();
+		$tokens = $c->tokens->tokens;
+		$next = $tokens[$start + 1]->kind ?? null;
+		if ($flavor === flavor::js && $c->keyword('let')) return null;
+		if ($flavor === flavor::python && $next === token_kind::colon) return null;
+		if ($flavor === flavor::php && $c->is(token_kind::variable)
+			&& in_array($next, [token_kind::identifier, token_kind::keyword, token_kind::backslash], true)
+			&& $c->tokens->text_at($start + 1) !== 'xor' && $c->tokens->text_at($start + 1) !== 'instanceof') return null;
+		if ($flavor === flavor::cpp && ($c->keyword('auto') || $c->is(token_kind::question)
+			|| (($c->is(token_kind::keyword) || $c->is(token_kind::identifier))
+				&& ($next === token_kind::identifier || ($next === token_kind::less && !$this->lexical?->has_local($c->tokens->text_at($start))))))) return null;
+
+		$depth = 0;
+		$prefix = $c->is(token_kind::increment) || $c->is(token_kind::decrement);
+		$nullable = $flavor === flavor::php && $c->is(token_kind::variable) && $next === token_kind::question;
+		for ($i = $start; isset($tokens[$i]); ++$i) {
+			$kind = $tokens[$i]->kind;
+			if ($depth === 0) {
+				if ($kind === $terminator || ($terminator === null && in_array($kind, [token_kind::comma, token_kind::semicolon, token_kind::rparen], true))) break;
+				if ($kind === token_kind::assign || binary_operator::compound($kind) !== null) return null;
+				if ($kind === token_kind::colon || ($kind === token_kind::question && !$nullable)) {
+					$nullable = $prefix = false;
+					break;
+				}
+				if (($kind === token_kind::increment || $kind === token_kind::decrement) && $i !== $start && !$c->is(token_kind::lparen)
+					&& in_array($tokens[$i + 1]->kind ?? null, [token_kind::semicolon, token_kind::comma, token_kind::rparen], true)) return null;
+				if ($prefix && $i > $start + 1 && !in_array($kind, [token_kind::member, token_kind::dot, token_kind::scope,
+					token_kind::identifier, token_kind::variable, token_kind::lparen, token_kind::lbracket, token_kind::backslash], true)) {
+					$prefix = false;
+					break;
+				}
+			}
+			if (in_array($kind, [token_kind::lparen, token_kind::lbracket, token_kind::lbrace], true)) ++$depth;
+			if (in_array($kind, [token_kind::rparen, token_kind::rbracket, token_kind::rbrace], true)) --$depth;
+		}
+		if ($prefix || $nullable) return null;
+		$value = $this->value();
+		$end = $this->statement_end($terminator);
+		return $value instanceof ast_call_expression ? new ast_call_statement($start, $end, $value) : new ast_discard_statement($value, $end);
+	}
+
 	/** Finish a discarded ordinary or member call. */
 	private function call_statement(ast_expression $call, token_kind $terminator = token_kind::semicolon): ast_statement
 	{
@@ -1566,12 +1621,21 @@ final class Parser
 	}
 
 	/** Parse logical, comparison and arithmetic precedence; grouping uses the same expression parser. */
-	public function value(int $minimum_precedence /** uint8 */ = 0, bool $argument_operand = false): ast_expression
+	public function value(int $minimum_precedence /** uint8 */ = 0, bool $argument_operand = false, bool $grouped = false): ast_expression
 	{
 		$python = $this->cursor->tokens->source->flavor === flavor::python;
 		$start = $this->cursor->position();
-		$left = $python && $this->cursor->keyword('not')
-			? $this->python_not($minimum_precedence) : $this->primary(argument_operand: $argument_operand);
+		$c = $this->cursor;
+		if (!$python && ($c->is(token_kind::increment) || $c->is(token_kind::decrement))) {
+			$operator = $this->take_update_operator();
+			$left = $this->update_value($this->primary(), $start, $operator, false);
+		} else {
+			$left = $python && $c->keyword('not')
+				? $this->python_not($minimum_precedence) : $this->primary(argument_operand: $argument_operand);
+		}
+		while (!$python && ($c->is(token_kind::increment) || $c->is(token_kind::decrement))) {
+			$left = $this->update_value($left, $start, $this->take_update_operator(), true);
+		}
 		while (!$this->cursor->at_end()) {
 			if ($this->cursor->keyword('instanceof') && $minimum_precedence <= binary_operator::power->precedence()) {
 				$this->cursor->take_keyword('instanceof');
@@ -1587,6 +1651,16 @@ final class Parser
 				return new ast_ternary_expression($condition, $left, $when_false, $start, $this->cursor->position());
 			}
 			$kind = $this->cursor->tokens->tokens[$this->cursor->position()]->kind;
+			if (!$python && $minimum_precedence <= 1 && ($kind === token_kind::assign || $this->compound_operator() !== null)) {
+				$operator = $this->compound_operator();
+				if ($grouped && (($left instanceof ast_index_expression && $operator === binary_operator::coalesce)
+					|| ($left instanceof ast_field_expression && $operator !== null))) break;
+				$this->check_write_receiver($left);
+				$c->take($kind, 'assignment operator');
+				$rhs = $this->value(1);
+				$left = new ast_condition_assignment($start, $c->position(), $left, $rhs, $operator);
+				continue;
+			}
 			if ($kind === token_kind::question && $minimum_precedence <= ast_ternary_expression::PRECEDENCE) {
 				$this->cursor->take(token_kind::question, '?');
 				$short = $this->cursor->is(token_kind::colon);
@@ -1732,7 +1806,7 @@ final class Parser
 		return $has_operand;
 	}
 
-	/** Low-precedence xor requires grouping until value-producing assignments are implemented. */
+	/** An initializer ends above the binding power of xor. */
 	public function assignment_value(): ast_expression
 	{
 		$value = $this->value(1);
@@ -1743,27 +1817,22 @@ final class Parser
 		return $value;
 	}
 
-	/** Allow a bare prefix or postfix update as the complete RHS of a plain local statement. */
-	private function local_assignment_value(): ast_expression
+	/** Updates bind to a single postfix path, before infix operations and assignments. */
+	private function update_value(ast_expression $target, int $start /** uint32 */, update_operator $operator, bool $postfix): ast_expression
 	{
-		$cursor = $this->cursor;
-		$name = $cursor->tokens->source->flavor === flavor::php ? token_kind::variable : token_kind::identifier;
-		if ($cursor->is(token_kind::increment) || $cursor->is(token_kind::decrement)
-			|| ($cursor->is($name) && ($cursor->next_is(token_kind::increment) || $cursor->next_is(token_kind::decrement)))) {
-			$update = $this->update_statement(null);
-			if ($update::class === ast_update_statement::class) return new ast_update_expression($update);
-			if ($update instanceof ast_property_update && $update->target instanceof ast_field_expression) {
-				return new ast_property_write_expression($update, $update->start, $update->end);
-			}
-			throw new diagnostic($cursor->tokens->source, $cursor->tokens->tokens[$update->start]->offset, 'Expected a local or instance-field update');
+		$this->check_write_receiver($target);
+		$end = $this->cursor->position();
+		if ($target instanceof ast_index_expression) {
+			$write = new ast_index_update($start, $end, $target, $operator, $postfix);
+		} elseif ($target instanceof ast_field_expression || $target instanceof ast_qualified_data || $target instanceof ast_called_type_name) {
+			$write = $this->property_update($start, $target, $operator, $postfix, null);
+			return new ast_property_write_expression($write, $start, $end);
+		} elseif ($target instanceof ast_name_expression && !$target->constant_only) {
+			$write = new ast_update_statement($start, $end, $target->name, $operator, $postfix);
+		} else {
+			$write = new ast_update_statement($start, $end, '', $operator, $postfix, $target);
 		}
-		$value = $this->assignment_value();
-		if ($value instanceof ast_field_expression && ($cursor->is(token_kind::increment) || $cursor->is(token_kind::decrement))) {
-			$this->check_write_receiver($value);
-			$update = $this->property_update($value->start, $value, $this->take_update_operator(), true, null);
-			return new ast_property_write_expression($update, $update->start, $update->end);
-		}
-		return $value;
+		return new ast_update_expression($write);
 	}
 
 	/** Install the lexical type while reading member signatures and their defaults. */
@@ -2694,7 +2763,7 @@ final class Parser
 		if ($this->cursor->is(token_kind::lparen)) {
 			$start = $c->take(token_kind::lparen, '(');
 			$name_kind = $c->tokens->source->flavor === flavor::php ? token_kind::variable : token_kind::identifier;
-			if ($c->is($name_kind) && $c->next_is(token_kind::assign)) {
+			if ($c->tokens->source->flavor !== flavor::python && $c->is($name_kind) && $c->next_is(token_kind::assign)) {
 				$at = $c->position();
 				$target = new ast_name_expression($c->binding_name($name_kind), $at, $at + 1);
 				$this->arrow?->read($target->name, $at);
@@ -2704,15 +2773,14 @@ final class Parser
 			}
 			$python = $c->tokens->source->flavor === flavor::python;
 			if ($python && $c->is(token_kind::rparen)) return new ast_tuple_expression($start, $c->take(token_kind::rparen, ')') + 1);
-			$value = $this->value(argument_operand: $argument_operand);
-			if ($c->tokens->source->flavor === flavor::php && $value instanceof ast_index_expression
+			$value = $this->value(argument_operand: $argument_operand, grouped: true);
+			if (!$python && $value instanceof ast_index_expression
 				&& $this->compound_operator() === binary_operator::coalesce) {
-				$coalescing_offset = $c->offset();
 				$c->take($c->tokens->tokens[$c->position()]->kind, '??=');
 				$fallback = $this->assignment_value();
 				$end = $c->take(token_kind::rparen, ') after ??=') + 1;
 				if (!$c->is(token_kind::increment) && !$c->is(token_kind::decrement)) {
-					throw new diagnostic($c->tokens->source, $coalescing_offset, 'Expected )');
+					return new ast_condition_assignment($start, $end, $value, $fallback, binary_operator::coalesce);
 				}
 				$this->check_write_receiver($value);
 				$write = new ast_index_compound($value, $fallback, binary_operator::coalesce, $end);
@@ -2837,7 +2905,7 @@ final class Parser
 			$target = $this->assignment_value();
 			return new ast_local_alias($start, $this->statement_end($terminator), $name, $type_reference, $target);
 		}
-		$value = $terminator === token_kind::semicolon ? $this->local_assignment_value() : $this->assignment_value();
+		$value = $this->assignment_value();
 		$end = $this->statement_end($terminator);
 		return new ast_local_declaration($start, $end, $name, $type_reference, $value);
 	}
@@ -3021,8 +3089,7 @@ final class Parser
 		$operator = $this->compound_operator();
 		$kind = $operator === null ? token_kind::assign : $this->cursor->tokens->tokens[$this->cursor->position()]->kind;
 		$this->cursor->take($kind, 'assignment operator');
-		$value = $operator === null && $terminator === token_kind::semicolon
-			? $this->local_assignment_value() : $this->assignment_value();
+		$value = $this->assignment_value();
 		$end = $this->statement_end($terminator);
 		return new ast_assignment_statement($start, $end, $name, $value, $intent, $operator);
 	}

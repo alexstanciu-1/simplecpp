@@ -670,10 +670,6 @@ abstract class ast_field_owner extends ast_node
 	}
 }
 
-/** An effectful expression admitted by the dedicated discard statement. */
-abstract class ast_discardable_expression extends ast_expression {
-}
-
 /** An authored name, field or subscript in the receiver of an indexed write. */
 abstract class ast_index_path extends ast_expression {
 }

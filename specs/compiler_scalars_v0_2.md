@@ -538,8 +538,8 @@ before calculation. Cross-type ordinary assignment remains prohibited.
 A failed calculation or conversion prevents the final compound store; effects already
 performed by RHS evaluation remain. Existing old-destination snapshot semantics and
 zero-divisor errors apply. Checked write-back does not change signed-overflow behavior.
-The same rule applies to supported locals/parameters and for-header compounds.
-Float-to-integer compounds and additional writable locations remain deferred.
+Apply the same rule to every destination admitting this update, including
+in a loop header. Float-to-integer compounds remain deferred.
 
 ## Mixed numeric families — 2026-11-06
 
@@ -616,10 +616,11 @@ sequences, embedded NUL and empty operands. No implicit scalar-to-text conversio
 is admitted. PHP dot binds below shifts and above ordering, following the reviewed
 donor precedence; C++/JS addition retains additive precedence.
 
-Compound concatenation accepts qualified global statements and existing local/reference-parameter writable locations,
-including existing local for-header positions. It snapshots the previous left string,
-computes the new value, and assigns only after successful computation. Value-producing assignments, new writable locations and text conversions
-remain deferred. Existing operand sequencing and string value-copy contracts apply.
+Compound concatenation snapshots the previous string from a writable
+destination before evaluating the RHS. Commit only after successful
+concatenation. A value use receives the committed string under the ordinary
+[string assignment rules](expression_evaluation.md#assignment-and-update-results).
+The existing string value-copy and conversion rules apply.
 
 ## Eager logical xor — 2026-11-06
 
@@ -789,8 +790,7 @@ retain the payload width. A present byte at 255 increments to zero.
 whereas `+= (byte)1` retains byte arithmetic. An update used as a value
 preserves the storage type, including nullability. A compound or prefix
 operation delivers the committed value and postfix delivers the old value.
-A subsequent write through the destination requires a compound or prefix
-result that still designates writable storage.
+A compound or prefix result can also pass on its writable destination.
 
 An absent payload fails before the RHS. Conditional assignment instead tests
 presence and only evaluates and stores its RHS when absent. These rules apply

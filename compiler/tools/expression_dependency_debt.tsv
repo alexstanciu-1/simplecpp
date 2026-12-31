@@ -352,7 +352,6 @@
 2	compiler/03_parse/parser.php	Parser::for_actions	context	position
 1	compiler/03_parse/parser.php	Parser::for_actions	dispatch	ast_call_expression
 1	compiler/03_parse/parser.php	Parser::for_actions	dispatch	ast_index_expression
-1	compiler/03_parse/parser.php	Parser::for_actions	dispatch	ast_index_update
 1	compiler/03_parse/parser.php	Parser::for_actions	dispatch	ast_local_declaration
 1	compiler/03_parse/parser.php	Parser::for_file	typed	ast_file_node
 1	compiler/03_parse/parser.php	Parser::for_loop	construction	ast_for_statement
@@ -441,13 +440,6 @@
 1	compiler/03_parse/parser.php	Parser::literal_initializer	dispatch	ast_name_expression
 1	compiler/03_parse/parser.php	Parser::literal_initializer	dispatch	ast_qualified_data
 1	compiler/03_parse/parser.php	Parser::literal_initializer	typed	ast_expression
-2	compiler/03_parse/parser.php	Parser::local_assignment_value	construction	ast_property_write_expression
-1	compiler/03_parse/parser.php	Parser::local_assignment_value	construction	ast_update_expression
-1	compiler/03_parse/parser.php	Parser::local_assignment_value	context	flavor
-2	compiler/03_parse/parser.php	Parser::local_assignment_value	dispatch	ast_field_expression
-1	compiler/03_parse/parser.php	Parser::local_assignment_value	dispatch	ast_property_update
-1	compiler/03_parse/parser.php	Parser::local_assignment_value	static	ast_update_statement
-1	compiler/03_parse/parser.php	Parser::local_assignment_value	typed	ast_expression
 1	compiler/03_parse/parser.php	Parser::loop	construction	ast_do_while_statement
 1	compiler/03_parse/parser.php	Parser::loop	construction	ast_while_else_statement
 1	compiler/03_parse/parser.php	Parser::loop	construction	ast_while_statement
@@ -660,7 +652,6 @@
 1	compiler/03_parse/structures/abstract.php	ast_declaration_interface::duplicate_element	typed	ast_declaration_interface
 1	compiler/03_parse/structures/abstract.php	ast_declaration_interface::link_duplicate	typed	ast_declaration_interface
 1	compiler/03_parse/structures/abstract.php	ast_declaration_site::lexical_root	typed	ast_file_node
-1	compiler/03_parse/structures/abstract.php	ast_discardable_expression	typed	ast_expression
 1	compiler/03_parse/structures/abstract.php	ast_expression	typed	ast_closure_body
 1	compiler/03_parse/structures/abstract.php	ast_expression	typed	ast_node
 1	compiler/03_parse/structures/abstract.php	ast_expression::constructs_inline_record	dispatch	ast_new_expression
@@ -966,7 +957,6 @@
 1	compiler/03_parse/structures/expressions.php	ast_comparison_chain	typed	ast_expression
 1	compiler/03_parse/structures/expressions.php	ast_condition_assignment	typed	ast_expression
 1	compiler/03_parse/structures/expressions.php	ast_condition_assignment::__construct	typed	ast_expression
-1	compiler/03_parse/structures/expressions.php	ast_condition_assignment::__construct	typed	ast_name_expression
 1	compiler/03_parse/structures/expressions.php	ast_condition_assignment::in_condition	context	parent
 1	compiler/03_parse/structures/expressions.php	ast_condition_assignment::in_condition	dispatch	ast_binary_expression
 1	compiler/03_parse/structures/expressions.php	ast_condition_assignment::in_condition	dispatch	ast_for_statement
@@ -996,7 +986,6 @@
 1	compiler/03_parse/structures/expressions.php	ast_property_write_expression::__construct	typed	ast_property_update
 2	compiler/03_parse/structures/expressions.php	ast_unary_expression	typed	ast_expression
 1	compiler/03_parse/structures/expressions.php	ast_unary_expression::__construct	typed	ast_expression
-1	compiler/03_parse/structures/expressions.php	ast_update_expression	typed	ast_discardable_expression
 1	compiler/03_parse/structures/expressions.php	ast_update_expression::__construct	typed	ast_update_statement
 1	compiler/03_parse/structures/expressions.php	ast_update_expression::settle_update	dispatch	ast_index_update
 1	compiler/03_parse/structures/expressions.php	value_projection::comparison_type	typed	ast_expression
@@ -1007,7 +996,6 @@
 1	compiler/03_parse/structures/functions.php	ast_archive_call	typed	ast_call_expression
 1	compiler/03_parse/structures/functions.php	ast_archive_call::attach_call_operands	typed	ast_expression
 1	compiler/03_parse/structures/functions.php	ast_await_expression	typed	ast_call_expression
-1	compiler/03_parse/structures/functions.php	ast_await_expression	typed	ast_discardable_expression
 1	compiler/03_parse/structures/functions.php	ast_await_expression::__construct	typed	ast_call_expression
 1	compiler/03_parse/structures/functions.php	ast_call_expression	typed	ast_collection_call
 1	compiler/03_parse/structures/functions.php	ast_call_expression	typed	ast_expression
@@ -1057,9 +1045,7 @@
 1	compiler/03_parse/structures/functions.php	ast_delay_statement	typed	ast_expression
 1	compiler/03_parse/structures/functions.php	ast_delay_statement	typed	ast_statement
 1	compiler/03_parse/structures/functions.php	ast_delay_statement::__construct	typed	ast_expression
-1	compiler/03_parse/structures/functions.php	ast_discard_statement	typed	ast_discardable_expression
 1	compiler/03_parse/structures/functions.php	ast_discard_statement	typed	ast_statement
-1	compiler/03_parse/structures/functions.php	ast_discard_statement::__construct	typed	ast_discardable_expression
 1	compiler/03_parse/structures/functions.php	ast_file_body	typed	ast_function_declaration
 1	compiler/03_parse/structures/functions.php	ast_file_body::__construct	typed	ast_type_reference
 1	compiler/03_parse/structures/functions.php	ast_file_call	typed	ast_call_expression
@@ -1339,7 +1325,6 @@
 1	compiler/03_parse/structures/structs.php	ast_new_expression::__construct	typed	ast_type_reference
 1	compiler/03_parse/structures/structs.php	ast_new_expression::settle_archive_factory	typed	ast_archive_call
 1	compiler/03_parse/structures/structs.php	ast_nullsafe_member	typed	ast_chain_site
-1	compiler/03_parse/structures/structs.php	ast_nullsafe_member	typed	ast_discardable_expression
 1	compiler/03_parse/structures/structs.php	ast_nullsafe_member::__construct	typed	ast_chain_site
 1	compiler/03_parse/structures/structs.php	ast_nullsafe_member::__construct	typed	ast_member_site
 2	compiler/03_parse/structures/structs.php	ast_ownership_expression	typed	ast_expression

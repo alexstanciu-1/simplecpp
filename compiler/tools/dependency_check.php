@@ -42,11 +42,12 @@ function dependency_reviews(array $rows /** list<array<string,mixed>> */): \Gene
 }
 
 /** @return array<string,int> Reviewed occurrence limits by dependency. */
-function dependency_exceptions(string $path): array /** array<string,int> */
+function dependency_exceptions(string $path, bool $strict = false): array /** array<string,int> */
 {
 	$policy = json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
 	$allowed = [];
 	foreach (dependency_reviews($policy['exceptions']) as $row) {
+		if ($strict && ($row['category'] ?? null) === 'transition') continue;
 		foreach (['file', 'scope', 'rule', 'reason', 'contract', 'fixture'] as $field) {
 			if (!is_string($row[$field] ?? null) || trim($row[$field]) === '') throw new \RuntimeException("Missing $field");
 		}
@@ -80,7 +81,7 @@ function check_dependencies(string $family, \Closure $sites, array $arguments /*
 		else throw new \InvalidArgumentException("Unknown option $argument");
 	}
 	if (!is_file("$generated/types/registry.php")) throw new \RuntimeException("Publish the compiler catalog first in $generated");
-	$allowed = dependency_exceptions(__DIR__ . '/' . $family . '_dependency_policy.json');
+	$allowed = dependency_exceptions(__DIR__ . '/' . $family . '_dependency_policy.json', $mode === '--strict');
 	$remaining = [];
 	$files = 0;
 	foreach (dependency_sources($root, $generated) as $file => $source) {

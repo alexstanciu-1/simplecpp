@@ -87,9 +87,11 @@ alias graph, loop unrolling or repeated preparation pass is required.
 
 ## For headers
 
-All flavors admit `for (initializer; condition; update) { statements }` with two semicolons. Each clause can be empty or contain comma-separated items.
-Each initializer item uses ordinary declaration, write, update or standalone call syntax.
-An update item is a storage write, discarded increment/decrement or standalone call.
+C++, PHP and JS admit `for (initializer; condition; update) { statements }` with two semicolons. Each clause can be empty or contain comma-separated items.
+An initializer item is a declaration or an expression. Each update item
+is an expression. Both clauses discard expression results under the
+[composition rules](expression_evaluation.md#expression-composition).
+Preserve all reached effects, checks and cleanup, including for a known result.
 Write each new binding with its flavor's declaration syntax. For example:
 
 ```text
@@ -125,7 +127,7 @@ Check the update even when a constant condition or body transfer prevents its
 execution. A written test conservatively permits zero iterations. With an omitted test,
 control can reach the next statement only through a break targeting this loop.
 
-Bodies require braces. Header separators do not introduce a general comma operator or value-producing assignment.
+Bodies require braces. Header separators do not introduce a general comma operator.
 
 
 ## Compound for headers — 2026-11-05
@@ -154,7 +156,7 @@ shadowing cannot change the header's resolved destination.
 Preparation visits each header item once and shares ordinary assignment semantics.
 
 
-Prefix/postfix int64 increment/decrement is also admitted in both header positions
-under the [discarded-value update contract](compiler_scalars_v0_2.md#discarded-value-int64-updates--2026-11-05).
-It requires existing storage and shares ordinary loop sequencing; neither position
-exposes an expression result. Increment/decrement in the condition remains deferred.
+Prefix and postfix updates require existing writable storage in every clause.
+A nested use receives the ordinary [update result](expression_evaluation.md#assignment-and-update-results).
+For example, the test in `for (int i = 3; i-- > 0; ) { echo i; }`
+compares the old value and decrements even on the final failed test.

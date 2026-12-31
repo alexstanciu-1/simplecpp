@@ -113,7 +113,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($entry->body()->expression_visits === 2, 'Update synthesized expression work');
 	$entry = $prepare($decl('byte', '255') . $x . '++; return (int)' . $x . ';');
 	verify(!$entry->body()->statements[2]->value->operand->constant_known(), 'Read after update retained initializer constant');
-	foreach (['echo ++' . $x . ';', 'echo ' . $x . '++;', '++1;', '++' . $x . '++;'] as $invalid) {
+	foreach (['echo ++' . $x . ';', 'echo ' . $x . '++;'] as $statement) {
+		rejects(fn() => $prepare($decl('byte', '1') . $statement . 'return 8;'), 'Update RHS requires an initialized int64 local');
+	}
+	foreach (['++1;', '++' . $x . '++;'] as $invalid) {
 		rejects(fn() => $prepare($decl('byte', '1') . $invalid . 'return 8;'), 'Expected');
 	}
 	foreach (['bool' => 'true', 'null' => 'null', 'string' => '"x"'] as $type => $value) {

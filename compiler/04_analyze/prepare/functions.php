@@ -143,6 +143,10 @@ final class Function_Preparation
 			foreach ($value->args as $argument) self::expression($argument);
 			return;
 		}
+		if ($value instanceof ast_update_expression && $value->update->selected !== null) {
+			self::expression($value->update->selected);
+			return;
+		}
 		if ($value instanceof ast_update_expression && $value->update instanceof ast_index_update) {
 			$write = $value->update->coalescing_write;
 			self::expression($value->update->target);

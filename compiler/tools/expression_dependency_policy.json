@@ -4,7 +4,8 @@
     "producer",
     "contract",
     "optimization",
-    "tooling"
+    "tooling",
+    "transition"
   ],
   "exceptions": [
     {
@@ -28,6 +29,326 @@
       "reason": "The update producer supplies a continuing destination for prefix and an old value only for postfix.",
       "contract": "specs/expression_evaluation.md",
       "fixture": "compiler/tests/expression_facts.php"
+    },
+    {
+      "file": "compiler/03_parse/collect/collect.php",
+      "category": "syntax",
+      "reason": "Visit each owned update target and conditional initializer in collection or reset. The selected storage is not resolved by this traversal.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/expression_parsing.php",
+      "sites": [
+        [
+          "Body_Collection::expression",
+          "dispatch",
+          {
+            "ast_update_expression": 1
+          }
+        ],
+        [
+          "Body_Collection::statement",
+          "access",
+          {
+            "coalescing_write": 2
+          }
+        ],
+        [
+          "Body_Collection::statement",
+          "dispatch",
+          {
+            "ast_index_update": 1,
+            "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/parser.php",
+      "category": "syntax",
+      "reason": "Build local, field and index operations with the original operator, grouping and delimiter range. Keep statement and expression ownership distinct.",
+      "contract": "specs/compiler_frontends.md",
+      "fixture": "compiler/tests/expression_parsing.php",
+      "sites": [
+        [
+          "Parser::atom",
+          "construction",
+          {
+            "ast_condition_assignment": 1
+          }
+        ],
+        [
+          "Parser::expression_action",
+          "construction",
+          {
+            "ast_call_statement": 1,
+            "ast_discard_statement": 1
+          }
+        ],
+        [
+          "Parser::expression_action",
+          "context",
+          {
+            "flavor": 1,
+            "position": 1
+          }
+        ],
+        [
+          "Parser::expression_action",
+          "dispatch",
+          {
+            "ast_call_expression": 1
+          }
+        ],
+        [
+          "Parser::expression_action",
+          "typed",
+          {
+            "ast_statement": 1
+          }
+        ],
+        [
+          "Parser::for_actions",
+          "construction",
+          {
+            "ast_index_update": 1
+          }
+        ],
+        [
+          "Parser::for_actions",
+          "context",
+          {
+            "position": 1
+          }
+        ],
+        [
+          "Parser::update_value",
+          "construction",
+          {
+            "ast_index_update": 1,
+            "ast_property_write_expression": 1,
+            "ast_update_expression": 1,
+            "ast_update_statement": 2
+          }
+        ],
+        [
+          "Parser::update_value",
+          "context",
+          {
+            "position": 1
+          }
+        ],
+        [
+          "Parser::update_value",
+          "dispatch",
+          {
+            "ast_called_type_name": 1,
+            "ast_field_expression": 1,
+            "ast_index_expression": 1,
+            "ast_name_expression": 1,
+            "ast_qualified_data": 1
+          }
+        ],
+        [
+          "Parser::update_value",
+          "typed",
+          {
+            "ast_expression": 2
+          }
+        ],
+        [
+          "Parser::value",
+          "construction",
+          {
+            "ast_condition_assignment": 1
+          }
+        ],
+        [
+          "Parser::value",
+          "context",
+          {
+            "position": 1
+          }
+        ],
+        [
+          "Parser::value",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/common.php",
+      "category": "syntax",
+      "reason": "An expression can own a computed destination or be discarded. The syntax link carries no access permission.",
+      "contract": "specs/compiler_frontends.md",
+      "fixture": "compiler/tests/expression_parsing.php",
+      "sites": [
+        [
+          "ast_update_statement::__construct",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/expressions.php",
+      "category": "syntax",
+      "reason": "An expression can own a computed destination or be discarded. The syntax link carries no access permission.",
+      "contract": "specs/compiler_frontends.md",
+      "fixture": "compiler/tests/expression_parsing.php",
+      "sites": [
+        [
+          "ast_condition_assignment::__construct",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "ast_update_expression",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "category": "syntax",
+      "reason": "An expression can own a computed destination or be discarded. The syntax link carries no access permission.",
+      "contract": "specs/compiler_frontends.md",
+      "fixture": "compiler/tests/expression_parsing.php",
+      "sites": [
+        [
+          "ast_await_expression",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "ast_discard_statement",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "ast_discard_statement::__construct",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/structs.php",
+      "category": "syntax",
+      "reason": "An expression can own a computed destination or be discarded. The syntax link carries no access permission.",
+      "contract": "specs/compiler_frontends.md",
+      "fixture": "compiler/tests/expression_parsing.php",
+      "sites": [
+        [
+          "ast_nullsafe_member",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/functions.php",
+      "category": "syntax",
+      "reason": "Visit each owned update target and conditional initializer in collection or reset. The selected storage is not resolved by this traversal.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/expression_parsing.php",
+      "sites": [
+        [
+          "Function_Preparation::expression",
+          "dispatch",
+          {
+            "ast_update_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "transition",
+      "reason": "Temporary diagnostics protect missing indexed and composed result lowering through E06 and discarded effects through E08. Remove these guards before strict qualification.",
+      "contract": "specs/planning/expression_composition.md",
+      "fixture": "compiler/tests/indexed_updates.php",
+      "sites": [
+        [
+          "Preparation::sequence",
+          "dispatch",
+          {
+            "ast_await_expression": 1,
+            "ast_call_expression": 1,
+            "ast_index_update": 1,
+            "ast_nullsafe_member": 1,
+            "ast_update_expression": 1
+          }
+        ],
+        [
+          "Preparation::value",
+          "access",
+          {
+            "coalescing_write": 1
+          }
+        ],
+        [
+          "Preparation::value",
+          "dispatch",
+          {
+            "ast_index_update": 1
+          }
+        ],
+        [
+          "Preparation::value",
+          "static",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Preparation::write",
+          "dispatch",
+          {
+            "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/host/syntax.php",
+      "category": "tooling",
+      "reason": "Serialize the written target, update direction and optional fallback without assuming a conditional initializer.",
+      "contract": "specs/compiler_frontends.md",
+      "fixture": "compiler/tests/expression_parsing.php",
+      "sites": [
+        [
+          "Syntax_Inspection::expression_row",
+          "access",
+          {
+            "coalescing_write": 1
+          }
+        ],
+        [
+          "Syntax_Inspection::expression_row",
+          "dispatch",
+          {
+            "ast_name_expression": 1
+          }
+        ]
+      ]
     }
   ]
 }
