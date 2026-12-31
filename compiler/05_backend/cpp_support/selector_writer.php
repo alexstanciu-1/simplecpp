@@ -205,7 +205,7 @@ CPP;
 		$body = [];
 		$read = 'value.' . Cpp_Identifier::source($name);
 		$storage = $field->storage_type;
-		$list = $storage instanceof native_sequence_type;
+		$list = $storage instanceof native_sequence_reader_type;
 		$index = $list ? 'i' : '-1';
 		$body[] = "    if (p.has($slot)) {";
 		if ($list) {

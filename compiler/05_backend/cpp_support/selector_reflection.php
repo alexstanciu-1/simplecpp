@@ -15,7 +15,7 @@ final class Model_Reflection
 	public static function property_arguments(string $model, string $name, ast_instance_field $member, int $slot): string
 	{
 		$storage = $member->type_def();
-		$element = $storage instanceof native_sequence_type ? $storage->write_type() : null;
+		$element = $storage instanceof native_sequence_reader_type ? $storage->collection_element() : null;
 		$value = $element ?? $storage;
 		$weak = $value instanceof weak_record_type_definition;
 		$nullable = ($value instanceof shared_record_type_definition && !$value->required)

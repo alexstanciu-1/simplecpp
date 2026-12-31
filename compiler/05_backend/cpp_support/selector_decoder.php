@@ -41,7 +41,7 @@ final class Selector_Decoder
 				$child = $selected[$name];
 				$leaf = $child >= 0 ? new cpp_decoder_leaf("projection_$child", "read_$child(d)")
 					: self::leaf($type instanceof carrier_type_definition ? $type->payload_type : $type);
-				$leaves[$name] = [$leaf->cpp_type, $leaf->read_expression, $optional, $node->storage_type instanceof native_sequence_type];
+				$leaves[$name] = [$leaf->cpp_type, $leaf->read_expression, $optional, $node->storage_type instanceof native_sequence_reader_type];
 			}
 			$lines[] = self::shape($id, $schema, $leaves);
 		}

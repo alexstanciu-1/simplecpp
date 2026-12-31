@@ -47,6 +47,17 @@ foreach ([Generic_Capabilities::MAP, Generic_Capabilities::APPEND, Generic_Capab
 	if ($items->supports_all($permission)) throw new RuntimeException('Read-only list gained an unrelated permission');
 }
 
+// Checked read and replacement suffice for eager updates on a local list without a storage projection.
+$writable = str_replace(['implements List<T>', 'public T $value;'], ['implements List<T>, IndexReplaceable<T,int>',
+	'public T $value; public function replace(int $index,T $value):void {$this->value=$value;}'], $list);
+$check($writable . ' $items[0]=4; $items[0]+=2; $items[0]++; echo $items[0];');
+$check(str_replace(', IndexReplaceable<T,int>', '', $writable) . ' $items[0]+=2;', 'Indexed compounds require a mutable collection');
+$check(str_replace('List<T>, ', '', $writable) . ' $items[0]++;', 'Indexed read requires');
+$check($writable . ' $items[0]??=2;', 'Indexed compounds require a mutable collection');
+$check(str_replace('Items<int>', 'Items<Items<int>>', $writable) . ' $items[0][0]+=2;', 'Indexed compounds require a mutable collection');
+$check($writable . ' $f=function() use ($items):void {$items[0]+=2;}; $f();', 'Cannot write to by-value capture');
+$check($writable . ' foreach ($items as &$x) {$x++;}', 'Writable foreach requires');
+
 $check('function f<T>(T $x):int {return $x + 10;}', 'Unsupported binary');
 $check('function f<T,U>(T $x,U $y):T where T: Integer, U: Integer {return $x + $y;}', 'Unsupported binary');
 $check('function f<T>(T $x):T where T: Integer {return $x += 10;}', 'Expected ;');

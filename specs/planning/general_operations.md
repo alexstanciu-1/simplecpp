@@ -39,3 +39,9 @@ Record outcomes per phase. A recorded baseline is migration work, not permission
 ### GC01
 
 The focused scanner tests and repository check passed under the default Clang publication. The Runtime 2 baseline also passed. A temporary extra generated PHP unit containing a concrete string identity test failed with its file, method, rule and reference. The two profiles initially yielded 7,575 and 6,809 lexical occurrences respectively. Their per-key maxima form 5,390 temporary rows. These include repeated references, declaration and physical implementation candidates, and false positives. No permanent exceptions were granted. See [the checker limits](../../compiler/docs/type_dependencies.md).
+
+### GC02
+
+Separated read and replace from empty construction, native codec traversal from append and stable slot borrowing, and filter input from result construction. Kept the existing typed interfaces and call bindings. A named local adopting List and IndexReplaceable can now update through at and replace without a private slot. Conditional writes, nested projections, captured values and writable traversal retain separate checks.
+
+Local Clang project builds using C++ and staged LLVM 2 both printed KR7 for a source list and KR7 for a vector, with one key evaluation and the original value across RHS replacement. Both filter controls printed 235. The updated physical_collections.py passed on the staged runtime, including failure paths. Focused independent access, roles, qualification, indexed updates and compounds, list initialization, incremental collections, negative source-role checks, style and dependency checks passed. The single-file C++ inspection tool did not link the separate generic algorithm definition, so qualification used project emission.

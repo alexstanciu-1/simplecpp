@@ -771,8 +771,8 @@ interface keyed_result_builder extends entry_result_builder
 {
 }
 
-/** General filtering builds a fresh result of the input type in encounter order. */
-interface collection_filter_source extends collection_entry_source, entry_result_builder
+/** A filter observes each entry. Preparation separately validates the result builder. */
+interface collection_filter_source extends collection_entry_source
 {
 }
 
@@ -782,7 +782,7 @@ interface sequence_filter_source extends collection_filter_source
 }
 
 /** Survivors retain their exact original keys. */
-interface keyed_filter_source extends collection_filter_source, keyed_result_builder
+interface keyed_filter_source extends collection_filter_source
 {
 }
 
@@ -1012,11 +1012,21 @@ enum encoding_shape: int
 }
 
 /** Exact native element access for codec traversal of a prepared ordered sequence. */
-interface native_sequence_type extends counted_collection_type
+interface native_sequence_reader_type extends counted_collection_type
 {
-	public function write_type(): type_definition;
+	public function collection_element(): type_definition;
 	public function lower_cpp_element_read(string $receiver, string $index): string;
-	public function lower_cpp_append_value(string $receiver, string $value): string;
+}
+
+/** A codec may borrow a slot only while the encoder also guarantees a stable input. */
+interface native_sequence_slot_type extends native_sequence_reader_type
+{
+	public function lower_cpp_element_slot(string $receiver, string $index): string;
+}
+
+/** Native sequence destinations additionally support appending decoded elements. */
+interface native_sequence_type extends native_sequence_reader_type, appendable_collection_type
+{
 }
 
 /** Construct this concrete result by repeating one fill value a checked number of times. */
@@ -1054,7 +1064,7 @@ interface index_replace_type extends index_write_type
 }
 
 /** Read/modify/write collections replace an approved element value without exposing an element reference. */
-interface indexed_mutation_type extends indexed_collection_type, index_replace_type
+interface indexed_mutation_type extends index_read_type, index_replace_type
 {
 	public function lower_cpp_mutation_read(ast_expression $key, string $receiver, string $index): string;
 }

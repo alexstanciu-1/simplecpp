@@ -198,7 +198,7 @@ trait Lowered_Dumps
 			return new lowered_structural_shape(encoding_shape::optional, $storage, $this->structural_shape($type->payload_type, $site, $records, $visited, $lists, $leaves));
 		}
 		if ($shape === encoding_shape::sequence || $shape === encoding_shape::mapping) {
-			$value = $type->write_type();
+			$value = $type->collection_element();
 			$element = $this->structural_shape($value, $site, $records, $visited, $lists, $leaves);
 			$slot = self::dense_scalar_slot($value) ?? $element->storage;
 			if ($shape === encoding_shape::sequence) {

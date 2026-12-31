@@ -168,11 +168,16 @@ enum vector_membership
  * Resolved vector<T> identity supplied by runtime publication, with checked element access and mutation.
  * Copies and by-value calls use the common conversion path; instance fields default to empty.
  */
-abstract class vector_type_definition extends dense_storage_type implements native_index_storage_type, appendable_collection_type, native_sequence_type, iterable_type, element_membership_type, retained_element_provider
+abstract class vector_type_definition extends dense_storage_type implements indexed_collection_type, native_index_storage_type, native_sequence_slot_type, native_sequence_type, iterable_type, element_membership_type, retained_element_provider
 {
 	use indexed_entry_read;
 	use checked_indexed_mutation;
 	use collection_specializations;
+
+	public function lower_cpp_element_slot(string $receiver, string $index): string
+	{
+		return "($receiver).scpp_escape_read_slot($index)";
+	}
 
 	public function collection_family(): string
 	{

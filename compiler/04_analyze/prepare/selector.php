@@ -70,7 +70,7 @@ function selected_fields(ast_file_node $schema, ast_field_selector $selector, bo
 function selector_sequence_element(ast_instance_field $field, bool $projected_vectors): ?type_definition
 {
 	$storage = $field->type_def();
-	if ($storage instanceof native_sequence_type) return $storage->write_type();
+	if ($storage instanceof native_sequence_reader_type) return $storage->collection_element();
 	if (!$projected_vectors || !$storage instanceof record_type_definition
 		|| $storage->application?->origin->standard_family !== 'vector') return null;
 	return Preparation::structural_collection($storage, $field)?->element;

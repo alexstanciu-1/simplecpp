@@ -1715,7 +1715,10 @@ final class Preparation
 		$receiver = $statement->target->receiver;
 		$this->value($statement->target);
 		$roles = Collection_Roles::mask($receiver->member_type());
-		if (($roles & Generic_Capabilities::ELEMENT_ACCESS) && ($roles & Generic_Capabilities::REPLACE)) {
+		// A direct list update reads a copy through at() and writes it back through replace().
+		$direct = $statement->operator !== binary_operator::coalesce && ($roles & Generic_Capabilities::POSITIONAL)
+			&& $receiver instanceof ast_name_expression && $receiver->local_binding() !== null;
+		if (($roles & Generic_Capabilities::REPLACE) && ($direct || ($roles & Generic_Capabilities::ELEMENT_ACCESS))) {
 			$target = $statement->target;
 			$conditional = $statement->operator === binary_operator::coalesce && $statement->source()->flavor === flavor::php;
 			$method = $conditional && ($roles & Generic_Capabilities::INSERT) ? 'put' : 'replace';
@@ -3241,7 +3244,7 @@ final class Preparation
 				$syntax->settle_text_cast($type, $this->prepare_text_format($syntax->operand, text_use::explicit_cast));
 				return;
 			}
-			$schema = $source instanceof native_sequence_type ? $source->write_type() : $source;
+			$schema = $source instanceof native_sequence_reader_type ? $source->collection_element() : $source;
 			if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
 				&& Collection_Roles::standard($source, Generic_Capabilities::POSITIONAL)
 				&& ($list = self::structural_collection($source, $syntax)) !== null && $list->keys === null
@@ -4653,7 +4656,7 @@ final class Preparation
 		}
 		foreach ($data->parameters as $field) {
 			$type = $field->type_def();
-			$leaf = $type instanceof native_sequence_type ? $type->write_type() : $type;
+			$leaf = $type instanceof native_sequence_reader_type ? $type->collection_element() : $type;
 			if ($leaf instanceof record_type_definition) {
 				$path[] = $record->name . '::$' . $field->short_name;
 				$this->check_boxed_schema($leaf, $box, $site, $seen, $path, $lists);
@@ -4718,7 +4721,7 @@ final class Preparation
 				return;
 			case encoding_shape::sequence:
 			case encoding_shape::mapping:
-				$this->require_encoding($type->write_type(), $site, $seen, $collections, $field);
+				$this->require_encoding($type->collection_element(), $site, $seen, $collections, $field);
 				return;
 			case null:
 				throw new diagnostic($site->source(), $site->byte_start(), $field === null
@@ -6312,9 +6315,15 @@ final class Preparation
 				throw new diagnostic($source->source(), $source->byte_start(), $operation->name . ' requires a canonical scalar vector or hash in Runtime 2');
 			}
 		}
-		if ($operation === runtime_factory::array_filter && !$family && !$fixed_bytes && !$boxed) {
-			$output = $input->subset_result_type();
-			if (!($output instanceof keyed_result_builder)) throw new diagnostic($source->source(), $source->byte_start(), 'Unavailable keyed filter result');
+		if ($filter && !$family && !$fixed_bytes && !$boxed) {
+			$preserve_keys = $operation === runtime_factory::array_filter || $input instanceof keyed_filter_source;
+			if ($operation === runtime_factory::array_filter) $output = $input->subset_result_type();
+			if ($preserve_keys && !$output instanceof keyed_result_builder) {
+				throw new diagnostic($source->source(), $source->byte_start(), 'Unavailable keyed filter result');
+			}
+			if (!$output instanceof entry_result_builder) {
+				throw new diagnostic($source->source(), $source->byte_start(), 'Unavailable filter result builder');
+			}
 		}
 		if ($implicit_filter) {
 			if ($boxed || !$element->supports_scalar_condition()) {

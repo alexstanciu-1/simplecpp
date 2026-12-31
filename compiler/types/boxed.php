@@ -19,7 +19,7 @@ final class cpp_boxed_path_lookup
 }
 
 /** Canonical tagged scalar family. Runtime checks consume the actual payload, e.g. (int)$boxed. */
-abstract class boxed_type_definition extends type_definition implements indexed_mutation_type, conditional_index_store_type, membership_type
+abstract class boxed_type_definition extends type_definition implements indexed_collection_type, indexed_mutation_type, conditional_index_store_type, membership_type
 {
 	use copyable_value_type;
 	use same_type_subset;
@@ -327,7 +327,7 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 			return new cpp_inline_adapter('export_record', [new cpp_adapter_parameter($source, 'source', cpp_adapter_mode::const_reference)],
 				$this, $body, false);
 		}
-		if ($conversion === value_conversion::export_record && $source instanceof native_sequence_type) {
+		if ($conversion === value_conversion::export_record && $source instanceof native_sequence_reader_type) {
 			$body = "\treturn " . $this->cpp_type() . "::from_record(&source, [](const void* raw, ::scpp::Encoder& out) {\n"
 				. "\t    const auto& items = *static_cast<const " . $source->cpp_type() . "*>(raw);\n"
 				. "\t    " . Cpp_Record_Encoding::vector_walk($source, 'items') . "\n\t});\n";
@@ -335,8 +335,8 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 				$this, $body, false, headers: ['scpp/encoder.hpp']);
 		}
 		if ($conversion !== value_conversion::export_list) return null;
-		if (!($source instanceof native_sequence_type)) throw new \LogicException('Unprepared list export');
-		$factory = $this->export_factory($source->write_type()) ?? throw new \LogicException('Missing list element factory');
+		if (!($source instanceof native_sequence_reader_type)) throw new \LogicException('Unprepared list export');
+		$factory = $this->export_factory($source->collection_element()) ?? throw new \LogicException('Missing list element factory');
 		$count = $source->lower_cpp_cardinality(collection_cardinality::count, 'source');
 		$element = $source->lower_cpp_element_read('source', 'i');
 		$body = "\tauto list = " . $this->lower_cpp_empty() . ";\n"
@@ -350,9 +350,9 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 	public function prepare_scalar_conversion(ast_expression $value, conversion_context $context): int /** uint16 */
 	{
 		$source = $value->type_def();
-		if ($context === conversion_context::explicit_cast && $source instanceof native_sequence_type) {
-			if ($this->export_factory($source->write_type()) === null) {
-				throw new diagnostic($value->source(), $value->byte_start(), 'Cannot export element type ' . $source->write_type()->name . ' to ' . $this->name);
+		if ($context === conversion_context::explicit_cast && $source instanceof native_sequence_reader_type) {
+			if ($this->export_factory($source->collection_element()) === null) {
+				throw new diagnostic($value->source(), $value->byte_start(), 'Cannot export element type ' . $source->collection_element()->name . ' to ' . $this->name);
 			}
 			return value_conversion::export_list;
 		}

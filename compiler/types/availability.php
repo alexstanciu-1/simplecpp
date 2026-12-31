@@ -1918,7 +1918,7 @@ final class type_availability
 	public function allows_structural_input(string $module, type_definition $type): bool
 	{
 		if ($this->allows($module)) return true;
-		return !$type instanceof native_sequence_type
+		return !$type instanceof native_sequence_reader_type
 			&& !($type instanceof record_type_definition && $type->application?->origin->standard_family !== null);
 	}
 
