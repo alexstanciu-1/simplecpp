@@ -22,9 +22,16 @@ function inlineBoxProfile(array $profile, array $definitions, array $conversions
     $families = $profile['families'];
     requireThat(array_keys($families) === ['mixed', 'dynamic'], 'Unqualified inline box families');
     foreach ($families as $name => $policy) {
-        fields((object)$policy, ['echo', 'interpolation']);
-        requireThat($policy['echo'] === ['php'] && $policy['interpolation'] === ($name === 'mixed' ? ['php'] : []),
-            "Unqualified inline box output policy for $name");
+        $row = (object)$policy;
+        fields($row, ['echo', 'interpolation', 'copy', 'null_write', 'move', 'null_static', 'access_contracts']);
+        validateBoxStorage($name, $row);
+        boolean(at($row, 'null_static'));
+        requireThat(in_array(at($row, 'move'), ['none', 'scalar', 'packed'], true), "Unqualified inline box transfer for $name");
+        requireThat(!array_diff(names(at($row, 'access_contracts')), ['literal_key_interpolation', 'named_key_access']),
+            "Unqualified inline box access for $name");
+        foreach (['echo', 'interpolation'] as $output) {
+            requireThat(!array_diff(names(at($row, $output)), ['php']), "Unqualified inline box output policy for $name");
+        }
     }
     $extraction = $profile['extraction'];
     requireThat($extraction === ['explicit_cast' => ['int64', 'string']], 'Unqualified inline box extraction contexts');
@@ -103,13 +110,12 @@ function inlineBoxArithmetic(array $tags, array $definitions, array $promotions,
 /** Register the canonical identities only in a catalog that selected the inline scalar profile. */
 function renderInlineBoxTypes(array $families, array &$cases, bool $tables = false, bool $ownedText = false, bool $cardinality = false, bool $sourceKeys = false): string {
     $code = "<?php\ndeclare(strict_types=1);\nnamespace scpp\\compiler;\n";
-    foreach (array_keys($families) as $name) {
+    foreach ($families as $name => $policy) {
         $cases[] = "\t\t\t'$name' => type_{$name}::instance(),";
         $interfaces = $tables ? ' implements default_reset_type, iterable_type' : '';
         if ($ownedText) $interfaces .= ', runtime_kind_type';
         if ($cardinality) $interfaces .= ', counted_collection_type';
-        if ($sourceKeys) $interfaces .= $name === 'dynamic'
-            ? ', named_key_access_type' : ', literal_key_interpolation_type';
+        if ($sourceKeys) $interfaces .= compilerAccessInterfaces((object)[], runtimeKind: true, familyContracts: $policy['access_contracts']);
         $traversal = $tables ? compilerTraversalMethods([
             'mode' => 'borrow_live_wrapper_physical', 'visibility' => 'compiler_internal',
             'limit_method' => 'iteration_limit', 'next_method' => 'iteration_next',

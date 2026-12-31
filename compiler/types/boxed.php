@@ -46,11 +46,8 @@ abstract class boxed_type_definition extends type_definition implements indexed_
 		return true;
 	}
 
-	/** The existing PHP interpolation rule belongs to the mixed family. */
-	public function supports_box_interpolation(flavor $flavor): bool
-	{
-		return $flavor === flavor::php && $this instanceof type_mixed;
-	}
+	/** Scalar interpolation is independent of literal-key interpolation. */
+	abstract public function supports_box_interpolation(flavor $flavor): bool;
 
 	/** The full publication can normalize a carrier before boxing its active scalar value. */
 	public function supports_box_carrier_input(type_definition $source, flavor $flavor): bool
@@ -524,13 +521,13 @@ abstract class inline_box_type_definition extends boxed_type_definition
 
 	protected function bootstraps_null_write(): bool
 	{
-		return self::has_private_tables() && $this->name === 'mixed';
+		return self::has_private_tables() && type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['null_write'] === 'bootstrap';
 	}
 
 	/** A packed dynamic alias may change its container through a readonly binding. */
 	public function mutates_referenced_value(): bool
 	{
-		return self::has_private_packed_history() && $this->name === 'dynamic';
+		return self::has_private_packed_history() && type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['copy'] === 'shared_container_identity';
 	}
 
 	public function supports_record_export(): bool
@@ -563,7 +560,8 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	/** Transfer an owned slot to its canonical null state when the provider supports it. */
 	public function supports_value_move(): bool
 	{
-		return $this->name === 'mixed' || self::has_private_packed_history();
+		$move = type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['move'];
+		return $move === 'scalar' || ($move === 'packed' && self::has_private_packed_history());
 	}
 
 	public function supports_box_literals(): bool
@@ -672,7 +670,7 @@ abstract class inline_box_type_definition extends boxed_type_definition
 	/** The packed PHP static declaration starts with one inert null box. */
 	public function supports_default_static_property(): bool
 	{
-		return $this->name === 'dynamic' && self::has_private_packed_history();
+		return self::has_private_packed_history() && type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['null_static'];
 	}
 
 	public function supports_update(update_operator $operator): bool

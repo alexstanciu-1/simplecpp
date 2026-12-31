@@ -71,6 +71,509 @@
             "reason": "The reserved representation and compact buffer cell require the registered optional specialization of this payload.",
             "contract": "compiler/types/carrier.php",
             "fixture": "compiler/tests/physical_nullable_storage.php"
+        },
+        {
+            "file": "tools/api_generator/php/compiler_families.php",
+            "scope": "compilerCooperativeDelivery",
+            "rule": "name",
+            "reference": "void",
+            "count": 1,
+            "category": "registration",
+            "reason": "The built-in return-only provider has no scalar or carrier declaration and requires direct task delivery.",
+            "contract": "compiler/types/sdk_roles.json",
+            "fixture": "tools/api_generator/tests/cooperative_delivery.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry",
+            "rule": "class-constant",
+            "references": {
+                "type_bool::class": 1,
+                "type_float64::class": 1,
+                "type_int64::class": 1,
+                "type_nullable_int64::class": 1,
+                "type_nullable_string::class": 1,
+                "type_result_int64::class": 1,
+                "type_result_or_bool_int64::class": 1,
+                "type_result_or_false_int64::class": 1,
+                "type_result_string::class": 1,
+                "type_string::class": 1,
+                "type_void::class": 1
+            },
+            "category": "registration",
+            "reason": "COOPERATIVE_DELIVERY maps each validated provider identity to its requested frame transport.",
+            "contract": "compiler/types/sdk_roles.json",
+            "fixture": "tools/api_generator/tests/cooperative_delivery.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::application_collection",
+            "rule": "static-call",
+            "references": {
+                "weak_key_map_type::specialize": 1,
+                "weak_hash_type::specialize": 1
+            },
+            "category": "registration",
+            "reason": "Both observer collection declarations own their specializations. The registry only forwards the written arguments.",
+            "contract": "compiler/types/hash.php",
+            "fixture": "compiler/tests/weak_key_map.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::application_collection",
+            "rule": "name",
+            "references": {
+                "weak_key_map": 1,
+                "weak_hash": 1
+            },
+            "category": "registration",
+            "reason": "These two declaration names identify the registered observer constructors.",
+            "contract": "compiler/types/hash.php",
+            "fixture": "compiler/tests/weak_hash.py"
+        },
+        {
+            "file": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "scope": "type_registry::application_collection",
+            "rule": "static-call",
+            "references": {
+                "weak_key_map_type::specialize": 1,
+                "weak_hash_type::specialize": 1
+            },
+            "category": "registration",
+            "reason": "Both observer collection declarations own their specializations. The registry only forwards the written arguments.",
+            "contract": "compiler/types/hash.php",
+            "fixture": "compiler/tests/weak_key_map.py"
+        },
+        {
+            "file": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "scope": "type_registry::application_collection",
+            "rule": "name",
+            "references": {
+                "weak_key_map": 1,
+                "weak_hash": 1
+            },
+            "category": "registration",
+            "reason": "These two declaration names identify the registered observer constructors.",
+            "contract": "compiler/types/hash.php",
+            "fixture": "compiler/tests/weak_hash.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "runtime_functions::resolve",
+            "rule": "class-constant",
+            "references": {
+                "type_dynamic::class": 3,
+                "type_float64::class": 3,
+                "type_hash_int64_int64::class": 1,
+                "type_hash_int64_string::class": 1,
+                "type_hash_string_int64::class": 2,
+                "type_hash_string_string::class": 2,
+                "type_hash_uint8_int64::class": 1,
+                "type_int64::class": 7,
+                "type_mixed::class": 10,
+                "type_string::class": 4,
+                "type_vector_bool_t::class": 1,
+                "type_vector_float64::class": 1,
+                "type_vector_int64::class": 1,
+                "type_vector_string::class": 2
+            },
+            "category": "registration",
+            "reason": "Published runtime signatures bind exact parameter and result types, callback declarations and overload keys.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/provider_contracts.php"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "runtime_functions::resolve",
+            "rule": "new",
+            "references": {
+                "callback_type_definition": 1
+            },
+            "category": "registration",
+            "reason": "Published runtime signatures bind exact parameter and result types, callback declarations and overload keys.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/provider_contracts.php"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "runtime_functions::resolve",
+            "rule": "static-call",
+            "references": {
+                "type_bool::instance": 35,
+                "type_dynamic::instance": 8,
+                "type_float64::instance": 3,
+                "type_hash_bool_t_string::instance": 4,
+                "type_hash_int64_int64::instance": 5,
+                "type_hash_int64_string::instance": 5,
+                "type_hash_string_int64::instance": 6,
+                "type_hash_string_string::instance": 6,
+                "type_hash_uint16_string::instance": 4,
+                "type_hash_uint8_int64::instance": 5,
+                "type_int64::instance": 119,
+                "type_mixed::instance": 20,
+                "type_nullable_int64::instance": 2,
+                "type_nullable_string::instance": 11,
+                "type_result_or_false_int64::instance": 6,
+                "type_result_or_false_string::instance": 7,
+                "type_segment_range::instance": 1,
+                "type_string::instance": 303,
+                "type_string_parts_builder::instance": 10,
+                "type_text_builder::instance": 10,
+                "type_uint64::instance": 1,
+                "type_vector_bool_t::instance": 8,
+                "type_vector_float64::instance": 8,
+                "type_vector_int64::instance": 8,
+                "type_vector_string::instance": 17,
+                "type_void::instance": 13
+            },
+            "category": "registration",
+            "reason": "Published runtime signatures bind exact parameter and result types, callback declarations and overload keys.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/provider_contracts.php"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::exception",
+            "rule": "hint",
+            "references": {
+                "type_exception": 1
+            },
+            "category": "registration",
+            "reason": "The generated exception accessor returns the registered declaration for this source role.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::exception",
+            "rule": "static-call",
+            "references": {
+                "type_exception::instance": 1
+            },
+            "category": "registration",
+            "reason": "The generated exception accessor returns the registered declaration for this source role.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::floating",
+            "rule": "hint",
+            "references": {
+                "type_float64": 1
+            },
+            "category": "registration",
+            "reason": "The generated floating accessor returns the registered declaration for this source role.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::floating",
+            "rule": "static-call",
+            "references": {
+                "type_float64::instance": 1
+            },
+            "category": "registration",
+            "reason": "The generated floating accessor returns the registered declaration for this source role.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::generic_arity",
+            "rule": "name",
+            "references": {
+                "buffer": 1,
+                "hash": 1,
+                "nullable": 1,
+                "result": 1,
+                "result_or_bool": 1,
+                "result_or_false": 1,
+                "vector": 1
+            },
+            "category": "registration",
+            "reason": "Registered generic spellings determine the number of source arguments before resolution.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::has_cpp_type_alias",
+            "rule": "name",
+            "references": {
+                "float64": 1,
+                "int16": 1,
+                "int32": 1,
+                "int64": 1,
+                "int8": 1,
+                "string": 1,
+                "uint16": 1,
+                "uint32": 1,
+                "uint64": 1,
+                "uint8": 1
+            },
+            "category": "registration",
+            "reason": "Published alias spellings identify C++ source names.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::integer",
+            "rule": "hint",
+            "references": {
+                "type_int64": 1
+            },
+            "category": "registration",
+            "reason": "The generated integer accessor returns the registered declaration for this source role.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::integer",
+            "rule": "static-call",
+            "references": {
+                "type_int64::instance": 1
+            },
+            "category": "registration",
+            "reason": "The generated integer accessor returns the registered declaration for this source role.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::literal",
+            "rule": "static-call",
+            "references": {
+                "type_bool::instance": 2,
+                "type_false_sentinel::instance": 1,
+                "type_null::instance": 1,
+                "type_true_sentinel::instance": 1
+            },
+            "category": "registration",
+            "reason": "Keyword spellings map to the declared literal provider.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::mt_join_result",
+            "rule": "static-call",
+            "references": {
+                "type_vector_int64::instance": 1
+            },
+            "category": "registration",
+            "reason": "The registry exposes the target join result declaration.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::required_module",
+            "rule": "name",
+            "references": {
+                "int16": 1,
+                "int32": 1,
+                "int8": 1,
+                "json_document": 1,
+                "json_node": 1,
+                "json_parse_error": 1,
+                "json_pull_reader": 1,
+                "uint16": 1,
+                "uint32": 1,
+                "uint64": 1
+            },
+            "category": "registration",
+            "reason": "The owning module is indexed by the exact published source name.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::resolve",
+            "rule": "name",
+            "references": {
+                "bool": 1,
+                "dynamic": 1,
+                "float": 1,
+                "float64": 1,
+                "int": 1,
+                "int16": 1,
+                "int32": 1,
+                "int64": 1,
+                "int8": 1,
+                "mixed": 1,
+                "null": 1,
+                "string": 1,
+                "uint16": 1,
+                "uint32": 1,
+                "uint64": 1,
+                "uint8": 1
+            },
+            "category": "registration",
+            "reason": "Source spellings and aliases resolve to their registered declarations.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::resolve",
+            "rule": "static-call",
+            "references": {
+                "type_bool::instance": 1,
+                "type_dynamic::instance": 1,
+                "type_float64::instance": 1,
+                "type_int16::instance": 1,
+                "type_int32::instance": 1,
+                "type_int64::instance": 1,
+                "type_int8::instance": 1,
+                "type_mixed::instance": 1,
+                "type_null::instance": 1,
+                "type_segment_range::instance": 1,
+                "type_string::instance": 1,
+                "type_string_parts_builder::instance": 1,
+                "type_text_builder::instance": 1,
+                "type_uint16::instance": 1,
+                "type_uint32::instance": 1,
+                "type_uint64::instance": 1,
+                "type_uint8::instance": 1
+            },
+            "category": "registration",
+            "reason": "Source spellings and aliases resolve to their registered declarations.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::specialize",
+            "rule": "name",
+            "references": {
+                "hash": 1,
+                "nullable": 1,
+                "result": 1,
+                "result_or_bool": 1,
+                "result_or_false": 1,
+                "vector": 1
+            },
+            "category": "registration",
+            "reason": "Canonical applications map the published family and exact argument identities to registered specializations.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::specialize",
+            "rule": "static-call",
+            "references": {
+                "published_collection_optional::of": 6,
+                "type_bool::instance": 6,
+                "type_float64::instance": 4,
+                "type_hash_bool_t_string::instance": 2,
+                "type_hash_int64_int64::instance": 1,
+                "type_hash_int64_string::instance": 2,
+                "type_hash_string_int64::instance": 1,
+                "type_hash_string_string::instance": 2,
+                "type_hash_uint16_string::instance": 2,
+                "type_hash_uint8_int64::instance": 1,
+                "type_int16::instance": 1,
+                "type_int32::instance": 3,
+                "type_int64::instance": 10,
+                "type_int8::instance": 1,
+                "type_mixed::instance": 1,
+                "type_nullable_bool_t::instance": 1,
+                "type_nullable_float64::instance": 1,
+                "type_nullable_int16::instance": 1,
+                "type_nullable_int32::instance": 1,
+                "type_nullable_int64::instance": 1,
+                "type_nullable_int8::instance": 1,
+                "type_nullable_string::instance": 1,
+                "type_nullable_uint16::instance": 1,
+                "type_nullable_uint32::instance": 1,
+                "type_nullable_uint8::instance": 1,
+                "type_result_bool_t::instance": 1,
+                "type_result_float64::instance": 1,
+                "type_result_int32::instance": 1,
+                "type_result_int64::instance": 1,
+                "type_result_or_bool_bool_t::instance": 1,
+                "type_result_or_bool_float64::instance": 1,
+                "type_result_or_bool_int64::instance": 1,
+                "type_result_or_bool_string::instance": 1,
+                "type_result_or_bool_vector_string::instance": 1,
+                "type_result_or_false_bool_t::instance": 1,
+                "type_result_or_false_float64::instance": 1,
+                "type_result_or_false_int32::instance": 1,
+                "type_result_or_false_int64::instance": 1,
+                "type_result_or_false_mixed::instance": 1,
+                "type_result_or_false_string::instance": 1,
+                "type_result_or_false_uint32::instance": 1,
+                "type_result_or_false_uint8::instance": 1,
+                "type_result_or_false_vector_string::instance": 1,
+                "type_result_string::instance": 1,
+                "type_result_uint16::instance": 1,
+                "type_result_uint32::instance": 1,
+                "type_result_uint8::instance": 1,
+                "type_result_vector_string::instance": 1,
+                "type_string::instance": 11,
+                "type_uint16::instance": 2,
+                "type_uint32::instance": 3,
+                "type_uint8::instance": 3,
+                "type_vector_bool_t::instance": 1,
+                "type_vector_float64::instance": 1,
+                "type_vector_int64::instance": 2,
+                "type_vector_string::instance": 5
+            },
+            "category": "registration",
+            "reason": "Canonical applications map the published family and exact argument identities to registered specializations.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::string",
+            "rule": "hint",
+            "references": {
+                "type_string": 1
+            },
+            "category": "registration",
+            "reason": "The generated string accessor returns the registered declaration for this source role.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "scope": "type_registry::string",
+            "rule": "static-call",
+            "references": {
+                "type_string::instance": 1
+            },
+            "category": "registration",
+            "reason": "The generated string accessor returns the registered declaration for this source role.",
+            "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
+            "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/boxed.php",
+            "scope": "boxed_operations::scalar_identity",
+            "rule": "static-call",
+            "references": {
+                "type_bool::instance": 1,
+                "type_float64::instance": 1,
+                "type_int16::instance": 1,
+                "type_int32::instance": 1,
+                "type_int64::instance": 1,
+                "type_int8::instance": 1,
+                "type_null::instance": 1,
+                "type_string::instance": 1,
+                "type_uint16::instance": 1,
+                "type_uint32::instance": 1,
+                "type_uint8::instance": 1
+            },
+            "category": "registration",
+            "reason": "Canonical payload and cast declarations bind to published box tags. Equal display names do not prove a binding.",
+            "contract": "tools/api_generator/php/boxed_dispatch.php",
+            "fixture": "tools/api_generator/tests/box_access.py"
         }
     ]
 }

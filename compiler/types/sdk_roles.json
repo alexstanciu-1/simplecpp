@@ -1,4 +1,8 @@
 {
+    "cooperative-delivery-v1": {
+        "direct": ["void", "int64", "bool_t", "float64", "string", "nullable<string>", "result<int64>", "result<string>"],
+        "split_scalar": ["nullable<int64>", "result_or_false<int64>", "result_or_bool<int64>"]
+    },
     "collection-transport-v1": {
         "generator": {
             "pinned_positions": ["int"],

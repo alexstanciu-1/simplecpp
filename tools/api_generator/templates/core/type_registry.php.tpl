@@ -72,6 +72,7 @@ final class type_registry
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;
 	public const bool COOPERATIVE_WORD_FRAMES = @cooperative_word_frames@;
+	public const array COOPERATIVE_DELIVERY = [@cooperative_delivery@];
 
 	/** Destruction of a fully constructed native storage slot. */
 	public static function native_destructor(string $storage): ?native_destructor
@@ -214,14 +215,8 @@ final class type_registry
 	/** Create an approved concrete collection; canonical element/key owners cache the result. */
 	public static function application_collection(string $family, type_definition $element, ?type_definition $second): ?type_definition
 	{
-		if ($family === 'weak_key_map' && $second instanceof shared_record_type_definition && $second->required
-			&& ($element === type_bool::instance() || ($element instanceof shared_record_type_definition && $element->required))) {
-			return new weak_key_map_type($second, $element);
-		}
-		if ($family === 'weak_hash' && $second?->hash_key_supported()) {
-			$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
-			if ($record instanceof record_type_definition && $element === $record->default_type()) return new weak_hash_type($record, $second);
-		}
+		if ($family === 'weak_key_map') return weak_key_map_type::specialize($element, $second);
+		if ($family === 'weak_hash') return weak_hash_type::specialize($element, $second);
 @application_specializations@		return null;
 	}
 

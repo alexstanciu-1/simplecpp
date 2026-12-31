@@ -265,6 +265,14 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	}
 
 	/** STATIC METHODS */
+	/** A weak value observes the default record owner and needs an independent key policy. */
+	public static function specialize(type_definition $element, ?type_definition $key): ?self
+	{
+		if (!$key?->hash_key_supported()) return null;
+		$record = Resolved_Value::declared_record($element);
+		return $record !== null && $record->default_type() === $element ? new self($record, $key) : null;
+	}
+
 	public static function concrete_recipe(): string
 	{
 		return 'collections/hash';
@@ -355,8 +363,7 @@ final class weak_key_map_type extends type_definition implements application_col
 	{
 		$header = 'scpp/core/scalars.hpp';
 		return $this->methods[$name] ??= match ($name) {
-			'get' => new runtime_function($name, [$this, $this->key], $this->value instanceof shared_record_type_definition
-				? $this->value->payload->shared : $this->value, $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
+			'get' => new runtime_function($name, [$this, $this->key], Resolved_Value::declared_record($this->value)?->shared ?? $this->value, $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
 			'put' => new runtime_function($name, [$this, $this->key, $this->value], type_void::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
 			'has', 'remove' => new runtime_function($name, [$this, $this->key], type_bool::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
 			'prune_expired' => new runtime_function($name, [$this], type_int64::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
@@ -365,6 +372,17 @@ final class weak_key_map_type extends type_definition implements application_col
 	}
 
 	/** STATIC METHODS */
+	/** The two native value transports store a flag or a retained owner. Keys require an exact live identity. */
+	public static function specialize(type_definition $element, ?type_definition $key): ?self
+	{
+		$owner = Resolved_Value::declared_record($key);
+		if ($owner === null || $owner->required !== $key) return null;
+		if ($element->scalar_kind() !== value_kind::boolean && Resolved_Value::declared_record($element)?->required !== $element) {
+			return null;
+		}
+		return new self($owner->required, $element);
+	}
+
 	public static function concrete_recipe(): string
 	{
 		return 'collections/weak_key_map';

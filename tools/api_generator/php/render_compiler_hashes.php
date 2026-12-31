@@ -168,7 +168,9 @@ function compilerApplicationEntryProbe(array $values, array $definitions): strin
     if ($values === []) return '';
     $tests = [];
     foreach ($values as $value) {
-        if ($value === 'shared_owner') $tests[] = '$this->value_type instanceof shared_record_type_definition';
+        // A narrowed union or intersection can expose an owner without being that owner.
+        if ($value === 'shared_owner') $tests[] = '(Resolved_Value::record_owner($this->value_type) === $this->value_type'
+            . ' && Resolved_Value::storage_mode($this->value_type) === value_storage_mode::shared)';
         elseif (isset($definitions[$value])) $tests[] = '$this->value_type === type_' . $definitions[$value]['class'] . '::instance()';
     }
     if ($tests === []) return '';

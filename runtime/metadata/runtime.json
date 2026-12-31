@@ -1492,6 +1492,11 @@
     "transform_domain": {"operations": ["map", "filter"], "kind": "collection", "publication": "boxed.scalar_dispatch"},
     "access_contracts": ["runtime_kind", "python_index_read_snapshot"],
     "family_access_contracts": {"mixed": ["literal_key_interpolation"], "dynamic": ["named_key_access"]},
+    "scalar_interpolation": ["mixed"],
+    "family_storage": {
+      "mixed": {"copy": "cow", "null_write": "bootstrap"},
+      "dynamic": {"copy": "shared_container_identity", "null_write": "reject"}
+    },
     "initialization": "ordered_family_literals",
     "transfer_assignment": "private_value_nothrow",
     "scalar_kinds": ["null_t", "bool_t", "int64", "float64", "string"],

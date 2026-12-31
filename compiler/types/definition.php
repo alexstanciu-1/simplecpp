@@ -1448,15 +1448,10 @@ abstract class type_definition
 	{
 		static $bindings = [];
 		if (isset($bindings[$this::class])) return $bindings[$this::class];
-		$cooperative = async_task_binding::cooperative_words();
-		$split_scalar = $cooperative && ($this instanceof type_nullable_int64
-			|| $this instanceof type_result_or_false_int64 || $this instanceof type_result_or_bool_int64);
-		$direct = $cooperative && ($split_scalar || $this === type_int64::instance() || $this === type_bool::instance() || $this === type_float64::instance()
-			|| $this === type_void::instance() || $this === type_string::instance()
-			|| $this instanceof type_nullable_string || $this instanceof type_result_int64 || $this instanceof type_result_string);
-		$available = type_registry::HAS_ASYNC_FRAMES || $direct;
-		if (!$available || !type_registry::async_value($this)) return null;
-		return $bindings[$this::class] = new async_task_binding(cooperative_split_scalar: $split_scalar);
+		if (!type_registry::async_value($this)) return null;
+		$delivery = async_task_binding::cooperative_words() ? (type_registry::COOPERATIVE_DELIVERY[$this::class] ?? null) : null;
+		if (!type_registry::HAS_ASYNC_FRAMES && ($delivery === null)) return null;
+		return $bindings[$this::class] = new async_task_binding(cooperative_split_scalar: $delivery === 'split_scalar');
 	}
 
 	/** Exact label domain for a single constant selection. */

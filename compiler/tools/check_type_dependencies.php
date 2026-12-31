@@ -28,13 +28,21 @@ function dependency_exceptions(string $path): array /** array<string,int> */
 	$policy = json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
 	$allowed = [];
 	foreach ($policy['exceptions'] as $row) {
-		foreach (['file', 'scope', 'rule', 'reference', 'reason', 'contract', 'fixture'] as $field) {
+		foreach (['file', 'scope', 'rule', 'reason', 'contract', 'fixture'] as $field) {
 			if (!is_string($row[$field] ?? null) || trim($row[$field]) === '') throw new \RuntimeException("Missing $field");
 		}
-		$key = implode("\t", [$row['file'], $row['scope'], $row['rule'], $row['reference']]);
-		if (isset($allowed[$key]) || !in_array($row['category'], $policy['categories'], true)
-			|| !is_int($row['count']) || $row['count'] < 1) throw new \RuntimeException("Invalid dependency exception $key");
-		$allowed[$key] = $row['count'];
+		if (isset($row['references']) && (isset($row['reference']) || isset($row['count']))) {
+			throw new \RuntimeException('Ambiguous dependency exception');
+		}
+		$references = $row['references'] ?? [($row['reference'] ?? '') => $row['count'] ?? null];
+		if (!is_array($references) || !$references) throw new \RuntimeException('Missing references');
+		foreach ($references as $reference => $count) {
+			if (!is_string($reference) || trim($reference) === '') throw new \RuntimeException('Missing reference');
+			$key = implode("\t", [$row['file'], $row['scope'], $row['rule'], $reference]);
+			if (isset($allowed[$key]) || !in_array($row['category'], $policy['categories'], true)
+				|| !is_int($count) || $count < 1) throw new \RuntimeException("Invalid dependency exception $key");
+			$allowed[$key] = $count;
+		}
 	}
 	return $allowed;
 }

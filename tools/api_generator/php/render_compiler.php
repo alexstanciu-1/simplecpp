@@ -304,6 +304,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         $extentFamilies[] = var_export($family, true);
     }
     $definitions = compilerTypePlan($metadata, $facts, $types, $providers);
+    $wordProvider = $metadata->source_types->int;
+    $textProvider = $metadata->string->type;
     $valueTypeRequires = '';
     foreach ($definitions as $definition) $valueTypeRequires .= "require_once __DIR__ . '/{$definition['class']}.php';\n";
     if ($runtime !== null) {
@@ -321,7 +323,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         fields($interface, ['name', 'type_parameters', 'method', 'result', 'parameter', 'optional_key_parameter', 'visibility', 'receiver']);
         fields($interface->parameter, ['type_argument', 'mode']);
         fields($interface->optional_key_parameter, ['type_argument', 'mode']);
-        requireThat($interface->type_parameters === 1 && $interface->result === 'bool_t'
+        requireThat($interface->type_parameters === 1 && $interface->result === $metadata->source_types->bool
             && $interface->parameter->type_argument === 0 && $interface->parameter->mode === 'reference'
             && $interface->optional_key_parameter->type_argument === 1 && $interface->optional_key_parameter->mode === 'reference'
             && $interface->visibility === 'public' && $interface->receiver === 'mutable_reference', 'Unsupported Iterator contract');
@@ -337,7 +339,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         $contract['integers'] = [];
         foreach ($types as $key => $type) {
             if (!isset($textBindings['explicit_formatters'][$key]) && ($type['signed'] || digits($type) < 64)) {
-                $contract['integers'][$key] = $textBindings['explicit_formatters']['int64']['symbol'];
+                $contract['integers'][$key] = $textBindings['explicit_formatters'][$wordProvider]['symbol'];
             }
         }
     }
@@ -358,7 +360,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
                 && digits($types[$identity]) <= 63, "Invalid generic Integer provider: $identity");
         }
     }
-    $output = compilerOutputPlan($compiler, $definitions);
+    $output = compilerOutputPlan($compiler, $definitions, ['integer' => $wordProvider, 'string' => $textProvider]);
     $fromString = compilerFromStringPlan($compiler, $definitions);
     $phpOutputTransport = [
         'echo_int' => 'integer', 'echo_uint' => 'unsigned_integer', 'echo_float' => 'floating',
@@ -368,8 +370,9 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     $unary = compilerUnaryPlan($compiler, $definitions);
     validateCompilerLoweringSafety($compiler, $binary, $unary);
     $promotions = compilerPromotionPlan($compiler, $conversions, $definitions, $binary);
-    $integerFamily = compilerIntegerFamily($compiler, $definitions, $types, $binary, $promotions, $conversions);
-    $numericPromotion = compilerNumericPromotions($promotions, $definitions, $types, $binary, $conversions);
+    $integerFamily = compilerIntegerFamily($compiler, $definitions, $types, $binary, $promotions, $conversions, $wordProvider);
+    $numericPromotion = compilerNumericPromotions($promotions, $definitions, $types, $binary, $conversions,
+        $wordProvider, $metadata->source_types->float ?? null);
     // The transport domain preserves all bits without exposing arithmetic or literal conversion.
     // A selected key policy can still observe the original bits in opaque storage.
     $optionalRequires = '';
@@ -411,7 +414,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         }
         if ($keyContract === null && $definition['strategy'] === 'integer') {
             // Semantic key eligibility is independent of native collection publication.
-            $policy = isset($runtime['hashes']['key_contracts']['int64']) ? 'integer_hash_policy' : 'hash_key_policy';
+            $policy = isset($runtime['hashes']['key_contracts'][$wordProvider]) ? 'integer_hash_policy' : 'hash_key_policy';
             $typeTraits .= "\tuse $policy;\n";
         }
         $sequence = in_array($identity, positionIndexKeys($runtime), true)
@@ -425,15 +428,16 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         if (isset($copyable[$identity])) $typeTraits .= "\tuse copyable_value_type;\n";
         if (isset($nativeStorage[$identity])) $typeTraits .= "\tuse managed_value_storage;\n\n";
         $phpOutput = $compiler->php_scalar_output->$identity ?? null;
-        if ($phpOutput !== null && isset($output['int64'])) {
+        if ($phpOutput !== null && isset($output[$wordProvider])) {
             requireThat(isset($phpOutputTransport[$phpOutput]), 'Unknown PHP scalar output');
-            $output[$identity] = ['header' => $output['int64']['header'], 'php' => true,
+            $output[$identity] = ['header' => $output[$wordProvider]['header'], 'php' => true,
                 'symbol' => $phpOutput === 'discard' ? 'static_cast<void>' : "scpp::$phpOutput",
                 'transport' => $phpOutputTransport[$phpOutput]];
         }
-        $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity, $fromString[$identity] ?? null) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $binary, $types) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? []);
-        if ($contract !== null && (isset($textBindings['explicit_formatters'][$identity]) || $identity === 'string'
+        $methods = compilerDeclarations($definition['declarations']) . compilerOutput($output[$identity] ?? null) . compilerConversions($conversions, $definitions, $identity, $fromString[$identity] ?? null) . compilerConditions($conditions, $identity) . compilerBinary($compiler, $definitions, $identity, $binary, $types, $wordProvider) . compilerUpdates($updates[$identity] ?? []) . compilerUnary($unary[$identity] ?? []);
+        if ($contract !== null && (isset($textBindings['explicit_formatters'][$identity]) || $identity === $textProvider
             || isset($contract['integers'][$identity]) || isset($contract['builders'][$identity]))) {
+            $resultClass = $definitions[$textProvider]['class'];
             $builder = isset($contract['builders'][$identity]);
             $header = $builder ? $contract['builders'][$identity] : 'scpp/to_string.hpp';
             if (isset($contract['integers'][$identity])) $header = 'scpp/numeric/to_string.hpp';
@@ -448,12 +452,12 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
                 $symbol = $identity . '_to_string';
                 $service = ", service_name: '$symbol'";
             }
-            $borrow = $builder || $identity === 'string' ? 1 : 0;
+            $borrow = $builder || $identity === $textProvider ? 1 : 0;
             // Existing scalar conversions retain their constant facts and direct lowering.
-            $existing = isset($textBindings['explicit_formatters'][$identity]) || $identity === 'string';
+            $existing = isset($textBindings['explicit_formatters'][$identity]) || $identity === $textProvider;
             $methods .= "\n\tpublic function native_string_formatter(bool \$fallback = false): ?runtime_function\n\t{\n"
                 . ($existing ? "\t\tif (\$fallback) return null;\n" : '')
-                . "\t\tstatic \$binding = null;\n\t\treturn \$binding ??= new runtime_function('{$contract['method']}', [\$this], type_string::instance(), '$symbol', '$header', "
+                . "\t\tstatic \$binding = null;\n\t\treturn \$binding ??= new runtime_function('{$contract['method']}', [\$this], type_{$resultClass}::instance(), '$symbol', '$header', "
                 . "const_reference_mask: $borrow, $mode, retains_receiver: false, exact_arguments: true$service);\n\t}\n";
         }
         $kind = isset($types[$identity]) ? 'integer' : $definition['strategy'];
@@ -470,7 +474,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
                 isset($types[$identity]) => $types[$identity]['signed'] ? 'signed_integer' : 'unsigned_integer',
                 $kind === 'null' => 'null_value',
                 isset($runtime['structural_encoder'][$identity]),
-                ($intrinsics['authored_result_diagnostics'] ?? false) && in_array($identity, ['bool_t', 'float64', 'string'], true) => 'leaf',
+                ($intrinsics['authored_result_diagnostics'] ?? false) && in_array($identity, [$metadata->source_types->bool, $metadata->source_types->float, $textProvider], true) => 'leaf',
                 default => null,
             };
             if ($encoding !== null) $methods .= "\n\tpublic function structural_encoding(): ?encoding_shape { return encoding_shape::$encoding; }\n";
@@ -1044,6 +1048,10 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     [$genericFlags, $capabilities, $implications] = compilerCapabilityFlags($compiler);
     $catalog = decode(readFile(dirname(__DIR__, 3) . '/compiler/types/sdk_roles.json'), 'SDK roles');
     [$collectionRoles, $standardCollections] = compilerCollectionRoles($catalog, $genericFlags, $capabilities);
+    $delivery = compilerCooperativeDelivery($catalog, $definitions, $carrierTypes, $wordProvider,
+        $intrinsics['cooperative_word_frames'] ?? false);
+    $deliveryRows = [];
+    foreach ($delivery as $class => $mode) $deliveryRows[] = "type_{$class}::class => '$mode'";
     $numericScalars = [];
     foreach ($definitions as $definition) {
         if ($definition['strategy'] === 'integer' || $definition['strategy'] === 'floating') {
@@ -1120,6 +1128,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@mt_available@' => ($runtime['mt_segments'] ?? false) ? 'true' : 'false',
         '@async_available@' => ($runtime['async_frames'] ?? false) ? 'true' : 'false',
         '@cooperative_word_frames@' => var_export($intrinsics['cooperative_word_frames'] ?? false, true),
+        '@cooperative_delivery@' => implode(', ', $deliveryRows),
         '@async_value_types@' => implode(', ', [...$asyncTypes, 'type_void::class']),
         '@exception@' => $exception === null ? 'null' : "type_exception::instance("
             . implode(', ', array_map(static fn($value) => var_export($value, true), $exception)) . ')',
@@ -1529,7 +1538,7 @@ $select
 }
 
 /** Generate direct binary handlers from the validated execution plan. */
-function compilerBinary(mixed $compiler, array $definitions, string $identity, array $binary, array $types): string {
+function compilerBinary(mixed $compiler, array $definitions, string $identity, array $binary, array $types, string $wordProvider): string {
     $operations = $binary[$identity] ?? [];
     if ($operations === []) return '';
     $resultGroups = [];
@@ -1544,7 +1553,7 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
     $byteComparisons = [];
     $appendOperators = [];
     $family = $definitions[$identity]['strategy'];
-    if ($family === 'integer' && !isset($operations['power']) && ($binary['int64']['power']['compound'] ?? false)) {
+    if ($family === 'integer' && !isset($operations['power']) && ($binary[$wordProvider]['power']['compound'] ?? false)) {
         $compoundOperators[] = 'binary_operator::power';
     }
     $integerTypes = array_keys(array_filter($definitions, static fn(array $definition): bool => $definition['strategy'] === 'integer'));
@@ -1561,7 +1570,7 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
                 $family === 'integer' && $op === 'compare'
                     && ($types[$identity]['bits'] < 64 || $types[$identity]['signed']) => 'integer_order',
                 $family === 'integer' && $types[$identity]['signed'] && $types[$identity]['bits'] === 64
-                    && in_array(compilerIntegerStrategy($operation, $op), ['arithmetic', 'bitwise'], true) => 'integer_word',
+                    && in_array(compilerIntegerStrategy($operation, $op, $wordProvider), ['arithmetic', 'bitwise'], true) => 'integer_word',
                 default => 'native_word',
             };
             $numericOperators[$strategy][] = "binary_operator::$op";

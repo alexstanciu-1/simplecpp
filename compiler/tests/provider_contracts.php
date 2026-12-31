@@ -78,4 +78,23 @@ foreach ([false, true] as $source) {
 	}
 }
 
+$first = (new ast_record_declaration('First', null, [], 0, 1, kind: record_kind::class_type))->definition;
+$second = (new ast_record_declaration('Second', null, [], 0, 1, kind: record_kind::class_type))->definition;
+$union = new class_union_type_definition($first, $second, $first->required);
+$intersection = new intersection_type_definition($first->required, $second->required);
+foreach ([
+	[$first->required, true, true], [$first->shared, true, false], [$union, false, false], [$intersection, false, false],
+	[$first->weak, false, false], [$first->unique(), false, false], [type_string::instance(), true, false],
+	[type_int64::instance(), true, false], [type_bool::instance(), false, false],
+] as [$value, $presence, $lookup]) {
+	foreach ([application_hash_type::class, application_appendable_hash_type::class] as $factory) {
+		$map = new $factory($value, type_int64::instance());
+		if ($map->supports_indexed_presence() !== $presence || ($map->shared_lookup_function() !== null) !== $lookup) {
+			throw new \RuntimeException("Wrong hash operation grant for $value->name");
+		}
+	}
+	$observer = type_registry::application_collection('weak_key_map', type_bool::instance(), $value);
+	if (($observer !== null) !== $lookup) throw new \RuntimeException("Wrong observer key grant for $value->name");
+}
+
 echo "Provider contract checks passed\n";

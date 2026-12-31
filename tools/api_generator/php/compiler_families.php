@@ -20,6 +20,44 @@ function compilerCapabilityFlags(object $compiler): array {
     return [array_slice($flags, 0, count($public), true), $flags, $implications];
 }
 
+/** Bind requested delivery to active scalar and carrier providers after checking the frame's physical limits. */
+function compilerCooperativeDelivery(object $catalog, array $definitions, array $carriers, string $wordProvider, bool $enabled): array {
+    $policy = at($catalog, 'cooperative-delivery-v1');
+    $modes = ['direct', 'split_scalar'];
+    fields($policy, $modes);
+    $selected = [];
+    foreach ($modes as $mode) {
+        foreach (names(at($policy, $mode), 'Duplicate cooperative delivery') as $identity) {
+            $split = $mode === 'split_scalar';
+            if ($identity === 'void') {
+                requireThat(!$split, 'Void has no split delivery');
+                $class = 'void';
+            } elseif (isset($definitions[$identity])) {
+                $definition = $definitions[$identity];
+                requireThat(!$split && ($identity === $wordProvider
+                    || in_array($definition['strategy'], ['boolean', 'floating', 'string'], true)),
+                    "Unsupported cooperative scalar: $identity");
+                $class = $definition['class'];
+            } else {
+                requireThat(preg_match('/^(nullable|result|result_or_false|result_or_bool)<([a-z][a-z0-9_]*)>$/D', $identity, $parts)
+                    && isset($definitions[$parts[2]]), "Unknown cooperative delivery: $identity");
+                $payload = $definitions[$parts[2]];
+                $word = $parts[2] === $wordProvider;
+                $text = $payload['strategy'] === 'string';
+                $compatible = $split ? $word && $parts[1] !== 'result'
+                    : ($parts[1] === 'result' && ($word || $text)) || ($parts[1] === 'nullable' && $text);
+                requireThat($compatible, "Unsupported cooperative carrier: $identity");
+                // A reduced target can omit the checked result service or the reserved text layout.
+                if (!isset($carriers[$identity])) continue;
+                $class = $carriers[$identity];
+            }
+            requireThat(!isset($selected[$class]), "Duplicate cooperative provider: $identity");
+            $selected[$class] = $mode;
+        }
+    }
+    return $enabled ? $selected : [];
+}
+
 /** Validate finite transport qualifications without granting type admission by spelling. */
 function compilerCollectionTransport(object $catalog, array $definitions, array $types): array {
     $available = [];
@@ -388,8 +426,8 @@ function compilerPromotionPermissions(object $compiler, array $requirements): vo
 }
 
 /** Select physical operations from validated integer rows. Source admission still belongs to the operand pair. */
-function compilerIntegerStrategy(array $row, string $operator): ?string {
-    if ($row['result'] !== 'int64') return null;
+function compilerIntegerStrategy(array $row, string $operator, string $wordProvider): ?string {
+    if ($row['result'] !== $wordProvider) return null;
     return match ($row['lowering']) {
         'zero_checked_divide', 'zero_checked_remainder' => 'quotient',
         'checked_shift' => 'shift',
@@ -399,21 +437,22 @@ function compilerIntegerStrategy(array $row, string $operator): ?string {
 }
 
 /** Intersect the actual permissions in both directions. Split rows can authorize disjoint operator subsets. */
-function compilerIntegerFamily(object $compiler, array $definitions, array $types, array $binary, array $promotions, array $conversions): array {
+function compilerIntegerFamily(object $compiler, array $definitions, array $types, array $binary, array $promotions,
+    array $conversions, string $wordProvider): array {
     $groups = $operators = $pairs = $compounds = [];
-    foreach ($binary['int64'] ?? [] as $op => $row) {
-        $strategy = compilerIntegerStrategy($row, $op);
+    foreach ($binary[$wordProvider] ?? [] as $op => $row) {
+        $strategy = compilerIntegerStrategy($row, $op, $wordProvider);
         if ($strategy === null) continue;
         $groups[$strategy][] = "binary_operator::$op";
         if ($strategy === 'arithmetic' || $strategy === 'quotient') $operators[] = $op;
     }
     foreach ($promotions as $left => $rows) foreach ($rows as $row) {
-        if ($row['execution'] !== 'int64' || $row['result'] !== 'int64') continue;
+        if ($row['execution'] !== $wordProvider || $row['result'] !== $wordProvider) continue;
         $right = $row['right'];
-        if ($left !== 'int64' && $right !== 'int64') continue;
-        if ($row[$left === 'int64' ? 'right_conversion' : 'left_conversion'] !== 'integer_widen') continue;
+        if ($left !== $wordProvider && $right !== $wordProvider) continue;
+        if ($row[$left === $wordProvider ? 'right_conversion' : 'left_conversion'] !== 'integer_widen') continue;
         foreach ($row['operators'] as $op) $pairs[$left][$right][] = $op;
-        if ($row['write_back'] === ($right === 'int64' ? 'integer_checked' : 'identity')) {
+        if ($row['write_back'] === ($right === $wordProvider ? 'integer_checked' : 'identity')) {
             foreach ($row['compound_operators'] as $op) $compounds[$left][$right][] = $op;
         }
     }
@@ -428,14 +467,14 @@ function compilerIntegerFamily(object $compiler, array $definitions, array $type
         $operators = array_intersect($operators, array_keys((array) ($same->operators ?? [])));
         if (!($same->compound ?? false)) {
             $writable = [];
-            if ($name === 'int64') $wordWrites = [];
+            if ($name === $wordProvider) $wordWrites = [];
         }
-        if ($name === 'int64') continue;
-        $operators = array_intersect($operators, $pairs[$name]['int64'] ?? [], $pairs['int64'][$name] ?? []);
-        $writable = array_intersect($writable, $compounds[$name]['int64'] ?? []);
-        $wordWrites = array_intersect($wordWrites, $compounds['int64'][$name] ?? []);
-        $in = $conversions['int64:' . $name] ?? null;
-        $out = $conversions[$name . ':int64'] ?? null;
+        if ($name === $wordProvider) continue;
+        $operators = array_intersect($operators, $pairs[$name][$wordProvider] ?? [], $pairs[$wordProvider][$name] ?? []);
+        $writable = array_intersect($writable, $compounds[$name][$wordProvider] ?? []);
+        $wordWrites = array_intersect($wordWrites, $compounds[$wordProvider][$name] ?? []);
+        $in = $conversions[$wordProvider . ':' . $name] ?? null;
+        $out = $conversions[$name . ':' . $wordProvider] ?? null;
         $toBinder = array_intersect($toBinder, ($in['operation'] ?? null) === 'checked_integer' ? $in['contexts'] : []);
         $fromBinder = array_intersect($fromBinder, ($out['operation'] ?? null) === 'integer_widen' ? $out['contexts'] : []);
     }
@@ -461,7 +500,8 @@ function compilerIntegerFamily(object $compiler, array $definitions, array $type
 }
 
 /** Replace complete validated family groups, preserving the writable side of compound promotion. */
-function compilerNumericPromotions(array $promotions, array $definitions, array $types, array $binary, array $conversions): string {
+function compilerNumericPromotions(array $promotions, array $definitions, array $types, array $binary, array $conversions,
+    string $wordProvider, ?string $floatProvider): string {
     $families = [];
     $members = [];
     foreach ($definitions as $name => $definition) {
@@ -502,23 +542,24 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
     [$binaryDispatch, $binaryRows] = compilerNumericPromotionCases($cells, $expected, $definitions, "\t\t\t");
     [$compoundDispatch, $compoundRows] = compilerNumericPromotionCases($compoundCells, $expectedCompound, $definitions, "\t\t\t\t");
     $power = '';
-    if (isset($binary['int64']['power'])) {
+    if (isset($binary[$wordProvider]['power'])) {
+        requireThat($floatProvider !== null && isset($definitions[$floatProvider]), 'Power requires a floating provider');
         foreach ($families as $name => $family) {
             if ($family !== 4) {
                 requireThat($types[$name]['bits'] - (int)$types[$name]['signed'] <= 63, 'Unsupported power integer domain');
-                foreach (['int64', 'float64'] as $execution) {
+                foreach ([$wordProvider, $floatProvider] as $execution) {
                     $conversion = compilerPromotionConversion($conversions, $name, $execution);
                     requireThat($conversion === null || in_array('power', $conversion['promotion_operators'], true),
                         'Power requires authorized numeric promotion');
                 }
-                if ($name !== 'int64' && $binary['int64']['power']['compound']) {
-                    $back = $conversions['int64:' . $name] ?? null;
+                if ($name !== $wordProvider && $binary[$wordProvider]['power']['compound']) {
+                    $back = $conversions[$wordProvider . ':' . $name] ?? null;
                     requireThat(($back['operation'] ?? null) === 'checked_integer'
                         && in_array('compound_write_back', $back['contexts'], true), 'Power requires checked write-back');
                 }
             }
             $binaryRows[$name]['power'] = ['power'];
-            if ($binary['int64']['power']['compound']) $compoundRows[$name]['power'] = ['power'];
+            if ($binary[$wordProvider]['power']['compound']) $compoundRows[$name]['power'] = ['power'];
         }
         $power = strtr(<<<'PHP'
 		if ($operator === binary_operator::power) {
@@ -526,7 +567,7 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
 			return (($left_family | $right_family) & 4) ? @float@::instance() : @integer@::instance();
 		}
 
-PHP, ['@float@' => 'type_' . $definitions['float64']['class'], '@integer@' => 'type_' . $definitions['int64']['class']]);
+PHP, ['@float@' => 'type_' . $definitions[$floatProvider]['class'], '@integer@' => 'type_' . $definitions[$wordProvider]['class']]);
     }
     // A partial group retains its exact direction, conversions and independent write-back.
     $specific = '';
