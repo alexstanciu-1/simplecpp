@@ -35,6 +35,44 @@ class Index {
     public weak_key_map<Revision,Observer> $revisions;
 }
 
+function observe_maps(weak_key_map<int,Observer> &$words, weak_key_map<bool,Observer> &$flags,
+    weak_key_map<string,Observer> &$names, const weak_key_map<string,Observer> &$view):void {}
+function update_maps(weak_key_map<int,Observer> &$words, weak_key_map<bool,Observer> &$flags,
+    weak_key_map<string,Observer> &$names, Observer $key):void {
+    $words->put($key,-4294967297);
+    $flags->put($key,true);
+    $names->put($key,"reference snapshot");
+}
+function replace_index(Index &$store):int {
+    $store=new Index();
+    return 17;
+}
+function update_selected(weak_key_map<int,Observer> &$words, Observer $key, int $value, weak<Index> $selected):bool {
+    if (lock($selected)===null) {return false;}
+    $words->put($key,$value);
+    return $words->get($key)===17;
+}
+function borrow_selected(const weak_key_map<int,Observer> &$words, int $value, weak<Index> $selected):bool {
+    return $value===17 && lock($selected)!==null;
+}
+function check_maps():bool {
+    $key Observer=new Watcher();
+    $words weak_key_map<int,Observer>;
+    $flags weak_key_map<bool,Observer>=[];
+    $names weak_key_map<string,Observer>;
+    $store=new Index();
+    $selected=weak($store);
+    if (!update_selected($store->words,$key,replace_index($store),$selected)) {return false;}
+    if (lock($selected)!==null || $store->words->has($key)) {return false;}
+    $selected=weak($store);
+    if (!borrow_selected($store->words,replace_index($store),$selected)) {return false;}
+    if (lock($selected)!==null) {return false;}
+    observe_maps($words,$flags,$names,$store->names);
+    update_maps($words,$flags,$names,$key);
+    if ($words->get($key)!==-4294967297 || !$flags->get($key) || $names->get($key)!=="reference snapshot") {return false;}
+    update_maps($store->words,$flags,$store->names,$key);
+    return $store->words->get($key)===-4294967297 && $store->names->get($key)==="reference snapshot";
+}
 function seed(Index $store):void {
     $key Observer=new Watcher();
     $entry Entry;
@@ -45,6 +83,7 @@ function seed(Index $store):void {
 function once(Observer $key,int &$calls):Observer { $calls++;return $key; }
 function make(int &$calls):int { $calls++;return -4294967297; }
 
+if (!check_maps()) {return 25;}
 retirement();
 $defaults weak_key_map<Defaulted,Watcher>=[];
 $watcher=new Watcher();

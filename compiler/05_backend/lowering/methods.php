@@ -23,7 +23,7 @@ trait Lowered_Methods
 				$present = $this->function->load($this->function->field($carrier, 'present'));
 				$selected = $this->function->place();
 				$this->function->store($selected, $this->function->load($this->function->field($carrier, 'payload')));
-			} elseif ($operand->type_def() instanceof shared_record_type_definition) {
+			} elseif (Resolved_Value::shared_payload($operand->type_def()) !== null) {
 				$selected = $this->owner_snapshot(builtin_drop::shared, $operand);
 				$present = $this->function->define(scalar_opcode::owner_present, [$selected]);
 			} else Scalar_Lowering::unsupported($operand);

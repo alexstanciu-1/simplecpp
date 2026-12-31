@@ -130,7 +130,7 @@ trait Lowered_Owners
 				$value = match (true) {
 					$type instanceof record_type_definition => $this->value($statement->value),
 					Lowered_Declarations::subword_integer($type) => $this->word_operand($type, $statement->value, $statement->conversion),
-					$type === type_float64::instance() || $statement->conversion !== value_conversion::identity
+					$type->scalar_kind() === value_kind::floating || $statement->conversion !== value_conversion::identity
 						=> $this->word_operand($type, $statement->value, $statement->conversion),
 					default => $this->value($statement->value),
 				};
@@ -202,13 +202,13 @@ trait Lowered_Owners
 		}
 		$carrier = $this->carrier_name($target->type_def());
 		$scalar = Lowered_Declarations::scalar_storage($type) !== null;
-		if ($carrier === null && !$target->type_def() instanceof type_nullable_string && !$scalar && $statement->conversion !== value_conversion::identity
-			&& !($type === type_string::instance() && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity))
-			&& !($type === type_string::instance() && self::box_kind($statement->value->type_def()) !== null
+		if ($carrier === null && carrier_storage::of($target->type_def()) !== carrier_storage::nullable_text && !$scalar && $statement->conversion !== value_conversion::identity
+			&& !($type->scalar_kind() === value_kind::string && $statement->conversion === (value_conversion::EXTRACT | value_conversion::identity))
+			&& !($type->scalar_kind() === value_kind::string && self::box_kind($statement->value->type_def()) !== null
 				&& in_array($statement->conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true))
-			&& !($statement->conversion === value_conversion::empty_owner && $target->type_def() instanceof shared_record_type_definition)
+			&& !($statement->conversion === value_conversion::empty_owner && Resolved_Value::storage_mode($target->type_def()) === value_storage_mode::shared)
 			&& !(in_array($statement->conversion, [value_conversion::owner_view, value_conversion::require_owner, value_conversion::require_owner_view], true)
-			&& $target->type_def() instanceof shared_record_type_definition && $statement->value->type_def() instanceof shared_record_type_definition
+			&& Resolved_Value::storage_mode($target->type_def()) === value_storage_mode::shared && Resolved_Value::storage_mode($statement->value->type_def()) === value_storage_mode::shared
 			&& in_array($target->type_def()->payload->declaration->kind, [record_kind::class_type, record_kind::interface_type], true))) Scalar_Lowering::unsupported($statement);
 		if ($type instanceof dense_storage_type && ($type instanceof buffer_type_definition || self::nested_sequence($type) || Lowered_Declarations::sequence_handle($type->element_type) !== null
 			|| $type->element_type instanceof record_type_definition || self::native_integer_hash($type->element_type) === builtin_drop::hash_string)) {
@@ -237,9 +237,9 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($type instanceof type_vector_int64 || Lowered_Declarations::managed_record($type)) {
+		if (vector_storage_kind::of($type) === vector_storage_kind::integers || Lowered_Declarations::managed_record($type)) {
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
-				if ($type instanceof type_vector_int64) {
+				if (vector_storage_kind::of($type) === vector_storage_kind::integers) {
 					$value = $this->function->place('vector');
 					$this->initialize_vector($value, $statement->value);
 					$this->function->define(scalar_opcode::collection_assign, [$destination(), $value]);
@@ -249,16 +249,16 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($type instanceof type_nullable_string || $type === type_string::instance() || $type instanceof type_vector_string) {
+		if (carrier_storage::of($type) === carrier_storage::nullable_text || $type->scalar_kind() === value_kind::string || vector_storage_kind::of($type) === vector_storage_kind::strings) {
 			$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($statement, $type) {
-				if ($type instanceof type_nullable_string) {
+				if (carrier_storage::of($type) === carrier_storage::nullable_text) {
 					$value = $this->native_value_slot('nullable_string');
 					$this->write_nullable_string($value, $statement->value, $statement->conversion);
 					$place = $destination();
 					$this->function->instructions[] = new lowered_nullable_string_write($place, $value);
 					return;
 				}
-				if ($type === type_string::instance()) {
+				if ($type->scalar_kind() === value_kind::string) {
 					$this->replace_string($destination, $statement->value, $statement->conversion, $statement->replacement);
 					return;
 				}
@@ -319,7 +319,7 @@ trait Lowered_Owners
 	private function assign_prepared_field(ast_field_assignment $statement, ast_field_expression $field): void
 	{
 		$type = $field->type_def();
-		$string = $type === type_string::instance();
+		$string = $type->scalar_kind() === value_kind::string;
 		$selection = $field->write_selection;
 		$this->with_field_write_destination($field, $selection, function (\Closure $destination) use ($statement, $type, $string) {
 			if ($string) {
@@ -496,7 +496,7 @@ trait Lowered_Owners
 			$this->write_conditional($e, fn(ast_expression $arm, int $conversion) => $this->write_owner_arm($slot, $arm, $conversion));
 			return;
 		}
-		if ($e instanceof ast_nullsafe_member && ($e->type_def() instanceof shared_record_type_definition || $e->type_def() instanceof owned_callable_type)) {
+		if ($e instanceof ast_nullsafe_member && (Resolved_Value::storage_mode($e->type_def()) === value_storage_mode::shared || $e->type_def() instanceof owned_callable_type)) {
 			$selected = $this->function->place('shared');
 			$this->function->instructions[] = lowered_owner_write::publish($selected, true);
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
@@ -563,6 +563,10 @@ trait Lowered_Owners
 			$this->owned_function_reference($slot, $e, $initialize);
 			return;
 		}
+		if ($e instanceof ast_name_expression && $e->type_def() instanceof lexical_callable_source) {
+			$this->write_lexical_callable($slot, $e, $initialize);
+			return;
+		}
 		if ($e instanceof ast_lambda_expression) {
 			$this->owned_closure($slot, $e, $initialize);
 			return;
@@ -592,8 +596,8 @@ trait Lowered_Owners
 			return;
 		}
 		if (($e instanceof ast_keyed_collection_expression || $e instanceof ast_collection_expression) && $e->record_call !== null
-			&& ($owner = $e->type_def()) instanceof shared_record_type_definition) {
-			$record = $owner->payload;
+			&& Resolved_Value::storage_mode($e->type_def()) === value_storage_mode::shared) {
+			$record = Resolved_Value::record_owner($e->type_def())->payload;
 			if (($constructor = $record->constructor()) !== null) {
 				$this->construct_owner($slot, $e->record_call, $constructor, $initialize);
 				return;
@@ -658,7 +662,7 @@ trait Lowered_Owners
 				if ($initialize) $this->function->instructions[] = lowered_owner_write::publish($slot, true);
 				$this->scoped(function () use ($slot, $operand) {
 					$source = $this->error_value($operand, 'exception');
-					if ($operand->type_def() instanceof shared_record_type_definition
+					if (Resolved_Value::storage_mode($operand->type_def()) === value_storage_mode::shared
 						&& $this->requirements?->provides('authored-derived-exception')) {
 						$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::observe, $source, null, false);
 					} else $this->function->define(scalar_opcode::error_observe, [$slot, $source]);
@@ -673,7 +677,7 @@ trait Lowered_Owners
 			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $this->reference($e));
 			return;
 		} else {
-			if ($e->type_def() === type_null::instance()) $this->value($e);
+			if ($e->type_def()->scalar_kind() === value_kind::null) $this->value($e);
 			elseif (!$e instanceof ast_struct_default) Scalar_Lowering::unsupported($e);
 			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize);
 			return;

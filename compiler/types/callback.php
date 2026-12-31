@@ -9,8 +9,20 @@ interface pointer_callable_source
 	public function pointer_signature(ast_expression $site): callback_type_definition;
 }
 
+/** Invocation does not imply conversion to a pointer or acquisition by an owning slot. */
+interface callable_signature_source
+{
+	public function invocation_signature(): callback_type_definition;
+}
+
+/** A saved environment belongs to its original declaration, even after its inputs change. */
+interface lexical_callable_source extends callable_signature_source
+{
+	public function saved_initializer(ast_local_declaration $binding): ?ast_lambda_expression;
+}
+
 /** An owning destination must be able to acquire the source's saved environment. */
-interface owning_callable_source
+interface owning_callable_source extends callable_signature_source
 {
 	public function owned_signature(ast_expression $site): callback_type_definition;
 }
@@ -89,6 +101,11 @@ final class callback_type_definition extends type_definition implements referenc
 	public function matches(type_definition $other): bool
 	{
 		return $other instanceof self && $other->result === $this->result && $other->inputs === $this->inputs && $other->variadic_slot === $this->variadic_slot && $other->modes === $this->modes && $other->reference_origin === $this->reference_origin;
+	}
+
+	public function invocation_signature(): self
+	{
+		return $this;
 	}
 
 	public function pointer_signature(ast_expression $site): self
@@ -276,6 +293,11 @@ final class owned_callable_type extends type_definition implements presence_test
 		return 'static_cast<bool>(' . $value . ')';
 	}
 
+	public function invocation_signature(): callback_type_definition
+	{
+		return $this->signature;
+	}
+
 	public function owned_signature(ast_expression $site): callback_type_definition
 	{
 		return $this->signature;
@@ -293,7 +315,7 @@ final class owned_callable_type extends type_definition implements presence_test
 }
 
 /** Each prepared lambda expression owns its distinct concrete type. Its signature is structural. */
-final class lambda_type_definition extends type_definition implements pointer_callable_source, owning_callable_source
+final class lambda_type_definition extends type_definition implements pointer_callable_source, owning_callable_source, lexical_callable_source
 {
 	use stored_value_type;
 
@@ -309,6 +331,12 @@ final class lambda_type_definition extends type_definition implements pointer_ca
 	}
 
 	/** METHODS */
+	public function saved_initializer(ast_local_declaration $binding): ?ast_lambda_expression
+	{
+		$source = $binding->initializer;
+		return $binding->type_def() === $this && $source instanceof ast_lambda_expression && $source->type_def() === $this ? $source : null;
+	}
+
 	/** Native function pointers carry neither a capture environment nor defaults on a reference-result contract. */
 	public function admits_pointer(): bool
 	{
@@ -322,6 +350,11 @@ final class lambda_type_definition extends type_definition implements pointer_ca
 		if (!$this->admits_pointer()) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Reference-returning callbacks require a target without parameter defaults');
 		}
+		return $this->signature;
+	}
+
+	public function invocation_signature(): callback_type_definition
+	{
 		return $this->signature;
 	}
 

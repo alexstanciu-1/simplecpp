@@ -668,11 +668,21 @@ final class Lowered_Declarations
 
 	/** CONSTRUCTOR */
 	/** Source location constants are relative to the application entry module. */
-	public function __construct(public private(set) ?string $source_root = null, public private(set) bool $authored_weak_identity = false)
+	public function __construct(public private(set) ?string $source_root = null, private bool $authored_weak_identity = false)
 	{
 	}
 
 	/** METHODS */
+	/** A borrowed map aliases its field storage. An authored owner slot does not implement a by-value table copy. */
+	public function application_hash_storage(type_definition $type, ?passing_mode $mode = null): ?string
+	{
+		$kind = Scalar_Function_Lowering::application_hash_field($type);
+		if ($kind !== null && $this->authored_weak_identity && $type instanceof weak_identity_provider && $mode !== passing_mode::value) {
+			return builtin_drop::shared->value;
+		}
+		return $kind;
+	}
+
 	/** Project a semantic receiver binding once within the lowering publication. */
 	public function bound_method(generic_call_binding $binding): scalar_signature
 	{
@@ -951,18 +961,18 @@ final class Lowered_Declarations
 		foreach ($record->fields as $field) {
 			$t = $field->type_def();
 			if ($t instanceof nullable_record_type_definition) {
-				if ($record->is_restricted_union || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
+				if ($record->is_restricted_union || ($field->initializer !== null && $field->initializer->type_def()->scalar_kind() !== value_kind::null)) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $this->collect_optional_record_layout($t, $layouts, $field)->name;
 				$owned_member = $has_optional_fields = true;
 				continue;
 			}
 			if (($optional = Scalar_Function_Lowering::owner_optional($t)) !== null) {
-				if ($record->kind !== record_kind::class_type || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
+				if ($record->kind !== record_kind::class_type || ($field->initializer !== null && $field->initializer->type_def()->scalar_kind() !== value_kind::null)) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = $optional;
 				continue;
 			}
 			if ($t instanceof native_field_value || Scalar_Function_Lowering::native_nullable_handle_signature($t) || $t instanceof published_collection_optional) {
-				if ((!($t instanceof native_field_value) && $record->kind !== record_kind::class_type) || ($field->initializer !== null && $field->initializer->type_def() !== type_null::instance())) Scalar_Lowering::unsupported($field);
+				if ((!($t instanceof native_field_value) && $record->kind !== record_kind::class_type) || ($field->initializer !== null && $field->initializer->type_def()->scalar_kind() !== value_kind::null)) Scalar_Lowering::unsupported($field);
 				$fields[$field->short_name] = Scalar_Function_Lowering::native_value_name($t);
 				if ($t instanceof type_exception && Generic_Policy::projected_locals() && !$type->exception_descendant()
 					&& !$record->is_restricted_union && $record->generic_origin === null) {
@@ -984,9 +994,9 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = $boxed->value;
 				continue;
 			}
-			if (($hash = Scalar_Function_Lowering::application_hash_field($t)) !== null) {
+			if (($hash = $this->application_hash_storage($t)) !== null) {
 				if (!self::default_hash_storage($field) || ($parent !== null && $record->kind !== record_kind::class_type)) Scalar_Lowering::unsupported($field);
-				$fields[$field->short_name] = $this->authored_weak_identity && $t instanceof weak_identity_provider ? 'shared' : $hash;
+				$fields[$field->short_name] = $hash;
 				continue;
 			}
 			if (($hash = Scalar_Function_Lowering::word_hash_storage($t)) !== null || Scalar_Function_Lowering::string_hash($t)) {
@@ -1042,13 +1052,13 @@ final class Lowered_Declarations
 				$fields[$field->short_name] = $carrier->direct;
 				continue;
 			}
-			if ($t === type_string::instance()
+			if ($t->scalar_kind() === value_kind::string
 				|| $t instanceof type_vector_int64 || $t instanceof type_vector_string) {
 				if ($t instanceof dense_storage_type && $field->initializer !== null && !$field->initializer instanceof ast_collection_expression) {
 					Scalar_Lowering::unsupported($field);
 				}
 				$fields[$field->short_name] = match (true) {
-					$t === type_string::instance() => 'string',
+					$t->scalar_kind() === value_kind::string => 'string',
 					$t instanceof type_vector_int64 => 'vector',
 					default => 'vector_string',
 				};
@@ -1084,7 +1094,7 @@ final class Lowered_Declarations
 				continue;
 			}
 			$integer_word = self::integer_word_storage($t);
-			if ($t === type_float64::instance() || $integer_word === 'u64') {
+			if ($t->scalar_kind() === value_kind::floating || $integer_word === 'u64') {
 				$fields[$field->short_name] = $integer_word ?? 'f64';
 				continue;
 			}
@@ -1108,7 +1118,7 @@ final class Lowered_Declarations
 				continue;
 			}
 			$fields[$field->short_name] = self::shared_slot($t) ? 'shared'
-				: ($integer_word ?? ((self::integer($t) || $t === type_bool::instance()) ? 'i64' : Scalar_Lowering::unsupported($field)));
+				: ($integer_word ?? ((self::integer($t) || $t->scalar_kind() === value_kind::boolean) ? 'i64' : Scalar_Lowering::unsupported($field)));
 		}
 		if ($values = compact_buffer::forward_values($type)) {
 			$elements[$values->short_name] = new compact_buffer('forward_' . $elements[$values->short_name]->element);
@@ -1424,8 +1434,8 @@ final class Lowered_Declarations
 				&& Library_Opaque_Record::has_single_owner_layout($payload) && self::managed_record($payload)) return true;
 		}
 		$type = Type_Resolution::published_collection($type) ?? $type;
-		return in_array($type, [type_void::instance(), type_int64::instance(), type_string::instance()], true)
-			|| $type instanceof type_vector_int64 || $type instanceof type_vector_string
+		return $type->return_behavior() === return_behavior::no_value || $type->signed_word_scalar() || $type->scalar_kind() === value_kind::string
+			|| in_array(vector_storage_kind::of($type), [vector_storage_kind::integers, vector_storage_kind::strings], true)
 			|| Scalar_Function_Lowering::stored_native_handle($type) || Scalar_Function_Lowering::native_module_carrier($type)
 			|| ($type instanceof dense_storage_type && !Scalar_Function_Lowering::published_text_collection($type) && Scalar_Function_Lowering::sequence_result_element($type, true))
 			|| Scalar_Function_Lowering::string_hash($type) || Scalar_Function_Lowering::application_hash_result($type) !== null
@@ -1444,7 +1454,7 @@ final class Lowered_Declarations
 		if ($parameter->type_reference instanceof ast_variadic_type_reference && self::managed_record($type)) return true;
 		if (Type_Resolution::authored_dispatch_snapshot($parameter)) return true;
 		if (Type_Resolution::authored_dispatch_reference($parameter)) return true;
-		return $parameter->mode === passing_mode::value && (self::integer($type) || $type === type_string::instance()
+		return $parameter->mode === passing_mode::value && (self::integer($type) || $type->scalar_kind() === value_kind::string
 			|| Scalar_Function_Lowering::stored_native_handle($type)
 			|| carrier_storage::direct_name($type) !== null
 			|| Scalar_Function_Lowering::word_scalar($type) || Scalar_Function_Lowering::box_kind($type) !== null
@@ -1542,7 +1552,7 @@ final class Lowered_Declarations
 	/** Byte has dedicated storage. Other narrow integers use normalized word storage. */
 	public static function narrow_integer(type_definition $type): bool
 	{
-		return $type !== type_uint8::instance() && self::subword_integer($type);
+		return !Physical_Storage::byte_member($type) && self::subword_integer($type);
 	}
 
 	/** Exact integer keys identified by their 64-bit representation. */
@@ -1558,7 +1568,7 @@ final class Lowered_Declarations
 
 	public static function integer(type_definition $type): bool
 	{
-		return $type === type_int64::instance() || ($type instanceof enum_type_definition && (self::integer_enum($type) || $type->backing() === type_string::instance()));
+		return $type->signed_word_scalar() || ($type instanceof enum_type_definition && (self::integer_enum($type) || $type->backing()->scalar_kind() === value_kind::string));
 	}
 
 	/** Emit a definition only for a storage shape we implement. */
@@ -1605,15 +1615,15 @@ final class Lowered_Declarations
 				: (Scalar_Function_Lowering::word_hash_storage($type)?->value ?? Scalar_Function_Lowering::application_hash_field($type) ?? (self::scalar_value_record($type->value_type) ? Scalar_Function_Lowering::record_hash($type)?->value : null));
 			if ($kind !== null) return new lowered_global('g_' . self::symbol($global->name()), null, $kind);
 		}
-		if ($type === type_string::instance()
+		if ($type->scalar_kind() === value_kind::string
 			&& ($global->initializer === null || ($global->initializer instanceof ast_string_expression && $global->initialization() === value_conversion::identity))) {
 			return new lowered_global('g_' . self::symbol($global->name()), $global->initializer?->bytes() ?? '', 'string');
 		}
-		if ($global->parent instanceof ast_record_declaration && $type instanceof boxed_type_definition && $type->supports_default_static_property() && ($global->initializer === null || $global->initializer->type_def() === type_null::instance()))
+		if ($global->parent instanceof ast_record_declaration && $type instanceof boxed_type_definition && $type->supports_default_static_property() && ($global->initializer === null || $global->initializer->type_def()->scalar_kind() === value_kind::null))
 			return new lowered_global('g_' . self::symbol($global->name()), null, $type->name);
 		if ($global->parent instanceof ast_record_declaration) {
 			if ($type instanceof shared_record_type_definition && !$type->required
-				&& ($global->initializer === null || $global->initializer->type_def() === type_null::instance())) {
+				&& ($global->initializer === null || $global->initializer->type_def()->scalar_kind() === value_kind::null)) {
 				return new lowered_global('g_' . self::symbol($global->name()), null, 'shared', owner_global_service: 'nullable-shared-owner-globals');
 			}
 			if ($type instanceof owned_callable_type && $global->initializer === null) {
@@ -1621,16 +1631,16 @@ final class Lowered_Declarations
 				return new lowered_global('g_' . self::symbol($global->name()), null, 'shared', owner_global_service: $service);
 			}
 		}
-		if ($global->initializer !== null && $type === type_float64::instance()) {
+		if ($global->initializer !== null && $type->scalar_kind() === value_kind::floating) {
 			$value = $type->evaluate_constant($global->initialization(), $global->initializer);
 			if (!is_float($value)) Scalar_Lowering::unsupported($global);
 			return new lowered_global('g_' . self::symbol($global->name()), Scalar_Function_Lowering::float_bits($value), 'f64');
 		}
-		if ($global->initializer !== null && $type === type_null::instance()) {
+		if ($global->initializer !== null && $type->scalar_kind() === value_kind::null) {
 			return new lowered_global('g_' . self::symbol($global->name()), 0);
 		}
 		// Prepared integers fit the existing signed word and retain their source identity on the declaration.
-		if ($global->initializer === null || ($type->scalar_kind() !== value_kind::integer && $type !== type_bool::instance())) Scalar_Lowering::unsupported($global);
+		if ($global->initializer === null || ($type->scalar_kind() !== value_kind::integer && $type->scalar_kind() !== value_kind::boolean)) Scalar_Lowering::unsupported($global);
 		$value = $type->evaluate_constant($global->initialization(), $global->initializer);
 		if (!is_int($value) && !is_bool($value)) Scalar_Lowering::unsupported($global);
 		return new lowered_global('g_' . self::symbol($global->name()), (int)$value);

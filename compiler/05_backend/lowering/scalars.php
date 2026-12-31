@@ -178,7 +178,8 @@ final class Scalar_Lowering
 				continue;
 			}
 			if (!$p->type_reference instanceof ast_variadic_type_reference) {
-				$collection = Scalar_Function_Lowering::application_hash_field($type) ?? lowered_record_table::from($type)?->name ?? Scalar_Function_Lowering::record_hash($type)?->value;
+				$collection = $layouts->application_hash_storage($type, $p->mode)
+					?? lowered_record_table::from($type)?->name ?? Scalar_Function_Lowering::record_hash($type)?->value;
 				if ($collection !== null) {
 					$inputs[] = self::snapshot_input($p->mode);
 					$parameter_types[$i] = $collection;

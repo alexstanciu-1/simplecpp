@@ -287,10 +287,16 @@ enum weak_value_binding
 	case text;
 	case product;
 
+	/** A shared structure may use the same nominal handle for both views. Check its presence contract. */
+	public static function required_identity(?type_definition $type): bool
+	{
+		return $type !== null && !Resolved_Value::allows_absence($type) && Resolved_Value::shared_payload($type)?->required === $type;
+	}
+
 	/** Select a transport from the value's copy, default and physical storage evidence. */
 	public static function resolve(type_definition $value): ?self
 	{
-		if (Resolved_Value::shared_payload($value)?->required === $value) return self::owner;
+		if (self::required_identity($value)) return self::owner;
 		// Forward fields are checked by the enclosing layout before publication.
 		if ($value instanceof record_type_definition && !$value->layout_ready()) return self::product;
 		if (!default_construction::of($value)->available() || !Generic_Capabilities::supports_element($value)) return null;
@@ -310,7 +316,7 @@ enum weak_value_binding
 	public static function prepare(type_definition $element, ?type_definition $key, ast_type_reference $child,
 		?ast_type_reference $second, ?dependency_watcher $watcher): void
 	{
-		if ($key === null || Resolved_Value::shared_payload($key)?->required !== $key) {
+		if (!self::required_identity($key)) {
 			$site = $second ?? $child;
 			throw new diagnostic($site->source(), $site->byte_start(), 'Weak-key map requires a non-null shared class or interface key');
 		}
@@ -450,10 +456,9 @@ final class weak_key_map_type extends type_definition implements application_col
 	/** Require a live identity key and a separately qualified value transport. */
 	public static function specialize(type_definition $element, ?type_definition $key): ?self
 	{
-		$owner = Resolved_Value::declared_record($key);
-		if ($owner === null || $owner->required !== $key) return null;
+		if (!weak_value_binding::required_identity($key)) return null;
 		$binding = weak_value_binding::resolve($element);
-		return $binding === null ? null : new self($owner->required, $element, $binding);
+		return $binding === null ? null : new self($key, $element, $binding);
 	}
 
 	public static function concrete_recipe(): string

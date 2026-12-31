@@ -3874,7 +3874,7 @@ final class Preparation
 		if ($value instanceof ast_callable_reference) $this->callback_reference($value, null);
 		else $this->value($value);
 		$type = $value->type_def();
-		$signature = $type instanceof owned_callable_type || $type instanceof lambda_type_definition ? $type->signature : $type;
+		$signature = $type instanceof callable_signature_source ? $type->invocation_signature() : null;
 		return $this->callback_binding($group, $value, $signature instanceof callback_type_definition ? ($signature->inputs[0] ?? null) : null);
 	}
 
@@ -3930,7 +3930,7 @@ final class Preparation
 			if ($value instanceof ast_callable_reference) $this->callback_reference($value, null);
 			else $this->value($value);
 			$type = $value->type_def();
-			$signature = $type instanceof owned_callable_type || $type instanceof lambda_type_definition ? $type->signature : $type;
+			$signature = $type instanceof callable_signature_source ? $type->invocation_signature() : null;
 			$callback = $signature instanceof callback_type_definition ? callable_signature_index::element($signature) : null;
 		} else {
 			$annotation = $value->parameters[0]->type_reference ?? null;
@@ -4170,7 +4170,7 @@ final class Preparation
 				else $this->value($callback);
 				$prepared_php_callback = $callback;
 				$type = $callback->type_def();
-				$signature = $type instanceof owned_callable_type || $type instanceof lambda_type_definition ? $type->signature : $type;
+				$signature = $type instanceof callable_signature_source ? $type->invocation_signature() : null;
 				if ($signature instanceof callback_type_definition) $callback_identity = Library_Regex_Callback::signature_identity($signature);
 			}
 			$callback_identity ??= Library_Regex_Callback::NUMBERED;
@@ -5234,7 +5234,8 @@ final class Preparation
 				? $this->find_local($call->name) : ($this->local_frames[0][$call->name] ?? null);
 		}
 		$type = $binding?->type_def();
-		$signature = $type instanceof lambda_type_definition || $type instanceof owned_callable_type || $type instanceof callback_view_type ? $type->signature : $type;
+		$signature = $type instanceof callable_signature_source ? $type->invocation_signature()
+			: ($type instanceof callback_view_type ? $type->signature : null);
 		if ($signature instanceof callback_type_definition && $this->find_local($call->name) === $binding) {
 			if ($class !== null) $this->ambiguous_construction($call);
 			$this->name_lookups++;
@@ -6356,7 +6357,7 @@ final class Preparation
 			$this->value($callback, $initializing, allow_callback: true);
 		}
 		$type = $callback->type_def();
-		$signature = $type instanceof lambda_type_definition || $type instanceof owned_callable_type ? $type->signature : $type;
+		$signature = $type instanceof callable_signature_source ? $type->invocation_signature() : null;
 		if (!($signature instanceof callback_type_definition) || $signature->inputs !== [$element]
 			|| $signature->input_mode(0) !== passing_mode::value || $signature->reference_origin !== null
 			|| ($type instanceof lambda_type_definition && $type->has_defaults)

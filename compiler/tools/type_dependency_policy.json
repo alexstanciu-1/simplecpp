@@ -1586,6 +1586,68 @@
             "reason": "Only a forward inline declaration can defer the physical product decision until its layout is known.",
             "contract": "specs/collection_traversal.md",
             "fixture": "compiler/tests/weak_key_edits.php"
+        },
+        {
+            "file": "compiler/types/callback.php",
+            "scope": "callable_signature_source::invocation_signature",
+            "rule": "hint",
+            "reference": "callback_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The invocation query returns the canonical signature without granting pointer conversion or environmental ownership.",
+            "contract": "compiler/types/callback.php",
+            "fixture": "compiler/tests/mapper_delivery.py"
+        },
+        {
+            "file": "compiler/types/callback.php",
+            "scope": "lambda_type_definition::invocation_signature",
+            "rule": "hint",
+            "reference": "callback_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The invocation query returns the canonical signature without granting pointer conversion or environmental ownership.",
+            "contract": "compiler/types/callback.php",
+            "fixture": "compiler/tests/mapper_delivery.py"
+        },
+        {
+            "file": "compiler/types/callback.php",
+            "scope": "owned_callable_type::invocation_signature",
+            "rule": "hint",
+            "reference": "callback_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The invocation query returns the canonical signature without granting pointer conversion or environmental ownership.",
+            "contract": "compiler/types/callback.php",
+            "fixture": "compiler/tests/mapper_delivery.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/callables.php",
+            "scope": "Lowered_Closures::write_lexical_callable",
+            "rule": "name",
+            "references": {
+                "shared": 1
+            },
+            "category": "physical",
+            "reason": "An acquired environment needs the owning shared slot selected for its destination.",
+            "contract": "specs/language/closures.md",
+            "fixture": "compiler/tests/mapper_delivery.py"
+        },
+        {
+            "file": "compiler/05_backend/lowering/callables.php",
+            "scope": "Lowered_Closures::copy_lexical_capture",
+            "rule": "name",
+            "references": {
+                "i64": 1,
+                "sequence": 1,
+                "shared": 1,
+                "string": 1,
+                "vector": 2,
+                "weak": 1
+            },
+            "category": "physical",
+            "reason": "Each already allocated environment field uses its IR storage copy operation. Saved operands must agree with the physical slot.",
+            "contract": "specs/language/closures.md",
+            "fixture": "compiler/tests/mapper_delivery.py"
         }
     ]
 }
