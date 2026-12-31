@@ -1220,6 +1220,7 @@ trait Scalar_Cpp_Function
 	/** Spell the lowered result identically at its definition and each call. */
 	public static function result_type(string $output): string
 	{
+		if (str_starts_with($output, 'ref_const_')) return self::result_type(substr($output, 10)) . ' const*';
 		if (str_starts_with($output, 'ref_')) return self::result_type(substr($output, 4)) . '*';
 		if (isset(type_registry::MODULE_VALUE_HEADERS[$output]) || isset(type_registry::MODULE_CARRIER_HEADERS[$output])
 			|| isset(lowered_layout::NATIVE_POINTER_FIELDS[$output]) || $output === 'result_vector_string') return 'scpp::' . $output;

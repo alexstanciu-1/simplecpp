@@ -84,7 +84,7 @@ with TemporaryDirectory(prefix='nested-hash-write-') as tmp:
             (None, None, expected),
             ('api', None, 'Unknown function'),
             ('api', helper, expected),
-            ('main', main.replace('??= 0)++', '??= zero())++', 1),
-             'Cannot prove the hash destination survives the ??= fallback')])
+            ('main', main.replace('??= 0)++', '??= zero())++'), expected),
+            ('api', helper.replace('return 0;', 'echo "Z"; return 0;'), b'ZZ' + expected)])
     else:
         checked_keys(Path(tmp), case)

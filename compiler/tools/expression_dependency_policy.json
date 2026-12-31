@@ -768,7 +768,7 @@
           }
         ],
         [
-          "Lowered_Collections::indexed_write_value",
+          "Lowered_Collections::selected_index_word",
           "context",
           {
             "postfix": 1
@@ -778,10 +778,7 @@
           "Lowered_Collections::indexed_write_value",
           "dispatch",
           {
-            "ast_assignment_statement": 1,
-            "ast_index_assignment": 1,
-            "ast_index_compound": 2,
-            "ast_index_update": 2
+            "ast_index_update": 1
           }
         ],
         [
@@ -943,6 +940,434 @@
           "dispatch",
           {
             "ast_name_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/collections.php",
+      "category": "producer",
+      "reason": "Existing update and assignment nodes own one branch binding. Resolve a source leaf by identity without acquiring a second copy of the operand.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "ast_index_update::__construct",
+          "typed",
+          {
+            "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/common.php",
+      "category": "producer",
+      "reason": "Existing update and assignment nodes own one branch binding. Resolve a source leaf by identity without acquiring a second copy of the operand.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "ast_property_update::__construct",
+          "typed",
+          {
+            "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/expressions.php",
+      "category": "producer",
+      "reason": "Existing update and assignment nodes own one branch binding. Resolve a source leaf by identity without acquiring a second copy of the operand.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "ast_condition_assignment::settle_assignment",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/match.php",
+      "category": "producer",
+      "reason": "Existing update and assignment nodes own one branch binding. Resolve a source leaf by identity without acquiring a second copy of the operand.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "mutation_branches::__construct",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "mutation_branches::conversion",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "mutation_branches::operation",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_statement": 1
+          }
+        ],
+        [
+          "mutation_branches::payload",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "producer",
+      "reason": "Prepare one operation per destination leaf. Only selection producers enumerate arms. Keep each projection, permission, lifetime and post-store conversion on that branch.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Preparation::branch_index_write",
+          "construction",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1,
+            "ast_index_update": 1
+          }
+        ],
+        [
+          "Preparation::branch_index_write",
+          "context",
+          {
+            "postfix": 1
+          }
+        ],
+        [
+          "Preparation::branch_index_write",
+          "dispatch",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_path": 1,
+            "ast_index_update": 1
+          }
+        ],
+        [
+          "Preparation::branch_index_write",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_condition_assignment": 1,
+            "ast_index_expression": 1,
+            "ast_statement": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Preparation::branch_write",
+          "access",
+          {
+            "field_access": 1,
+            "local_binding": 1
+          }
+        ],
+        [
+          "Preparation::branch_write",
+          "construction",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_property_compound": 1,
+            "ast_property_update": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Preparation::branch_write",
+          "context",
+          {
+            "postfix": 2
+          }
+        ],
+        [
+          "Preparation::branch_write",
+          "dispatch",
+          {
+            "ast_field_assignment": 2,
+            "ast_field_expression": 1,
+            "ast_index_expression": 1,
+            "ast_name_expression": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Preparation::branch_write",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_condition_assignment": 1,
+            "ast_expression": 1,
+            "ast_statement": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Preparation::branched_destination",
+          "dispatch",
+          {
+            "ast_storage_write": 1
+          }
+        ],
+        [
+          "Preparation::branched_destination",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::destination_leaves",
+          "dispatch",
+          {
+            "ast_binary_expression": 1,
+            "ast_match_expression": 1,
+            "ast_ternary_expression": 1
+          }
+        ],
+        [
+          "Preparation::destination_leaves",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::destination_selection",
+          "dispatch",
+          {
+            "ast_binary_expression": 1,
+            "ast_selection_expression": 1
+          }
+        ],
+        [
+          "Preparation::destination_selection",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_branches",
+          "access",
+          {
+            "field_access": 2,
+            "local_binding": 1
+          }
+        ],
+        [
+          "Preparation::prepare_branches",
+          "construction",
+          {
+            "ast_collection_position": 1
+          }
+        ],
+        [
+          "Preparation::prepare_branches",
+          "dispatch",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_branches",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_condition_assignment": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_mutation",
+          "dispatch",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_mutation",
+          "typed",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Preparation::selected_fields",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_field_expression": 2,
+            "ast_property_compound": 1,
+            "ast_property_update": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Preparation::selected_fields",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::value",
+          "dispatch",
+          {
+            "ast_index_expression": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collections.php",
+      "category": "producer",
+      "reason": "Carry one saved key and its presence observation through an indexed assignment, compound operation or update. Preserve postfix delivery and recheck each store.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Lowered_Collections::indexed_text_result",
+          "typed",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Lowered_Collections::selected_index_word",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_index_assignment": 1,
+            "ast_index_compound": 2,
+            "ast_index_update": 1
+          }
+        ],
+        [
+          "Lowered_Collections::selected_index_word",
+          "typed",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1,
+            "ast_index_expression": 1,
+            "ast_index_update": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/expressions.php",
+      "category": "producer",
+      "reason": "Reference lowering for conditional selectors uses the prepared stable-slot grant and joins pointers through the reference return representation.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Scalar_Expressions::reference",
+          "dispatch",
+          {
+            "ast_binary_expression": 1,
+            "ast_selection_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/selection.php",
+      "category": "producer",
+      "reason": "Visit only the live alternative. Join addresses only for compatible stable storage. Distinguish testing a short operand from evaluating the fallback and retain selected owners.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Lowered_Selection::discard_managed_step",
+          "typed",
+          {
+            "ast_statement": 1
+          }
+        ],
+        [
+          "Lowered_Selection::selected_mutation",
+          "dispatch",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Lowered_Selection::selected_mutation",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_storage_write": 1
+          }
+        ],
+        [
+          "Lowered_Selection::selected_reference",
+          "typed",
+          {
+            "ast_expression": 2
+          }
+        ],
+        [
+          "Lowered_Selection::selected_snapshot",
+          "dispatch",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Lowered_Selection::selected_snapshot",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_storage_write": 1
+          }
+        ],
+        [
+          "Lowered_Selection::test_destination",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowered_Selection::visit_destination",
+          "dispatch",
+          {
+            "ast_binary_expression": 1,
+            "ast_call_expression": 1,
+            "ast_match_expression": 1,
+            "ast_ternary_expression": 3,
+            "ast_throw_expression": 1
+          }
+        ],
+        [
+          "Lowered_Selection::visit_destination",
+          "typed",
+          {
+            "ast_expression": 2
           }
         ]
       ]

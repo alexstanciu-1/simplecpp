@@ -806,10 +806,11 @@ final class ast_property_update extends ast_update_statement
 	public private(set) ast_storage_root $target;
 
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_storage_root $target,
-		update_operator $operator, bool $postfix)
+		update_operator $operator, bool $postfix, ?ast_update_statement $selection = null)
 	{
 		parent::__construct($start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $operator, $postfix);
 		$this->target = $target;
-		$target->attach($this, observe: true);
+		if ($selection !== null) $this->attach($selection, observe: true);
+		else $target->attach($this, observe: true);
 	}
 }

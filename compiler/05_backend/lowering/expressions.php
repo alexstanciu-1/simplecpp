@@ -25,6 +25,10 @@ trait Scalar_Expressions
 	/** A named scalar first borrowed here acquires one stable slot for all later uses. */
 	private function reference(ast_expression $argument): scalar_place
 	{
+		if ($argument->access->can_borrow(true) && ($argument instanceof ast_selection_expression
+			|| ($argument instanceof ast_binary_expression && $argument->operator === binary_operator::coalesce))) {
+			return $this->selected_reference($argument);
+		}
 		if ($argument instanceof ast_field_expression && $this->function->signature->shared?->record)
 			return $this->field_source($argument->receiver)[$argument->field];
 		if (($moved = self::moved_source($argument)) !== null)

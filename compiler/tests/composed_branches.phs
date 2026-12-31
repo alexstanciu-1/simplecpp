@@ -1,0 +1,19 @@
+function pick(bool $flag):bool { echo "P"; return $flag; }
+$small byte=255;
+$wide int=40;
+(pick(true) ? $small : $wide)++;
+(pick(false) ? $small : $wide)++;
+echo (int)$small,":",$wide,"|";
+(match (1) { 1 => $small, default => $wide }) += 7;
+(pick(false) ? $small : $wide) += 100;
+echo (int)$small,":",$wide;
+$old=(true ? $small : $wide)++;
+echo "|",$old,":",(int)$small;
+$opt ?int=0;
+echo "|",($opt ?? $wide)++,":",(int)$opt,":",$wide;
+$opt=null;
+echo "|",($opt ?? $wide)++,":",$wide;
+$other int=4;
+$before=(((true ? $wide : $other)=0) ?: $other)++;
+echo "|",$before,":",$wide,":",$other;
+return 8;

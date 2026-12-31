@@ -80,3 +80,11 @@ Existing assignment, property and update nodes expose the prepared operation thr
 The focused C++ and freshly staged LLVM 2 fixtures cover assignments and updates, both optional branches, failed RHS after an inner commit, single receiver and key evaluation, shared identity, isolated text, record, vector and hash snapshots, and incremental rejection and recovery. Additional paired probes covered nullable text, discarded unique chains, provider and native indexed text, fixed byte assignment, narrow indexed integers and hash replacement during fallback. LLVM 2 reported `hash_missing_key` when a continued compound RHS removed the key.
 
 Indexed result restrictions still include borrowed or nullable receivers, text continuations, fixed-array continuations and storage without a supported snapshot path. Keep these visible in the E09 and E12 reviews. The ordinary property-update path still requires numeric storage. Branch-selected destinations are E07.
+
+### E07 branch-selected destinations
+
+Preparation checks every normally completing arm and records the operation and required result conversion by leaf identity. Exact lexical slots can join through the existing reference representation before the RHS. Other alternatives keep storage, lifetime and checked replacement in their own branch. The ownership optimization treats an exported address as a representation boundary. C++ preserves const on readonly joins.
+
+All 22 focused local CTests and six freshly staged LLVM 2 selection cases passed. Both dependency profiles passed. Depth 4 and 16 probes bound preparation visits and generated C++ growth for conditional references and continued writes. Additional C++ and LLVM 2 probes agreed on nested short selectors, mixed-width snapshots, nullable payloads and shared receiver replacement. A missing key selected the fallback without insertion. An existing key removed by the RHS produced `hash_missing_key` on both backends. Selected text continuations now reuse the saved key.
+
+References require compatible whole slots and at least one normally returning arm. Mixed integer results require a supplied type covering the values. The general non-returning expression path remains an E08 review item. No exhaustive matrix was run.

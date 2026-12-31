@@ -1,4 +1,4 @@
-"""Assignment and update snapshots, continued destinations and partial commits."""
+"""Exercise assignment snapshots, selected destinations and partial commits."""
 import argparse
 import os
 import subprocess
@@ -10,19 +10,27 @@ from writable_inline_paths import llvm
 
 
 CASES = {
+    'references': b'P4:8|P8:4:8|4:9|0:5:10P5|5:10',
+    'managed': b'Pleft:changed:selected string long enough to require storage|P9:2:9|6:6|XAB:XAB:newC:newC:1',
+    'selection': b'CSK3:4:10:11|CK12:4:13|C6:7:13|CT7',
+    'presence': b'KK0:9:1:10:1|KRK5:6:7:10:2Cmissing:4:7:10',
+    'branches': b'PP0:41|P7:141|7:8|0:1:141|141:142|4:0:5',
     'writes': b'5:7:11:12|17:17:19:19:19|10:12:15:19:19:20:4|20:3:4:6|F22:17',
     'values': b'PPP5:8:10:11|c:cd:cd|x:y|5:7:8|2.5:2.5:3.5|R4:5:6|9:2|5:4|5:4|4:3:abc|foobar:foobar',
 }
 
 
+EDITS = {'edits': 'composed_write_edits.php', 'selection_edits': 'composed_selection_edits.php'}
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', type=Path)
-    parser.add_argument('case', choices=(*CASES, 'edits'))
+    parser.add_argument('case', choices=(*CASES, *EDITS))
     args = parser.parse_args()
     with TemporaryDirectory(prefix='composed-writes-') as tmp:
-        if args.case == 'edits':
-            command = [os.getenv('PHP_EXECUTABLE', 'php'), Path(__file__).with_name('composed_write_edits.php'), tmp]
+        if args.case in EDITS:
+            command = [os.getenv('PHP_EXECUTABLE', 'php'), Path(__file__).with_name(EDITS[args.case]), tmp]
             subprocess.run(command + ([args.sdk.resolve()] if args.sdk else []), check=True)
         else:
             source = Path(__file__).with_name(f'composed_{args.case}.phs').read_text()

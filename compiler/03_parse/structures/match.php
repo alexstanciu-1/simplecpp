@@ -116,3 +116,33 @@ final class ast_match_expression extends ast_selection_expression
 		return $subject instanceof ast_keyword_expression && $subject->word === 'true';
 	}
 }
+
+/** A prepared operation per selected source leaf. The syntax tree retains all source operands. */
+final class mutation_branches
+{
+	/** @param array<int,ast_statement> $operations
+	 * @param array<int,int> $conversions
+	 * @param array<int,type_definition> $payloads */
+	public function __construct(public private(set) type_definition $type, public private(set) ?ast_expression $common_slot,
+		private array $operations /** map<uint64,ast_statement> */,
+		private array $conversions /** map<uint64,uint16> */,
+		private array $payloads /** map<uint64,type_definition> */)
+	{
+	}
+
+	public function operation(ast_expression $leaf): ast_statement
+	{
+		return $this->operations[spl_object_id($leaf)];
+	}
+
+	public function conversion(ast_expression $leaf): int /** uint16 */
+	{
+		return $this->conversions[spl_object_id($leaf)] ?? value_conversion::identity;
+	}
+
+	/** Present payload of a nullable destination selected through coalescing. */
+	public function payload(ast_expression $leaf): ?type_definition
+	{
+		return $this->payloads[spl_object_id($leaf)] ?? null;
+	}
+}

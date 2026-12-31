@@ -396,6 +396,17 @@ enum expression_use
 	case update;
 	case readonly_reference;
 	case mutable_reference;
+
+	/** Destination selection checks each normal arm independently of value delivery. */
+	public function selects_destination(): bool
+	{
+		return $this === self::replacement || $this === self::update;
+	}
+
+	public function selects_slot(): bool
+	{
+		return $this->selects_destination() || $this === self::readonly_reference || $this === self::mutable_reference;
+	}
 }
 
 /** Storage evidence for a prepared occurrence. Borrow checks still validate type, lifetime and escape. */
@@ -773,6 +784,8 @@ abstract class ast_storage_write extends ast_statement
 	/** PREP FACTS */
 	/** Prepared fact: native non-owning local/parameter binding; null before settlement or after reset. */
 	protected ?ast_local_binding $binding = null;
+	/** Prepared fact: operations for alternative destinations, each checked against its own storage. */
+	public private(set) ?mutation_branches $branches = null;
 
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions for the complete write statement or header clause. */
@@ -783,6 +796,12 @@ abstract class ast_storage_write extends ast_statement
 	}
 
 	/** METHODS */
+	public function select_branches(mutation_branches $branches): void
+	{
+		if ($this->branches !== null) throw new \LogicException('Mutation alternatives already prepared');
+		$this->branches = $branches;
+	}
+
 	public function local_def(): ast_local_binding
 	{
 		return $this->binding ?? throw new \LogicException('Write binding is not settled');
@@ -806,6 +825,7 @@ abstract class ast_storage_write extends ast_statement
 	public function reset_preparation(): void
 	{
 		$this->binding = null;
+		$this->branches = null;
 	}
 }
 

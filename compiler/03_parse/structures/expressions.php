@@ -727,10 +727,10 @@ final class ast_update_expression extends ast_expression implements prepared_mut
 
 	public function settle_update(): void
 	{
-		$type = $this->update->selected?->type_def()
+		$type = $this->update->branches?->type ?? $this->update->selected?->type_def()
 			?? ($this->update instanceof ast_index_update ? $this->update->target->type_def() : $this->update->local_def()->type_def());
 		$this->settle_value($type, null);
-		if ($this->update->continues_destination()) $this->select_access(expression_access::replaceable);
+		if ($this->update->continues_destination() && $type->return_behavior() === return_behavior::value) $this->select_access(expression_access::replaceable);
 	}
 
 	public function reset_preparation(): void
@@ -789,8 +789,9 @@ final class ast_condition_assignment extends ast_expression implements prepared_
 
 	public function settle_assignment(ast_assignment_statement|ast_field_assignment|ast_index_assignment $write, int $conversion /** uint16 */): void
 	{
-		$this->settle_value($this->target->type_def(), null);
-		$this->select_access(expression_access::replaceable);
+		$type = ($write instanceof ast_assignment_statement ? $write->branches?->type : null) ?? $this->target->type_def();
+		$this->settle_value($type, null);
+		if ($type->return_behavior() === return_behavior::value) $this->select_access(expression_access::replaceable);
 		$this->write = $write;
 		$this->conversion = $conversion;
 	}

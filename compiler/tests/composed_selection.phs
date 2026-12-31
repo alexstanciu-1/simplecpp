@@ -1,0 +1,15 @@
+function choose(bool $flag):bool { echo "C"; return $flag; }
+function subject():int { echo "S"; return 2; }
+function index():int { echo "K"; return 0; }
+$x int=3;
+$items vector<int> = [10];
+$first=(choose(true) ? $x : $items[index()])++;
+$second=(match(subject()) { 1 => $x, 2 => $items[index()], default => throw new Exception("unused") })++;
+echo $first,":",$x,":",$second,":",$items[0],"|";
+$third=(++(choose(false) ? $x : $items[index()]))++;
+echo $third,":",$x,":",$items[0],"|";
+$before=((choose(true) ? $x : $items[index()]) += 2)++;
+echo $before,":",$x,":",$items[0],"|";
+try { (choose(false) ? $x : throw new Exception("stop"))++; }
+catch (Exception $e) { echo "T",$x; }
+return 8;

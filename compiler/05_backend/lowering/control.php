@@ -183,7 +183,8 @@ trait Lowered_Control
 	{
 		$steps = [];
 		$write = $expression->mutation();
-		while (($write instanceof ast_update_statement || $write instanceof ast_assignment_statement) && $write->selected !== null) {
+		while (($write instanceof ast_update_statement || $write instanceof ast_assignment_statement)
+			&& $write->selected !== null && $write->selected instanceof prepared_mutation) {
 			$steps[] = $write;
 			$expression = $write->selected;
 			$write = $expression->mutation();
@@ -195,25 +196,34 @@ trait Lowered_Control
 	private function mutation_snapshot(ast_expression $expression, \Closure $commit): scalar_place
 	{
 		[$base, $write, $steps] = $this->mutation_chain($expression);
+		if (isset($write->branches)) return $this->selected_snapshot($write, $steps, $commit);
 		$slot = $this->field_write_destination($base->target);
 		$snapshot = $commit($slot, $write);
 		foreach ($steps as $step) $snapshot = $commit($slot, $step);
 		return $snapshot;
 	}
 
-	/** A scalar result can leave the destination scope without extending its receiver lifetime. */
-	private function mutation_word(ast_expression $expression, bool $consume = true): int|string
+	/** A scalar result can leave the destination scope without extending its receiver lifetime.
+	 * @param list<ast_storage_write> $continuation */
+	private function mutation_word(ast_expression $expression, bool $consume = true,
+		array $continuation /** list<ast_storage_write> */ = [], ?lowered_label $reject = null): int|string
 	{
 		[$expression, $write, $steps] = $this->mutation_chain($expression);
+		$tested = count($steps);
+		if ($continuation) $steps = [...$steps, ...$continuation];
+		if (isset($write->branches)) return $this->selected_mutation($write, $steps, $consume, $reject, $tested);
 		if ($write instanceof ast_index_assignment || $write instanceof ast_index_update || $write instanceof ast_index_compound) {
 			$target = $write instanceof ast_index_assignment ? $expression->target : $write->target;
-			return $this->indexed_write_value($write, $steps, $consume, $target);
+			return $this->indexed_write_value($write, $steps, $consume, $target, $reject, $tested);
 		}
 		if ($write::class === ast_update_statement::class && !$steps) return $this->update_local($write);
 		$type = $expression->type_def();
-		$apply = function (scalar_place $slot) use ($write, $steps, $type) {
+		$apply = function (scalar_place $slot) use ($write, $steps, $type, $reject, $tested) {
 			$result = $this->apply_slot_mutation($write, $slot, $type);
-			foreach ($steps as $step) $result = $this->apply_slot_mutation($step, $slot, $type);
+			foreach ($steps as $index => $step) {
+				if ($reject !== null && $index === $tested) $this->branch_absent($result, $reject);
+				$result = $this->apply_slot_mutation($step, $slot, $type);
+			}
 			return $result;
 		};
 		if ($write::class === ast_assignment_statement::class) return $apply($this->reference($expression->target));
