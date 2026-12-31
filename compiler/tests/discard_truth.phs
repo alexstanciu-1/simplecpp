@@ -1,0 +1,21 @@
+function fail():never { echo "N"; throw new Exception("stop"); }
+function check(bool $bad):int { return $bad ? fail() : 5; }
+function flag(bool $value):bool { echo "B"; return $value; }
+
+if (flag(true) ? 1 : "") { echo "Y"; }
+if (flag(false) ? 1 : "") { echo "bad"; } else { echo "M"; }
+if (match (true) { flag(true) => "yes", default => 0 }) { echo "T"; }
+if (flag(false) ?: 3) { echo "X"; }
+if (flag(true) ?: fail()) { echo "Z"; }
+echo check(false);
+try { echo check(true); } catch (Exception $e) { echo "C"; }
+try { false && fail(); true && fail(); } catch (Exception $e) { echo "D"; }
+function probe(string $s):string { echo "K"; return $s; }
+$table hash<int,string> = ["present"=>0];
+if ($table[probe("present")] ?? fail()) { echo "bad"; } else { echo "F"; }
+if ($table[probe("absent")] ?? flag(true)) { echo "Y"; }
+echo count($table);
+function signal():void { echo "V"; }
+function forward(bool $ok):void { return $ok ? signal() : fail(); }
+forward(true);
+return 8;

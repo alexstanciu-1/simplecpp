@@ -76,8 +76,8 @@ final class Cpp_Identifier
 	/** The family retains distinct source identities for optional, owned and inline slots. */
 	public static function collection_name(string $family, type_definition $value): string
 	{
-		$record = $value instanceof record_handle_definition ? $value->payload : $value;
-		if ($record instanceof record_type_definition && $record->declaration->namespace !== null) {
+		$record = Resolved_Value::record_layout($value);
+		if ($record?->declaration->namespace !== null) {
 			$suffix = str_replace($record->name, $record->declaration->short_name, $value->name);
 			return self::application_namespace($record->declaration->namespace) . '::' . $family . '_' . Cpp_Identifier::qualified_path($suffix);
 		}

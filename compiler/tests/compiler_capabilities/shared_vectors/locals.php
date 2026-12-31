@@ -21,7 +21,6 @@ $forms = [
 	['vector<T> &$a', 'void', '$x T=$a[0];if (count($a)>1) {return;} $a[]=$x;', 'AAAAAAEEEES'],
 ];
 foreach ([0, 'unified'] as $sharing) {
-	putenv("SCPP_SHARED_GENERICS=$sharing");
 	$counts = [];
 	foreach ($forms as [$params, $result, $body, $expected]) {
 		$argument = str_contains($params, '$a') ? '$a' : '$v';
@@ -31,7 +30,12 @@ foreach ([0, 'unified'] as $sharing) {
 		foreach ($types as $i => $type) {
 			$code = 'struct M {public string $text;} ' . "function probe<T>($params):$result { $body } "
 				. 'function call_probe' . str_replace('T', $type, "($params):$result") . " { {$prefix}probe<$type>($argument); }";
-			$seen = observe($root, $code);
+			if ($sharing && $type === 'hash<int,int>' && $argument === '$a') {
+				reject_shared($root, $code, 'plan.provider');
+				$counts['D'] = ($counts['D'] ?? 0) + 1;
+				continue;
+			}
+			$seen = observe($root, $sharing ? $code : specialize_fixture($code));
 			if ($seen !== ($sharing ? $expected[$i] : str_replace('A', 'E', $expected[$i])))
 				throw new RuntimeException("Unexpected $seen for $type $body");
 			$counts[$seen] = ($counts[$seen] ?? 0) + 1;
@@ -44,5 +48,9 @@ foreach (range(1, 86) as $i) {
 	$body .= '$v' . $i . ' T=$v;';
 	if ($i < 85) continue;
 	$code = 'function probe<T>(T $v):T {' . $body . 'return $v1;} function test(string $s):string {return probe<string>($s);}';
+	if ($i === 86) {
+		reject_shared($root, $code, 'element.scratch_limit');
+		$code = specialize_fixture($code);
+	}
 	if (observe($root, $code) !== ($i === 85 ? 'A' : 'E')) throw new RuntimeException("Unexpected scratch boundary $i");
 }

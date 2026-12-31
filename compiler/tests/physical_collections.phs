@@ -96,4 +96,42 @@ populate($owner);
 $owner->items["k"] = new Item(2);
 echo "F", $owner->items["k"]->id;
 $owner->items->clear();
+
+// An ordinary list and a runtime vector both save the key and old value before an effectful RHS.
+data struct AccessList<T> implements List<T>, IndexReplaceable<T,int> {
+    public T $value;
+    public function size():int {return 1;}
+    public function at(int $index):T {if ($index!==0) {throw new Exception("bad_index");} return $this->value;}
+    public function replace(int $index,T $value):void {if ($index!==0) {throw new Exception("bad_index");} $this->value=$value;}
+}
+function access_key():int {echo "K"; return 0;}
+function change_list(AccessList<int> &$items):int {echo "R"; $items[0]=100; return 2;}
+$items AccessList<int>;
+$items[0]=4;
+$items[access_key()]+=change_list($items);
+$items[0]++;
+echo $items[0];
+function change_vector(vector<int> &$values):int {echo "R"; $values[0]=100; return 2;}
+$values vector<int> = [4];
+$values[access_key()]+=change_vector($values);
+$values[0]++;
+echo $values[0];
+
+// Both managed children must use their own descriptors during forward retirement.
+struct Detail {
+    public string $name = "a rather long string that lives outside inline storage";
+    public int $id = 4;
+}
+struct Row {
+    public Detail $first;
+    public Detail $second;
+    public function __destruct() { echo "D", $this->first->id; }
+}
+$original Row;
+$nested_map hash<Row,string> = [];
+$nested_map["a"] = $original;
+$original->first->id = 7;
+$nested_map["b"] = $original;
+echo $nested_map["a"]->second->id;
+$nested_map->clear();
 return 0;

@@ -1,0 +1,18 @@
+function apply(function<int(int)> $mapper, int $input):int {
+    return $mapper($input);
+}
+function ignore_mapper(function<int(int)> $mapper, int $input):int {
+    return $input;
+}
+
+$offset = 5;
+echo apply(fn(int $x):int => $x + $offset, 5), "|";
+$typed function<int(int)> = fn(int $x):int => $x + $offset;
+$copy = fn(int $x):int => $x + $offset;
+$unused = fn(int $x):int => $x + $offset;
+$offset = 8;
+echo apply($typed, 5), "|", $copy(5), "|", apply($copy, 5), "|";
+echo ignore_mapper($unused, 5), "|";
+$offset = 20;
+echo apply($copy, 6), "|", $copy(7), "|", apply(fn(int $x):int => $x + $offset, 5);
+return 0;

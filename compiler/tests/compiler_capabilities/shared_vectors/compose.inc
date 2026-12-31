@@ -14,3 +14,6 @@ function rebuild<T>(vector<T> &$a,T $x,int $n,T $y):void {
     $a[]=$x;
     $a[]=$y;
 }
+function forwarded_set<T>(vector<T> &$a,int $i,T $v):void {
+    twice<T>($a,$i,$v);
+}

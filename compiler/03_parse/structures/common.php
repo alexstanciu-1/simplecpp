@@ -14,6 +14,8 @@ namespace scpp\compiler;
  */
 class ast_integer_expression extends ast_key_literal
 {
+	use literal_evaluation;
+
 	public function settle_integer(int $value /** int64 */): void
 	{
 		$this->settle_value(type_registry::integer(), $value);
@@ -40,6 +42,8 @@ final class ast_destructure_position extends ast_integer_expression
  */
 final class ast_float_expression extends ast_expression
 {
+	use literal_evaluation;
+
 	public function settle_floating(float $value /** float64 */): void
 	{
 		$this->settle_value(type_registry::floating(), $value);
@@ -58,6 +62,8 @@ final class ast_float_expression extends ast_expression
  */
 final class ast_keyword_expression extends ast_expression
 {
+	use literal_evaluation;
+
 	public private(set) string $word;
 
 	/** $start and $end are token boundaries, with exclusive end. */
@@ -129,12 +135,17 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 		$current = $write ?? $local;
 		$this->settle_value($view ?? $local->type_def(), $unknown ? null : $current->constant(), !$unknown && $current->constant_known());
 		$this->binding = $local;
+		if ($view === null || $view === $local->type_def()) {
+			$this->select_access(Readonly_Access::readonly_origin($local) === null
+				? expression_access::mutable_slot : expression_access::readonly_slot);
+		}
 	}
 
 	/** Bind this read through its dominating test; a selected union arm supplies the occurrence type. */
 	public function settle_guard(ast_object_access_expression $guard, bool $narrow = false): void
 	{
 		if ($narrow) $this->settle_value($guard->target_type(), null);
+		$this->detach_access();
 		$this->binding = $guard;
 		$guard->used_as_guard = true;
 	}
@@ -190,7 +201,7 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	/** Module constants provide the value after ordinary source lookup has been observed. */
 	public function settle_runtime_constant(runtime_integer_constant $constant): void
 	{
-		$this->settle_value(type_int64::instance(), $constant->value);
+		$this->settle_value(type_registry::integer(), $constant->value);
 		$this->binding = $constant;
 	}
 
@@ -203,6 +214,17 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	public function refers_to(ast_local_binding $local): bool
 	{
 		return $this->binding === $local || ($this->binding instanceof ast_object_access_expression && $this->binding->operand->refers_to($local));
+	}
+
+	/** A lexical read has no effectful receiver. A reference-returning call has its own effects. */
+	public function preserves_inline_storage(): bool
+	{
+		return $this->reference_origin() !== null;
+	}
+
+	public function reference_origin(): ?ast_local_binding
+	{
+		return $this->access->can_borrow(true) ? $this->local_binding() : null;
 	}
 
 	/** Return local storage for this occurrence, following a narrowing guard to its original variable. */
@@ -464,14 +486,14 @@ final class ast_clean_statement extends ast_reset_statement
 	public function prepare_reset(ast_local_binding $local): void
 	{
 		$type = $local->type_def();
-		if ($type instanceof record_type_definition && ($intent = Element_Provider::collection_reset($type)) !== null) {
+		if (Resolved_Value::record_layout($type) === $type && ($intent = Element_Provider::collection_reset($type)) !== null) {
 			$this->settle_reset($local, $intent);
 			return;
 		}
 		if (!$type instanceof default_reset_type && !Type_Resolution::published_collection($type) instanceof default_reset_type) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot clean storage of type ' . $type->diagnostic_name());
 		}
-		$this->settle_reset($local, $type instanceof owned_callable_type ? reset_intent::release : reset_intent::restore_default);
+		$this->settle_reset($local, $type instanceof stored_callable_source ? reset_intent::release : reset_intent::restore_default);
 	}
 }
 
@@ -502,13 +524,17 @@ final class ast_unset_statement extends ast_reset_statement
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot unset a native alias or reference parameter');
 		}
 		$type = $local->type_def();
-		if (!(($type instanceof carrier_type_definition && $type->accepts_empty())
-			|| ($type instanceof shared_record_type_definition && !$type->required)
-			|| $type instanceof weak_record_type_definition || $type instanceof owned_callable_type)) {
+		if (Resolved_Value::optional_payload($type) !== null) {
+			$type->require_write($this, true);
+			$this->settle_reset($local, reset_intent::absence);
+			return;
+		}
+		$release = Resolved_Value::allows_absence($type)
+			&& in_array(Resolved_Value::storage_mode($type), [value_storage_mode::shared, value_storage_mode::weak], true);
+		if (!$release && !$type instanceof stored_callable_source) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Cannot unset storage of type ' . $type->name);
 		}
-		if ($type instanceof carrier_type_definition) $type->require_write($this, true);
-		$this->settle_reset($local, $type instanceof carrier_type_definition ? reset_intent::absence : reset_intent::release);
+		$this->settle_reset($local, reset_intent::release);
 	}
 }
 
@@ -552,13 +578,15 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	 */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
 		string $name,
-		ast_expression $value, assignment_intent $intent, ?binary_operator $operator = null)
+		ast_expression $value, assignment_intent $intent, ?binary_operator $operator = null,
+		?ast_condition_assignment $expression = null, public private(set) ?ast_expression $selected = null)
 	{
 		$this->value = $value;
 		$this->intent = $intent;
 		$this->operator = $operator;
 		parent::__construct($start, $end, $name);
-		$this->attach_assignment_value($value);
+		if ($expression !== null) $this->attach($expression, observe: true);
+		else $this->attach_assignment_value($value);
 	}
 
 	/** METHODS */
@@ -574,6 +602,13 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 			&& $this->value->local_binding() !== null);
 	}
 
+	/** A continuing assignment already has a selected destination and therefore needs no second lookup. */
+	public function settle_selected(type_definition $type, int $conversion /** uint16 */): void
+	{
+		$this->conversion = $conversion;
+		$this->replacement = replacement_mode::prepare($type, $this->value, $conversion);
+	}
+
 	public function settle_assignment(ast_local_binding $local, int $conversion /** uint16 */): void
 	{
 		$this->settle_binding($local);
@@ -584,10 +619,11 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	/** A guarded store uses ordinary assignment conversion even if presence skips its RHS at runtime. */
 	public function prepare_coalescing_assignment(type_definition $storage, ?ast_local_binding $local = null): void
 	{
-		if (!($storage instanceof carrier_type_definition) || !$storage->supports_coalescing()) {
+		if (!$storage->supports_coalescing()) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Coalescing assignment requires a published nullable carrier');
 		}
-		$this->conversion = $storage->prepare_conversion($this->value, conversion_context::assignment);
+		$this->conversion = $this->value->completion() === return_behavior::no_continuation
+			? value_conversion::identity : $storage->prepare_conversion($this->value, conversion_context::assignment);
 		$storage->require_write($this, $this->conversion === value_conversion::empty_carrier);
 		if ($local !== null) $this->settle_binding($local);
 	}
@@ -610,19 +646,21 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	{
 		$right = $this->value->type_def();
 		$flavor = $this->source()->flavor;
-		$checked_rhs = $direct && $flavor === flavor::php && !$storage instanceof boxed_type_definition;
+		$intact = $storage->requires_intact_compound_operands();
+		$checked_rhs = $direct && $flavor === flavor::php && !$intact;
 		if ($storage->result_protocol() !== null || (!$checked_rhs && $right->result_protocol() !== null)) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Compound assignment requires an extracted result payload');
 		}
 		$left_payload = $storage->update_operand($flavor, $direct);
 		if ($checked_rhs) {
 			$right = $this->value->project_result_payload();
-			if ($this->operator === binary_operator::concatenate && $right instanceof type_result_string) {
+			if ($this->operator === binary_operator::concatenate && $right->result_protocol()?->has_error_alternative()
+				&& $right->operand_payload()->scalar_kind() === value_kind::string) {
 				$right->require_extraction($this->value, conversion_context::assignment);
 				$right_payload = $right->operand_payload();
 			} else $right_payload = $right->operator_operand($this->value);
 		} else $right_payload = $right->update_operand($flavor, $direct);
-		if ($left_payload === null || $right_payload === null || $storage instanceof boxed_type_definition
+		if ($left_payload === null || $right_payload === null || $intact
 			|| ($left_payload !== $storage && $this instanceof ast_index_compound)) {
 			$storage->prepare_compound($this, $right);
 			return;
@@ -706,10 +744,11 @@ final class ast_property_compound extends ast_assignment_statement
 {
 	public private(set) ast_storage_root $target;
 
-	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
+	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */,
+		?ast_condition_assignment $expression = null)
 	{
 		$this->target = $target;
-		parent::__construct($target->start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $value, assignment_intent::existing_binding, $operator);
+		parent::__construct($target->start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $value, assignment_intent::existing_binding, $operator, $expression);
 	}
 
 	protected function attach_assignment_value(ast_expression $value): void
@@ -717,33 +756,35 @@ final class ast_property_compound extends ast_assignment_statement
 		$this->attach_children([$value, $this->target]);
 	}
 
+	public function continues_destination(): bool
+	{
+		return true;
+	}
 }
 
 /** Discarded-value update, e.g. ++i or i--; no operand copy or synthetic literal is retained. */
 class ast_update_statement extends ast_storage_write
 {
+	/** PROPERTIES */
 	public private(set) update_operator $operator;
 	public private(set) bool $postfix;
 
+	/** CONSTRUCTOR */
 	/** $start/$end: token positions, including the statement delimiter where present. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
-		update_operator $operator, bool $postfix)
+		update_operator $operator, bool $postfix, public private(set) ?ast_expression $selected = null)
 	{
 		parent::__construct($start, $end, $name);
+		$selected?->attach($this, observe: true);
 		$this->operator = $operator;
 		$this->postfix = $postfix;
 	}
 
+	/** METHODS */
 	/** Check writable PHP carrier updates against their scalar payload capability. */
-	public function require_update_type(type_definition $type, ?ast_local_binding $consumed_local = null, bool $direct = true): void
+	public function require_update_type(type_definition $type, bool $direct = true): void
 	{
 		$operand = $this instanceof ast_index_update ? $type : ($type->update_operand($this->source()->flavor, $direct) ?? $type);
-		if ($consumed_local !== null) {
-			$optional_numeric = $operand !== $type && type_registry::is_numeric_scalar($operand);
-			if ($consumed_local instanceof ast_parameter_declaration || ($operand !== type_registry::integer() && !$optional_numeric)) {
-				throw new diagnostic($this->source(), $this->byte_start(), 'Update RHS requires an initialized int64 local');
-			}
-		}
 		if ($operand !== $type) $type->require_extraction($this, conversion_context::assignment);
 		if (!$operand->supports_update($this->operator)) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Unsupported update type: ' . $operand->name);
@@ -754,6 +795,11 @@ class ast_update_statement extends ast_storage_write
 	{
 		$this->settle_binding($local);
 	}
+
+	public function continues_destination(): bool
+	{
+		return !$this->postfix;
+	}
 }
 
 /** A discarded numeric update with a writable property target, e.g. ++$p->x. */
@@ -762,10 +808,11 @@ final class ast_property_update extends ast_update_statement
 	public private(set) ast_storage_root $target;
 
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_storage_root $target,
-		update_operator $operator, bool $postfix)
+		update_operator $operator, bool $postfix, ?ast_update_statement $selection = null)
 	{
 		parent::__construct($start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $operator, $postfix);
 		$this->target = $target;
-		$target->attach($this, observe: true);
+		if ($selection !== null) $this->attach($selection, observe: true);
+		else $target->attach($this, observe: true);
 	}
 }

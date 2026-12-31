@@ -6,12 +6,13 @@ declare(strict_types=1);
 // On demand. Increase nominal diversity without changing the workload per record.
 putenv('SCPP_COMPACT_BUFFER=1');
 $reference = in_array('--concrete', $argv, true);
-putenv('SCPP_SHARED_GENERICS=' . ($reference ? '0' : 'unified'));
+require_once __DIR__ . '/../specialize.php';
 $root = $argv[1];
 $iterations = (int)($argv[2] ?? 2);
 if (!is_dir("$root/app")) mkdir("$root/app", 0777, true);
 file_put_contents("$root/app/module.json", '{"name":"app","general_api":true,"sources":["ops.phs","main.phs"]}');
-file_put_contents("$root/app/ops.phs", preg_replace('/^export /m', '', file_get_contents(__DIR__ . '/records.inc')));
+$ops = preg_replace('/^export /m', '', file_get_contents(__DIR__ . '/records.inc'));
+file_put_contents("$root/app/ops.phs", $reference ? specialize_fixture($ops) : $ops);
 $types = $body = '';
 for ($i = 1; $i <= 8; ++$i) {
 	$types .= "struct Row$i { public int \$id; public string \$text; }\n";

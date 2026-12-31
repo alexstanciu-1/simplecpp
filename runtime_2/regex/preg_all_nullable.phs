@@ -14,11 +14,13 @@ function read_nullable_match_all_layout(int $code, bool $named, int &$width, has
     return true;
 }
 
+#[Specialize]
 function prepare_nullable_match_all_columns<T>(int $width, vector<vector<T>> &$columns): void {
     $empty vector<T> = [];
     for ($group = 0; $group < $width; ++$group) {$columns[] = $empty;}
 }
 
+#[Specialize]
 function name_nullable_match_all_columns<T>(const vector<vector<T>> &$numbered, const hash<string,int> &$aliases,
                                              hash<vector<T>,string> &$output): void {
     $width = count($numbered);

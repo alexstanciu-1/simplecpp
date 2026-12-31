@@ -10,13 +10,14 @@ from collection_arguments import GENERATOR, METADATA, ROOT
 
 def cases(family, element, local, field):
     type_name = f'vector<{element}>' if family == 'vector' else f'hash<{element},string>'
+    canonical = type_name.replace('<int>', '<int64>').replace('<int,', '<int64,')
     declaration = f'$original {type_name}=[]; '
     record = 'struct Item {public int $n;} ' if element == 'Item' else ''
     for body, error in [
         (declaration + '$original->clear();', None if local else 'unknown method clear'),
         (declaration + '$original->reserve(8);', None),
         (declaration + f'$copy {type_name}=$original;', None),
-        (declaration + '$copy=$original;', None if local else 'Cannot infer a local type from null'),
+        (declaration + '$copy=$original;', None if local else f'Cannot infer a local type from {canonical}; write an explicit type'),
         (declaration + '$copy=true ? $original : $original;', None if local else 'Ternary arm requires a supported value result'),
         (declaration + '$copy=match(1){default=>$original};', None if local else 'Match arm requires a supported value result'),
         (f'class Holder {{public {type_name} $items;}}', None if field else 'Unsupported instance field type'),

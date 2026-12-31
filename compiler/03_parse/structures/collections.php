@@ -39,7 +39,7 @@ class ast_collection_expression extends ast_collection_literal
 
 	/** METHODS */
 	/** @param int[] $conversions */
-	public function settle_collection((type_definition&indexed_collection_type)|buffer_type_definition $type, array $conversions /** list<uint16> */ = []): void
+	public function settle_collection((type_definition&indexed_collection_type)|(type_definition&empty_local_collection)|buffer_type_definition $type, array $conversions /** list<uint16> */ = []): void
 	{
 		$this->conversions = $conversions;
 		$this->settle_value($type, null);
@@ -137,8 +137,6 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 	public private(set) ?ast_collection_call $position_probe = null;
 	/** Prepared fact: checked byte read, or null for a different indexed operation. */
 	public private(set) ?byte_index_access $byte_access = null;
-	/** Prepared fact: this inline vector element can supply storage for its enclosing write. */
-	public private(set) bool $writable_vector_element = false;
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after ]. */
@@ -151,20 +149,22 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 	}
 
 	/** METHODS */
+	/** A dense element lends a slot. A lookup or a checked nullable container delivers a snapshot. */
+	public function receiver_lifetime(): receiver_lifetime
+	{
+		if ($this->collection_call !== null) return $this->collection_call->receiver_lifetime();
+		return native_index_layout::of($this->receiver->type_def()) === native_index_layout::dense
+			? receiver_lifetime::slot : receiver_lifetime::temporary;
+	}
+
 	public function select_probe(ast_collection_call $probe): void
 	{
 		$this->position_probe = $probe;
 	}
 
-	public function select_writable_vector_element(): void
-	{
-		$this->writable_vector_element = true;
-	}
-
 	/** Retire indexed access and writable element facts before preparing this expression again. */
 	public function reset_preparation(): void
 	{
-		$this->writable_vector_element = false;
 		$this->position_probe = null;
 		$this->collection_call = null;
 		parent::reset_preparation();
@@ -189,7 +189,7 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 			$root = $root->receiver;
 		}
 		if ($root === $row && !$computed_key) return null;
-		$place = $root->type_def() instanceof boxed_type_definition ? self::collection_storage_root($root) : null;
+		$place = $root->type_def() instanceof indexed_path_storage ? self::collection_storage_root($root) : null;
 		if ($computed_key && $root instanceof ast_name_expression && $root->source()->flavor === flavor::php
 			&& !($root instanceof ast_qualified_data || $root instanceof ast_called_type_name)
 			&& $root->type_def() instanceof named_key_access_type && $root->declaration() instanceof ast_global_declaration
@@ -227,7 +227,7 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 			$base = $base->receiver;
 		}
 		if ($root instanceof ast_field_expression && ($base instanceof ast_this_expression
-			|| $base->member_type() instanceof shared_record_type_definition)) return $root;
+			|| Resolved_Value::storage_mode($base->member_type()) === value_storage_mode::shared)) return $root;
 		return $base instanceof ast_name_expression && $base->local_binding() !== null ? $root : null;
 	}
 }
@@ -332,13 +332,15 @@ class ast_index_assignment extends ast_statement
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
-	public function __construct(ast_index_path $receiver, ast_expression $index, ast_expression $value, int $end /** uint32 */)
+	public function __construct(ast_index_path $receiver, ast_expression $index, ast_expression $value, int $end /** uint32 */,
+		?ast_condition_assignment $expression = null)
 	{
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
 		$this->index = $index;
 		$this->value = $value;
-		$this->attach_children([$receiver, $index, $value]);
+		if ($expression !== null) $this->attach($expression, observe: true);
+		else $this->attach_children([$receiver, $index, $value]);
 	}
 
 	/** METHODS */
@@ -401,10 +403,11 @@ final class ast_index_compound extends ast_assignment_statement
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
-	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
+	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */,
+		?ast_condition_assignment $expression = null)
 	{
 		$this->target = $target;
-		parent::__construct($target->start, $end, '', $value, assignment_intent::existing_binding, $operator);
+		parent::__construct($target->start, $end, '', $value, assignment_intent::existing_binding, $operator, $expression);
 	}
 
 	/** METHODS */
@@ -445,11 +448,12 @@ final class ast_index_update extends ast_update_statement
 
 	/** $start/$end: token positions including the update operator and statement delimiter. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, ast_index_expression|ast_index_compound $target,
-		update_operator $operator, bool $postfix)
+		update_operator $operator, bool $postfix, ?ast_update_statement $selection = null)
 	{
 		parent::__construct($start, $end, '', $operator, $postfix);
 		$this->coalescing_write = $target instanceof ast_index_compound ? $target : null;
 		$this->target = $this->coalescing_write?->target ?? $target;
-		$target->attach($this, observe: true);
+		if ($selection !== null) $this->attach($selection, observe: true);
+		else $target->attach($this, observe: true);
 	}
 }

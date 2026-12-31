@@ -26,7 +26,8 @@ function entries(string $path, bool $diagnostics = true): array
 		if (!$id || isset($rows[$id])) throw new RuntimeException("Invalid or duplicate case $path $id");
 		if ($diagnostics) {
 			if (count($row) !== 2) throw new RuntimeException("Invalid status $path $id");
-			$row[1] = preg_replace('~^.*?/main\.phs:~','main.phs:',$row[1]);
+			// A descriptor failure cites both the demand and its declaration in the same source file.
+			if (preg_match('~^.*?/main\.phs:~',$row[1],$match)) $row[1] = str_replace($match[0],'main.phs:',$row[1]);
 		}
 		$rows[$id] = $row;
 	}

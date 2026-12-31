@@ -7,13 +7,13 @@ namespace scpp\compiler;
 final class Llvm_Generic_Lifetime
 {
 	/** Release an acquired local through its binder. */
-	public static function drop(lowered_cleanup_local $local, string $id): string
+	public static function drop(Scalar_Llvm $unit, lowered_cleanup_local $local, string $id): string
 	{
 		$d = $local->destructor->descriptor;
 		if ($local->destructor->private_range) {
 			$provider = $local->destructor->private_range;
 			$layout = $local->activate_result ? "@g_buffer_$provider" : "%$provider";
-			return "  call void @scpp_buffer_discard_one(ptr $layout, ptr %$local->name) nounwind\n";
+			return "  call void @{$unit->declare_private_discard()}(ptr $layout, ptr %$local->name) nounwind\n";
 		}
 		if ($local->activate_result) {
 			return "  %$id = load ptr, ptr getelementptr (%g.desc, ptr @g_$d, i32 0, i32 3)\n"
@@ -111,10 +111,11 @@ final class Llvm_Generics
 	/** Constant operations can call native leaves directly when the caller can see the algorithm. */
 	public static function table(table_provider $provider, bool $visible): string
 	{
-		$name = "scpp_table_$provider->kind";
+		$policy = $provider->name();
+		$name = "scpp_table_$policy";
 		$text = "declare ptr @$name(i64, ptr, i64, ptr, ptr, ptr)\n";
 		$paths = $cases = '';
-		if ($visible && !in_array($provider->kind, ['hash_vector', 'hash_owner'], true)) {
+		if ($visible && !$provider->application()) {
 			$text .= "declare void @{$name}_read(ptr, ptr, ptr)\ndeclare i64 @{$name}_limit(ptr)\ndeclare i64 @{$name}_snapshot(ptr, ptr, i64, ptr)\n";
 			foreach (['read', 'limit', 'snapshot'] as $op) $cases .= ' i64 ' . array_search($op, table_provider::OPS, true) . ", label %$op";
 			$paths = "  switch i64 %op, label %fallback [$cases]\n"
@@ -122,7 +123,7 @@ final class Llvm_Generics
 				. "limit:\n  %n = call i64 @{$name}_limit(ptr %t)\n  store i64 %n, ptr %out\n  ret ptr null\n"
 				. "snapshot:\n  %hit = call i64 @{$name}_snapshot(ptr %t, ptr %key, i64 %index, ptr %out)\n  store i64 %hit, ptr %input\n  ret ptr null\nfallback:\n";
 		}
-		return $text . "define internal ptr @g_policy_$provider->kind(i64 %op, ptr %t, i64 %index, ptr %key, ptr %input, ptr %out) alwaysinline {\n"
+		return $text . "define internal ptr @g_policy_$policy(i64 %op, ptr %t, i64 %index, ptr %key, ptr %input, ptr %out) alwaysinline {\n"
 			. $paths . "  %p = tail call ptr @$name(i64 %op, ptr %t, i64 %index, ptr %key, ptr %input, ptr %out)\n  ret ptr %p\n}\n";
 	}
 

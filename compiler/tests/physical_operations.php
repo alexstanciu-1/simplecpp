@@ -6,6 +6,12 @@ namespace scpp\compiler;
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 
+/** Keep the same authored owner operations on both implementation routes. */
+function operations_source(string $source, bool $shared): string
+{
+	return $shared ? $source : preg_replace('/^function (\w+)</m', '#[Specialize] function $1<', $source);
+}
+
 // The old item's destructor must see item 2 already published. Its own write of
 // item 3 must survive the outer assignment. An expired weak observer cannot revive item 1.
 $source = <<<'PHS'
@@ -67,8 +73,8 @@ if (($argv[1] ?? null) === '--llvm') {
 $fixtures = [];
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 foreach (['concrete'=>0, 'shared'=>1] as $route => $shared) {
-	putenv("SCPP_SHARED_GENERICS=$shared");
-	$entry = (new Source_Frontend())->prepare(new source_file('operations.phs', $source, flavor::php), new entry_target(31));
+	$body = operations_source($source, (bool)$shared);
+	$entry = (new Source_Frontend())->prepare(new source_file('operations.phs', $body, flavor::php), new entry_target(31));
 	$unit = (new Lowering_Publication($entry))->finish()[''];
 	$calls = 0;
 	foreach ($unit->symbols as $symbol) $calls += count($symbol->body->shared_calls ?? []);

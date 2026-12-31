@@ -519,8 +519,14 @@
     "geometry": {"size": 24, "alignment": 8},
     "tags": {"null_t": 0, "bool_t": 1, "int64": 2, "float64": 3},
     "families": {
-      "mixed": {"echo": ["php"], "interpolation": ["php"]},
-      "dynamic": {"echo": ["php"], "interpolation": []}
+      "mixed": {
+        "echo": ["php"], "interpolation": ["php"], "copy": "cow", "null_write": "bootstrap",
+        "move": "scalar", "null_static": false, "empty_object": false, "access_contracts": ["literal_key_interpolation"]
+      },
+      "dynamic": {
+        "echo": ["php"], "interpolation": [], "copy": "shared_container_identity", "null_write": "reject",
+        "move": "packed", "null_static": true, "empty_object": true, "access_contracts": ["named_key_access"]
+      }
     },
     "extraction": {"explicit_cast": ["int64", "string"]}
   },

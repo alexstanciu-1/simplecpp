@@ -70,6 +70,22 @@ echo "|",(int)$prior["second"];
           'Ordinary duplicate rollback releases every staged owner.', flush=True)
 
 
+def computed_keys(sdk, work):
+    # The value replaces the source of the last key before the table is built.
+    source = """
+function integer_key():int { echo "I"; return 7; }
+function string_key():string { echo "S"; return "q"; }
+function value():int { echo "V"; return 3; }
+$name="first";
+$a mixed=[string_key()=>value(),integer_key()=>5,$name=>($name="other")];
+echo (int)$a["q"],(int)$a[7],":",(string)$a["first"],":",$name;
+"""
+    project = app(work, 'computed-key', source, {})
+    observe(sdk, project, b'SVI35:other:other')
+    bad = app(work, 'invalid-key', 'function key():bool { return false; } $value mixed=[key()=>2];', {})
+    denies(sdk, bad, b'Private boxed table indexing requires a PHP-flavor integer or string key')
+
+
 def qualify(preview, work, sanitize):
     stage, previous = work/'stage', work/'prior-v4'
     for sdk, profile in ((stage, PROFILE), (previous, EARLIER)):
@@ -109,8 +125,7 @@ def qualify(preview, work, sanitize):
     print('Eight exact native traces match detached installed Debug and Release.', flush=True)
 
     denies(previous, project, b'Private boxed table literals require an empty PHP-flavor collection')
-    computed = app(work, 'computed-key', 'function key():int { return 1; } $value mixed=[key()=>2];', {})
-    denies(sdk, computed, b'Boxed literal key requires an integer or string literal')
+    computed_keys(sdk, work)
     cxx_js = app(work, 'positional-control', 'from_cpp(); from_js();', {})
     attach(cxx_js,'peer.cpp','void from_cpp() { mixed value=[1,2]; echo (int)value[1]; }')
     attach(cxx_js,'peer.js','function from_js():void { let value=[3,4]; echo (int)value[1]; }')

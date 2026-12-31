@@ -25,10 +25,11 @@ expression or choose a different conversion or transfer.
 
 Generic machinery may collect and propagate requirements, substitute type
 arguments, bind physical providers, publish calling conventions and select
-sharing or specialization. A sharing eligibility check may decline a route.
-It must preserve ordinary diagnostics and cannot define a second set of
-language rules. Missing support for sharing alone does not invalidate an
-otherwise supported concrete program.
+the implementation requested by the declaration. Check symbolic source
+permissions even in unused declarations. For a demanded shared body, report
+an unavailable operation or descriptor at the request with the relevant
+binder and originating operation. Preserve ordinary source diagnostics.
+A missing provider never authorizes implicit specialization.
 
 For installed libraries, [generic publication strategies](authored_libraries.md#generic-publication-strategies) determine whether the consumer binds a compiled definition or instantiates packaged source. Both use these same semantic rules. Optimizer specialization of a shared call does not change the publication strategy.
 
@@ -40,23 +41,32 @@ operation. It cannot compile an independent sequence of source statements.
 Concrete type identities, record layouts, receiver bindings and native ABI
 adapters do not imply separate executable bodies.
 
-The default implementation for eligible authored generics is shared lowering
+The default implementation for authored generics is shared lowering
 with budgeted caller visibility. Keep an independently callable owner even
 when the optimizer sees the body in another unit. Visibility never changes
 admission. Explicit specialization remains a verification reference and an
-implementation option. Preserve working programs during migration and
-account separately for each required concrete executable and its reason.
-The same effective policy applies to all stages of a build. A change of
-implementation route invalidates dependent preparation and output even
-without a source edit. Changes in visibility invalidate affected consumers.
+implementation option. Only the declaration can request separate typed
+bodies. The former environment switch has no effect. A typed bridge may
+adapt a call to a shared algorithm without copying its source body. Recheck
+dependent preparation and output on declaration policy changes. Changes in
+visibility invalidate affected consumers.
+
+In PHS, place the bare marker `#[Specialize]` before a generic function
+or before the public modifier of a method on a generic data struct. It
+requests a separate physical implementation for each demanded binding.
+The compiler checks the symbolic body even when no caller demands it.
+Duplicate markers, shared exports and installed shared members are invalid.
+A shared caller needs an adapter to invoke a specialized target. Diagnose
+the call when no such adapter is available. The marker is part of the
+declaration contract used by incremental compilation.
 
 Both routes preserve the same source permissions, binding identities, call
 order, failure behavior, aliasing and exported ABI. Preparation checks each
 binding and checks the algorithm against the parameter promises. Deriving
 the physical needs of validated operations, including forwarded calls, grants
 no additional source permission. An eligible declaration has one algorithm
-and one private convention across callers. Unsupported forms keep their
-existing implementation and must be distinguished in measurements.
+and one private convention across callers. Count shared definitions, typed bridges and
+explicitly specialized bodies separately in measurements.
 
 Pass required immutable descriptors first in declaration order. A borrowed
 address alone needs no descriptor. A composed descriptor can reference its
@@ -124,8 +134,8 @@ Copy constructs into inactive aligned storage. Relocation constructs there
 and ends the source lifetime exactly once without throwing. A native move
 that leaves its source alive needs a separate destruction in the adapter.
 Replacement may stage a throwing copy before nonthrowing commit. Bound
-temporary storage and clean up only completed lifetimes. Unsupported layouts,
-operations and call shapes keep the specialized route. Dependency changes
+temporary storage and clean up only completed lifetimes. Diagnose unsupported
+layouts, operations and call shapes for the requested implementation. Dependency changes
 include nested child layout, policy and ordered descriptor demands even
 when the number of parameters is unchanged.
 
@@ -197,19 +207,30 @@ shared ABI, including the distinction between copying and relocating.
 `Movable`, `DefaultConstructible` and `Equatable`. Integer representation alone
 does not qualify an enum or compatibility-only uint64.
 
-For an Integer binder T, binary `+ - * / %` on T and int64 in either order
-calculate in int64. Two operands of the same binder calculate in T, restoring
-its width before any enclosing operation. Independent binders have no common
+For an Integer binder T, the active providers grant arithmetic and bitwise
+operations on T and the canonical integer word in either order. These mixed
+operations calculate in the word domain. Two operands of the same binder
+calculate in T, restoring its width before any enclosing operation. Shifts
+preserve the left domain and validate the count against its width. Integer
+power uses the checked word domain. Independent binders have no common
 arithmetic promise. Preserve ordinary [integer semantics](numeric_module.md#integer-arithmetic-and-comparison),
 including evaluation order, native overflow limits and zero-divisor errors.
 
-Conversion from T to int64 is exact. Explicit conversion from int64 to T,
-including a typed destination or return, checks the destination range before
-commit. Where cast syntax is supported, a scoped type parameter can name
-the cast target. A cast of a literal to T changes the subsequent operation's
-operand type. The five corresponding compound statements on writable T
-use the same calculation and checked write-back. They yield no expression
-value. No additional permission follows for Element alone.
+Ordinary equality and ordering compare numeric values. Strict identity
+requires the same binder. Three-way comparison returns an integer word.
+Unary signs and complement preserve T. A condition tests for nonzero.
+Default initialization supplies zero. Prefix and postfix updates publish
+the width-restored result and yield the new and old values respectively.
+
+Conversion from T to the integer word is exact. Explicit conversion from
+the word to T, including a typed destination or return, checks the range
+before commit. A scoped type parameter can name a cast target. A constant
+that fits only some providers creates an obligation on its binder. Forward
+that obligation through calls and diagnose an incompatible concrete binding
+at the original conversion. A compound assignment checks write-back after
+calculation. A failed operation leaves the destination unmodified by the
+store. The ordinary assignment expression rules still apply. Element alone
+grants none of these additional numeric permissions.
 
 `Equatable` can stand alone. It permits strict identity and its complement
 between two values of the same binder, preserving evaluation and failure

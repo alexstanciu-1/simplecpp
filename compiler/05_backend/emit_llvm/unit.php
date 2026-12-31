@@ -32,12 +32,21 @@ final class Scalar_Llvm
 	private const string TEXT_STORAGE = '[' . lowered_slot_layout::TEXT_WORDS . ' x i64]';
 	private const string TEXT_SLOT = self::TEXT_STORAGE . ', align ' . lowered_slot_layout::TEXT_ALIGNMENT;
 
+	/** These native vectors reserve exactly three words in local slots and C++ adapters. */
+	private const array THREE_WORD_VECTORS = [
+		'vector_bool_t', 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string',
+		'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string',
+		'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string',
+		'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture',
+		'vector_vector_string', 'vector_hash_string_string',
+	];
+
 	/** PROPERTIES */
 	/** @var array<string,bool> */
 	private array $defined = [];
 	/** @var array<string,scalar_signature> */
 	private array $called = [];
-	/** @var array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Structural_Dump|lowered_source_path|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
+	/** @var array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|Llvm_Record_Table|Llvm_Table_Policy|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Structural_Dump|lowered_source_path|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
@@ -141,7 +150,6 @@ final class Scalar_Llvm
 		$this->requirements = $unit->requirements;
 		$this->primitive_index = $unit->primitives['index'] ?? null;
 		if (Generic_Policy::compact_buffers()) {
-			$this->scalar_helpers['buffer_discard_one'] = "declare void @scpp_buffer_discard_one(ptr, ptr) nounwind\n";
 			foreach (['', '64'] as $suffix) {
 				$this->scalar_helpers["buffer_deliver$suffix"] = "declare void @scpp_buffer{$suffix}_deliver(ptr, ptr, ptr, ptr)\n";
 				$this->scalar_helpers["buffer_write_deliver$suffix"] = "declare void @scpp_buffer{$suffix}_write_deliver(ptr, ptr, i64, ptr, ptr)\n";
@@ -179,6 +187,10 @@ final class Scalar_Llvm
 		$external = [];
 		foreach ($unit->shared_imports as $name => [$projections, $arity]) $external[$name] = [count($projections), $arity];
 		foreach ($unit->descriptors as $kind => $projection) {
+			if ($projection instanceof physical_member_layout) {
+				$this->definitions .= "@g_$kind = private constant {i64, i1} {i64 $projection->offset, i1 " . (int)$projection->normalized . "}\n";
+				continue;
+			}
 			if ($projection === generic_collection_layout::compact) {
 				$this->buffer_descriptor($kind);
 				continue;
@@ -197,6 +209,11 @@ final class Scalar_Llvm
 				$this->scalar_helpers[$kind] = "declare i64 @g_key_equal_word(ptr, ptr) nounwind\n";
 				continue;
 			}
+			if (str_starts_with($kind, 'presence_')) {
+				$body = $kind === 'presence_always' ? 'ret i64 1' : "%tag = load i64, ptr %p, align 1\n  ret i64 %tag";
+				$this->definitions .= "define internal i64 @g_$kind(ptr %p) nounwind {\n  $body\n}\n";
+				continue;
+			}
 			if (str_starts_with($kind, 'key_hash_')) {
 				$this->scalar_helpers[$kind] = "declare i64 @g_$kind(ptr) nounwind\n";
 				continue;
@@ -211,6 +228,7 @@ final class Scalar_Llvm
 				continue;
 			}
 			if ($projection instanceof table_provider) {
+				if ($projection->row !== null) $this->runtime_calls[$kind] = new Llvm_Table_Policy($projection, $this->layouts);
 				$this->definitions .= Llvm_Generics::table($projection, $unit->visibility !== null);
 				continue;
 			}
@@ -424,8 +442,15 @@ final class Scalar_Llvm
 	private function field_drop(lowered_layout $layout, string $type): string
 	{
 		if (field_lifetime::guarded($type)) return $this->field_adapter($type, 'drop');
-		return isset($layout->record_tables[$type]) || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type]) || isset(lowered_layout::NATIVE_FIELDS[$type]) || in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) ? "scpp_{$type}_drop" : match ($type) {
-			'shared', 'weak' => $this->owner('drop_' . $type), 'vector' => 'scpp_vec_drop', 'sequence' => 'scpp_seq_drop', 'vector_bool_t', 'mixed', 'dynamic', 'hash_string_int64', 'hash_string_string', 'hash_int64', 'hash_string', 'hash_byte', 'hash_record', 'hash_record_string' => "scpp_{$type}_drop", 'nullable_string' => 'scpp_nullable_string_drop', default => "scpp_{$type}_destroy_field"
+		if (isset($layout->record_tables[$type]) || isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type])
+			|| isset(lowered_layout::NATIVE_FIELDS[$type]) || isset(type_registry::BOXED_STORAGE[$type])
+			|| in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true) || in_array($type, lowered_layout::HASH_MEMBERS, true)
+			|| $type === 'vector_bool_t' || $type === 'nullable_string') return "scpp_{$type}_drop";
+		return match ($type) {
+			'shared', 'weak' => $this->owner('drop_' . $type),
+			'vector' => 'scpp_vec_drop',
+			'sequence' => 'scpp_seq_drop',
+			default => "scpp_{$type}_destroy_field",
 		};
 	}
 
@@ -753,7 +778,7 @@ final class Scalar_Llvm
 	/** STATIC METHODS */
 	/**
 	 * Emit each used adapter once across all source units.
-	 * @param array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Structural_Dump|lowered_source_path|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
+	 * @param array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Table_Policy|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Structural_Dump|lowered_source_path|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
 	 */
 	public static function runtime_adapters(array $calls): string
 	{
@@ -878,10 +903,11 @@ CPP;
 				$bodies .= $binding->adapter(str_starts_with($symbol, 'g_buffer_'));
 				continue;
 			}
-			if ($binding instanceof Llvm_Record_Table) {
-				$headers['record_table'] = Native_Record_Table::header();
-				if ($binding->table->optional) $headers['stored_optional'] ??= file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
-				$bodies .= $binding->adapter();
+			if ($binding instanceof Llvm_Record_Table || $binding instanceof Llvm_Table_Policy) {
+				$headers['record_table'] ??= Native_Record_Table::header();
+				if ($binding instanceof Llvm_Record_Table && $binding->table->optional)
+					$headers['stored_optional'] ??= file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
+				$bodies .= $binding->adapter($headers);
 				continue;
 			}
 			if ($binding->access === native_access::construct) $native_values[$binding->result->type] = true;
@@ -1052,7 +1078,7 @@ CPP;
 				$bodies .= lowered_layout::storage_checks($type)
 					. "extern \"C\" void scpp_{$type}_move_replace(scpp::$type* dst, scpp::$type* src) noexcept { *dst = static_cast<scpp::$type&&>(*src); }\n";
 			} else {
-				$words = in_array($type, ['vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string'], true) ? 3 : 1;
+				$words = in_array($type, self::THREE_WORD_VECTORS, true) ? 3 : 1;
 				$bodies .= "static_assert(sizeof(scpp::$type) == $words * sizeof(void*) && alignof(scpp::$type) <= alignof(void*));\n";
 			}
 			$rhs = ($profile['fallible_copy'] ?? false) ? "scpp::$type(*src)" : '*src';
@@ -1096,10 +1122,10 @@ CPP;
 		if (isset(type_registry::NATIVE_STORAGE[$type]) || isset(type_registry::BOXED_STORAGE[$type])) return self::native_storage_type($type);
 		if (isset(lowered_layout::NATIVE_FIELDS[$type]) || isset($layout->record_tables[$type])
 			|| in_array($type, [...lowered_layout::APPLICATION_HASH_MEMBERS, ...lowered_layout::HASH_MEMBERS], true)) return 'ptr';
+		if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type])) return '[' . lowered_layout::OPTIONAL_COLLECTION_WORDS[$type] . ' x i64]';
 		return match ($type) {
-			'optional_sequence', 'optional_owner_hash' => '[' . lowered_layout::OPTIONAL_COLLECTION_WORDS[$type] . ' x i64]',
 			'i8', 'u8' => 'i8', 'i16', 'u16' => 'i16', 'i32', 'u32' => 'i32', 'i64', 'u64' => 'i64', 'f64' => 'double',
-			'shared', 'weak', 'unique', 'method', 'nullable_string', 'hash_string', 'hash_int64', 'hash_byte', 'hash_string_int64', 'hash_string_string' => 'ptr',
+			'shared', 'weak', 'unique', 'method', 'nullable_string' => 'ptr',
 			'sequence' => '[3 x i64]',
 			default => str_starts_with($type, 'bytes_') ? '[' . substr($type, 6) . ' x i8]' : '%' . $type,
 		};

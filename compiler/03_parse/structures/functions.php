@@ -51,7 +51,7 @@ final class ast_call_statement extends ast_statement
 }
 
 /** Direct task consumption, such as return await read_value(). */
-final class ast_await_expression extends ast_discardable_expression
+final class ast_await_expression extends ast_expression
 {
 	public private(set) ast_call_expression $operand;
 
@@ -72,12 +72,12 @@ final class ast_await_expression extends ast_discardable_expression
 	}
 }
 
-/** Discard the result of an admitted effectful expression at a statement boundary. */
+/** Discard the result of an expression at a statement boundary. */
 final class ast_discard_statement extends ast_statement
 {
-	public private(set) ast_discardable_expression $value;
+	public private(set) ast_expression $value;
 
-	public function __construct(ast_discardable_expression $value, int $end /** uint32 */)
+	public function __construct(ast_expression $value, int $end /** uint32 */)
 	{
 		parent::__construct($value->start, $end);
 		$this->value = $value;
@@ -110,7 +110,7 @@ enum call_qualifier: int /** uint8 */
 }
 
 /** A named callable used as an argument. The target is resolved against the expected parameter type. */
-final class ast_callable_reference extends ast_expression
+final class ast_callable_reference extends ast_expression implements reference_call_site
 {
 	/** Native non-owning stable symbol or selected static implementation. */
 	private ?named_callable_target $target = null;
@@ -193,7 +193,7 @@ final class ast_closure_capture extends ast_local_declaration
 }
 
 /** Owns the signature and body while its enclosing function owns incremental preparation. */
-final class ast_lambda_expression extends ast_expression implements statement_return_target, reference_call_node, reference_call_target
+final class ast_lambda_expression extends ast_expression implements statement_return_target, reference_call_node, reference_call_target, reference_call_site
 {
 	use ast_parameter_list;
 
@@ -324,6 +324,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) ?collection_cardinality $cardinality = null;
 	/** Prepared fact: reselect each reached prefix after the next key effect. */
 	public private(set) bool $project_cardinality = false;
+	/** Prepared fact: first written argument which exits before invocation, or null for a reachable call. */
+	public private(set) ?int $terminal_argument /** ?uint32 */ = null;
 	/** Prepared fact: evaluating the receiver or an argument can suspend this coroutine. */
 	public bool $suspending_operands = false;
 	/** Prepared fact: a direct method reprojects its retained receiver after the awaited argument. */
@@ -471,14 +473,20 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		if (!($function instanceof ast_function_declaration || $function instanceof generic_call_binding) || count($conversions) !== count($this->arguments)) {
 			throw new \LogicException('Invalid settled call');
 		}
-		$result = $function->return_type_def();
-		$this->settle_value($result instanceof class_union_type_definition ? ($result->receiver_view($this) ?? $result) : $result, null);
+		$result = $this->terminal_argument === null ? $function->return_type_def() : return_behavior::discarded(false);
+		$this->settle_value($result->call_result_type($this), null);
 		$this->function_symbol = $instance ?? $symbol;
 		$this->ancestor_dispatch = $ancestor_dispatch;
 		if (!$ancestor_dispatch && ($function instanceof generic_call_binding ? $function->receiver !== null : $function->has_receiver()) && $this->receiver?->member_type()->receiver_record() !== null) {
 			$this->receiver_access = record_access::select($this->receiver);
 		}
 		$this->conversions = $conversions;
+	}
+
+	/** Later arguments remain subject to ordinary preparation. */
+	public function stop_at_argument(int $index /** uint32 */): void
+	{
+		$this->terminal_argument ??= $index;
 	}
 
 	/** Mark the retained receiver of a qualified cooperative call. */
@@ -544,6 +552,16 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		return $this->function_symbol?->direct_signature() ?? throw new \LogicException('Call target is not settled or was removed');
 	}
 
+	public function receiver_lifetime(): receiver_lifetime
+	{
+		return $this->reference_origin() === null ? receiver_lifetime::returned : receiver_lifetime::slot;
+	}
+
+	public function value_delivery(): value_delivery
+	{
+		return $this->receiver_lifetime() === receiver_lifetime::slot ? value_delivery::copy : value_delivery::construct;
+	}
+
 	/** Return the caller's bound slot when this call yields a reference to one argument. */
 	public function reference_origin(): ?ast_local_binding
 	{
@@ -551,14 +569,14 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$slot = $function instanceof ast_function_declaration ? $function->reference_return_origin : null;
 		if ($this->function_symbol instanceof ast_local_binding) {
 			$type = $this->function_symbol->type_def();
-			$signature = $type instanceof callback_type_definition ? $type : $type->signature;
+			$signature = $type->invocation_signature();
 			$slot = $signature->reference_origin;
 		}
-		if ($this->qualifier === call_qualifier::stored_value) $slot = $this->receiver->type_def()->signature->reference_origin;
+		if ($this->qualifier === call_qualifier::stored_value) $slot = $this->receiver->type_def()->invocation_signature()->reference_origin;
 		if ($slot === null) return null;
 		$index = $this instanceof ast_named_call ? array_search($slot, $this->named->slots, true) : $slot;
 		$argument = $index === false ? null : ($this->arguments[$index] ?? null);
-		return $argument instanceof ast_name_expression ? $argument->local_binding() : null;
+		return $argument?->reference_origin();
 	}
 
 	/** Lower only after the coordinator has settled all reachable implementations. */
@@ -606,6 +624,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->cardinality = null;
 		$this->project_cardinality = false;
 		$this->suspending_operands = false;
+		$this->terminal_argument = null;
 		$this->reproject_suspended_receiver = false;
 		$this->stable_reads = 0;
 		$this->library_alias = false;
@@ -957,6 +976,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** PROPERTIES */
 	public private(set) bool $exported = false;
+	/** Written #[Specialize] policy, retained on reparsed implementation headers. */
+	public private(set) bool $physical_specialization = false;
 	public private(set) ?library_projection_export $projection_export = null;
 
 	public private(set) bool $is_private;
@@ -976,6 +997,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public private(set) array $generic_arguments /** array<string,type_definition> */ = [];
 	/** Source-local return edge, before graph closure. */
 	public private(set) ?shared_generic_plan $generic_summary = null;
+	/** Source-local reason a valid symbolic operation has no shared implementation. */
+	public private(set) ?string $generic_failure = null;
 	/** Signature-only binding to the prepared declaration owned by this unit. */
 	public private(set) ?ast_function_declaration $shared_body = null;
 	/** Settled implementation or adapter convention after all sources join. */
@@ -1047,6 +1070,12 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** METHODS */
+	public function mark_specialized(int $start /** uint32 */): void
+	{
+		$this->physical_specialization = true;
+		$this->modifier_start = $start;
+	}
+
 	public function mark_exported(): void
 	{
 		$this->exported = true;
@@ -1057,9 +1086,10 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		$this->projection_export = $export;
 	}
 
-	public function summarize_generic(?shared_generic_plan $summary): void
+	public function summarize_generic(?shared_generic_plan $summary, ?string $failure = null): void
 	{
 		$this->generic_summary = $summary;
+		$this->generic_failure = $summary ? null : $failure;
 	}
 
 	public function bind_shared_body(?self $body): void
@@ -1143,7 +1173,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function supports_direct_borrow(): bool
 	{
 		return !$this->is_async && !$this->is_constructor()
-			&& !$this->has_virtual_dispatch() && !generator_type_definition::produces($this);
+			&& !$this->has_virtual_dispatch() && !ast_function_declaration::produces_iterator($this);
 	}
 
 	/** An explicitly final instance method with a single concrete implementation and no virtual slot. */
@@ -1261,6 +1291,7 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function reset_preparation(): void
 	{
 		$this->generic_summary = $this->shared_plan = $this->shared_body = null;
+		$this->generic_failure = null;
 		$this->projection_export = null;
 		$this->return_type_def = null;
 		$this->reference_return_origin = null;
@@ -1302,11 +1333,13 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function bind_generic_origin(self $origin): void
 	{
 		$this->generic_origin = $origin;
+		if ($origin->physical_specialization) $this->mark_specialized($origin->modifier_start);
 	}
 
 	public function bind_generic_method_origin(ast_function_declaration $origin): void
 	{
 		$this->generic_method_origin = $origin;
+		if ($origin->physical_specialization) $this->mark_specialized($origin->modifier_start);
 	}
 
 	public function generic_method_source(): ?ast_file_node
@@ -1371,6 +1404,12 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** STATIC METHODS */
+	/** Only an Iterator annotation defines a producer. Returning a cursor does not suspend an ordinary body. */
+	public static function produces_iterator(statement_return_target $function): bool
+	{
+		return $function instanceof self && $function->return_type_reference?->name === Iterator_Contract::NAME;
+	}
+
 	/** Test whether the bound types still include a placeholder. @param type_definition[] $arguments */
 	private static function has_symbolic_argument(array $arguments /** array<string,type_definition> */): bool
 	{

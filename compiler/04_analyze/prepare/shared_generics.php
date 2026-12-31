@@ -3,6 +3,45 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/generic_requirements.php';
+
+/** Physical demands on a shared receiver. The values preserve published call fingerprints. */
+enum generic_collection_projection: string
+{
+	case header = 'header';
+	case dense = 'vector';
+	case rows = 'rows';
+	case table = 'hash';
+	case sparse = 'sparse';
+}
+
+/** Preserve the original conversion site without keeping its syntax tree alive in callers. */
+final class integer_range_requirement
+{
+	private ?source_file $source;
+	private int $offset /** uint32 */;
+
+	public function __construct(private int $value /** int64 */, private string $binder, ?ast_node $site = null)
+	{
+		$this->source = $site?->source();
+		$this->offset = $site?->byte_start() ?? 0;
+	}
+
+	/** Installed signatures carry values alone. The importing source owns the diagnostic. */
+	public function at(ast_node $site): self
+	{
+		return new self($this->value, $this->binder, $site);
+	}
+
+	public function check(type_definition $type): void
+	{
+		if ($this->value < $type::MINIMUM || $this->value > $type::MAXIMUM) {
+			throw new diagnostic($this->source ?? throw new \LogicException('Unlocated integer range requirement'), $this->offset,
+				"Conversion is outside $type->name range (constant $this->value for $this->binder)");
+		}
+	}
+}
+
 /** Binders precede composed positions in first-use order. */
 final class shared_generic_plan
 {
@@ -15,10 +54,14 @@ final class shared_generic_plan
 
 	/** PROPERTIES */
 	public private(set) string $link_name;
-	/** Largest aligned element stride admitted by every private frame in this call chain. */
+	/** Smallest per-copy byte budget among fixed frames in this call chain, before padding. */
 	public private(set) ?int $scratch_limit = null;
+	/** Peak live snapshots in a chain forwarding one whole Element to a replacement. */
+	public private(set) ?int $replacement_snapshots = null;
 	/** Independent named copies can spill without constraining the caller's Element representation. */
 	public private(set) bool $staged_scratch = false;
+	/** A child requires projected inputs even though this relay has no applied storage of its own. */
+	public private(set) bool $projected_relay = false;
 
 	/** @var list<int> Required descriptor positions, sorted in declaration order. */
 	public private(set) array $needs = [];
@@ -28,28 +71,32 @@ final class shared_generic_plan
 	public private(set) array $callees = [];
 
 	/** CONSTRUCTOR */
-	/** @param list<int> $relay_slots @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks @param array<int,true> $writes @param array<int,int> $destinations */
+	/** @param list<int> $relay_slots @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks @param array<int,true> $writes @param array<int,int> $destinations
+	 * @param array<int,array<int,integer_range_requirement>> $ranges Checked constants indexed by binder position and value. */
 	public function __construct(public private(set) string $name, public private(set) array $inputs,
 		public private(set) ?int $result, public private(set) bool $worker_values,
 		public private(set) array $shapes, array $required = [], public private(set) int $snapshots = 0,
 		public private(set) array $edges = [], public private(set) int $cost = 0, public private(set) bool $storage_only = false,
-		public private(set) ?string $collection = null,
+		public private(set) ?generic_collection_projection $collection = null,
 		public private(set) bool $fixed_result = false, bool $removal = false, bool $replacement = false, public private(set) bool $key_snapshot = false,
 		public private(set) bool $table_only = false, public private(set) bool $whole = false,
 		public private(set) bool $equality = false, public private(set) bool $optional = false,
 		public private(set) ?record_projection $record = null,
 		public private(set) array $callbacks = [], public private(set) bool $vector_output = false, bool $insert = false,
-		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [], bool $inline_buffer = false)
+		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [], bool $inline_buffer = false,
+		public private(set) array $ranges = [], bool $presence = false)
 	{
 		$this->link_name = $name;
-		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots) & ~self::ALIGNMENT_PADDING;
+		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots);
 		if ($buffer) $this->uses[$inline_buffer ? 'inline-buffer' : 'buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
+		if ($presence) $this->uses['presence'] = true;
 		if ($insert) $this->uses['insert'] = true;
 		if ($replacement) $this->uses['replace'] = true;
+		if ($replacement && !$collection && !$record && !$shapes) $this->replacement_snapshots = $snapshots;
 		if ($removal) $this->uses['remove'] = true;
-		$needs = !$vector_output && !$callbacks && !$whole && $collection !== 'header' ? [$result] : $required;
+		$needs = !$vector_output && !$callbacks && !$whole && $collection !== generic_collection_projection::header ? [$result] : $required;
 		$this->needs = array_values(array_unique($needs));
 		sort($this->needs);
 	}
@@ -70,15 +117,29 @@ final class shared_generic_plan
 	public function allow_staged_scratch(): void
 	{
 		$this->staged_scratch = true;
+		// Only the local allocation can spill. Graph closure still adds every callee limit.
+		$this->scratch_limit = null;
+	}
+
+	/** A callee constrains the argument, never the number of bytes reserved in this frame. */
+	public function local_scratch_limit(): ?int
+	{
+		if (!$this->snapshots || $this->record) return null;
+		return intdiv(self::FRAME_BYTES, $this->snapshots) & ~self::ALIGNMENT_PADDING;
+	}
+
+	public function descriptor_limit(): ?int
+	{
+		return $this->scratch_limit === null ? null : $this->scratch_limit & ~self::ALIGNMENT_PADDING;
 	}
 
 	/** Charge each simultaneous inline owner in this frame. Independent staged copies can spill. */
 	public function fits_inline_argument(type_definition $type): bool
 	{
-		if (!$this->snapshots || $this->staged_scratch || !$type instanceof buffer_type_definition || !$type->inline) {
+		if ($this->scratch_limit === null || !$type instanceof buffer_type_definition || !$type->inline) {
 			return true;
 		}
-		return $type->storage_bound() + self::ALIGNMENT_PADDING <= intdiv(self::FRAME_BYTES, $this->snapshots);
+		return $type->storage_bound() + self::ALIGNMENT_PADDING <= $this->scratch_limit;
 	}
 
 	public function observe_call(self $child): void
@@ -119,6 +180,7 @@ final class shared_generic_plan
 		if (!self::fits($count)) return false;
 		$projection->reserve_snapshots($count);
 		$this->record = $projection;
+		$this->projected_relay = true;
 		$this->whole = false;
 		$this->scratch_limit = null;
 		$this->storage_only = false;
@@ -130,10 +192,13 @@ final class shared_generic_plan
 	 * @param array<string,shared_generic_plan> $plans */
 	public function settle_owners(ast_function_declaration $fn, array $plans, scope $symbols, ?Dependency_Watches $dependencies): bool
 	{
-		if (!$this->edges || !Generic_Policy::projected_locals()) return true;
+		if (!$this->edges) return true;
+		$locals = Generic_Policy::projected_locals();
 		$binders = record_projection::body_binders($fn) + ($this->record?->temporaries ?? []);
 		foreach ($this->edges as $edge) {
 			$record = $plans[$edge->target]->record;
+			if (($record?->fixed_references || $plans[$edge->target]->projected_relay) && !$this->record && !$this->project_relay($fn, $binders)) return false;
+			if (!$locals) continue;
 			if (!$record?->temporaries) {
 				$edge->binding?->clear_temporaries();
 				continue;
@@ -145,62 +210,20 @@ final class shared_generic_plan
 				if (!$this->record->owner($type, $binders)) return false;
 			}
 		}
-		foreach ($this->edges as $edge) if ($edge->binding && !$edge->settle($binders)) return false;
+		if ($locals) foreach ($this->edges as $edge) if ($edge->binding && !$edge->settle($binders)) return false;
 		return true;
 	}
 
-	/** @return array<string,physical_projection> Stable descriptor names in binder order. */
+	/** @return array<string,physical_projection> */
 	public function projections(): array
 	{
-		$providers = $this->value_projections();
-		foreach ($this->destinations as $index => $slot) $providers["slot$index"] = new physical_projection($slot, generic_projection::element, $index);
-		return $providers;
+		return Generic_Requirements::ordered($this);
 	}
 
 	/** @return array<string,physical_projection> */
 	public function value_projections(): array
 	{
-		// Projected calls already rebound every child layout through its own call edge.
-		// A transitive use says nothing about the caller's result binder.
-		if ($this->record) return $this->record->providers;
-		$layouts = [];
-		if (isset($this->uses['buffer'])) $layouts['layout' . $this->result] = new physical_projection($this->result, generic_projection::buffer);
-		if (isset($this->uses['inline-buffer'])) {
-			$layouts['inline_layout' . $this->result] = new physical_projection($this->result, generic_projection::inline_buffer);
-			$layouts['inline_codec' . $this->result] = new physical_projection($this->result, generic_projection::inline_codec);
-		}
-		return $layouts + $this->value_arguments();
-	}
-
-	/** @return array<string,physical_projection> */
-	private function value_arguments(): array
-	{
-		if ($this->callbacks || $this->vector_output) {
-			$providers = [];
-			foreach ($this->needs as $i) $providers["d$i"] = new physical_projection($i, generic_projection::element);
-			if ($this->vector_output) {
-				$providers['dv'] = new physical_projection($this->result, generic_projection::storage);
-				$providers['init'] = new physical_projection($this->result, generic_projection::initialize);
-			}
-			return $providers;
-		}
-		if ($this->collection === 'header') return [];
-		if ($this->collection === 'hash') {
-			$projections = $this->table_only ? [] : ['d0' => new physical_projection(0, generic_projection::element)];
-			if ($this->key_snapshot) $projections['d1'] = new physical_projection(1, generic_projection::storage);
-			$projections['table'] = new physical_projection(1, generic_projection::table);
-			if (isset($this->uses['entry'])) $projections['entry_table'] = new physical_projection(1, generic_projection::entry);
-			return $projections;
-		}
-		if (!$this->whole) {
-			$ordered = ['d0' => new physical_projection($this->result, generic_projection::element)];
-			if ($this->collection === 'vector' && isset($this->uses['stride'])) $ordered['stride0'] = new physical_projection($this->result, generic_projection::stride);
-			if ($this->equality) $ordered['eq'] = new physical_projection($this->result, generic_projection::equality);
-			return $ordered;
-		}
-		$ordered = [];
-		foreach ($this->needs as $i) $ordered["d$i"] = new physical_projection($i, $this->shapes ? generic_projection::storage : generic_projection::element);
-		return $ordered;
+		return Generic_Requirements::values($this);
 	}
 
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
@@ -208,8 +231,9 @@ final class shared_generic_plan
 	{
 		// Compare the ordered obligations by value across independent preparations.
 		$projections = array_map(static fn(physical_projection $projection): array => $projection->tuple(), $this->projections());
-		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $projections, $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
-			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? [])];
+		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $projections, $this->collection?->value, $this->fixed_result, $this->record?->places, $this->callbacks,
+			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? []),
+			$this->replacement_snapshots, $this->record?->fixed_references];
 	}
 
 	/** A composed descriptor comes from the actual argument at the corresponding input. */
@@ -220,21 +244,59 @@ final class shared_generic_plan
 		return $input === false ? null : ($edge->inputs[$input] ?? null);
 	}
 
+	/** Rebind each distinct constant once, including across cycles and repeated or permuted type arguments. */
+	public function forward_ranges(self $callee, generic_call_edge $edge): bool
+	{
+		$changed = false;
+		foreach ($edge->imported_ranges ?? $callee->ranges as $slot => $requirements) {
+			if (isset($edge->integers[$slot])) {
+				foreach ($requirements as $requirement) $requirement->check($edge->integers[$slot]);
+				continue;
+			}
+			$position = $edge->arguments[$slot];
+			if (!is_int($position)) throw new \LogicException('Unresolved integer argument in shared call');
+			foreach ($requirements as $value => $requirement) {
+				if (isset($this->ranges[$position][$value])) continue;
+				$this->ranges[$position][$value] = $requirement;
+				$changed = true;
+			}
+		}
+		return $changed;
+	}
+
+	/** Recheck every use, even when the algorithm was selected by a previous valid substitution. */
+	public function check_ranges(ast_function_declaration $origin, generic_call_binding|ast_function_declaration|null $binding): void
+	{
+		if (!$this->ranges || (!$binding && !$origin->generic_method_origin)) return;
+		if (!$binding) throw new diagnostic($origin->source(), $origin->byte_start(),
+			'Unsupported generic export: ' . $origin->name() . ' requires integer range evidence absent from the installed interface');
+		$arguments = record_projection::binders($binding);
+		foreach ($this->ranges as $slot => $requirements) {
+			$type = $arguments[$slot];
+			if ($type instanceof generic_parameter_type) continue;
+			foreach ($requirements as $requirement) $requirement->check($type);
+		}
+	}
+
 	/** Inherit confinement through calls until the graph stabilizes. */
 	public function inherit_contract(self $callee): bool
 	{
-		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit];
-		if (!$callee->staged_scratch && $callee->scratch_limit !== null) {
+		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit, $this->replacement_snapshots];
+		if ($callee->scratch_limit !== null) {
 			$this->scratch_limit = min($this->scratch_limit ?? self::FRAME_BYTES, $callee->scratch_limit);
 		}
+		if ($callee->replacement_snapshots !== null && !$this->collection && !$this->record && !$this->shapes
+			&& !$this->whole && !$callee->whole && !$this->callbacks) {
+			$this->replacement_snapshots = max($this->replacement_snapshots ?? $this->snapshots, $callee->replacement_snapshots);
+		}
 		if ($callee->collection || $callee->record) {
-			if ($this->collection === 'header' && $callee->collection === 'vector') $this->collection = 'vector';
+			if ($this->collection === generic_collection_projection::header && $callee->collection === generic_collection_projection::dense) $this->collection = generic_collection_projection::dense;
 			$this->key_snapshot = $this->key_snapshot || $callee->key_snapshot;
 			$this->uses += $callee->uses;
 		}
 		$this->worker_values = $this->worker_values && $callee->worker_values;
 		$this->storage_only = $this->storage_only && $callee->storage_only;
-		return $before !== [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit];
+		return $before !== [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit, $this->replacement_snapshots];
 	}
 
 	/** Propagate only physical demands through already admitted calls. */
@@ -332,11 +394,11 @@ final class Shared_Generics
 	/** @param array<string,ast_function_declaration> $methods */
 	public function __construct(private array $methods = [])
 	{
-		$this->policy = str_replace('unified-', '', Generic_Policy::current());
+		$this->policy = Generic_Policy::visibility();
 	}
 
 	/** METHODS */
-	/** Keep the specialized reference for declarations outside the measured address convention. */
+	/** Resolve the reachable shared graph before publishing a binding. */
 	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding|ast_function_declaration|null $binding,
 		?Dependency_Watches $dependencies = null): ?shared_generic_plan
 	{
@@ -345,7 +407,7 @@ final class Shared_Generics
 		$queue = [[$origin, array_keys(record_projection::binders($origin))]];
 		while ($queue) {
 			[$fn, $mapping] = array_pop($queue);
-			if (!$fn instanceof ast_function_declaration || !($summary = $fn->generic_summary)) return null;
+			if (!$fn instanceof ast_function_declaration || !($summary = $fn->generic_summary)) return Generic_Routes::unavailable($origin, 'plan.missing_summary', __METHOD__, __LINE__);
 			$name = $summary->name;
 			// A second independent use may substitute different arguments. Only a back edge must close.
 			if ($mapping === null) {
@@ -353,7 +415,25 @@ final class Shared_Generics
 				$postorder[] = $name;
 				continue;
 			}
-			if (isset($active[$name]) && $mapping !== $active[$name]) return null;
+			if (isset($active[$name])) {
+				// Compose only the cycle. An outer caller may have supplied the same actual
+				// for two independent binders, concealing a changed recursive argument.
+				$identity = array_keys(record_projection::binders($fn));
+				$mapping = array_slice($mapping, 0, count($identity));
+				foreach (array_reverse($active, true) as $ancestor => $arguments) {
+					if ($ancestor === $name) break;
+					foreach ($mapping as $i => $slot) {
+						if (is_int($slot)) $mapping[$i] = $arguments[$slot] ?? null;
+					}
+				}
+				if ($mapping !== $identity) {
+					Generic_Routes::decline($fn, 'plan.recursive_mapping', __METHOD__, __LINE__);
+					throw new diagnostic($fn->source(), $fn->byte_start(), $fn->generic_method_origin
+						? 'Recursive generic method calls cannot change the specialization: ' . $name
+						: 'Recursive generic calls cannot change the type argument: func:' . $name);
+				}
+				continue;
+			}
 			if (isset($pending[$name]) || isset($this->plans[$name])) continue;
 			if ($fn instanceof library_generic || ($fn->generic_method_origin && $fn->parent->generic_origin->installed)) {
 				$this->plans[$name] = $summary;
@@ -368,46 +448,58 @@ final class Shared_Generics
 			foreach ($summary->edges as $edge) {
 				$target = $this->methods[$edge->target] ?? $fn->root()->type_availability->imported('func:' . $edge->target) ?? $symbols->resolve('func:' . $edge->target);
 				$child = $target?->generic_summary;
-				if (!$child || ($child->destinations && $summary->shapes)
-					|| $child->callbacks || $child->vector_output || ($child->equality && !$summary->record) || $child->optional) return null;
+				if (!$child) {
+					$chain = [];
+					foreach ($active as $ancestor => $_) {
+						$caller = $owners[$ancestor];
+						$chain[] = ($caller->generic_method_origin ?? $caller)->short_name;
+					}
+					$chain[] = ($target?->generic_method_origin ?? $target)?->short_name ?? $edge->target;
+					$context = implode(' -> ', $chain) . ($target?->generic_failure ? " ($target->generic_failure)" : '');
+					return Generic_Routes::unavailable($fn, 'plan.child_summary', __METHOD__, __LINE__, $context);
+				}
+				if ($child->destinations && $summary->shapes) return Generic_Routes::unavailable($fn, 'plan.child_destination', __METHOD__, __LINE__);
+				if ($child->callbacks && !$summary->callbacks) return Generic_Routes::unavailable($fn, 'plan.child_callback', __METHOD__, __LINE__);
+				if ($child->vector_output) return Generic_Routes::unavailable($fn, 'plan.child_output', __METHOD__, __LINE__);
+				if ($child->equality && !$summary->record) return Generic_Routes::unavailable($fn, 'plan.child_equality', __METHOD__, __LINE__);
+				if ($child->optional) return Generic_Routes::unavailable($fn, 'plan.child_optional', __METHOD__, __LINE__);
 				// Projected calls bind their own places. A method can use a buffer internally
 				// even when the caller passes only an ordinary record receiver.
-				if (!$child->record && !$edge->same_receiver && $edge->collection !== ($child->collection !== null)) return null;
-				$next = [];
-				foreach ($edge->arguments as $argument) $next[] = is_int($argument) ? ($mapping[$argument] ?? $name . '#' . $argument) : $argument;
-				$queue[] = [$target, $next];
+				if (!$child->record && !$edge->same_receiver && $edge->collection !== ($child->collection !== null)) return Generic_Routes::unavailable($fn, 'plan.collection_edge', __METHOD__, __LINE__);
+				$queue[] = [$target, $edge->arguments];
 			}
 		}
 		$plans = $pending + $this->plans;
 		foreach ($postorder as $name) {
-			if (!$pending[$name]->settle_owners($owners[$name], $plans, $symbols, $dependencies)) return null;
+			if (!$pending[$name]->settle_owners($owners[$name], $plans, $symbols, $dependencies)) return Generic_Routes::unavailable($owners[$name], 'plan.owner_binding', __METHOD__, __LINE__);
 		}
 		do {
 			$changed = false;
 			foreach (array_reverse($pending) as $plan) {
 				foreach ($plan->edges as $edge) {
 					$child = $pending[$edge->target] ?? $this->plans[$edge->target];
-					if ($plan->staged_scratch && !$child->staged_scratch && $child->scratch_limit !== null) return null;
 					if ($child->record?->temporaries && (!$plan->record
-						|| array_diff_key($child->record->temporaries, $edge->arguments))) return null;
+						|| array_diff_key($child->record->temporaries, $edge->arguments))) return Generic_Routes::unavailable($origin, 'plan.temporary_forwarding', __METHOD__, __LINE__);
 					if ($plan->record) {
 						$before = $plan->record->demand_count();
-						if (!$plan->record->forwards($child, $edge)) return null;
+						if (!$plan->record->forwards($child, $edge)) return Generic_Routes::unavailable($origin, 'plan.record_forwarding', __METHOD__, __LINE__);
 						if ($plan->record->demand_count() !== $before) $changed = true;
 					}
-					if ($plan->whole) {
-						if ((!$child->storage_only && !$child->destinations) || $child->collection || $child->record) return null;
-						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) === null) return null;
+					if ($plan->whole || $plan->callbacks) {
+						// Only composed shapes forward storage alone. Ordinary binders supply full Element descriptors.
+						if (($plan->shapes && !$child->storage_only && !$child->destinations) || $child->collection || $child->record) return Generic_Routes::unavailable($origin, 'plan.whole_call', __METHOD__, __LINE__);
+						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) === null) return Generic_Routes::unavailable($origin, 'plan.whole_slot', __METHOD__, __LINE__);
 						if ($plan->propagate($child, $edge)) $changed = true;
 					}
-					if ($child->whole && !$plan->whole && !$plan->record) {
-						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) !== $plan->result) return null;
+					if ($child->whole && !$plan->whole && !$plan->callbacks && !$plan->record) {
+						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) !== $plan->result) return Generic_Routes::unavailable($origin, 'plan.result_slot', __METHOD__, __LINE__);
 					}
-					if ($plan->record || $plan->whole || $child->whole || $child->destinations) $plan->observe_call($child);
-					if ($edge->collection && !$plan->record && $child->collection !== 'header') {
-						if ($child->collection === 'vector' && $edge->arguments !== [$plan->result]) return null;
-						if ($plan->collection !== $child->collection && !($plan->collection === 'header' && $child->collection === 'vector')) return null;
+					if ($plan->record || $plan->whole || $plan->callbacks || $child->whole || $child->destinations) $plan->observe_call($child);
+					if ($edge->collection && !$plan->record && $child->collection !== generic_collection_projection::header) {
+						if ($child->collection === generic_collection_projection::dense && $edge->arguments !== [$plan->result]) return Generic_Routes::unavailable($origin, 'plan.dense_arguments', __METHOD__, __LINE__);
+						if ($plan->collection !== $child->collection && !($plan->collection === generic_collection_projection::header && $child->collection === generic_collection_projection::dense)) return Generic_Routes::unavailable($origin, 'plan.collection_projection', __METHOD__, __LINE__);
 					}
+					if ($plan->forward_ranges($child, $edge)) $changed = true;
 					if ($plan->inherit_contract($child)) $changed = true;
 				}
 			}
@@ -422,16 +514,18 @@ final class Shared_Generics
 			}
 		}
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
+		$root->check_ranges($origin, $binding);
 		if (!$root->record?->temporaries && $binding instanceof generic_call_binding) $binding->clear_temporaries();
 		if ($root->record?->temporaries && (!$binding instanceof generic_call_binding || !$dependencies
-			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return null;
+			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return Generic_Routes::unavailable($origin, 'plan.temporary_binding', __METHOD__, __LINE__);
 		if ($binding instanceof ast_function_declaration || $binding?->receiver || ($binding && $root->record
-			&& ($root->record->temporaries || Collection_Roles::mask($origin->return_type_def())))) {
-			if (!$root->record?->supplies($binding, $root->uses)) return null;
-		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return null;
+			&& ($root->projected_relay || $root->record->fixed_references || $root->record->temporaries || $root->record->has_members() || Collection_Roles::mask($origin->return_type_def())))) {
+			if (!$root->record?->supplies($binding, $root->uses)) return Generic_Routes::unavailable($origin, 'plan.record_provider', __METHOD__, __LINE__);
+		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return Generic_Routes::unavailable($origin, 'plan.provider', __METHOD__, __LINE__);
 		$this->plans += $pending;
 		$this->owners += $owners;
 		if ($this->policy !== 'shared' && $binding instanceof generic_call_binding) $this->roots[$source][$root_name] = ($this->roots[$source][$root_name] ?? 0) + 1;
+		Generic_Routes::record($origin, 'shared', $binding === null ? 'plan.export' : 'plan.bound', __METHOD__, __LINE__);
 		return $root;
 	}
 

@@ -529,7 +529,7 @@ final class scalar_signature
 		$this->shared = $plan;
 		foreach ($plan->projections() as $reference) {
 			$type = $binding->projection_type($plan, $reference);
-			$result = $reference->slot === ($plan->collection === 'hash' ? 0 : $plan->result);
+			$result = $reference->slot === ($plan->collection === generic_collection_projection::table ? 0 : $plan->result);
 			$this->bind_projection(projection_binding::resolve($plan, $reference, $type, $result));
 		}
 		if (!$plan->storage_only) {
@@ -539,9 +539,9 @@ final class scalar_signature
 			$input = $binding->parameter_type($index)->inputs[0];
 			$transport = $borrow || Lowered_Declarations::shared_slot($input) ? 'address'
 				: (Scalar_Function_Lowering::vector_word($input) ?? 'i64');
-			$this->adapters[$index] = $transport . ($binding->parameter_type($index)->result === type_bool::instance() ? '_flag' : '');
+			$this->adapters[$index] = $transport . (Scalar_Function_Lowering::vector_word($binding->parameter_type($index)->result) === 'u8' ? '_flag' : '');
 		}
-		if ($plan->callbacks || $plan->vector_output) $this->result_slot = $binding->return_type_def() === type_bool::instance() ? 'u8' : 'i64';
+		if ($plan->callbacks || $plan->vector_output) $this->result_slot = Scalar_Function_Lowering::vector_word($binding->return_type_def()) === 'u8' ? 'u8' : 'i64';
 		if ($plan->fixed_result) $this->result_slot = 'i64';
 	}
 
@@ -588,7 +588,7 @@ final class scalar_signature
 	/** A transparent managed input uses its single member's descriptor. */
 	private function bind_input_member(int $index /** uint32 */, type_definition $type): void
 	{
-		if (Lowered_Declarations::managed_record($type) && !Element_Provider::composed_record($type)) {
+		if (Lowered_Declarations::managed_record($type) && !Element_Provider::record_transfer($type)) {
 			$this->input_members[$index] = current($type->declaration->fields)->short_name;
 		}
 	}
@@ -638,7 +638,7 @@ final class scalar_signature
 	public function owned_task_result(): bool
 	{
 		return $this->async && !$this->task_slot && ($this->record_table !== null
-			|| in_array($this->output, ['sequence', 'vector', 'hash_int64'], true) || isset(type_registry::BOXED_STORAGE[$this->output]));
+			|| $this->output === 'sequence' || isset(type_registry::BOXED_STORAGE[$this->output]));
 	}
 
 	public function boxed_result(): bool
@@ -1112,6 +1112,14 @@ final class scalar_function
 			}
 			if ($step instanceof lowered_string_echo) {
 				$text .= "  echo.string {$step->place->name}\n";
+				continue;
+			}
+			if ($step instanceof lowered_literal_comparison) {
+				$mode = $step->ordered ? 'ordered' : 'equal';
+				$bytes = 'bytes.' . bin2hex($step->bytes);
+				$owner = $step->owner->name;
+				$operands = $step->literal_left ? "$bytes, $owner" : "$owner, $bytes";
+				$text .= "  $step->result = compare.literal.$mode $operands\n";
 				continue;
 			}
 			if ($step instanceof lowered_output) {

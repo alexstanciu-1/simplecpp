@@ -65,6 +65,27 @@ function verify_identity_retirement(string $app): void
 	$write($cycle);
 	$current = $compiler->frontend($app, $current);
 	verify($check($current) === $message && $check($compiler->frontend($app)) === $message, 'Restored cycle diagnostics differ');
+
+	// The collection and callback swap positions between map and filter.
+	$transform = <<<'PHS'
+function step(int $n):int {return $n;}
+function keep(int $n):bool {return $n > 0;}
+function &selectSlot(int &$n):int {
+    $items vector<int> = [2,3];
+    $mapped = array_map(step(...), $items);
+    $kept = array_filter($mapped, keep(...));
+    return $n;
+}
+PHS;
+	foreach ([$transform, str_replace('int {return $n;}', 'int {return selectSlot($n);}', $transform),
+		$transform, str_replace('return $n >', 'return selectSlot($n) >', $transform), $transform] as $i => $source) {
+		$write($source);
+		$current = $compiler->frontend($app, $current);
+		$message = $check($current);
+		verify($message === $check($compiler->frontend($app)), 'Transform cycle differs from fresh preparation');
+		verify($i % 2 ? str_contains($message, 'Recursive reference return is unsupported: selectSlot') : $message === '',
+			"Unexpected transform cycle result at edit $i $message");
+	}
 }
 
 /** Emitting a later unit must neither reuse its predecessor's bindings nor retain its syntax. */

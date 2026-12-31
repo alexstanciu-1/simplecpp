@@ -24,6 +24,18 @@ interface reference_call_target
 	public function cycle_callee(): ?reference_call_node;
 }
 
+/** Deferred signature grouping covers callable producers and the invocations that use them. */
+interface reference_call_site {
+}
+
+/** Preparation has already identified the actual callback and the lexical caller. */
+final class reference_invocation implements reference_call_site
+{
+	public function __construct(public private(set) reference_call_node $caller, public private(set) callable_signature_source $source)
+	{
+	}
+}
+
 /** A prepared call borrows one target. Only direct calls have a declared function signature. */
 interface prepared_call_target
 {
@@ -109,8 +121,8 @@ final class Dependency_Watches
 
 	/** @var array<int,ast_function_body> Roots containing named or concrete closure reference returns. */
 	private array $reference_callers /** array<int,ast_function_body> */ = [];
-	/** @var array<int,list<ast_expression>> Sites owned by each live prepared body. */
-	private array $callable_sites /** array<int,list<ast_expression>> */ = [];
+	/** @var array<int,list<reference_call_site>> Sites owned by each live prepared body. */
+	private array $callable_sites /** array<int,list<reference_call_site>> */ = [];
 	private bool $reference_cycles_checked = false;
 	/**
 	 * Identities of live bodies that directly publish an owning receiver.
@@ -240,8 +252,14 @@ final class Dependency_Watches
 		}
 	}
 
+	/** Record the invocation using the binding selected for this operation, independent of argument order. */
+	public function invocation(ast_function_body $owner, reference_call_node $caller, callable_signature_source $source): void
+	{
+		$this->callable_site($owner, new reference_invocation($caller, $source));
+	}
+
 	/** Defer exact-signature grouping until a reference-return root actually needs cycle validation. */
-	public function callable_site(ast_function_body $owner, ast_lambda_expression|ast_callable_reference|ast_call_expression $site): void
+	public function callable_site(ast_function_body $owner, reference_call_site $site): void
 	{
 		$id = spl_object_id($owner);
 		if (!isset($this->callable_sites[$id]) && !$this->targets->offsetExists($owner)) $this->targets[$owner] = new \SplObjectStorage();
@@ -496,22 +514,17 @@ final class Reference_Call_Cycles
 	/**
 	 * Build one graph node per exact signature and callable representation before checking recursive components.
 	 * @param array<int,ast_function_body> $roots
-	 * @param array<int,list<ast_expression>> $sites
+	 * @param array<int,list<reference_call_site>> $sites
 	 */
-	public function validate(array $roots /** array<int,ast_function_body> */, array $sites /** array<int,list<ast_expression>> */): void
+	public function validate(array $roots /** array<int,ast_function_body> */, array $sites /** array<int,list<reference_call_site>> */): void
 	{
 		// Keep both canonical identities live while edges are indexed, including pointer-only targets.
 		$groups = [];
 		foreach ($sites as $body_sites) {
 			foreach ($body_sites as $site) {
-				if ($site instanceof ast_call_expression) {
-					$type = $site->runtime_binding() instanceof collection_transform_function ? $site->arguments[1]->type_def()
-						: ($site->qualifier === call_qualifier::stored_value ? $site->receiver : $site->callable_binding())->type_def();
-					$owned = $type instanceof owned_callable_type;
-					$group = callable_signature_index::element($owned ? $type->signature : $type);
-					$caller = $site->parent;
-					while (!($caller instanceof ast_function_body || $caller instanceof ast_lambda_expression)) $caller = $caller->parent;
-					$this->edge($caller, $owned ? $group : $group->signature);
+				if ($site instanceof reference_invocation) {
+					$group = callable_signature_index::element($site->source->invocation_signature());
+					$this->edge($site->caller, $site->source instanceof stored_callable_source ? $group : $group->signature);
 				} elseif ($site instanceof ast_callable_reference) {
 					$target = $site->implementation()->body();
 					$group = callable_signature_index::element($site->type_def());

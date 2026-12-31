@@ -1,0 +1,12 @@
+function keep<T>(T $x):T { return $x; }
+#[Specialize]
+function local<T>(T $x):T { return $x; }
+#[Specialize]
+function relay<T>(T $x):T { return keep<T>($x); }
+
+data struct Box<A> {
+    public A $value;
+    public function read<B>(B $unused):A { return $this->value; }
+    #[Specialize]
+    public function fetch<B>(B $unused):A { return $this->value; }
+}

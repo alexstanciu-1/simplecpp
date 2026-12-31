@@ -51,6 +51,8 @@ final class lowered_task_frame_plan
 			['kind' => 'i32', 'offset' => 52, 'role' => 'active_cleanup'],
 		];
 		if ($body->signature->direct_task_staging()) $this->places['output.slot'] = $this->add_slot('ptr', 'caller_staging');
+		// Only the private packed provider can retain a box across suspension.
+		$boxed_slots = inline_box_type_definition::has_private_packed_history() ? type_registry::BOXED_STORAGE : [];
 		$buffer_records = [];
 		$frame_records = [];
 		$record_output = $body->signature->record_result && $body->signature->direct_task_staging();
@@ -65,8 +67,8 @@ final class lowered_task_frame_plan
 				$buffer_records[$type] = $this->buffer_inputs[$index];
 				continue;
 			}
-			if ($mode === 'snapshot' && isset(type_registry::BOXED_STORAGE[$type]) && inline_box_type_definition::has_private_packed_history()) {
-				$this->places["p$index"] = $this->add_slot($type, 'owned_input', type_registry::BOXED_STORAGE[$type]['size']);
+			if ($mode === 'snapshot' && isset($boxed_slots[$type])) {
+				$this->places["p$index"] = $this->add_slot($type, 'owned_input', $boxed_slots[$type]['size']);
 				$this->owned_inputs[$index] = $type;
 				continue;
 			}
@@ -141,11 +143,12 @@ final class lowered_task_frame_plan
 				$this->places[$place->name] = $this->add_slot($place->type, 'construction', $slot->stride, $slot->alignment);
 				continue;
 			}
-			// A local dense integer vector uses the same compact owner as a captured or staged vector.
-			// Its existing lexical guards, not the frame input cleanup, retire its buffer.
+			// A local uses the same qualified compact fields as a staged collection.
+			// Its existing lexical guards, not the frame input cleanup, retire its buffers.
 			if (!isset($buffer_records[$place->type]) && $record?->managed_value
-				&& array_keys($record->fields) === ['items'] && $record->physical_fields() === ['items' => ['i64', 32, 0]]) {
-				$buffer_records[$place->type] = ['fields' => ['i64'], 'bytes' => compact_buffer::bytes('i64')];
+				&& ($fields = self::collection_fields($record, capture: false)) !== []) {
+				$buffer_records[$place->type] = ['fields' => $fields,
+					'bytes' => array_sum(array_map(compact_buffer::bytes(...), $fields))];
 			}
 			if (isset($buffer_records[$place->type])) {
 				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', $buffer_records[$place->type]['bytes']);
@@ -159,8 +162,8 @@ final class lowered_task_frame_plan
 				$this->places[$place->name] = $this->add_slot($place->type, 'record_local', count($record->fields) * 8);
 				continue;
 			}
-			if (isset(type_registry::BOXED_STORAGE[$place->type]) && inline_box_type_definition::has_private_packed_history()) {
-				$this->places[$place->name] = $this->add_slot($place->type, 'owned_local', type_registry::BOXED_STORAGE[$place->type]['size']);
+			if (isset($boxed_slots[$place->type])) {
+				$this->places[$place->name] = $this->add_slot($place->type, 'owned_local', $boxed_slots[$place->type]['size']);
 				continue;
 			}
 			$kind = match ($place->type) {

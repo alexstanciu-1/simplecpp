@@ -132,16 +132,18 @@ function prepareRuntime(mixed $metadata, mixed $publication, array $facts): arra
 /** Plain numeric leaves cross the native boundary by value; storage-bearing leaves are borrowed. */
 function structuralEncoderInputs(array $plan): array {
     $inputs = [];
-    foreach (['int64', 'bool_t', 'float64'] as $type) {
-        if (hasType($plan, $type) || hasValue($plan, $type)) $inputs[$type] = $type;
+    $sources = $plan['source_types'];
+    foreach ([$sources->int ?? null, $sources->bool ?? null, $sources->float ?? null] as $type) {
+        if ($type !== null) $inputs[$type] = $type;
     }
-    if (isset($plan['string'])) $inputs['string'] = 'const string&';
+    if (isset($sources->string)) $inputs[$sources->string] = "const {$sources->string}&";
+    $optionalPayloads = $inputs;
     foreach ($plan['boxed']['families'] ?? [] as $family) {
         $type = $family['name'];
         $inputs[$type] = "const $type&";
     }
     foreach ($plan['carriers'] ?? [] as $carrier) {
-        if ($carrier['family'] !== 'nullable' || !in_array($carrier['payload'], ['int64', 'bool_t', 'float64', 'string'], true)) continue;
+        if ($carrier['family'] !== 'nullable' || !isset($optionalPayloads[$carrier['payload']])) continue;
         $type = $carrier['name'];
         $inputs[$type] = "const $type&";
     }
@@ -483,11 +485,12 @@ function prepareString(mixed $metadata, mixed $publication, array $registry, arr
             'result' => $writes ? 'void' : $row->$element, 'result_category' => 'value', 'can_fail' => true];
         array_push($requires, $row->key, $row->$element);
     }
+    $valueKinds = array_column($plan['values'], 'kind', 'name');
     foreach (names($p->explicit_formatters ?? [], 'Duplicate explicit formatter') as $source) {
         $row = at(at($m, 'explicit_formatters'), $source);
         fields($row, ['policy', 'symbol']);
-        $policy = hasType($plan, $source) ? 'decimal_integer' : match ($source) {
-            'bool_t' => 'boolean_words', 'float64' => 'decimal_float', 'null_t' => 'null_word', default => null,
+        $policy = hasType($plan, $source) ? 'decimal_integer' : match ($valueKinds[$source] ?? null) {
+            'boolean' => 'boolean_words', 'floating' => 'decimal_float', 'null' => 'null_word', default => null,
         };
         requireThat((hasType($plan, $source) || hasValue($plan, $source)) && ($policy === 'null_word' || in_array($policy, $casts, true)),
             'Explicit formatter requires a published scalar and enabled text policy');

@@ -38,7 +38,18 @@ final class Cpp_Scalar_Uses
 				$this->body($step->body);
 			} elseif ($step instanceof lowered_callback_view) {
 				foreach ($step->closure->captures as $capture) $this->count($capture);
-			} elseif ($step instanceof lowered_hash_slot) $this->count($step->key);
+			} elseif ($step instanceof lowered_hash_slot || $step instanceof lowered_position_lookup) $this->count($step->key);
+			elseif ($step instanceof lowered_position_index) {
+				$this->count($step->strategy);
+				if ($step->budget !== null) $this->count($step->budget);
+			} elseif ($step instanceof lowered_cursor_open) {
+				if ($step->capture !== null) $this->count($step->capture);
+				foreach ($step->arguments as $argument) $this->count($argument);
+			} elseif ($step instanceof lowered_segment_value_slot) $this->count($step->position);
+			elseif ($step instanceof lowered_batch_entry || $step instanceof lowered_batch_finish) {
+				if ($step instanceof lowered_batch_entry) $this->count($step->count);
+				$this->count($step->workers);
+			}
 			elseif ($step instanceof lowered_destination_append) {
 				foreach ($step->fields as $field) $this->count($field);
 			} elseif ($step instanceof lowered_buffer_range) {
@@ -51,9 +62,12 @@ final class Cpp_Scalar_Uses
 			}
 			elseif ($step instanceof collection_leaf) $this->count($step->index);
 			elseif ($step instanceof collection_word_result) $this->count($step->word);
-			elseif ($step instanceof lowered_vector_binding || $step instanceof lowered_sequence_op) $this->count($step->index);
-			elseif ($step instanceof lowered_exit || $step instanceof scalar_store) $this->count($step->value);
-			elseif ($step instanceof lowered_branch) {
+			elseif ($step instanceof lowered_vector_binding) {
+				$this->count($step->source);
+				$this->count($step->index);
+			} elseif ($step instanceof lowered_segment_slot || $step instanceof lowered_sequence_op) $this->count($step->index);
+			elseif ($step instanceof lowered_exit || $step instanceof scalar_store || $step instanceof lowered_string_format) $this->count($step->value);
+			elseif ($step instanceof lowered_branch || $step instanceof integer_quotient) {
 				$this->count($step->left);
 				$this->count($step->right);
 			} elseif ($step instanceof lowered_runtime_call) {

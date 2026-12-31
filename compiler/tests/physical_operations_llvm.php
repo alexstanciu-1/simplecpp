@@ -51,7 +51,6 @@ function verify_llvm_operations(string $work, string $stage, string $sdk, string
 		: trim(file_get_contents("$sdk/current"));
 	$app = "$work/app";
 	file_put_contents("$app/module.json", json_encode(['name'=>'app', 'general_api'=>true, 'sources'=>['main.phs']], JSON_THROW_ON_ERROR));
-	file_put_contents("$app/main.phs", $source);
 	putenv('SCPP_GENERIC_VISIBILITY=shared');
 	foreach (['llvm2'=>true, 'llvm'=>false] as $backend => $runtime_2) {
 		$root = $runtime_2 ? $stage : dirname(__DIR__, 2);
@@ -60,7 +59,7 @@ function verify_llvm_operations(string $work, string $stage, string $sdk, string
 			: ['sdk'=>['root'=>$sdk, 'sha256'=>$pin], 'llvm_independent'=>false, 'cxx'=>'clang++', 'flags'=>['-std=c++23', '-stdlib=libc++', '-O1']];
 		$config['cache'] = "$work/$backend-cache";
 		foreach (['concrete'=>0, 'shared'=>1] as $route => $shared) {
-			putenv("SCPP_SHARED_GENERICS=$shared");
+			file_put_contents("$app/main.phs", operations_source($source, (bool)$shared));
 			$out = "$work/$backend-$route";
 			mkdir($out);
 			file_put_contents("$out/config.json", json_encode($config, JSON_THROW_ON_ERROR));

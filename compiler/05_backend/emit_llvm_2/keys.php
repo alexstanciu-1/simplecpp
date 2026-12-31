@@ -109,20 +109,18 @@ IR;
 	private function value_equality(lowered_descriptor $binding): string
 	{
 		$id = $binding->name;
-		$kind = $binding->slot;
-		$nullable = lowered_layout::nullable_word_name($kind);
-		if (!$nullable && $kind !== 'f64') return $this->key_operation($binding);
+		$recipe = $this->descriptors[$id] ?? null;
+		if ($recipe === true) return $this->key_operation($binding);
+		if (!$recipe instanceof lowered_equality) throw new \LogicException("Missing equality descriptor $id");
 		$name = "@physical.$id";
 		if (isset($this->globals[$name])) return $name;
 		$body = "define internal i64 $name(ptr %a, ptr %b) nounwind {\nentry:\n";
 		$left = '%a';
 		$right = '%b';
-		$payload = 'i64';
-		if ($nullable) {
-			$layout = lowered_layout::scalar_carrier($kind);
+		if ($recipe->carrier !== null) {
+			$layout = lowered_layout::scalar_carrier($recipe->carrier);
 			$record = $this->record_type($layout);
-			$state = $this->member_type($layout, 'present');
-			$payload = $this->member_type($layout, 'payload');
+			$state = "i$recipe->presence_bits";
 			$present = $layout->indices['present'];
 			$field = $layout->indices['payload'];
 			$body .= <<<IR
@@ -148,9 +146,8 @@ IR;
 			$left = '%a.payload';
 			$right = '%b.payload';
 		}
-		$floating = $kind === 'f64' || lowered_layout::SPLIT_PAYLOADS[$kind] === type_float64::class;
-		if ($floating) $payload = 'double';
-		$compare = $floating ? 'fcmp oeq' : 'icmp eq';
+		$payload = $recipe->floating ? 'double' : "i$recipe->bits";
+		$compare = $recipe->floating ? 'fcmp oeq' : 'icmp eq';
 		$this->globals[$name] = $body . <<<IR
   %x = load $payload, ptr $left, align 1
   %y = load $payload, ptr $right, align 1

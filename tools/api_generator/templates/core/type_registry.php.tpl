@@ -28,9 +28,9 @@ enum integer_strategy
 final class type_registry
 {
 	public const int INTEGER_COMMON_MAX = @integer_common_max@;
-	public const array INTEGER_COMPOUNDS = [@integer_compounds@];
-	public const array INTEGER_WORD_COMPOUNDS = [@integer_word_compounds@];
-	public const array INTEGER_ARITHMETIC = [@integer_arithmetic@];
+	public const array INTEGER_UNARY = [@integer_unary@];
+	public const array INTEGER_UPDATES = [@integer_updates@];
+	public const bool INTEGER_CONDITION = @integer_condition@;
 	public const array COLLECTION_TRANSPORT = @collection_transport@;
 	public const array COLLECTION_ROLES = @collection_roles@;
 	public const array STANDARD_COLLECTIONS = @standard_collections@;
@@ -40,6 +40,7 @@ final class type_registry
 	public const array GENERIC_IMPLICATIONS = @generic_implications@;
 	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;
 	public const array STRING_PROVIDER = @string_provider@;
+	public const array COLLECTION_LITERAL_DEFAULTS = @collection_literal_defaults@;
 	public const array BOXED_STORAGE = @boxed_storage@;
 	public const ?array INLINE_BOXED_SCALARS = @inline_boxed_scalars@;
 	public const array PRECOMPILED_OPTIONALS = @precompiled_optionals@;
@@ -72,6 +73,7 @@ final class type_registry
 	public const bool HAS_MT_SEGMENTS = @mt_available@;
 	public const bool HAS_ASYNC_FRAMES = @async_available@;
 	public const bool COOPERATIVE_WORD_FRAMES = @cooperative_word_frames@;
+	public const array COOPERATIVE_DELIVERY = [@cooperative_delivery@];
 
 	/** Destruction of a fully constructed native storage slot. */
 	public static function native_destructor(string $storage): ?native_destructor
@@ -143,6 +145,19 @@ final class type_registry
 		};
 	}
 
+	/** Canonical promotion peer published by the current numeric module. */
+	public static function is_integer_word(type_definition $type): bool
+	{
+		return $type === self::integer();
+	}
+
+	/** Only active arithmetic providers qualify, independently of storage width. */
+	public static function is_integer_provider(type_definition $type): bool
+	{
+		$family = self::numeric_promotion_family($type);
+		return $family === 1 || $family === 2;
+	}
+
 	/** Choose private enum storage from the generated widths, including module-gated source types. */
 	public static function compact_enum_storage(int $minimum /** int64 */, int $maximum /** int64 */): type_definition
 	{
@@ -161,14 +176,28 @@ final class type_registry
 		};
 	}
 
-	/** One Integer binder and the canonical integer word, in either order. */
-	public static function integer_promotion(binary_operator $operator, bool $compound, bool $left_binder,
-		?int &$left_conversion, ?int &$right_conversion, ?int &$write_back): ?type_definition
+	/** Universal calculation result before write-back. Both binder positions denote the same parameter. */
+	public static function integer_guarantee(binary_operator $operator, bool $left_binder, bool $right_binder, bool $compound = false): ?string
 	{
-		if (!in_array($operator, self::INTEGER_ARITHMETIC, true)) return null;
-		if ($compound && !in_array($operator, $left_binder ? self::INTEGER_COMPOUNDS : self::INTEGER_WORD_COMPOUNDS, true)) return null;
+		return match (true) {
+@integer_guarantees@			default => null,
+		};
+	}
+
+	/** A result role describes the calculation before any narrowing store. Shifts
+	 * preserve the left domain and use the right operand as an independent count. */
+	public static function integer_promotion(binary_operator $operator, bool $compound, bool $left_binder,
+		bool $right_binder, type_definition $binder, ?int &$left_conversion, ?int &$right_conversion, ?int &$write_back): ?type_definition
+	{
+		$role = self::integer_guarantee($operator, $left_binder, $right_binder, $compound);
+		if (!$role) return null;
+		if ($role === 'binder') return $binder;
+		if (self::integer_operation($operator) === integer_strategy::shift) return self::integer();
+		// Strict identity across different domains also needs the actual identity at binding.
+		if ($left_binder !== $right_binder && in_array($operator, [@integer_identity_peers@], true)) return null;
+		if ($role === 'boolean' && $left_binder && $right_binder) return $binder;
 		$left_conversion = $left_binder ? value_conversion::integer_widen : value_conversion::identity;
-		$right_conversion = $left_binder ? value_conversion::identity : value_conversion::integer_widen;
+		$right_conversion = $right_binder ? value_conversion::integer_widen : value_conversion::identity;
 		$write_back = $compound && $left_binder ? value_conversion::integer_checked : value_conversion::identity;
 		return self::integer();
 	}
@@ -214,14 +243,8 @@ final class type_registry
 	/** Create an approved concrete collection; canonical element/key owners cache the result. */
 	public static function application_collection(string $family, type_definition $element, ?type_definition $second): ?type_definition
 	{
-		if ($family === 'weak_key_map' && $second instanceof shared_record_type_definition && $second->required
-			&& ($element === type_bool::instance() || ($element instanceof shared_record_type_definition && $element->required))) {
-			return new weak_key_map_type($second, $element);
-		}
-		if ($family === 'weak_hash' && $second?->hash_key_supported()) {
-			$record = $element instanceof shared_record_type_definition ? $element->payload : $element;
-			if ($record instanceof record_type_definition && $element === $record->default_type()) return new weak_hash_type($record, $second);
-		}
+		if ($family === 'weak_key_map') return weak_key_map_type::specialize($element, $second);
+		if ($family === 'weak_hash') return weak_hash_type::specialize($element, $second);
 @application_specializations@		return null;
 	}
 

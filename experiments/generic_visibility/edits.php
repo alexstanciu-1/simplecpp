@@ -22,7 +22,6 @@ function contents(string $dir, bool $llvm): array
 }
 
 [, $root, $backend, $mode, $units, $tuples] = $argv;
-putenv('SCPP_SHARED_GENERICS=1');
 putenv("SCPP_GENERIC_VISIBILITY=$mode");
 $llvm = $backend === 'llvm';
 $app = "$root/app";

@@ -39,7 +39,9 @@ def probe(count, backend):
         mode = key.split('-')[2]
         dest = root / ('split' + backend + mode)
         tool = (reference if mode.startswith('old') else Path('.')) / 'compiler/tools/lowered_ir.php'
-        env = dict(os.environ, SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='visible')
+        env = dict(os.environ, SCPP_GENERIC_VISIBILITY='visible')
+        if mode.startswith('old'):  # Historical checkout only.
+            env['SCPP_SHARED_GENERICS'] = 'unified'
         start = time.perf_counter()
         stats = json.loads(run(['php', tool, backend, app / 'module.json', dest], env=env))
         php = (time.perf_counter() - start) * 1000

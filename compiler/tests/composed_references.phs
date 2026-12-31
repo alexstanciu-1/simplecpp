@@ -1,0 +1,22 @@
+function pick(bool $flag):bool { echo "P"; return $flag; }
+function increment(int &$n):void { $n++; }
+function read(const int &$n):int { return $n; }
+function select(const int &$a, const int &$b, bool $first):int {
+    return read($first ? $a : $b);
+}
+$x int=3;
+$y int=8;
+increment(pick(true) ? $x : $y);
+echo $x,":",$y,"|";
+$seen=read(pick(false) ? $x : $y);
+echo $seen,":",$x,":",$y,"|";
+increment(match(2) { 1 => $x, default => $y });
+echo read(match(1) { 1 => $x, default => $y }),":",$y;
+$zero int=0;
+increment($zero ?: $x);
+increment($y ?: $zero);
+echo "|",$zero,":",$x,":",$y;
+$checked=read(pick(true) ? $x : throw new Exception("unused"));
+echo $checked;
+echo "|",select($x,$y,true),":",select($x,$y,false);
+return 8;

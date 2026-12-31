@@ -7,10 +7,12 @@ namespace scpp\compiler;
 enum descriptor_role
 {
 	case element;
+	case member;
 	case buffer;
 	case forward_buffer;
 	case initialize;
 	case key_hash;
+	case presence;
 	case key_equal;
 	case equality;
 	case policy;
@@ -30,7 +32,8 @@ final class lowered_descriptor
 
 	/** CONSTRUCTOR */
 	/** The required-delivery adapter depends on the ordinary shared element provider. */
-	public function __construct(descriptor_role $role, string $slot)
+	public function __construct(descriptor_role $role, string $slot, public private(set) ?table_provider $table = null,
+		public private(set) ?physical_member_layout $member = null)
 	{
 		if ($slot === '' || ($role === descriptor_role::required && $slot !== 'shared')) {
 			throw new \LogicException("Invalid $role->name descriptor slot");
@@ -39,10 +42,12 @@ final class lowered_descriptor
 		$this->slot = $slot;
 		$this->name = match ($role) {
 			descriptor_role::element => "element_$slot",
+			descriptor_role::member => "member_$slot",
 			descriptor_role::buffer => "buffer_$slot",
 			descriptor_role::forward_buffer => "buffer_forward_$slot",
 			descriptor_role::initialize => "init_$slot",
 			descriptor_role::key_hash => "key_hash_$slot",
+			descriptor_role::presence => "presence_$slot",
 			descriptor_role::key_equal => "key_equal_$slot",
 			descriptor_role::equality => "equal_$slot",
 			descriptor_role::policy => "policy_$slot",

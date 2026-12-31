@@ -6,7 +6,7 @@ trait entry_presence_key_lookup
 	public function probes_stored_owner(): bool
 	{
 		$element = $this->write_type();
-		return $element instanceof shared_record_type_definition && !$element->required;
+		return Resolved_Value::shared_payload($element) !== null && Resolved_Value::allows_absence($element);
 	}
 
 	/** Probe one normalized key without insertion. Optional shared owners publish a fused probe. */

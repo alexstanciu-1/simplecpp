@@ -1,0 +1,8 @@
+function assigned<T>(T $x,T $y):T { return $x=$y; }
+function stored<T>(T $x,T $y):T { $x=$y; return $x; }
+function added<T>(T $x,T $y):T where T:Integer { return $x+=$y; }
+function updated<T>(T $x,T $y):T where T:Integer { $x+=$y; return $x; }
+function small<T>(T $x):T where T:Integer { return (T)20; }
+function large<T>(T $x):T where T:Integer { return (T)200; }
+function relay<T>(T $x,T $y):T { return stored<T>($x,$y); }
+function forward<T>(T $x):T where T:Integer { return large<T>($x); }

@@ -1,9 +1,12 @@
+#[Specialize]
 function deliver<T>(T $x):T where T: Movable {
     return move($x);
 }
+#[Specialize]
 function relay<T>(T $x):T where T: Movable {
     return deliver<T>(move($x));
 }
+#[Specialize]
 function make_empty<T>():T where T: DefaultConstructible, Movable {
     $out T;
     return move($out);
@@ -96,7 +99,9 @@ struct TracedValue {
     public int $id;
     public function __destruct() { echo "D", $this->id; }
 }
+#[Specialize]
 function copy_into<T>(T &$slot, T $value):void where T: Copyable { $slot = $value; }
+#[Specialize]
 function move_into<T>(T &$slot, T $value):void where T: Movable { $slot = move($value); }
 function alias_into(Message &$slot, Message &$value):void { $slot = $value; }
 function checked_message(int &$steps):Message {

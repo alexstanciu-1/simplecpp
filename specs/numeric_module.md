@@ -82,6 +82,13 @@ not search the repository for abandoned builds.
 
 ## Integer arithmetic and comparison
 
+For an Integer parameter, validate each operand order, result and conversion
+back to the destination against the guarantees of the binder. A shared
+implementation uses the descriptor of that binder for physical width and
+signedness. Equal actual types do not merge independent binders. Record
+constant range obligations at the operation and validate them at explicit
+and inferred applications, including through forwarded and installed calls.
+
 Identical canonical integer operand types retain their type for arithmetic. Different signed types select int64 and different unsigned types select uint64. A signed type paired with an unsigned type narrower than 64 bits selects int64. Signed and uint64 arithmetic has no common domain. Compare exact integer values across signedness, including negative values against uint64. Narrow unsigned results preserve their width before an enclosing operation consumes them. Promotion does not widen ordinary assignment permissions.
 
 Admitted integer/floating pairs select float64. Remainder requires integers. Division and remainder check the divisor for zero. Boolean-to-integer casts produce exactly zero or one. Boolean operands require an explicit conversion before integer arithmetic. See [promotion and compiler coverage](../compiler/docs/integer_promotion.md).

@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 use scpp\compiler\{entry_target, lowered_cleanup_edge, collection_leaf, lowered_element_layout, lowered_element, element_action, scalar_function, Module_Loader, Program_Frontend, Lowering_Publication};
 
+require_once __DIR__ . '/../specialize.php';
 require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
 
-foreach ([0, 1] as $sharing) {
-	putenv("SCPP_SHARED_GENERICS=$sharing");
-	$program = (new Program_Frontend())->prepare((new Module_Loader())->load($argv[1]), new entry_target(31));
+$specialized = sys_get_temp_dir() . '/specialized-vectors-' . bin2hex(random_bytes(8));
+register_shutdown_function(static function () use ($specialized): void {
+	foreach (glob("$specialized/*") as $path) unlink($path);
+	rmdir($specialized);
+});
+specialize_module(dirname($argv[1]), $specialized);
+foreach (["$specialized/module.json", $argv[1]] as $sharing => $manifest) {
+	$program = (new Program_Frontend())->prepare((new Module_Loader())->load($manifest), new entry_target(31));
 	$units = (new Lowering_Publication($program))->finish();
 	$bindings = $bodies = $calls = $algorithms = 0;
 	$descriptors = [];
@@ -34,6 +40,7 @@ foreach ([0, 1] as $sharing) {
 					'rebuild' => ['clear', 'reserve', 'resize', 'slot', 'append', 'append'],
 					'append_set' => ['append', 'slot'],
 					'twice' => ['slot', 'slot'],
+					'forwarded_set' => [],
 				};
 				if ($operations !== $expected) throw new RuntimeException("Unexpected order in $plan->name");
 			}
@@ -55,11 +62,11 @@ foreach ([0, 1] as $sharing) {
 	$expected = match ($argv[2] ?? 'main') {
 		'locals' => $sharing ? [0, 0, 12, 16, 40] : [37, 37, 0, 0, 0],
 		'integer' => $sharing ? [0, 0, 12, 7, 28] : [24, 24, 0, 0, 0],
-		'compose' => $sharing ? [0, 0, 3, 6, 7] : [7, 7, 0, 0, 0],
+		'compose' => $sharing ? [0, 0, 4, 6, 9] : [9, 9, 0, 0, 0],
 		'main' => $sharing ? [0, 0, 7, 8, 36] : [28, 28, 0, 0, 0],
 		'parameters' => $sharing ? [0, 0, 5, 2, 40] : [39, 39, 0, 0, 0],
 		'mutate' => $sharing ? [0, 0, 4, 21, 48] : [46, 46, 0, 0, 0],
-		'transfer' => $sharing ? [1, 1, 7, 22, 76] : [48, 48, 0, 0, 0],
+		'transfer' => $sharing ? [1, 1, 7, 23, 76] : [48, 48, 0, 0, 0],
 	};
 	if ($sharing && ($argv[2] ?? '') === 'transfer') {
 		foreach (['u8' => 1, 'i32' => 4, 'u32' => 4, 'i64' => 8, 'string' => 24] as $kind => $stride) {

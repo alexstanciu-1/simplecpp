@@ -272,6 +272,7 @@ final class Record_Syntax
 				continue;
 			}
 			$field_start = $c->position();
+			$specialize = $c->is(token_kind::attribute) ? $parser->specialization_marker() : null;
 			$attributes = [];
 			if (($flavor === flavor::js && $c->is(token_kind::at_sign))
 				|| ($c->is(token_kind::attribute) && ($c->tokens->tokens[$field_start + 2]->kind ?? null) === token_kind::dot)) {
@@ -309,6 +310,9 @@ final class Record_Syntax
 			}
 			self::modifiers($c, $modifiers, false);
 			$static = $c->keyword('static');
+			if ($specialize !== null && (!$receiver_parameters || !$grammar->function_start($parser))) {
+				$parser->invalid_specialization($specialize);
+			}
 			if ($private_set && ($static || $c->keyword('const'))) {
 				throw new diagnostic($c->tokens->source, $c->offset(), 'private(set) requires an instance field');
 			}
@@ -349,6 +353,8 @@ final class Record_Syntax
 				flavor::js => $c->tokens->text_at($c->position()) === 'destructor' && $c->next_is(token_kind::lparen),
 				flavor::python => false,
 			};
+			if ($specialize !== null && ($constructor || $destructor))
+				$parser->invalid_specialization($specialize);
 			if ($constructor && $kind === record_kind::interface_type) throw new diagnostic($c->tokens->source, $c->offset(), 'Interface constructors are forbidden');
 			if ($destructor) {
 				if ($static || $kind === record_kind::interface_type || $modifiers !== []) throw new diagnostic($c->tokens->source, $c->offset(), 'Expected ordinary instance destructor');
@@ -396,6 +402,7 @@ final class Record_Syntax
 				$method->is_override = isset($modifiers['override']);
 				$method->is_final = isset($modifiers['final']);
 				$method->modifier_start = $modifiers === [] ? null : min($modifiers);
+				if ($specialize !== null) $method->mark_specialized($specialize);
 				if ($flavor === flavor::cpp && $method->is_abstract) throw new diagnostic($c->tokens->source, $c->offset(), 'Use = 0 for C++ abstract methods');
 				if ($flavor === flavor::cpp && $c->is(token_kind::assign)) {
 					if (!$method->is_virtual && !$method->is_override) throw new diagnostic($c->tokens->source, $c->offset(), 'Pure virtual method requires virtual or override');
@@ -424,6 +431,7 @@ final class Record_Syntax
 				$members[] = Global_Syntax::read($parser, true, $visibility);
 				continue;
 			}
+			$readonly = $readonly || $readonly_class;
 			if ($flavor === flavor::js || $python) {
 				$field = $c->name(token_kind::identifier);
 				$c->take(token_kind::colon, ':');
@@ -441,7 +449,7 @@ final class Record_Syntax
 				$initializer = $parser->literal_initializer('Field initializer requires a literal or enum case', allow_case: true, allow_collection: true);
 			}
 			$end = $c->take($python ? token_kind::newline : token_kind::semicolon, $python ? 'NEWLINE' : ';') + 1;
-			$node = new ast_instance_field($field, $type, $field_start, $end, $private, $initializer, $protected, $readonly || $readonly_class, $private_set);
+			$node = new ast_instance_field($field, $type, $field_start, $end, $private, $initializer, $protected, $readonly, $private_set);
 			if ($attributes) $parser->attach_attributes($node, $attributes);
 			if (isset($fields[$field])) {
 				$tail = $fields[$field];

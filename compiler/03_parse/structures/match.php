@@ -56,12 +56,21 @@ final class ast_match_arm extends ast_node
 	}
 }
 
-/** A selection returns a value. Its result type is shared; branch values stay on the owned operands. */
+/** A truth consumer tests the selected arm directly. A value consumer uses the joined result. */
 abstract class ast_selection_expression extends ast_expression
 {
-	public function settle_result(type_definition $type): void
+	public private(set) bool $condition_only = false;
+
+	public function settle_result(type_definition $type, bool $condition_only = false): void
 	{
 		$this->settle_value($type, null);
+		$this->condition_only = $condition_only;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->condition_only = false;
 	}
 }
 
@@ -114,5 +123,35 @@ final class ast_match_expression extends ast_selection_expression
 	public static function is_condition_subject(ast_expression $subject): bool
 	{
 		return $subject instanceof ast_keyword_expression && $subject->word === 'true';
+	}
+}
+
+/** A prepared operation per selected source leaf. The syntax tree retains all source operands. */
+final class mutation_branches
+{
+	/** @param array<int,ast_statement> $operations
+	 * @param array<int,int> $conversions
+	 * @param array<int,type_definition> $payloads */
+	public function __construct(public private(set) type_definition $type, public private(set) ?ast_expression $common_slot,
+		private array $operations /** map<uint64,ast_statement> */,
+		private array $conversions /** map<uint64,uint16> */,
+		private array $payloads /** map<uint64,type_definition> */)
+	{
+	}
+
+	public function operation(ast_expression $leaf): ast_statement
+	{
+		return $this->operations[spl_object_id($leaf)];
+	}
+
+	public function conversion(ast_expression $leaf): int /** uint16 */
+	{
+		return $this->conversions[spl_object_id($leaf)] ?? value_conversion::identity;
+	}
+
+	/** Present payload of a nullable destination selected through coalescing. */
+	public function payload(ast_expression $leaf): ?type_definition
+	{
+		return $this->payloads[spl_object_id($leaf)] ?? null;
 	}
 }

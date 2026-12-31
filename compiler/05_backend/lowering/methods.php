@@ -23,7 +23,7 @@ trait Lowered_Methods
 				$present = $this->function->load($this->function->field($carrier, 'present'));
 				$selected = $this->function->place();
 				$this->function->store($selected, $this->function->load($this->function->field($carrier, 'payload')));
-			} elseif ($operand->type_def() instanceof shared_record_type_definition) {
+			} elseif (Resolved_Value::shared_payload($operand->type_def()) !== null) {
 				$selected = $this->owner_snapshot(builtin_drop::shared, $operand);
 				$present = $this->function->define(scalar_opcode::owner_present, [$selected]);
 			} else Scalar_Lowering::unsupported($operand);
@@ -49,7 +49,9 @@ trait Lowered_Methods
 	private function inline_receiver(ast_expression $receiver): scalar_place
 	{
 		if (isset($this->guarded_receivers[spl_object_id($receiver)])) return $this->guarded_receivers[spl_object_id($receiver)];
-		if (self::selects_record_value($receiver) || $receiver instanceof ast_collection_literal || $receiver->constructs_inline_record()
+		$receiver = $this->awaited_operand($receiver);
+		if (self::selects_record_value($receiver) || $receiver instanceof prepared_mutation
+			|| $receiver instanceof ast_collection_literal || $receiver->constructs_inline_record()
 			|| ($receiver instanceof ast_call_expression && $receiver->reference_origin() === null)
 			|| ($receiver instanceof ast_index_expression && $receiver->collection_call)) return $this->record_source($receiver);
 		// Hold an enclosing shared owner through evaluation of all explicit arguments.

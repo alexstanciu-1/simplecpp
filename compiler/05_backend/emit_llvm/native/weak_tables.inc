@@ -19,7 +19,7 @@ extern "C" int64_t scpp_weak_identity_flags_at(weak_identity_flags* table, scpp:
     return table->get(strong_key(*key));
 }
 extern "C" void scpp_weak_identity_flags_set(weak_identity_flags* table, scpp::application_control* const* key, int64_t value) {
-    table->put(strong_key(*key), value != 0);
+    table->put(strong_key(*key), value);
 }
 extern "C" void scpp_weak_identity_owners_set(weak_identity_owners* table, scpp::application_control* const* key, scpp::application_control* const* value) {
     table->put(strong_key(*key), strong_key(*value));

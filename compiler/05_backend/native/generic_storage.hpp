@@ -9,6 +9,11 @@
 
 // Private projection for algorithms needing copy construction and destruction.
 namespace scpp_generic {
+// A substituted field either has its standalone layout or occupies a normalized word.
+struct member {
+    std::uint64_t offset;
+    bool normalized;
+};
 // Only the synchronous call borrows the typed function pointer object.
 struct callback {
     const void* target;
@@ -45,7 +50,8 @@ template<class T> inline void construct_owner(void* dst, void* src) noexcept {
     const auto& layout = T::scpp_range.range;
     layout.move(&layout, static_cast<unsigned char*>(dst), static_cast<unsigned char*>(src), 1);
 }
-using hash_fn = std::int64_t (*)(const void*);
+using observe_fn = std::int64_t (*)(const void*);
+using hash_fn = observe_fn;
 using equal_fn = std::int64_t (*)(const void*, const void*);
 using table_fn = void* (*)(std::int64_t, const void*, std::int64_t, const void*, const void*, void*);
 struct descriptor {
@@ -178,9 +184,16 @@ template<class Layout> struct range_value : element_descriptor {
     // Range move leaves a live source. A field commit consumes it.
     static void publish(const descriptor* d, void* dst, void* src) noexcept {
         auto l = static_cast<const range_value*>(d)->layout;
-        l->discard(static_cast<unsigned char*>(dst), 1, true);
-        l->move(l, static_cast<unsigned char*>(dst), static_cast<unsigned char*>(src), 1);
-        l->discard(static_cast<unsigned char*>(src), 1);
+        // The binding reserves aligned scratch for the displaced row. Only discard
+        // emptied shells before publication. Retiring members can write dst again.
+        auto* old = static_cast<unsigned char*>(aligned(__builtin_alloca(d->stride + d->alignment - 1), d->alignment));
+        auto* target = static_cast<unsigned char*>(dst);
+        auto* staged = static_cast<unsigned char*>(src);
+        l->move(l, old, target, 1);
+        l->discard(target, 1);
+        l->move(l, target, staged, 1);
+        l->discard(staged, 1);
+        l->discard(old, 1, true);
     }
     static void replace(const descriptor* d, void* dst, const void* src) {
         auto tmp = aligned(__builtin_alloca(d->stride + d->alignment - 1), d->alignment);

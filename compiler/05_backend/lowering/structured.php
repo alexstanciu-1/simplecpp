@@ -110,7 +110,7 @@ final class structured_unit
 	public array $provider_loops /** array<string,array<string,string>> */ = [];
 	/** @var array<string,scalar_function> Source-owned or optimizer-visible bodies. */
 	public array $operations = [];
-	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|true> Interned physical projections used by this source. */
+	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|physical_member_layout|true> Interned physical projections used by this source. */
 	public array $descriptors = [];
 	/** @var array<string,array{scalar_function,scalar_function}> Consumer-owned copy and release operations. */
 	public array $record_providers = [];
@@ -137,6 +137,9 @@ final class structured_unit
 		$slot = $binding->slot;
 		if (isset($this->descriptors[$name])) return;
 		switch ($binding->role) {
+			case descriptor_role::member:
+				$this->descriptors[$name] = $binding->member;
+				return;
 			case descriptor_role::parameter:
 			case descriptor_role::initialize:
 			case descriptor_role::buffer:
@@ -144,13 +147,14 @@ final class structured_unit
 				return;
 			case descriptor_role::key_equal:
 			case descriptor_role::key_hash:
+			case descriptor_role::presence:
 				$this->descriptors[$name] = true;
 				return;
 			case descriptor_role::equality:
 				$this->descriptors[$name] = $slot === 'text' ? true : new lowered_equality($slot);
 				return;
 			case descriptor_role::policy:
-				$this->descriptors[$name] = new table_provider($slot);
+				$this->descriptors[$name] = $binding->table ?? new table_provider($slot);
 				return;
 			case descriptor_role::required:
 				$this->descriptor(new lowered_descriptor(descriptor_role::element, $slot));
@@ -367,7 +371,7 @@ trait Structured_Lowering
 
 	private function header_value(ast_expression $e): int|scalar_place
 	{
-		if ($e->type_def() !== type_int64::instance()) Scalar_Lowering::unsupported($e);
+		if (!$e->type_def()->signed_word_scalar()) Scalar_Lowering::unsupported($e);
 		if ($e instanceof ast_integer_expression) return $e->integer();
 		if ($e::class === ast_name_expression::class) return $this->reference($e);
 		Scalar_Lowering::unsupported($e);
@@ -380,7 +384,7 @@ trait Structured_Lowering
 		[$init] = $s->initializers;
 		[$test] = $s->conditions;
 		[$advance] = $s->updates;
-		if ($init::class !== ast_local_declaration::class || $init->type_def() !== type_int64::instance()
+		if ($init::class !== ast_local_declaration::class || !$init->type_def()->signed_word_scalar()
 			|| $init->initialization() !== value_conversion::identity || !$test instanceof ast_binary_expression
 			|| $test->operator !== binary_operator::less || !$test->left instanceof ast_name_expression || $test->left->local_binding() !== $init
 			|| $advance::class !== ast_update_statement::class || $advance->operator !== update_operator::increment
@@ -409,7 +413,7 @@ trait Structured_Lowering
 
 	private function simple_header(ast_expression $e): bool
 	{
-		return $e->type_def() === type_int64::instance() && ($e instanceof ast_integer_expression || ($e::class === ast_name_expression::class && ($e->local_binding() !== null || $e->declaration() instanceof ast_global_declaration)));
+		return $e->type_def()->signed_word_scalar() && ($e instanceof ast_integer_expression || ($e::class === ast_name_expression::class && ($e->local_binding() !== null || $e->declaration() instanceof ast_global_declaration)));
 	}
 
 	/** Preserve an ordered control region through emission, including tests with effects. */
@@ -467,7 +471,7 @@ trait Structured_Lowering
 			return true;
 		}
 		if (($op = self::predicate($e->operator)) === null
-			|| $e->left->type_def() !== type_int64::instance() || $e->right->type_def() !== type_int64::instance()) return false;
+			|| !$e->left->type_def()->signed_word_scalar() || !$e->right->type_def()->signed_word_scalar()) return false;
 		$this->begin_flow();
 		$this->function->structured_control = true;
 		$branch = new lowered_branch($op, $this->value($e->left), $this->value($e->right), $this->label('then'), $this->label('join'));

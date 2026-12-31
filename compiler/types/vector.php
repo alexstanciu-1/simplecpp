@@ -54,7 +54,7 @@ final class sparse_buffer_type_definition extends type_definition
 }
 
 /** Common dense storage identity. Only vectors publish collection syntax. */
-abstract class dense_storage_type extends type_definition
+abstract class dense_storage_type extends type_definition implements default_construction_provider
 {
 	/** Retains the canonical element of this collection generation. */
 	public private(set) type_definition $element_type;
@@ -63,6 +63,11 @@ abstract class dense_storage_type extends type_definition
 	{
 		parent::__construct($name);
 		$this->element_type = $element;
+	}
+
+	public function default_construction(): default_construction
+	{
+		return default_construction::collection;
 	}
 }
 
@@ -168,11 +173,21 @@ enum vector_membership
  * Resolved vector<T> identity supplied by runtime publication, with checked element access and mutation.
  * Copies and by-value calls use the common conversion path; instance fields default to empty.
  */
-abstract class vector_type_definition extends dense_storage_type implements native_index_storage_type, appendable_collection_type, native_sequence_type, iterable_type, element_membership_type, retained_element_provider
+abstract class vector_type_definition extends dense_storage_type implements indexed_collection_type, native_index_storage_type, native_sequence_slot_type, native_sequence_type, iterable_type, element_membership_type, retained_element_provider
 {
 	use indexed_entry_read;
 	use checked_indexed_mutation;
 	use collection_specializations;
+
+	public function lower_cpp_element_slot(string $receiver, string $index): string
+	{
+		return "($receiver).scpp_escape_read_slot($index)";
+	}
+
+	public function supports_standard_projection(): bool
+	{
+		return true;
+	}
 
 	public function collection_family(): string
 	{
@@ -220,8 +235,9 @@ abstract class vector_type_definition extends dense_storage_type implements nati
 	public function membership_error(type_definition $needle): ?string
 	{
 		foreach ([$this->element_type, $needle] as $type) {
-			if (!type_registry::is_numeric_scalar($type) && $type !== type_bool::instance()
-				&& $type !== type_string::instance() && $type !== type_null::instance() && !($type instanceof shared_record_type_definition)) {
+			if (!type_registry::is_numeric_scalar($type)
+				&& !in_array($type->scalar_kind(), [value_kind::boolean, value_kind::string, value_kind::null], true)
+				&& (Resolved_Value::storage_mode($type) !== value_storage_mode::shared)) {
 				return 'Python vector membership requires scalar or shared-handle values';
 			}
 		}
@@ -232,14 +248,14 @@ abstract class vector_type_definition extends dense_storage_type implements nati
 	public function membership(type_definition $needle): vector_membership
 	{
 		$element = $this->element_type;
-		if ($element instanceof shared_record_type_definition) {
-			if ($needle instanceof shared_record_type_definition) return vector_membership::identity;
-			if ($needle === type_null::instance()) return vector_membership::absent;
+		if (Resolved_Value::storage_mode($element) === value_storage_mode::shared) {
+			if (Resolved_Value::storage_mode($needle) === value_storage_mode::shared) return vector_membership::identity;
+			if ($needle->scalar_kind() === value_kind::null) return vector_membership::absent;
 		}
-		if ($needle === type_string::instance() && $needle === $element) return vector_membership::text;
-		if ((!type_registry::is_numeric_scalar($element) && $element !== type_bool::instance())
-			|| (!type_registry::is_numeric_scalar($needle) && $needle !== type_bool::instance())) return vector_membership::incompatible;
-		if ($element !== type_float64::instance() && $needle !== type_float64::instance()) return vector_membership::word;
+		if (($needle === $element) && ($element->scalar_kind() === value_kind::string)) return vector_membership::text;
+		if ((!type_registry::is_numeric_scalar($element) && ($element->scalar_kind() !== value_kind::boolean))
+			|| (!type_registry::is_numeric_scalar($needle) && ($needle->scalar_kind() !== value_kind::boolean))) return vector_membership::incompatible;
+		if (($element->scalar_kind() !== value_kind::floating) && ($needle->scalar_kind() !== value_kind::floating)) return vector_membership::word;
 		return $needle === $element ? vector_membership::floating : vector_membership::mixed_numeric;
 	}
 
@@ -248,9 +264,9 @@ abstract class vector_type_definition extends dense_storage_type implements nati
 	{
 		$element = $this->element_type;
 		if ($type === $element) return "$key == $item";
-		if ($type === type_float64::instance() || $element === type_float64::instance()) {
+		if (($type->scalar_kind() === value_kind::floating) || ($element->scalar_kind() === value_kind::floating)) {
 			// Compare without rounding the integer to float or converting an out-of-range float to int.
-			[$floating, $integer] = $type === type_float64::instance() ? [$key, $item] : [$item, $key];
+			[$floating, $integer] = $type->scalar_kind() === value_kind::floating ? [$key, $item] : [$item, $key];
 			return "$floating >= -0x1p63 && $floating < 0x1p63 && static_cast<scpp::int64>($floating) == $integer"
 				. " && static_cast<double>(static_cast<scpp::int64>($floating)) == $floating";
 		} else return "static_cast<scpp::int64>($key) == static_cast<scpp::int64>($item)";

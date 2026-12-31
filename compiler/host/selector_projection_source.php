@@ -297,7 +297,7 @@ PHS;
 				$lines[] = '        $out .= "]";';
 			} elseif ($selected['nullable']) {
 				$type = $selected['record'] ?? $selected['scalar'];
-				$conversion = match ($type) {
+				$conversion = match ($selected['scalar']) {
 					'int'=>"(int)$value",
 					'string'=>"$value ?? \"\"",
 					default=>$value,
@@ -328,14 +328,14 @@ PHS;
 	private static function shape(prepared_selector_node $node, bool $root): array
 	{
 		$type = $node->type;
-		$object = $type instanceof record_type_definition;
+		$object = Resolved_Value::record_layout($type) === $type;
 		$sequence = $node->field !== null && selector_sequence_element($node->field, true) !== null;
-		$nullable = $node->shared_handle !== null && !$node->shared_handle->required || $type instanceof nullable_type_definition;
-		$payload = $type instanceof nullable_type_definition ? $type->resolved_payload() : $type;
-		$scalar = match ($payload) {
-			type_int64::instance() => 'int',
-			type_bool::instance() => 'bool',
-			type_string::instance() => 'string',
+		$nullable = $node->nullable();
+		$payload = $node->payload();
+		$scalar = match (true) {
+			$payload->signed_word_scalar() => 'int',
+			$payload->scalar_kind() === value_kind::boolean => 'bool',
+			$payload->scalar_kind() === value_kind::string => 'string',
 			default => null,
 		};
 		if ((!$object && $scalar === null) || ($sequence && ($nullable || (!$object && $scalar !== 'int')))

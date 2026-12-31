@@ -62,7 +62,7 @@ final class ast_instance_field extends ast_node implements ast_declaration_inter
 	{
 		$this->type_def = $type;
 		$this->default_factory = $default_factory;
-		$this->deferred = $type instanceof record_type_definition && !$inert_default && $default_factory === null
+		$this->deferred = $type !== null && Resolved_Value::record_layout($type) === $type && !$inert_default && $default_factory === null
 			&& $type->requires_inline_field_initializer();
 	}
 
@@ -364,8 +364,25 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	/** @param array<string,shared_generic_plan> $plans */
 	public function install(array $plans, ?string $standard_family = null, int $grants = 0): void
 	{
+		$this->require_shared_methods();
 		$this->installed = $plans;
 		$this->bind_collection($standard_family, $grants);
+	}
+
+	public function mark_exported(): void
+	{
+		$this->require_shared_methods();
+		parent::mark_exported();
+	}
+
+	/** Published method plans have no source specialization input in the installed interface. */
+	private function require_shared_methods(): void
+	{
+		foreach ($this->methods as $method) {
+			if ($method->physical_specialization)
+				throw new diagnostic($method->source(), $this->root()->byte_at($method->modifier_start),
+					'#[Specialize] is incompatible with a shared export');
+		}
 	}
 
 	public function bind_collection(?string $standard_family, int $grants): void
@@ -427,7 +444,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		return true;
 	}
 
-	/** @return array{array<string,string>,array<string,string>,list<string>} Lexical field and method contracts in written order. */
+	/** @return array{array<string,string>,array<string,array{bool,string}>,list<string>} Lexical field and method contracts in written order. */
 	private function contract_syntax(): array
 	{
 		$fields = array_map(static fn(ast_instance_field $field): string => $field->source_text(), $this->fields);
@@ -435,7 +452,8 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		$file = $this->root();
 		foreach ($this->methods as $name => $method) {
 			$start = $method->byte_start();
-			$headers[$name] = substr($file->source()->content, $start, $file->byte_at($method->header_end) - $start);
+			$headers[$name] = [$method->physical_specialization,
+				substr($file->source()->content, $start, $file->byte_at($method->header_end) - $start)];
 		}
 		return [$fields, $headers, array_map(static fn(ast_type_reference $role): string => $role->spelling(), $this->adoptions)];
 	}
@@ -533,6 +551,11 @@ final class ast_struct_default extends ast_construction_expression
 {
 	public private(set) bool $deferred = false;
 
+	public function constructs_inline_record(): bool
+	{
+		return true;
+	}
+
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
@@ -568,6 +591,12 @@ final class ast_new_expression extends ast_construction_expression
 	}
 
 	/** METHODS */
+	public function constructs_inline_record(): bool
+	{
+		$type = $this->type_def();
+		return $this->archive_factory === null && Resolved_Value::record_layout($type) === $type;
+	}
+
 	public function settle_runtime_factory(runtime_function $factory): void
 	{
 		$this->runtime_factory = $factory;
@@ -607,27 +636,18 @@ enum record_access
 	/** Method calls retain a shared receiver across all arguments. A field may borrow it directly. */
 	public static function select(ast_expression $receiver, ?type_definition $field = null): self
 	{
-		if ($receiver->member_borrow instanceof nullable_record_type_definition) return self::checked_inline;
-		$type = $receiver->type_def();
-		$producer = $receiver instanceof ast_index_expression ? $receiver->collection_call : $receiver;
-		$returned = $producer instanceof ast_call_expression && $producer->reference_origin() === null;
-		$mode = Resolved_Value::storage_mode($type);
-		return match ($mode) {
+		if (($payload = Resolved_Value::optional_payload($receiver->member_borrow)) !== null && Resolved_Value::record_layout($payload) === $payload) return self::checked_inline;
+		$source = $receiver->receiver_lifetime();
+		return match (Resolved_Value::storage_mode($receiver->type_def())) {
 			value_storage_mode::inline => self::inline,
-			value_storage_mode::unique => $returned ? self::temporary_unique : self::checked_unique,
+			value_storage_mode::unique => $source === receiver_lifetime::slot ? self::checked_unique : self::temporary_unique,
 			value_storage_mode::shared => match (true) {
 				$field === null => self::temporary_shared,
-				$receiver instanceof ast_ownership_expression && $receiver->operation === 'lock',
-				$returned && in_array($field, [type_int64::instance(), type_bool::instance()], true)
-					=> self::scoped_shared,
-				$receiver instanceof ast_index_expression && ($receiver->receiver->type_def() instanceof hash_type_definition
-					|| $receiver->receiver->type_def() instanceof nullable_owner_collection_type),
-				$returned || $receiver instanceof ast_new_expression
-				|| $receiver instanceof ast_nullsafe_member || $receiver instanceof ast_object_access_expression
-				|| $receiver instanceof ast_ternary_expression
-				|| ($receiver instanceof ast_binary_expression && $receiver->operator === binary_operator::coalesce)
-					=> self::temporary_shared,
-				default => self::checked_shared,
+				$source === receiver_lifetime::slot => self::checked_shared,
+				$source === receiver_lifetime::locked,
+				$source === receiver_lifetime::returned && ($field->scalar_kind() === value_kind::boolean
+					|| $field->signed_word_scalar()) => self::scoped_shared,
+				default => self::temporary_shared,
 			},
 			value_storage_mode::weak => throw new \LogicException('A weak receiver requires an explicit lock'),
 		};
@@ -715,14 +735,14 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 	public function is_restricted_union_member(): bool
 	{
 		$receiver = $this->receiver->type_def();
-		return $receiver instanceof record_type_definition && $receiver->declaration->is_restricted_union;
+		return Resolved_Value::record_layout($receiver) === $receiver && $receiver->declaration->is_restricted_union;
 	}
 
 	/** Inline fields share the lifetime of their receiver up to the nearest owner or runtime getter. */
 	public function shares_receiver_storage(): bool
 	{
 		return $this->archive_read === null && !$this->is_dynamic_key() && $this->member_borrow === null
-			&& !($this->member_type() instanceof shared_record_type_definition)
+			&& Resolved_Value::storage_mode($this->member_type()) !== value_storage_mode::shared
 			&& !($this->receiver->member_type() instanceof runtime_field_type);
 	}
 
@@ -755,6 +775,12 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 		return $field;
 	}
 
+	/** Select the checked inline destination before any assignment conversion. */
+	public function writes_inline_element(): bool
+	{
+		return $this->record_field_root()->receiver->access === expression_access::scoped_element;
+	}
+
 	public function select_write_destination(field_write_selection $selection): void
 	{
 		$this->write_selection = $selection;
@@ -767,7 +793,7 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 }
 
 /** A PHP ?-> guards member access and any consecutive checked indices. */
-final class ast_nullsafe_member extends ast_discardable_expression
+final class ast_nullsafe_member extends ast_expression
 {
 	/** PROPERTIES */
 	public private(set) ast_chain_site $operand;
@@ -794,7 +820,7 @@ final class ast_nullsafe_member extends ast_discardable_expression
 
 	public function settle_result(type_definition $type): void
 	{
-		if ($type !== type_void::instance()) $this->conversion = $type->prepare_conversion($this->operand, conversion_context::typed_destination);
+		if ($type->return_behavior() !== return_behavior::no_value) $this->conversion = $type->prepare_conversion($this->operand, conversion_context::typed_destination);
 		$this->settle_value($type, null);
 	}
 
@@ -826,15 +852,23 @@ final class ast_field_assignment extends ast_statement
 	public ?int $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
-	public function __construct(ast_storage_root $target, ast_expression $value, int $end /** uint32 */)
+	public function __construct(ast_storage_root $target, ast_expression $value, int $end /** uint32 */,
+		?ast_condition_assignment $expression = null)
 	{
 		parent::__construct($target->start, $end);
 		$this->target = $target;
 		$this->value = $value;
-		$this->attach_children([$target, $value]);
+		if ($expression !== null) $this->attach($expression, observe: true);
+		else $this->attach_children([$target, $value]);
 	}
 
 	/** METHODS */
+	/** Use the same prepared conversion contract for field, local and indexed assignments. */
+	public function conversion(): int /** uint16 */
+	{
+		return $this->conversion ?? throw new \LogicException('Unprepared field assignment');
+	}
+
 	public function select_replacement(?replacement_mode $mode): void
 	{
 		$this->replacement = $mode;
@@ -851,7 +885,7 @@ final class ast_field_assignment extends ast_statement
 	{
 		$receiver = $this->target instanceof ast_field_expression ? $this->target->receiver : null;
 		$binding = $receiver instanceof ast_name_expression ? $receiver->local_binding() : null;
-		return ast_writable_element::origin($binding) !== null && $binding->type_def() instanceof record_type_definition ? $binding : null;
+		return ast_writable_element::origin($binding) !== null && Resolved_Value::record_layout($binding->type_def()) === $binding->type_def() ? $binding : null;
 	}
 }
 
@@ -890,6 +924,16 @@ final class ast_ownership_expression extends ast_expression
 		$record->declaration->observes_constructing_receiver = true;
 	}
 
+	public function receiver_lifetime(): receiver_lifetime
+	{
+		return $this->operation === 'lock' ? receiver_lifetime::locked : parent::receiver_lifetime();
+	}
+
+	public function value_delivery(): value_delivery
+	{
+		return $this->transfer === null ? value_delivery::construct : value_delivery::consume;
+	}
+
 	/** Read only the operand's settled handle identity; both directions reuse its canonical payload. */
 	public function prepare(?move_postcondition $transfer = null): void
 	{
@@ -914,6 +958,11 @@ final class ast_ownership_expression extends ast_expression
 /** Instance receiver occurrence: a borrowed struct payload or a copied enum value, e.g. $this. */
 final class ast_this_expression extends ast_expression
 {
+	public function receiver_lifetime(): receiver_lifetime
+	{
+		return receiver_lifetime::slot;
+	}
+
 	public function settle_owner(record_type_definition $record): void
 	{
 		$this->settle_value($record->required, null);

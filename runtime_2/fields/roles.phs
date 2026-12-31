@@ -61,6 +61,7 @@ export function csv_fields(const string &$input, const string &$separator, const
     return \str_getcsv($input, $separator, $enclosure, $escape);
 }
 
+#[Specialize]
 function implode_hash<K>(const string &$separator, const hash<string,K> &$values): string where K:HashKey {
     $out string = "";
     $first = true;

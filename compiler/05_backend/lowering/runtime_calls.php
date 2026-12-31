@@ -17,7 +17,7 @@ final readonly class lowered_runtime_argument
 
 	public static function word_kind(type_definition $type, runtime_function $fn, int $slot): string
 	{
-		if ($type === type_bool::instance()) return 'bool';
+		if ($type->scalar_kind() === value_kind::boolean) return 'bool';
 		return ($fn->overloaded_first && $slot === 0) || $fn->exact_arguments ? 'exact_int' : 'int';
 	}
 }
@@ -60,7 +60,7 @@ final class lowered_native_adapter
 				$parameters[] = "auto $p->name";
 				continue;
 			}
-			if ($p->type instanceof fixed_array_type && $p->type->element === type_uint8::instance()) {
+			if ($p->type instanceof fixed_array_type && Physical_Storage::byte_member($p->type->element)) {
 				$parameters[] = "const unsigned char* $p->name";
 				continue;
 			}
@@ -262,7 +262,7 @@ trait Lowered_Runtime_Calls
 	{
 		if (!self::published_text_collection($source)) return null;
 		$row = $source->iteration_value_type();
-		if (!$row instanceof vector_type_definition && !$row instanceof hash_type_definition) return null;
+		if (native_index_layout::of($row) === null) return null;
 		$name = self::native_value_name($row);
 		return Lowered_Callables::capture_row($name) ? $name : null;
 	}
@@ -272,6 +272,12 @@ trait Lowered_Runtime_Calls
 	{
 		return !$stable && $this->borrowed_string($argument)
 			? $this->materialize_string($argument, $conversion) : $this->string_operand($argument, $conversion);
+	}
+
+	/** The native transform loop transports a signed word, a byte or an owned text slot. */
+	private static function transform_slot(type_definition $type): bool
+	{
+		return $type->signed_word_scalar() || Physical_Storage::byte_member($type) || $type->scalar_kind() === value_kind::string;
 	}
 
 	/** Select a published operation with supported argument conversions and passing modes. */
@@ -296,56 +302,56 @@ trait Lowered_Runtime_Calls
 		$native_presence = $table instanceof key_presence_type && self::published_optional_collection($table) && $fn === $table->presence_function();
 		$boxed_method = $fn->receiver_method && $receiver?->type_def() instanceof boxed_type_definition
 			&& ($fn->parameters[0] ?? null) === $receiver->type_def() && in_array($fn->name(), ['has', 'remove', 'clear'], true);
-		if ($receiver !== null && ((!$boxed_method && $receiver->type_def() !== type_string::instance() && !$receiver->type_def() instanceof type_vector_string && !$receiver->type_def() instanceof type_json_pull_reader && !($fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
+		if ($receiver !== null && ((!$boxed_method && $receiver->type_def()->scalar_kind() !== value_kind::string && vector_storage_kind::of($receiver->type_def()) !== vector_storage_kind::strings && !$receiver->type_def() instanceof type_json_pull_reader && !($fn->free_receiver && self::native_handle($receiver->member_type()))) || !empty($site->named->slots))) return null;
 		$private_clear = $boxed_method && $table instanceof inline_box_type_definition
 			&& inline_box_type_definition::has_private_tables() && $fn->name() === 'clear';
-		if (($fn->receiver_method && !$native_presence && !$boxed_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null) !== type_string::instance()) || $fn->return_type_def() !== $output
-			|| $fn->symbol === '' || ($fn->header === '' && $fn->service_name === null && !$private_clear) || ($fn->overloaded_first && !in_array($fn->parameters[0], [type_int64::instance(), type_float64::instance()], true))) return null;
+		if (($fn->receiver_method && !$native_presence && !$boxed_method && !$receiver?->type_def() instanceof type_json_pull_reader && !(($fn->parameters[0] ?? null) instanceof text_builder_type) && ($fn->parameters[0] ?? null)?->scalar_kind() !== value_kind::string) || $fn->return_type_def() !== $output
+			|| $fn->symbol === '' || ($fn->header === '' && $fn->service_name === null && !$private_clear) || ($fn->overloaded_first && !$fn->parameters[0]->signed_word_scalar() && $fn->parameters[0]->scalar_kind() !== value_kind::floating)) return null;
 		if ($fn instanceof collection_transform_function) {
 			$source = $fn->parameters[$fn->source_index];
 			if (self::box_kind($source) !== null) return $fn;
-			if (!$source instanceof native_index_storage_type && !($source instanceof fixed_array_type && $source->element === type_uint8::instance())) return null;
+			if (!$source instanceof native_index_storage_type && !($source instanceof fixed_array_type && Physical_Storage::byte_member($source->element))) return null;
 			if (count($fn->parameters) === 2 && self::transform_row($source) !== null) {
 				if ($fn->filter) return $source === $output ? $fn : null;
 				if (self::mapped_rows($site) !== null) return null;
 				return self::native_integer_hash($output) !== null || self::string_hash($output)
 					|| Lowered_Declarations::native_vector_storage($output) !== null ? $fn : null;
 			}
-			if (count($fn->parameters) === 2 && (!in_array($source->iteration_value_type(), [type_int64::instance(), type_string::instance(), type_uint8::instance()], true)
-				|| !in_array($output->iteration_value_type(), [type_int64::instance(), type_string::instance(), type_uint8::instance()], true))) return null;
-			return self::native_integer_hash($output) !== null || self::string_hash($output) || $output instanceof type_vector_int64 || $output instanceof type_vector_string ? $fn : null;
+			if (count($fn->parameters) === 2 && (!self::transform_slot($source->iteration_value_type())
+				|| !self::transform_slot($output->iteration_value_type()))) return null;
+			return self::native_integer_hash($output) !== null || self::string_hash($output) || in_array(vector_storage_kind::of($output), [vector_storage_kind::integers, vector_storage_kind::strings], true) ? $fn : null;
 		}
 		if ($fn instanceof collection_membership_function) {
 			$source = $fn->parameters[1];
 			return self::native_integer_hash($source) !== null || self::string_hash($source)
-				|| $source instanceof type_vector_int64 || $source instanceof type_vector_string || $source instanceof type_vector_bool_t || $source instanceof type_vector_float64 ? $fn : null;
+				|| in_array(vector_storage_kind::of($source), [vector_storage_kind::integers, vector_storage_kind::strings, vector_storage_kind::flags, vector_storage_kind::floating], true) ? $fn : null;
 		}
 		$operands = $site instanceof ast_call_expression ? $site->runtime_operands($fn) : $site->arguments;
 		foreach ($operands as $i => $argument) {
 			$slot = $site->named->slots[$i] ?? $i;
 			if (!isset($fn->parameters[$slot]) || $slot >= count($operands)) return null;
 			$type = $fn->parameters[$slot];
-			if ($fn instanceof regex_callback_function && $type instanceof hash_type_definition && $type->value_type === $fn->callback && $site->conversion($i) === value_conversion::identity) continue;
+			if ($fn instanceof regex_callback_function && native_index_layout::of($type) === native_index_layout::table && $type->collection_element() === $fn->callback && $site->conversion($i) === value_conversion::identity) continue;
 			if ($fn instanceof regex_callback_function && $type === $fn->callback
 				&& ($argument instanceof ast_callable_reference || $argument instanceof ast_lambda_expression
 					|| ($argument instanceof ast_call_expression && $argument->type_def() instanceof owned_callable_type)
 					|| ($argument instanceof ast_name_expression && $argument->local_binding() !== null))) continue;
-			if ($type instanceof callback_type_definition && $type->result === type_bool::instance() && $type->inputs === [type_int64::instance()] && $type->input_mode(0) === passing_mode::value && $type->reference_origin === null && $type->variadic_slot === null && !$fn->is_reference($slot)) continue;
+			if ($type instanceof callback_type_definition && $type->result->scalar_kind() === value_kind::boolean && count($type->inputs) === 1 && $type->inputs[0]->signed_word_scalar() && $type->input_mode(0) === passing_mode::value && $type->reference_origin === null && $type->variadic_slot === null && !$fn->is_reference($slot)) continue;
 			if ($this->declarations->carrier($type)?->native_input !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot) && !$fn->is_reference($slot) && self::native_extract($type, $argument, $site->conversion($i))) continue;
-			if ($type === type_string::instance() && !$fn->is_reference($slot) && self::box_kind($argument->type_def()) !== null && $site->conversion($i) === value_conversion::unbox_typed) continue;
+			if ($type->scalar_kind() === value_kind::string && !$fn->is_reference($slot) && self::box_kind($argument->type_def()) !== null && $site->conversion($i) === value_conversion::unbox_typed) continue;
 			if (self::nullable_native_vector($argument->type_def()) && $argument->type_def()->payload_type === $type
 				&& $fn->is_const_reference($slot) && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
 				&& $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
-			if ($type === type_string::instance() && !$fn->is_reference($slot) && $argument->type_def() instanceof carrier_type_definition
+			if ($type->scalar_kind() === value_kind::string && !$fn->is_reference($slot) && $argument->type_def() instanceof carrier_type_definition
 				&& $argument->type_def()->payload_type === $type && $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
-			if (($type === type_int64::instance() || $type === type_float64::instance()) && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+			if (($type->signed_word_scalar() || $type->scalar_kind() === value_kind::floating) && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
 				&& $argument->type_def() instanceof carrier_type_definition && $argument->type_def()->payload_type === $type
 				&& $site->conversion($i) === (value_conversion::EXTRACT | value_conversion::identity)) continue;
-			if ($type === type_float64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+			if ($type->scalar_kind() === value_kind::floating && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
 				&& $site->conversion($i) === value_conversion::numeric_floating) continue;
 			// These providers consume the prepared integer word. A reference still needs matching storage.
-			if ($type === type_int64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
+			if ($type->signed_word_scalar() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot
 				&& (($fn->name() === 'vector_filled' && $slot === 0) || ($fn->header === '' && $fn->service_name !== null))
 				&& in_array($site->conversion($i), [value_conversion::boolean_integer, value_conversion::integer_widen, value_conversion::integer_proven], true)) continue;
 			if ($site->conversion($i) !== value_conversion::identity) return null;
@@ -353,17 +359,17 @@ trait Lowered_Runtime_Calls
 			if (($fn instanceof borrowed_slot_function || $fn instanceof native_abi_function) && $fn->is_reference($slot)) continue;
 			if (self::native_handle($type) && $fn->is_const_reference($slot)) continue;
 			if (self::native_integer_hash($type) !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
-			if (($type instanceof text_builder_type || $type instanceof type_file_lock_handle || self::native_collection($type) || $type instanceof type_vector_string) && $fn->is_reference($slot)) continue;
+			if (($type instanceof text_builder_type || $type instanceof type_file_lock_handle || self::native_collection($type) || vector_storage_kind::of($type) === vector_storage_kind::strings) && $fn->is_reference($slot)) continue;
 			if ($type instanceof type_nullable_json_parse_error && $fn->is_reference($slot)) continue;
-			if ($fn->receiver_method && (($slot === 0 && $type instanceof type_json_pull_reader) || $type === type_string::instance())) continue;
-			if (($type === type_string::instance() || $type instanceof type_vector_int64 || $type instanceof type_vector_string) && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
-			if ($type === type_string::instance() && !$fn->is_reference($slot) && (!$fn->is_const_reference($slot) || isset($fn->value_tail_types[$type::class]))) continue;
-			if ($type === type_null::instance() && $argument instanceof ast_keyword_expression && !$fn->is_reference($slot)) continue;
-			if ($type === type_float64::instance() && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot) continue;
+			if ($fn->receiver_method && (($slot === 0 && $type instanceof type_json_pull_reader) || $type->scalar_kind() === value_kind::string)) continue;
+			if (($type->scalar_kind() === value_kind::string || in_array(vector_storage_kind::of($type), [vector_storage_kind::integers, vector_storage_kind::strings], true)) && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
+			if ($type->scalar_kind() === value_kind::string && !$fn->is_reference($slot) && (!$fn->is_const_reference($slot) || isset($fn->value_tail_types[$type::class]))) continue;
+			if ($type->scalar_kind() === value_kind::null && $argument instanceof ast_keyword_expression && !$fn->is_reference($slot)) continue;
+			if ($type->scalar_kind() === value_kind::floating && !$fn->is_reference($slot) && $fn->borrowed_local !== $slot) continue;
 			if (self::box_kind($type) !== null && $fn->is_reference($slot)) continue;
 			if (self::box_kind($type) !== null && $fn->is_const_reference($slot) && !$fn->is_reference($slot)) continue;
-			if ($type === type_int64::instance() && (!$fn->is_const_reference($slot) || $fn->borrowed_local !== $slot)) continue;
-			if ($type !== type_bool::instance() || ($fn->is_const_reference($slot) && $fn->borrowed_local === $slot) || $fn->is_reference($slot)) return null;
+			if ($type->signed_word_scalar() && (!$fn->is_const_reference($slot) || $fn->borrowed_local !== $slot)) continue;
+			if ($type->scalar_kind() !== value_kind::boolean || ($fn->is_const_reference($slot) && $fn->borrowed_local === $slot) || $fn->is_reference($slot)) return null;
 		}
 		return $fn;
 	}
@@ -409,13 +415,13 @@ trait Lowered_Runtime_Calls
 			$slot = $index + 1;
 			$type = $binding->parameters[$slot];
 			$conversion = $site->conversion($slot);
-			if ($type === type_string::instance()) {
+			if ($type->scalar_kind() === value_kind::string) {
 				$stable = $index === array_key_last($site->arguments) || (($site->stable_reads ?? 0) & (1 << $slot));
 				$operand = new lowered_runtime_argument('string', $this->reader_string($argument, $conversion, $stable));
-			} elseif ($type === type_null::instance()) {
+			} elseif ($type->scalar_kind() === value_kind::null) {
 				$operand = new lowered_runtime_argument('null', 0);
 			} else {
-				$kind = $type === type_float64::instance() ? 'float64_bits' : 'int';
+				$kind = $type->scalar_kind() === value_kind::floating ? 'float64_bits' : 'int';
 				$operand = new lowered_runtime_argument($kind, $this->word_operand($type, $argument, $conversion));
 			}
 			$arguments[$slot] = $operand;
@@ -525,14 +531,12 @@ trait Lowered_Runtime_Calls
 				continue;
 			}
 			if (($fn instanceof collection_transform_function || $fn instanceof collection_membership_function)
-				&& ($type instanceof vector_type_definition || $type instanceof hash_type_definition || self::box_kind($type) !== null)) {
+				&& (native_index_layout::of($type) !== null || self::box_kind($type) !== null)) {
 				// Traversal borrows the live field even if the callback replaces the source owner.
 				$place = null;
 				if ($argument instanceof ast_name_expression) $place = $this->reference($argument);
-				elseif ($argument instanceof ast_field_expression && $argument->receiver->type_def() instanceof shared_record_type_definition) {
-					$owner = $this->owner_snapshot(builtin_drop::shared, $argument->receiver);
-					$base = $this->function->require_owner($owner, $this->declarations->layout($argument->receiver->type_def()->payload, $this->function, true));
-					$place = $this->function->field($base, $argument->field);
+				elseif ($argument instanceof ast_field_expression && Resolved_Value::shared_payload($argument->receiver->type_def()) !== null) {
+					$place = $this->record_field_place($argument, retain_shared: true);
 				}
 				if ($place !== null) {
 					$args[$slot] = new lowered_runtime_argument(substr($type->cpp_type(), strlen('scpp::')), $place);
@@ -543,8 +547,8 @@ trait Lowered_Runtime_Calls
 				$closure = $argument->type_def() instanceof owned_callable_type
 					? $this->runtime_renderer($argument, $argument->type_def()) : $this->transform_closure($argument);
 				$input = $fn->parameters[$fn->source_index]->iteration_value_type();
-				$row = $input === type_string::instance() ? 'string' : self::transform_row($fn->parameters[$fn->source_index]);
-				$string_output = !$fn->filter && $fn->return_type_def()->iteration_value_type() === type_string::instance();
+				$row = $input->scalar_kind() === value_kind::string ? 'string' : self::transform_row($fn->parameters[$fn->source_index]);
+				$string_output = !$fn->filter && $fn->return_type_def()->iteration_value_type()->scalar_kind() === value_kind::string;
 				$kind = $row !== null ? ($string_output ? "callback_$row" : $row . '_word_callback')
 					: ($string_output ? 'word_string_callback' : 'word_callback');
 				if (($box = self::box_kind($input)) !== null) $kind = $fn->filter ? $box->value . '_word_callback' : 'callback_box_' . $box->value;
@@ -566,21 +570,21 @@ trait Lowered_Runtime_Calls
 			}
 			if ($fn instanceof borrowed_slot_function && $fn->is_reference($slot)) {
 				$kind = match (true) {
-					$type === type_float64::instance() => 'float_ref',
-					$type === type_int64::instance() => 'int_ref',
-					$type === type_string::instance() => 'string_ref',
+					$type->scalar_kind() === value_kind::floating => 'float_ref',
+					$type->signed_word_scalar() => 'int_ref',
+					$type->scalar_kind() === value_kind::string => 'string_ref',
 					$type instanceof boxed_type_definition => $type->name . '_ref',
 					default => Scalar_Lowering::unsupported($argument),
 				};
 				$args[$slot] = new lowered_runtime_argument($kind, $this->reference($argument));
 				continue;
 			}
-			if ($type === type_null::instance()) {
+			if ($type->scalar_kind() === value_kind::null) {
 				if (!$argument instanceof ast_keyword_expression) Scalar_Lowering::unsupported($argument);
 				$args[$slot] = new lowered_runtime_argument('null', 0);
 				continue;
 			}
-			if ($fn instanceof regex_callback_function && $type instanceof hash_type_definition && $type->value_type === $fn->callback) {
+			if ($fn instanceof regex_callback_function && native_index_layout::of($type) === native_index_layout::table && $type->collection_element() === $fn->callback) {
 				$table = $this->function->place('hash_callable');
 				$this->initialize_hash($table, builtin_drop::hash_callable, $argument);
 				$renderer = $this->runtime_renderer($argument, $fn->callback, $table);
@@ -671,7 +675,7 @@ trait Lowered_Runtime_Calls
 				$args[$slot] = new lowered_runtime_argument(substr($type->cpp_type(), strlen('scpp::')), $place);
 				continue;
 			}
-			if ($type instanceof type_vector_int64) {
+			if (vector_storage_kind::of($type) === vector_storage_kind::integers) {
 				if ($fn->borrowed_local === $slot || ($argument instanceof ast_name_expression && $argument->type_def() === $type && $i === array_key_last($operands))) $place = $this->reference($argument);
 				else {
 					$place = $this->function->place('vector');
@@ -680,7 +684,7 @@ trait Lowered_Runtime_Calls
 				$args[$slot] = new lowered_runtime_argument('vector_int64', $place);
 				continue;
 			}
-			if ($type instanceof type_vector_string) {
+			if (vector_storage_kind::of($type) === vector_storage_kind::strings) {
 				if ($fn->is_reference($slot)) {
 					$args[$slot] = new lowered_runtime_argument('vector_string_ref', $this->reference($argument));
 					continue;
@@ -689,17 +693,17 @@ trait Lowered_Runtime_Calls
 				$args[$slot] = new lowered_runtime_argument('vector_string', $this->string_vector_operand($argument, $copy));
 				continue;
 			}
-			if ($type === type_float64::instance()) {
+			if ($type->scalar_kind() === value_kind::floating) {
 				$args[$slot] = new lowered_runtime_argument('float64_bits', $this->word_operand($type, $argument, $site->conversion($i)));
 				continue;
 			}
-			if ($type !== type_string::instance()) {
+			if ($type->scalar_kind() !== value_kind::string) {
 				if ($fn->is_reference($slot)) {
 					$kind = (self::box_kind($type)?->value ?? 'int') . '_ref';
 					$args[$slot] = new lowered_runtime_argument($kind, $this->reference($argument));
 				} else {
 					$kind = lowered_runtime_argument::word_kind($type, $fn, $slot);
-					$args[$slot] = new lowered_runtime_argument($kind, $type === type_int64::instance() ? $this->word_operand($type, $argument, $site->conversion($i)) : $this->value($argument));
+					$args[$slot] = new lowered_runtime_argument($kind, $type->signed_word_scalar() ? $this->word_operand($type, $argument, $site->conversion($i)) : $this->value($argument));
 				}
 				continue;
 			}
@@ -746,7 +750,7 @@ trait Lowered_Runtime_Calls
 			if ($fn->abi === collection_abi::callback) {
 				if ($fn->binding->table) array_splice($args, 1, 0, [$table_renderer]);
 				$row = $fn->binding->callback->signature->inputs[0];
-				$kind = $row instanceof type_mixed ? 0 : ($row instanceof vector_type_definition ? 1 : 2);
+				$kind = $row instanceof type_mixed ? 0 : (native_index_layout::of($row) === native_index_layout::dense ? 1 : 2);
 				$mode = $fn->binding->table ? 2 : (int)($args[0]->kind === 'sequence');
 				$args = [$args[0], new lowered_runtime_argument('int', $mode), $args[1],
 					new lowered_runtime_argument('int', $kind), new lowered_runtime_argument('int', $fn->binding->capture_flags ?? 0),
@@ -775,7 +779,7 @@ trait Lowered_Runtime_Calls
 			return new lowered_runtime_call($fn->name(), $fn->header, $args, $destination, adapter: new lowered_native_adapter($fn->adapter(count($args)), str_starts_with($args[0]->kind, 'table_') ? $fn->parameters[0] : null));
 		}
 		return new lowered_runtime_call(ltrim($fn->symbol, ':'), $fn->header, $args, $destination, $fn->receiver_method ? native_access::method : native_access::function_call,
-			float_result_bits: $fn->return_type_def() === type_float64::instance(),
+			float_result_bits: $fn->return_type_def()->scalar_kind() === value_kind::floating,
 			policy_argument: count($args) === count($fn->parameters) ? $fn->full_arity_argument : null, binding: $fn);
 	}
 

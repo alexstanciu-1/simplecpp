@@ -23,7 +23,7 @@ function validate_inventory(array $cases): void
 	// Total, preparation diagnostics, checked runtime failures.
 	$scope = [
 		'baseline' => [702, 0, 0], 'scalar' => [1377, 261, 0], 'disabled' => [5, 5, 0],
-		'mixed' => [144, 110, 0], 'capture' => [36, 32, 0], 'deny' => [144, 144, 0], 'replace' => [45, 0, 0],
+		'mixed' => [144, 110, 0], 'capture' => [36, 4, 0], 'deny' => [144, 144, 0], 'replace' => [45, 0, 0],
 		'lazy' => [72, 0, 0], 'consumed' => [12, 0, 0], 'checked' => [15, 0, 9],
 		'missing' => [1, 0, 1], 'wrap' => [2, 0, 0], 'alias' => [2, 0, 1], 'rhs' => [4, 0, 1],
 	];
@@ -135,6 +135,7 @@ function reconcile(array $cases): void
 	$operators = array_flip(array_column(OPS, 1));
 	$spellings = array_keys(OPS);
 	$seen = [];
+	$newly_admitted = 0;
 	while (($values = fgetcsv($input, separator: "\t", escape: '')) !== false) {
 		$row = array_combine($fields, $values);
 		$left = $names[$row['left']] ?? null;
@@ -152,7 +153,11 @@ function reconcile(array $cases): void
 		check(isset($cases[$id]) && !isset($seen[$id]), "Unmapped or duplicate matrix key $id");
 		$seen[$id] = true;
 		$case = $cases[$id];
-		check($row['expected_stage'] === ($case['reject'] === '' ? 'admit' : 'reject-prepare'), "Admission drift $id");
+		// The earlier PHS matrix restricted captured updates to int64. E06 also admits byte and float.
+		if ($row['kind'] === 'update' && $context === 'whole-RHS' && in_array($left, ['byte', 'float'], true)) {
+			check($row['expected_stage'] === 'reject-prepare' && $case['reject'] === '', "Capture contract drift $id");
+			++$newly_admitted;
+		} else check($row['expected_stage'] === ($case['reject'] === '' ? 'admit' : 'reject-prepare'), "Admission drift $id");
 		if ($row['kind'] === 'compound' && $case['reject'] === '') {
 			$facts = [$row['expected_execution'], $row['expected_left_conversion'], $row['expected_right_conversion'], $row['expected_write_back']];
 			check($facts === $case['facts']['compound'], "Conversion drift $id");
@@ -160,7 +165,8 @@ function reconcile(array $cases): void
 	}
 	fclose($input);
 	check(count($seen) === 224, 'Incomplete core matrix intersection');
-	echo "224 core compound and update decisions agree with the PHS matrix\n";
+	check($newly_admitted === 8, 'Incomplete captured numeric updates');
+	echo "216 unchanged decisions and 8 newly admitted captures against the earlier PHS matrix\n";
 }
 
 /** Check scalar identities and module requirements against the compiler's published registry. */

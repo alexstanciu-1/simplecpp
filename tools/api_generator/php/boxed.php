@@ -6,7 +6,7 @@ require_once __DIR__ . '/boxed_dispatch.php';
 function prepareBoxed(mixed $metadata, mixed $publication, array $facts, array &$plan): void {
     $m = familyMetadata($metadata, $publication, 'boxed', 'boxed', 'Boxed');
     if ($m === null) return;
-    fields($m, ['default_reset', 'transform_domain', 'access_contracts', 'family_access_contracts', 'binding', 'families', 'providers', 'scalar_kinds', 'integer_only_operators', 'integer_keys', 'string_keys', 'read', 'conversion', 'source_collection', 'transfer_assignment', 'initialization']);
+    fields($m, ['default_reset', 'transform_domain', 'access_contracts', 'family_access_contracts', 'family_storage', 'scalar_interpolation', 'binding', 'families', 'providers', 'scalar_kinds', 'integer_only_operators', 'integer_keys', 'string_keys', 'read', 'conversion', 'source_collection', 'transfer_assignment', 'initialization']);
     $literalInput = $m->initialization ?? null;
     requireThat($literalInput === null || $literalInput === 'ordered_family_literals', 'Unsupported boxed initialization');
     $transfer = privateValueTransfer($m);
@@ -14,6 +14,13 @@ function prepareBoxed(mixed $metadata, mixed $publication, array $facts, array &
         'string_keys' => 'classified_bytes', 'read' => 'same_family_null_on_miss', 'conversion' => 'explicit_scalar_only']);
     requireThat(names(at($m, 'families'), 'Duplicate boxed policy') === ['dynamic', 'mixed'], 'Unsupported boxed families');
     if (isset($m->family_access_contracts)) fields($m->family_access_contracts, $m->families);
+    $storage = fields(at($m, 'family_storage'), $m->families);
+    foreach ($m->families as $family) {
+        $binding = at($m->family_storage, $family);
+        fields($binding, ['copy', 'null_write']);
+        validateBoxStorage($family, $binding);
+    }
+    requireThat(!array_diff(names($m->scalar_interpolation ?? []), $m->families), 'Unknown scalar interpolation family');
     $source = at($m, 'source_collection');
     fields($source, ['count_method', 'empty_method', 'append_method', 'instance_field_default', 'null_static_properties', 'key_types', 'methods', 'output_labels']);
     literals($source, ['count_method' => 'container_size', 'empty_method' => 'empty', 'append_method' => 'append', 'instance_field_default' => 'null']);
@@ -55,9 +62,8 @@ function prepareBoxed(mixed $metadata, mixed $publication, array $facts, array &
         requireThat(in_array($family, ['mixed', 'dynamic'], true), 'Unsupported boxed family');
         requireThat(isset($facts['boxed'][$family]), 'Boxed requires measured native layout');
         $families[] = ['name' => $family, 'native' => 'detail::'.$family.'_value',
-            'copy' => $family === 'mixed' ? 'cow' : 'shared_container_identity',
-            'traversal' => collectionTraversalPlan(), 'source_collection' => $sourceCollection, 'output_label' => $labels[$family],
-            'null_write' => $family === 'mixed' ? 'bootstrap' : 'reject'] + $facts['boxed'][$family];
+            'traversal' => collectionTraversalPlan(), 'source_collection' => $sourceCollection, 'output_label' => $labels[$family]]
+            + object($storage[$family]) + $facts['boxed'][$family];
     }
     if (boolean($p->scalar_dispatch ?? false)) {
         foreach ($requested as $family) publishTypeExports($plan['submodules'], $family, [$family]);

@@ -15,11 +15,12 @@ final class Model_Reflection
 	public static function property_arguments(string $model, string $name, ast_instance_field $member, int $slot): string
 	{
 		$storage = $member->type_def();
-		$element = $storage instanceof native_sequence_type ? $storage->write_type() : null;
+		$element = $storage instanceof native_sequence_reader_type ? $storage->collection_element() : null;
 		$value = $element ?? $storage;
-		$weak = $value instanceof weak_record_type_definition;
-		$nullable = ($value instanceof shared_record_type_definition && !$value->required)
-			|| ($value instanceof carrier_type_definition && $value->family === 'nullable');
+		$owner = Resolved_Value::owner_mode($value);
+		$weak = $owner === value_storage_mode::weak;
+		$nullable = ($owner === value_storage_mode::shared && Resolved_Value::allows_absence($value))
+			|| value_projection::resolve($value) === value_projection::nullable;
 		return implode(',', [Cpp_String_Literals::bytes($model), Cpp_String_Literals::bytes($name),
 			Cpp_String_Literals::bytes($storage->name), Cpp_String_Literals::bytes($element?->name ?? ''),
 			$weak ? 'true' : 'false', $nullable ? 'true' : 'false', $slot]);

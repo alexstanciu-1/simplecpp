@@ -37,6 +37,7 @@ function apply_callback_table_vector(const vector<CallbackTableRule> &$rules, co
     return move($values);
 }
 
+#[Specialize]
 function collect_callback_table_hash<K>(const vector<CallbackTableRule> &$rules, const hash<string,K> &$subject,
                                         int $limit, int &$count, int $flags, hash<string,K> &$output): bool where K:HashKey {
     $values = $subject;

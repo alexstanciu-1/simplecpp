@@ -6,7 +6,11 @@ use scpp\compiler\{diagnostic, diagnostic_group, entry_target, Lowering_Publicat
 
 require_once __DIR__.'/cases.php';
 require_once __DIR__.'/methods.php';
+require_once __DIR__.'/../specialize.php';
 require_once __DIR__.'/matrix_oracle.php';
+
+$specialize = in_array('--specialize', $argv, true);
+$strict_descriptors = !$specialize && !in_array('--reference', $argv, true);
 $suites = [
 	'basic' => [cases(), 372],
 	'methods' => [method_cases(), 301],
@@ -25,8 +29,8 @@ $suites = [
 	'mutations' => [mutation_cases(), 48],
 	'layouts' => [layout_cases(), 20],
 	'paired' => [paired_cases(), 16],
-	'predicates' => [predicate_cases(), 43],
-	'presence' => [presence_cases(), 56],
+	'predicates' => [predicate_cases($strict_descriptors), 43],
+	'presence' => [presence_cases($strict_descriptors), 56],
 	'fill' => [fill_cases(), 20],
 	'reordered' => [reordered_cases(), 40],
 	'inputs' => [record_input_cases(), 64],
@@ -92,10 +96,11 @@ $key = ltrim($argv[4] ?? 'basic','-');
 foreach ($suite as $id=>$row) {
 	if (!$verify && isset($argv[3]) && $argv[3] !== '--observe' && !preg_match($argv[3],$id)) continue;
 	[$fn,$setup,$test] = $row;
-	$expected = $test === null ? 'rejected' : 'shared';
+	$expected = $test === null ? 'rejected' : ($specialize ? 'specialized' : 'shared');
 	if (!$installed && $key==='table_words' && preg_match('~/int(8|16),~',$id)) $expected='unpublished';
 	if (!$installed && in_array($id, ['numberVector/int8', 'numberVector/int16', 'numberVector/byte', 'chainVector/byte'], true)) $expected = 'unpublished';
-	file_put_contents("$root/main.phs",matrix_source($row));
+	$source = matrix_source($row);
+	file_put_contents("$root/main.phs", $specialize ? specialize_fixture($source) : $source);
 	$stage = 'prepare';
 	$message = '';
 	try {
@@ -106,17 +111,12 @@ foreach ($suite as $id=>$row) {
 		$shared = [];
 		foreach ($units as $unit) $shared += $unit->algorithms;
 		$concrete = 0;
-		$routes = $origins = [];
 		foreach ($program->files as $file) {
-			foreach ($file->generic_methods() as $method) if (!$method->shared_body) $routes[] = $method;
+			foreach ($file->generic_methods() as $method) if (!$method->shared_body) ++$concrete;
 			foreach ($file->functions() as $family) if ($family->is_generic_template()) {
-				foreach ($file->generic_implementations($family) as $implementation) if (!$implementation->shared_body) {
-					$routes[] = $implementation;
-					$origins[spl_object_id($implementation)] = $family;
-				}
+				foreach ($file->generic_implementations($family) as $implementation) if (!$implementation->shared_body) ++$concrete;
 			}
 		}
-		$concrete = count($routes);
 		foreach (['cpp'=>Scalar_Cpp::class,'llvm'=>Scalar_Llvm::class] as $stage=>$backend) {
 			foreach ($units as $unit) {
 				if ($installed && $stage === 'llvm') {
@@ -136,40 +136,9 @@ foreach ($suite as $id=>$row) {
 			$names = $plan ? array_keys($plan->projections()) : [];
 			sort($names);
 			$evidence = [$id,count($shared),$concrete,implode(' ',$names)];
-			if ($installed) {
-				$reasons = [];
-				foreach ($routes as $route) {
-					$reason = 'unexplained';
-					if ($route->parent instanceof scpp\compiler\ast_record_declaration) {
-						foreach ($route->parent->fields as $field) {
-							if (scpp\compiler\Collection_Roles::mask($field->type_def())) $reason = 'collection field';
-						}
-					}
-					foreach ($route->parameters as $p) {
-						if (scpp\compiler\Collection_Roles::mask($p->type_def())) {
-							$reason = 'authored collection parameter';
-							break;
-						}
-					}
-					if (array_any($route->generic_arguments, scpp\compiler\Collection_Roles::mask(...)))
-						$reason = 'collection as value';
-					$owner = $origins[spl_object_id($route)] ?? $route->generic_method_origin?->shared_body ?? $route->generic_origin?->shared_body;
-					$summary = $owner?->generic_summary;
-					$stage = match (true) {
-						!$owner => 'unresolved',
-						!$summary => 'no summary',
-						(bool)$summary->edges => 'forwarding',
-						default => 'physical',
-					};
-					if (!$owner || ($reason === 'collection as value' && $stage === 'physical' && !$summary->record))
-						$unexpected[] = "$id unexpected $stage fallback";
-					$reasons[] = $reason === 'unexplained' ? $reason : "$reason/$stage";
-				}
-				$evidence[] = implode('|', $reasons);
-				if ($status === 'specialized' && $reasons && !in_array('unexplained', $reasons, true)) {
-					$status = 'local-collection';
-				}
-			}
+			// Keep the installed CSV shape. Unmarked fixtures require zero concrete implementations.
+			if ($installed) $evidence[] = implode('|', array_fill(0, $concrete, $specialize ? 'explicit' : 'unexpected'));
+			if ($specialize && ($shared || !$concrete)) $status = 'incomplete-specialization';
 			$providers[] = $evidence;
 			$oracle = matrix_projection_oracle($key,$id);
 			$required = $oracle['required'];
@@ -202,7 +171,7 @@ foreach ($suite as $id=>$row) {
 		if ($test === null && $stage === 'prepare' && ($e instanceof diagnostic || $e instanceof diagnostic_group)
 			&& stripos($message,$row[3])!==false) $status='rejected';
 	}
-	if ($expected !== $status && !($expected === 'shared' && $status === 'local-collection')) $unexpected[] = "$id expected $expected, saw $status $message";
+	if ($expected !== $status) $unexpected[] = "$id expected $expected, saw $status $message";
 	$counts[$status]=($counts[$status]??0)+1;
 	$rows[]=[$id,$status,$message];
 }
@@ -214,7 +183,8 @@ foreach (['results'=>$rows,'providers'=>$providers] as $report=>$lines) {
 foreach ($groups as $key=>$group) {
 	$dir="$root/".strtr($key,['*'=>'mul','%'=>'mod','+'=>'plus','-'=>'minus']);
 	if (!is_dir($dir)) mkdir($dir);
-	file_put_contents("$dir/main.phs",matrix_group_source($group));
+	$source = matrix_group_source($group);
+	file_put_contents("$dir/main.phs", $specialize ? specialize_fixture($source) : $source);
 	file_put_contents("$dir/module.json",$manifest);
 	if (is_array($group[0][3])) {
 		if (count($group) !== 1) throw new RuntimeException("A failing program requires its own executable");

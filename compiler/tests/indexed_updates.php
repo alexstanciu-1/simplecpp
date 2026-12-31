@@ -93,7 +93,21 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		$local=match($flavor) {
 			flavor::php=>'$a Box;',flavor::cpp=>'Box a;',flavor::js=>'let a:Box;',
 		};
-		$main=$decl($type,'items','[]').$insert($v('items'))
+		$target = $v('items') . '[' . $key . ']';
+		$indexed = $v('items') . '[key_once()]';
+		$headers = $decl('int', 'i', '0');
+		foreach (['++', '--'] as $op) {
+			foreach ([[$op . $indexed, $indexed . $op], [$indexed . $op, $op . $indexed]] as [$init, $update]) {
+				$headers .= 'for (' . $init . ';' . $v('i') . '<1;' . $update . ') {'
+					. 'echo ' . $target . ',"|";' . $v('i') . '++;}echo ' . $target . ',"|";' . $v('i') . '=0;';
+			}
+		}
+		$observed = '';
+		foreach (['prefixInc' => '++' . $indexed, 'postfixInc' => $indexed . '++',
+			'prefixDec' => '--' . $indexed, 'postfixDec' => $indexed . '--'] as $label => $action) {
+			$observed .= $decl('int', $label, $action) . 'echo ' . $v($label) . ',":",' . $target . ',"|";';
+		}
+		$main=$decl($type,'items','[]').$insert($v('items')).$observed.$headers
 			.$v('items').'['.$key.']++;--'.$v('items').'['.$key.'];++'.$v('items').'['.$key.'];'.$v('items').'['.$key.']--;'
 			.'echo '.$v('items').'['.$key.'],"|";'
 			.$decl('shared<Box>','p','make()').$decl('shared<Box>','q',$v('p'))
@@ -107,7 +121,7 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 			.$decl($type,'copy',$v('items')).'bump('.$v('items').');echo '.$v('items').'['.$key.'],"|",'.$v('copy').'['.$key.'],"|";'
 			.$v('items').'['.$key.']=9223372036854775806;++'.$v('items').'['.$key.'];echo '.$v('items').'['.$key.'],"|";'
 			.$v('items').'['.$key.']=-9223372036854775807;'.$v('items').'['.$key.']--;echo '.$v('items').'['.$key.'];return 8;';
-		$expected='10|RKRK10|R11|0|R0|12|11|10|9223372036854775807|-9223372036854775808';
+		$expected='K11:11|K11:12|K11:11|K11:10|K11|K12|K13|K14|K13|K12|K11|K10|10|RKRK10|R11|0|R0|12|11|10|9223372036854775807|-9223372036854775808';
 		$start=hrtime(true);$entry=$prepare($model.$helpers.$main);$before=serialize($entry);
 		scpp\compiler\Syntax_Inspection::file($entry->file);scpp\compiler\Compilation_Inspection::program($entry);
 		$cpp=Lowered_Cpp_Program::standalone($entry);verify($before===serialize($entry),'Lowering mutated facts');
@@ -131,12 +145,6 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor) {
 		rejects(fn()=>$prepare($decl($string_type,'items','[]').'++'.$v('items').'['.$key.'];return 8;'),'Unsupported update type');
 		rejects(fn()=>$prepare($decl('string','text','"a"').$v('text').'[0]++;return 8;'),'Indexed updates require');
 		rejects(fn()=>$prepare($decl($type,'items','[]').$v('items').'[]++;return 8;'),'Indexed update requires a key');
-		$target = $v('items').'['.$key.']';
-		foreach (['++','--'] as $op) {
-			rejects(fn()=>$prepare($decl($type,'items','[]').$decl('int','result',$op.$target).'return 8;'),'Expected a local or instance-field update');
-			foreach ([$op.$target,$target.$op] as $action)
-				rejects(fn()=>$prepare($decl($type,'items','[]').'for ('.$decl('int','i','0').$v('i').'<1;'.$action.') {}return 8;'),'for headers');
-		}
 		$directory=sys_get_temp_dir().'/scpp-index-update-'.bin2hex(random_bytes(8));mkdir($directory);
 		try {
 			$provider=$directory.'/library.'.$flavor->source_extension();file_put_contents($directory.'/main.'.$flavor->source_extension(),$main);

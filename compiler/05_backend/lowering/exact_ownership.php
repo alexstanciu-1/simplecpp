@@ -36,7 +36,7 @@ final class Exact_Ownership
 	private function __construct(private scalar_function $function, private bool $private_unique)
 	{
 		foreach ($function->places as $place) {
-			if (in_array($place->type, ['shared', 'weak', 'unique'], true)) $this->slots[$place->name] = $place;
+			if (builtin_drop::tryFrom($place->type)?->is_owner()) $this->slots[$place->name] = $place;
 		}
 	}
 
@@ -132,8 +132,11 @@ final class Exact_Ownership
 				if (!$this->scan([$step->test]) || !$this->scan($step->body)) return false;
 			} elseif ($step instanceof structured_logical) {
 				if (!$this->scan($step->left) || !$this->scan($step->right)) return false;
-			} elseif ($step instanceof scalar_load || $step instanceof scalar_store) $this->boundary($step->place);
-			elseif (!$step instanceof lowered_projection && !$step instanceof lowered_region && !$step instanceof lowered_scope
+			} elseif ($step instanceof scalar_load || $step instanceof scalar_store) {
+				$this->boundary($step->place);
+				// An address passed through a reference join uses the public handle representation.
+				if ($step instanceof scalar_store && str_starts_with($step->place->type, 'ref_')) $this->boundary($step->value);
+			} elseif (!$step instanceof lowered_projection && !$step instanceof lowered_region && !$step instanceof lowered_scope
 				&& !$step instanceof lowered_label && !$step instanceof lowered_jump && !$step instanceof lowered_branch
 				&& !$step instanceof lowered_literal_comparison && !$step instanceof lowered_output
 				&& !$step instanceof lowered_string_init && !$step instanceof lowered_string_transfer

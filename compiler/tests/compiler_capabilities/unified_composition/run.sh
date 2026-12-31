@@ -5,7 +5,6 @@ set -euo pipefail
 src=$(dirname "$0")
 root=${1:?supply a fresh output directory}
 mkdir "$root"
-export SCPP_SHARED_GENERICS=unified
 export SCPP_GENERIC_VISIBILITY=${SCPP_GENERIC_VISIBILITY:-visible}
 suites=$(php "$src/matrix.php" --list)
 for suite in $suites; do

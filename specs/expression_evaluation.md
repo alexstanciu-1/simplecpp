@@ -4,6 +4,91 @@ Doc Status: normative
 For PHP result operations the [active value rules](error_values_and_take.md#php-result-operations)
 supersede earlier presence, truth, fallback, comparison and cast rules below.
 
+## Expression composition
+
+A use requests effects alone, a value, a condition, a destination, a
+read-modify-write operation or a reference of a specified mode. Check each
+request against the operations supplied by the expression. Grouping and
+nesting preserve those operations at any depth. The same rules apply in a
+statement, loop clause, initializer, argument, return or larger expression
+where the flavor admits that syntax. A declaration still requires a
+declaration context.
+
+The same obligations apply to a symbolic destination. Forward its selected
+owner and access operation through shared calls. Evaluate keys once and
+revalidate storage after an invalidating right operand. A descriptor can
+supply physical copy, replacement or arithmetic operations only after
+preparation establishes the source permission. An expression consumed as
+a value retains its snapshot across later writes.
+
+These rules supersede earlier restrictions to standalone statements,
+whole right-hand sides or particular parent expressions, including those
+in the scalar, condition and match descriptions. The operator's type
+domain, ordinary conversions, access control, ownership, dispatch and
+[reference safety](native_reference_safety.md) still apply.
+
+* Every well-formed expression can be discarded. Evaluate each reached
+  operation, including checks, construction, calls and cleanup. Preserve
+  short circuiting and failures. A known result alone gives no permission
+  to skip evaluation. For example, an expression qualifying a static
+  constant still runs when the constant is discarded.
+* A condition uses the applicable truth conversion. A normally completing
+  void expression can be discarded but supplies no value, condition,
+  destination or reference. A throw or other non-returning expression
+  ends that path without supplying a result. Its operands are still checked.
+* Writing needs a permitted store. Updating also needs the required read
+  and replacement operations. A checked lookup and replacement can supply
+  these through a saved receiver and key without exposing an address.
+  A reference separately requires compatible storage, origin, access and
+  lifetime for the entire borrow.
+
+### Assignment and update results
+
+A plain assignment, compound assignment, conditional assignment or prefix
+update can continue through its selected destination when that destination
+supports the next operation. Select the destination once. A value use
+observes the value committed after conversion, or the present value on a
+conditional assignment that skipped the store. A postfix update supplies
+only the value immediately before the update. For example, with `$x`
+initially 3, `($x += 2)++` produces 5 and leaves 6 in `$x`. The old
+value from `$x++` cannot itself be updated.
+
+A snapshot follows the value's copy and ownership rules. A shared handle
+preserves object identity. No use implicitly copies a unique owner. A
+discard or a continued write needs no independent copy of the stored value.
+If both a value and a destination are needed, preserve both from the same
+evaluation.
+
+Complete the required checks and conversions before publishing the write.
+Preserve any requested snapshot at commitment. Publish the new value before
+retiring the old one. A destructor can observe the new value and write again.
+Keep that later write and deliver the saved snapshot to a value consumer.
+A subsequent operation through the destination observes the slot under its
+ordinary read and lifetime rules. Failure of an outer operation leaves
+completed inner writes and other earlier effects intact.
+
+### Selection and conditional assignment
+
+For a ternary, short ternary, match or coalescing expression, check each
+normally completing alternative against the requested use. Check all
+written alternatives even when the choice is known. Evaluate only the
+selected result. Each alternative retains its own conversions, storage,
+ownership and cleanup. Only value delivery needs a common result type.
+For example, discard can combine void and value arms, and a write can
+convert to the selected arm's storage type. A reference requires compatible
+reference guarantees on every returning path. A throwing arm supplies no
+result and needs no placeholder storage.
+
+Evaluate the subject or condition once. A short ternary reuses that
+evaluation on its true path. Coalescing observes its left operand once
+under the applicable presence rules. A missing key selects the fallback
+without inserting an entry. Conditional assignment checks a writable
+destination once and evaluates, converts and stores the fallback only on
+absence. Use the original selected destination on a miss. Preserve the
+selected branch, receiver and keys across later effects and suspension.
+Recheck any required access or lifetime conditions without repeating
+source expressions.
+
 ## Current eager operand order (2026-11-08)
 
 For eager binary operations, v0.2 leaves operand evaluation order to the native C++
@@ -50,44 +135,32 @@ apply.
 
 ## Typed hash and boxed keyed writes (2026-11-12)
 
-For a typed hash, `mixed`, or `dynamic` keyed write, native C++ call-argument order applies
+For a plain keyed store to a typed hash, `mixed` or `dynamic`, native C++ call-argument order applies
 to the validated key and the converted RHS. A successful store evaluates each once.
 If either argument throws, the store does not run. Effects already performed by
 an argument remain observable. Source code cannot depend on which argument runs first.
+This latitude applies only to the key and RHS of the plain store. An
+existing-element update reads the selected element before its RHS and a
+conditional store tests presence before its fallback.
 
 ## Earlier decisions
 
-Agreed 2026-10-10. This amendment defines eager binary operand sequencing for
-Simple C++ v0.2. It supersedes the previous order-independent operand restriction
-and unspecified ordering of operand failures, including integer exponentiation.
-It is a stronger guarantee than the general expression-order rules of PHP or C++;
-it does not promise that the legacy generator implements this amendment.
+The dated operator decisions below describe their respective type domains.
+The current eager operand order above governs any earlier statements about
+left-to-right eager evaluation. Required sequencing for checked payload
+access, lazy selection and destination updates remains in force.
 
 ## Eager binary operations
 
-For a supported eager binary operation:
+Evaluate each reached operand once and complete its selected conversion.
+The operation uses the two converted values. If an operand fails, the
+operation does not run. Earlier effects survive. Grouping and associativity
+determine which values are combined. For example, `a() + b() * c()` uses
+the product as the right operand of addition. Grouping alone does not
+order the three calls. Power remains right-associative.
 
-1. Evaluate the left operand once and complete its selected operand conversion.
-2. Preserve that converted value, then evaluate the right operand once and complete
-   its selected operand conversion.
-3. Perform the selected operation on those two values.
-
-A failure stops subsequent evaluation, conversion and computation. Earlier effects
-are not rolled back. If the operation itself fails, both operands have already
-completed. A right-side write cannot retroactively change the left scalar value.
-Snapshots obey ordinary type semantics, not recursive deep-copy semantics: copying
-a shared container value preserves its shared identity.
-
-The rule applies uniformly to admitted arithmetic, power, bitwise/shift, comparison,
-strict identity, concatenation and eager logical xor. It does not add operand types,
-numeric promotions, overloaded operators or new assignment targets. Ordinary
-expression admission still applies; operands cannot introduce implicit locals.
-Presence comparisons against literal null observe the other operand once without
-copying or consuming its payload or ownership handle.
-
-Grouping and associativity still determine the expression tree. For example,
-`a() + b() * c()` evaluates a, b, c in that order, computes the product, then adds.
-Power remains right-associative, without reversing operand evaluation order.
+Presence comparisons against literal null observe the other operand once
+without copying or consuming its payload or ownership handle.
 
 ## Lazy expressions and other constructs
 
@@ -112,7 +185,7 @@ The three syntax flavors share precedence: prefix `!`, multiplicative, additive,
 relational, equality, `&&`, then `||`, from tightest to loosest. Prefix negation
 nests rightward; binary levels associate left. Parentheses override grouping.
 This slice adds no keyword `and`/`or`/`not`, eager xor or other unary operators.
-Short-circuit behavior remains required independently of deferred eager-order work.
+Short-circuit behavior remains required inside an eager operand.
 
 ### Other lazy constructs
 
@@ -132,8 +205,9 @@ For an admitted compound assignment, resolve the writable destination once and
 retain any required object owners. Read and preserve its old value, including
 the selected left operand conversion, before evaluating the RHS once. Compute
 with those values, complete the write-back conversion/check, then store into the
-original destination. The expression returns a value snapshot of the updated
-destination, not a reference. A destination/null-owner failure precedes RHS effects.
+original destination. A value use receives the committed snapshot. A
+continued update uses the selected destination. A destination or empty-owner
+failure precedes RHS effects.
 
 For example, if `$x` is 10 and `change($x)` sets it to 100 and returns 3,
 `$x += change($x)` stores 13. On RHS/computation/conversion failure, no compound
@@ -176,8 +250,10 @@ branch.
 
 ## Lowering
 
-The backend must enforce the source order rather than inherit native C++ operator
-or function-argument ordering. Ordered converted value temporaries are sufficient.
+The backend must enforce each required ordering edge. Direct native
+operations are valid where their defined behavior permits the source order.
+Save converted values and selected destinations when later effects could
+otherwise change the required observation.
 Temporary storage and helper code may be eliminated only when observable behavior,
 including conversion failures, effects and lifetime, is preserved. The requirement
 does not itself mandate heap allocation or a runtime-dispatched operator path.
@@ -212,20 +288,16 @@ mutation. The carrier remains present. An empty carrier fails before mutation.
 The [source result contract](carrier_slice.md#source-result-use) requires
 extracting a result payload into ordinary writable storage before updating it.
 
-The source result is a carrier value snapshot: prefix returns the updated value;
-postfix returns the old value. Neither result is addressable or aliases storage.
-Later replacement of the destination cannot alter either snapshot. Earlier successful
-updates remain visible if a later expression fails. Native runtime prefix may return
-the original carrier by reference, but lowering must copy its result at the source
-expression boundary. Native postfix returns an independent old carrier value.
+A value use receives the updated carrier for prefix and the old carrier
+for postfix. Later replacement cannot change either snapshot. Prefix may
+also continue through the destination. A native helper returning a
+reference does not by itself authorize a source reference.
 
 For PHP locals, writable parameters, instance fields and scalar static properties, the
 [scalar write contract](compiler_scalars_v0_2.md#php-carrier-operands-and-writes)
-also covers published fixed-width payloads and compounds. A consumed field
-step occupies the whole RHS of an existing local initialization or assignment.
-A consumed field compound uses the parenthesized property expression form.
-This does not extend indexed updates or nested payloads.
-
+also covers published fixed-width payloads and compounds. The same
+composition rules apply wherever the indexed element supplies the required
+operations.
 
 ## Mixed canonical numeric ordering — 2026-10-19
 
@@ -255,8 +327,8 @@ For admitted `+=`, `-=`, `*=` and `/=` with a canonical float destination payloa
 and canonical int RHS payload, convert the extracted int RHS to canonical float
 before computation. Plain and scalar-carrier operands use the same directional
 rule. Compute a float, finish conversion/wrapping to the destination carrier, then
-write once into the retained original destination. The expression returns an
-independent destination-typed value snapshot.
+write once into the retained original destination. A value use receives an
+independent destination-typed snapshot.
 
 The compound ordering above remains unchanged: stabilize destination and snapshot/
 extract its old float value before evaluating RHS; evaluate, extract and convert
@@ -267,7 +339,7 @@ left payloads. Other arithmetic follows the existing float contract.
 Integer-to-float rounding is observable: a float destination initially 0.0 updated
 with `+= 9007199254740993` stores 9007199254740992.0. No exact-integer arithmetic,
 narrowing or new boundary-conversion rule is introduced. This does not admit
-int-destination/float-RHS compounds, indexed destinations, fixed-width payloads or
+int-destination/float-RHS compounds, fixed-width payloads or
 non-arithmetic mixed compounds. Ordinary assignment and parameter conversions are
 unchanged; operator promotion does not grant implicit conversion at those boundaries.
 

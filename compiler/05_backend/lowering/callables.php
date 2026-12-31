@@ -21,7 +21,7 @@ final class Lowered_Callables
 		if (Type_Resolution::process_output_callback($type->signature) && Library_Inline_Record::is_process_output($capture)) return true;
 		if (!$capture instanceof record_type_definition) return false;
 		$arguments = $capture->standard_arguments();
-		return $arguments && $arguments->collection_key() === null && $arguments->collection_element() instanceof shared_record_type_definition;
+		return $arguments && $arguments->collection_key() === null && Resolved_Value::storage_mode($arguments->collection_element()) === value_storage_mode::shared;
 	}
 
 	/** Named adapters may use the ordinary synchronous word and record-owner transport. */
@@ -34,12 +34,12 @@ final class Lowered_Callables
 		if ($owned && Type_Resolution::managed_record_callback($type)) return true;
 		if ($owned && $collections && $scoped_regex && Library_Regex_Callback::signature_identity($type) !== null) return true;
 		// A vector predicate uses the same readonly slot as a word reader. Boolean delivery uses the tagged word result.
-		if (!$owned && $collections && $type->result === type_bool::instance() && count($type->inputs) === 1
+		if (!$owned && $collections && $type->result->scalar_kind() === value_kind::boolean && count($type->inputs) === 1
 			&& $type->input_mode(0) === passing_mode::readonly_reference
 			&& ($input = $type->inputs[0]) instanceof record_type_definition
 			&& Collection_Roles::standard($input, Generic_Capabilities::POSITIONAL)
 			&& Type_Resolution::authored_readonly_callback_collection($input)) return true;
-		$single_word_reader = $type->result === type_int64::instance() && count($type->inputs) === 1;
+		$single_word_reader = $type->result->signed_word_scalar() && count($type->inputs) === 1;
 		foreach ($type->inputs as $i => $input) {
 			$mode = $type->input_mode($i);
 			if ($mode === passing_mode::readonly_reference && $collections
@@ -49,8 +49,9 @@ final class Lowered_Callables
 				&& Lowered_Declarations::scalar_value_record($input)) continue;
 			if ($mode !== passing_mode::value || !self::synchronous_value($input, $collections)) return false;
 		}
-		return $type->result === type_void::instance() || self::synchronous_value($type->result, $collections)
-			|| ($owned && $type->result === type_string::instance() && count($type->inputs) === 1
+		return $type->result->return_behavior() === return_behavior::no_value || self::synchronous_value($type->result, $collections)
+			|| ($type->result instanceof stored_callable_source && !$owned)
+			|| ($owned && $type->result->scalar_kind() === value_kind::string && count($type->inputs) === 1
 				&& $type->input_mode(0) === passing_mode::value && Type_Resolution::authored_callback_collection($type->inputs[0]));
 	}
 
@@ -58,8 +59,8 @@ final class Lowered_Callables
 	public static function synchronous_scalar_comparator(callback_type_definition $type): bool
 	{
 		$input = $type->inputs[0] ?? null;
-		return $type->result === type_int64::instance() && $type->inputs === [$input, $input]
-			&& in_array($input, [type_int64::instance(), type_string::instance()], true)
+		return $type->result->signed_word_scalar() && $type->inputs === [$input, $input]
+			&& ($input->signed_word_scalar() || $input->scalar_kind() === value_kind::string)
 			&& $type->input_mode(0) === passing_mode::value && $type->input_mode(1) === passing_mode::value
 			&& $type->reference_origin === null && $type->variadic_slot === null;
 	}
@@ -68,7 +69,7 @@ final class Lowered_Callables
 	public static function synchronous_unique_reference(callback_type_definition $type): bool
 	{
 		return $type->variadic_slot === null && $type->reference_origin === 0
-			&& $type->result instanceof unique_record_type_definition
+			&& Resolved_Value::storage_mode($type->result) === value_storage_mode::unique
 			&& $type->inputs === [$type->result] && $type->input_mode(0) === passing_mode::reference;
 	}
 
@@ -76,7 +77,7 @@ final class Lowered_Callables
 	private static function synchronous_scalar_editor(callback_type_definition $type): bool
 	{
 		return $type->variadic_slot === null && $type->reference_origin === null
-			&& $type->result === type_int64::instance() && count($type->inputs) === 1
+			&& $type->result->signed_word_scalar() && count($type->inputs) === 1
 			&& $type->input_mode(0) === passing_mode::reference
 			&& Lowered_Declarations::word_value($type->inputs[0])
 			&& Lowered_Declarations::scalar_storage($type->inputs[0]) !== null;
@@ -85,8 +86,8 @@ final class Lowered_Callables
 	/** Two writable integer inputs use their original places even when they alias. */
 	public static function synchronous_scalar_pair_editor(callback_type_definition $type): bool
 	{
-		$word = type_int64::instance();
-		return $type->result === type_void::instance() && $type->inputs === [$word, $word]
+		$word = $type->inputs[0] ?? null;
+		return $type->result->return_behavior() === return_behavior::no_value && $word?->signed_word_scalar() && $type->inputs === [$word, $word]
 			&& $type->input_mode(0) === passing_mode::reference && $type->input_mode(1) === passing_mode::reference
 			&& $type->reference_origin === null && $type->variadic_slot === null;
 	}
@@ -94,7 +95,7 @@ final class Lowered_Callables
 	/** Reference modes and dedicated carriers use different call contracts. */
 	private static function synchronous_value(type_definition $type, bool $collections): bool
 	{
-		return $type === type_int64::instance() || ($collections && Type_Resolution::authored_callback_collection($type))
+		return $type->signed_word_scalar() || ($collections && Type_Resolution::authored_callback_collection($type))
 			|| ($type instanceof record_handle_definition && Lowered_Declarations::signature_owner($type) !== null);
 	}
 
@@ -115,13 +116,13 @@ final class Lowered_Callables
 	/** Read input modes and the reference-result origin before releasing preparation. */
 	public static function signature(callback_type_definition $type, ast_node $site, bool $closure = false, bool $local_closure = false): scalar_signature
 	{
-		$void = $type->result === type_void::instance();
-		$string_output = $closure && $type->result === type_string::instance();
+		$void = $type->result->return_behavior() === return_behavior::no_value;
+		$string_output = $closure && $type->result->scalar_kind() === value_kind::string;
 		$boxed_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::box_kind($type->result) !== null;
 		$record_output = $type->reference_origin === null && $type->result instanceof record_type_definition
 			&& ($closure || Lowered_Declarations::collection_record($type->result))
 			&& $type->result->declaration->method('__destruct') === null;
-		$owner_output = Lowered_Declarations::signature_owner($type->result);
+		$owner_output = Lowered_Declarations::retained_owner($type->result);
 		$carrier_output = $local_closure && $type->reference_origin === null && $type->result instanceof nullable_type_definition
 			? carrier_storage::direct_name($type->result) : null;
 		$native_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::callback_snapshot($type->result);
@@ -144,7 +145,7 @@ final class Lowered_Callables
 			}
 			$pack_record = $type->variadic_slot === $i && Lowered_Declarations::managed_record($input);
 			if ($type->variadic_slot === $i && !$pack_record) {
-				if (($closure && !$local_closure) || $input !== type_vector_int64::instance() || $type->input_mode($i) !== passing_mode::value) Scalar_Lowering::unsupported($site);
+				if (($closure && !$local_closure) || vector_storage_kind::of($input) !== vector_storage_kind::integers || $type->input_mode($i) !== passing_mode::value) Scalar_Lowering::unsupported($site);
 				$inputs[] = 'pack';
 				continue;
 			}
@@ -195,7 +196,7 @@ final class Lowered_Callables
 				$types[$i] = 'r_' . Lowered_Declarations::symbol($input->declaration->name());
 			} else {
 				$row = $closure ? ltrim($input->cpp_type(), ':') : '';
-				if ($closure && $input === type_string::instance()) $types[$i] = 'string';
+				if ($closure && $input->scalar_kind() === value_kind::string) $types[$i] = 'string';
 				elseif ($mode === passing_mode::value && str_starts_with($row, 'scpp::') && self::capture_row(substr($row, 6))) $types[$i] = substr($row, 6);
 				elseif (!Lowered_Declarations::word_value($input)) Scalar_Lowering::unsupported($site);
 				elseif ($mode !== passing_mode::value && ($kind = Lowered_Declarations::reference_word($input)) !== null) $types[$i] = $kind;
@@ -228,7 +229,7 @@ final class Lowered_Callables
 			}
 		}
 		return new scalar_signature('callback', $inputs, $type->reference_origin, $void, $types, $output, $defaults, variadic: $type->variadic_slot,
-			owner_payloads: $owners, owner_result_payload: $owner_output !== null ? $type->result->payload->name : null,
+			owner_payloads: $owners, owner_result_payload: $owner_output !== null ? Resolved_Value::payload($type->result)->name : null,
 			native_headers: array_unique($native_headers), default_symbols: $symbols,
 			native_result_storage: $native_output ? $type->result : null,
 			record_result: $record_output && Lowered_Declarations::managed_record($type->result),
@@ -330,7 +331,7 @@ trait Lowered_Closures
 				$captures[] = $place;
 				continue;
 			}
-			if ($capture->type_def() === type_string::instance()) {
+			if ($capture->type_def()->scalar_kind() === value_kind::string) {
 				$types[count($inputs)] = 'string';
 				$inputs[] = $capture->by_reference ? 'place' : 'value';
 				if ($capture->by_reference) $place = $this->reference($capture->initializer);
@@ -400,7 +401,7 @@ trait Lowered_Closures
 			return $e->parent instanceof ast_local_declaration && $e->parent->type_reference === null
 				&& $e->parent->initializer === $e && count($e->captures) === 1
 				&& $contract->inputs === ['snapshot'] && $contract->parameter_types === ['mixed']
-				&& $e->captures[0]->by_reference && $e->captures[0]->type_def() === type_int64::instance()
+				&& $e->captures[0]->by_reference && $e->captures[0]->type_def()->signed_word_scalar()
 				&& $e->captures[0]->initializer->local_def() instanceof ast_local_declaration
 				&& Readonly_Access::readonly_origin($e->captures[0]) === null
 				&& $captures[0] instanceof scalar_place && $captures[0]->type === 'i64';
@@ -411,17 +412,17 @@ trait Lowered_Closures
 			&& $contract->variadic === null && $contract->output === 'unique' && $contract->owner_result()) return true;
 		if (!$type->has_capture && !$contract->void && $contract->owner_payloads !== []
 			&& in_array($contract->output, ['i64', 'shared'], true) && Lowered_Callables::synchronous_named($type->signature)) return true;
-		if ($contract->inputs === ['value'] && $type->signature->inputs === [type_int64::instance()]
-			&& $type->signature->result === type_int64::instance() && $contract->return_origin === null && $contract->variadic === null
+		if ($contract->inputs === ['value'] && count($type->signature->inputs) === 1 && $type->signature->inputs[0]->signed_word_scalar()
+			&& $type->signature->result->signed_word_scalar() && $contract->return_origin === null && $contract->variadic === null
 			&& $e->parent instanceof ast_local_declaration && $e->parent->type_reference === null && $e->parent->initializer === $e
 			&& ((!$type->has_capture && $e->body instanceof ast_expression)
-				|| (count($e->captures) === 1 && $e->captures[0]->type_def() === type_int64::instance()))) return true;
-		if ($contract->authored_int_pack && $type->signature->result === type_int64::instance() && $contract->return_origin === null
+				|| (count($e->captures) === 1 && $e->captures[0]->type_def()->signed_word_scalar()))) return true;
+		if ($contract->authored_int_pack && $type->signature->result->signed_word_scalar() && $contract->return_origin === null
 			&& !$type->has_borrow && $e->parent instanceof ast_local_declaration && $e->parent->type_reference === null
 			&& $e->parent->initializer === $e) {
 			return array_all(array_slice($type->signature->inputs, 0, $contract->variadic),
-				static fn(type_definition $input, int $i) => $input === type_int64::instance() && $contract->inputs[$i] === 'value')
-				&& array_all($e->captures, static fn(ast_closure_capture $capture) => $capture->type_def() === type_int64::instance());
+				static fn(type_definition $input, int $i) => $input->signed_word_scalar() && $contract->inputs[$i] === 'value')
+				&& array_all($e->captures, static fn(ast_closure_capture $capture) => $capture->type_def()->signed_word_scalar());
 		}
 		if (!$contract->void && ($contract->output !== 'i64' || $contract->return_origin !== null)) return false;
 		if ($captures !== []) {
@@ -576,27 +577,28 @@ trait Lowered_Closures
 			|| !Lowered_Callables::synchronous_named($signature, collections: true, owned: true, scoped_regex: $scoped_regex)) return false;
 		if (Type_Resolution::borrowed_collection_callback($signature)) return !$type->has_borrow && !$type->has_defaults;
 		if ($scoped_regex && Library_Regex_Callback::signature_identity($signature) !== null) return true;
-		if ($signature->result === type_int64::instance()) {
+		if ($signature->result->signed_word_scalar()) {
 			if (count($signature->inputs) !== 1) return false;
 			$input = $signature->inputs[0];
 			if ($signature->input_mode(0) === passing_mode::value) return Type_Resolution::authored_callback_collection($input);
 			return $signature->input_mode(0) === passing_mode::readonly_reference
 				&& Type_Resolution::authored_readonly_callback_collection($input);
 		}
-		if ($signature->result === type_string::instance()) {
+		if ($signature->result->scalar_kind() === value_kind::string) {
 			return count($signature->inputs) === 1 && $signature->input_mode(0) === passing_mode::value
 				&& Type_Resolution::authored_callback_collection($signature->inputs[0]);
 		}
 		if ($signature->inputs === [$signature->result] && $signature->input_mode(0) === passing_mode::value) {
 			return Type_Resolution::authored_callback_collection($signature->result);
 		}
-		return library_collection::authored_vector($signature->result, type_int64::instance()) && $signature->inputs === [type_int64::instance()];
+		return count($signature->inputs) === 1 && $signature->inputs[0]->signed_word_scalar()
+			&& library_collection::authored_vector($signature->result, $signature->inputs[0]);
 	}
 
 	/** A staged collection reader returns owning text through the ordinary tagged call. */
 	private static function collection_reader_signature(callback_type_definition $type): bool
 	{
-		return $type->result === type_string::instance() && $type->inputs === [type_int64::instance()]
+		return $type->result->scalar_kind() === value_kind::string && count($type->inputs) === 1 && $type->inputs[0]->signed_word_scalar()
 			&& $type->input_mode(0) === passing_mode::value && $type->reference_origin === null && $type->variadic_slot === null;
 	}
 
@@ -640,22 +642,16 @@ trait Lowered_Closures
 		};
 	}
 
-	/** Erase an inferred renderer without rereading the locals from which it captured. */
-	private function owned_lexical_regex_operand(ast_expression $operand, string $identity): ?scalar_place
+	/** An inferred local already holds the lexical snapshots taken at its declaration. */
+	private function write_lexical_callable(scalar_place $slot, ast_name_expression $operand, bool $initialize): void
 	{
-		$binding = $operand instanceof ast_name_expression ? $operand->local_binding() : null;
-		if (!$binding instanceof ast_local_declaration || !$binding->type_def() instanceof lambda_type_definition
-			|| !($lambda = $binding->initializer) instanceof ast_lambda_expression) return null;
-		$type = $lambda->type_def();
-		$lexical = $this->locals[spl_object_id($binding)] ?? null;
-		if (!$lexical instanceof lowered_closure || $type->has_borrow || $type->has_defaults
-			|| Library_Regex_Callback::signature_identity($type->signature) !== $identity
-			|| ($type->has_capture && !$lambda->regex_capture_snapshot)) Scalar_Lowering::unsupported($operand);
-		$slot = $this->function->place('shared');
-		$this->owned_closure($slot, $lambda, true, $lexical);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
-		++$this->next_guard;
-		return $slot;
+		$binding = $operand->local_binding();
+		$type = $operand->type_def();
+		if ($slot->type !== 'shared' || !$type instanceof lexical_callable_source
+			|| !$binding instanceof ast_local_declaration || !($lambda = $type->saved_initializer($binding))
+			|| $lambda->type_def()->borrows_receiver || $lambda->type_def()->has_borrow || $lambda->type_def()->has_defaults
+			|| !($lexical = $this->locals[spl_object_id($binding)] ?? null) instanceof lowered_closure) Scalar_Lowering::unsupported($operand);
+		$this->owned_closure($slot, $lambda, $initialize, $lexical);
 	}
 
 	/** The existing owned callable payload can retain one immutable integer. */
@@ -665,17 +661,17 @@ trait Lowered_Closures
 		$signature = $type->signature;
 		return $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
 			&& !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
-			&& (($signature->inputs === [type_int64::instance()] && $signature->input_mode(0) === passing_mode::value)
+			&& ((count($signature->inputs) === 1 && $signature->inputs[0]->signed_word_scalar() && $signature->input_mode(0) === passing_mode::value)
 				|| Type_Resolution::borrowed_collection_callback($signature))
 			&& $signature->reference_origin === null && $signature->variadic_slot === null
-			&& in_array($signature->result, [type_int64::instance(), type_string::instance()], true)
-			&& count($expression->captures) === 1 && $expression->captures[0]->type_def() === type_int64::instance();
+			&& ($signature->result->signed_word_scalar() || $signature->result->scalar_kind() === value_kind::string)
+			&& count($expression->captures) === 1 && $expression->captures[0]->type_def()->signed_word_scalar();
 	}
 
 	/** A query uses only the owned callable environment and the tagged Boolean result. */
 	private function owned_boolean_query(callback_type_definition $signature): bool
 	{
-		return $signature->inputs === [] && $signature->result === type_bool::instance()
+		return $signature->inputs === [] && $signature->result->scalar_kind() === value_kind::boolean
 			&& $signature->reference_origin === null && $signature->variadic_slot === null;
 	}
 
@@ -686,14 +682,14 @@ trait Lowered_Closures
 		return $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED)
 			&& !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
 			&& Lowered_Callables::synchronous_scalar_pair_editor($type->signature)
-			&& count($e->captures) === 1 && $e->captures[0]->type_def() === type_int64::instance();
+			&& count($e->captures) === 1 && $e->captures[0]->type_def()->signed_word_scalar();
 	}
 
 	/** A by-value observer argument uses the ordinary staged weak slot and tagged Boolean. */
 	private function owned_weak_predicate(callback_type_definition $signature): bool
 	{
-		return $signature->result === type_bool::instance() && count($signature->inputs) === 1
-			&& $signature->inputs[0] instanceof weak_record_type_definition && $signature->input_mode(0) === passing_mode::value
+		return $signature->result->scalar_kind() === value_kind::boolean && count($signature->inputs) === 1
+			&& Resolved_Value::storage_mode($signature->inputs[0]) === value_storage_mode::weak && $signature->input_mode(0) === passing_mode::value
 			&& $signature->reference_origin === null && $signature->variadic_slot === null;
 	}
 
@@ -701,8 +697,8 @@ trait Lowered_Closures
 	private function owned_shared_reader(callback_type_definition $signature): bool
 	{
 		$input = $signature->inputs[0] ?? null;
-		return $signature->result === type_int64::instance() && $input instanceof shared_record_type_definition
-			&& $input->required && Lowered_Declarations::signature_owner($input) === builtin_drop::shared
+		return $signature->result->signed_word_scalar() && $input !== null && Resolved_Value::storage_mode($input) === value_storage_mode::shared
+			&& !Resolved_Value::allows_absence($input) && Lowered_Declarations::signature_owner($input) === builtin_drop::shared
 			&& ($signature->inputs === [$input] || $signature->inputs === [$input, $input])
 			&& array_all(array_keys($signature->inputs), static fn(int $i) => $signature->input_mode($i) === passing_mode::value)
 			&& $signature->reference_origin === null && $signature->variadic_slot === null;
@@ -711,7 +707,7 @@ trait Lowered_Closures
 	/** A consuming unique callable uses the same controlled payload at input and result. */
 	private function owned_unique_transfer(callback_type_definition $signature): bool
 	{
-		return $signature->result instanceof unique_record_type_definition && $signature->inputs === [$signature->result]
+		return Resolved_Value::storage_mode($signature->result) === value_storage_mode::unique && $signature->inputs === [$signature->result]
 			&& $signature->input_mode(0) === passing_mode::value && $signature->reference_origin === null && $signature->variadic_slot === null;
 	}
 
@@ -721,7 +717,7 @@ trait Lowered_Closures
 		$type = $expression->type_def();
 		return !$type->borrows_receiver && !$type->has_borrow && !$type->has_defaults
 			&& $this->owned_boolean_query($type->signature) && count($expression->captures) === 1
-			&& !$expression->captures[0]->by_reference && $expression->captures[0]->type_def() instanceof weak_record_type_definition;
+			&& !$expression->captures[0]->by_reference && Resolved_Value::storage_mode($expression->captures[0]->type_def()) === value_storage_mode::weak;
 	}
 
 	/** A checked word or shared-value callback may own one scalar snapshot or shared handle. */
@@ -734,12 +730,12 @@ trait Lowered_Closures
 			|| count($expression->captures) !== 1) return false;
 		$capture = $expression->captures[0]->type_def();
 		if ($signature->inputs === []) {
-			if ($signature->result === type_int64::instance()) return $capture === type_int64::instance() || $capture instanceof shared_record_type_definition;
-			return $capture instanceof shared_record_type_definition && $signature->result === $capture
+			if ($signature->result->signed_word_scalar()) return $capture->signed_word_scalar() || Resolved_Value::storage_mode($capture) === value_storage_mode::shared;
+			return Resolved_Value::storage_mode($capture) === value_storage_mode::shared && $signature->result === $capture
 				&& Lowered_Declarations::signature_owner($capture) === builtin_drop::shared;
 		}
-		return $signature->result === type_int64::instance() && $signature->inputs === [type_int64::instance()]
-			&& $signature->input_mode(0) === passing_mode::value && $capture instanceof shared_record_type_definition
+		return $signature->result->signed_word_scalar() && count($signature->inputs) === 1 && $signature->inputs[0]->signed_word_scalar()
+			&& $signature->input_mode(0) === passing_mode::value && Resolved_Value::storage_mode($capture) === value_storage_mode::shared
 			&& Lowered_Declarations::signature_owner($capture) === builtin_drop::shared;
 	}
 
@@ -764,14 +760,14 @@ trait Lowered_Closures
 		$weak_query = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && $this->owned_weak_query($e);
 		$value_capture = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && $this->owned_value_capture($e);
 		$observer_capture = $observer && count($e->captures) === 1 && !$e->captures[0]->by_reference
-			&& $e->captures[0]->type_def() === type_bool::instance();
+			&& $e->captures[0]->type_def()->scalar_kind() === value_kind::boolean;
 		$runtime_body = $collection_reader || $regex_capture || $word_mapper || $pair_editor || $managed_capture || $weak_query || $value_capture || $observer_capture;
 		if ($collection_reader) $this->requirements->need(Lowered_Callables::COLLECTION_READER);
 		elseif (!$capture_free && !$runtime_body) $this->requirements?->require_at('closures', $e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
 			&& !Lowered_Callables::collection_reference($e->type_def()->signature->result)
-			&& !in_array($e->type_def()->signature->result, [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($e);
+			&& !$e->type_def()->signature->result->signed_word_scalar() && $e->type_def()->signature->result->scalar_kind() !== value_kind::string) Scalar_Lowering::unsupported($e);
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$header = $this->callable_header($contract);
 		if ($capture_free) {
@@ -803,9 +799,9 @@ trait Lowered_Closures
 				continue;
 			}
 			$fields[$field] = match (true) {
-				in_array($type, [type_int64::instance(), type_bool::instance()], true) => 'i64',
-				$capture->type_def() === type_string::instance() => 'string',
-				$type instanceof type_vector_int64 => 'vector',
+				$type->signed_word_scalar() || $type->scalar_kind() === value_kind::boolean => 'i64',
+				$capture->type_def()->scalar_kind() === value_kind::string => 'string',
+				vector_storage_kind::of($type) === vector_storage_kind::integers => 'vector',
 				($box = self::box_kind($type)) !== null => $box->value,
 				($owner = Lowered_Declarations::retained_owner($type)) !== null => $owner->value,
 				self::callback_snapshot($capture->type_def()) => self::native_value_name($capture->type_def()),
@@ -830,8 +826,7 @@ trait Lowered_Closures
 		foreach ($e->captures as $i => $capture) {
 			$field = $this->function->field($payload, 'capture_' . $i);
 			if ($lexical !== null) {
-				$source = $lexical->captures[$i];
-				$this->copy_lexical_regex_capture($field, $source);
+				$this->copy_lexical_capture($capture, $field, $lexical->captures[$i], isset($records[$i]), $sequence_elements['capture_' . $i] ?? null);
 			} elseif (isset($records[$i])) $this->initialize_record_value($field, $capture->initializer);
 			elseif (Lowered_Declarations::retained_owner($capture->type_def()) !== null) $this->write_owner($field, $capture->initializer, false);
 			elseif ($field->type === 'string') $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $field, $this->string_operand($capture->initializer));
@@ -848,18 +843,27 @@ trait Lowered_Closures
 			: new lowered_owner_write($slot, owner_opcode::allocate, null, null, $initialize, $payload);
 	}
 
-	/** Copy only the prepared snapshot into the ordinary owned renderer. */
-	private function copy_lexical_regex_capture(scalar_place $field, int|string|scalar_place $source): void
+	/** Copy only the prepared snapshot into the ordinary owned environment. */
+	private function copy_lexical_capture(ast_closure_capture $capture, scalar_place $field, int|string|scalar_place $source, bool $record, ?string $element): void
 	{
 		if ($field->type === 'i64') {
 			$this->function->store($field, $source instanceof scalar_place ? $this->function->load($source) : $source);
 			return;
 		}
-		if (!$source instanceof scalar_place || $source->type !== $field->type) throw new \LogicException('Unqualified lexical renderer capture');
+		if (!$source instanceof scalar_place || $source->type !== $field->type) Scalar_Lowering::unsupported($capture);
+		if ($record) {
+			$this->copy_record($field, $source);
+			return;
+		}
+		if ($field->type === 'vector' || self::callback_snapshot($capture->type_def())) {
+			$this->function->define($field->type === 'vector' ? scalar_opcode::collection_assign : scalar_opcode::error_assign, [$field, $source]);
+			return;
+		}
 		$this->function->instructions[] = match ($field->type) {
 			'string' => new lowered_string_transfer(string_transfer::replace, $field, $source),
 			'shared', 'weak' => new lowered_owner_write($field, owner_opcode::retain, $source, null, false),
-			default => throw new \LogicException('Unqualified lexical renderer capture'),
+			'sequence' => new lowered_sequence_assignment(sequence_assignment::copy, $element, $field, $source),
+			default => Scalar_Lowering::unsupported($capture),
 		};
 	}
 
@@ -885,7 +889,7 @@ trait Lowered_Closures
 		$contract = Lowered_Callables::signature($type, $site, closure: true);
 		if ($contract->return_origin !== null && $contract->owner_result_payload === null
 			&& !Lowered_Callables::collection_reference($site->type_def())
-			&& !in_array($site->type_def(), [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($site);
+			&& !$site->type_def()->signed_word_scalar() && $site->type_def()->scalar_kind() !== value_kind::string) Scalar_Lowering::unsupported($site);
 		if ($contract->record_result && $destination === null) return $this->record_source($site);
 		if ($contract->string_result() && $destination === null) return $this->string_operand($site);
 		if ($contract->owner_result() && $destination === null) return $this->owner_snapshot(builtin_drop::from($contract->output), $site);

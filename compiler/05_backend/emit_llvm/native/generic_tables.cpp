@@ -14,7 +14,11 @@ SCPP_GENERIC_TABLE(hash_int64_int64, scpp::hash_int64_int64)
 SCPP_GENERIC_TABLE(hash_int64_string, scpp::hash_int64_string)
 SCPP_GENERIC_TABLE(hash_string_int64, scpp::hash_string_int64)
 SCPP_GENERIC_TABLE(hash_string_string, scpp::hash_string_string)
+SCPP_GENERIC_TABLE(hash_optional_word, scpp_ir::optional_word_hash, int64_t, scpp_ir::optional_word, true)
+SCPP_GENERIC_TABLE(hash_string_optional_word, scpp_ir::string_optional_word_hash, scpp::string, scpp_ir::optional_word, true)
 SCPP_GENERIC_TABLE(hash_vector, scpp_ir::vector_hash, int64_t, scpp::vector_int64, true)
+SCPP_GENERIC_TABLE(hash_callable, scpp_ir::callable_hash, scpp::string, scpp::application_control*, true, scpp::string, scpp_ir::strong_key)
+SCPP_GENERIC_TABLE(hash_integer_owner, scpp_ir::integer_owner_hash, int64_t, scpp::application_control*, true, int64_t, scpp_ir::strong_key)
 SCPP_GENERIC_TABLE(hash_owner, scpp_ir::owner_hash, scpp::application_control*, int64_t, true, scpp_ir::strong_key)
 #undef SCPP_GENERIC_TABLE
 

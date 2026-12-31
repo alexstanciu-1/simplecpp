@@ -109,8 +109,8 @@ final class Literal_Declaration_Preparation
 		if (!($bound instanceof ast_extent_literal) || $bound->extent !== count($list->elements)) {
 			throw new diagnostic($list->source(), $list->byte_start(), 'Constant table requires a literal extent matching its element count');
 		}
-		if ($syntax->name === 'string' && $syntax->first_child === null) {
-			$element = type_string::instance();
+		$element = $syntax->first_child === null ? type_registry::resolve($syntax->name) : null;
+		if ($element?->scalar_kind() === value_kind::string) {
 			foreach ($list->elements as $item) {
 				if (!($item instanceof ast_string_expression)) throw new diagnostic($item->source(), $item->byte_start(), 'String table requires string literals');
 				$item->reset_preparation();
@@ -159,19 +159,20 @@ final class Literal_Declaration_Preparation
 		Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */, bool $retry): int /** int64 */
 	{
 		if ($retry) $expr->reset_preparation();
-		$integer = type_int64::instance();
+		$integer = type_registry::integer();
+		$flavor = $expr->source()->flavor;
 		if ($expr instanceof ast_integer_expression) {
 			$integer->prepare_literal($expr);
 			return $expr->constant();
 		}
 		if ($expr::class === ast_name_expression::class
-			&& ($expr->constant_only || $expr->source()->flavor !== flavor::php)) {
+			&& ($expr->constant_only || $flavor !== flavor::php)) {
 			return self::reference($expr, $owner, $symbols, $dependencies, $path);
 		}
 		if ($expr instanceof ast_binary_expression) {
 			$left = self::operand($expr->left, $owner, $symbols, $dependencies, $path, $retry);
 			$right = self::operand($expr->right, $owner, $symbols, $dependencies, $path, $retry);
-			if ($integer->binary_result($expr->operator, $integer) === $integer) {
+			if ($integer->calculation($expr->operator, $integer, $flavor) === $integer) {
 				if ($expr->operator === binary_operator::divide || $expr->operator === binary_operator::remainder) {
 					if ($right === 0) throw new diagnostic($expr->source(), $expr->byte_start(), 'Division by zero in integer constant');
 					if ($left === PHP_INT_MIN && $right === -1) throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant out of range');
@@ -194,7 +195,8 @@ final class Literal_Declaration_Preparation
 				if ($value !== null) throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant out of range');
 			}
 		}
-		if ($expr instanceof ast_unary_expression && $expr->operator !== unary_operator::bit_not) {
+		if ($expr instanceof ast_unary_expression && $expr->operator !== unary_operator::bit_not
+			&& $integer->unary_result($expr->operator) === $integer) {
 			$value = self::operand($expr->operand, $owner, $symbols, $dependencies, $path, $retry);
 			if ($expr->operator === unary_operator::negative) {
 				if ($value === PHP_INT_MIN) throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant out of range');
@@ -301,7 +303,7 @@ final class Literal_Declaration_Preparation
 		}
 
 		if (!$target->type_ready()) self::prepare($target, $symbols, $dependencies, $path);
-		if (($member ? $target->type_def()->scalar_kind() !== value_kind::integer : $target->type_def() !== type_int64::instance())
+		if (($member ? $target->type_def()->scalar_kind() !== value_kind::integer : !$target->type_def()->signed_word_scalar())
 			|| !is_int($target->constant())) {
 			throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant operand required: ' . $expr->name);
 		}

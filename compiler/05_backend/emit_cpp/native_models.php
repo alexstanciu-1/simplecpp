@@ -59,9 +59,9 @@ final class Cpp_Native_Models
 			foreach ($decl->fields as $field) {
 				$t = $field->type_def();
 				$member = Cpp_Identifier::source($field->short_name);
-				$owner = $t instanceof vector_type_definition ? $t->element_type : $t;
-				if ($owner instanceof shared_record_type_definition) {
-					$payload = $owner->payload;
+				$vector = native_index_layout::of($t) === native_index_layout::dense;
+				$owner = $vector ? $t->collection_element() : $t;
+				if (($payload = Resolved_Value::shared_payload($owner)) !== null) {
 					if (!in_array($payload->declaration->name(), $requested, true)) {
 						throw new \RuntimeException('Native model export also requires ' . $payload->declaration->name());
 					}
@@ -70,18 +70,17 @@ final class Cpp_Native_Models
 					$scope = $parts->scope;
 					$local = $parts->local_name;
 					$forward[$qualified] = Cpp_Namespace::body($scope, "struct $local;\n");
-					$vector = $owner !== $t;
 					$native = $vector ? "::scpp_ir::model_owner_vector<::$qualified>" : "::scpp_ir::model_owner<::$qualified>";
 					$projections[$layout][$field->short_name] = $member . ($vector ? '.storage' : '.slot');
 					$uses_model_fields = true;
-				} elseif ($t instanceof carrier_type_definition && $t->family === 'nullable' && $t->payload_type === type_int64::instance()) {
+				} elseif (value_projection::resolve($t) === value_projection::nullable && $t->operand_payload()->signed_word_scalar()) {
 					$native = '::scpp_ir::model_nullable_int64';
 					$uses_model_fields = true;
-				} elseif ($t === type_bool::instance()) {
+				} elseif ($t->scalar_kind() === value_kind::boolean) {
 					$native = '::scpp::int64';
 					$includes['scpp/core/scalars.hpp'] = true;
-				} elseif (in_array($t, [type_string::instance(), type_int64::instance(), type_float64::instance(),
-					type_vector_int64::instance(), type_vector_string::instance()], true) || $t instanceof type_nullable_string) {
+				} elseif ($t->signed_word_scalar() || in_array($t->scalar_kind(), [value_kind::string, value_kind::floating], true)
+					|| Lowered_Declarations::native_vector_storage($t) !== null || carrier_storage::of($t) === carrier_storage::nullable_text) {
 					foreach ($t->cpp_headers() as $header) $includes[$header] = true;
 					$native = '::' . ltrim($t->cpp_type(), ':');
 				} else throw new \RuntimeException("Unsupported native model field " . $decl->name() . '::' . $field->short_name);
@@ -97,7 +96,7 @@ final class Cpp_Native_Models
 			if (($constructor = $type->constructor()) !== null) {
 				$authored[$layout] = true;
 				$forward['scpp_ir::model_storage'] = "namespace scpp_ir { struct model_storage_tag; struct model_storage; }\n";
-				if ($constructor->parameters) foreach (type_string::instance()->cpp_headers() as $header) $includes[$header] = true;
+				if ($constructor->parameters) $includes[type_registry::STRING_PROVIDER['header']] = true;
 				[$declaration, $definition] = self::constructor_bridge($constructor, $scope, $local, $name, $application_scope);
 				$members .= $declaration;
 				$constructors .= $definition;
@@ -149,8 +148,9 @@ final class Cpp_Native_Models
 			}
 			$type = $p->type_def();
 			$parameters[] = self::public_type($type, $requested, $module, $forward) . " arg$i";
-			$arguments[] = $type instanceof shared_record_type_definition ? "arg$i.slot" : "arg$i";
-			if ($type instanceof shared_record_type_definition && $type->required) $checks .= "if (!arg$i) ::scpp::throw_empty_owner(); ";
+			$shared = Resolved_Value::shared_payload($type) !== null;
+			$arguments[] = $shared ? "arg$i.slot" : "arg$i";
+			if ($shared && !Resolved_Value::allows_absence($type)) $checks .= "if (!arg$i) ::scpp::throw_empty_owner(); ";
 		}
 		$prefix = $module === '' ? '' : "$module::";
 		$parts = Cpp_Identifier::split($prefix . Cpp_Identifier::function_name($fn));
@@ -160,7 +160,7 @@ final class Cpp_Native_Models
 		$lowered = 'fn_' . $contract->name;
 		$public_signature = "$result $local(" . implode(', ', $parameters) . ')';
 		$call = "::$application_scope::$lowered(" . implode(', ', $arguments) . ')';
-		if ($output instanceof shared_record_type_definition) $call = $result . "{{$call}}";
+		if (Resolved_Value::shared_payload($output) !== null) $call = $result . "{{$call}}";
 		$declaration = Cpp_Namespace::body($scope, "$public_signature;\n");
 		$definition = "namespace $application_scope { " . Scalar_Cpp::signature($contract) . "; }\n"
 			. Cpp_Namespace::body($scope, "$public_signature { {$checks}return $call; }\n");
@@ -174,8 +174,8 @@ final class Cpp_Native_Models
 	 */
 	private static function public_type(type_definition $type, array $requested, string $module, array &$forward): string
 	{
-		if ($type instanceof shared_record_type_definition && !$type->payload->exception_descendant()) {
-			$payload = $type->payload;
+		$payload = Resolved_Value::shared_payload($type);
+		if ($payload !== null && !$payload->exception_descendant()) {
 			$name = $payload->declaration->name();
 			if (in_array($name, $requested, true)) {
 				$qualified = ($module === '' ? '' : "$module::") . $payload->cpp_type();
@@ -190,10 +190,10 @@ final class Cpp_Native_Models
 			$forward[$qualified] = Cpp_Namespace::body($scope, "struct $local;\n");
 			return "::scpp_ir::model_owner<::$qualified>";
 		}
-		return match ($type) {
-			type_void::instance() => 'void',
-			type_int64::instance() => '::scpp::int64',
-			type_bool::instance() => 'bool',
+		return match (true) {
+			$type->return_behavior() === return_behavior::no_value => 'void',
+			$type->signed_word_scalar() => '::scpp::int64',
+			$type->scalar_kind() === value_kind::boolean => 'bool',
 			default => throw new \RuntimeException('Unsupported native function type ' . $type->name),
 		};
 	}
@@ -203,7 +203,7 @@ final class Cpp_Native_Models
 	{
 		$parameters = $inputs = $arguments = [];
 		foreach ($constructor->parameters as $i => $p) {
-			if ($p->mode !== passing_mode::value || $p->type_def() !== type_string::instance()
+			if ($p->mode !== passing_mode::value || $p->type_def()->scalar_kind() !== value_kind::string
 				|| $p->default_value !== null || $constructor->variadic_slot() !== null) {
 				throw new \RuntimeException('Unsupported native constructor parameter on ' . $name);
 			}

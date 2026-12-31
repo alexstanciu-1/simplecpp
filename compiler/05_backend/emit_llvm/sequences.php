@@ -454,9 +454,14 @@ define internal void @g.record.drop(ptr %d, ptr %dst) nounwind {
 define internal void @g.record.commit(ptr %d, ptr %dst, ptr %src) nounwind {
   %p = getelementptr %g.buffer, ptr %d, i32 0, i32 5
   %layout = load ptr, ptr %p
-  call void @scpp_record_release(ptr %layout, ptr %dst, i64 1, i1 zeroext true)
+
+IR
+			. self::descriptor_storage('old', 'd') . <<<'IR'
+  call void @scpp_record_move(ptr %layout, ptr %old, ptr %dst, i64 1)
+  call void @scpp_record_release(ptr %layout, ptr %dst, i64 1, i1 zeroext false)
   call void @scpp_record_move(ptr %layout, ptr %dst, ptr %src, i64 1)
   call void @scpp_record_release(ptr %layout, ptr %src, i64 1, i1 zeroext false)
+  call void @scpp_record_release(ptr %layout, ptr %old, i64 1, i1 zeroext true)
   ret void
 }
 define internal void @g.record.assign(ptr %d, ptr %dst, ptr %src) {

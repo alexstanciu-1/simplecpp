@@ -16,6 +16,8 @@ app.mkdir()
 for name in ['module.json', 'ops.phs']:
     shutil.copy(here / name, app / name)
 shutil.copy(here / 'workload.inc', app / 'main.phs')
+spec = root / 'spec'
+run(['php', here.parent / 'specialize.php', app, spec])
 keys = []
 for backend in ['cpp', 'llvm']:
     run(cc + (['-DCPP'] if backend == 'cpp' else []) + ['-c', src / 'collections.cpp', '-o', root / (backend + '.o')])
@@ -25,14 +27,14 @@ for backend in ['cpp', 'llvm']:
 samples = []
 def compile_one(key, iteration):
     _, backend, mode, _ = key.split('-')
-    old = mode.startswith('old') or mode == 'spec'
+    old = mode.startswith('old')
     compiler = Path(sys.argv[2] if old else '.') / 'compiler/tools/lowered_ir.php'
     policy = 'visible' if mode.endswith('visible') else 'shared'
-    env = dict(os.environ, SCPP_SHARED_GENERICS='0' if mode == 'spec' else 'unified',
-               SCPP_GENERIC_VISIBILITY=policy)
+    env = dict(os.environ, SCPP_GENERIC_VISIBILITY=policy)
+    source = spec if mode == 'spec' else app
     dest = root / ('split' + backend + mode)
     start = time.perf_counter()
-    m = json.loads(run(['php', compiler, backend, app / 'module.json', dest], env=env))
+    m = json.loads(run(['php', compiler, backend, source / 'module.json', dest], env=env))
     wall = (time.perf_counter() - start) * 1000
     frontend, backend_ms, optimizer, link, native = build(key)
     result = [wall, m['total_ns'] / 1e6, m['process_peak_bytes'], native, wall + native, frontend, backend_ms, optimizer, link]

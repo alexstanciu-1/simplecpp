@@ -5,6 +5,13 @@ require_once __DIR__ . '/compiler_families.php';
 require_once __DIR__ . '/compiler_plans.php';
 require_once __DIR__ . '/submodules.php';
 
+/** The public family must agree with the storage protocol of its native implementation. */
+function validateBoxStorage(string $family, object $policy): void {
+    $qualified = ['mixed' => ['cow', 'bootstrap'], 'dynamic' => ['shared_container_identity', 'reject']];
+    requireThat(isset($qualified[$family]) && [at($policy, 'copy'), at($policy, 'null_write')] === $qualified[$family],
+        "Unqualified box storage for $family");
+}
+
 /** Project the existing scalar plans onto the published box tags and the supported boxed operator groups. */
 function boxedScalarPlan(object $metadata, array $facts, array $providers, array $formatters): array {
     $metadata = compilerProviderMetadata($metadata, $providers);
@@ -61,7 +68,8 @@ function boxedScalarPlan(object $metadata, array $facts, array $providers, array
         }
     }
     $updates = compilerUpdatePlan($compiler, $defs);
-    return compact('kinds', 'cpp', 'casts', 'pairs', 'updates', 'widen') + ['headers' => array_keys($headers)];
+    $classes = array_map(static fn(array $definition): string => $definition['class'], array_intersect_key($defs, $kinds + $casts));
+    return compact('kinds', 'cpp', 'casts', 'pairs', 'updates', 'widen', 'classes') + ['headers' => array_keys($headers)];
 }
 
 
@@ -277,10 +285,15 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
         }
         $code .= "\t\t'$op' => [" . implode(', ', $parts) . "],\n";
     }
-    $code .= "\t];\n}\n";
+    $code .= "\t];\n\n\t/** Only canonical definitions have a published box binding. */\n"
+        . "\tpublic static function scalar_identity(type_definition \$type): ?string\n\t{\n\t\treturn match (\$type) {\n";
+    foreach ($plan['classes'] as $id => $class) {
+        $code .= "\t\t\ttype_{$class}::instance() => '$id',\n";
+    }
+    $code .= "\t\t\tdefault => null,\n\t\t};\n\t}\n}\n";
     foreach ($runtime['boxed']['families'] as $family) {
         $name = $family['name'];
-        $peer = $name === 'mixed' ? 'dynamic' : 'mixed';
+        $peer = array_values(array_diff($provider->families, [$name]))[0];
         $access = compilerAccessInterfaces($provider, runtimeKind: true, familyContracts: listValue($provider->family_access_contracts->$name ?? []));
         $cases[] = "\t\t\t'$name' => type_$name::instance(),";
         $header = providerHeader($runtime['submodules'], typeExport($runtime['submodules'], $name)['provider']);
@@ -306,7 +319,7 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
                 if (in_array($context, $row['contexts'], true)) $targets[] = $to;
             }
             $allowed = implode(', ', array_map(fn($id) => "'$id'", array_unique($targets)));
-            $destinations .= "\t\t\tconversion_context::$context => match (\$target->name) { $allowed => true, default => false },\n";
+            $destinations .= "\t\t\tconversion_context::$context => match (boxed_operations::scalar_identity(\$target)) { $allowed => true, default => false },\n";
         }
         $updateCases = [];
         foreach ($plan['kinds'] as $id => $_) foreach ($plan['updates'][$id] ?? [] as $op) $updateCases[$op] = 'update_operator::' . $op;
@@ -322,12 +335,13 @@ function compilerBoxedDefinitions(array $runtime, array &$cases, object $provide
                     . "\t\treturn \$source instanceof type_$peer ? 'scpp::$name::from_{$peer}_scalar' : null;\n\t}\n\n" : '',
             '@compounds@' => implode(', ', $compounds), '@updates@' => implode(', ', $updateCases), '@flavor_mask@' => $flavorCode,
             '@export_factory@' => $exportFactories === '' ? '' : "\tpublic function supports_record_export(): bool { return true; }\n\n\tprotected function export_factory(type_definition \$element): ?string\n\t{\n"
-                . "\t\treturn match (\$element->name) {\n" . $exportFactories . "\t\t\tdefault => null,\n\t\t};\n\t}\n\n",
+                . "\t\treturn match (boxed_operations::scalar_identity(\$element)) {\n" . $exportFactories . "\t\t\tdefault => null,\n\t\t};\n\t}\n\n",
             '@literal_methods@' => $runtime['boxed']['initialization'] === 'ordered_family_literals'
                 ? readFile(__DIR__ . '/../templates/boxed/compiler_literal_input.php.tpl') : '',
             '@literal_interfaces@' => $runtime['boxed']['initialization'] === 'ordered_family_literals'
                 ? ', sequence_initializer_type, keyed_initializer_type' : '',
             '@transfer@' => $runtime['boxed']['transfer_assignment'] ? ', private_value_transfer_type' : '',
+            '@scalar_interpolation@' => in_array($name, $provider->scalar_interpolation ?? [], true) ? '$flavor === flavor::php' : 'false',
             '@null_bootstrap@' => $family['null_write'] === 'bootstrap' ? 'true' : 'false',
             '@output_label@' => $family['output_label'],
             '@reference_mutation@' => $family['copy'] === 'shared_container_identity' ? 'true' : 'false',

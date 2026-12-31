@@ -172,9 +172,9 @@ trait Lowered_String_Output
 			$payload = $input->operand_type();
 			$conversion = $input->operand_conversion();
 			$argument = match (true) {
-				$payload === type_string::instance() && $type === $payload => new lowered_runtime_argument('string', $this->string_operand($input)),
-				$payload instanceof type_uint64 && $type === $payload => new lowered_runtime_argument('uint64', $this->value($input)),
-				$payload === type_int64::instance(), self::word_scalar($payload) => new lowered_runtime_argument(
+				$payload->scalar_kind() === value_kind::string && $type === $payload => new lowered_runtime_argument('string', $this->string_operand($input)),
+				Lowered_Declarations::scalar_storage($payload) === 'u64' && $type === $payload => new lowered_runtime_argument('uint64', $this->value($input)),
+				$payload->signed_word_scalar(), self::word_scalar($payload) => new lowered_runtime_argument(
 					self::payload_argument($payload, 'exact_int'), $this->numeric_operand_word($input, $conversion, $payload)),
 				self::native_handle($type), $type instanceof text_builder_type => $this->native_formatter_input($input),
 				default => Scalar_Lowering::unsupported($input),
@@ -183,7 +183,7 @@ trait Lowered_String_Output
 				$formatter->receiver_method ? native_access::method : native_access::function_call, binding: $formatter);
 		} else {
 			$owner = Resolved_Value::record_owner($type);
-			if (!$owner instanceof shared_record_type_definition) Scalar_Lowering::unsupported($input);
+			if ($owner === null || Resolved_Value::storage_mode($owner) !== value_storage_mode::shared) Scalar_Lowering::unsupported($input);
 			$this->function->instructions[] = new lowered_string_result($place);
 			$this->scoped(function () use ($place, $input, $owner, $formatter) {
 				$selected = $this->owner_snapshot(builtin_drop::shared, $input);
@@ -284,7 +284,8 @@ trait Lowered_String_Output
 			$cases[] = 'case ' . $tag . ': return scpp::string{' . Cpp_String_Literals::bytes($text) . ', ' . strlen($text) . '};';
 		}
 		$recipe = new cpp_inline_adapter('integer_enum_name', [new cpp_adapter_parameter(type_int64::instance(), 'value', cpp_adapter_mode::value)],
-			type_string::instance(), 'switch (value) { ' . implode(' ', $cases) . ' default: throw std::runtime_error("Invalid value for enum helper"); }', false, headers: ['scpp/string.hpp', 'stdexcept']);
+			$type->helper_function($name ? dependency_use::enum_name : dependency_use::enum_value)->return_type_def(),
+			'switch (value) { ' . implode(' ', $cases) . ' default: throw std::runtime_error("Invalid value for enum helper"); }', false, headers: ['scpp/string.hpp', 'stdexcept']);
 		return new lowered_runtime_call($recipe->pattern, 'scpp/string.hpp', [new lowered_runtime_argument('int', $tag_value)], $place,
 			adapter: new lowered_native_adapter($recipe),
 			enum_cases: new lowered_enum_cases($type->name, $name ? enum_case_use::name : enum_case_use::value, $constants));
@@ -309,7 +310,7 @@ trait Lowered_String_Output
 			return;
 		}
 		$conversion = $format->conversion ?? throw new \LogicException('Expected an owned text formatter');
-		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $value->value_type() === type_string::instance()) {
+		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $value->value_type()->scalar_kind() === value_kind::string) {
 			$this->initialize_string($place, $value, $conversion);
 			return;
 		}
@@ -337,6 +338,12 @@ trait Lowered_String_Output
 	/** Publish a new lifetime immediately after successful construction, before later operands. */
 	private function initialize_string(scalar_place $place, ast_expression $expr, int $conversion = value_conversion::identity): void
 	{
+		if ($expr instanceof ast_call_expression && self::weak_lookup($expr) !== null) {
+			$this->function->instructions[] = new lowered_string_init($place, '');
+			$this->guard_native_slot($place);
+			$this->call($expr, $place);
+			return;
+		}
 		if ($expr instanceof ast_field_expression) $expr = $expr->archive_read ?? $expr;
 		if ($expr instanceof ast_index_expression && $expr->collection_call) $expr = $expr->collection_call;
 		if ($conversion === value_conversion::identity && ($selected = $this->selected_string_operand($expr)) !== null) {
@@ -358,7 +365,7 @@ trait Lowered_String_Output
 		}
 		$expr = $this->awaited_operand($expr);
 		if ($conversion === value_conversion::identity && $expr instanceof ast_cast_expression
-			&& $expr->type_def() === type_string::instance() && $expr->alternative_conversion !== null
+			&& $expr->type_def()->scalar_kind() === value_kind::string && $expr->alternative_conversion !== null
 			&& self::reserved_text_sentinel($expr->operand->type_def())) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->guard_native_slot($place);
@@ -401,11 +408,11 @@ trait Lowered_String_Output
 			return;
 		}
 		$lookup = prepared_map_lookup::immediate_for($expr);
-		if (($lookup || $expr instanceof ast_ternary_expression || $expr instanceof ast_match_expression) && $conversion === value_conversion::identity && $expr->type_def() === type_string::instance()) {
+		if (($lookup || $expr instanceof ast_selection_expression) && $conversion === value_conversion::identity && $expr->type_def()->scalar_kind() === value_kind::string) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->guard_native_slot($place);
 			$write = function (ast_expression $arm, int $convert) use ($place) {
-				if ($arm instanceof ast_throw_expression) {
+				if ($arm->completion() === return_behavior::no_continuation) {
 					$this->write_selected_value($place, $arm);
 					return;
 				}
@@ -430,14 +437,14 @@ trait Lowered_String_Output
 			$this->write_native_coalesce($place, $expr, $carrier);
 			return;
 		}
-		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $expr->value_type() === type_string::instance()) {
+		if ($conversion === (value_conversion::EXTRACT | value_conversion::identity) && $expr->value_type()->scalar_kind() === value_kind::string) {
 			$this->function->instructions[] = new lowered_string_init($place, '');
 			$this->guard_native_slot($place);
 			$this->scoped(fn() => $this->extract_string($place, $expr));
 			return;
 		}
-		if ($expr instanceof ast_name_expression && ($decl = $expr->declaration()) instanceof ast_constant_declaration && $expr->type_def() === type_string::instance()) {
-			$key = $decl->symbol_key();
+		if ($expr instanceof ast_name_expression && ($decl = $expr->declaration()) instanceof ast_constant_declaration && $expr->type_def()->scalar_kind() === value_kind::string) {
+			$key = $this->constant_key($expr, $decl);
 			$bytes = $this->declarations->constants[$key]->backing_bytes;
 			$this->function->constants[$key] = 'bytes=' . bin2hex($bytes);
 			$init = new lowered_string_init($place, $bytes);
@@ -464,14 +471,15 @@ trait Lowered_String_Output
 			$init = $this->native_collection_call($expr->receiver, 'at', $expr->index, $place);
 		} elseif (($segment = $this->segment_text_operand($expr)) !== null) {
 			$init = new lowered_string_transfer(string_transfer::copy, $place, $segment);
-		} elseif ($expr instanceof ast_index_expression && $expr->receiver->type_def() === type_vector_string::instance()) {
+		} elseif ($expr instanceof ast_index_expression && vector_storage_kind::of($expr->receiver->type_def()) === vector_storage_kind::strings) {
 			$vector = $this->string_vector_operand($expr->receiver, false);
 			$this->function->define(scalar_opcode::vector_read_string, [$vector, $this->value($expr->index), $place]);
 			$init = null;
 		} elseif ($expr instanceof ast_call_expression && $expr->receiver !== null && $this->exception_operand($expr->receiver) && $expr->implementation() instanceof runtime_function && in_array($expr->name, ['get_message', 'get_file'], true) && !$expr->arguments) {
 			$this->function->define($expr->name === 'get_file' ? scalar_opcode::error_file : scalar_opcode::error_message, [$this->error_value($expr->receiver, 'exception'), $place]);
 			$init = null;
-		} elseif ($expr instanceof ast_call_expression && ($binding = $this->runtime_binding($expr, type_string::instance())) !== null) {
+		} elseif ($expr instanceof ast_call_expression && $expr->type_def()->scalar_kind() === value_kind::string
+			&& ($binding = $this->runtime_binding($expr, $expr->type_def())) !== null) {
 			$init = $this->runtime_call($binding, $expr, $place);
 		} elseif ($expr instanceof ast_string_expression) $init = new lowered_string_init($place, $expr->bytes());
 		elseif ($expr instanceof ast_interpolated_string) {
@@ -550,11 +558,25 @@ trait Lowered_String_Output
 		return $this->materialize_string($expr, $conversion);
 	}
 
+	/** Capture the committed text in independent storage before the next operand runs. */
+	private function mutation_text(ast_expression $expression): scalar_place
+	{
+		return $this->mutation_snapshot($expression, function (scalar_place $slot, $step) {
+			if ($step instanceof ast_assignment_statement && $step->string_append) $this->append_string_compound($slot, $step);
+			else {
+				$conversion = $step->conversion();
+				$this->replace_string($slot, $step->value, $conversion, $step->replacement);
+			}
+			return $this->copy_string_slot($slot);
+		});
+	}
+
 	/** Borrow a selected string only after its compact carrier has been checked. */
 	private function selected_string_operand(ast_expression $expr): ?scalar_place
 	{
 		$selected = $this->staged_operands[spl_object_id($expr)] ?? null;
 		if ($selected?->type === 'string') return $selected;
+		if ($expr instanceof prepared_mutation) return $this->mutation_text($expr);
 		$carrier = $expr->checked_result;
 		return $carrier instanceof aggregate_result_type_definition && $carrier->has_reserved_text_alternatives()
 			? $this->checked_record_payload($expr) : null;
@@ -597,7 +619,7 @@ trait Lowered_String_Output
 		$conversion = value_conversion::identity;
 		$type = $expr->receiver->type_def();
 		if ($expr->byte_access === byte_index_access::native_member
-			&& !($type === type_string::instance() && $this->requirements?->provides('canonical-string'))) {
+			&& !(Lowered_Declarations::owned_text_storage($type) !== null && $this->requirements?->provides('canonical-string'))) {
 			$spelling = $type->lower_cpp_index($expr->index, 'input', 'index');
 			$out = $this->function->place();
 			$this->scoped(function () use ($expr, $type, $spelling, $out, $conversion) {
@@ -624,7 +646,7 @@ trait Lowered_String_Output
 		$type = $site->receiver->type_def();
 		$value = $this->word_operand($type->write_type(), $site->value, $site->conversion());
 		if ($site->byte_access === byte_index_access::direct
-			|| ($type === type_string::instance() && $this->requirements?->provides('canonical-string'))) {
+			|| (Lowered_Declarations::owned_text_storage($type) !== null && $this->requirements?->provides('canonical-string'))) {
 			$this->function->define(scalar_opcode::string_set, [$place, $index, $value]);
 			return;
 		}
@@ -695,7 +717,7 @@ trait Lowered_String_Output
 		if ($conversion !== (value_conversion::EXTRACT | value_conversion::identity)) return null;
 		$type = $input->type_def();
 		if ($type instanceof aggregate_result_type_definition && $type->has_reserved_text_alternatives()) return $this->checked_record_payload($input);
-		if (!$type instanceof type_result_string || !$this->authored_text_result()) return null;
+		if (!self::string_result_carrier($type) || !$this->authored_text_result()) return null;
 		$carrier = $this->native_payload_operand($input);
 		$present = $this->function->define(scalar_opcode::result_present, [$carrier]);
 		$this->function->define(scalar_opcode::carrier_checked, [$present, 0]);
@@ -765,6 +787,10 @@ trait Lowered_String_Output
 				});
 				continue;
 			}
+			if ($format->output === text_output_transport::discard) {
+				$this->discard_expression($value);
+				return;
+			}
 			$this->direct_text_output($value, $format->output);
 		}
 	}
@@ -789,9 +815,6 @@ trait Lowered_String_Output
 				return;
 			case text_output_transport::tagged:
 				$this->scoped(fn() => $this->tagged_output($value));
-				return;
-			case text_output_transport::discard:
-				$this->value($value);
 				return;
 			case text_output_transport::floating:
 			case text_output_transport::unsigned_integer:
@@ -874,7 +897,7 @@ trait Lowered_String_Output
 			});
 			return;
 		}
-		if ($payload_slot !== null && $type === type_string::instance()) {
+		if ($payload_slot !== null && $type->scalar_kind() === value_kind::string) {
 			$this->function->instructions[] = new lowered_string_echo($payload_slot);
 			return;
 		}
@@ -898,16 +921,17 @@ trait Lowered_String_Output
 		}
 		if (($slot->type === 'result_string' && $this->authored_text_result())
 			|| $this->authored_word_result($slot->type)) {
+			$word_result = lowered_word_result::tryFrom($slot->type);
 			$this->begin_flow();
 			$present = $this->function->define(scalar_opcode::result_present, [$slot]);
-			$this->short_selection($present, function () use ($slot, $value) {
+			$this->short_selection($present, function () use ($slot, $value, $word_result) {
 				$payload = $this->function->define(scalar_opcode::result_payload, [$slot, 1]);
-				if ($slot->type === 'result_string') $this->function->instructions[] = new lowered_string_echo(new scalar_place($payload, 'string'));
-				elseif ($slot->type === 'result_float64') {
+				if ($word_result === null) $this->function->instructions[] = new lowered_string_echo(new scalar_place($payload, 'string'));
+				elseif ($word_result === lowered_word_result::floating) {
 					$word = $this->function->place('f64');
 					$this->function->store($word, $payload);
-					$this->native_text_output($value, text_output_transport::floating, type_float64::instance(), $word);
-				} else $this->function->define($slot->type === 'result_bool_t' ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int, [$payload]);
+					$this->native_text_output($value, text_output_transport::floating, $word_result->payload(), $word);
+				} else $this->function->define($word_result === lowered_word_result::boolean ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int, [$payload]);
 			}, function () use ($slot) {
 				$error = $this->native_value_slot('exception');
 				$this->function->define(scalar_opcode::result_error, [$error, $slot]);

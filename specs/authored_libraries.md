@@ -213,6 +213,12 @@ Choose one implementation strategy per generic declaration. A package may mix or
 - **Shared.** Prefer this strategy whenever the full declared domain can execute through a shared definition. Publish the compiled symbol and its descriptor requirements. A consumer supplies the required projections. No source body or specialization is required for correctness.
 - **Source-based monomorphization.** Publish a reference to packaged Simple C++ source, its language flavor and the complete dependency closure needed to instantiate it. Include required private declarations under their original module identities and visibility. Parse, prepare, substitute and lower requested instances through the [ordinary generic pipeline](metaprogramming_contract.md#common-compilation-of-generic-declarations). No serialized compiler IR is required. Reject incomplete or unsupported packages before using them.
 
+A local `#[Specialize]` marker requests physical instantiation in its source
+module. It cannot change a shared export or replace a missing imported
+descriptor. Carry ordered binder projections and Integer range obligations
+through forwarding. A changed range can require revalidation even when the
+machine signature and link symbol are unchanged.
+
 Cache concrete instances by declaration, concrete arguments, relevant source and dependency identities, target and compiler configuration. Rebuild affected instances on body changes. A shared implementation-only change requires relinking and invalidation of any consumers that incorporated its body. A consumer must never silently fall back from a shared promise to a source requirement.
 
 These are publication requirements. A reader that supports only the initial compiled profiles must reject an unsupported strategy. A generic declaration in the original descriptor profile retains its shared meaning.

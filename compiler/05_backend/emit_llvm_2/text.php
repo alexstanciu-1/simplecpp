@@ -518,7 +518,10 @@ IR;
 			return $prefix . $this->text_call('append_text', [$dst, $this->text_input($step->right)], rollback: $rollback);
 		}
 		if ($step->op === string_transfer::append) return $this->text_call('append_text', [$dst, self::operand($step->source)]);
+		// Projected text inputs carry an erased address. The transfer establishes its exact layout.
+		$source = $step->source;
+		if ($source->type === 'element') $source = new scalar_place($source->name, 'string');
 		return ($step->op === string_transfer::copy ? $init : '')
-			. $this->transfer($step->source, $dst, $step->op === string_transfer::move, $id);
+			. $this->transfer($source, $dst, $step->op === string_transfer::move, $id);
 	}
 }

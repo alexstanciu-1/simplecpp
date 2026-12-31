@@ -213,13 +213,14 @@ function compilerOutputBinding(mixed $compiler, string $bindingName, string $nam
 }
 
 /** Validate output admission and runtime bindings once, indexed by canonical type. */
-function compilerOutputPlan(mixed $compiler, array $definitions): array {
+function compilerOutputPlan(mixed $compiler, array $definitions, array $providers): array {
     $plan = [];
     foreach (object(at($compiler, 'output')) as $name => $row) {
         requireThat(isset($definitions[$name]), 'Output references inactive type');
-        fields($row, $name === 'string' ? ['strategy', 'binding', 'literal_binding'] : ['strategy', 'binding']);
         $strategy = textValue(at($row, 'strategy'));
-        requireThat(($strategy === 'integer' && $name === 'int64') || ($strategy === 'string' && $name === 'string'), 'Unsupported output strategy/type');
+        fields($row, $strategy === 'string' ? ['strategy', 'binding', 'literal_binding'] : ['strategy', 'binding']);
+        requireThat(($providers[$strategy] ?? null) === $name && $definitions[$name]['strategy'] === $strategy,
+            'Unsupported output strategy/type');
         $value = compilerOutputBinding($compiler, textValue(at($row, 'binding')), $name, $strategy);
         if ($strategy === 'string') {
             $literal = compilerOutputBinding($compiler, textValue(at($row, 'literal_binding')), $name, 'bytes');

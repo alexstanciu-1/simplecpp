@@ -80,17 +80,25 @@ enum lowered_word_result: string
 	/** Select a supported exact-word result layout under the active generic policy. */
 	public static function of(type_definition $type): ?self
 	{
-		if (!$type instanceof carrier_type_definition || $type instanceof aggregate_result_type_definition || $type->family !== 'result') return null;
+		if (!$type instanceof carrier_type_definition || $type instanceof aggregate_result_type_definition || !$type->result_protocol()?->has_error_alternative()) return null;
 		$payload = $type->payload_type;
-		if ($payload->scalar_kind() === value_kind::integer && $payload->integer_value_bits() === 63) return self::integer;
-		if (!Generic_Policy::projected_locals()) return null;
-		return match ($payload) {
-			type_int32::instance() => self::int32,
-			type_uint8::instance() => self::uint8,
-			type_uint16::instance() => self::uint16,
-			type_uint32::instance() => self::uint32,
-			type_bool::instance() => self::boolean,
-			type_float64::instance() => self::floating,
+		if ($payload->signed_word_scalar()) return self::integer;
+		return Generic_Policy::projected_locals() ? self::projected_payload($payload) : null;
+	}
+
+	/** The projected result ABI has a finite set of payload slots, selected by scalar kind and physical width. */
+	public static function projected_payload(type_definition $payload): ?self
+	{
+		return match ($payload->scalar_kind()) {
+			value_kind::boolean => self::boolean,
+			value_kind::floating => self::floating,
+			value_kind::integer => match (Lowered_Declarations::integer_layout_kind($payload)) {
+				'i32' => self::int32,
+				'u8' => self::uint8,
+				'u16' => self::uint16,
+				'u32' => self::uint32,
+				default => null,
+			},
 			default => null,
 		};
 	}
@@ -117,10 +125,11 @@ enum carrier_storage
 		if ($type instanceof record_handle_definition) return self::owner;
 		if (!$type instanceof carrier_type_definition) return null;
 		if (lowered_word_result::of($type) !== null) return self::result_word;
-		if (Generic_Policy::projected_locals() && in_array($type->family, ['result_or_false', 'result_or_bool'], true)
-			&& ($type->payload_type === type_float64::instance()
-				|| ($type->family === 'result_or_false' && in_array($type->payload_type,
-					[type_int32::instance(), type_uint8::instance(), type_uint32::instance()], true)))) return self::split;
+		if (Generic_Policy::projected_locals() && $type->result_protocol()?->projection->has_sentinel()) {
+			$slot = lowered_word_result::projected_payload($type->payload_type);
+			if ($slot === lowered_word_result::floating || ($type->false_only_sentinel()
+				&& in_array($slot, [lowered_word_result::int32, lowered_word_result::uint8, lowered_word_result::uint32], true))) return self::split;
+		}
 		// Weak keys cannot retain old generations. Owner ancestry and use-site proofs stay outside this cache.
 		/** @var \WeakMap<carrier_type_definition,self|null> $storage */
 		static $storage = new \WeakMap();
@@ -138,14 +147,14 @@ enum carrier_storage
 			return $payload instanceof enum_type_definition || $kind === value_kind::boolean || $kind === value_kind::floating
 				|| $payload->integer_fits_int64() ? self::split : null;
 		}
-		if ($type->family === 'result') {
+		if ($type->result_protocol()?->has_error_alternative()) {
 			return match ($kind) {
 				value_kind::string => self::result_text,
 				value_kind::boolean, value_kind::floating => self::native_scalar,
 				default => null,
 			};
 		}
-		if ($type->family !== 'result_or_false' && $type->family !== 'result_or_bool') return null;
+		if (!$type->result_protocol()?->projection->has_sentinel()) return null;
 		if ($kind === value_kind::boolean || $payload->integer_value_bits() === 63) return self::split;
 		// Published scalar wrappers use the same storage convention for either sentinel protocol.
 		return $kind === value_kind::floating || $kind === value_kind::string ? self::native_scalar : null;
@@ -267,7 +276,8 @@ trait Lowered_Carriers
 	/** Commit an admitted conversion to an existing direct slot. */
 	private function write_direct_carrier(scalar_place $slot, ast_expression $source, int $conversion /** uint16 */): void
 	{
-		if ($slot->type === 'nullable_string') $this->write_nullable_string($slot, $source, $conversion);
+		if ($source->completion() === return_behavior::no_continuation) $this->discard_expression($source);
+		elseif ($slot->type === 'nullable_string') $this->write_nullable_string($slot, $source, $conversion);
 		else $this->function->store($slot, $this->carrier_value($slot->type, $source, $conversion));
 	}
 
@@ -369,7 +379,7 @@ trait Lowered_Carriers
 	public static function boxed_carrier(type_definition $type): bool
 	{
 		return $type instanceof carrier_type_definition && !$type instanceof aggregate_result_type_definition
-			&& in_array($type->family, ['result', 'result_or_false'], true)
+			&& ($type->result_protocol()?->has_error_alternative() || $type->false_only_sentinel())
 			&& self::box_kind($type->payload_type) !== null;
 	}
 
@@ -411,7 +421,7 @@ trait Lowered_Carriers
 			$this->function->define(scalar_opcode::result_copy_payload, [$out, $operand->place()]);
 			return;
 		}
-		$formatter = $target === type_string::instance() ? match ($payload_conversion) {
+		$formatter = $target->scalar_kind() === value_kind::string ? match ($payload_conversion) {
 			value_conversion::format_bool_t => 'bool',
 			value_conversion::format_uint8 => 'uint8',
 			value_conversion::format_int64 => 'int64',
@@ -437,13 +447,13 @@ trait Lowered_Carriers
 				$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
 				return;
 			}
-			$nullable_scalar = $nullable && ($input === type_int64::instance() || self::word_scalar($input));
+			$nullable_scalar = $nullable && ($input->signed_word_scalar() || self::word_scalar($input));
 			if (($split_sentinel || $nullable_scalar)
 				&& in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true)) {
 				$this->function->store($out, $this->convert_word($target, $input, $payload_conversion, $word));
 				return;
 			}
-			if ($target === type_int64::instance() && $conversion === (value_conversion::EXTRACT | value_conversion::boolean_integer)) {
+			if ($target->signed_word_scalar() && $conversion === (value_conversion::EXTRACT | value_conversion::boolean_integer)) {
 				$this->function->store($out, $word);
 				return;
 			}
@@ -458,7 +468,7 @@ trait Lowered_Carriers
 			$mode = cpp_adapter_mode::const_reference;
 		}
 		$recipe = Native_Carrier_Recipes::conversion($input, $target, $mode, $conversion, $source);
-		$this->numeric_recipe($recipe, [$argument], $out, $target === type_float64::instance());
+		$this->numeric_recipe($recipe, [$argument], $out, $target->scalar_kind() === value_kind::floating);
 	}
 
 	/** Extract a checked scalar payload or apply the prepared cast recipe. */
@@ -499,7 +509,7 @@ trait Lowered_Carriers
 			return;
 		}
 		$recipe = Native_Carrier_Recipes::alternative($target, $cast->alternative_conversion);
-		$this->numeric_recipe($recipe, [new lowered_runtime_argument('bool', $word)], $out, $target === type_float64::instance());
+		$this->numeric_recipe($recipe, [new lowered_runtime_argument('bool', $word)], $out, $target->scalar_kind() === value_kind::floating);
 	}
 
 	/** Join the two prepared conversions after evaluating a sentinel result once. */
@@ -519,7 +529,7 @@ trait Lowered_Carriers
 		$parameters = $args = [];
 		$split = $this->bind_input($type, $this->native_payload_operand($source), $parameters, $args);
 		$recipe = Native_Carrier_Recipes::active($type, $target, $parameters, $split, $conversion, $alternate, $source);
-		$this->numeric_recipe($recipe, $args, $out, $target === type_float64::instance());
+		$this->numeric_recipe($recipe, $args, $out, $target->scalar_kind() === value_kind::floating);
 	}
 
 	/** Read the previous payload before the RHS, then publish only after append succeeds. */
@@ -580,15 +590,29 @@ trait Lowered_Carriers
 			$this->map_read($lookup, $destination);
 			return;
 		}
+		if ($source instanceof prepared_mutation && $conversion === value_conversion::identity) {
+			$snapshot = $this->mutation_snapshot($source, function (scalar_place $target, $write) {
+				if ($write->string_append ?? false) {
+					$this->append_carried_string($write, $target);
+					return $target;
+				}
+				$commit = fn() => $this->write_nullable_string($target, $write->value, $write->conversion());
+				if (($write->operator ?? null) === binary_operator::coalesce) $this->write_absent_carrier($target, $commit);
+				else $commit();
+				return $target;
+			});
+			$this->function->instructions[] = new lowered_nullable_string_write($destination, $snapshot);
+			return;
+		}
 		if ($source->checked_result !== null && $conversion === value_conversion::identity) {
 			$this->function->instructions[] = new lowered_nullable_string_write($destination, $this->checked_record_payload($source));
 			return;
 		}
 		if ($source instanceof ast_call_expression && $conversion === value_conversion::identity && $this->copied_hash_lookup($source, $destination)) return;
 		$source = $this->awaited_operand($source);
-		if ($conversion === value_conversion::identity && $source instanceof ast_ternary_expression) {
+		if ($conversion === value_conversion::identity && $source instanceof ast_selection_expression) {
 			$write = fn(ast_expression $arm, int $convert) => $this->write_nullable_string($destination, $arm, $convert);
-			if ($source->when_true === null) $this->short_string($destination, $source, $write);
+			if ($source instanceof ast_ternary_expression && $source->when_true === null) $this->short_string($destination, $source, $write);
 			else $this->write_conditional($source, $write);
 			return;
 		}
@@ -651,10 +675,10 @@ trait Lowered_Carriers
 				return;
 			}
 			$operand = $this->reference($source);
-		} elseif ($conversion === value_conversion::empty_carrier && $source->type_def() === type_null::instance()) {
+		} elseif ($conversion === value_conversion::empty_carrier && $source->type_def()->scalar_kind() === value_kind::null) {
 			$this->value($source);
 			$operand = null;
-		} elseif ($conversion === (value_conversion::WRAP | value_conversion::identity) && $source->type_def() === type_string::instance()) {
+		} elseif ($conversion === (value_conversion::WRAP | value_conversion::identity) && $source->type_def()->scalar_kind() === value_kind::string) {
 			$operand = $this->string_operand($source);
 		} elseif (($conversion & value_conversion::WRAP) && $conversion !== (value_conversion::WRAP | value_conversion::identity)) {
 			$operand = $this->materialize_string($source, $conversion & ~value_conversion::WRAP);
@@ -696,7 +720,7 @@ trait Lowered_Carriers
 	private static function native_observation(type_definition $type, bool $success): bool
 	{
 		if ($type instanceof aggregate_result_type_definition && $type->has_reserved_text_alternatives()) return false;
-		return self::text_result($type) || self::reserved_text_sentinel($type) || ($type instanceof carrier_type_definition && ($success || $type->family === 'result')
+		return self::text_result($type) || self::reserved_text_sentinel($type) || ($type instanceof carrier_type_definition && ($success || $type->result_protocol()?->has_error_alternative())
 			&& (self::native_handle($type->payload_type) || self::boxed_carrier($type)));
 	}
 
@@ -727,7 +751,7 @@ trait Lowered_Carriers
 			return $this->observe_presence($source);
 		}
 		if ($storage === carrier_storage::split) return $this->carrier_presence($this->carrier_operand($source), value_projection::resolve($type) === value_projection::bool_sentinel);
-		if (self::native_nullable_handle_signature($type) || ($type->result_protocol()?->family === 'result' && self::native_scalar_result($type))) {
+		if (self::native_nullable_handle_signature($type) || ($type->result_protocol()?->has_error_alternative() && self::native_scalar_result($type))) {
 			return $this->observe_presence($source);
 		}
 		if (self::opaque_falseable($type) || $type instanceof type_nullable_json_parse_error) {
@@ -882,24 +906,18 @@ trait Lowered_Carriers
 			});
 			return $out;
 		}
-		if ($source instanceof ast_condition_assignment) {
-			$slot = $this->reference($source->target);
-			$this->function->store($slot, $this->carrier_value($slot->type, $source->value, $source->conversion));
-			return $slot;
-		}
 		if ($source instanceof ast_field_expression || $source instanceof ast_name_expression || ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return $this->reference($source);
-		if ($source instanceof ast_property_write_expression) return $this->numeric_field_snapshot($source);
-		if ($source instanceof ast_update_expression && $source->update::class === ast_update_statement::class) {
+		if ($source instanceof prepared_mutation) {
 			$place = $this->function->place($this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source));
-			$this->function->store($place, $this->update_local($source->update));
+			$this->function->store($place, $this->mutation_word($source));
 			return $place;
 		}
-		if ($source instanceof ast_match_expression || $source instanceof ast_ternary_expression) {
+		if ($source instanceof ast_selection_expression) {
 			$name = $this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 			$this->carrier_layout($name);
 			$place = $this->function->place($name);
 			$write = function (ast_expression $arm, int $conversion) use ($place, $name) {
-				if ($arm instanceof ast_throw_expression) {
+				if ($arm->completion() === return_behavior::no_continuation) {
 					$this->write_selected_value($place, $arm);
 					return;
 				}
@@ -954,13 +972,13 @@ trait Lowered_Carriers
 		foreach (['left', 'right'] as $name) {
 			$operand = $site->$name;
 			$type = value_projection::comparison_type($operand);
-			if ($type instanceof carrier_type_definition || $type === type_string::instance()) {
+			if ($type instanceof carrier_type_definition || $type->scalar_kind() === value_kind::string) {
 				$from = $this->comparison_snapshot($operand, $type, $site->peer_equality->$name, $name === 'left' ? $site->right : null);
 				if ($this->bind_input($type, $from, $parameters, $arguments, $name)) $split[$name] = true;
-			} elseif ($type === type_null::instance()) {
+			} elseif ($type->scalar_kind() === value_kind::null) {
 				$this->value($operand);
 			} else {
-				if ($type !== type_int64::instance() && !self::word_scalar($type)) Scalar_Lowering::unsupported($operand);
+				if (!$type->signed_word_scalar() && !self::word_scalar($type)) Scalar_Lowering::unsupported($operand);
 				$parameters[] = new cpp_adapter_parameter($type, $name, cpp_adapter_mode::value);
 				$kind = self::payload_argument($type);
 				$arguments[] = new lowered_runtime_argument($kind, $this->comparison_word($operand, $type));
@@ -977,27 +995,26 @@ trait Lowered_Carriers
 	{
 		$left = value_projection::comparison_type($site->left);
 		$right = value_projection::comparison_type($site->right);
-		$text = type_string::instance();
-		$null = type_null::instance();
+		$plain = [value_kind::string, value_kind::null];
 		$nullable = static fn(type_definition $type): bool => carrier_storage::of($type) === carrier_storage::nullable_text;
 		if (!$nullable($left) && !$nullable($right)) return false;
-		if ((!$nullable($left) && !in_array($left, [$text, $null], true))
-			|| (!$nullable($right) && !in_array($right, [$text, $null], true))) return false;
-		if ($left === $null || $right === $null) {
+		if ((!$nullable($left) && !in_array($left->scalar_kind(), $plain, true))
+			|| (!$nullable($right) && !in_array($right->scalar_kind(), $plain, true))) return false;
+		if ($left->scalar_kind() === value_kind::null || $right->scalar_kind() === value_kind::null) {
 			$presence = fn(ast_expression $operand, type_definition $type) =>
-				$type === $null ? $this->value($operand) : $this->observe_presence($operand);
+				$type->scalar_kind() === value_kind::null ? $this->value($operand) : $this->observe_presence($operand);
 			$this->function->instructions[] = new lowered_branch($predicate,
 				$presence($site->left, $left), $presence($site->right, $right), $yes, $no);
 			return true;
 		}
 		$peer = $site->peer_equality;
-		if ($peer?->execution !== $text || $peer->left_conversion !== value_conversion::identity
+		if ($peer?->execution?->scalar_kind() !== value_kind::string || $peer->left_conversion !== value_conversion::identity
 			|| $peer->right_conversion !== value_conversion::identity) return false;
 		$states = $slots = [];
 		foreach (['left' => $left, 'right' => $right] as $side => $type) {
 			$operand = $site->$side;
 			if (!$nullable($type)) {
-				$slots[] = $this->comparison_snapshot($operand, $text);
+				$slots[] = $this->comparison_snapshot($operand, $type);
 				continue;
 			}
 			$slot = $this->comparison_snapshot($operand, $type, $peer->$side, $side === 'left' ? $site->right : null);
@@ -1015,13 +1032,13 @@ trait Lowered_Carriers
 	private function checked_text_comparison(ast_binary_expression $site, string $predicate, lowered_label $yes, lowered_label $no): bool
 	{
 		$peer = $site->peer_equality;
-		$text = type_string::instance();
-		if ($peer?->execution !== $text || $peer->left_conversion !== value_conversion::identity
+		$text = $peer?->execution;
+		if ($text?->scalar_kind() !== value_kind::string || $peer->left_conversion !== value_conversion::identity
 			|| $peer->right_conversion !== value_conversion::identity) return false;
 		$left = $site->left->type_def();
 		$right = $site->right->type_def();
-		$left_checked = $left instanceof type_result_string && $peer->left === value_projection::checked;
-		$right_checked = $right instanceof type_result_string && $peer->right === value_projection::checked;
+		$left_checked = carrier_storage::of($left) === carrier_storage::result_text && $peer->left === value_projection::checked;
+		$right_checked = carrier_storage::of($right) === carrier_storage::result_text && $peer->right === value_projection::checked;
 		if ((!$left_checked && !$right_checked) || (!$left_checked && $left !== $text) || (!$right_checked && $right !== $text)) return false;
 		$checked = value_conversion::EXTRACT | value_conversion::identity;
 		$conversion = $left_checked ? $checked : value_conversion::identity;
@@ -1044,7 +1061,7 @@ trait Lowered_Carriers
 			&& $this->nullable_text_comparison($e, $predicate, $yes, $no)) return true;
 		$left = value_projection::comparison_type($e->left);
 		$right = value_projection::comparison_type($e->right);
-		if ((self::owner_optional($left) !== null && $right === type_null::instance()) || (self::owner_optional($right) !== null && $left === type_null::instance())) {
+		if ((self::owner_optional($left) !== null && $right->scalar_kind() === value_kind::null) || (self::owner_optional($right) !== null && $left->scalar_kind() === value_kind::null)) {
 			$presence = fn(ast_expression $operand) => ($kind = self::owner_optional($operand->type_def())) !== null
 				? $this->function->define(scalar_opcode::result_present, [$this->optional_operand($operand, $kind, value_conversion::identity)]) : $this->value($operand);
 			$this->function->instructions[] = new lowered_branch($predicate, $presence($e->left), $presence($e->right), $yes, $no);
@@ -1052,7 +1069,7 @@ trait Lowered_Carriers
 		}
 		$native_nullable = static fn(type_definition $type): bool =>
 			self::nullable_native_vector($type) || $type instanceof type_nullable_json_parse_error || self::nullable_hash($type);
-		if (($native_nullable($left) && $right === type_null::instance()) || ($native_nullable($right) && $left === type_null::instance())) {
+		if (($native_nullable($left) && $right->scalar_kind() === value_kind::null) || ($native_nullable($right) && $left->scalar_kind() === value_kind::null)) {
 			$presence = fn(ast_expression $operand) => $native_nullable($operand->type_def())
 				? $this->native_carrier_presence($operand) : $this->value($operand);
 			$this->function->instructions[] = new lowered_branch($predicate, $presence($e->left), $presence($e->right), $yes, $no);
@@ -1077,7 +1094,7 @@ trait Lowered_Carriers
 			}
 		}
 		if ($peer->observation === result_observation::null_payload) {
-			$carrier_first = $right === type_null::instance();
+			$carrier_first = $right->scalar_kind() === value_kind::null;
 			$result = $carrier_first ? $left : $right;
 			if (($slot = self::boxed_result_slot($result)) !== null) {
 				if (!$carrier_first) $this->value($e->left);
@@ -1103,7 +1120,7 @@ trait Lowered_Carriers
 			if ($type instanceof carrier_type_definition && !in_array($storage,
 				[carrier_storage::split, carrier_storage::native_scalar, carrier_storage::nullable_text], true)
 				&& !($storage === carrier_storage::result_word && $this->authored_word_result(self::error_type($type)))) return false;
-			if ($type === type_string::instance()) return false;
+			if ($type->scalar_kind() === value_kind::string) return false;
 		}
 		$states = $words = $native = [];
 		$boolean = null;
@@ -1111,8 +1128,8 @@ trait Lowered_Carriers
 		foreach (['left' => $left, 'right' => $right] as $name => $type) {
 			$operand = $e->$name;
 			if (!$type instanceof carrier_type_definition) {
-				$words[$name] = $type === type_null::instance() ? $this->value($operand) : $this->comparison_word($operand, $type);
-				if ($boolean_peer && $type === type_bool::instance()) $boolean = $words[$name];
+				$words[$name] = $type->scalar_kind() === value_kind::null ? $this->value($operand) : $this->comparison_word($operand, $type);
+				if ($boolean_peer && $type->scalar_kind() === value_kind::boolean) $boolean = $words[$name];
 				continue;
 			}
 			$storage = carrier_storage::of($type);
@@ -1132,7 +1149,7 @@ trait Lowered_Carriers
 				$present = $storage === carrier_storage::nullable_text
 					? $this->native_carrier_presence($operand, $slot) : $this->snapshot_success($input);
 			}
-			if ($boolean_peer && $type->operand_payload() === type_bool::instance()) {
+			if ($boolean_peer && $type->operand_payload()->scalar_kind() === value_kind::boolean) {
 				// A present optional boolean can match the other operand's boolean alternative.
 				$states[] = [$this->function->define(scalar_opcode::is_zero, [$present]), $words[$name]];
 			} else $states[] = [$present, $peer->$name->has_sentinel() ? $this->sentinel_word($input) : null];
@@ -1162,7 +1179,7 @@ trait Lowered_Carriers
 			return $this->function->load($this->carrier_operand($source));
 		}
 		$present = (bool)($conversion & value_conversion::WRAP);
-		if (!$present && $source->type_def() === type_null::instance()) $this->value($source);
+		if (!$present && $source->type_def()->scalar_kind() === value_kind::null) $this->value($source);
 		elseif (!$present && !$source instanceof ast_keyword_expression) Scalar_Lowering::unsupported($source);
 		if (!$present && !in_array($conversion, [value_conversion::empty_carrier, value_conversion::sentinel_carrier], true)) Scalar_Lowering::unsupported($source);
 		$payload = $present
@@ -1182,7 +1199,7 @@ trait Lowered_Carriers
 			$type = $operand->source->type_def();
 			if ($type->payload_type instanceof record_type_definition) {
 				// A direct checked call owns a fresh carrier. Transfer its payload before retiring the carrier.
-				if (Generic_Policy::projected_locals() && $type->family === 'result' && $operand->source instanceof ast_call_expression
+				if (Generic_Policy::projected_locals() && $type->result_protocol()?->has_error_alternative() && $operand->source instanceof ast_call_expression
 					&& $type->payload_type->supports_value_move() && Value_Storage::can_replace($type->payload_type->storage_facts())
 					&& !isset($this->staged_operands[spl_object_id($operand->source)])) {
 					$this->transfer_success($out, $slot, consume: true, fresh: $fresh);
@@ -1266,14 +1283,14 @@ trait Lowered_Carriers
 			fn() => $this->function->define(scalar_opcode::result_copy_payload, [$result, $carrier]),
 			function () use ($result, $source) {
 				$right = $source->right;
-				if ($right instanceof ast_throw_expression) {
+				if ($right->completion() === return_behavior::no_continuation) {
 					$this->write_selected_value($result, $right);
 				} elseif ($right->type_def() instanceof carrier_type_definition) {
 					$fallback = $this->native_payload_operand($right);
 					$present = $this->function->define(scalar_opcode::result_present, [$fallback]);
 					$this->function->define(scalar_opcode::coalesce_checked, [$present, 0]);
 					$this->function->define(scalar_opcode::result_copy_payload, [$result, $fallback]);
-				} elseif ($source->type_def() === type_string::instance()) {
+				} elseif ($source->type_def()->scalar_kind() === value_kind::string) {
 					$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $result, $this->string_operand($right));
 				} else {
 					$this->function->store($result, $this->word_operand($source->type_def(), $right, value_conversion::identity));
@@ -1293,16 +1310,16 @@ trait Lowered_Carriers
 	/** Branch on presence before evaluating the fallback scalar. */
 	private function coalesce_scalar(ast_binary_expression $source): string
 	{
-		$floating = $source->type_def() === type_float64::instance();
+		$floating = $source->type_def()->scalar_kind() === value_kind::floating;
 		if ($this->carrier_name($source->left->type_def()) === null) {
 			$result = $this->function->place($floating ? 'f64' : 'i64');
 			$this->scoped(fn() => $this->write_native_coalesce($result, $source));
 			return $this->function->load($result);
 		}
-		$throws = $source->right instanceof ast_throw_expression;
+		$throws = $source->right->completion() === return_behavior::no_continuation;
 		$same_carrier = !$throws && $source->left->type_def() === $source->right->type_def();
 		if ((!$floating && !Lowered_Declarations::integer($source->type_def()) && !Lowered_Declarations::narrow_integer($source->type_def())
-				&& !in_array($source->type_def(), [type_bool::instance(), type_uint8::instance()], true))
+				&& $source->type_def()->scalar_kind() !== value_kind::boolean && !Physical_Storage::byte_member($source->type_def()))
 			|| (!$throws && !$same_carrier && $source->right->type_def() !== $source->type_def())) Scalar_Lowering::unsupported($source);
 		$this->begin_flow();
 		$value = $this->evaluate_carrier($source->left);

@@ -85,6 +85,7 @@ function rewrite_vector_rows(const string &$pattern, const string &$replacement,
     }
 }
 
+#[Specialize]
 function rewrite_hash_rows<K>(const string &$pattern, const string &$replacement, const hash<string,K> &$subject, int $limit,
                                 int &$count, hash<string,K> &$output, bool $keep_misses): bool where K:HashKey {
     $code = 0;

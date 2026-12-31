@@ -67,6 +67,7 @@ export function callback_rules_boxed_vector(const vector<string> &$pattern, cons
     }
 }
 
+#[Specialize]
 function collect_boxed_callback_rules_hash<K>(const vector<string> &$pattern, const function<string(mixed)> &$callback,
                                               const hash<string,K> &$subject, int $limit, int &$count, int $flags,
                                               hash<string,K> &$output): bool where K:HashKey {

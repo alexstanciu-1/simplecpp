@@ -72,7 +72,7 @@ final class Method_Preparation
 			$type = $parameter->type_def();
 			if (Type_Resolution::authored_dispatch_reference($parameter)) continue;
 			if ($parameter->mode === passing_mode::reference && (type_registry::is_numeric_scalar($type)
-				|| $type === type_bool::instance() || $type === type_string::instance())) {
+				|| in_array($type->scalar_kind(), [value_kind::boolean, value_kind::string], true))) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(),
 					'Writable scalar reference parameters are unavailable in Runtime 2 virtual and interface methods');
 			}
@@ -87,7 +87,8 @@ final class Method_Preparation
 	/** Authored collections without a published counterpart have no erased slot transport. */
 	private static function unpublished_collection_slot(type_definition $type): bool
 	{
-		return $type instanceof record_type_definition && in_array($type->application?->origin->standard_family, ['vector', 'hash'], true)
+		// A weak cache still requires a slot even though it cannot publish ordinary collection arguments.
+		return $type instanceof record_type_definition && $type->application?->origin->standard_family !== null
 			&& Type_Resolution::published_collection($type) === null;
 	}
 
@@ -227,10 +228,13 @@ final class Method_Preparation
 	private static function widens(type_definition $from, type_definition $to, scope $symbols,
 		?Dependency_Watches $dependencies, dependency_watcher $watcher): bool
 	{
-		if (!($from instanceof shared_record_type_definition) || !($to instanceof shared_record_type_definition)
-			|| (!$from->required && $to->required)) return false;
-		$dependencies?->watch($symbols->entry($from->payload->declaration->symbol_key()), $watcher);
-		return $from->payload->derives_from($to->payload);
+		if (Resolved_Value::storage_mode($from) !== value_storage_mode::shared || Resolved_Value::storage_mode($to) !== value_storage_mode::shared
+			|| (Resolved_Value::allows_absence($from) && !Resolved_Value::allows_absence($to))) return false;
+		$source = Resolved_Value::record_owner($from)?->payload;
+		$target = Resolved_Value::record_owner($to)?->payload;
+		if (!$source || !$target) return false;
+		$dependencies?->watch($symbols->entry($source->declaration->symbol_key()), $watcher);
+		return $source->derives_from($target);
 	}
 
 	private static function fail(ast_function_declaration $method, string $message): never

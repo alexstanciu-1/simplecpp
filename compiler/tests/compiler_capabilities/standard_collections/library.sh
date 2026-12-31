@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pass two independent collections SDK roots. No inherited experiment flags.
 set -euo pipefail
-unset SCPP_COMPACT_BUFFER SCPP_SHARED_GENERICS
+unset SCPP_COMPACT_BUFFER
 root=$PWD
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

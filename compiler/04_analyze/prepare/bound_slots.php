@@ -108,7 +108,9 @@ final class Bound_Slots
 		if ($local::class !== ast_local_declaration::class || $local->type_reference === null
 			|| !($local->parent instanceof ast_statement_block) || !($source instanceof ast_local_declaration)) return null;
 		$type = $source->type_def();
-		return $type instanceof carrier_type_definition && $type->payload_type === $local->type_def() ? $source : null;
+		$payload = $type->result_protocol()?->payload_type ?? Resolved_Value::implicit_nullable_payload($type);
+		return $payload === $local->type_def() && $local->initialization() === (value_conversion::EXTRACT | value_conversion::identity)
+			? $source : null;
 	}
 
 	/** A prepared observation consumes the state or reads an independent runtime value. */
@@ -125,7 +127,7 @@ final class Bound_Slots
 				|| ($use->archive_read !== null
 					&& $use->root()->type_availability->mysqli_retained_observation($use->archive_read, $use->field, 'field')))) {
 			$type = $use->type_def();
-			return $type === type_string::instance() || $type === type_bool::instance() || type_registry::is_numeric_scalar($type);
+			return type_registry::is_numeric_scalar($type) || in_array($type->scalar_kind(), [value_kind::string, value_kind::boolean], true);
 		}
 		if ($use instanceof ast_binary_expression) return $use->operator->logical() || $use->peer_equality?->observation !== null;
 		if ($use instanceof ast_not_expression || $use instanceof ast_isset_expression) return true;

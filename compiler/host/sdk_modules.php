@@ -36,13 +36,26 @@ final class Sdk_Modules
 	private static function require_native_types(runtime_function $binding, array $modules): void
 	{
 		foreach ([...$binding->parameters, $binding->return_type_def()] as $type) {
-			while ($type instanceof carrier_type_definition) $type = $type->payload_type;
+			while (($payload = $type->result_protocol()?->payload_type ?? Resolved_Value::payload($type)) !== null && $payload !== $type) {
+				$type = $payload;
+			}
 			if (!$type instanceof native_module_value) continue;
 			$owner = type_registry::required_module($type->name);
 			if ($owner !== null && !isset($modules[substr($owner, strlen('runtime-'))]["type:$type->name"])) {
 				throw new \RuntimeException("Missing SDK type $type->name for " . $binding->name());
 			}
 		}
+	}
+
+	/** Field adapters accept the published text list. Rewrite rules also have two keyed adapters. */
+	private static function text_collection(?type_definition $input, bool $allow_keys): bool
+	{
+		if (!$input instanceof native_index_storage_type) return false;
+		$text = type_registry::string();
+		$key = $input->collection_key();
+		if ($key === null) return $input === type_registry::specialize('vector', $text);
+		return $allow_keys && ($key === $text || $key === type_registry::integer())
+			&& $input === type_registry::specialize('hash', $text, $key);
 	}
 
 	/** @param list<string> $keys @param array<string,array>|null $modules @return array<string,array> */
@@ -55,7 +68,7 @@ final class Sdk_Modules
 				[, $name, $field] = array_pad(explode(':', $key, 3), 3, '');
 				$type = type_registry::resolve($name);
 				if (!isset($bindings["type:$name"]) || !$type instanceof runtime_field_type
-					|| $type->runtime_field($field) !== type_vector_string::instance()) {
+					|| !self::text_collection($type->runtime_field($field), allow_keys: false)) {
 					throw new \RuntimeException("Incompatible SDK collection field for $alias");
 				}
 				$bindings[$key] = ['owner'=>$name, 'field'=>$field, 'slot'=>'string',
@@ -105,10 +118,7 @@ final class Sdk_Modules
 					throw new \RuntimeException("Unknown SDK rule group for $alias");
 				}
 				foreach ($group->rule_types as $input) {
-					if ($input instanceof vector_type_definition && $input->element_type === type_string::instance()) continue;
-					if ($input instanceof hash_type_definition && $input->value_type === type_string::instance()
-						&& in_array($input->key_type, [type_int64::instance(), type_string::instance()], true)) continue;
-					throw new \RuntimeException("Unsupported SDK rewrite input for $key");
+					if (!self::text_collection($input, allow_keys: true)) throw new \RuntimeException("Unsupported SDK rewrite input for $key");
 				}
 				// The ordinary subject and arity grant remains mandatory.
 				$bindings[$key] = ['rules'=>$group->rule_header, 'inputs'=>array_values(array_map(

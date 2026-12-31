@@ -99,9 +99,11 @@ final class Cpp_Generics
 			if ($s->word) {
 				// A word table may deliver eight bytes to an exact-width result. Managed reads stay direct.
 				$word = $s->word->name;
+				$test = $s->op === 'lookup' ? "$slot = nullptr != " : '';
+				$present = $s->op === 'lookup' ? " && $slot" : '';
 				return "    { bool compact = {$s->stride}->stride < sizeof($word);\n"
-					. "      {$s->policy}($op, $base, $index, $key, nullptr, compact ? static_cast<void*>(&$word) : $out);\n"
-					. "      if (compact) __builtin_memcpy($out, &$word, {$s->stride}->stride); }\n";
+					. "      $test{$s->policy}($op, $base, $index, $key, nullptr, compact ? static_cast<void*>(&$word) : $out);\n"
+					. "      if (compact$present) __builtin_memcpy($out, &$word, {$s->stride}->stride); }\n";
 			}
 			$result = $out === null ? 'nullptr' : "&$out";
 			$prefix = $slot ? "auto* $slot = " : '';
@@ -194,8 +196,10 @@ final class Cpp_Generics
 			return 'const scpp::detail::element_layout*';
 		}
 		return match ($projection) {
+			generic_projection::member => 'const scpp_generic::member*',
 			generic_projection::initialize => 'scpp_generic::init_fn',
 			generic_projection::hashing => 'scpp_generic::hash_fn',
+			generic_projection::presence => 'scpp_generic::observe_fn',
 			generic_projection::equality => 'scpp_generic::equal_fn',
 			generic_projection::table => 'scpp_generic::table_fn',
 			default => 'const scpp_generic::descriptor*',
@@ -223,7 +227,7 @@ final class Cpp_Generics
 	{
 		$id = 'body_' . Lowered_Declarations::symbol($plan->link_name);
 		$args = array_keys($plan->projections());
-		foreach ($plan->inputs as $i => $slot) $args[] = $slot < 0 ? "raw$i" : "p$i";
+		foreach ($plan->inputs as $i => $slot) $args[] = $slot < 0 || isset($plan->record->fixed_references[$i]) ? "raw$i" : "p$i";
 		$args[] = 'out';
 		$guards = [];
 		foreach ($bindings as $field => $symbol) $guards[] = "$field == &$symbol";
@@ -259,6 +263,15 @@ final class Cpp_Generics
 				. "    [](auto*, void*) noexcept {}, nullptr};\n";
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true, 'element_required' => true]) as $kind => $projection) {
+			if ($projection instanceof physical_member_layout) {
+				$text .= "static constexpr scpp_generic::member g_$kind{{$projection->offset}, " . (int)$projection->normalized . "};\n";
+				continue;
+			}
+			if (str_starts_with($kind, 'presence_')) {
+				$body = $kind === 'presence_always' ? 'return 1;' : 'int64_t tag; __builtin_memcpy(&tag, p, sizeof(tag)); return tag;';
+				$text .= "static int64_t g_$kind([[maybe_unused]] const void* p) noexcept { $body }\n";
+				continue;
+			}
 			if (str_starts_with($kind, 'key_hash_')) {
 				$text .= "extern \"C\" int64_t g_$kind(const void*) noexcept;\n";
 				continue;
@@ -266,7 +279,12 @@ final class Cpp_Generics
 			if (($kind === 'key_equal_word') || str_starts_with($kind, 'equal_')) continue;
 			if ($projection instanceof table_provider) {
 				$arguments = match ($projection->kind) {
+					'hash_record', 'hash_record_string' => Native_Record_Table::generic_arguments($projection),
+					'hash_optional_word' => 'scpp_ir::optional_word_hash, int64_t, scpp_ir::optional_word, true',
+					'hash_string_optional_word' => 'scpp_ir::string_optional_word_hash, scpp::string, scpp_ir::optional_word, true',
 					'hash_vector' => 'scpp_ir::vector_hash, int64_t, scpp::vector_int64, true',
+					'hash_callable' => 'scpp_ir::callable_hash, scpp::string, scpp::application_control*, true, scpp::string, scpp_ir::strong_key',
+					'hash_integer_owner' => 'scpp_ir::integer_owner_hash, int64_t, scpp::application_control*, true, int64_t, scpp_ir::strong_key',
 					'hash_owner' => 'scpp_ir::owner_hash, scpp::application_control*, int64_t, true, scpp_ir::strong_key',
 					default => "scpp::$projection->kind",
 				};
@@ -366,7 +384,7 @@ final class Cpp_Generics
 			foreach ($plan->projections() as $name => $projection) {
 				$params[] = '[[maybe_unused]] ' . self::parameter($projection->kind, $headers) . " $name";
 			}
-			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($slot < 0 ? "raw$i" : "p$i");
+			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($slot < 0 || isset($plan->record->fixed_references[$i]) ? "raw$i" : "p$i");
 			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);
 			$force = $unit->visibility?->inline($plan);
@@ -376,7 +394,10 @@ final class Cpp_Generics
 			$bindings = $unit->provider_loops[$plan->name] ?? [];
 			$dispatch = $bindings ? self::guarded_body($plan, $params, $bindings, $header) : '';
 			foreach ($plan->inputs as $i => $slot) {
-				if ($slot < 0) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
+				if ($fixed = $plan->record->fixed_references[$i] ?? null) {
+					$type = $fixed === 'text' ? lowered_slot_layout::TEXT_TYPE : 'int64_t';
+					$header .= "    [[maybe_unused]] auto& p$i = *static_cast<$type*>(const_cast<void*>(raw$i));\n";
+				} elseif ($slot < 0) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
 			}
 			$text .= $definition($unit->operations[$plan->name], $header) . $dispatch . ($foreign ? "}\n" : '');
 		}
@@ -409,7 +430,7 @@ final class Cpp_Generics
 				$result = str_ends_with($adapter, '_flag') ? 'uint8_t' : 'int64_t';
 				$setup .= "    auto target$i = $input; auto cb$i = scpp_generic::bind<$source, $result>(target$i);\n";
 				$args[] = "&cb$i";
-			} else $args[] = $forward && $step->arguments[$i]->type !== 'i64' ? $input : "&($input)";
+			} else $args[] = $forward && !in_array($step->arguments[$i]->type, ['i64', 'string'], true) ? $input : "&($input)";
 		}
 		$owner = $step->callee->buffers['result'] ?? null;
 		$type = $step->callee->string_result() ? lowered_slot_layout::TEXT_TYPE : generic_collection_layout::tryFrom($kind)?->cpp();

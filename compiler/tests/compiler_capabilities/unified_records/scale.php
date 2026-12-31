@@ -6,13 +6,20 @@ use scpp\compiler\{entry_target, Lowering_Publication, Module_Loader, Program_Fr
 
 require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
+require_once __DIR__ . '/../specialize.php';
+
+$specialize = in_array('--specialize', $argv, true);
 
 // Grow the receiver and method domains independently, including coincident binders.
 $values = ['int' => '42', 'string' => '"value"', 'float' => '2.5'];
 foreach ([[1,1], [1,3], [3,1], [3,3]] as [$left, $right]) {
 	$app = "$argv[1]/r$left$right";
-	mkdir($app, 0777, true);
-	foreach (['module.json', 'records.phs', 'ops.phs'] as $name) copy(__DIR__ . "/$name", "$app/$name");
+	if ($specialize) {
+		specialize_module(__DIR__, $app);
+	} else {
+		mkdir($app, 0777, true);
+		foreach (['module.json', 'records.phs', 'ops.phs'] as $name) copy(__DIR__ . "/$name", "$app/$name");
+	}
 	$source = '';
 	foreach (array_slice($values, 0, $left) as $t => $a) {
 		$source .= "\$slot$t Slot<$t> = {value: $a};\n";
@@ -32,5 +39,7 @@ foreach ([[1,1], [1,3], [3,1], [3,3]] as [$left, $right]) {
 		}
 	}
 	echo "$left x $right: $owners shared, $concrete concrete\n";
-	if (getenv('SCPP_SHARED_GENERICS') !== '0' && ($owners !== 5 || $concrete)) throw new RuntimeException('Implementation count changed');
+	// Relay and through use both binders. pair_of uses both orders, pass_through the union.
+	$expected = $specialize ? [0, 5 * $left * $right - min($left, $right) ** 2 + max($left, $right)] : [5, 0];
+	if ([$owners, $concrete] !== $expected) throw new RuntimeException('Implementation count changed');
 }

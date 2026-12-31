@@ -155,7 +155,6 @@ function check_integer_edits(string $root, flavor $flavor, bool $llvm): void
 	if ($last !== $original || $project->run()['emitted_sources']) throw new \RuntimeException('Integer recovery changed output');
 }
 
-putenv('SCPP_SHARED_GENERICS=unified');
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 foreach (['cpp', 'llvm'] as $backend) {
 	foreach ([flavor::php, flavor::cpp, flavor::js, flavor::python] as $flavor) {

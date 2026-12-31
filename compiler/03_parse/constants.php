@@ -30,12 +30,12 @@ final class Constant_Syntax
 			$name = $cursor->name(token_kind::identifier);
 		}
 		$cursor->take(token_kind::assign, '=');
-		if ($owner !== null && $cursor->tokens->source->flavor === flavor::php && $type->name === 'fixed_array') {
+		if ($owner !== null && $cursor->tokens->source->flavor === flavor::php && in_array($type->name, type_registry::EXTENT_FAMILIES, true)) {
 			$list = $parser->table_initializer($owner);
 			$end = $cursor->take(token_kind::semicolon, '; after constant table') + 1;
 			return new ast_member_table_constant($start, $end, $name, $parser->source_namespace(), $type, $list, $visibility);
 		}
-		$initializer = (($namespace_constant && type_int64::instance()->accepts_name($type->spelling()))
+		$initializer = (($namespace_constant && type_registry::integer()->accepts_name($type->spelling()))
 			|| ($owner !== null && $cursor->tokens->source->flavor === flavor::php
 				&& type_registry::resolve($type->spelling())?->scalar_kind() === value_kind::integer))
 			? $parser->integer_initializer($owner) : $parser->literal_initializer('Constant initializer requires a literal');

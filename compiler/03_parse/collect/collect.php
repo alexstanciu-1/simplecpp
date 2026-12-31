@@ -73,9 +73,13 @@ final class Body_Collection
 		}
 		if ($statement instanceof ast_field_unset || $statement instanceof ast_property_update || $statement instanceof ast_index_update) {
 			$this->expression($statement->target);
+			if ($statement instanceof ast_index_update && $statement->coalescing_write !== null) {
+				$this->expression($statement->coalescing_write->value);
+			}
 			return;
 		}
 		if ($statement instanceof ast_loop_transfer || $statement instanceof ast_reset_statement || $statement instanceof ast_update_statement) {
+			if ($statement instanceof ast_update_statement && $statement->selected !== null) $this->expression($statement->selected);
 			return;
 		}
 		if ($statement instanceof ast_local_declaration) {
@@ -227,6 +231,10 @@ final class Body_Collection
 		if (($value instanceof ast_await_expression) || ($value instanceof ast_object_access_expression) || ($value instanceof ast_ownership_expression) || ($value instanceof ast_isset_expression) || ($value instanceof ast_not_expression) || ($value instanceof ast_cast_expression) || ($value instanceof ast_interpolation_expression)
 			|| ($value instanceof ast_nullsafe_member) || ($value instanceof ast_unary_expression) || ($value instanceof ast_throw_expression)) {
 			$this->expression($value->operand);
+		}
+		if ($value instanceof ast_update_expression) {
+			$this->statement($value->update, 0);
+			return;
 		}
 		if ($value instanceof ast_property_write_expression) {
 			$this->statement($value->write, 0);

@@ -60,7 +60,7 @@ final class Incremental_Project
 		if ($candidate?->independent_llvm && !$this->llvm) throw new \LogicException('Independent LLVM requires LLVM emission');
 		if ($this->llvm) require_once __DIR__ . '/../05_backend/emit_llvm/program.php';
 		$started = time();
-		$sharing = Generic_Policy::cache_key(Generic_Policy::route()) . $candidate?->sdk_generation;
+		$sharing = Generic_Policy::cache_key() . $candidate?->sdk_generation;
 		$previous = $this->sharing === $sharing ? $this->session : null;
 		$this->session = $this->compiler->frontend($this->application, $previous, $this->directory,
 			$this->provider_sites, $this->previous_read, $candidate);

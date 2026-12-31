@@ -4,10 +4,27 @@ declare(strict_types=1);
 
 use scpp\compiler\{entry_target, Lowering_Publication, Module_Loader, Program_Frontend, Scalar_Cpp, Scalar_Llvm};
 
+require_once __DIR__ . '/../specialize.php';
 require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
 require_once __DIR__ . '/../../../05_backend/emit_cpp/unit.php';
 require_once __DIR__ . '/../../../05_backend/emit_llvm/unit.php';
+
+// The comparison helper leaves existing attributes, ordinary methods and quoted examples alone.
+$sample = <<<'PHS'
+function free_call<T>(T $x):T {return $x;}
+data struct Box<T> {
+    public T $value;
+    private function read():T {return $this->value;}
+    #[Specialize] public function take<U>(U $x):U {return $x;}
+}
+class Plain { public function example():string {return "function quoted<T>";} }
+// function comment<T>
+PHS;
+$reference = specialize_fixture($sample);
+if (substr_count($reference, '#[Specialize]') !== 3 || !str_contains($reference, '#[Specialize] private function read')
+	|| !str_contains($reference, '#[Specialize] function free_call') || specialize_fixture($reference) !== $reference)
+	throw new RuntimeException('Invalid explicit specialization fixture');
 
 $root = $argv[1] . '/counts';
 mkdir($root);
@@ -26,9 +43,8 @@ foreach (['int float string int', 'int int8 int16 int32 byte uint16 uint32', 'in
 			$s .= "function check$i($a \$x,$b \$y):$a {return pick<$a,$b>(\$x,\$y);} ";
 		}
 	}
-	file_put_contents("$root/main.phs", $s . 'return 0;');
 	foreach ([0, 1] as $mode) {
-		putenv("SCPP_SHARED_GENERICS=$mode");
+		file_put_contents("$root/main.phs", ($mode ? $s : specialize_fixture($s)) . 'return 0;');
 		$program = (new Program_Frontend())->prepare((new Module_Loader())->load("$root/module.json"), new entry_target(31));
 		$units = (new Lowering_Publication($program))->finish();
 		$count = count(array_unique($types));
@@ -82,7 +98,7 @@ foreach ((new Lowering_Publication($program))->finish() as $unit) {
 }
 
 // A worker must reject a reference further down an otherwise by-value chain.
-file_put_contents("$root/main.phs", <<<'PHS'
+$worker = <<<'PHS'
 function borrowed<T>(const T &$x):T {return $x;}
 function relay<T>(T $x):T {return borrowed<T>($x);}
 $n vector<int> = [3];
@@ -90,9 +106,9 @@ $jobs vector<int> = parallel {
     job (read: $seg = segment($n,0,1)) {return relay<int>($seg[0]);}
 };
 return 0;
-PHS);
-foreach ([0, 1] as $mode) {
-	putenv("SCPP_SHARED_GENERICS=$mode");
+PHS;
+foreach ([specialize_fixture($worker), $worker] as $source) {
+	file_put_contents("$root/main.phs", $source);
 	try {
 		(new Program_Frontend())->prepare((new Module_Loader())->load("$root/module.json"), new entry_target(31));
 		throw new RuntimeException('Worker accepted a forwarded borrow');

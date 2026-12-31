@@ -41,25 +41,25 @@ conditional arm still requires a suitable enclosing construct.
 
 ## Parenthesized local assignment in a condition
 
-All three flavors accept a plain assignment to a previously declared local in
-an `if`/`elseif`, `while`, `do ... while`, or final `for` test. The assignment
-requires its own parentheses, as in `while (($x = nextInt()) >= 0)`. Its result
-may be tested directly, compared using an existing equality or ordering operator,
-tested with `isset`, negated, or combined with `&&` and `||`.
+In C++, PHP and JS the test of an `if`/`elseif`, `while`, `do ... while`
+or `for` can consume an assignment to an existing writable destination.
+Parentheses control grouping as in `while (($x = nextInt()) >= 0)`.
+The result can be tested directly, compared, tested with `isset`, negated
+or combined with `&&` and `||` when the selected operation is valid.
 
 Each time evaluation reaches the assignment, evaluate the RHS once, apply the
 ordinary assignment conversion, then store and test the converted value. A failed
 RHS or conversion skips the final store. Short-circuiting skips the entire
 assignment. A loop's final false test still stores its value. A break skips the
-next test. The local retains its existing lexical scope.
+next test. The destination retains its existing scope.
 
 In PHP flavor, `strpos` returns `result_or_false<int>`. Use
 `while (isset(($pos = strpos($text, $needle, $offset))))` to accept offset zero
 and stop on a miss. The literal guard `$pos !== false` also accepts offset zero and returns false on a miss.
 
-Declarations, parameter/global writes, field and index writes, chained assignments,
-compound assignments and using an assignment as a general expression remain deferred
-for this form.
+The [composition rules](expression_evaluation.md#expression-composition)
+also apply to chained, compound and conditional assignments and updates.
+An assignment inside a condition cannot declare a local.
 
 ## Standalone lexical blocks
 

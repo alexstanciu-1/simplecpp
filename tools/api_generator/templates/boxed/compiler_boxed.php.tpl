@@ -7,6 +7,8 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 @append_method@
 	protected function container_output_label(): string { return '@output_label@'; }
 
+	public function supports_box_interpolation(flavor $flavor): bool { return @scalar_interpolation@; }
+
 	protected function bootstraps_null_write(): bool { return @null_bootstrap@; }
 
 	public function mutates_referenced_value(): bool { return @reference_mutation@; }
@@ -40,7 +42,7 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 
 @export_factory@@scalar_crossing@	public function accepts_scalar(type_definition $source): bool
 	{
-		return self::integer_input($source) || match ($source->name) { @sources@ => true, default => false };
+		return self::integer_input($source) || match (boxed_operations::scalar_identity($source)) { @sources@ => true, default => false };
 	}
 
 	public function admits_extraction(type_definition $target, conversion_context $context): bool
@@ -58,7 +60,7 @@ final class type_@name@ extends boxed_type_definition implements subset_source, 
 			$conversion = $source === $integer ? value_conversion::identity : value_conversion::integer_widen;
 			return 'scpp::@name@::from_integer(' . $integer->lower_cpp_exact_argument($syntax, $conversion, $value) . ')';
 		}
-		return match ($source->name) {
+		return match (boxed_operations::scalar_identity($source)) {
 @factories@			default => throw new \LogicException('Unprepared boxing operation'),
 		};
 	}

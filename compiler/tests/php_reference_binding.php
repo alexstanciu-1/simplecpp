@@ -12,6 +12,8 @@ $compile = static function (string $body): string {
 $functions = <<<'SCPP'
 function clear_position(?int &$position): void { $position = null; }
 function bump(int &$v): void { $v += 1; }
+function &slot(int &$v): int { echo "S"; return $v; }
+function see(const int &$v): void { echo $v; }
 function &select(string $tag, ?int &$slot): ?int { echo $tag; $alias =& $slot; return $alias; }
 function &relay(?int &$slot): ?int { return select(slot: $slot, tag: "R"); }
 function observe(const vector<int> &$view, vector<int> &$writer): int {
@@ -36,9 +38,13 @@ $text = str_replace("x", "z", "abc", $count);
 echo $count;
 foreach ($xs as &$item) { bump($item); }
 echo $xs[0], $xs[1];
+bump(slot(slot($count)));
+see(slot($count));
+echo $count;
 return 8;
 SCPP);
 $invalid = [
+	['$x int = 0; bump($x++);', 'stable variable storage'],
 	['$p ?int = 7; bump($p);', 'exact storage type int64, received nullable<int64>'],
 	['$p int = 7; clear_position($p);', 'exact storage type nullable<int64>, received int64'],
 	['$p ?int = 7; bump((int)$p);', 'stable variable storage'],
@@ -61,4 +67,4 @@ foreach ($invalid as [$snippet, $reason]) {
 	}
 	throw new RuntimeException('Unexpected reference admission: ' . $snippet);
 }
-file_put_contents($argv[1], json_encode(['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex('R1122yyyy024')]], JSON_THROW_ON_ERROR));
+file_put_contents($argv[1], json_encode(['php' => ['cpp' => $cpp, 'stdout_hex' => bin2hex('R1122yyyy024SSS11')]], JSON_THROW_ON_ERROR));

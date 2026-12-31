@@ -9,7 +9,7 @@ trait Lowered_Numeric
 	/** These by-value types use one normalized word at a private IR call boundary. */
 	public static function word_scalar(type_definition $type): bool
 	{
-		return Lowered_Declarations::subword_integer($type) || in_array($type, [type_bool::instance(), type_float64::instance()], true);
+		return Lowered_Declarations::subword_integer($type) || in_array($type->scalar_kind(), [value_kind::boolean, value_kind::floating], true);
 	}
 
 	/** Fold validated text or evaluate it once before invoking the destination's checked parser. */
@@ -156,7 +156,7 @@ trait Lowered_Numeric
 		}
 		if (!$nullable) $headers['stdexcept'] = true;
 		$clauses[] = $nullable ? 'return -1;' : 'throw std::runtime_error("Invalid value for enum helper");';
-		$recipe = new cpp_inline_adapter('string_enum_lookup', [new cpp_adapter_parameter(type_string::instance(), 'input', cpp_adapter_mode::const_reference)],
+		$recipe = new cpp_inline_adapter('string_enum_lookup', [new cpp_adapter_parameter($type->backing(), 'input', cpp_adapter_mode::const_reference)],
 			type_int64::instance(), implode(' ', $clauses), false, headers: array_keys($headers));
 		$out = $this->function->place();
 		$plan = new lowered_enum_cases($type->name, $nullable ? enum_case_use::try_lookup : enum_case_use::lookup, $cases);
@@ -171,7 +171,7 @@ trait Lowered_Numeric
 	/** An integer-backed enum accepts exactly the published case values, before any backing-width conversion. */
 	private function checked_enum_value(enum_type_definition $type, ast_call_expression $site): string
 	{
-		if ($type->backing() === type_string::instance()) return $this->lookup_string_enum($type, $site, false);
+		if ($type->backing()->scalar_kind() === value_kind::string) return $this->lookup_string_enum($type, $site, false);
 		$input = $site->runtime_operands()[0];
 		$word = $site->runtime_binding()->parameters[0];
 		$lookup = $this->declarations->integer_enum_lookup($type) ?? throw new \LogicException('Unpublished integer enum lookup');
@@ -192,46 +192,48 @@ trait Lowered_Numeric
 		if (!$source->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($source)) !== null) {
 			return $this->function->load($slot);
 		}
-		if ($source instanceof ast_property_write_expression) return $this->numeric_field_write_value($source);
+		if ($source instanceof prepared_mutation) return $this->mutation_word($source);
 		if ($source instanceof ast_binary_expression && $source->numeric_execution === numeric_execution::native_floating) {
 			return $this->value($source);
 		}
 		if ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce
 			&& ($this->carrier_name($source->left->type_def()) !== null || self::native_scalar_result($source->left->type_def()))) return $this->coalesce_scalar($source);
-		if ($source instanceof ast_ternary_expression) {
-			if ($source->when_true === null) return $this->short_word($source);
+		if ($source instanceof ast_ternary_expression && $source->when_true === null) return $this->short_word($source);
+		if ($source instanceof ast_selection_expression) {
 			$result = $this->function->place();
-			$this->write_conditional($source, function (ast_expression $arm, int $conversion) use ($result) {
-				if ($arm instanceof ast_throw_expression) $this->write_selected_value($result, $arm);
-				else $this->function->store($result, $this->word_operand(type_float64::instance(), $arm, $conversion));
+			$type = $source->type_def();
+			$this->write_conditional($source, function (ast_expression $arm, int $conversion) use ($result, $type) {
+				$this->function->store($result, $this->word_operand($type, $arm, $conversion));
 			});
 			return $this->function->load($result);
 		}
 		if (self::extracted_cast($source)) return $this->converted_carrier_word($source);
 		$source = $this->awaited_operand($source);
-		if ($source instanceof ast_call_expression && ($fn = $this->runtime_binding($source, type_float64::instance())) !== null) {
+		$type = $source->type_def();
+		if ($source instanceof ast_call_expression && $type->scalar_kind() === value_kind::floating) {
+			$fn = $this->runtime_binding($source, $type);
+			if ($fn === null) return $this->read_call($source);
 			$out = $this->function->place();
 			$this->function->instructions[] = $this->runtime_call($fn, $source, $out);
 			return $this->function->load($out);
 		}
-		if ($source instanceof ast_call_expression && $source->type_def() === type_float64::instance()) return $this->read_call($source);
 		if ($source instanceof ast_index_expression && $source->receiver->member_borrow !== null) return $this->value($source);
-		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof type_vector_float64) return $this->native_scalar_vector_read($source);
-		if ($source instanceof ast_field_expression && $source->type_def() === type_float64::instance()) return $this->read_record_field($source);
+		if ($source instanceof ast_index_expression && vector_storage_kind::of($source->receiver->type_def()) === vector_storage_kind::floating) return $this->native_scalar_vector_read($source);
+		if ($source instanceof ast_field_expression && $type->scalar_kind() === value_kind::floating) return $this->read_record_field($source);
 		if ($source instanceof ast_index_expression && $source->receiver->type_def() instanceof segment_type
-			&& $source->type_def() === type_float64::instance()) return $this->function->load($this->reference($source));
+			&& $type->scalar_kind() === value_kind::floating) return $this->function->load($this->reference($source));
 		if ($source instanceof ast_name_expression && ($decl = $source->declaration()) instanceof ast_constant_declaration) {
-			$key = $decl->symbol_key();
+			$key = $this->constant_key($source, $decl);
 			return $this->function->constants[$key] = $this->declarations->constants[$key]->value;
 		}
 		if ($source instanceof ast_name_expression && $source->declaration() instanceof ast_global_declaration) return $this->function->load($this->reference($source));
 		if ($source instanceof ast_float_expression) return self::float_bits($source->floating());
 		if ($source instanceof ast_unary_expression && $source->operand instanceof ast_float_expression && is_float($source->constant())) return self::float_bits($source->constant());
-		if ($source instanceof ast_unary_expression && $source->type_def()->scalar_kind() === value_kind::floating) return $this->numeric_unary($source);
-		if ($source instanceof ast_cast_expression && $source->type_def() === type_float64::instance()
-			&& ($source->operand->type_def() === type_int64::instance() || self::word_scalar($source->operand->type_def())
+		if ($source instanceof ast_unary_expression && $type->scalar_kind() === value_kind::floating) return $this->numeric_unary($source);
+		if ($source instanceof ast_cast_expression && $type->scalar_kind() === value_kind::floating
+			&& ($source->operand->type_def()->signed_word_scalar() || self::word_scalar($source->operand->type_def())
 				|| $source->conversion() === value_conversion::unbox_explicit)) {
-			return $this->word_operand($source->type_def(), $source->operand, $source->conversion());
+			return $this->word_operand($type, $source->operand, $source->conversion());
 		}
 		if ($source instanceof ast_name_expression && ($binding = $source->local_binding()) !== null) {
 			$local = $this->aliases[$source->name] ?? $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($source);
@@ -241,8 +243,13 @@ trait Lowered_Numeric
 	}
 
 	/** Apply the prepared conversion or compound operation to a selected local place. */
-	private function write_scalar_local(ast_assignment_statement $site, scalar_place $slot, type_definition $type): void
+	private function write_scalar_local(ast_assignment_statement $site, scalar_place|int|string $slot, type_definition $type): void
 	{
+		if (!$slot instanceof scalar_place) {
+			$id = spl_object_id($site->local_def());
+			$slot = $this->locals[$id] = $this->materialize_word($slot, $type);
+			unset($this->unplaced[$id]);
+		}
 		if ($site->operator === null) {
 			$conversion = $site->conversion();
 			$write = fn() => $this->function->store($slot, $this->word_operand($type, $site->value, $conversion));
@@ -293,7 +300,8 @@ trait Lowered_Numeric
 			return $this->function->define(scalar_opcode::bit_xor, [$value, PHP_INT_MIN]);
 		}
 		$result = match ($site->operator) {
-			unary_operator::negative => $this->function->define(scalar_opcode::subtract, [0, $value]),
+			unary_operator::negative => $this->function->define($this->integer_element($type)
+				? scalar_opcode::wrapping_subtract : scalar_opcode::subtract, [0, $value]),
 			unary_operator::bit_not => $this->function->define(scalar_opcode::bit_xor, [$value, -1]),
 		};
 		return $this->preserve_width($type, $result);
@@ -302,6 +310,10 @@ trait Lowered_Numeric
 	/** Width-preserving updates wrap where compound write-back would check the range. */
 	private function preserve_width(type_definition $type, string $word): string
 	{
+		if ($descriptor = $this->integer_projection($type)) {
+			$binding = Physical_Resolver::integer_cast(scalar_opcode::truncate_integer, $type, $descriptor);
+			return $this->restore_element_word($binding->primitive, $descriptor, $word);
+		}
 		return Lowered_Declarations::subword_integer($type) ? $this->integer_instruction(scalar_opcode::truncate_integer, $type, $word) : $word;
 	}
 
@@ -360,7 +372,7 @@ trait Lowered_Numeric
 		$op = $site->operator;
 		if (!$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
 			$binding = Physical_Resolver::integer($op, $execution, $this->integer_projection($execution),
-				$this->function->signature->shared !== null && $execution === type_registry::integer());
+				$this->function->signature->shared !== null && $execution->signed_word_scalar());
 			if ($binding) return $this->integer_calculation($binding, $left, $right);
 		}
 		return $this->numeric_operation($op, $execution, $left, $right, $site, $left_type, $right_type);
@@ -371,20 +383,30 @@ trait Lowered_Numeric
 	{
 		$op = $binding->primitive;
 		if ($op === scalar_opcode::shift_left || $op === scalar_opcode::shift_right) {
-			$this->requirements?->need('checked-shifts', $op->name);
-			return $this->function->define($op, [$left, $binding->bits, (int)$binding->signed, $right]);
+			($this->requirements ?? $this->shared_requirements)?->need('checked-shifts', $op->name);
+			// Projected inputs have already been sign- or zero-extended. Arithmetic right shift
+			// preserves both domains because every admitted unsigned value fits signed i64.
+			$value = $this->function->define($op, [$left, $binding->descriptor?->name ?? $binding->bits,
+				(int)($binding->signed ?? true), $right]);
+		} else {
+			$value = $op instanceof binary_operator ? $this->function->quotient($left, $right, $op === binary_operator::remainder)
+				: $this->function->define($op, [$left, $right]);
 		}
-		$value = $op instanceof binary_operator ? $this->function->quotient($left, $right, $op === binary_operator::remainder)
-			: $this->function->define($op, [$left, $right]);
 		if ($binding->restore === null) return $value;
 		if ($binding->restore === scalar_opcode::truncate_integer) {
 			return $this->function->define($binding->restore, [$value, $binding->bits, (int)$binding->signed]);
 		}
+		return $this->restore_element_word($binding->restore, $binding->descriptor, $value);
+	}
+
+	/** Narrow and re-extend before a surrounding expression observes this result. */
+	private function restore_element_word(element_action $operation, lowered_descriptor $descriptor, string $value): string
+	{
 		$word = $this->function->place();
 		$this->function->store($word, $value);
 		$slot = $this->function->place('element');
-		$this->function->instructions[] = new lowered_element($binding->restore, $slot, $word, $binding->descriptor);
-		return $this->element_load($slot, $binding->descriptor);
+		$this->function->instructions[] = new lowered_element($operation, $slot, $word, $descriptor);
+		return $this->element_load($slot, $descriptor);
 	}
 
 	/** One physical arithmetic service per calculation, independent of the destination.
@@ -407,10 +429,11 @@ trait Lowered_Numeric
 			if ($integer_exponent) $right_type = type_registry::integer();
 		}
 		$result = $site instanceof ast_binary_expression ? $site->type_def() : $execution;
-		if ($op === binary_operator::power && $this->requirements?->provides('checked-power')
+		$requirements = $this->requirements ?? $this->shared_requirements;
+		if ($op === binary_operator::power && $requirements?->provides('checked-power')
 			&& $execution->integer_fits_int64() && $result->integer_fits_int64()
 			&& !$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
-			$this->requirements->need('checked-power');
+			$requirements->need('checked-power');
 			return $this->function->define(scalar_opcode::integer_power, [$left, $right]);
 		}
 		if ($this->requirements?->provides('checked-floor') && !$left instanceof lowered_runtime_argument

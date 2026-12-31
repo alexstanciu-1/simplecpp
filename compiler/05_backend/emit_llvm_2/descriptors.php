@@ -55,7 +55,7 @@ trait Llvm2_Descriptors
 					&& !$this->geometry($binding->slot)->geometry->fits_shared_storage($limit)) {
 					throw new \RuntimeException("runtime_2 unsupported scratch $binding->name");
 				}
-				$args[] = 'ptr ' . $this->physical_descriptor($binding, $plan->staged_scratch ? null : $plan->scratch_limit);
+				$args[] = 'ptr ' . $this->physical_descriptor($binding, $plan->descriptor_limit());
 			}
 			foreach ($arguments as $place) $args[] = 'ptr ' . self::operand($place);
 		}
@@ -238,22 +238,27 @@ IR;
 		return $name;
 	}
 
-	/** A forward range needs verified ordinary lifetimes for its inline members. */
-	private function supports_authored_forward_fields(lowered_layout $record): bool
+	/** Check each product once, including back edges through erased owners. @param array<string,true> $seen */
+	private function supports_authored_forward_fields(lowered_layout $record, array &$seen = []): bool
 	{
-		$direct = [...lowered_layout::DIRECT_WORDS, 'string', 'nullable_string', 'shared'];
-		foreach ($record->physical_fields() as [$child, $mode, $guard]) {
-			if ($mode !== lowered_layout::DIRECT_FIELD) return false;
-			if (in_array($child, $direct, true)) continue;
-			if (!$record->composed_range || $guard) return false;
-			$member = $this->records[$child] ?? null;
-			if (!$member?->composed_range) return false;
-			if ($member->range_source !== null) {
-				if (!isset($this->function->destructors[$child]) || !$this->supports_authored_forward_fields($member)) return false;
-				continue;
+		if (isset($seen[$record->name])) return true;
+		$seen[$record->name] = true;
+		foreach ($record->physical_fields() as $field => [$child, $mode, $guard]) {
+			if ($mode !== lowered_layout::DIRECT_FIELD) {
+				// Only erased dense owners can use the compound rollback loop.
+				$owner = $record->buffer_slot($field);
+				if ($mode === lowered_layout::SPARSE_FIELD || !$owner || !compact_buffer::erased_owner($owner)
+					|| lowered_descriptor::forward_slot($child) !== null) return false;
 			}
-			// The installed vector is an inline provider record over one compact integer buffer.
-			if (array_values($member->physical_fields()) !== [['i64', 32, 0]]) return false;
+			$binding = $this->element_binding($child);
+			if (!$this->supports_slot($child)) return false;
+			if ($binding->trivial || $binding->kind === physical_element_kind::text
+				|| $binding->kind === physical_element_kind::strong || $binding->kind === physical_element_kind::weak
+				|| ($binding->kind === physical_element_kind::nullable && !$binding->record)) continue;
+			$member = $binding->record;
+			if ($binding->kind !== physical_element_kind::compound || !$member?->composed_range || $guard
+				|| ($member->range_source !== null && !isset($this->function->destructors[$child]))
+				|| !$this->supports_authored_forward_fields($member, $seen)) return false;
 		}
 		return true;
 	}
@@ -280,9 +285,24 @@ IR;
 		$id = $binding->name;
 		$role = $binding->role;
 		$slot = $binding->slot;
+		if ($member = $binding->member) {
+			$name = "@physical.$id";
+			$this->globals[$name] = "$name = private constant {i64, i1} {i64 $member->offset, i1 " . (int)$member->normalized . "}\n";
+			return $name;
+		}
 		if ($role === descriptor_role::inline_codec && $slot === 'text') return $this->compact_text_codec();
 		if ($this->trusted_sparse && $role === descriptor_role::key_equal && $slot === 'word') {
 			return $this->key_operation(new lowered_descriptor(descriptor_role::equality, $slot));
+		}
+		if ($role === descriptor_role::presence) {
+			$name = "@physical.$id";
+			$body = match ($slot) {
+				'always' => 'ret i64 1',
+				'word' => "%tag = load i64, ptr %p, align 1\n  ret i64 %tag",
+				'text' => "%live = call i1 " . $this->nullable_ops('nullable_string') . ".present(ptr %p)\n  %word = zext i1 %live to i64\n  ret i64 %word",
+			};
+			$this->globals[$name] = "define internal i64 $name(ptr %p) nounwind {\n  $body\n}\n";
+			return $name;
 		}
 		if ($role === descriptor_role::key_hash) return $this->key_operation($binding);
 		if ($role === descriptor_role::equality) return $this->value_equality($binding);
@@ -565,7 +585,14 @@ IR;
 			$after = "  $id.failed = select i1 $id.ok, ptr null, ptr $to\n"
 				. "  call void $stage.release(ptr $id.failed, i1 $to.stack)\n";
 		}
-		return $before . self::callback($d, $id, $op) . "  $id.ok = call i1 $id.fn(ptr %$d, ptr $to, ptr $from$count)\n"
+		$call = $before . self::callback($d, $id, $op) . "  $id.ok = call i1 $id.fn(ptr %$d, ptr $to, ptr $from$count)\n"
 			. $after . $this->guard("$id.ok", 'allocation_failed');
+		if ($step->member === null) return $call;
+		$label = substr($id, 1);
+		return "  $id.mode = getelementptr {i64, i1}, ptr %$step->member, i32 0, i32 1\n"
+			. "  $id.normalized = load i1, ptr $id.mode\n"
+			. "  br i1 $id.normalized, label %$label.word, label %$label.assign\n$label.word:\n"
+			. self::widen_element($to, $from, "%$d", "$id.extend")
+			. "  br label %$label.done\n$label.assign:\n" . $call . "  br label %$label.done\n$label.done:\n";
 	}
 }

@@ -44,15 +44,18 @@ execution then follows ordinary fallthrough, or continues after the switch if
 default is omitted. An exception raised while evaluating the subject propagates.
 Explicit alternate-state labels and the boolean-sentinel carrier families remain deferred.
 
-All value arms must produce the same canonical type. A default of the form
-`default => throw expression` contributes no result type and requires at
-least one non-default value arm. See [throwing fallbacks](exceptions_v0_2.md#throwing-fallbacks).
-There is no implicit
-common-type search or arm conversion. Ordinary conversion at the enclosing
-initialization, argument or return boundary still applies. Selection produces a
-value, not assignable storage; ordinary value-copy/shared-ownership rules apply.
-Void and generator results are outside this slice. All arms are checked even when
-the subject is statically known.
+Check every arm, even when the subject is statically known. Each normally
+completing result must support the [requested operation](expression_evaluation.md#selection-and-conditional-assignment).
+For value delivery the returning arms need a common result type under
+the applicable value rules. Absent a specified join, require the same
+canonical type. Ordinary conversion at an enclosing boundary still applies.
+
+For a write or update, use the selected arm's destination and its own
+conversion and lifetime rules. For a reference, every returning arm must
+provide compatible reference guarantees. Discard allows void and value
+arms together. A throw can occur in any result arm. It contributes no
+value or destination. If all arms terminate, the match cannot complete
+normally.
 
 ## Ordered boolean conditions
 
@@ -65,18 +68,13 @@ an individual condition follows the ordinary expression contract.
 
 Repeated conditions are allowed: each occurrence may have its own effects. There
 is no duplicate-condition or reachability analysis. Every condition and result is
-checked, including after a literal true condition. Require one default and identical
-result types as above. Conditions must have canonical bool type; there is no
+checked, including after a literal true condition. Require one default
+and apply the same result rules as above. Conditions must have canonical bool type; there is no
 implicit truthiness conversion at the match boundary.
 
-Only the literal `true` syntax selects this form. Boolean variables, calls, named
-constants and `match(false)` remain outside this slice, even when their values are
-known. No retained mode flag or constant-propagation rule is needed.
-
-Deferred: general boolean subjects, float subjects,
-computed integer/enum label expressions, exhaustiveness inference, omitted
-defaults, implicit result unification and reference results. This syntax is a
-Simple C++ extension in cpp/js, not a claim about native C++/ECMAScript syntax.
+Only literal `true` selects ordered conditions. Other subjects, including
+expressions known to be true, require the ordinary label dispatch supplied
+by their type. This syntax is a Simple C++ extension in cpp/js.
 
 ## Statement selection with switch
 

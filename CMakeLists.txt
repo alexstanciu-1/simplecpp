@@ -555,12 +555,121 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME compiler_style COMMAND ${CMAKE_COMMAND} -E env PHP_EXECUTABLE=${PHP_EXECUTABLE}
     ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_style.py)
+  add_test(NAME compiler_independent_access COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/independent_access.php)
+  add_test(NAME compiler_readonly_class_union COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/readonly_union_fields_native.py --readonly-class-only)
+  add_test(NAME compiler_preparation_owner_views COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/preparation_owner_views.php)
+  add_test(NAME compiler_qualified_match COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/qualified_match.py --quick)
+  add_test(NAME compiler_mapper_delivery COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/mapper_delivery.py --quick)
+  add_test(NAME compiler_prepared_access COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/prepared_access.php)
+  add_test(NAME compiler_provider_inputs COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/provider_inputs.php)
+  add_test(NAME compiler_gc_type_roles COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/gc_type_roles.php)
+  add_test(NAME compiler_provider_contracts COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/provider_contracts.php)
+  add_test(NAME compiler_selector_projection_facts COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/selector_projection_facts.php)
+  if(UNIX)
+    add_test(NAME compiler_publication_grants COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/publication_grants.py ${CMAKE_CURRENT_BINARY_DIR})
+    add_test(NAME compiler_box_access COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/box_access.py ${CMAKE_CURRENT_BINARY_DIR})
+    add_test(NAME compiler_cooperative_delivery COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/tools/api_generator/tests/cooperative_delivery.py)
+  endif()
+  add_test(NAME compiler_type_dependency_scanner COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/type_dependencies.php)
+  add_test(NAME compiler_type_dependencies COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_type_dependencies.php --strict)
+  add_test(NAME compiler_expression_dependency_scanner COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_dependencies.php)
+  add_test(NAME compiler_expression_dependencies COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_expression_dependencies.php --strict)
+  add_test(NAME compiler_expression_facts COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_facts.php)
+  add_test(NAME compiler_expression_parsing COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_parsing.php)
+  add_test(NAME compiler_expression_use COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_use.php)
+  add_test(NAME compiler_selection_growth COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/selection_growth.php)
   add_test(NAME compiler_native_abi_access COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/compiler_capabilities/native_abi/access.php)
   add_test(NAME compiler_physical_description COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_description.php)
   add_test(NAME compiler_physical_nullable_storage COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_nullable_storage.php)
   add_test(NAME compiler_physical_abi COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_abi.php)
   add_test(NAME compiler_physical_descriptors COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_descriptors.php)
   add_test(NAME compiler_physical_resolver COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_resolver.php)
+  add_test(NAME compiler_generic_inventory COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/inventory.py)
+  add_test(NAME compiler_generic_routes COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/routes.php)
+  foreach(group arithmetic predicates updates failures shifts extras)
+    add_test(NAME compiler_generic_integer_${group}_cpp COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/integer.py ${group})
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_generic_integer_${group}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/integer.py ${group} --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
+  add_test(NAME compiler_generic_selection_integer_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/selection.py --integer)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_selection_integer_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/selection.py --integer --sdk ${runtime2_sdk}/current)
+  endif()
+  add_test(NAME compiler_generic_dense_invalidation_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/dense.py --invalidation)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_dense_invalidation_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/dense.py --invalidation --sdk ${runtime2_sdk}/current)
+  endif()
+  add_test(NAME compiler_generic_replacement_noncompact_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/replacement.py --noncompact)
+  foreach(case values replacement composition selection coalescing dense keyed projections methods forwarding callbacks)
+    add_test(NAME compiler_generic_${case}_cpp COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/${case}.py)
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_generic_${case}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/${case}.py --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
+  add_test(NAME compiler_generic_range_exports_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/range_exports.py --smoke)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_range_exports_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/range_exports.py --smoke --sdk ${runtime2_sdk}/current)
+  endif()
+  add_test(NAME compiler_generic_ranges_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/ranges.py)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_ranges_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/ranges.py --sdk ${runtime2_sdk}/current)
+  endif()
+  add_test(NAME compiler_generic_semantic COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.php)
+  add_test(NAME compiler_generic_semantic_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.py)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_semantic_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.py --sdk ${runtime2_sdk}/current)
+  endif()
+  add_test(NAME compiler_generic_guarantees COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/guarantees.php)
+  add_test(NAME compiler_generic_element COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/element.php)
+  add_test(NAME compiler_generic_policy_syntax COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy_syntax.php)
+  add_test(NAME compiler_generic_policy_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy.py)
+  add_test(NAME compiler_generic_policy_edits_cpp COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy_edits.php)
+  add_test(NAME compiler_generic_graph_edits_cpp COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/graph_edits.php)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_policy_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy.py --sdk ${runtime2_sdk}/current)
+    add_test(NAME compiler_generic_policy_edits_llvm2 COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy_edits.php ${runtime2_sdk}/current)
+    add_test(NAME compiler_generic_graph_edits_llvm2 COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/graph_edits.php ${runtime2_sdk}/current)
+  endif()
+  foreach(mode unified 0)
+    add_test(NAME compiler_generic_counts_${mode}_cpp COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/counts.py --mode ${mode})
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_generic_counts_${mode}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/counts.py --mode ${mode} --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
   add_test(NAME compiler_physical_integer COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_integer.php)
   add_test(NAME compiler_physical_roles COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_roles.php)
   add_test(NAME compiler_physical_collections_incremental COMMAND ${PHP_EXECUTABLE}
@@ -1220,6 +1329,12 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/query_companion.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
   add_test(NAME compiler_expression_provider COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_provider.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
+  add_test(NAME compiler_expression_provider_edits COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_provider.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR} --edits)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_expression_provider_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_provider.py --sdk ${runtime2_sdk}/current)
+  endif()
   add_test(NAME compiler_reflection_flavors COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/reflection_flavors.py ${CMAKE_BINARY_DIR})
   if(SCPP_ENABLE_JSON)
@@ -1416,6 +1531,57 @@ if(BUILD_TESTING)
     add_test(NAME compiler_expression_path_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_access_paths.py ${case})
   endforeach()
+  foreach(case effects truth owners bounds division removal conversion)
+    add_test(NAME compiler_discard_${case}_cpp COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/discard_expressions.py ${case})
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_discard_${case}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/discard_expressions.py ${case} --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
+  foreach(case values depth clear clean plain reentry)
+    set(composition_args "")
+    set(composition_script run.py)
+    if(case STREQUAL "depth")
+      set(composition_args --depth 4)
+    elseif(NOT case STREQUAL "values")
+      set(composition_script reset.py)
+      set(composition_args ${case})
+    endif()
+    set(composition_test ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_composition/${composition_script})
+    add_test(NAME compiler_composition_${case}_cpp COMMAND ${Python3_EXECUTABLE} -B
+      ${composition_test} ${composition_args})
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_composition_${case}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${composition_test} ${composition_args} --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
+  foreach(case writes values edits selection presence branches references managed selection_edits reentry reselect nested recheck callback provider)
+    add_test(NAME compiler_composed_${case}_cpp COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/composed_writes.py ${case})
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_composed_${case}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/composed_writes.py ${case} --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
+  foreach(case matrix bounds edits)
+    add_test(NAME compiler_php_inline_paths_cpp_${case} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_inline_paths.py ${case})
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_php_inline_paths_llvm2_${case} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_inline_paths.py ${case} --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
+  add_test(NAME compiler_weak_values_cpp_edits COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py --edits)
+  add_test(NAME compiler_weak_values_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_weak_values_llvm2_edits COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py --edits --sdk ${runtime2_sdk}/current)
+    add_test(NAME compiler_weak_values_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py --sdk ${runtime2_sdk}/current)
+  endif()
   add_test(NAME compiler_php_indexed_owner_target COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/indexed_owner_target.py)
   foreach(case replacement lifetime admission append mutations mutation_access missing_before missing_after missing_update hash_reinsert hash_missing hash_inline inline_vector)
     add_test(NAME compiler_php_indexed_owner_${case} COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/indexed_owner_target.py ${case})

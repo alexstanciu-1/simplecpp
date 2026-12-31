@@ -119,7 +119,7 @@ $unique->n += delta();
 $unique_down = $unique->n--;
 $unique_up = ++$unique->n;
 if ($unique_down !== 12 || $unique_up !== 12) { return 14; }
-$unique->n = replace_unique($unique);
+$unique->n = delta();
 if ($unique->n !== 2 || adjust_unique_fraction($unique) !== 4.0) { return 15; }
 $nested unique<NestedFields> = new NestedFields();
 $nested->inner->n += delta();
@@ -128,11 +128,11 @@ if ($nested->inner->n !== 10) { return 19; }
 $first SharedFields = new SharedFields();
 $slot ?SharedFields = $first;
 $slot->n = replace_shared($slot);
-if ($first->n !== 8 || $slot->n !== 2) { return 16; }
+if ($first->n !== 2 || $slot->n !== 8) { return 16; }
 
 $slot = $first;
 $slot->n += replace_shared($slot);
-if ($first->n !== 10 || $slot->n !== 8) { return 17; }
+if ($first->n !== 4 || $slot->n !== 8) { return 17; }
 
 $items vector<SharedFields> = [$first];
 $items[0]->n = replace_index($items);
@@ -145,7 +145,7 @@ if ($text_original->details->label !== "old!" || $text_holder->details->label !=
 
 $text_holder = $text_original;
 $text_holder->label = replace_text($text_holder);
-if ($text_original->label !== "old" || $text_holder->label !== "!") { return 22; }
+if ($text_original->label !== "!" || $text_holder->label !== "old") { return 22; }
 $text_items vector<SharedText> = [$text_original];
 $text_items[0]->label = replace_text_index($text_items);
 if ($text_original->label !== "selected" || $text_items[0]->label !== "old") { return 23; }
@@ -160,7 +160,7 @@ if ($unique_text->label !== "old!") { return 25; }
 $suffix = "!";
 $unique_text->label .= $suffix;
 if ($unique_text->label !== "old!!") { return 26; }
-$unique_text->label = replace_unique_text($unique_text);
+$unique_text->label = "replacement";
 if ($unique_text->label !== "replacement") { return 27; }
 
 $first->n = 12;

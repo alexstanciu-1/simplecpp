@@ -1,0 +1,30 @@
+function key(int &$calls, string $key):string { $calls++; return $key; }
+function replace(?hash<int,string> &$items, string &$name):int {
+    echo "R";
+    $name="b";
+    $items=["a"=>9,"b"=>5];
+    return 3;
+}
+$start hash<int,string>=["a"=>1];
+$items ?hash<int,string>=$start;
+$calls=0;
+$name="a";
+$before=($items[key($calls,$name)]+=replace($items,$name))++;
+echo $before,":",$items["a"],":",$items["b"],":",$name,":",$calls,"|";
+
+$rows vector<string>=["a"];
+$words ?vector<string>=$rows;
+$word=(($words[0].="X").="Y");
+echo $word,":",$words[0],"|";
+
+$labels hash<string,string>=["a"=>"X"];
+$other="fallback";
+$first=((($labels["a"]="") ?: $other).="A");
+$second=((($labels["a"]="Y") ?: $other).="B");
+echo $first,":",$second,":",$other,":",$labels["a"],"|";
+
+function offset(int &$calls):int { $calls++; return 0; }
+$bytes fixed_array<byte,3>=[1,2,3];
+$saved=(($bytes[offset($calls)]=42)=$bytes[1]);
+echo $saved,":",$bytes[0],":",$calls;
+return 8;

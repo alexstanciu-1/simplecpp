@@ -94,10 +94,10 @@ trait Generator_Control
 		if ($expression instanceof ast_not_expression) return self::owner_condition($expression->operand);
 		if ($expression instanceof ast_isset_expression) return Scalar_Function_Lowering::uses_owner_presence($expression->operand->type_def());
 		if ($expression instanceof ast_object_access_expression && $expression->test) return true;
-		if ($expression instanceof ast_call_expression && $expression->type_def() === type_bool::instance())
+		if ($expression instanceof ast_call_expression && $expression->type_def()->scalar_kind() === value_kind::boolean)
 			return self::call_uses_owner($expression);
 		if ($expression instanceof ast_binary_expression) {
-			if ($expression->owner_comparison !== null && !$expression->execution_type() instanceof nullable_type_definition) return true;
+			if ($expression->owner_comparison !== null && value_projection::resolve($expression->execution_type()) !== value_projection::nullable) return true;
 			if (in_array($expression->operator, [binary_operator::logical_and, binary_operator::logical_or], true))
 				return self::owner_condition($expression->left) || self::owner_condition($expression->right);
 		}

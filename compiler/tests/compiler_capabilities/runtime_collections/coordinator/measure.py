@@ -19,10 +19,9 @@ os.environ['XDEBUG_MODE'] = 'off'
 if sdk:
     build = sdk / (sdk / 'current').read_text().strip()
     flags = flags[:3]
-    for key in ('SCPP_COMPACT_BUFFER', 'SCPP_SHARED_GENERICS'):
-        os.environ.pop(key, None)
+    os.environ.pop('SCPP_COMPACT_BUFFER', None)
 else:
-    os.environ.update(SCPP_COMPACT_BUFFER='1', SCPP_SHARED_GENERICS='unified')
+    os.environ['SCPP_COMPACT_BUFFER'] = '1'
 program = '''
 $v RuntimeVector<int>; $m RuntimeHash<int,int>;
 $i=0; while($i<100000){$v[]=$i; $m[$i]=$i; $i+=1;}

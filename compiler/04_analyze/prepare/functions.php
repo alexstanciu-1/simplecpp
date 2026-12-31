@@ -143,11 +143,17 @@ final class Function_Preparation
 			foreach ($value->args as $argument) self::expression($argument);
 			return;
 		}
+		if ($value instanceof ast_update_expression && $value->update->selected !== null) {
+			self::expression($value->update->selected);
+			return;
+		}
 		if ($value instanceof ast_update_expression && $value->update instanceof ast_index_update) {
 			$write = $value->update->coalescing_write;
-			$write->reset_preparation();
-			self::expression($write->target);
-			self::expression($write->value);
+			self::expression($value->update->target);
+			if ($write !== null) {
+				$write->reset_preparation();
+				self::expression($write->value);
+			}
 			return;
 		}
 		if ($value instanceof ast_property_write_expression) {
@@ -213,7 +219,7 @@ final class Function_Preparation
 			return;
 		}
 		if (($value instanceof ast_await_expression) || ($value instanceof ast_object_access_expression) || ($value instanceof ast_ownership_expression) || ($value instanceof ast_isset_expression) || ($value instanceof ast_not_expression) || ($value instanceof ast_cast_expression) || ($value instanceof ast_interpolation_expression)
-			|| ($value instanceof ast_nullsafe_member) || ($value instanceof ast_unary_expression) || ($value instanceof ast_throw_expression)) {
+			|| ($value instanceof ast_key_hash) || ($value instanceof ast_nullsafe_member) || ($value instanceof ast_unary_expression) || ($value instanceof ast_throw_expression)) {
 			self::expression($value->operand);
 		}
 		if ($value instanceof ast_field_expression || $value instanceof ast_qualified_data) {
@@ -325,7 +331,7 @@ final class Function_Preparation
 	{
 		$errors = [];
 		$type = null;
-		$is_producer = generator_type_definition::produces($declaration);
+		$is_producer = ast_function_declaration::produces_iterator($declaration);
 		if (!$types_only || self::signature_layouts_ready($declaration->return_type_reference, $symbols)) {
 			try {
 				$type = $declaration->return_type_reference === null ? null
@@ -407,10 +413,10 @@ final class Function_Preparation
 					$flag = $declaration->parameters[0];
 					// Conditional view admission needs both the result and the preceding flag.
 					$conditional = count($declaration->parameters) === 2 && $declaration->parameters[1] === $parameter
-						&& ($first_parameter_unavailable || $flag->type_def() === type_bool::instance()) && $flag->mode === passing_mode::value && $flag->default_value === null;
+						&& ($first_parameter_unavailable || $flag->type_def()->scalar_kind() === value_kind::boolean) && $flag->mode === passing_mode::value && $flag->default_value === null;
 					if ($parameter->type_reference->spelling() !== 'callback_view<void>' || (count($declaration->parameters) !== 1 && !$conditional)
 						|| $parameter->type_reference instanceof ast_variadic_type_reference
-						|| $declaration->is_async || $declaration->returns_reference || ($type !== null && $type !== type_void::instance())
+						|| $declaration->is_async || $declaration->returns_reference || ($type !== null && $type->return_behavior() !== return_behavior::no_value)
 						|| $declaration->parent instanceof ast_method_owner || $parameter->mode !== passing_mode::value || $parameter->default_value !== null) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'A callback view requires a synchronous void free function with a required callback_view<void> parameter optionally preceded by a required by-value bool');
 					}
@@ -454,33 +460,19 @@ final class Function_Preparation
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cursor parameters require an ordinary synchronous free function and a fixed owned or writable borrow parameter');
 				}
 				$cooperative_task = $declaration->is_async && async_task_binding::cooperative_words();
-				$arguments = $cooperative_task && $parameter_type instanceof record_type_definition ? $parameter_type->standard_arguments() : null;
-				$cooperative_collection = match ($arguments?->collection_family()) {
-					'vector' => Collection_Transport::matches('cooperative', 'parameter_positions', $arguments->collection_element()),
-					'hash' => Collection_Transport::matches('cooperative', 'parameter_entries', $arguments->collection_element(), $arguments->collection_key()),
-					default => false,
-				};
-				$cooperative_record = $cooperative_task && $parameter_type instanceof record_type_definition
-					&& $parameter_type->supports_cooperative_word_parameter();
-				$cooperative_box = $cooperative_task && $parameter_type instanceof inline_box_type_definition
-					&& inline_box_type_definition::has_private_packed_history();
+				$arguments = $cooperative_task && $parameter_type instanceof published_collection_application ? $parameter_type->standard_arguments() : null;
+				$cooperative_collection = $arguments !== null && ($arguments->collection_key() === null
+					? Collection_Transport::matches('cooperative', 'parameter_positions', $arguments->collection_element())
+					: Collection_Transport::matches('cooperative', 'parameter_entries', $arguments->collection_element(), $arguments->collection_key()));
+				$cooperative_parameter = $cooperative_task && ($cooperative_collection || $parameter_type->supports_cooperative_parameter());
 				if ($declaration->is_async && ($parameter->mode !== passing_mode::value
-					|| (!$parameter_type->supports_async_parameter() && !$cooperative_collection && !$cooperative_record && !$cooperative_box))) {
+					|| (!$cooperative_parameter && !$parameter_type->supports_async_parameter()))) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Async parameters require a supported owned by-value type: '
 						. $parameter->type_reference->spelling() . ' for parameter ' . $parameter->name());
 				}
-				if ($cooperative_task
-					&& ((!$cooperative_collection && !$cooperative_record && !$cooperative_box
-						&& !in_array($parameter_type, [type_int64::instance(), type_uint8::instance(), type_bool::instance(), type_float64::instance(), type_string::instance()], true)
-						&& !$parameter_type instanceof type_nullable_int64 && !$parameter_type instanceof type_nullable_int16
-						&& !$parameter_type instanceof type_nullable_bool_t
-						&& !$parameter_type instanceof type_nullable_float64 && !$parameter_type instanceof type_nullable_string
-						&& !$parameter_type instanceof shared_record_type_definition && !$parameter_type instanceof unique_record_type_definition
-						&& !$parameter_type instanceof weak_record_type_definition
-						&& !($parameter_type instanceof enum_type_definition && $parameter_type->prepared()
-							&& in_array($parameter_type->backing(), [type_int64::instance(), type_string::instance()], true)))
-						|| $parameter->type_reference instanceof ast_variadic_type_reference)) {
-					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require an int, byte, bool, float, string, nullable int, nullable int16, nullable bool, nullable float, nullable string, int- or string-backed enum, shared record, unique record, weak record, flat scalar record, scalar payload enum, packed mixed or dynamic, vector<int>, vector<bool>, hash<int,int>, or hash<string,int> value parameter');
+				if ($cooperative_task && (!$cooperative_parameter || $parameter->type_reference instanceof ast_variadic_type_reference)) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cooperative frames require a published fixed by-value parameter: '
+						. $parameter->type_reference->spelling() . ' for parameter ' . $parameter->name());
 				}
 				if ($is_producer && $parameter_type instanceof callback_type_definition) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Callback parameters on yield producers are deferred');
@@ -568,7 +560,8 @@ final class Function_Preparation
 		}
 		if ($default instanceof ast_new_expression && $default->source()->flavor === flavor::php) {
 			$record = Type_Resolution::named($default->target, $symbols, $default->lexical_root()->scope->namespace, $watcher, $dependencies);
-			if (!($record instanceof shared_record_type_definition) || !$record->required || $record->payload->declaration->kind !== record_kind::class_type
+			if ($record === null || Resolved_Value::storage_mode($record) !== value_storage_mode::shared
+				|| Resolved_Value::allows_absence($record) || Resolved_Value::record_owner($record)?->payload->declaration->kind !== record_kind::class_type
 				|| $default->target instanceof ast_called_type_reference
 				|| $default->arguments !== [] || $default->unpacked) {
 				throw new diagnostic($default->source(), $default->byte_start(), 'Object parameter default requires new T() for a concrete class');
@@ -598,8 +591,8 @@ final class Function_Preparation
 			$parameter->settle_default(value_conversion::identity);
 			return;
 		}
-		if ($parameter_type instanceof enum_type_definition
-			|| ($parameter_type instanceof nullable_enum_type_definition && $default instanceof ast_name_expression)) {
+		if (Resolved_Value::payload($parameter_type) instanceof enum_type_definition
+			&& (!Resolved_Value::allows_absence($parameter_type) || $default instanceof ast_name_expression)) {
 			if (!($default instanceof ast_name_expression)
 				|| !Enum_Preparation::reference($default, $symbols, $watcher, $dependencies)) {
 				throw new diagnostic($default->source(), $default->byte_start(), 'Enum parameter default requires an enum case');
@@ -611,8 +604,8 @@ final class Function_Preparation
 			}
 			type_registry::prepare_literal($default);
 		}
-		if ($default->type_def() === type_null::instance()
-			&& $parameter_type instanceof record_handle_definition && $parameter_type->accepts_null_default()) {
+		if ($default->type_def()->scalar_kind() === value_kind::null
+			&& Resolved_Value::record_owner($parameter_type) === $parameter_type && $parameter_type->accepts_null_default()) {
 			$parameter->settle_default(value_conversion::empty_owner);
 			return;
 		}

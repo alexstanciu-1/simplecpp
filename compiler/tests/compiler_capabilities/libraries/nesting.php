@@ -5,7 +5,6 @@ declare(strict_types=1);
 // Shared record callbacks cover copy, drop, commit and assignment independent of type count.
 // On demand. Generate a single-module client of the installed-library fixture.
 putenv('SCPP_COMPACT_BUFFER=1');
-putenv('SCPP_SHARED_GENERICS=unified');
 $root = $argv[1];
 $depth = (int)($argv[2] ?? 4);
 if (!is_dir("$root/app")) mkdir("$root/app", 0777, true);

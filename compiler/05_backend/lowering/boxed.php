@@ -6,7 +6,7 @@ namespace scpp\compiler;
 /** One normalized input to a keyed factory. A missing kind identifies a saved argument by index. */
 final class lowered_box_entry
 {
-	public function __construct(public private(set) int|string $key /** int64|string */, public private(set) ?value_kind $kind,
+	public function __construct(public private(set) int|string|lowered_runtime_argument $key /** int64|string|lowered_runtime_argument */, public private(set) ?value_kind $kind,
 		public private(set) int|string $payload /** int64|string */)
 	{
 	}
@@ -119,8 +119,8 @@ trait Lowered_Boxes
 			if ($source instanceof ast_name_expression && $source->local_binding() !== null) return (int)$predicate->answer;
 			$this->scoped(function () use ($type, $source) {
 				if ($type instanceof boxed_type_definition) $this->box_operand($source);
-				elseif ($type === type_string::instance()) $this->string_operand($source);
-				elseif ($type === type_float64::instance()) $this->float_operand($source);
+				elseif ($type->scalar_kind() === value_kind::string) $this->string_operand($source);
+				elseif ($type->scalar_kind() === value_kind::floating) $this->float_operand($source);
 				elseif ($type instanceof record_type_definition) $this->record_source($source);
 				elseif ($type instanceof type_vector_string) $this->string_vector_operand($source, false);
 				elseif ($type instanceof type_vector_int64) $this->initialize_vector($this->function->place('vector'), $source);
@@ -153,7 +153,7 @@ trait Lowered_Boxes
 	{
 		$type = $s->source_value->type_def();
 		if ($s->keys_only || $s->source()->flavor === flavor::python || $s->value instanceof ast_writable_element
-			|| ($s->conversion !== value_conversion::identity && !(in_array($s->conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true) && $s->destination->type_def() === type_int64::instance()))) Scalar_Lowering::unsupported($s);
+			|| ($s->conversion !== value_conversion::identity && !(in_array($s->conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment], true) && $s->destination->type_def()->signed_word_scalar()))) Scalar_Lowering::unsupported($s);
 		$source = $s->source_value instanceof ast_field_expression ? $this->collection_place($s->source_value) : $this->box_operand($s->source_value);
 		$kind = builtin_drop::from($source->type);
 		$word = type_int64::instance();
@@ -272,7 +272,7 @@ trait Lowered_Boxes
 		return $out;
 	}
 
-	/** Evaluate nonliteral values in source order and pass their snapshots to the keyed factory. */
+	/** Capture each computed key before its value. Validate duplicates after all entries have been evaluated. */
 	private function keyed_box_literal(builtin_drop $kind, ast_keyed_collection_expression $source): scalar_place
 	{
 		$type = $source->type_def();
@@ -283,14 +283,23 @@ trait Lowered_Boxes
 			foreach ($source->entries as $entry) {
 				$key = $entry->key;
 				$value = $entry->value;
-				if (!$key instanceof ast_string_expression && !$key instanceof ast_integer_expression) Scalar_Lowering::unsupported($key);
+				if ($key instanceof ast_string_expression || $key instanceof ast_integer_expression) {
+					$input_key = $key instanceof ast_string_expression ? $key->bytes() : $key->integer();
+					$key_operand = $key->type_def()->lower_cpp_literal($key);
+				} else {
+					$selected = $this->hash_key($key);
+					$text = $selected instanceof scalar_place;
+					$key_operand = 'key' . count($args);
+					$params[] = new cpp_adapter_parameter($key->operand_type(), $key_operand,
+						$text ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
+					$args[] = $input_key = new lowered_runtime_argument($text ? 'string' : 'int', $selected);
+				}
 				$literal = match (true) {
 					$value instanceof ast_collection_expression && !$value->elements && $value->type_def() === $type => $type->lower_cpp_empty(),
 					$value instanceof ast_string_expression, $value instanceof ast_integer_expression,
 					$value instanceof ast_float_expression, $value instanceof ast_keyword_expression => $value->type_def()->lower_cpp_literal($value),
 					default => null,
 				};
-				$input_key = $key instanceof ast_string_expression ? $key->bytes() : $key->integer();
 				if ($literal !== null) {
 					$tag = $value instanceof ast_collection_expression ? value_kind::container : $value->type_def()->scalar_kind();
 					$payload = match ($tag) {
@@ -313,7 +322,7 @@ trait Lowered_Boxes
 						: $this->boxed_input($type, $value, $entry->conversion);
 					$args[] = new lowered_runtime_argument($kind->value, $item);
 				}
-				$entries[] = '{' . $type->lower_cpp_key($key, $key->type_def()->lower_cpp_literal($key)) . ', ' . $operand . '}';
+				$entries[] = '{' . $type->lower_cpp_key($key, $key_operand) . ', ' . $operand . '}';
 			}
 			$expression = Cpp_List_Initialization::expression($type->keyed_initialization(), $entries);
 			$recipe = new cpp_inline_adapter('initialize_box', $params, $type, 'return ' . $expression . ';',
@@ -353,12 +362,12 @@ trait Lowered_Boxes
 			return;
 		}
 		$source_type = $source->type_def();
-		if ($source_type instanceof carrier_type_definition && ($source_type->family === 'result' || $source_type instanceof aggregate_result_type_definition)
+		if ($source_type instanceof carrier_type_definition && ($source_type->result_protocol()?->has_error_alternative() || $source_type instanceof aggregate_result_type_definition)
 			&& self::native_extract($local->type_def(), $source, $local->initialization())) {
 			$this->locals[spl_object_id($local)] = $this->converted_carrier_box($local->type_def(), $source, $local->initialization());
 			return;
 		}
-		if (($source instanceof ast_cast_expression || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
+		if ((self::explicit_selection($source) || $source instanceof ast_cast_expression || ($source instanceof ast_collection_expression && ($source->elements || $source->source()->flavor === flavor::python)) || $source instanceof ast_await_expression
 			|| $source instanceof ast_call_expression && ($source->has_direct_signature() || self::buffer_read($source))
 			|| $source instanceof ast_index_expression && $source->collection_call || $source instanceof ast_binary_expression
 			|| $source instanceof ast_keyed_collection_expression && $source->entries) && $source->type_def() === $local->type_def()) {
@@ -401,13 +410,13 @@ trait Lowered_Boxes
 	/** Store the converted scalar payload in the selected box. */
 	private function box_scalar(scalar_place $slot, ast_expression $source): void
 	{
-		if ($source->type_def() === type_null::instance()) {
+		if ($source->type_def()->scalar_kind() === value_kind::null) {
 			$this->value($source);
 			$this->function->define(scalar_opcode::box_null, [$slot]);
 		}
-		elseif ($source->type_def() === type_float64::instance()) $this->function->define(scalar_opcode::box_floating, [$slot, $this->float_operand($source)]);
-		elseif ($source->type_def() === type_bool::instance()) $this->function->define(scalar_opcode::box_boolean, [$slot, $this->value($source)]);
-		elseif ($source->type_def() === type_string::instance()) $this->function->define(scalar_opcode::box_string, [$slot, $this->string_operand($source)]);
+		elseif ($source->type_def()->scalar_kind() === value_kind::floating) $this->function->define(scalar_opcode::box_floating, [$slot, $this->float_operand($source)]);
+		elseif ($source->type_def()->scalar_kind() === value_kind::boolean) $this->function->define(scalar_opcode::box_boolean, [$slot, $this->value($source)]);
+		elseif ($source->type_def()->scalar_kind() === value_kind::string) $this->function->define(scalar_opcode::box_string, [$slot, $this->string_operand($source)]);
 		elseif (boxed_type_definition::integer_input($source->type_def())) $this->function->define(scalar_opcode::box_integer, [$slot, $this->value($source)]);
 		else Scalar_Lowering::unsupported($source);
 	}
@@ -418,7 +427,7 @@ trait Lowered_Boxes
 		$type = $site->receiver->type_def();
 		$kind = self::box_kind($type);
 		$key_type = $site->index->type_def();
-		if (!in_array($key_type, [type_int64::instance(), type_string::instance()], true)) Scalar_Lowering::unsupported($site);
+		if (!$key_type->signed_word_scalar() && $key_type->scalar_kind() !== value_kind::string) Scalar_Lowering::unsupported($site);
 		$receiver = $value === null || $type->mutates_referenced_value()
 			? $this->boxed_input($type, $site->receiver) : $this->reference($site->receiver);
 		$key = $this->hash_key($site->index);
@@ -565,7 +574,7 @@ trait Lowered_Boxes
 		$parents = [];
 		foreach (array_reverse($keys) as $i => $key) {
 			$key_type = is_string($key) ? type_string::instance() : $key->type_def();
-			if (!in_array($key_type, [type_string::instance(), type_int64::instance()], true)) Scalar_Lowering::unsupported($key);
+			if (!$key_type->signed_word_scalar() && $key_type->scalar_kind() !== value_kind::string) Scalar_Lowering::unsupported($key);
 			$operand = is_string($key) ? $this->string_literal_slot($key) : $this->hash_key($key);
 			$name = 'key' . $i;
 			$params[] = new cpp_adapter_parameter($key_type, $name, $operand instanceof scalar_place ? cpp_adapter_mode::const_reference : cpp_adapter_mode::value);
@@ -714,7 +723,7 @@ trait Lowered_Boxes
 	/** A reached bracket operation consumes a text key before any later source effect. */
 	private function boxed_index_key(ast_expression $key): scalar_place|int|string
 	{
-		if (inline_box_type_definition::has_private_string_keys() && $key->operand_type() === type_string::instance()) {
+		if (inline_box_type_definition::has_private_string_keys() && $key->operand_type()->scalar_kind() === value_kind::string) {
 			return $this->string_operand($key, $key->operand_conversion());
 		}
 		return $this->hash_key($key);
@@ -735,7 +744,7 @@ trait Lowered_Boxes
 			return;
 		}
 		$key_type = $statement->index->type_def();
-		if (!in_array($key_type, [type_string::instance(), type_int64::instance()], true)) Scalar_Lowering::unsupported($statement);
+		if (!$key_type->signed_word_scalar() && $key_type->scalar_kind() !== value_kind::string) Scalar_Lowering::unsupported($statement);
 		$this->scoped(function () use ($statement, $key_type) {
 			$target = $statement->receiver->type_def();
 			$slot = $target instanceof inline_box_type_definition && $statement->receiver instanceof ast_field_expression
@@ -749,8 +758,8 @@ trait Lowered_Boxes
 				return;
 			}
 			if ($statement->conversion() === value_conversion::box_nullable || $input === $target
-				|| in_array($input, [type_bool::instance(), type_float64::instance(), type_string::instance()], true)
-				|| $statement->value instanceof ast_keyword_expression && $input === type_null::instance()) {
+				|| in_array($input->scalar_kind(), [value_kind::boolean, value_kind::floating, value_kind::string], true)
+				|| $statement->value instanceof ast_keyword_expression && $input->scalar_kind() === value_kind::null) {
 				$value = $this->boxed_input($target, $statement->value, $statement->conversion());
 				$key = $this->boxed_index_key($statement->index);
 				if ($target instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()) {
@@ -928,7 +937,7 @@ trait Lowered_Boxes
 		$this->function->instructions[] = new lowered_branch('ne', $this->boxed_present($type, $out), 0, $done, $fallback);
 		$this->function->instructions[] = $fallback;
 		$this->scoped(function () use ($site, $type, $out) {
-			if ($site->right instanceof ast_throw_expression) $this->write_selected_value($out, $site->right);
+			if ($site->right->completion() === return_behavior::no_continuation) $this->write_selected_value($out, $site->right);
 			else $this->function->define(scalar_opcode::box_assign, [$out, $this->boxed_input($type, $site->right, $site->right_conversion)]);
 		});
 		$this->jump($done);
@@ -996,6 +1005,14 @@ trait Lowered_Boxes
 	{
 		$operand = $this->awaited_operand($operand);
 		$kind = self::box_kind($operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
+		if (self::explicit_selection($operand)) {
+			$slot = $this->empty_box($kind);
+			$this->write_conditional($operand, function (ast_expression $arm, int $conversion) use ($slot, $operand) {
+				$value = $this->boxed_input($operand->type_def(), $arm, $conversion);
+				$this->function->define(scalar_opcode::box_assign, [$slot, $value]);
+			});
+			return $slot;
+		}
 		if ($operand->checked_result instanceof aggregate_result_type_definition
 			&& aggregate_result_type_definition::authored_boxed_sentinel($operand->checked_result->family, $operand->type_def())) {
 			$slot = $this->empty_box($kind);
@@ -1255,7 +1272,8 @@ trait Lowered_Boxes
 		$this->scoped(function () use ($target, $out, $literal) {
 			$entries = [];
 			foreach ($literal->entries as $entry) {
-				$key = $this->boxed_index_key($entry->key);
+				// A value or later key can replace the source of a borrowed string.
+				$key = $this->hash_key($entry->key);
 				$entries[] = [$key, $this->boxed_input($target, $entry->value, $entry->conversion)];
 			}
 			$this->function->instructions[] = new lowered_inline_keyed_box($out, $entries);
@@ -1310,7 +1328,7 @@ trait Lowered_Boxes
 				$this->boxed_integer_operation($expr, $type, $out);
 				return;
 			}
-			if ($type instanceof inline_box_type_definition && $expr->type_def() === type_bool::instance()
+			if ($type instanceof inline_box_type_definition && $expr->type_def()->scalar_kind() === value_kind::boolean
 				&& ($expr->operator->ordering() || $expr->operator === binary_operator::equal || $expr->operator === binary_operator::not_equal)) {
 				$this->boxed_scalar_comparison($expr, $type, $out);
 				return;
@@ -1330,12 +1348,12 @@ trait Lowered_Boxes
 					$place = $name === 'left' ? $this->boxed_input($input, $source) : $this->box_operand($source);
 					$args[] = new lowered_runtime_argument($kind->value, $place);
 					$mode = cpp_adapter_mode::const_reference;
-				} elseif ($input === type_string::instance()) {
+				} elseif ($input->scalar_kind() === value_kind::string) {
 					$place = $this->materialize_string($source);
 					$args[] = new lowered_runtime_argument('string', $place);
 					$mode = cpp_adapter_mode::const_reference;
-				} elseif ($input === type_float64::instance()) $args[] = new lowered_runtime_argument('float64_bits', $this->float_operand($source));
-				elseif ($input === type_null::instance() && $source instanceof ast_keyword_expression) {
+				} elseif ($input->scalar_kind() === value_kind::floating) $args[] = new lowered_runtime_argument('float64_bits', $this->float_operand($source));
+				elseif ($input->scalar_kind() === value_kind::null && $source instanceof ast_keyword_expression) {
 					$names[array_key_last($names)] = 'nullptr';
 					continue;
 				} elseif (boxed_type_definition::integer_input($input)) {
@@ -1363,13 +1381,13 @@ trait Lowered_Boxes
 		$kinds = $expr->result_kinds;
 		$plan = new inline_box_calculation_plan($expr->operator,
 			(bool)($kinds & value_kind::integer->value), (bool)($kinds & value_kind::floating->value), (bool)($kinds & value_kind::string->value));
-		$left = $expr->left->type_def() === type_string::instance()
+		$left = $expr->left->type_def()->scalar_kind() === value_kind::string
 			? $this->materialize_string($expr->left, value_conversion::identity) : $this->boxed_input($type, $expr->left);
-		$right = $expr->right->type_def() === type_string::instance() ? $this->string_operand($expr->right)
+		$right = $expr->right->type_def()->scalar_kind() === value_kind::string ? $this->string_operand($expr->right)
 			: ($expr->right->type_def() === $type ? $this->box_operand($expr->right) : $this->boxed_input($type, $expr->right));
 		$text = $plan->text ? $this->string_literal_slot('') : null;
 		$this->function->instructions[] = new lowered_inline_box_calculation($plan, $left, $right, $out, $text, preserve_kind: false);
-		if ($expr->type_def() === type_string::instance()) {
+		if ($expr->type_def()->scalar_kind() === value_kind::string) {
 			$this->function->instructions[] = new lowered_string_init($out, '');
 			$this->store_string($out, $text, owned: true);
 		}
@@ -1384,9 +1402,9 @@ trait Lowered_Boxes
 			$arguments[] = match (true) {
 				$input === $type => new lowered_runtime_argument($type->name,
 					$i === 0 ? $this->boxed_input($type, $source) : $this->box_operand($source)),
-				$input === type_string::instance() => new lowered_runtime_argument('string',
+				$input->scalar_kind() === value_kind::string => new lowered_runtime_argument('string',
 					$this->materialize_string($source, value_conversion::identity)),
-				$input === type_float64::instance() => new lowered_runtime_argument('float64', $this->float_operand($source)),
+				$input->scalar_kind() === value_kind::floating => new lowered_runtime_argument('float64', $this->float_operand($source)),
 				boxed_type_definition::integer_input($input) => new lowered_runtime_argument('int64', $this->value($source)),
 				default => Scalar_Lowering::unsupported($source),
 			};
@@ -1519,8 +1537,8 @@ trait Lowered_Boxes
 			$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::box_extract, [$this->box_operand($operand)])));
 			return $this->function->load($result);
 		}
-		if ($operand->index->type_def() === type_int64::instance()) return $this->function->define(scalar_opcode::box_read_index, [$this->reference($operand->receiver), $this->value($operand->index)]);
-		if ($operand->index->type_def() !== type_string::instance()) Scalar_Lowering::unsupported($operand);
+		if ($operand->index->type_def()->signed_word_scalar()) return $this->function->define(scalar_opcode::box_read_index, [$this->reference($operand->receiver), $this->value($operand->index)]);
+		if ($operand->index->type_def()->scalar_kind() !== value_kind::string) Scalar_Lowering::unsupported($operand);
 		$result = $this->function->place();
 		$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::box_read, [$this->reference($operand->receiver), $this->boxed_index_key($operand->index)])));
 		return $this->function->load($result);

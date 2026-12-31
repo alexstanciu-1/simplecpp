@@ -32,12 +32,12 @@ trait Lowered_Selection
 				$carrier = $this->evaluate_carrier($operand, outer: true);
 				$alternatives[] = [$this->carrier_success($carrier), $this->sentinel_word($carrier)];
 				$slots[$id] = $carrier->slot->payload;
-			} elseif ($operand->checked_result instanceof aggregate_result_type_definition) {
+			} elseif ($operand->checked_result !== null) {
 				// Peer comparison checks the presence of the payload at this operand's position.
 				$carrier = $this->evaluate_carrier($operand, outer: true);
 				$this->function->define(scalar_opcode::carrier_checked, [$this->carrier_success($carrier), 0]);
 				$slots[$id] = $carrier->slot->payload;
-			} elseif ($type === type_bool::instance()) {
+			} elseif ($type->scalar_kind() === value_kind::boolean) {
 				// Boolean peers can only match the alternative, never a successful payload.
 				$boolean = $this->comparison_word($operand, $type);
 			} elseif (!$operand instanceof ast_keyword_expression) {
@@ -45,7 +45,7 @@ trait Lowered_Selection
 				$protocol = $type->result_protocol();
 				if ($protocol === null) {
 					// A present nullable bool can match only the sentinel. Absence still compares with the success payload.
-					if (Resolved_Value::allows_absence($type) && $type->operand_payload() === type_bool::instance()) {
+					if (Resolved_Value::allows_absence($type) && $type->operand_payload()->scalar_kind() === value_kind::boolean) {
 						$absent = $this->function->define(scalar_opcode::is_zero, [$this->carrier_presence($peer, false)]);
 						$alternatives[] = [$absent, $this->function->load($this->function->field($peer, 'payload'))];
 					}
@@ -66,7 +66,7 @@ trait Lowered_Selection
 			$right = $right->result_protocol()?->payload_type ?? $right;
 			// A fixed comparison of present scalar kinds does not decide equality of absent values.
 			if ($peer !== null && $peer->observation === null && $peer->execution === null
-				&& $left !== type_null::instance() && $right !== type_null::instance()
+				&& $left->scalar_kind() !== value_kind::null && $right->scalar_kind() !== value_kind::null
 				&& !Resolved_Value::allows_absence($left) && !Resolved_Value::allows_absence($right)) {
 				$this->jump($predicate === 'eq' ? $no : $yes);
 			} else $this->with_operands($slots, fn() => $this->payload_condition($site, $yes, $no));
@@ -113,8 +113,8 @@ trait Lowered_Selection
 	private function comparison_snapshot(ast_expression $operand, type_definition $type, ?value_projection $projection = null,
 		?ast_expression $right = null): scalar_place
 	{
-		if (($projection === null || $type === type_string::instance()) && ($selected = $this->selected_operand($operand)) !== null) return $selected;
-		if ($type === type_string::instance()) {
+		if (($projection === null || $type->scalar_kind() === value_kind::string) && ($selected = $this->selected_operand($operand)) !== null) return $selected;
+		if ($type->scalar_kind() === value_kind::string) {
 			$slot = $this->materialize_string($operand);
 			return $slot;
 		}
@@ -134,7 +134,7 @@ trait Lowered_Selection
 					[new lowered_runtime_argument($from->type, $from)], null, adapter: new lowered_native_adapter($check));
 			}
 			if ($projection !== null && ($right === null || ($right instanceof ast_name_expression && $right->local_binding() !== null)
-				|| $right instanceof ast_integer_expression || $right instanceof ast_float_expression || $right instanceof ast_keyword_expression)) return $from;
+				|| $right->is_effect_free_literal())) return $from;
 			if (carrier_storage::reserved_layout($from->type) !== null) {
 				$slot = $this->native_value_slot($from->type);
 				$this->function->instructions[] = new lowered_nullable_string_write($slot, $from);
@@ -169,7 +169,19 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
-		if ($this->compares_elements($e)) {
+		if ($e->completion() === return_behavior::no_continuation) {
+			$this->discard_expression($e);
+		} elseif ($e instanceof ast_selection_expression && $e->condition_only) {
+			if ($e instanceof ast_ternary_expression && $e->when_true === null) {
+				$fallback = $this->label('fallback');
+				$this->condition($e->condition, $yes, $fallback);
+				$this->function->instructions[] = $fallback;
+				$this->condition($e->when_false, $yes, $no);
+			} else $this->write_conditional($e, fn(ast_expression $arm) => $this->condition($arm, $yes, $no));
+		} elseif ($e instanceof ast_binary_expression && $e->condition_only) {
+			$this->begin_flow();
+			$this->scoped(fn() => $this->coalescing_effects($e, $yes, $no));
+		} elseif ($this->compares_elements($e)) {
 			$this->scoped(function () use ($e, $yes, $no) {
 				if ($e->left->type_def()->promises(Generic_Capabilities::INTEGER)) {
 					$left = $this->value($e->left);
@@ -230,7 +242,11 @@ trait Lowered_Selection
 				$left = null;
 				foreach ($e->links as $i => $link) {
 					$next = $i === array_key_last($e->links) ? $yes : $this->label('compare');
-					if ($link->numeric_execution === numeric_execution::predicate) {
+					if ($link->fixed_comparison !== null) {
+						$left = $this->branch_fixed_comparison($link, $next, $no, $left);
+					} elseif ($link->owner_comparison !== null) {
+						$left = $this->branch_owner_comparison($link, $next, $no, $left, $next !== $yes);
+					} elseif ($link->numeric_execution === numeric_execution::predicate) {
 						$left = $this->branch_numeric_comparison($link, $next, $no, $left);
 					} elseif ($link->byte_comparison !== null) {
 						$left ??= $this->materialize_string($link->left, $link->left_conversion);
@@ -286,7 +302,7 @@ trait Lowered_Selection
 		}
 		$this->scoped(function () use ($e, $yes, $no) {
 			$type = $e->type_def();
-			if ($type instanceof record_type_definition) {
+			if (Resolved_Value::record_layout($type) === $type) {
 				// The condition does not copy an lvalue. A produced value still owns its normal cleanup.
 				if ($e->checked_result !== null) $this->checked_record_payload($e);
 				elseif ($e instanceof ast_call_expression && $e->reference_origin() !== null) $this->reference($e);
@@ -298,7 +314,7 @@ trait Lowered_Selection
 				$this->function->instructions[] = new lowered_branch('ne', $this->native_carrier_presence($e), 0, $yes, $no);
 				return;
 			}
-			if (($type instanceof carrier_type_definition && $type->payload_type === type_string::instance()) || self::native_scalar_result($type)) {
+			if (($type instanceof carrier_type_definition && $type->payload_type->scalar_kind() === value_kind::string) || self::native_scalar_result($type)) {
 				$value = $this->native_payload_operand($e);
 				$truth = $this->native_truth($type, new lowered_runtime_argument($value->type, $value), cpp_adapter_mode::const_reference, $e->source()->flavor === flavor::php);
 				$this->function->instructions[] = new lowered_branch('ne', $truth, 0, $yes, $no);
@@ -309,66 +325,36 @@ trait Lowered_Selection
 				return;
 			}
 			if ($e->byte_truth) {
-				if ($e instanceof ast_condition_assignment) {
-					if ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);
-					$source = $this->string_operand($e->value);
-					$slot = $this->reference($e->target);
-					$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $slot, $source);
-				} else $slot = $this->string_operand($e);
+				$slot = $this->string_operand($e);
 				$this->function->instructions[] = new lowered_branch('ne', $this->byte_truth($e, $slot), 0, $yes, $no);
 				return;
 			}
 			if ($type->scalar_kind() === value_kind::floating) {
-				$operand = new lowered_runtime_argument('float64_bits', $e instanceof ast_condition_assignment ? $this->value($e) : $this->float_operand($e));
+				$operand = new lowered_runtime_argument('float64_bits', $this->float_operand($e));
 				$this->function->instructions[] = new lowered_branch('ne', $this->native_truth($type, $operand, cpp_adapter_mode::value), 0, $yes, $no);
 				return;
 			}
 			if ($e instanceof ast_binary_expression && ($predicate = self::predicate($e->operator)) !== null) {
 				if (inline_box_type_definition::has_private_packed_history()
 					&& ($e->operator === binary_operator::identical || $e->operator === binary_operator::not_identical)
-					&& ($e->left->type_def() === type_null::instance() || $e->right->type_def() === type_null::instance())
+					&& ($e->left->type_def()->scalar_kind() === value_kind::null || $e->right->type_def()->scalar_kind() === value_kind::null)
 					&& ($execution = $e->execution_type()) instanceof inline_box_type_definition) {
-					$source = $e->left->type_def() === type_null::instance() ? $e->right : $e->left;
+					$source = $e->left->type_def()->scalar_kind() === value_kind::null ? $e->right : $e->left;
 					$present = $this->boxed_present($execution, $this->box_operand($source));
 					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
 					return;
 				}
 				if ($e->fixed_comparison !== null) {
-					foreach ([$e->left, $e->right] as $operand) {
-						if ($operand->type_def() === type_string::instance()) $this->string_operand($operand);
-						else $this->comparison_word($operand, value_projection::comparison_type($operand));
-					}
-					$this->jump($e->fixed_comparison ? $yes : $no);
+					$this->branch_fixed_comparison($e, $yes, $no);
 					return;
 				}
 				if ($e->numeric_execution === numeric_execution::predicate) {
 					$this->branch_numeric_comparison($e, $yes, $no);
 					return;
 				}
-				$comparison = $e->owner_comparison;
-				if ($comparison !== null && $comparison !== owner_comparison::identity) {
-					$first = $comparison === owner_comparison::left_presence;
-					$owner = $first ? $e->left : $e->right;
-					if (!$first) $this->value($e->left);
-					$present = $this->observe_presence($owner);
-					if ($first) $this->value($e->right);
-					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
-					return;
-				}
-				if (self::error_type($e->left->type_def()) === 'exception' && self::error_type($e->right->type_def()) === 'exception' && in_array($predicate, ['eq', 'ne'], true)) {
-					$left = $this->native_value_slot('exception');
-					$this->function->define(scalar_opcode::error_assign, [$left, $this->error_value($e->left, 'exception')]);
-					$op = $comparison === owner_comparison::identity ? scalar_opcode::error_owner_same : scalar_opcode::error_same;
-					$same = $this->function->define($op, [$left, $this->error_value($e->right, 'exception')]);
-					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
-					return;
-				}
-				if ($comparison === owner_comparison::identity) {
-					if (self::error_type($e->left->type_def()) !== null || self::error_type($e->right->type_def()) !== null) Scalar_Lowering::unsupported($e);
-					$left = $this->owner_snapshot(builtin_drop::shared, $e->left);
-					$right = $this->owner_snapshot(builtin_drop::shared, $e->right);
-					$same = $this->function->define(scalar_opcode::owner_same, [$left, $right]);
-					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
+				if ($e->owner_comparison !== null || (self::error_type($e->left->type_def()) === 'exception'
+					&& self::error_type($e->right->type_def()) === 'exception' && in_array($predicate, ['eq', 'ne'], true))) {
+					$this->branch_owner_comparison($e, $yes, $no);
 					return;
 				}
 				if ($e->byte_comparison) {
@@ -394,7 +380,7 @@ trait Lowered_Selection
 				}
 				// Preparation selected a literal alternative of an opaque handle result.
 				$type = $e->execution_type();
-				if ($type instanceof result_type_definition && $type->payload_type instanceof runtime_handle_type
+				if ($type->result_protocol()?->payload_type instanceof runtime_handle_type
 					&& $type->projection->has_sentinel() && $e->peer_equality === null
 					&& in_array($e->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
 					$first = $left_type === $type;
@@ -421,6 +407,66 @@ trait Lowered_Selection
 		});
 	}
 
+	/** A fixed outcome still evaluates each reached operand. A chain already evaluated the left operand. */
+	private function branch_fixed_comparison(ast_binary_expression $site, lowered_label $yes, lowered_label $no,
+		scalar_place|int|string|null $left = null): scalar_place|int|string
+	{
+		foreach ($left === null ? [$site->left, $site->right] : [$site->right] as $operand) {
+			$right = $operand->type_def()->scalar_kind() === value_kind::string
+				? $this->string_operand($operand) : $this->comparison_word($operand, value_projection::comparison_type($operand));
+		}
+		$this->jump($site->fixed_comparison ? $yes : $no);
+		return $right;
+	}
+
+	/** Preserve the middle snapshot across the success edge, including an identity followed by a None test. */
+	private function branch_owner_comparison(ast_binary_expression $site, lowered_label $yes, lowered_label $no,
+		scalar_place|lowered_optional_record|int|string|null $left = null, bool $retain = false): scalar_place|lowered_optional_record|int|string
+	{
+		$predicate = self::predicate($site->operator);
+		$comparison = $site->owner_comparison;
+		if ($comparison === owner_comparison::left_presence) {
+			$present = $left === null ? $this->observe_presence($site->left)
+				: $this->slot_presence($left, carrier_storage::of($site->left->type_def()));
+			$right = $this->value($site->right);
+			$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
+			return $right;
+		}
+		if ($comparison === owner_comparison::right_presence) {
+			$left ??= $this->value($site->left);
+			// A later operand can replace the field or local that supplied this view.
+			$type = $site->right->type_def();
+			$right = $retain && carrier_storage::of($type) === carrier_storage::owner && Lowered_Declarations::owner_kind($type) === builtin_drop::shared
+				? new lowered_carrier_operand($site->right, carrier_storage::owner, $this->owner_snapshot(builtin_drop::shared, $site->right))
+				: $this->evaluate_carrier($site->right);
+			$this->function->instructions[] = new lowered_branch($predicate, $this->carrier_success($right), 0, $yes, $no);
+			return $right->slot;
+		}
+		$first = self::error_type($site->left->type_def());
+		$second = self::error_type($site->right->type_def());
+		if ($first === 'exception' && $second === 'exception') {
+			if ($left === null) {
+				$left = $this->native_value_slot('exception');
+				$this->function->define(scalar_opcode::error_assign, [$left, $this->error_value($site->left, 'exception')]);
+			}
+			$op = $comparison === owner_comparison::identity ? scalar_opcode::error_owner_same : scalar_opcode::error_same;
+			$right = $this->error_value($site->right, 'exception');
+			if ($retain) {
+				$snapshot = $this->native_value_slot('exception');
+				$this->function->define(scalar_opcode::error_assign, [$snapshot, $right]);
+				$right = $snapshot;
+			}
+		} else {
+			if ($first !== null || $second !== null) Scalar_Lowering::unsupported($site);
+			$left ??= $this->owner_snapshot(builtin_drop::shared, $site->left);
+			$right = $this->owner_snapshot(builtin_drop::shared, $site->right);
+			$op = scalar_opcode::owner_same;
+		}
+		$same = $this->function->define($op, [$left, $right]);
+		$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
+		return $right;
+	}
+
 	/** Finish the left promotion before the RHS. A chain reuses the original right word before rounding. */
 	private function branch_numeric_comparison(ast_binary_expression $site, lowered_label $yes, lowered_label $no, int|string|null $left = null): int|string
 	{
@@ -444,7 +490,7 @@ trait Lowered_Selection
 		if ($labels === $type) return $this->value($source);
 		$carrier = $this->evaluate_carrier($source);
 		if ($default === null) return 0;
-		$payload = $labels === type_string::instance() ? $this->string_literal_slot('') : null;
+		$payload = $labels->scalar_kind() === value_kind::string ? $this->string_literal_slot('') : null;
 		$present = $this->label('dispatch_payload');
 		$this->function->instructions[] = new lowered_branch('ne', $this->carrier_success($carrier), 0, $present, $default);
 		$this->function->instructions[] = $present;
@@ -575,7 +621,7 @@ trait Lowered_Selection
 	private function write_result_elvis(scalar_place $slot, ast_ternary_expression $site): void
 	{
 		$type = $site->type_def();
-		if (!$type instanceof carrier_type_definition || $type->family !== 'result'
+		if (!$type instanceof carrier_type_definition || !$type->result_protocol()?->has_error_alternative()
 			|| $site->condition->type_def() !== $type || $site->true_conversion !== value_conversion::identity) {
 			Scalar_Lowering::unsupported($site);
 		}
@@ -598,7 +644,7 @@ trait Lowered_Selection
 			$this->function->instructions[] = $no;
 			$this->scoped(function () use ($slot, $site, $storage, $type) {
 				$fallback = $site->when_false;
-				if ($fallback instanceof ast_throw_expression) $this->write_selected_value($slot, $fallback);
+				if ($fallback->completion() === return_behavior::no_continuation) $this->write_selected_value($slot, $fallback);
 				elseif ($storage !== null) {
 					$value = $this->error_value($fallback, $storage, $site->false_conversion);
 					$this->function->define(scalar_opcode::error_assign, [$slot, $value]);
@@ -634,9 +680,217 @@ trait Lowered_Selection
 		if (!$branches) $this->function->instructions[] = $done;
 	}
 
-	/** Each selected arm writes the destination before releasing its temporaries. */
-	private function write_conditional(ast_ternary_expression|ast_match_expression $site, \Closure $write): void
+	/** Visit only the selected destination. A short selector tests the place before entering its fallback. */
+	private function visit_destination(ast_expression $source, \Closure $visit, ?lowered_label $missing = null, bool $truth = false, ?lowered_label $false = null): void
 	{
+		if ($source->completion() === return_behavior::no_continuation) {
+			$this->discard_expression($source);
+		} elseif (self::explicit_selection($source)) {
+			$this->write_conditional($source, fn(ast_expression $arm) => $this->visit_destination($arm, $visit, $missing, $truth, $false));
+		} elseif ($source instanceof ast_ternary_expression || ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce)) {
+			$this->begin_flow();
+			$short = $source instanceof ast_ternary_expression;
+			$left = $short ? $source->condition : $source->left;
+			$right = $short ? $source->when_false : $source->right;
+			$fallback = $this->label('fallback');
+			$done = $this->label('selected');
+			$this->scoped(fn() => $this->visit_destination($left, $visit, $fallback, $short, $short ? null : ($truth ? $missing : $false)));
+			$this->jump($done);
+			$this->function->instructions[] = $fallback;
+			$this->scoped(fn() => $this->visit_destination($right, $visit, $missing, $truth, $false));
+			$this->function->instructions[] = $done;
+		} else $visit($source, $missing, $truth, $false);
+	}
+
+	/** Join stable caller-owned references using the same pointer representation as reference returns. */
+	private function selected_reference(ast_expression $source): scalar_place
+	{
+		$address = null;
+		$prefix = $source->access === expression_access::readonly_slot ? 'ref_const_' : 'ref_';
+		$this->visit_destination($source, function (ast_expression $leaf, ?lowered_label $missing, bool $truth, ?lowered_label $false) use (&$address, $prefix) {
+			$slot = $this->reference($leaf);
+			if ($missing !== null) $this->test_destination($leaf, $slot, $missing, $truth);
+			if ($false !== null) $this->test_destination($leaf, $slot, $false, true);
+			$address ??= $this->function->place($prefix . $slot->type);
+			$this->function->store($address, $slot->name);
+		});
+		return new scalar_place($this->function->load($address), substr($address->type, strlen($prefix)));
+	}
+
+	/** Coalescing checks presence. Elvis checks the original value without re-evaluating the receiver. */
+	private function test_destination(ast_expression $leaf, scalar_place $slot, lowered_label $missing, bool $truth): void
+	{
+		$type = $leaf->type_def();
+		if (lowered_layout::carrier_layout_name($slot->type)) {
+			$word = $truth ? $this->split_truth($slot, $type->operand_payload()) : $this->carrier_presence($slot, false);
+		} elseif (Lowered_Declarations::handle($type)) $word = $this->function->define(scalar_opcode::owner_present, [$slot]);
+		elseif ($leaf->byte_truth) $word = $this->byte_truth($leaf, $slot);
+		elseif (!$truth) $word = $this->function->define(scalar_opcode::result_present, [$slot]);
+		else {
+			$word = $this->function->load($slot);
+			if ($type->scalar_kind() === value_kind::floating) $word = $this->native_truth($type,
+				new lowered_runtime_argument('float64_bits', $word), cpp_adapter_mode::value);
+		}
+		$this->branch_absent($word, $missing);
+	}
+
+	/**
+	 * Use the prepared operation for this arm, including its own write-back and final conversion.
+	 * @param list<ast_storage_write> $steps
+	 */
+	private function selected_mutation(ast_storage_write $first, array $steps, bool $consume,
+		?\Closure $after): int|string
+	{
+		$branches = $first->branches;
+		$last = $steps ? $steps[array_key_last($steps)]->branches ?? $branches : $branches;
+		// Compatible locals can share the entire RHS after joining their addresses.
+		if (($common = $branches->common_slot) !== null && !$this->integer_element($common->type_def())) {
+			$slot = $this->selected_reference($first->selected);
+			$type = $common->type_def();
+			$value = 0;
+			foreach ([$first, ...$steps] as $index => $step) {
+				if ($after !== null && $index > 0) $after($index - 1, $value);
+				$operation = $step->branches?->operation($common) ?? $step;
+				if (!$consume && $this->discard_managed_step($slot, $operation, $type)) continue;
+				$value = $this->apply_slot_mutation($operation, $slot, $type);
+			}
+			return $value;
+		}
+		$result = $consume ? $this->function->place($this->carrier_name($last->type) ?? 'i64') : null;
+		$this->visit_destination($first->selected, function (ast_expression $leaf, ?lowered_label $missing, bool $truth, ?lowered_label $false)
+			use ($branches, $last, $steps, $result, $after) {
+			$write = $branches->operation($leaf);
+			$type = $branches->payload($leaf) ?? $leaf->type_def();
+			$deliver = function (int|string $word) use ($result, $leaf, $type, $last) {
+				if ($result === null) return;
+				$this->function->store($result, $this->convert_word($last->type, $type, $last->conversion($leaf), $word));
+			};
+			$tail = array_map(fn($step) => $step->branches?->operation($leaf) ?? $step, $steps);
+			if ($leaf instanceof ast_index_expression) {
+				if (Lowered_Declarations::owned_text_storage($type) !== null) $this->indexed_text_result($write, $leaf, $missing, $truth, $false, $tail);
+				else $this->selected_index_word($leaf, $write, $tail, $deliver, $missing, $truth, $false, $after);
+				return;
+			}
+			if ($leaf instanceof prepared_mutation) {
+				if ($result === null && (Lowered_Declarations::handle($type) || Lowered_Declarations::owned_text_storage($type) !== null
+					|| Resolved_Value::record_layout($type) === $type || vector_storage_kind::of($type) === vector_storage_kind::integers
+					|| self::word_hash_storage($type) !== null)) {
+					$this->mutation_snapshot($leaf, null, [$write, ...$tail], $missing ?? $false, $truth || $false !== null, $after);
+					return;
+				}
+				$deliver($this->mutation_word($leaf, $result !== null, [$write, ...$tail], $truth ? $missing : $false, $after));
+				return;
+			}
+			$slot = $this->field_write_destination($leaf);
+			if ($missing !== null) $this->test_destination($leaf, $slot, $missing, $truth);
+			if ($false !== null) $this->test_destination($leaf, $slot, $false, true);
+			if ($branches->payload($leaf) !== null) {
+				if (carrier_storage::of($leaf->type_def()) === carrier_storage::nullable_text) {
+					$this->selected_text_payload($slot, [$write, ...$tail], $after);
+					return;
+				}
+				$slot = $this->function->field($slot, 'payload');
+			}
+			$word = 0;
+			foreach ([$write, ...$tail] as $index => $step) {
+				if ($after !== null && $index > 0) $after($index - 1, $word);
+				if ($result === null && $this->discard_managed_step($slot, $step, $type)) continue;
+				$word = $this->apply_slot_mutation($step, $slot, $type, $this->integer_element($type) ? $leaf->local_binding() : null);
+			}
+			$deliver($word);
+		});
+		return $result === null ? 0 : $this->function->load($result);
+	}
+
+	/** Commit a managed assignment in the arm that owns the receiver, without copying a discarded owner. */
+	private function discard_managed_step(scalar_place $slot, ast_statement $write, type_definition $type): bool
+	{
+		if (Lowered_Declarations::handle($type)) $this->assign_owner($slot, $write->value, $write->conversion());
+		elseif (vector_storage_kind::of($type) === vector_storage_kind::integers || self::word_hash_storage($type) !== null) {
+			$this->function->define(scalar_opcode::collection_assign, [$slot, $this->scalar_collection_operand($write->value)]);
+		} elseif (Lowered_Declarations::owned_text_storage($type) !== null) {
+			if ($write->string_append ?? false) $this->append_string_compound($slot, $write);
+			else $this->replace_string($slot, $write->value, $write->conversion(), $write->replacement);
+		} elseif (Resolved_Value::record_layout($type) === $type) $this->assign_record($write, $slot);
+		else return false;
+		return true;
+	}
+
+	/** Commit each step back to a reserved text carrier before evaluating the next RHS.
+	 * @param list<ast_statement> $writes */
+	private function selected_text_payload(scalar_place $slot, array $writes, ?\Closure $after = null): scalar_place
+	{
+		$text = $this->string_literal_slot('');
+		if ($writes[0]->string_append ?? false) $this->function->define(scalar_opcode::result_copy_payload, [$text, $slot]);
+		foreach ($writes as $i => $step) {
+			if ($step->string_append ?? false) $this->append_string_compound($text, $step);
+			else $this->replace_string($text, $step->value, $step->conversion(), $step->replacement);
+			$this->function->instructions[] = new lowered_nullable_string_write($slot, $text);
+			if ($after !== null) $after($i, $text);
+		}
+		return $text;
+	}
+
+	/**
+	 * Keep the selected owner or text alive beyond its branch scope.
+	 * @param list<ast_storage_write> $steps
+	 */
+	private function selected_snapshot(ast_storage_write $first, array $steps, ?\Closure $commit, ?\Closure $after): ?scalar_place
+	{
+		if (($common = $first->branches->common_slot) !== null) {
+			$slot = $this->selected_reference($first->selected);
+			$writes = array_map(fn($step) => $step->branches?->operation($common) ?? $step, [$first, ...$steps]);
+			return $this->commit_managed_steps($slot, $common->type_def(), $writes, $commit, $after);
+		}
+		$type = $first->branches->type;
+		$text = Lowered_Declarations::owned_text_storage($type) !== null;
+		$owner = Lowered_Declarations::handle($type);
+		$vector = vector_storage_kind::of($type) === vector_storage_kind::integers;
+		$hash = self::word_hash_storage($type);
+		if ($commit === null) $result = null;
+		elseif ($text) $result = $this->string_literal_slot('');
+		elseif ($owner) $result = $this->empty_shared_slot();
+		elseif ($vector) $result = $this->open_vector_slot($this->function->place('vector'));
+		elseif ($hash !== null) {
+			$result = $this->hash_slot($type, $hash);
+			$this->function->define(scalar_opcode::hash_init, [$result]);
+			$this->guard_native_slot($result);
+		} else $result = $this->record_slot($type);
+		$this->visit_destination($first->selected, function (ast_expression $leaf, ?lowered_label $missing, bool $truth, ?lowered_label $false)
+			use ($first, $steps, $commit, $result, $text, $owner, $vector, $hash, $after) {
+			$write = $first->branches->operation($leaf);
+			$tail = array_map(fn($step) => $step->branches?->operation($leaf) ?? $step, $steps);
+			if ($leaf instanceof ast_index_expression && $text) {
+				$value = $this->indexed_text_result($write, $leaf, $missing, $truth, $false, $tail, $after);
+			} elseif ($leaf instanceof ast_index_expression && $owner) {
+				$value = $this->indexed_owner_result($write, $leaf, $tail, $after, $missing, $truth, $false);
+			} elseif ($leaf instanceof prepared_mutation) {
+				$value = $this->mutation_snapshot($leaf, $commit, [$write, ...$tail], $missing ?? $false, $truth || $false !== null, $after);
+			} else {
+				$slot = $this->field_write_destination($leaf);
+				if ($missing !== null) $this->test_destination($leaf, $slot, $missing, $truth);
+				if ($false !== null) $this->test_destination($leaf, $slot, $false, true);
+				if ($text && carrier_storage::of($leaf->type_def()) === carrier_storage::nullable_text) {
+					$value = $this->selected_text_payload($slot, [$write, ...$tail], $after);
+				} else $value = $this->commit_managed_steps($slot, $leaf->type_def(), [$write, ...$tail], $commit, $after);
+			}
+			if ($result === null) return;
+			if ($text) $this->store_string($result, $value, owned: true);
+			elseif ($owner) $this->function->instructions[] = lowered_owner_write::publish($result, false, $value, consume: true);
+			elseif ($vector || $hash !== null) $this->function->define(scalar_opcode::collection_move_replace, [$result, $value]);
+			else $this->copy_record($result, $value, physical_operation::commit, move_strings: true);
+		});
+		return $result;
+	}
+
+	/** Each selected arm writes the destination before releasing its temporaries. */
+	private function write_conditional(ast_selection_expression $site, \Closure $write): void
+	{
+		$deliver = $write;
+		$write = function (ast_expression $arm, int $conversion) use ($deliver) {
+			if ($arm->completion() === return_behavior::no_continuation) $this->discard_expression($arm);
+			else $deliver($arm, $conversion);
+		};
 		$this->begin_flow();
 		if ($site instanceof ast_match_expression) {
 			$end = $this->label('selected');
@@ -662,10 +916,16 @@ trait Lowered_Selection
 		$this->function->instructions[] = $done;
 	}
 
-	/** Write required vector arms using their already resolved, identical value type.
+	/** Full selections deliver an independently evaluated arm. Elvis reuses its tested operand. */
+	private static function explicit_selection(ast_expression $source): bool
+	{
+		return $source instanceof ast_selection_expression && !($source instanceof ast_ternary_expression && $source->when_true === null);
+	}
+
+	/** Write required collection arms using their already resolved, identical value type.
 	 * @param \Closure(ast_expression): void $write
 	 */
-	private function write_vector_conditional(ast_ternary_expression $source, \Closure $write): void
+	private function write_collection_conditional(ast_selection_expression $source, \Closure $write): void
 	{
 		$this->write_conditional($source, function (ast_expression $arm, int $conversion) use ($write) {
 			if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($arm);
@@ -676,8 +936,8 @@ trait Lowered_Selection
 	/** A throwing arm has no value type and never writes the destination. */
 	private function write_selected_value(scalar_place $place, ast_expression $value): void
 	{
-		if ($value instanceof ast_throw_expression) {
-			$this->throw_selected_expression($value);
+		if ($value->completion() === return_behavior::no_continuation) {
+			$this->discard_expression($value);
 			return;
 		}
 		$this->function->store($place, $this->value($value));
@@ -700,14 +960,16 @@ trait Lowered_Selection
 			? $this->native_truth($type, new lowered_runtime_argument('float64_bits', $word), cpp_adapter_mode::value) : $word;
 		$this->short_selection($truth,
 			fn() => $this->function->store($result, $this->convert_word($target, $type, $conversion, $word)),
-			fn() => $this->function->store($result, $this->word_operand($target, $site->when_false, $site->false_conversion)));
+			fn() => $site->when_false->completion() === return_behavior::no_continuation
+				? $this->discard_expression($site->when_false)
+				: $this->function->store($result, $this->word_operand($target, $site->when_false, $site->false_conversion)));
 		return $this->function->load($result);
 	}
 
 	/** Commit only the selected value to shared result storage. */
 	private function selection(ast_expression $e): string
 	{
-		if (!$e instanceof ast_ternary_expression && !$e instanceof ast_match_expression) return $this->truth_word($e);
+		if (!$e instanceof ast_selection_expression) return $this->truth_word($e);
 		if ($e instanceof ast_ternary_expression && $e->when_true === null && !$e->type_def() instanceof record_type_definition) {
 			return $this->short_word($e);
 		}
@@ -717,7 +979,7 @@ trait Lowered_Selection
 		if ($type instanceof record_type_definition && $this->initialize_from_optional_record($place, $e)) return $this->function->load($place);
 		if ($e instanceof ast_ternary_expression) {
 			$this->write_conditional($e, function (ast_expression $arm, int $conversion) use ($place, $type) {
-				if ($conversion === value_conversion::identity || $arm instanceof ast_throw_expression) {
+				if ($conversion === value_conversion::identity) {
 					$this->write_selected_value($place, $arm);
 					return;
 				}

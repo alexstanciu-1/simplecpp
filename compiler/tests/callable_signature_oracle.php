@@ -37,7 +37,10 @@ if ($old_leaf->get() !== null || $old_input->get() !== null) throw new RuntimeEx
 // Retaining the prepared signature alone must allow the canonical owner to expire.
 [$declared] = declared_types('Holder', ['int(int)']);
 $signature = $declared->signature;
-$observer = WeakReference::create(callable_signature_index::element($signature));
+if (callable_signature_index::element($signature) !== $declared) throw new RuntimeException('Parameter did not reuse the canonical owner');
+$observer = WeakReference::create($declared);
+unset($declared);
+gc_collect_cycles();
 if ($observer->get() !== null) throw new RuntimeException('Live components pinned a canonical owner');
 $replacement = callable_signature_index::element($signature);
 if ($replacement !== callable_signature_index::element($signature) || $observer->get() !== null) {

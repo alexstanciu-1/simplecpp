@@ -307,7 +307,10 @@ IR;
 		$label = substr($id, 1);
 		$text = "  $id.same = icmp eq ptr $src, $dst\n  br i1 $id.same, label %$label.done, label %$label.transfer\n$label.transfer:\n";
 		$parts = $source->type === 'string_parts_builder';
-		if ($move) {
+		if ($move && !$parts && !$this->element_binding(compact_buffer::child($key))->trivial) {
+			$commit = $this->owner_commit($key, $ops);
+			$text .= "  call void $commit(ptr $dst, ptr $src)\n";
+		} elseif ($move) {
 			$bytes = compact_buffer::bytes($key) + ($parts ? 8 : 0);
 			$text .= "  call void $ops.drop(ptr $dst)\n  call void @llvm.memcpy.p0.p0.i64(ptr $dst, ptr $src, i64 $bytes, i1 false)\n";
 			$text .= $parts ? $this->builder_init($source->type, $src) : "  call void $ops.init(ptr $src)\n";

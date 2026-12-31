@@ -6,7 +6,6 @@ use scpp\compiler\{ast_generic_record_declaration, entry_target, flavor, Lowerin
 
 require_once __DIR__ . '/../../../boot.php';
 
-putenv('SCPP_SHARED_GENERICS=unified');
 $size = (int)($argv[1] ?? 3);
 $source = <<<'PHS'
 data struct Box<T> {
@@ -49,12 +48,13 @@ foreach ($file->declaration_nodes as $family) {
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
 (new Lowering_Publication($program))->finish();
 
-// One symbolic declaration, private initializer facts, and a real source fallback.
+// One symbolic declaration, private initializer facts, and an explicitly specialized method.
 $sample = <<<'PHS'
 data struct Wrapper<T> {
     public int $n = 8;
     public vector<int> $numbers = [1, -2];
     public T $value;
+    #[Specialize]
     public function noisy(): T { echo "read"; return $this->value; }
     public function silent(): T { return $this->value; }
 }

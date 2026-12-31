@@ -7,12 +7,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/input"
 php "$src/cases.php" "$work/input"
+php "$src/../specialize.php" "$work/input" "$work/specialized"
 for backend in cpp llvm; do
     for mode in spec shared visible inline; do
-        sharing=1
-        if [[ $mode == spec ]]; then sharing=0; fi
+        input="$work/input"
+        if [[ $mode == spec ]]; then input="$work/specialized"; fi
         out="$work/$backend$mode"
-        SCPP_SHARED_GENERICS=$sharing SCPP_GENERIC_VISIBILITY=$mode php compiler/tools/lowered_ir.php "$backend" "$work/input/module.json" "$out"
+        SCPP_GENERIC_VISIBILITY=$mode php compiler/tools/lowered_ir.php "$backend" "$input/module.json" "$out"
         flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -O2 -fsanitize=address,undefined -fno-sanitize-recover=all)
         objects=()
         while read -r f; do
@@ -31,7 +32,7 @@ for backend in cpp llvm; do
                 cat "$work/stdout" "$work/stderr"; exit 1;
             }
         done
-        if [[ $sharing == 1 ]]; then
+        if [[ $mode != spec ]]; then
             nm -g --defined-only "${objects[@]}" | awk '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != 35) exit 1}'
         fi
         echo "$backend $mode passed"

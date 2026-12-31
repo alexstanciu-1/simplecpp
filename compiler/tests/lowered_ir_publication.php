@@ -122,3 +122,10 @@ foreach ([false, true] as $llvm) {
 		throw new \RuntimeException('Stale checked conversion after final use was removed');
 	}
 }
+
+$source = 'function check(string $s):bool { return $s === "live" && "ab" < $s; } echo check("live");return 0;';
+$prepared = (new Source_Frontend())->prepare(new source_file('literal.phs', $source, flavor::php), new entry_target(31));
+$dump = (new Lowering_Publication($prepared))->finish()['']->symbols['func:check']->body->dump();
+if (!str_contains($dump, 'compare.literal.equal p0, bytes.6c697665') || !str_contains($dump, 'compare.literal.ordered bytes.6162, p0')) {
+	throw new \RuntimeException('Literal comparison lost mode or operand order');
+}

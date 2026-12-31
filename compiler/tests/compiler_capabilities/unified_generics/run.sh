@@ -5,7 +5,6 @@ src=compiler/tests/compiler_capabilities/unified_generics
 build=${1:-build/clang}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-export SCPP_SHARED_GENERICS=unified
 mkdir "$work/input"
 cp "$src/module.json" "$src"/*.phs "$work/input/"
 php "$src/verify.php" "$work"

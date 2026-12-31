@@ -16,13 +16,17 @@ final class Cpp_Record_Encoding
 	}
 
 	/** Visit an ordered struct slot synchronously. External encoders retain value-read semantics unless they guarantee a stable source. */
-	public static function vector_walk(native_sequence_type $vector, string $source): string
+	public static function vector_walk(native_sequence_reader_type $vector, string $source): string
 	{
 		$count = $vector->lower_cpp_cardinality(collection_cardinality::count, $source);
 		$read = $vector->lower_cpp_element_read($source, 'i');
-		$method = self::method($vector->write_type());
+		$method = self::method($vector->collection_element());
+		$visit = "($read).$method(out);";
+		if ($vector instanceof native_sequence_slot_type) {
+			$slot = $vector->lower_cpp_element_slot($source, 'i');
+			$visit = "if (out.stable_record_elements()) $slot.$method(out);\n        else $visit";
+		}
 		return "out.sequence($count);\n    for (::scpp::int64 i = 0, count = $count; i < count; ++i) {\n"
-			. "        if (out.stable_record_elements()) ($source).scpp_escape_read_slot(i).$method(out);\n"
-			. "        else ($read).$method(out);\n    }\n    out.end_array();";
+			. "        $visit\n    }\n    out.end_array();";
 	}
 }

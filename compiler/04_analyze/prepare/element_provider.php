@@ -42,17 +42,43 @@ final class Element_Provider
 			&& self::composed_record($payload) && Lifetime_Evidence::guarded_payload($payload);
 	}
 
+	/** An absent slot must be inert before the fallback constructs a new value in place. */
+	public static function presence(type_definition $type): ?string
+	{
+		if (!Resolved_Value::allows_absence($type)) return 'always';
+		if (Generic_Policy::projected_locals() && Physical_Storage::published_optional_text($type)
+			&& Physical_Storage::describe($type, physical_position::value)?->representation === physical_representation::tagged
+			&& self::range($type)) return 'text';
+		$payload = Resolved_Value::implicit_nullable_payload($type);
+		return $payload && Physical_Storage::direct_field_word($payload) ? 'word' : null;
+	}
+
 	/** A borrow can address a complete provider even when no fixed temporary can hold its value. */
 	public static function borrow(type_definition $type): bool
 	{
 		if (self::fixed_slot($type)) return true;
 		if (!Generic_Capabilities::supports_element($type)) return false;
-		if ($type instanceof nullable_type_definition) {
-			return $type instanceof nullable_record_type_definition || $type->payload_type instanceof retained_element_provider
-				|| $type->operand_payload()->scalar_kind() === value_kind::string;
+		if (value_projection::resolve($type) === value_projection::nullable) {
+			$payload = $type->operand_payload();
+			return $type instanceof nullable_record_type_definition || $payload instanceof retained_element_provider
+				|| $payload->scalar_kind() === value_kind::string;
 		}
 		return $type instanceof record_type_definition || $type instanceof retained_element_provider
-			|| $type instanceof native_field_value || $type instanceof owned_callable_type || $type->integer_value_bits() === 64;
+			|| $type instanceof native_field_value || $type instanceof stored_callable_source || $type->integer_value_bits() === 64;
+	}
+
+	/** An inline destination replaces one scalar independently of managed siblings. */
+	public static function writable_leaf(type_definition $type): bool
+	{
+		return $type->scalar_kind() !== null && Physical_Storage::lifetime($type)?->can_replace();
+	}
+
+	/** Borrow a live product in place. Managed siblings need no copy or retirement. */
+	public static function writable_product(type_definition $element): bool
+	{
+		return $element instanceof record_type_definition && $element->declaration->kind === record_kind::structure
+			&& $element->supports_inline_layout() && !$element->declaration->is_restricted_union
+			&& !($element->storage_facts() & (Value_Storage::AUTHORED_DROP_MASK | Value_Storage::IN_PLACE_ONLY));
 	}
 
 	/** Member operations can project a composed record independently of its range layout. */
@@ -67,35 +93,46 @@ final class Element_Provider
 		return Physical_Storage::owner_offsets($type) && self::composed_record($type);
 	}
 
-	/** Charge one additional acquisition alongside all snapshots live at the replacement. */
+	/** Reserve the incoming copy and displaced record alongside the live snapshots. */
 	public static function staged_replacement(type_definition $type, int $snapshots /** uint32 */): bool
 	{
-		return self::composed_record($type) && Physical_Storage::fits_record($type, $snapshots + 1);
+		return self::record_transfer($type) && Physical_Storage::fits_record($type, $snapshots + 2);
+	}
+
+	/** A whole record can publish member operations independently of the collection storage profile. */
+	public static function record_transfer(type_definition $type): bool
+	{
+		if (self::composed_record($type)) return true;
+		if (!self::writable_product($type) || !Lifetime_Evidence::product($type)
+			|| !Generic_Capabilities::supports_element($type) || !self::members($type->declaration)) return false;
+		$lifetime = Physical_Storage::lifetime($type);
+		return $lifetime?->can_acquire() && $lifetime->can_replace() && $lifetime->can_retire();
 	}
 
 	/** A fixed ABI recipe. Materializing a snapshot also requires a separate size and alignment check. */
 	public static function fixed_slot(type_definition $type): bool
 	{
-		if ($type instanceof generic_parameter_type || $type === type_bool::instance() || generic_call_binding::storage_provider($type) !== null) return true;
+		// A copy descriptor can exist without a complete Element lifetime, including on an open collection.
+		if (!Generic_Capabilities::supports_element($type)) return false;
+		if ($type instanceof generic_parameter_type || $type->scalar_kind() === value_kind::boolean || generic_call_binding::storage_provider($type) !== null) return true;
 		if ($type instanceof native_module_value) {
 			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
 			return $profile && $profile['inert_default'] && !$profile['fallible_copy'] && $type->supports_value_copy()
 				&& Physical_Storage::fits_snapshot($type);
 		}
 		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
-		if ($type instanceof nullable_type_definition) {
+		if (value_projection::resolve($type) === value_projection::nullable) {
 			$payload = $type->operand_payload();
-			return $payload === type_bool::instance() || type_registry::is_numeric_scalar($payload)
-				|| ($payload instanceof enum_type_definition && Generic_Capabilities::supports_element($type));
+			return Physical_Storage::normalized_word_slot($payload) || $payload instanceof enum_type_definition;
 		}
 		if ($owner = Resolved_Value::record_owner($type)) return Resolved_Value::storage_mode($owner) !== value_storage_mode::unique
 			&& !$owner->payload->exception_descendant();
 		if (!$type instanceof record_type_definition || $type->base() || $type->declaration->is_restricted_union
 			|| $type->declaration instanceof ast_payload_enum_declaration || $type->declaration->method('__destruct')) return false;
 		$fields = $type->declaration->fields;
-		if (count($fields) === 1 && current($fields)->type_def() === type_string::instance()) return true;
+		if (count($fields) === 1 && current($fields)->type_def()->scalar_kind() === value_kind::string) return true;
 		return count($fields) > 0 && count($fields) <= 3 && array_all($fields, static fn($f): bool =>
-			$f->type_def() === type_bool::instance() || type_registry::is_numeric_scalar($f->type_def()));
+			Physical_Storage::normalized_word_slot($f->type_def()));
 	}
 
 	/** An open product has no native layout yet. Require each leaf promise now.
@@ -150,18 +187,15 @@ final class Element_Provider
 		}
 		$value = $arguments->collection_element();
 		$key = $arguments->collection_key();
-		$family = $arguments->collection_family();
-		$scalar_reset = match ($family) {
-			'vector' => type_registry::AUTHORED_SCALAR_VECTOR_RESET,
-			'hash' => type_registry::AUTHORED_SCALAR_HASH_RESET,
-			default => false,
-		};
+		// The source grant supplies the reset recipe. Keyed storage has an independent key lifetime.
+		$scalar_reset = $key === null ? type_registry::AUTHORED_SCALAR_VECTOR_RESET : type_registry::AUTHORED_SCALAR_HASH_RESET;
 		// The whole hash retires unsigned word keys through their qualified buffer.
-		if ($scalar_reset && $value instanceof default_reset_type && $value->scalar_kind() !== null
-			&& ($key === null || ($key->scalar_kind() !== null && ($key instanceof default_reset_type || $key === type_uint64::instance())))) {
+		$scalar_key = $key === null || ($key instanceof default_reset_type && $key->scalar_kind() !== null)
+			|| ($key->scalar_kind() === value_kind::integer && !$key->integer_is_signed() && $key->integer_value_bits() === 64);
+		if ($scalar_reset && $scalar_key && $value instanceof default_reset_type && $value->scalar_kind() !== null) {
 			return reset_intent::restore_default;
 		}
-		if (type_registry::AUTHORED_TEXT_RECORD_RESET && ($family === 'vector' || ($family === 'hash' && $key === type_string::instance()))
+		if (type_registry::AUTHORED_TEXT_RECORD_RESET && ($key === null || $key->scalar_kind() === value_kind::string)
 			&& self::text_record_reset($value)) {
 			return reset_intent::restore_default;
 		}
@@ -185,7 +219,7 @@ final class Element_Provider
 		if (!$type instanceof record_type_definition || !$type->layout_ready()
 			|| $type->declaration->kind !== record_kind::structure || !self::composed_record($type)) return false;
 		$fields = $type->declaration->fields;
-		return array_any($fields, static fn(ast_instance_field $field): bool => $field->storage_type() === type_string::instance())
+		return array_any($fields, static fn(ast_instance_field $field): bool => $field->storage_type()->scalar_kind() === value_kind::string)
 			&& array_all($fields, static function (ast_instance_field $field): bool {
 				$type = $field->storage_type();
 				return $type instanceof default_reset_type && $type->scalar_kind() !== null;
@@ -199,21 +233,22 @@ final class Element_Provider
 		if (!$arguments) return false;
 		$value = $arguments->collection_element();
 		$key = $arguments->collection_key();
-		if ($value instanceof shared_record_type_definition && $value->required) {
+		if (Resolved_Value::owner_mode($value) === value_storage_mode::shared && !Resolved_Value::allows_absence($value)) {
 			return $key === null || Collection_Transport::matches('reset', 'shared_value_keys', $key);
 		}
 		if ($key === null) return false;
-		if ($key instanceof shared_record_type_definition && $key->required && $key->has_hash_policy()) {
+		if (Resolved_Value::owner_mode($key) === value_storage_mode::shared && !Resolved_Value::allows_absence($key) && $key->has_hash_policy()) {
 			return Collection_Transport::matches('reset', 'shared_key_values', $value);
 		}
-		if ($value instanceof weak_record_type_definition) {
+		if (Resolved_Value::owner_mode($value) === value_storage_mode::weak) {
 			return self::range($value) && Collection_Transport::matches('reset', 'weak_value_keys', $key);
 		}
 		if (!$value instanceof record_type_definition) return false;
 		$inner = self::reset_owner($value);
 		$inner_key = $inner?->collection_key();
 		$inner_value = $inner?->collection_element();
-		return $inner_key !== null && $inner_value instanceof shared_record_type_definition && $inner_value->required && self::range($inner_value)
+		return $inner_key !== null && Resolved_Value::owner_mode($inner_value) === value_storage_mode::shared
+			&& !Resolved_Value::allows_absence($inner_value) && self::range($inner_value)
 			&& Collection_Transport::matches('reset', 'nested_shared_keys', $key, $inner_key);
 	}
 
@@ -254,7 +289,7 @@ final class Element_Provider
 	private static function callback_free_reset_element(type_definition $type): bool
 	{
 		if (!Physical_Storage::lifetime($type)?->can_retire()) return false;
-		if ($type instanceof nullable_type_definition) {
+		if (value_projection::resolve($type) === value_projection::nullable) {
 			return $type->supports_collection_copy() && self::range($type)
 				&& self::callback_free_reset_element($type->operand_payload());
 		}
@@ -317,7 +352,7 @@ final class Element_Provider
 			if ($variant->payloads === []) {
 				if ($empty !== null) return null;
 				$empty = $variant->tag;
-			} elseif (count($variant->payloads) !== 1 || $variant->payloads[0]->type !== type_string::instance()) return null;
+			} elseif (count($variant->payloads) !== 1 || $variant->payloads[0]->type?->scalar_kind() !== value_kind::string) return null;
 		}
 		return $empty;
 	}
@@ -355,13 +390,13 @@ final class Element_Provider
 		}
 		if (generic_call_binding::collection($type)) return false;
 		// An owned target uses the ordinary retained shared slot, independent of its signature.
-		if ($type instanceof owned_callable_type) return Generic_Capabilities::supports_element($type);
+		if ($type instanceof stored_callable_source) return Generic_Capabilities::supports_element($type);
 		if ($type instanceof native_snapshot_value) {
 			if (!isset(type_registry::NATIVE_STORAGE[$type->name]) || !Generic_Capabilities::supports_element($type)) return false;
 			return Physical_Storage::describe($type, physical_position::dense_element)?->geometry->fits_shared_storage(null) === true;
 		}
 		if (self::composed_record($type) || self::scalar_union_slot($type) !== null) return true;
-		if ($type instanceof nullable_type_definition) {
+		if (value_projection::resolve($type) === value_projection::nullable) {
 			if (!$type->supports_collection_copy()) return false;
 			if ($type->operand_payload()->scalar_kind() === value_kind::string) return true;
 		}

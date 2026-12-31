@@ -84,6 +84,24 @@ Use one unchanged source corpus and ordinary Clang throughout. Attach the commit
 | R08 Distribution | SDK and source ZIP | Reproducible packages, installation, dependency manifests, documentation, release CI and distribution permissions reviewed |
 | R09 Candidates | Open | Exact release candidate qualified, approved and published according to the release procedure |
 
+## Beta general operations
+
+- [ ] Integrate `codex/general-operations` at `bccd29a10` on top of PR #252
+  (`db343eb828`). Scope includes physical operations, writable paths, weak-key
+  maps and [GC01–GC15](../general_operations.md), including GC14E and GC14G.
+  Record the merged revision and verify the installed SDKs on that tree.
+- [x] Record branch evidence from GC15. The last dev002 default run passed
+  1,160 tests at 24 jobs. C++ and Runtime 2 LLVM 2 each passed 396 expression
+  cases, including 80 expected diagnostics. Both dependency checks ran strictly.
+- [ ] Resolve or explicitly document the existing specialized reference-layout
+  limitation before freezing support. The supplemental emission matrix has 16
+  `iteration_destinations` and eight `nested_walks` failures on both revisions.
+  Shared controls emit in all 24 cases. Preserve aliasing and exception behavior
+  when borrowing narrow vector slots.
+
+[Ownership relationships and cycle reclamation](../ownership_relationships_and_cycle_reclamation.md)
+remains a future design discussion outside the Beta acceptance criteria.
+
 ## Decisions and evidence still needed
 
 - [ ] **Beta priority 1** — Qualify the [Beta platform baselines](README.md#beta-platform-baselines), including WSL2 separately. Record host, ABI, CPU minimum and installed profile evidence for each target.

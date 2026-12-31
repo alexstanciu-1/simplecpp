@@ -37,7 +37,7 @@ function verify_field_selection(): int {
     $seat = make_seat(2);
     $prior = $seat;
     $seat->n = rebind_seat($seat);
-    if ($seat->n !== 41 || $prior->n !== 2) { return 0; }
+    if ($seat->n !== 3 || $prior->n !== 41) { return 0; }
     $seat->n = 19;
     $prior = $seat;
     capture_seat($seat)->n = rebind_seat($seat);

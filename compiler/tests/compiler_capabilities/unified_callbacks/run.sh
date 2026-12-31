@@ -7,25 +7,28 @@ build=${1:-build/clang}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp "$src"/{ops.phs,main.phs,module.json} "$work/"
+php "$src/../specialize.php" "$work" "$work/spec"
 flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -Icompiler/05_backend/native -O2 -fsanitize=address,undefined -fno-sanitize-recover=all)
 libs=("$build"/libscpp_{llvm_support,json,runtime}.a)
 for backend in cpp llvm; do
     for mode in spec shared visible inline; do
-        export SCPP_SHARED_GENERICS=unified
-        if [[ $mode == spec ]]; then export SCPP_SHARED_GENERICS=0; fi
+        input=$work
+        if [[ $mode == spec ]]; then input="$work/spec"; fi
         out="$work/$backend$mode"
-        SCPP_GENERIC_VISIBILITY=${mode/spec/shared} php compiler/tools/lowered_ir.php "$backend" "$work/module.json" "$out"
+        SCPP_GENERIC_VISIBILITY=${mode/spec/shared} php compiler/tools/lowered_ir.php "$backend" "$input/module.json" "$out"
         for f in "$out"/*/*.ll; do sed -i '/^define /s/\( personality\| {\)/ sanitize_address\1/' "$f"; done
         clang++ "${flags[@]}" "$out"/*/*.{cpp,ll} "$out"/*.cpp "${libs[@]}" -o "$out/run"
         result=$("$out/run")
         [[ $result == '04falsetrue|736false3|12|43|11|12:12|3true' ]] || { echo "unexpected $result"; exit 1; }
-        if [[ $mode != spec ]]; then
-            [[ $(nm --defined-only "$out/run" | grep -c ' T scpp_g_') == 5 ]]
+        if [[ $mode == spec ]]; then
+            [[ $(nm --defined-only "$out/run" | grep -c ' T scpp_g_' || true) == 0 ]]
+        else
+            [[ $(nm --defined-only "$out/run" | grep -c ' T scpp_g_') == 6 ]]
             if [[ $backend == llvm ]]; then
                 [[ $(grep -c '^define internal void @g_callback_' "$out"/*/main.ll) == 4 ]]
             else
                 clang++ "${flags[@]}" -O0 -S -emit-llvm "$out"/*/main.cpp -o "$out/check.ir"
-                [[ $(grep -c '^define .*scpp_generic.*bind.*__invoke' "$out/check.ir") == 6 ]]
+                [[ $(grep -c '^define .*scpp_generic.*bind.*__invoke' "$out/check.ir") == 7 ]]
             fi
         fi
         echo "$backend $mode passed"

@@ -6,6 +6,8 @@ use scpp\compiler\{entry_target, Lowering_Publication, Module_Loader, Program_Fr
 
 require_once __DIR__.'/cases.php';
 require_once __DIR__.'/methods.php';
+require_once __DIR__.'/../specialize.php';
+$specialize = in_array('--specialize', $argv, true);
 
 [, $root] = $argv;
 $compiler = $argv[2] ?? dirname(__DIR__,3);
@@ -33,7 +35,8 @@ foreach ($groups as $family=>[$fn,$cases]) {
 	$dir="$root/$family";
 	mkdir($dir,0777,true);
 	file_put_contents("$dir/module.json",'{"entry":"main.phs","sources":["main.phs","types.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}');
-	file_put_contents("$dir/types.phs",PREAMBLE."\n".$fn);
+	$source = PREAMBLE."\n".$fn;
+	file_put_contents("$dir/types.phs", $specialize ? specialize_fixture($source) : $source);
 	$main=$checks='';
 	$i=0;
 	foreach ($cases as $id=>[$init,$test]) {
@@ -53,7 +56,7 @@ foreach ($groups as $family=>[$fn,$cases]) {
 		}
 	}
 	echo "$family $i $owners $concrete\n";
-	if ($argc===2 && getenv('SCPP_SHARED_GENERICS')!=='0' && ($owners!==substr_count($fn,'function ') || $concrete))
+	if ($argc===2 && ($owners!==substr_count($fn,'function ') || $concrete))
 		throw new RuntimeException("Unexpected implementations for $family");
 }
 if ($total!==536 || count($groups)!==57) throw new RuntimeException("Unexpected application count $total");

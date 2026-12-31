@@ -1,0 +1,24 @@
+class Box { public int $n=2; }
+function pick(bool $flag):bool { echo "P"; return $flag; }
+$a="left";
+$b="right";
+$text=((pick(false) ? $a : $b)="selected string long enough to require storage");
+$b="changed";
+echo $a,":",$b,":",$text,"|";
+$left=new Box();
+$right=new Box();
+$next=new Box();
+$saved=((pick(true) ? $left : $right)=$next);
+$next->n=9;
+echo $left->n,":",$right->n,":",$saved->n;
+$maybe ?Box=null;
+$new=new Box();
+$new->n=6;
+$chosen=(($maybe ?? $right)=$new);
+echo "|",$chosen->n,":",$right->n;
+$labels hash<string,string>=["a"=>"X"];
+$other="fallback";
+$value=((($labels["a"] ?? $other).="A").="B");
+$absent=((($labels["missing"] ?? $other)="new").="C");
+echo "|",$value,":",$labels["a"],":",$absent,":",$other,":",count($labels);
+return 8;

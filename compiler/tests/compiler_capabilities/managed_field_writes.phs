@@ -90,7 +90,7 @@ async function check_owner_fields(bool $fail): int {
     $incoming = new DerivedFieldPayload();
     $incoming->value = 23;
     $registry->current->required = rebind_owner_field($registry, $replacement, $incoming);
-    if ($original->required->value !== 21 || $replacement->required->value !== 23) { return 13; }
+    if ($original->required->value !== 23 || $replacement->required->value !== 22) { return 13; }
 
     $registry->current = $original;
     $replacement->required = $replacement_payload;
@@ -355,7 +355,7 @@ try {
     echo (string)$first->label, ":", (string)$registry->current->label;
 }
 $registry->current->label = rebind_now($registry, $first);
-if ($first->label !== "late" || $replacement->label !== "replacement") { return 11; }
+if ($first->label !== "new" || $replacement->label !== "late") { return 11; }
 $owner_status = await check_owner_fields(cli_argc() === 3);
 if ($owner_status !== 0) { return $owner_status; }
 $borrow_status = check_owner_field_borrows();

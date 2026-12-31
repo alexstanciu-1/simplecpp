@@ -1,0 +1,54 @@
+class Box { public int $n=2; public string $name="start"; }
+function pick(Box $b):Box { echo "P"; return $b; }
+function fallback():int { echo "R"; return 4; }
+$b=new Box();
+$x=(pick($b)->n=5)++;
+$y=(pick($b)->n+=2)++;
+$z=(++pick($b)->n)++;
+echo $x,":",$y,":",$z,":",$b->n,"|";
+$s="abc";
+echo ($s="c"),":",($s.="d"),":",$s,"|";
+$text=($b->name="x");
+$b->name="y";
+echo $text,":",$b->name,"|";
+
+$local int=2;
+$plain=($local=5)++;
+$prefix=(++$local)++;
+echo $plain,":",$prefix,":",$local,"|";
+$a float=1.5;
+echo ($a+=1.0),":",$a++,":",$a,"|";
+$p ?int=null;
+$miss=(int)($p ??= fallback())++;
+$hit=(int)($p ??= fallback())++;
+echo $miss,":",$hit,":",(int)$p,"|";
+
+$left=new Box();
+$right=new Box();
+$right->n=7;
+$saved=($left=$right);
+$left=new Box();
+$right->n=9;
+echo $saved->n,":",$left->n;
+
+$vector vector<int> = [2];
+$otherVector vector<int> = [4];
+$copyVector=($vector=$otherVector);
+$vector[0]++;
+echo "|",$vector[0],":",$copyVector[0];
+$map hash<int,int> = [1=>2];
+$otherMap hash<int,int> = [1=>4];
+$copyMap=($map=$otherMap);
+$map[1]++;
+echo "|",$map[1],":",$copyMap[1];
+
+struct Row { public int $n=1; public string $s="abc"; }
+$row Row;
+$otherRow Row;
+$otherRow->n=3;
+$copyRow=($row=$otherRow);
+$row->n++;
+echo "|",$row->n,":",$copyRow->n,":",$copyRow->s;
+$joined=(($s="foo").="bar");
+echo "|",$s,":",$joined;
+return 8;

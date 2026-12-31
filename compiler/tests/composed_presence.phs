@@ -1,0 +1,15 @@
+function key(string $name):string { echo "K"; return $name; }
+function change(string &$name):int { echo "C"; $name="missing"; return 3; }
+function fallback():int { echo "R"; return 5; }
+$table hash<int,string> = ["zero"=>0];
+$other int=9;
+$hit=($table[key("zero")] ?? $other)++;
+$miss=($table[key("missing")] ?? $other)++;
+echo $hit,":",$miss,":",$table["zero"],":",$other,":",count($table),"|";
+$insert=($table[key("missing")] ??= fallback())++;
+$again=($table[key("missing")] ??= fallback())++;
+echo $insert,":",$again,":",$table["missing"],":",$other,":",count($table);
+$name="zero";
+($table[$name] ?? $other) += change($name);
+echo $name,":",$table["zero"],":",$table["missing"],":",$other;
+return 8;

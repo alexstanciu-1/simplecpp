@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Normalize the implementation route separately from caller visibility. */
+/** Build-wide storage and visibility settings. Only a source declaration can request specialization. */
 final class Generic_Policy
 {
 	/** One build invocation may select the required SDK storage convention. */
@@ -32,7 +32,7 @@ final class Generic_Policy
 		return $previous;
 	}
 
-	/** One physical convention per build, including forced concrete calls. */
+	/** One physical convention per build, including explicit specializations. */
 	public static function compact_buffers(): bool
 	{
 		return self::$compact ?? (getenv('SCPP_COMPACT_BUFFER') === '1');
@@ -58,27 +58,17 @@ final class Generic_Policy
 		return (bool)(self::$sparse & 4);
 	}
 
-	public static function cache_key(string $policy): string
+	/** Persisted outputs include visibility. Resident builds track visibility per source. */
+	public static function cache_key(): string
 	{
-		if (self::$sparse !== 7) $policy .= '-sparse-' . self::$sparse;
-		return self::compact_buffers() ? "compact-v1-$policy" : $policy;
+		$key = self::compact_buffers() ? 'physical-v3-compact' : 'physical-v3';
+		return self::$sparse === 7 ? $key : $key . '-sparse-' . self::$sparse;
 	}
 
-	public static function route(): string
+	public static function visibility(): string
 	{
-		return match (getenv('SCPP_SHARED_GENERICS')) {
-			false, '', '1', 'unified' => 'unified',
-			default => '',
-		};
-	}
-
-	/** Both project caches include the resolved visibility policy. */
-	public static function current(): string
-	{
-		$route = self::route();
-		if ($route === '') return '';
 		$mode = getenv('SCPP_GENERIC_VISIBILITY') ?: 'visible';
-		return 'unified-' . ($mode === 'visible' || $mode === 'inline' ? $mode : 'shared');
+		return $mode === 'visible' || $mode === 'inline' ? $mode : 'shared';
 	}
 }
 
@@ -153,7 +143,7 @@ final class Project_Changes
 		ksort($modules, \SORT_STRING);
 		sort($optimize_functions, \SORT_STRING);
 		return new project_input_snapshot(\PHP_VERSION, $session->entry_key(), $session->reflection, $session->type_availability->general_api,
-			$session->group_async_methods, $session->cpp_namespace, $modules, $other_inputs, array_values(array_unique($optimize_functions)), Generic_Policy::cache_key(Generic_Policy::current()));
+			$session->group_async_methods, $session->cpp_namespace, $modules, $other_inputs, array_values(array_unique($optimize_functions)), Generic_Policy::cache_key() . '-' . Generic_Policy::visibility());
 	}
 
 	/** The read second and the preceding second are ambiguous, as are future file timestamps. */

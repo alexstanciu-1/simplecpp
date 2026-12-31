@@ -98,9 +98,10 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify($before === serialize($entry), 'Lowering mutated prepared facts');
 	verify(!str_contains($cpp, 'scpp/arithmetic.hpp'), 'Updates added an unnecessary helper');
 	$fixtures[$flavor->name] = ['cpp' => $cpp, 'stdout_hex' => bin2hex('ABFFFHHH')];
-	foreach (['echo ' . $x . '++;', 'echo ++' . $x . ';', '++' . $x . '++;'] as $invalid) {
-		rejects(fn() => $prepare($decl('1.0') . $invalid . 'return 8;'), 'Expected');
-	}
+	$captured = $decl('1.0') . 'echo (int)(++' . $x . '); echo (int)(' . $x . '++);echo (int)' . $x . ';return 8;';
+	$fixtures[$flavor->name . '_captured'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($captured)),
+		'stdout_hex' => bin2hex('223')];
+	rejects(fn() => $prepare($decl('1.0') . '++' . $x . '++;return 8;'), 'Expected');
 	// A previous literal must not survive the update as a known-value conversion fact.
 	$entry = $prepare($decl('9223372036854775808.0') . $x . '++; echo (int)' . $x . '; return 8;');
 	$fixtures[$flavor->name . '_stale_fact'] = ['cpp' => Lowered_Cpp_Program::standalone($entry),

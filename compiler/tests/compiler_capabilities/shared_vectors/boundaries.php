@@ -46,7 +46,6 @@ $expected = [
 	'EEEEEEEEAALEEEEEEEEEEEE' => ['vector<bool>'],
 	'EEEEEEEEAAAEEEEEEELLEEE' => ['weak<S>'],
 ];
-putenv('SCPP_SHARED_GENERICS=1');
 foreach ($baseline as $row => $types) foreach ($types as $t) {
 	$seen = '';
 	foreach ($probes as $i => $probe) {

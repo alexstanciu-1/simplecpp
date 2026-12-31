@@ -52,9 +52,14 @@ trait Scalar_Llvm_Function
 		}
 		$count = self::operand($step->arguments[3]);
 		$op = $step->op === scalar_opcode::shift_left ? 'shl' : ($signed ? 'ashr' : 'lshr');
-		$text = "  %$id.ok = icmp ult i64 $count, $bits\n  br i1 %$id.ok, label %$id.shift, label %$id.fail\n$id.fail:\n"
+		$text = '';
+		if (is_string($bits)) {
+			$text = "  %$id.bytes = load i64, ptr %$bits\n  %$id.bits = shl i64 %$id.bytes, 3\n";
+			$bits = "%$id.bits";
+		}
+		$text .= "  %$id.ok = icmp ult i64 $count, $bits\n  br i1 %$id.ok, label %$id.shift, label %$id.fail\n$id.fail:\n"
 			. $flow->call('void @scpp_generic_integer_error(i32 3)', '', $actions) . "  unreachable\n$id.shift:\n";
-		if ($bits === 64) return $text . "  %$id = $op i64 $value, $count\n";
+		if (is_string($bits) || $bits === 64) return $text . "  %$id = $op i64 $value, $count\n";
 		return $text . "  %$id.n = trunc i64 $count to i$bits\n  %$id.input = trunc i64 $value to i$bits\n"
 			. "  %$id.raw = $op i$bits %$id.input, %$id.n\n  %$id = $extend i$bits %$id.raw to i64\n";
 	}
@@ -181,11 +186,19 @@ trait Scalar_Llvm_Function
 			}
 			if ($s->word) {
 				$word = self::operand($s->word);
+				$read = "%$id.small";
+				$status = '';
+				if ($s->op === 'lookup') {
+					$read = "%$id.narrow_hit";
+					$slot = self::operand($s->slot);
+					$status = "  %$id.hit = icmp ne ptr %$id, null\n  %$id.present = zext i1 %$id.hit to i64\n"
+						. "  store i64 %$id.present, ptr $slot\n  $read = and i1 %$id.hit, %$id.small\n";
+				}
 				$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 				return "  %$id.width = load i64, ptr %$s->stride\n  %$id.small = icmp ult i64 %$id.width, 8\n"
 					. "  %$id.sink = select i1 %$id.small, ptr $word, ptr $out\n"
 					. $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr null, ptr %$id.sink)", $id, $actions)
-					. "  %$id.bytes = select i1 %$id.small, i64 %$id.width, i64 0\n"
+					. $status . "  %$id.bytes = select i1 $read, i64 %$id.width, i64 0\n"
 					. "  call void @llvm.memmove.p0.p0.i64(ptr $out, ptr $word, i64 %$id.bytes, i1 false)\n";
 			}
 			return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
@@ -510,8 +523,8 @@ $id.managed:\n";
 				$text .= "  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
-			if ($step instanceof element_key_hash) {
-				$id = $flow->name('hash');
+			if ($step instanceof element_observation) {
+				$id = $flow->name('observe');
 				$text .= "  %$id = call i64 %{$step->provider}(ptr %{$step->input->name}) nounwind\n  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
@@ -572,7 +585,13 @@ $id.managed:\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_member) {
-				$text .= "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $step->offset\n";
+				$offset = $step->offset;
+				if (is_string($offset)) {
+					$id = $flow->name('member');
+					$text .= "  %$id = load i64, ptr %$offset\n";
+					$offset = "%$id";
+				}
+				$text .= "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $offset\n";
 				continue;
 			}
 			if ($step instanceof lowered_field_commit) {
@@ -615,6 +634,15 @@ $id.managed:\n";
 					$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 					$size = $flow->name('width');
 					$text .= "  %$size = load i64, ptr %$step->descriptor\n  call void @llvm.memmove.p0.p0.i64(ptr %$to, ptr %$from, i64 %$size, i1 false)\n";
+					continue;
+				}
+				if ($step->member !== null) {
+					$id = $flow->name('member');
+					$text .= "  %$id.mode = getelementptr {i64, i1}, ptr %$step->member, i32 0, i32 1\n"
+						. "  %$id.normalized = load i1, ptr %$id.mode\n  br i1 %$id.normalized, label %$id.word, label %$id.assign\n$id.word:\n"
+						. Llvm_Generics::integer_access($flow, $to, $from, $step->descriptor, false)
+						. "  br label %$id.done\n$id.assign:\n" . $flow->call("void %$assign$args", '', $actions)
+						. "  br label %$id.done\n$id.done:\n";
 					continue;
 				}
 				$text .= match ($step->action) {
@@ -1372,7 +1400,9 @@ $id.managed:\n";
 			if ($step->op->is_error_operation()) {
 				$type = $step->arguments[0]->type;
 				$symbol = 'scpp_' . match ($step->op) {
-					scalar_opcode::result_success, scalar_opcode::result_failure => in_array($type, ['result_string', 'result_bool_t', 'result_float64', 'result_vector_string', 'optional_sequence', 'optional_owner_hash'], true) ? $type . '_' . ($step->op === scalar_opcode::result_success ? 'success' : 'failure') : $step->op->name,
+					scalar_opcode::result_success, scalar_opcode::result_failure => (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type])
+						|| in_array($type, ['result_string', 'result_bool_t', 'result_float64', 'result_vector_string'], true))
+						? $type . '_' . ($step->op === scalar_opcode::result_success ? 'success' : 'failure') : $step->op->name,
 					scalar_opcode::result_present => $type . '_present',
 					scalar_opcode::optional_collection_payload => $type . '_payload',
 					scalar_opcode::result_copy_payload => $step->arguments[1]->type . '_copy_payload',
@@ -1829,12 +1859,26 @@ $id.managed:\n";
 		if (str_starts_with($place->type, 'bytes_')) return '[' . substr($place->type, 6) . ' x i8]';
 		if (str_starts_with($place->type, 'hash_')) return 'ptr';
 		if (isset(type_registry::NATIVE_STORAGE[$place->type])) return self::native_storage_type($place->type);
-		if (in_array($place->type, ['vector_bool_t', 'vector_float64', 'vector_vector_nullable_string', 'vector_hash_nullable_string_string', 'vector_vector_regex_offset_capture', 'vector_hash_regex_offset_capture_string', 'vector_vector_regex_nullable_offset_capture', 'vector_hash_regex_nullable_offset_capture_string', 'vector_nullable_string', 'vector_regex_nullable_offset_capture', 'vector_regex_offset_capture', 'vector_vector_string', 'vector_hash_string_string'], true)) return '[3 x i64], align 8';
+		if (in_array($place->type, self::THREE_WORD_VECTORS, true)) return '[3 x i64], align 8';
 		if ($place->buffer !== null) return self::owner_storage($place->buffer) . ', align 8';
-		if ($place->type === 'optional_sequence') return '[4 x i64], align 8';
-		if ($place->type === 'optional_owner_hash') return '[2 x i64], align 8';
+		if (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type])) {
+			return '[' . lowered_layout::OPTIONAL_COLLECTION_WORDS[$place->type] . ' x i64], align 8';
+		}
 		if ($place->type === 'exception') return '[2 x ptr]';
-		if (isset(type_registry::OPTIONAL_COLLECTION_HEADERS[$place->type]) || in_array($place->type, ['nullable_process_channel', 'result_process_handle', 'result_process_output', 'result_or_bool_mysqli_result', 'result_or_false_mysqli_result', 'result_or_false_mysqli_stmt', 'result_or_false_mysqli_cursor', 'result_mysqli', 'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event', 'nullable_webview', 'nullable_fcgi_exchange', 'result_curl_handle', 'result_or_false_curl_handle', 'result_curl_response', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'result_file_stamp', 'result_file_pin_handle', 'result_file_lock_handle', 'result_json_document', 'result_json_node', 'nullable_json_parse_error', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'nullable_string', 'result_int64', 'result_dynamic', 'result_mixed', 'result_or_false_vector_regex_offset_capture', 'result_or_false_mixed', 'result_or_false_vector_string', 'hash_string_int64', 'hash_string_string', 'result_or_false_hash_string_int64', 'result_or_false_hash_string_string', 'hash_vector_string_string', 'result_or_false_vector_vector_string', 'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string', 'result_string', 'result_or_bool_string', 'result_vector_string', 'result_or_false_string', 'pending'], true)) return 'ptr';
+		if (isset(type_registry::OPTIONAL_COLLECTION_HEADERS[$place->type]) || in_array($place->type, [
+			'nullable_process_channel', 'result_process_handle', 'result_process_output', 'result_or_bool_mysqli_result',
+			'result_or_false_mysqli_result', 'result_or_false_mysqli_stmt', 'result_or_false_mysqli_cursor', 'result_mysqli',
+			'result_ui_app', 'result_ui_window', 'result_webview', 'nullable_ui_window', 'nullable_ui_event',
+			'nullable_webview', 'nullable_fcgi_exchange', 'result_curl_handle', 'result_or_false_curl_handle',
+			'result_curl_response', 'result_or_false_file_stream', 'text_builder', 'string_parts_builder', 'result_file_stamp',
+			'result_file_pin_handle', 'result_file_lock_handle', 'result_json_document', 'result_json_node',
+			'nullable_json_parse_error', 'result_bool_t', 'result_float64', 'result_or_false_float64', 'nullable_string',
+			'result_int64', 'result_dynamic', 'result_mixed', 'result_or_false_vector_regex_offset_capture',
+			'result_or_false_mixed', 'result_or_false_vector_string', 'result_or_false_hash_string_int64',
+			'result_or_false_hash_string_string', 'result_or_false_vector_vector_string',
+			'result_or_false_vector_hash_string_string', 'result_vector_string', 'result_or_bool_vector_string',
+			'result_string', 'result_or_bool_string', 'result_or_false_string', 'pending'
+		], true)) return 'ptr';
 		if (in_array($place->type, ['sequence', 'vector', 'vector_string'], true)) return '[4 x i64], align 8';
 		if ($place->type === 'string') return self::TEXT_SLOT;
 		if (isset(type_registry::BOXED_STORAGE[$place->type])) return self::native_storage_type($place->type) . ', align ' . type_registry::BOXED_STORAGE[$place->type]['alignment'];

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Canonical core Exception handle; source descendants reach it through settled nominal ancestry. */
-final class type_exception extends inheritable_type_definition implements ordinary_presence_type, nullable_provider, native_field_value
+final class type_exception extends inheritable_type_definition implements ordinary_presence_type, nullable_provider, native_field_value, default_construction_provider
 {
 	use copyable_value_type;
 	use managed_value_storage;
@@ -30,6 +30,11 @@ final class type_exception extends inheritable_type_definition implements ordina
 	}
 
 	/** METHODS */
+	public function default_construction(): default_construction
+	{
+		return default_construction::empty;
+	}
+
 	public function nullable_type(): ?self
 	{
 		if ($this->nullable) return null;
@@ -106,15 +111,17 @@ final class type_exception extends inheritable_type_definition implements ordina
 		if (!$this->nullable && $source instanceof self && $source->nullable) {
 			return value_conversion::require_owner;
 		}
-		if ($source instanceof shared_record_type_definition && $source->payload->exception_descendant()) {
-			return value_conversion::owner_view;
+		if (Resolved_Value::shared_payload($source)?->exception_descendant()) {
+			return !$this->nullable && Resolved_Value::allows_absence($source)
+				? value_conversion::require_owner_view : value_conversion::owner_view;
 		}
 		return parent::prepare_scalar_conversion($value, $context);
 	}
 
 	public function cpp_conversion_adapter(int $conversion /** uint16 */, ?type_definition $source): ?cpp_inline_adapter
 	{
-		return $conversion === value_conversion::owner_view ? Cpp_Shared_View::request($source, $this, false) : null;
+		if ($conversion !== value_conversion::owner_view && $conversion !== value_conversion::require_owner_view) return null;
+		return Cpp_Shared_View::request($source, $this, $conversion === value_conversion::require_owner_view);
 	}
 
 	/** The required and nullable forms share the same retained exception handle. */
@@ -142,7 +149,7 @@ final class type_exception extends inheritable_type_definition implements ordina
 	/** The required and optional root and shared descendants retain both control and view. */
 	public static function uses_handle(type_definition $type): bool
 	{
-		return $type instanceof self || ($type instanceof shared_record_type_definition && $type->payload->exception_descendant());
+		return $type instanceof self || Resolved_Value::shared_payload($type)?->exception_descendant();
 	}
 
 	public static function instance(string $name, string $header, string $handle, string $factory, string $message): self

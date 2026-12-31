@@ -6,6 +6,28 @@ namespace scpp\compiler;
 require_once __DIR__ . '/../native/record_table.php';
 require_once __DIR__ . '/native_record_layout.php';
 
+/** The shared entry point and concrete operations use the same native row declaration. */
+final class Llvm_Table_Policy
+{
+	/** @param array<string,lowered_layout> $layouts */
+	public function __construct(private table_provider $provider, private array $layouts)
+	{
+	}
+
+	/** @param array<string,string> $headers */
+	public function adapter(array &$headers): string
+	{
+		$name = $this->provider->name();
+		$prefix = 'scpp_' . $name;
+		$headers['generic_table'] ??= file_get_contents(__DIR__ . '/../native/generic_table.hpp');
+		$headers[$prefix] ??= "namespace {$prefix}_abi {\n" . Llvm_Native_Record_Layout::declarations([$this->provider->row], $this->layouts) . "}\n";
+		$args = Native_Record_Table::generic_arguments($this->provider);
+		return "namespace {$prefix}_abi {\n"
+			. "extern \"C\" void* scpp_table_$name(int64_t op, const void* t, int64_t index, const void* key, const void* input, void* out) {\n"
+			. "    return scpp_generic::table_operation<$args>(op, t, index, key, input, out);\n}\n}\n";
+	}
+}
+
 /** Native operations for one LLVM record-table layout. Keys use the existing private hash ABI. */
 final readonly class Llvm_Record_Table
 {
@@ -14,8 +36,8 @@ final readonly class Llvm_Record_Table
 	{
 	}
 
-	/** Generate the native record-table adapter for this concrete entry layout. */
-	public function adapter(): string
+	/** Generate the native record-table adapter for this concrete entry layout. @param array<string,string> $headers */
+	public function adapter(array &$headers): string
 	{
 		$table = $this->table;
 		$prefix = 'scpp_' . $table->name;
@@ -24,7 +46,8 @@ final readonly class Llvm_Record_Table
 		$input = $string_key ? 'const key_type* k' : 'key_type k';
 		$k = $string_key ? '*k' : 'k';
 		$policy = $string_key ? 'string_identity' : 'integer_identity';
-		$text = "namespace {$prefix}_abi {\n" . Llvm_Native_Record_Layout::declarations([$table->element], $this->layouts) . "using row = $table->element;\nusing key_type = $key;\n";
+		$headers[$prefix] ??= "namespace {$prefix}_abi {\n" . Llvm_Native_Record_Layout::declarations([$table->element], $this->layouts) . "}\n";
+		$text = "namespace {$prefix}_abi {\nusing row = $table->element;\nusing key_type = $key;\n";
 		if ($table->authored_drop) $text .= "extern \"C\" void {$prefix}_destruct(const void*) noexcept;\n";
 		$value = Native_Record_Table::value($table, $this->layouts, $table->authored_drop ? "{$prefix}_destruct" : 'nullptr');
 		if ($table->optional && $table->authored_drop) {

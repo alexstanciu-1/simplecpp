@@ -116,7 +116,7 @@ final class ast_comparison_chain extends ast_expression
 
 	public function settle_chain(): void
 	{
-		$this->settle_value(type_bool::instance(), null);
+		$this->settle_value(type_registry::boolean(), null);
 	}
 }
 
@@ -131,8 +131,9 @@ enum value_projection
 
 	public static function resolve(type_definition $type): self
 	{
-		if (!$type instanceof carrier_type_definition) return self::plain;
-		return $type->result_protocol()?->projection ?? self::nullable;
+		if (($result = $type->result_protocol()) !== null) return $result->projection;
+		return Resolved_Value::allows_absence($type) && Resolved_Value::storage_mode($type) === value_storage_mode::inline
+			? self::nullable : self::plain;
 	}
 
 	/** A checked scalar is captured by value. Other peers retain their alternative state or managed lifetime. */
@@ -183,7 +184,7 @@ final class prepared_peer_equality
 	/** Distinct strict scalar kinds have a fixed outcome. Other peers need a payload comparator. */
 	public function admitted(flavor $flavor): bool
 	{
-		return $this->execution === null || $this->execution->calculation($this->operator, $this->execution, $flavor) === type_bool::instance();
+		return $this->execution === null || $this->execution->calculation($this->operator, $this->execution, $flavor)?->scalar_kind() === value_kind::boolean;
 	}
 
 	public function settle_operands(type_definition $left, type_definition $right): void
@@ -243,6 +244,8 @@ class ast_binary_expression extends ast_expression
 	public private(set) ast_collection_call|vector_membership|null $membership = null;
 	/** Prepared fact: ordinary binary settlement retains the execution descriptor until reset; key tests leave it absent. */
 	protected ?type_definition $execution_type = null;
+	/** Prepared fact: coalescing tests the selected operand directly. */
+	public private(set) bool $condition_only = false;
 	/** Prepared fact: possible successful payloads of a runtime-dispatched operation. */
 	public private(set) int $result_kinds /** uint16 */ = 0;
 	/** Prepared fact: selected numeric execution; null for operations owned by another path. */
@@ -276,10 +279,29 @@ class ast_binary_expression extends ast_expression
 	}
 
 	/** METHODS */
+	public function possible_kinds(): int /** uint16 */
+	{
+		return $this->result_kinds ?: parent::possible_kinds();
+	}
+
+	/** A primitive calculation preserves a selected inline slot when both operands do. */
+	public function preserves_inline_storage(): bool
+	{
+		return $this->numeric_execution !== null && $this->left->preserves_inline_storage() && $this->right->preserves_inline_storage();
+	}
+
 	public function settle_membership(type_definition $receiver, ?ast_collection_call $probe): void
 	{
 		$this->membership = $receiver instanceof element_membership_type ? $receiver->membership($this->left->type_def()) : $probe;
-		$this->settle_binary(type_bool::instance(), $receiver);
+		$this->settle_binary(type_registry::boolean(), $receiver);
+	}
+
+	/** Presence selects a branch, whose normal completion needs only effects or truth. */
+	public function settle_coalescing_use(bool $condition): void
+	{
+		$this->settle_value($condition ? return_behavior::condition_type() : return_behavior::discarded(true), null);
+		$this->execution_type = $this->left->value_type();
+		$this->condition_only = $condition;
 	}
 
 	/** Publish the result and conversions, with a folded value for integer constant declarations. */
@@ -297,7 +319,7 @@ class ast_binary_expression extends ast_expression
 		$this->right_conversion = $right;
 		if (!$this->operator->logical() && $this->execution_type->operand_payload() === $this->execution_type) {
 			$this->left_conversion |= $this->left->operator_extraction();
-			if (!$this->right instanceof ast_throw_expression) $this->right_conversion |= $this->right->operator_extraction();
+			if ($this->right->completion() !== return_behavior::no_continuation) $this->right_conversion |= $this->right->operator_extraction();
 		}
 		$conversions = $this->left_conversion | $this->right_conversion;
 		$kind = $result->scalar_kind();
@@ -380,6 +402,7 @@ class ast_binary_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->membership = null;
+		$this->condition_only = false;
 		$this->execution_type = null;
 		$this->numeric_execution = null;
 		$this->result_kinds = 0;
@@ -407,7 +430,7 @@ final class ast_key_comparison extends ast_binary_expression
 {
 	public function settle_key_test(): void
 	{
-		$this->settle_value(type_bool::instance(), null);
+		$this->settle_value(type_registry::boolean(), null);
 	}
 
 	/** A bound RHS takes the ordinary binary settlement path and has an execution type. */
@@ -589,7 +612,7 @@ final class ast_not_expression extends ast_expression
 
 	public function settle_not(): void
 	{
-		$this->settle_value(type_bool::instance(), null);
+		$this->settle_value(type_registry::boolean(), null);
 	}
 }
 
@@ -693,7 +716,7 @@ final class ast_isset_expression extends ast_expression
 	{
 		$this->indexed_entry = $indexed_entry;
 		$this->ordinary_presence = $indexed_entry === null && !$this->success_query && Resolved_Value::ordinary_presence($this->operand->type_def());
-		$this->settle_value(type_bool::instance(), null);
+		$this->settle_value(type_registry::boolean(), null);
 	}
 
 	public function reset_preparation(): void
@@ -704,8 +727,14 @@ final class ast_isset_expression extends ast_expression
 	}
 }
 
-/** The detached value of a local update or a grouped coalescing indexed update. */
-final class ast_update_expression extends ast_discardable_expression
+/** One prepared write supplies its result and any continued access to the selected destination. */
+interface prepared_mutation
+{
+	public function mutation(): ast_statement;
+}
+
+/** Prefix updates preserve access to the selected destination. Postfix updates only deliver the old value. */
+final class ast_update_expression extends ast_expression implements prepared_mutation
 {
 	public function __construct(public private(set) ast_update_statement $update)
 	{
@@ -713,10 +742,17 @@ final class ast_update_expression extends ast_discardable_expression
 		$update->attach($this, observe: true);
 	}
 
+	public function mutation(): ast_statement
+	{
+		return $this->update;
+	}
+
 	public function settle_update(): void
 	{
-		$type = $this->update instanceof ast_index_update ? $this->update->target->type_def() : $this->update->local_def()->type_def();
+		$type = $this->update->branches?->type ?? $this->update->selected?->type_def()
+			?? ($this->update instanceof ast_index_update ? $this->update->target->type_def() : $this->update->local_def()->type_def());
 		$this->settle_value($type, null);
+		if ($this->update->continues_destination() && $type->return_behavior() === return_behavior::value) $this->select_access(expression_access::replaceable);
 	}
 
 	public function reset_preparation(): void
@@ -726,8 +762,8 @@ final class ast_update_expression extends ast_discardable_expression
 	}
 }
 
-/** A numeric field write whose result is a detached value, e.g. ($point->x += 2). */
-final class ast_property_write_expression extends ast_expression
+/** A numeric field write with an independent value snapshot, e.g. ($point->x += 2). */
+final class ast_property_write_expression extends ast_expression implements prepared_mutation
 {
 	public private(set) ast_property_compound|ast_property_update $write;
 
@@ -738,52 +774,54 @@ final class ast_property_write_expression extends ast_expression
 		$this->attach_children([$write]);
 	}
 
+	public function mutation(): ast_statement
+	{
+		return $this->write;
+	}
+
 	public function settle_write(): void
 	{
 		$this->settle_value($this->write->target->type_def(), null);
+		if ($this->write->continues_destination()) $this->select_access(expression_access::replaceable);
 	}
 }
 
-/** A parenthesized assignment tested by a control statement, e.g. while ((n = read()) >= 0). */
-final class ast_condition_assignment extends ast_expression
+/** An assignment used as an expression, e.g. while ((n = read()) >= 0). */
+final class ast_condition_assignment extends ast_expression implements prepared_mutation
 {
+	/** PREP FACTS */
+	/** Prepared fact: statement view over the operands owned by this expression. */
+	public private(set) ast_assignment_statement|ast_field_assignment|ast_index_assignment|null $write = null;
+	/** Prepared fact: RHS conversion for the committed result. */
 	public private(set) ?int $conversion /** uint16 */ = null;
 
-	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public private(set) ast_name_expression $target,
-		public private(set) ast_expression $value)
+	/** CONSTRUCTOR */
+	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public private(set) ast_expression $target,
+		public private(set) ast_expression $value, public private(set) ?binary_operator $operator = null)
 	{
 		parent::__construct($start, $end);
 		$this->attach_children([$target, $value]);
 	}
 
-	/** Follow only predicate operators up to the controlling statement. */
-	public function in_condition(): bool
+	/** METHODS */
+	public function mutation(): ast_statement
 	{
-		$node = $this;
-		while (true) {
-			$parent = $node->parent;
-			if ($parent instanceof ast_binary_expression) {
-				if (!($parent->operator->lazy() || in_array($parent->operator, [
-					binary_operator::equal, binary_operator::not_equal, binary_operator::identical, binary_operator::not_identical,
-					binary_operator::less, binary_operator::less_equal, binary_operator::greater, binary_operator::greater_equal,
-				], true))) break;
-			} elseif (!($parent instanceof ast_not_expression || $parent instanceof ast_isset_expression)) break;
-			$node = $parent;
-		}
-		return (($parent instanceof ast_if_arm || $parent instanceof ast_tested_loop) && $parent->condition === $node)
-			|| ($parent instanceof ast_for_statement && ($parent->conditions[array_key_last($parent->conditions)] ?? null) === $node);
+		return $this->write ?? throw new \LogicException('Assignment is not prepared');
 	}
 
-	public function settle_assignment(ast_local_declaration $local, int $conversion /** uint16 */): void
+	public function settle_assignment(ast_assignment_statement|ast_field_assignment|ast_index_assignment $write, int $conversion /** uint16 */): void
 	{
-		$this->target->settle_local($local, unknown: true);
-		$this->settle_value($local->type_def(), null);
+		$type = ($write instanceof ast_assignment_statement ? $write->branches?->type : null) ?? $this->target->type_def();
+		$this->settle_value($type, null);
+		if ($type->return_behavior() === return_behavior::value) $this->select_access(expression_access::replaceable);
+		$this->write = $write;
 		$this->conversion = $conversion;
 	}
 
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
+		$this->write = null;
 		$this->conversion = null;
 	}
 }

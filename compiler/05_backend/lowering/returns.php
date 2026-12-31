@@ -33,6 +33,10 @@ trait Lowered_Returns
 	/** Select the return slot and transfer the result through active cleanup scopes. */
 	private function return_value(ast_return_statement $statement): void
 	{
+		if ($statement->value->completion() === return_behavior::no_continuation) {
+			$this->discard_expression($statement->value);
+			return;
+		}
 		if ($this->function->signature->output === 'element') {
 			if ($this->function->signature->shared?->record?->initializes_owner()) {
 				$out = new scalar_place('out', 'element');
@@ -59,7 +63,7 @@ trait Lowered_Returns
 			} elseif ($this->function->signature->shared?->record && $statement->value?->type_def() instanceof record_type_definition) {
 				$this->deliver_fields($statement->value, $this->field_places['out']);
 			} elseif ($statement->value && $this->function->signature->shared?->optional) {
-				$present = !$statement->value->type_def() instanceof type_null;
+				$present = $statement->value->type_def()->scalar_kind() !== value_kind::null;
 				$this->function->instructions[] = new collection_word_result($present ? $this->value($statement->value) : 0, $present);
 			} elseif ($statement->value && $this->function->signature->shared?->fixed_result) {
 				$this->function->instructions[] = new collection_word_result($this->value($statement->value));
@@ -90,8 +94,8 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::absent;
 			return;
 		}
-		if ($this->function->signature->void && $statement->value instanceof ast_call_expression) {
-			$this->scoped_call_statement($statement->value);
+		if ($this->function->signature->void && $statement->value->completion() === return_behavior::no_value) {
+			$this->discard_expression($statement->value);
 			$this->function->return_kind = scalar_return::absent;
 			return;
 		}
@@ -236,11 +240,11 @@ trait Lowered_Returns
 			return;
 		}
 		if (in_array($this->function->signature->output, ['vector', 'vector_string'], true)) {
-			if ($this->function->signature->output === 'vector_string' && $statement->value->type_def() instanceof type_result_vector_string) {
+			if ($this->function->signature->output === 'vector_string' && self::checked_text_vector($statement->value->type_def())) {
 				$source = $this->string_vector_slot();
 				$this->write_string_vector($source, $statement->value, $statement->conversion());
 			} elseif ($this->function->signature->output === 'vector_string') $source = $this->string_vector_operand($statement->value, false);
-			elseif ($statement->value instanceof ast_name_expression && $statement->value->type_def() === type_vector_int64::instance()
+			elseif ($statement->value instanceof ast_name_expression && vector_storage_kind::of($statement->value->type_def()) === vector_storage_kind::integers
 				&& ($slot = $this->pack($statement->value)) instanceof scalar_place) $source = $slot;
 			else {
 				$source = $this->function->place('vector');

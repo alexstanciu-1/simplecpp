@@ -13,15 +13,15 @@ for opt in O0 O2 O3 Os; do
         dir="$out/$opt-$policy"
         mkdir "$dir"
         cp -r "$qa/permutations" "$dir/"
-        mode=unified
-        if [[ $policy == forced ]]; then mode=0; fi
-        SCPP_GENERIC_VISIBILITY=$policy SCPP_SHARED_GENERICS=$mode OPT=-$opt bash "$qa/../native.sh" "$dir"
+        options=()
+        if [[ $policy == forced ]]; then options=(--specialize); fi
+        SCPP_GENERIC_VISIBILITY=${policy/forced/shared} OPT=-$opt bash "$qa/../native.sh" "$dir" "${options[@]}"
         for file in "$dir-build"/permutations/{cpp/*/ops.cpp,llvm/*/ops.ll}; do
             test -s "$file"
             shared=$(grep -Ec '^(define .*@|extern .*void )scpp_g_.*\{' "$file" || true)
             concrete=$(grep -Ec '^(define .*@|void )fn_.*generic.*\{' "$file" || true)
             echo "$opt $policy ${file##*.} shared=$shared concrete=$concrete"
-            if [[ $mode == 0 ]]; then
+            if [[ $policy == forced ]]; then
                 (( shared == 0 && concrete == 20 ))
             else
                 (( shared == 11 && concrete == 0 ))

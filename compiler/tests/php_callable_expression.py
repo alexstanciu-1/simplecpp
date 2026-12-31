@@ -57,6 +57,12 @@ def conditional(work, kind):
 def references(work):
     factory = 'function picker():function<int&(int&)> {echo "F";return fn&(&$x)=>$x;}'
     main = """
+        class Holder {public function<int()> $target;}
+        function three():int {echo "F";return 3;}
+        function &borrowHolder(Holder &$h):Holder {echo "R";return $h;}
+        $holder=new Holder();
+        $holder->target=three(...);
+        echo (borrowHolder($holder)->target)(),"|";
         $n=2;$f function<int&(int&)> = fn&(&$x)=>$x;
         $a =& ($f)($n);$copy=($f)($n);unset($f);$a=7;
         $b =& picker()($n);$snapshot=picker()($n);$b=9;
@@ -64,7 +70,7 @@ def references(work):
     """
     revisions(work, 'php', dict(main=main, api=factory), [
         ('api', factory.replace('int&(', 'int(').replace('fn&(', 'fn('), 'Local alias call requires a reference return'),
-        ('api', factory, b'FF2:7:9')])
+        ('api', factory, b'RF3|FF2:7:9')])
 
 
 def arguments(work, callee):

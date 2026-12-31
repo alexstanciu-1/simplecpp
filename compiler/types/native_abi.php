@@ -33,7 +33,7 @@ final class native_handle_operation extends runtime_function
 		if (!$field || !$field->is_private || $field->type_def() !== type_int64::instance()
 			|| $field->initializer?->constant() !== $this->empty || $owner->kind !== record_kind::class_type
 			|| $owner->base_reference || $owner->generic_origin || $owner->exported || !$owner->method('__destruct')
-			|| $closure || $method->is_async || generator_type_definition::produces($method) || !$method->has_receiver()
+			|| $closure || $method->is_async || ast_function_declaration::produces_iterator($method) || !$method->has_receiver()
 			|| ($this->effect === 'drop') !== $method->is_destructor() || $method->short_name !== $plan['method']
 			|| $owner->root() !== $call->root() || basename($call->source()->path) !== $plan['unit']
 			|| !$operand instanceof ast_field_expression || !$operand->receiver instanceof ast_this_expression

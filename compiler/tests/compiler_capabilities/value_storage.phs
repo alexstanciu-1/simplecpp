@@ -114,6 +114,7 @@ struct Leaf {
     public function __destruct() { echo "L"; }
 }
 struct Nested { public Leaf $leaf; }
+#[Specialize]
 function identity<T>(T $input):T where T: Copyable { return $input; }
 function copy_nested():void {
     $original Nested;

@@ -26,7 +26,7 @@ trait Cpp_Conditions
 				if ($v instanceof lowered_cleanup_edge) $v = $v->step;
 				if ($v instanceof scalar_load && $v->place->type === 'i64') $inline[$v->result] = $v->place->name;
 				elseif (count($prefix) === 1 && $v instanceof scalar_instruction && $v->op === scalar_opcode::call
-					&& $v->callee->return_origin === null && $v->callee->output === 'i64'
+					&& $v->indirect === null && $v->callee->return_origin === null && $v->callee->output === 'i64'
 					&& (($branch->left === $v->result && is_int($branch->right)) || ($branch->right === $v->result && is_int($branch->left)))) {
 					$inline[$v->result] = 'fn_' . $v->callee->name . '(' . implode(', ', array_map($this->value(...), $v->arguments)) . ')';
 				} else break;

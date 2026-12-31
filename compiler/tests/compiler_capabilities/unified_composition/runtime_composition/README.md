@@ -56,14 +56,14 @@ Compare `results.csv`, the per-arm `stack.su` reports and `opt.ll`. The two byte
 Use B2 at `1cf257c0f` in REF. Keep its three matching native archives under `$REF/libs` for the comparison. Run from the project root using the profile above and an empty output directory. Leave the policy unset for the retained controls.
 
 ```bash
-unset SCPP_COMPACT_BUFFER SCPP_SHARED_GENERICS SCPP_GENERIC_VISIBILITY
+unset SCPP_COMPACT_BUFFER SCPP_GENERIC_VISIBILITY
 mkdir -p "$REF/libs"
 cp "$REF"/build/clang/libscpp_{llvm_support,json,runtime}.a "$REF/libs/"
 bash "$qa/compact_check.sh" "$out/check"
 php "$qa/compact_matrix.php" "$out/matrix"
 cp -r "$out/matrix" "$out/matrix-forced"
 SCPP_COMPACT_BUFFER=1 bash "$qa/../native.sh" "$out/matrix" >"$out/matrix.log"
-SCPP_COMPACT_BUFFER=1 SCPP_SHARED_GENERICS=0 bash "$qa/../native.sh" "$out/matrix-forced" >"$out/matrix-forced.log"
+SCPP_COMPACT_BUFFER=1 bash "$qa/../native.sh" "$out/matrix-forced" --specialize >"$out/matrix-forced.log"
 bash "$qa/compact_review.sh" "$out/matrix" >"$out/eligibility.csv"
 bash "$qa/buffer_check.sh" "$out/control"
 bash "$qa/replay.sh" "$out/regression" "$REF"
@@ -168,7 +168,7 @@ export SCPP_COMPACT_BUFFER=1
 php "$qa/compact_matrix.php" "$out/matrix"
 cp -r "$out/matrix" "$out/matrix-forced"
 bash "$qa/../native.sh" "$out/matrix" >"$out/matrix.log"
-SCPP_SHARED_GENERICS=0 bash "$qa/../native.sh" "$out/matrix-forced" >"$out/matrix-forced.log"
+bash "$qa/../native.sh" "$out/matrix-forced" --specialize >"$out/matrix-forced.log"
 bash "$qa/compact_review.sh" "$out/matrix"
 for round in 1 2 3; do
     python3 -B "$qa/byte_text_bench.py" "$out/bench$round"

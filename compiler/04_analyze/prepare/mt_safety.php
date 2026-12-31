@@ -13,7 +13,7 @@ enum thread_access
 
 	public static function transferable(type_definition $type): bool
 	{
-		return type_registry::is_numeric_scalar($type) || $type === type_bool::instance();
+		return type_registry::is_numeric_scalar($type) || $type->scalar_kind() === value_kind::boolean;
 	}
 
 	public static function segment_element(type_definition $type): bool
@@ -53,12 +53,12 @@ enum thread_access
 			if ($record instanceof ast_payload_enum_declaration) {
 				foreach ($record->variants as $variant) foreach ($variant->payloads as $payload) $parts[] = $payload->type;
 			}
-		} elseif ($type instanceof carrier_type_definition) $parts[] = $type->payload_type;
-		elseif ($type instanceof record_handle_definition) $parts[] = $type->payload;
+		} elseif (($result = $type->result_protocol()) !== null) $parts[] = $result->payload_type;
+		elseif ($type instanceof modified_value) $parts[] = $type->resolved_payload();
 		elseif ($type instanceof class_union_type_definition) $parts = $type->arms();
 		elseif ($type instanceof intersection_type_definition) $parts[] = $type->base;
 		elseif ($type instanceof dense_storage_type) $parts[] = $type->element_type;
-		elseif ($type instanceof hash_type_definition) $parts = [$type->collection_key(), $type->collection_element()];
+		elseif (native_index_layout::of($type) === native_index_layout::table) $parts = [$type->collection_key(), $type->collection_element()];
 		foreach ($parts as $part) {
 			$access = self::resolve($part, $seen);
 			if ($access === self::ui) return $seen[$id] = self::ui;
@@ -86,7 +86,7 @@ final class Mt_Rules
 			self::reject($node, 'worker cannot access global or static storage');
 		}
 		if ($node instanceof ast_local_declaration && !thread_access::transferable($node->type_def())
-			&& !($node::class === ast_local_declaration::class && $node->type_def() === type_string::instance() && self::borrowed_vector_text($node->initializer))) {
+			&& !($node::class === ast_local_declaration::class && $node->type_def()->scalar_kind() === value_kind::string && self::borrowed_vector_text($node->initializer))) {
 			self::reject($node, 'worker locals must be scalar; a segment cannot escape');
 		}
 		if ($node instanceof ast_call_expression) {
@@ -95,7 +95,8 @@ final class Mt_Rules
 			$binding = $node->runtime_binding();
 			if ($node->root()->type_availability->runtime_worker_batch && $binding instanceof runtime_function
 				&& !$node->receiver && count($node->arguments) === 1 && $node->conversion(0) === value_conversion::identity
-				&& type_string::instance()->is_byte_length($binding) && self::worker_text_read($node->arguments[0])) return null;
+				&& ($text = $node->arguments[0]->type_def()) instanceof scoped_byte_read_type
+				&& $text->is_byte_length($binding) && self::worker_text_read($node->arguments[0])) return null;
 			if (!$node->has_direct_signature() || $node->receiver !== null || $node->member_separator !== null || $node->runtime_binding() !== null)
 				self::reject($node, 'worker requires a direct checked helper');
 			$function = $node->implementation();
@@ -110,7 +111,7 @@ final class Mt_Rules
 			}
 			if (!($function instanceof ast_function_declaration) || $function->is_async || $function->returns_reference
 				|| $function->parent instanceof ast_method_owner || count($function->parameters) !== count($node->arguments)
-				|| !($function->return_type_def() === type_void::instance() || thread_access::transferable($function->return_type_def())))
+				|| !($function->return_type_def()->return_behavior() === return_behavior::no_value || thread_access::transferable($function->return_type_def())))
 				self::reject($node, 'unsupported worker helper contract');
 			foreach ($function->parameters as $parameter) {
 				if ($parameter->mode !== passing_mode::value || !($parameter->type_def() instanceof segment_type || thread_access::transferable($parameter->type_def())))
@@ -127,7 +128,7 @@ final class Mt_Rules
 		if (self::borrowed_vector_text($expression)) return true;
 		if (!$expression instanceof ast_name_expression) return false;
 		$local = $expression->local_binding();
-		return $local !== null && $local::class === ast_local_declaration::class && $local->type_def() === type_string::instance()
+		return $local !== null && $local::class === ast_local_declaration::class && $local->type_def()->scalar_kind() === value_kind::string
 			&& self::borrowed_vector_text($local->initializer);
 	}
 

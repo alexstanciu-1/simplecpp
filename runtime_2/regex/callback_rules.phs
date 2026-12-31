@@ -109,6 +109,7 @@ function apply_callback_rules_vector(const vector<string> &$source, const Callba
     }
 }
 
+#[Specialize]
 function collect_callback_rules_hash<K>(const vector<string> &$source, const CallbackRenderers &$renderers,
                                         const hash<string,K> &$subject, int $limit, int &$count, int $flags,
                                         hash<string,K> &$output): bool where K:HashKey {

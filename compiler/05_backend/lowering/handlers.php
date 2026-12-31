@@ -204,7 +204,7 @@ trait Lowered_Handlers
 	/** Lower the catch dispatch and its enclosing cleanup boundaries. */
 	private function handlers(ast_try_statement $s): void
 	{
-		$has_derived = array_any($s->handlers, static fn($handler) => $handler->binding->type_def() !== type_registry::exception());
+		$has_derived = array_any($s->handlers, static fn($handler) => Resolved_Value::shared_payload($handler->binding->type_def()) !== null);
 		$tagged = $s->handlers && $this->requirements?->provides('authored-root-catch')
 			&& (!$has_derived || $this->requirements->provides('authored-derived-exception'));
 		$role = match (true) {
@@ -230,11 +230,11 @@ trait Lowered_Handlers
 			$this->scoped(function () use ($handler, $pending, $done, $next, $tagged) {
 				$type = $handler->binding->type_def();
 				if (self::error_type($type) !== 'exception') Scalar_Lowering::unsupported($handler);
-				$name = $type instanceof shared_record_type_definition ? $type->payload->declaration->name() : '';
+				$payload = Resolved_Value::shared_payload($type);
 				$slot = $this->locals[spl_object_id($handler->binding)] = $this->native_value_slot('exception');
-				if (!$tagged) $args = [$pending, $this->string_literal_slot($name), $slot];
-				elseif ($type instanceof shared_record_type_definition) {
-					$args = [$pending, $slot, Lowered_Declarations::symbol($type->payload->name)];
+				if (!$tagged) $args = [$pending, $this->string_literal_slot($payload?->declaration->name() ?? ''), $slot];
+				elseif ($payload !== null) {
+					$args = [$pending, $slot, Lowered_Declarations::symbol($payload->name)];
 				} else $args = [$pending, $slot];
 				$match = $this->function->define(scalar_opcode::pending_matches, $args);
 				$arm = $this->label('catch_body');

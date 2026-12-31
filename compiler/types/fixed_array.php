@@ -4,7 +4,8 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Inline byte storage, e.g. fixed_array<fixed_array<byte,5>,3>. Each dimension keeps its logical bound. */
-final class fixed_array_type extends type_definition implements iterable_type, container_type, subset_source, map_source, indexed_collection_type, index_write_type, counted_collection_type
+final class fixed_array_type extends type_definition implements iterable_type, container_type, subset_source, map_source,
+	fixed_index_storage_type, counted_collection_type, default_construction_provider
 {
 	use copyable_value_type;
 	use stored_value_type;
@@ -49,6 +50,21 @@ final class fixed_array_type extends type_definition implements iterable_type, c
 	}
 
 	/** METHODS */
+	public function supports_inferred_local(): bool
+	{
+		return true;
+	}
+
+	public function supports_selection_result(): bool
+	{
+		return false;
+	}
+
+	public function default_construction(): default_construction
+	{
+		return default_construction::elements;
+	}
+
 	/** Inline rows cannot be passed to a mapped callback by value. */
 	public function mapped_result_type(type_definition $element): ?type_definition
 	{
@@ -69,7 +85,9 @@ final class fixed_array_type extends type_definition implements iterable_type, c
 	/** @return string[] */
 	public function cpp_headers(): array /** list<string> */
 	{
-		return [...type_uint8::instance()->cpp_headers(), 'scpp/fixed_array.hpp'];
+		$headers = $this->element->cpp_headers();
+		if (!$this->element instanceof self) $headers[] = 'scpp/fixed_array.hpp';
+		return $headers;
 	}
 
 	public function supports_instance_field(): bool
@@ -155,7 +173,7 @@ final class fixed_array_type extends type_definition implements iterable_type, c
 
 	public function prepare_key(ast_expression $key): void
 	{
-		if ($key->type_def() !== type_int64::instance()) {
+		if ($key->type_def() !== $this->iteration_key_type()) {
 			throw new diagnostic($key->source(), $key->byte_start(), 'Fixed-array index requires int64');
 		}
 	}
@@ -214,14 +232,14 @@ final class constant_table_type extends type_definition implements indexed_colle
 
 	public function cpp_type(): string
 	{
-		$stored = $this->element === type_string::instance() ? 'std::string_view' : $this->element->cpp_type();
+		$stored = $this->element->scalar_kind() === value_kind::string ? 'std::string_view' : $this->element->cpp_type();
 		return 'std::array<' . $stored . ', ' . $this->extent . '>';
 	}
 
 	/** @return string[] */
 	public function cpp_headers(): array /** list<string> */
 	{
-		return $this->element === type_string::instance() ? ['array', 'string_view', 'scpp/fixed_array.hpp'] : ['array', 'scpp/fixed_array.hpp'];
+		return $this->element->scalar_kind() === value_kind::string ? ['array', 'string_view', 'scpp/fixed_array.hpp'] : ['array', 'scpp/fixed_array.hpp'];
 	}
 
 	public function lower_cpp_empty(): string
@@ -274,7 +292,7 @@ final class constant_table_type extends type_definition implements indexed_colle
 
 	public function prepare_key(ast_expression $key): void
 	{
-		if ($key->type_def() !== type_int64::instance()) throw new diagnostic($key->source(), $key->byte_start(), 'Constant table index requires int64');
+		if ($key->type_def() !== $this->iteration_key_type()) throw new diagnostic($key->source(), $key->byte_start(), 'Constant table index requires int64');
 	}
 
 	public function lower_cpp_index(ast_expression $key, string $receiver, string $index): string
@@ -286,7 +304,7 @@ final class constant_table_type extends type_definition implements indexed_colle
 	/** Each source read materializes its owned text from the immutable byte span. */
 	private function element_value(string $read): string
 	{
-		if ($this->element !== type_string::instance()) return $read;
+		if ($this->element->scalar_kind() !== value_kind::string) return $read;
 		return '[](std::string_view text) { return scpp::string{text.data(), static_cast<scpp::int64>(text.size())}; }(' . $read . ')';
 	}
 }

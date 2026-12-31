@@ -34,15 +34,39 @@ inside a foreach header are outside this statement form.
 
 ## Indexed compound updates
 
-A value read or presence check never creates an entry. Keyed writes evaluate the receiver once and apply the [evaluation rules](expression_evaluation.md) to the key and value. An indexed compound update snapshots the selected old value and key before evaluating its RHS. Failure before a successful write-back leaves that replacement unapplied. An append or removal requires an operation admitted by the receiver.
+A value read or presence check never creates an entry. A missing key in
+a coalescing read selects its fallback without insertion. A conditional
+assignment can initialize the selected entry on a miss when the receiver
+permits insertion. A present entry skips the fallback under the applicable
+presence rules. Each intermediate lookup follows its own access contract.
+
+Evaluate each reached receiver and key once under the
+[evaluation rules](expression_evaluation.md). Retain the selected branch,
+receiver and keys through any following operation that needs them. For
+example, `($rows[row()][key()] ??= initial())++` uses each key once. A miss
+initializes the counter before incrementing it. The postfix value is the
+counter immediately before that increment.
+
+An existing-element update checks the selected element and saves its old
+value before evaluating the RHS. Revalidate the saved path before replacing
+the element after possible interference, including suspension. Use the
+saved keys even if their source variables changed. A missing element fails
+the checked replacement without reinsertion. Failure before commit leaves
+that replacement unapplied and preserves earlier effects. A committed
+replacement follows the [snapshot and retirement rules](expression_evaluation.md#assignment-and-update-results).
+
+A retained shared element can supply an object's field even after the
+collection replaces its handle. An inline field instead requires proof that
+its containing storage survives the operation. Preserve unique-owner
+lifetime restrictions as well. A provider can implement an update through
+checked read and replacement operations. Those operations grant neither
+an escaping reference nor permission to append, remove or reset storage.
 
 For a published mutable vector or hash with narrow integer elements, indexed
 `++` and `--` follow the element's scalar rules, including unsigned wrap at
 the element width. Numeric compound assignments use the same operator admission,
 promotions and checked write-back as an ordinary scalar destination of that
-type. Check that the selected element exists before evaluating the RHS and
-again before storing. A key removed by the RHS is never reinserted by a
-compound assignment. Earlier RHS effects survive failure.
+type.
 
 Fixed arrays have a declared extent. Indexing checks bounds. Passing whole collections by reference borrows eligible stable storage. An indexed value does not thereby become a native reference. See [compiler reference coverage](../compiler/docs/collection_references.md), [hash keys](../compiler/docs/hash_keys.md), and [collection presence](count_empty_isset_contract.md).
 

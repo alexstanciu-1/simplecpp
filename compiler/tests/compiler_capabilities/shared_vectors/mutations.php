@@ -15,7 +15,6 @@ $baseline = [
 ];
 foreach ($baseline as $row => $types) foreach ($types as $t) {
 	foreach (['concrete', 'spec', 'share'] as $mode) {
-		putenv('SCPP_SHARED_GENERICS=' . (int)($mode === 'share'));
 		$seen = '';
 		foreach (['reserve($n)', 'clear()', 'resize($n,$v)', 'resize($n,$a[0])', 'compact($n)'] as $op) {
 			$count = str_contains($op, '$n');
@@ -24,7 +23,11 @@ foreach ($baseline as $row => $types) foreach ($types as $t) {
 			$pass = '$a' . ($count ? ',$n' : '') . ($fill ? ',$v' : '');
 			$body = '(' . $params . '):void {$a->' . $op . ';}';
 			$code = $mode === 'concrete' ? 'function g' . str_replace('T', $t, $body)
-				: 'function f<T>' . $body . ' function g(' . str_replace('T', $t, $params) . '):void {f<' . $t . '>(' . $pass . ');}';
+				: ($mode === 'spec' ? '#[Specialize] ' : '') . 'function f<T>' . $body . ' function g(' . str_replace('T', $t, $params) . '):void {f<' . $t . '>(' . $pass . ');}';
+			if ($mode === 'share' && $op === 'compact($n)') {
+				reject_shared($root, $code, 'element.call_target');
+				$code = specialize_fixture($code);
+			}
 			$seen .= observe($root, $code);
 		}
 		echo "$t $mode $seen\n";

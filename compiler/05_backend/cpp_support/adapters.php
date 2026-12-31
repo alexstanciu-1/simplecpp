@@ -19,7 +19,7 @@ final class cpp_adapter_parameter
 	public private(set) string $name;
 	public private(set) cpp_adapter_mode $mode;
 
-	public function __construct(type_definition $type, string $name, cpp_adapter_mode $mode)
+	public function __construct(type_definition $type, string $name, cpp_adapter_mode $mode, private bool $may_fold = false)
 	{
 		$this->type = $type;
 		$this->name = $name;
@@ -30,7 +30,7 @@ final class cpp_adapter_parameter
 	public function declaration(): string
 	{
 		$type = $this->type->cpp_type();
-		return match ($this->mode) {
+		return ($this->may_fold ? '[[maybe_unused]] ' : '') . match ($this->mode) {
 			cpp_adapter_mode::value => $type,
 			cpp_adapter_mode::const_reference => 'const ' . $type . '&',
 			cpp_adapter_mode::reference => $type . '&',
@@ -100,12 +100,14 @@ final class cpp_inline_adapter
 /** Shared-view pattern consumes an already-admitted conversion; ownership transfer is explicit in concrete C++. */
 final class Cpp_Shared_View
 {
+	/** Include the declaring payload when emitting a direct shared conversion. */
 	public static function request(type_definition $source, type_definition $target, bool $required): cpp_inline_adapter
 	{
 		$body = "\t" . $target->cpp_type() . " result;\n\tresult.view = source.view;\n\tresult.ptr = source.ptr;\n"
 			. "\tsource.ptr = nullptr;\n\tsource.view = nullptr;\n\treturn result;\n";
+		$payload = Resolved_Value::shared_payload($source);
 		return new cpp_inline_adapter('shared_view', [new cpp_adapter_parameter($source, 'source', cpp_adapter_mode::value)],
 			$target, $body, true, $required ? value_conversion::require_owner : value_conversion::identity, ['scpp/owner_access.hpp'],
-			$source instanceof record_handle_definition ? [$source->payload] : []);
+			$payload !== null ? [$payload] : []);
 	}
 }

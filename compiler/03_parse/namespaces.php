@@ -122,10 +122,19 @@ final class Namespace_Syntax
 		$name = $tokens[$index - 1];
 		if ($name->offset + $name->length !== $tokens[$index]->offset) return false;
 		$depth = 1;
+		$signatures = [];
 		while (($kind = $tokens[++$index]->kind ?? null) !== null) {
-			if ($kind === token_kind::less) ++$depth;
+			if ($kind === token_kind::less) {
+				++$depth;
+				if ($this->cursor->tokens->text_at($index - 1) === 'function') $signatures[$depth] = false;
+			} elseif ($kind === token_kind::lparen && ($signatures[$depth] ?? null) === false) {
+				$signatures[$depth] = true;
+			} elseif ($kind === token_kind::rparen && ($signatures[$depth] ?? false)) {
+				unset($signatures[$depth]);
+			} elseif (isset($signatures[$depth]) && ($kind === token_kind::ampersand || $kind === token_kind::ellipsis)) continue;
 			elseif ($depth > 1 && $kind === token_kind::integer && $tokens[$index - 1]->kind === token_kind::comma) continue;
 			elseif ($kind === token_kind::greater) {
+				if (isset($signatures[$depth])) return false;
 				if (--$depth === 0) return ($tokens[$index + 1]->kind ?? null) === token_kind::lparen;
 			} elseif (!in_array($kind, [token_kind::identifier, token_kind::keyword, token_kind::backslash,
 				token_kind::question, token_kind::comma], true)) return false;

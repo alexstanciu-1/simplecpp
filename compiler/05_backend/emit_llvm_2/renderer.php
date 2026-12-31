@@ -92,6 +92,8 @@ final class Llvm2_Renderer
 	private array $globals = [];
 	/** @var array<string,scalar_signature> */
 	private array $imports = [];
+	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|true> */
+	private array $descriptors;
 	private Runtime_Requirements $requirements;
 	private ?generic_visibility $visibility;
 
@@ -107,6 +109,7 @@ final class Llvm2_Renderer
 	{
 		$facts = Llvm2_Target::facts();
 		$this->requirements = $unit->requirements;
+		$this->descriptors = $unit->descriptors;
 		$this->records = $unit->provider_layouts;
 		$this->cursor_plans = $unit->cursor_plans;
 		if ($unit->record_providers) {
@@ -444,7 +447,7 @@ final class Llvm2_Renderer
 				$id = $fn->forwarded_storage[$place->name] ?? null;
 				$slot = $id === null ? null : ($record?->providers[$id]->slot ?? null);
 				$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
-				if (!$record && $id !== null && $plan?->scratch_limit !== null) $limit = $plan->scratch_limit;
+				if (!$record && $id !== null) $limit = $plan?->local_scratch_limit() ?? $limit;
 				$staged = isset($fn->staged_storage[$place->name]);
 				if ($staged && $iteration_limit !== null) $limit = $iteration_limit;
 				$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
@@ -898,7 +901,13 @@ final class Llvm2_Renderer
 			return $this->local_buffer($step->to, 'init');
 		}
 		if ($step instanceof lowered_owner_member) {
-			return "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $step->offset\n";
+			$offset = $step->offset;
+			$prefix = '';
+			if (is_string($offset)) {
+				$prefix = "  $id.offset = load i64, ptr %$offset\n";
+				$offset = "$id.offset";
+			}
+			return $prefix . "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $offset\n";
 		}
 		if ($step instanceof lowered_owner_construct && ($step->width !== null || $this->function->signature->shared?->record?->initializes_owner())) {
 			// Only compact dense owners have a zero empty state and bytewise consuming transfer.
@@ -1074,8 +1083,8 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_buffer_range) return $this->dense_range($step, $id);
 		if ($step instanceof append_window) return $this->append_window($step);
 		if ($step instanceof runtime_word_operation) return $this->word_operation($step, substr($id, 1));
-		if ($step instanceof element_key_hash || $step instanceof element_comparison) {
-			$args = $step instanceof element_key_hash ? "ptr %{$step->input->name}" : "ptr %{$step->left->name}, ptr %{$step->right->name}";
+		if ($step instanceof element_observation || $step instanceof element_comparison) {
+			$args = $step instanceof element_observation ? "ptr %{$step->input->name}" : "ptr %{$step->left->name}, ptr %{$step->right->name}";
 			return "  $id = call i64 %{$step->provider}($args) nounwind\n  store i64 $id, ptr %{$step->out->name}\n";
 		}
 		if ($step instanceof sparse_mutation) return $this->sparse_mutation($step, $id);

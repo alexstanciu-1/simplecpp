@@ -108,6 +108,7 @@ require_once __DIR__ . '/04_analyze/prepare/destination.php';
 require_once __DIR__ . '/04_analyze/prepare/byte_view.php';
 require_once __DIR__ . '/04_analyze/prepare/authored_roles.php';
 require_once __DIR__ . '/04_analyze/prepare/called_methods.php';
+require_once __DIR__ . '/04_analyze/prepare/semantic_operations.php';
 require_once __DIR__ . '/04_analyze/prepare/generics.php';
 require_once __DIR__ . '/04_analyze/prepare/prepare.php';
 require_once __DIR__ . '/04_analyze/prepare/functions.php';

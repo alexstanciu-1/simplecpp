@@ -17,16 +17,19 @@ struct Replaced {
 }
 
 data struct Cell<T> where T: Copyable { public T $value; }
+#[Specialize]
 function make_default<T>():T where T: DefaultConstructible, Copyable {
     $out T;
     return $out;
 }
+#[Specialize]
 function make_cell<T>():Cell<T> where T: DefaultConstructible, Copyable {
     $out Cell<T>;
     return $out;
 }
 data struct Factory<T> where T: DefaultConstructible {
     public T $value;
+    #[Specialize]
     public function fresh<U>():U where U: DefaultConstructible, Copyable { return make_default<U>(); }
 }
 

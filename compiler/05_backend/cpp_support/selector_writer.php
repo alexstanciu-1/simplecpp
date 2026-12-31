@@ -61,10 +61,12 @@ final class Selector_Writer
 				if (!$node->type instanceof record_type_definition) continue;
 				$type = $node->type;
 				$model = $models[$type->name] ??= new selector_model($type);
+				$relations[$type->name] ??= [];
 				$members = [];
 				foreach ($node->children as $name => $id) {
 					$model->fields[$name] = $nodes[$id];
 					$members[$name] = $plans[$id] ?? -1;
+					if (isset($plans[$id])) $relations[$type->name][$name] ??= count($relations[$type->name]);
 				}
 				$key = self::subtree_key($type->name, $members);
 				$plans[$i] = $shapes[$key] ??= count($shapes);
@@ -77,10 +79,6 @@ final class Selector_Writer
 			$writers[$model] = 'write_' . count($body);
 			$args = 'const ' . $prefix . $data->type->cpp_type() . '& value, const plan& p, visitor& out, location at';
 			$body[] = 'inline void ' . $writers[$model] . "($args);";
-			$relations[$model] = [];
-			foreach ($data->fields as $name => $field) {
-				if ($field->type instanceof record_type_definition) $relations[$model][$name] = count($relations[$model]);
-			}
 		}
 		$initializers = [];
 		foreach ($entries as $id => $entry) {
@@ -205,7 +203,7 @@ CPP;
 		$body = [];
 		$read = 'value.' . Cpp_Identifier::source($name);
 		$storage = $field->storage_type;
-		$list = $storage instanceof native_sequence_type;
+		$list = $storage instanceof native_sequence_reader_type;
 		$index = $list ? 'i' : '-1';
 		$body[] = "    if (p.has($slot)) {";
 		if ($list) {
@@ -216,22 +214,23 @@ CPP;
 			$read = "detail::read_slot($read,i,[&]() -> decltype(auto) { return $item; })";
 		}
 		$body[] = "        const auto& v = $read;";
-		if ($field->type instanceof record_type_definition) {
+		if ($edge !== null) {
 			$child = $writers[$field->type->name];
 			$value = $field->shared_handle ? '*v.operator->()' : 'v';
 			$action = "$child($value,*p.children[$edge],out,{&$descriptor,$index});";
-			if ($field->shared_handle && !$field->shared_handle->required) $action = "if (v) $action else out.absent({&$descriptor,$index});";
+			if ($field->nullable()) $action = "if (v) $action else out.absent({&$descriptor,$index});";
 		} else {
 			$type = $field->type;
-			$optional = $type instanceof carrier_type_definition;
+			$optional = $field->nullable();
+			$payload = $field->payload();
 			$value = $optional ? $type->lower_cpp_borrow('v') : 'v';
-			$shape = ($optional ? $type->payload_type : $type)->structural_encoding();
+			$shape = $payload->structural_encoding();
 			$value = match ($shape) {
 				encoding_shape::signed_integer => "static_cast<::scpp::int64>($value)",
 				encoding_shape::unsigned_integer => "static_cast<std::uint64_t>($value)",
 				default => $value,
 			};
-			if (($optional ? $type->payload_type : $type) === type_bool::instance()) $value = "static_cast<bool>($value)";
+			if ($payload->scalar_kind() === value_kind::boolean) $value = "static_cast<bool>($value)";
 			$action = $shape === encoding_shape::null_value ? "out.absent({&$descriptor,$index});" : "out.scalar({&$descriptor,$index},$value);";
 			if ($optional) $action = 'if (' . $type->lower_cpp_presence('v') . ") $action else out.absent({&$descriptor,$index});";
 		}

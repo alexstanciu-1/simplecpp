@@ -386,6 +386,81 @@ interface ast_closure_body
 	public function attach(ast_node $parent): void;
 }
 
+/** Caller demand is independent of the access a producer can supply. */
+enum expression_use
+{
+	case discard;
+	case void_return;
+	case value;
+	case condition;
+	case replacement;
+	case update;
+	case readonly_reference;
+	case mutable_reference;
+
+	/** A void return demands no value on every normal path, while discard also accepts values. */
+	public function allows_void(): bool
+	{
+		return $this === self::discard || $this === self::void_return;
+	}
+
+	/** Destination selection checks each normal arm independently of value delivery. */
+	public function selects_destination(): bool
+	{
+		return $this === self::replacement || $this === self::update;
+	}
+
+	public function selects_slot(): bool
+	{
+		return $this->selects_destination() || $this === self::readonly_reference || $this === self::mutable_reference;
+	}
+}
+
+/** Storage evidence for a prepared occurrence. Borrow checks still validate type, lifetime and escape. */
+enum expression_access
+{
+	case detached;
+	case replaceable;
+	/** A checked projection lends an interior place only for the current mutation. */
+	case scoped_element;
+	case readonly_slot;
+	case mutable_slot;
+
+	public function can_replace(): bool
+	{
+		return $this === self::replaceable || $this === self::scoped_element || $this === self::mutable_slot;
+	}
+
+	public function can_borrow(bool $readonly): bool
+	{
+		return $this === self::mutable_slot || ($readonly && $this === self::readonly_slot);
+	}
+}
+
+/** How a record receiver obtains its owner before projecting a field or calling a method. */
+enum receiver_lifetime
+{
+	case slot;
+	case temporary;
+	case returned;
+	case locked;
+}
+
+/** Literal producers can prove that evaluating and discarding their value loses no observable work. */
+trait literal_evaluation
+{
+	/** Evaluation may fail but must leave any previously selected inline storage in place. */
+	public function preserves_inline_storage(): bool
+	{
+		return true;
+	}
+
+	public function is_effect_free_literal(): bool
+	{
+		return $this->type_def()->copy_has_no_observable_effects();
+	}
+}
+
 /**
  * Base for value-producing source syntax; parsing preserves intent while preparation resolves its meaning.
  *
@@ -397,6 +472,9 @@ interface ast_closure_body
  */
 abstract class ast_expression extends ast_node implements ast_closure_body
 {
+	/** Prepared fact: access is independent of the type and constant value of a read. */
+	public private(set) expression_access $access = expression_access::detached;
+
 	/** Prepared fact: checked projection selected for this occurrence as an arrow receiver. */
 	public ?nullable_type_definition $member_borrow = null;
 	/** Prepared fact: the selected payload must stay alive after its carrier can change or expire. */
@@ -436,8 +514,9 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	public function project_result_payload(): type_definition
 	{
 		$type = $this->type_def();
-		if ($type instanceof aggregate_result_type_definition) {
+		if ($type->result_protocol()?->success_payload() !== null) {
 			$this->checked_result = $type;
+			$this->access = expression_access::detached;
 			$this->type_def = $type->payload_type;
 		}
 		return $this->type_def();
@@ -445,13 +524,31 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 
 	public function prove_presence(): void
 	{
-		if ($this->type_def() instanceof nullable_type_definition) $this->nullable_present = true;
+		if (value_projection::resolve($this->type_def()) === value_projection::nullable) $this->nullable_present = true;
 	}
 
-	/** An explicit new with an inline destination follows the same initialization path as a default record. */
+	/** A producer can narrow the possible runtime kinds of a successful value. */
+	public function possible_kinds(): int /** uint16 */
+	{
+		return kind_support::possible($this->type_def());
+	}
+
+	/** Existing slots and explicit transfers override the default construction of a fresh value. */
+	public function value_delivery(): value_delivery
+	{
+		return value_delivery::construct;
+	}
+
+	/** Computed handles need a snapshot unless the producer can lend its actual slot. */
+	public function receiver_lifetime(): receiver_lifetime
+	{
+		return receiver_lifetime::temporary;
+	}
+
+	/** Construction producers report whether their destination is initialized in place. */
 	public function constructs_inline_record(): bool
 	{
-		return $this instanceof ast_struct_default || ($this instanceof ast_new_expression && $this->archive_factory === null && $this->type_def() instanceof record_type_definition);
+		return false;
 	}
 
 	public function member_type(): type_definition
@@ -471,7 +568,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		if ($type->result_protocol() !== null) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Extract the result payload before member access');
 		}
-		if ($type instanceof nullable_type_definition) $this->member_borrow = $type;
+		if (Resolved_Value::optional_payload($type) !== null) $this->member_borrow = $type;
 	}
 
 	/** Select a checked collection view without changing the receiver's storage type. */
@@ -479,8 +576,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	{
 		$type = $this->type_def();
 		$payload = Resolved_Value::implicit_nullable_payload($type);
-		if ($payload instanceof index_read_type || ($payload instanceof record_type_definition
-			&& $payload->application?->origin->standard_family !== null)) {
+		if ($payload instanceof index_read_type || ($payload instanceof published_collection_application && $payload->standard_arguments() !== null)) {
 			$this->prepare_member_borrow();
 		}
 		return $this->member_type();
@@ -515,12 +611,44 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return value_conversion::identity | ($this->required_payload === null ? 0 : value_conversion::EXTRACT);
 	}
 
-	/** A literal of a type whose plain value can be copied and destroyed without effects. */
+	/** A scoped interior projection or replacement recipe cannot establish a caller-owned origin. */
+	public function reference_origin(): ?ast_local_binding
+	{
+		return null;
+	}
+
+	/** Normal completion may produce a value, complete without one, or be impossible. */
+	public function completion(): return_behavior
+	{
+		return $this->type_def()->return_behavior();
+	}
+
+	/** Publish access only after preparation proves that the selected storage supports it. */
+	public function select_access(expression_access $access): void
+	{
+		if ($this->access !== expression_access::detached || $access === expression_access::detached
+			|| $this->completion() !== return_behavior::value) {
+			throw new \LogicException('Invalid expression access transition');
+		}
+		$this->access = $access;
+	}
+
+	/** A checked view no longer denotes the original slot, even when both share a representation. */
+	protected function detach_access(): void
+	{
+		$this->access = expression_access::detached;
+	}
+
+	/** Evaluation may fail but must leave any previously selected inline storage in place. */
+	public function preserves_inline_storage(): bool
+	{
+		return false;
+	}
+
+	/** A known result alone says nothing about operand effects, failure or retirement. */
 	public function is_effect_free_literal(): bool
 	{
-		return ($this instanceof ast_integer_expression || $this instanceof ast_float_expression
-			|| $this instanceof ast_keyword_expression || $this instanceof ast_string_expression)
-			&& $this->type_def()->copy_has_no_observable_effects();
+		return false;
 	}
 
 	/** Only a delegated operand needs extraction. Strong owners keep their handle identity. */
@@ -562,6 +690,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Clear operand-use and value facts before preparing this expression again. */
 	public function reset_preparation(): void
 	{
+		$this->access = expression_access::detached;
 		$this->member_borrow = null;
 		$this->retain_member_borrow = false;
 		$this->required_payload = null;
@@ -605,16 +734,22 @@ abstract class ast_field_owner extends ast_node
 	}
 }
 
-/** An effectful expression admitted by the dedicated discard statement. */
-abstract class ast_discardable_expression extends ast_expression {
-}
-
 /** An authored name, field or subscript in the receiver of an indexed write. */
-abstract class ast_index_path extends ast_expression {
+abstract class ast_index_path extends ast_expression
+{
+	public function value_delivery(): value_delivery
+	{
+		return value_delivery::copy;
+	}
 }
 
 /** A local or a field anchoring a checked path across evaluation of its keys and RHS. */
-abstract class ast_storage_root extends ast_index_path {
+abstract class ast_storage_root extends ast_index_path
+{
+	public function receiver_lifetime(): receiver_lifetime
+	{
+		return receiver_lifetime::slot;
+	}
 }
 
 /** Integer or string literal supplying an enum backing value or a destructuring key. */
@@ -692,6 +827,8 @@ abstract class ast_storage_write extends ast_statement
 	/** PREP FACTS */
 	/** Prepared fact: native non-owning local/parameter binding; null before settlement or after reset. */
 	protected ?ast_local_binding $binding = null;
+	/** Prepared fact: operations for alternative destinations, each checked against its own storage. */
+	public private(set) ?mutation_branches $branches = null;
 
 	/** CONSTRUCTOR */
 	/** $start/$end: token positions for the complete write statement or header clause. */
@@ -702,6 +839,12 @@ abstract class ast_storage_write extends ast_statement
 	}
 
 	/** METHODS */
+	public function select_branches(mutation_branches $branches): void
+	{
+		if ($this->branches !== null) throw new \LogicException('Mutation alternatives already prepared');
+		$this->branches = $branches;
+	}
+
 	public function local_def(): ast_local_binding
 	{
 		return $this->binding ?? throw new \LogicException('Write binding is not settled');
@@ -725,6 +868,7 @@ abstract class ast_storage_write extends ast_statement
 	public function reset_preparation(): void
 	{
 		$this->binding = null;
+		$this->branches = null;
 	}
 }
 

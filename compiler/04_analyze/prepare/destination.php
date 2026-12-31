@@ -16,7 +16,7 @@ final class Destination_Plan
 	{
 		$this->revision = $body->root()->prepared_revision();
 		$this->sites = new \SplObjectStorage();
-		if (!generator_type_definition::produces($body->parent)) $this->visit($body);
+		if (!ast_function_declaration::produces_iterator($body->parent)) $this->visit($body);
 	}
 
 	/** METHODS */
@@ -62,7 +62,7 @@ final class Destination_Plan
 		$writes = [];
 		foreach ($record->fields as $field) {
 			$write = $statements[++$start];
-			if ($field->type_def() !== type_registry::integer() || $field->initializer !== null || $field->is_private
+			if (!$field->type_def()->signed_word_scalar() || $field->initializer !== null || $field->is_private
 				|| $field->is_protected || $field->is_readonly || !($write instanceof ast_field_assignment)
 				|| !($write->target instanceof ast_field_expression) || $write->target->field !== $field->short_name
 				|| !($write->target->receiver instanceof ast_name_expression) || !$write->target->receiver->refers_to($local)
@@ -97,7 +97,7 @@ final class Destination_Plan
 
 	private static function scalar_input(ast_expression $value): bool
 	{
-		if ($value->type_def() !== type_registry::integer()) return false;
+		if (!$value->type_def()->signed_word_scalar()) return false;
 		if ($value instanceof ast_name_expression) return $value->local_binding() instanceof ast_local_declaration;
 		return $value instanceof ast_binary_expression && $value->operator === binary_operator::subtract
 			&& $value->left_conversion === value_conversion::identity && $value->right_conversion === value_conversion::identity

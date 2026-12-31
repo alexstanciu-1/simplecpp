@@ -80,7 +80,7 @@ trait Lowered_Sparse
 	/** All structural calls receive the current header after ordered argument evaluation. */
 	private function sparse_operation(ast_probe_word $value): string
 	{
-		($this->requirements ?? $this->shared_throw_requirements)?->need('sparse-storage', $value->op);
+		($this->requirements ?? $this->shared_requirements)?->need('sparse-storage', $value->op);
 		$base = $value->args[0];
 		$name = substr($value->op, strlen('__runtime_'));
 		$out = $this->function->place();

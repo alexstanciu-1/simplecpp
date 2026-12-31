@@ -19,7 +19,7 @@ for source in ['module.json', 'ops.phs']:
     shutil.copy(fixture / source, app)
 shutil.copy(fixture / 'workload.inc', app / 'main.phs')
 driver = here.parents[1] / 'experiments/generic_visibility/driver.cpp'
-env = dict(os.environ, XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+env = dict(os.environ, XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
 flags = ['clang++', '-std=c++23', '-stdlib=libc++', '-O2', '-g0', '-Iruntime/generated/public']
 
 
@@ -40,7 +40,9 @@ def sample(root, backend, dest):
         run(flags + args + ['-ftime-trace', '-c', path, '-o', obj], root)
         objects.append(obj)
     linked = time.perf_counter_ns()
-    libs = [f'build/clang/libscpp_{name}.a' for name in ('llvm_support', 'json', 'runtime')]
+    libs = ['build/clang/libscpp_llvm_support.a', 'build/clang/libscpp_runtime.a']
+    if (root / 'build/clang/libscpp_json.a').is_file():
+        libs.insert(1, 'build/clang/libscpp_json.a')
     run(flags + ['-fuse-ld=lld', '-Wl,--threads=1', *objects, *libs, '-o', dest / 'run'], root)
     end = time.perf_counter_ns()
     row.update(compiler_ms=(emitted-start)/1e6, native_ms=(end-emitted)/1e6,

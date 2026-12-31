@@ -139,14 +139,13 @@ The bounded compound-statement extension is defined below. PHP first-write decla
 
 ### PHP, C++ and JavaScript chained assignment statements
 
-In PHP, `$a = $b = compute();` is equivalent to `$b = compute(); $a = $b;`
-when both names are existing writable locals. C++ and JavaScript spell the same statement
-`a = b = compute();`. Longer chains follow the same
-right-to-left order. Each write uses ordinary assignment conversion and the
-next write reads the value actually stored. If the RHS throws, none of the
-writes in the chain runs. A failure during a later write preserves completed
-inner writes. This spelling applies to standalone statements with plain local
-targets.
+In PHP, `$a = $b = compute();` assigns the result to `$b` and then uses
+the value committed to `$b` as the input for `$a`. C++ and JavaScript spell
+the same statement `a = b = compute();`. Each assignment applies its own
+conversion. Longer chains commit from right to left. If the RHS throws,
+none of these stores runs. A later failure preserves completed inner writes.
+The [assignment result](expression_evaluation.md#assignment-and-update-results)
+is independent of any later read of the slot. Chaining does not declare locals.
 
 ### Python chained assignment statements
 
@@ -246,17 +245,15 @@ The existing int64 arithmetic contract is unchanged: native signed-overflow
 limitations, truncation toward zero for division, and checked zero divisors for
 division/remainder. No wrapping, saturation or checked-overflow policy is added.
 
-This slice admits statements only, not compound expressions yielding a value.
-Other compound operators/types, fields/indexes and
-implicit result-to-destination conversions remain deferred. Body statements and [for header clauses](loop_statements_v0_2.md#compound-for-headers--2026-11-05)
-use the ordinary shared assignment path.
-
+The same compound expression can appear in a statement, a loop clause
+or a larger expression. A value use receives the committed int64 value.
+A continued write requires the selected destination to support that operation.
 
 ## Prefix and postfix int64 assignment RHS
 
-In C++, PHP, and JS, a prefix or postfix `++` or `--` on a bare initialized
-`int64` local can be the entire RHS of an ordinary plain local assignment or local initializer.
-This includes PHP's first-write inference and the canonical `int` alias.
+In C++, PHP and JS a prefix or postfix update of a writable int64
+destination can supply an initializer, assignment or other value use.
+This includes PHP first-write inference and the canonical `int` alias.
 
 ```php
 $index int64 = 10;
@@ -271,15 +268,14 @@ Prefix yields the updated value and postfix yields the original value. Both appl
 the update once before any assignment conversion and store. When the assignment
 targets the same local, prefix stores the updated value and postfix restores the
 original value. The existing signed-overflow policy applies.
-This amendment is limited to ordinary local statements, with parameter, property,
-and indexed operands, loop headers, compound assignments, and
-update results inside larger expressions deferred.
+The [composition rules](expression_evaluation.md#expression-composition)
+also apply to writable parameters, fields and indexed destinations.
 
 ## Discarded-value int64 updates — 2026-11-05
 
-All flavors admit prefix/postfix `++` and `--` on existing initialized int/int64
-locals and parameters, including mutable reference parameters. Supported positions
-are standalone statements and both initializer/update clauses of bounded for loops:
+C++, PHP and JS admit prefix/postfix `++` and `--` on existing initialized
+int/int64 locals and parameters, including mutable reference parameters.
+These examples discard the update result.
 
 ```text
 cpp: ++value; value--; for (int i = 0; i < 10; i++) {}
@@ -294,12 +290,10 @@ are explicit runtime metadata capabilities, independent of arithmetic admission.
 Native signed-overflow behavior is unchanged; no checked, wrapping or saturating
 policy is added. Runtime execution tests stay within representable int64 bounds.
 
-This slice discards results. The bounded update RHS amendment above admits
-value results on simple locals. The general value-snapshot contract is that prefix yields
-the new value and postfix yields the old value, neither addressable. Repeated
-updates such as `++x++` and non-simple targets (calls, casts, literals, fields, indexes) are rejected.
-Constants, unqualified global writes, other types and parenthesized-target spelling
-remain outside this slice.
+Prefix can supply its destination for a further operation. Postfix supplies
+only the old value, so `++x++` fails the outer update's destination check.
+Grouping preserves the destination. A literal, a cast, a value-only call,
+a constant or an unqualified global write cannot supply writable storage.
 
 For header initialization runs once; updates run after normal body completion or
 continue. Break, return and false initial conditions suppress the update. Existing
@@ -360,8 +354,9 @@ the public runtime API. This does not expand the separately deferred execution-o
 All flavors admit `+=`, `-=`, `*=`, `/=` on existing float/float64 locals and
 value/mutable-reference parameters, including the supported `for` header clauses.
 The RHS may have canonical float64 type or the int64 type admitted below.
-Int-destination/float-RHS compounds and expression-result assignments remain deferred.
-Globals, constants, fields and indexed destinations are not admitted by this slice.
+An int destination still rejects a float RHS for these compounds. A
+writable field or indexed destination uses the same calculation and
+conversion rules when it supports the required update.
 
 The existing compound protocol applies: resolve storage once, preserve its old
 value before evaluating the RHS once, compute via the approved float operation,
@@ -372,13 +367,10 @@ invalidates the previous constant fact; its result is not folded during preparat
 
 ## Discarded-value float64 updates — 2026-11-05
 
-All flavors admit prefix/postfix `++` and `--` on established float/float64 locals
-and value/mutable-reference parameters, as standalone statements and supported
-`for` initializer/update clauses. Resolve storage once and update it once by adding
-or subtracting binary64 `1.0`, using the existing native floating contract.
-The four spellings do not expose expression results in this slice. Assignment from
-an update, argument/return updates, globals, constants and complex targets remain
-deferred or rejected by their existing boundaries.
+C++, PHP and JS admit prefix/postfix `++` and `--` on writable float/float64
+destinations. Resolve storage once and update it once by adding or subtracting
+binary64 `1.0` under the native floating contract. A value use observes the
+updated float for prefix or the old float for postfix.
 
 Native rounding is observable: sufficiently large finite values may remain unchanged.
 Infinities remain infinite and NaNs remain NaN; no checked-overflow, saturation,
@@ -546,8 +538,8 @@ before calculation. Cross-type ordinary assignment remains prohibited.
 A failed calculation or conversion prevents the final compound store; effects already
 performed by RHS evaluation remain. Existing old-destination snapshot semantics and
 zero-divisor errors apply. Checked write-back does not change signed-overflow behavior.
-The same rule applies to supported locals/parameters and for-header compounds.
-Float-to-integer compounds and additional writable locations remain deferred.
+Apply the same rule to every destination admitting this update, including
+in a loop header. Float-to-integer compounds remain deferred.
 
 ## Mixed numeric families — 2026-11-06
 
@@ -574,13 +566,11 @@ before an enclosing expression consumes it; `(-(byte)1) + 1` is int64 256.
 Operands are evaluated once. Unary results remain non-addressable values. Existing
 signed-overflow and signed-literal magnitude limitations are unchanged.
 
-Prefix/postfix `++` and `--` are admitted at the existing discarded-value statement
-and for-header positions for both active integer identities. They preserve storage
-identity; unsigned updates wrap: byte 255 increments to zero and zero decrements to
-255. No checked narrowing is inserted. This deliberately differs from `byte += 1`,
+Prefix/postfix `++` and `--` preserve the active integer's storage type
+in both discarded and value uses. Unsigned updates wrap. Byte 255
+increments to zero and zero decrements to 255. No checked narrowing is inserted. This deliberately differs from `byte += 1`,
 whose int64 RHS selects int64 calculation followed by checked byte write-back.
-Locals, value parameters and mutable reference parameters retain existing write rules;
-value-producing updates and additional writable locations remain deferred.
+A value use still applies its own conversion to the resulting integer.
 
 Integer truthiness is zero=false, nonzero=true, including uint8/byte. The same rule
 applies to supported conditions and `!`, `&&`, `||`, preserving short-circuit behavior.
@@ -589,8 +579,8 @@ No new bool arithmetic, implicit assignment conversions or optional widths are a
 
 ## Integer bitwise and shift group — 2026-11-06
 
-Active int64/int and uint8/byte admit `& | ^ ~ << >>` and discarded-value compound
-`&= |= ^= <<= >>=` at the existing local/parameter and for-header write positions.
+Active int64/int and uint8/byte admit `& | ^ ~ << >>` and the corresponding
+compounds `&= |= ^= <<= >>=` on eligible writable destinations.
 Bool, floating, string and null operands are rejected. Bitwise binary operators use
 the existing integer domain promotion: byte/byte returns byte; byte/int returns int64.
 `~` preserves the operand identity, including unsigned width: `~(byte)0` is byte 255.
@@ -626,10 +616,11 @@ sequences, embedded NUL and empty operands. No implicit scalar-to-text conversio
 is admitted. PHP dot binds below shifts and above ordering, following the reviewed
 donor precedence; C++/JS addition retains additive precedence.
 
-Compound concatenation accepts qualified global statements and existing local/reference-parameter writable locations,
-including existing local for-header positions. It snapshots the previous left string,
-computes the new value, and assigns only after successful computation. Value-producing assignments, new writable locations and text conversions
-remain deferred. Existing operand sequencing and string value-copy contracts apply.
+Compound concatenation snapshots the previous string from a writable
+destination before evaluating the RHS. Commit only after successful
+concatenation. A value use receives the committed string under the ordinary
+[string assignment rules](expression_evaluation.md#assignment-and-update-results).
+The existing string value-copy and conversion rules apply.
 
 ## Eager logical xor — 2026-11-06
 
@@ -643,12 +634,10 @@ Evaluate and convert the left operand to bool once, then the right operand once,
 even when the left is false. Return bool inequality of those saved truth values.
 A left failure prevents RHS evaluation; a right failure preserves earlier effects.
 
-Xor binds below `||` and is left-associative. To preserve its lower-than-assignment
-contract while assignment expressions remain deferred, an initializer or assignment
-RHS containing xor at its outer precedence level must be parenthesized:
-`bool value = (left xor right);`. Ungrouped `value = left xor right;` is rejected,
-not reinterpreted as assigning the xor result. Conditions, returns and call arguments
-admit the full expression grammar.
+Xor binds below `||` and assignment and is left-associative. To store
+the xor result, group the operation as in `value = (left xor right);`.
+With an existing destination, `value = left xor right;` applies xor to
+the committed assignment value and the right operand.
 
 ## Plain null equality — 2026-11-06
 
@@ -793,20 +782,16 @@ payload admits that operation and write-back. A RHS needs only the applicable
 read capability. This includes [checked result reads](carrier_slice.md#implicit-checked-payload-access).
 The rule covers arithmetic, power, bitwise, shifts and text append according
 to the payload's existing operator contracts. Storage publication and module
-gates still apply. Indexed writes remain outside this rule.
+gates still apply. Indexed writes also require the corresponding collection operation.
 
 For every published nullable integer width, prefix and postfix `++` and `--`
 retain the payload width. A present byte at 255 increments to zero.
 `+= 1` instead computes in int64 and fails checked byte write-back at 256,
-whereas `+= (byte)1` retains byte arithmetic. In the existing PHP whole-RHS
-initializer and assignment positions, an updated nullable integer local
-produces the same nullable type. Parameter updates remain statement-only.
-Plain narrow local value-producing updates and other flavors are unchanged.
+whereas `+= (byte)1` retains byte arithmetic. An update used as a value
+preserves the storage type, including nullability. A compound or prefix
+operation delivers the committed value and postfix delivers the old value.
+A compound or prefix result can also pass on its writable destination.
 
-Writable PHP numeric instance fields also allow nullable compound and step
-results in the existing numeric property expression positions. Preserve the
-field type, including nullability. A compound or prefix operation yields the
-stored value and postfix yields the old value. Neither aliases the field.
 An absent payload fails before the RHS. Conditional assignment instead tests
 presence and only evaluates and stores its RHS when absent. These rules apply
 to inline records and checked shared and unique receivers. Weak observers
@@ -817,11 +802,8 @@ old payload before running the RHS. Apply the existing scalar operation and
 destination conversion, then wrap the new payload in the nullable destination.
 If extraction, conversion or computation fails, skip the final store.
 Effects already performed by the RHS remain observable, including changes it
-made to that same slot. Numeric updates follow the scalar update domain. A consumed
-update of an admitted integer carrier local produces the old carrier value for
-postfix and the new carrier value for prefix. The same rule applies to an
-initialized `?float` local when the update is the entire RHS of a PHP local
-initializer or plain local assignment. For example, given `$value ?float = 1.5`,
+made to that same slot. Numeric updates follow the scalar update domain.
+For example, given `$value ?float = 1.5`,
 `$old = $value--` yields a present carrier containing `1.5` and leaves
 `$value` containing `0.5`. An absent operand reports `carrier_no_value`
 before either the operand or the assignment destination is written.

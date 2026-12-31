@@ -181,13 +181,19 @@ final class Syntax_Inspection
 		}
 		if ($expression instanceof ast_update_expression) {
 			$update = $expression->update;
+			$kind = $update->postfix ? 'postfix_update' : 'prefix_update';
 			if ($update instanceof ast_index_update) {
-				return new inspection_writer(['kind' => 'postfix_update', 'target' => self::expression($update->target),
-					'fallback' => self::expression($update->coalescing_write->value),
+				$row = new inspection_writer(['kind' => $kind, 'target' => self::expression($update->target),
+					'operator' => $update->operator->name, 'span' => self::span($expression)->fields]);
+				if ($update->coalescing_write !== null) $row->field('fallback', self::expression($update->coalescing_write->value));
+				return $row;
+			}
+			if ($update->selected !== null) {
+				return new inspection_writer(['kind' => $kind, 'target' => self::expression($update->selected),
 					'operator' => $update->operator->name, 'span' => self::span($expression)->fields]);
 			}
 			$name_position = $update->postfix ? $update->start : $update->start + 1;
-			return new inspection_writer(['kind' => $update->postfix ? 'postfix_update' : 'prefix_update',
+			return new inspection_writer(['kind' => $kind,
 				'name' => self::name($update, $update->name, $name_position)->fields,
 				'operator' => $update->operator->name, 'span' => self::span($expression)->fields]);
 		}
@@ -196,8 +202,12 @@ final class Syntax_Inspection
 				'span' => self::span($expression)->fields]);
 		}
 		if ($expression instanceof ast_condition_assignment) {
-			return new inspection_writer(['kind' => 'condition_assignment', 'target' => $expression->target->name, 'value' => self::expression($expression->value),
-				'span' => self::span($expression)->fields]);
+			$target = $expression->target;
+			$row = new inspection_writer(['kind' => 'condition_assignment',
+				'target' => $target instanceof ast_name_expression ? $target->name : self::expression($target),
+				'value' => self::expression($expression->value), 'span' => self::span($expression)->fields]);
+			if ($expression->operator !== null) $row->field('operator', $expression->operator->name);
+			return $row;
 		}
 		if ($expression instanceof ast_ternary_expression) {
 			return new inspection_writer(['kind' => 'ternary', 'condition' => self::expression($expression->condition),

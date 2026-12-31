@@ -49,11 +49,6 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_value_move();
 	}
 
-	/** Published carriers supply their own complete slot operations. */
-	public function require_write(ast_node $site, bool $clear): void
-	{
-	}
-
 	public function supports_copy_assignment(): bool
 	{
 		return Resolved_Value::allows_absence($this) && $this->payload_type->supports_copy_assignment();
@@ -121,9 +116,6 @@ abstract class carrier_type_definition extends type_definition implements presen
 		return Resolved_Value::allows_absence($this);
 	}
 
-	/** Generated admission for a plain-payload or throwing fallback. */
-	abstract public function supports_coalescing(): bool;
-
 	/** Select the payload without evaluating the lazy fallback. A throwing arm has no value type. */
 	final public function coalescing_result(?type_definition $right, ast_expression $fallback): ?type_definition
 	{
@@ -175,8 +167,8 @@ abstract class carrier_type_definition extends type_definition implements presen
 	public function can_hold_null_payload(): bool
 	{
 		$type = $this->payload_type;
-		return $type instanceof boxed_type_definition || ($type instanceof carrier_type_definition && $type->accepts_empty())
-			|| ($type instanceof shared_record_type_definition && !$type->required);
+		return $type instanceof boxed_type_definition || Resolved_Value::optional_payload($type) !== null
+			|| (Resolved_Value::shared_payload($type) !== null && Resolved_Value::allows_absence($type));
 	}
 
 	/** Project before operand staging so a mutating RHS only requires a boolean snapshot. */
@@ -304,7 +296,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 			}
 			throw new diagnostic($value->source(), $value->byte_start(), 'Sentinel is not supported by this carrier');
 		}
-		if ($value->type_def() === type_null::instance()) {
+		if ($value->type_def()->scalar_kind() === value_kind::null) {
 			if ($this->accepts_empty()) {
 				return value_conversion::empty_carrier;
 			}
@@ -312,7 +304,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 		}
 		if ($value->value_type() === $this->payload_type) {
 			return value_conversion::identity | value_conversion::WRAP
-				| ($value->type_def() instanceof carrier_type_definition ? value_conversion::EXTRACT : 0);
+				| ($value->type_def() !== $value->value_type() ? value_conversion::EXTRACT : 0);
 		}
 		$conversion = $this->payload_type->prepare_conversion($value, $context);
 		if ($conversion === value_conversion::box_nullable) {
@@ -340,7 +332,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 		}
 		if ($peer->left === value_projection::nullable && $peer->right === value_projection::nullable) {
 			$equal = "($equal || (!$lp && !$rp))";
-		} elseif ($lb !== null && $rb !== null && $execution !== type_bool::instance()) {
+		} elseif ($lb !== null && $rb !== null && $execution?->scalar_kind() !== value_kind::boolean) {
 			$equal = "($equal || ($lb[0] && $rb[0] && ($lb[1] == $rb[1])))";
 		}
 		return $operator !== $peer->operator ? '!' . $equal : $equal;
@@ -355,7 +347,7 @@ abstract class carrier_type_definition extends type_definition implements presen
 		$boolean = match ($projection) {
 			value_projection::false_sentinel => ["!$present", 'false'],
 			value_projection::bool_sentinel => ["!$present", $split ? "bool($value)" : "($name).is_true()"],
-			default => $type->operand_payload() === type_bool::instance() ? [$present, $value] : null,
+			default => $type->operand_payload()->scalar_kind() === value_kind::boolean ? [$present, $value] : null,
 		};
 		return [$present, $value, $boolean];
 	}
@@ -392,8 +384,13 @@ trait writable_nullable_payload
 }
 
 /** The inline optional owns the only ordinary carrier payload. */
-abstract class nullable_type_definition extends carrier_type_definition implements modified_value
+abstract class nullable_type_definition extends carrier_type_definition implements modified_value, default_construction_provider
 {
+	final public function default_construction(): default_construction
+	{
+		return default_construction::absent;
+	}
+
 	/** Require a state-preserving comparison. Checked extraction alone cannot prove identity. */
 	final public function supports_identity(flavor $flavor): bool
 	{
@@ -450,6 +447,17 @@ abstract class result_type_definition extends carrier_type_definition
 	final public function has_error_alternative(): bool
 	{
 		return $this->projection === value_projection::checked;
+	}
+
+	/** Published native wrappers perform construction through their own carrier operation. */
+	public function success_payload(?type_definition $source = null): ?type_definition
+	{
+		return null;
+	}
+
+	public function supports_cooperative_unique_result(): bool
+	{
+		return false;
 	}
 
 	/** Native result reads are repeatable. Authored results derive consumption from transfer. */
@@ -744,7 +752,7 @@ final class nullable_record_type_definition extends application_optional_type im
 		$payload = $optional ? $type->operand_payload() : $type;
 		$known = $payload instanceof enum_type_definition
 			? $payload->prepared() && $payload->backing()->integer_fits_int64()
-			: $optional && ($payload === type_string::instance() || $payload === type_bool::instance()
+			: $optional && (in_array($payload->scalar_kind(), [value_kind::string, value_kind::boolean], true)
 				|| (type_registry::is_numeric_scalar($payload)
 					&& ($payload->scalar_kind() === value_kind::floating || $payload->integer_fits_int64())));
 		return $known && Element_Provider::range($type);
@@ -778,6 +786,12 @@ final class aggregate_result_type_definition extends result_type_definition
 	}
 
 	/** METHODS */
+	/** A sentinel selects its alternate state directly. Other inputs construct the success slot. */
+	public function success_payload(?type_definition $source = null): ?type_definition
+	{
+		return $source instanceof carrier_sentinel_type_definition ? null : $this->payload_type;
+	}
+
 	/** The inline text sentinel uses the published scalar string protocols. */
 	public function has_reserved_text_alternatives(): bool
 	{
@@ -865,26 +879,30 @@ final class aggregate_result_type_definition extends result_type_definition
 	/** The staged owner result supports copyable strong and weak handles to authored structs. */
 	public static function authored_owner(type_definition $type): bool
 	{
-		return ($type instanceof shared_record_type_definition || $type instanceof weak_record_type_definition)
-			&& $type->payload->declaration->kind === record_kind::structure
-			&& $type->payload->application?->origin->standard_family === null
+		$mode = Resolved_Value::storage_mode($type);
+		$payload = Resolved_Value::record_owner($type)?->payload;
+		return ($mode === value_storage_mode::shared || $mode === value_storage_mode::weak)
+			&& $type->supports_value_copy() && $payload?->declaration->kind === record_kind::structure
+			&& $payload->application?->origin->standard_family === null
 			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
 	}
 
 	/** A required authored data-class value uses the same checked shared-owner result. */
 	public static function authored_checked_class(type_definition $type): bool
 	{
-		return $type instanceof shared_record_type_definition && $type->required
-			&& $type->payload->declaration->kind === record_kind::class_type && $type->payload->declaration->is_data
-			&& $type->payload->application === null && !$type->payload->exception_descendant()
+		$payload = Resolved_Value::record_owner($type)?->payload;
+		return Resolved_Value::storage_mode($type) === value_storage_mode::shared && !Resolved_Value::allows_absence($type)
+			&& $payload?->declaration->kind === record_kind::class_type && $payload->declaration->is_data
+			&& $payload->application === null && !$payload->exception_descendant()
 			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
 	}
 
 	/** Source-only unique results deliver a general owner through the tagged aggregate. */
 	public static function authored_unique(string $family, type_definition $type): bool
 	{
-		return ($family === 'result' || $family === 'result_or_bool') && $type instanceof unique_record_type_definition
-			&& $type->payload->declaration->kind === record_kind::structure && $type->payload->application === null
+		$payload = Resolved_Value::record_owner($type)?->payload;
+		return ($family === 'result' || $family === 'result_or_bool') && Resolved_Value::storage_mode($type) === value_storage_mode::unique
+			&& $payload?->declaration->kind === record_kind::structure && $payload->application === null
 			&& defined(type_registry::class . '::AUTHORED_UNIQUE_RESULTS') && type_registry::AUTHORED_UNIQUE_RESULTS;
 	}
 
@@ -924,9 +942,9 @@ final class aggregate_result_type_definition extends result_type_definition
 	/** Source publication requires a complete transfer strategy for the success slot. */
 	public static function eligible(type_definition $type): bool
 	{
-		if ($type instanceof nullable_type_definition) $type = $type->resolved_payload();
-		if ($type instanceof record_type_definition) return $type->supports_carrier_storage();
-		if ($type instanceof record_handle_definition) return !$type->payload->exception_descendant()
+		$type = Resolved_Value::optional_payload($type) ?? $type;
+		if (Resolved_Value::record_layout($type) === $type) return $type->supports_carrier_storage();
+		if (Resolved_Value::owner_mode($type) !== null) return !Resolved_Value::payload($type)->exception_descendant()
 			&& ($type->supports_value_copy() || $type->concrete_storage_support('nothrow_move_constructible') === true);
 		return $type instanceof enum_type_definition || $type->integer_fits_int64()
 			|| in_array($type->scalar_kind(), [value_kind::boolean, value_kind::string, value_kind::floating], true);

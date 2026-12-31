@@ -1,0 +1,257 @@
+phase	file	scope	lines	route	reason	evidence
+policy	01_prepare_inputs/changes.php	Generic_Policy::cache_key	61-65	static	policy.cache	Compact storage and nondefault sparse settings qualify the selected route.
+policy	01_prepare_inputs/changes.php	Generic_Policy::visibility	76-82	static	policy.visibility	Visible and inline allow caller copies. Other visibility modes retain the shared definition alone.
+policy	01_prepare_inputs/changes.php	Project_Changes::capture	150-157	static	policy.project	The build key includes normalized visibility and storage policy.
+policy	host/build_records.php	native_toolchain_configuration::with_storage	61-70	static	policy.storage	Runtime 2 selects projected locals. Runtime 2, bootstrap or selected collections force compact storage. Restore both on exit.
+admission	03_parse/structures/functions.php	ast_function_declaration::is_symbolic_generic	1093-1097	static	declaration.symbolic	Both method and receiver binders distinguish symbolic checks from executable demand.
+admission	03_parse/structures/structs.php	application_index::resolve	294-306	static	layout.cache	Intern record applications by argument identities independently of body policy.
+admission	03_parse/structures/structs.php	ast_generic_record_declaration::specialize	398-406	static	layout.application	Resolve a canonical applied type. A layout alone does not request a method implementation.
+admission	04_analyze/prepare/generics.php	Generic_Functions::settle_template	749-770	static	declaration.free	Bind abstract promises. Reject method placement, async, reference return, reserved names, defaults and variadics before choosing a route.
+admission	04_analyze/prepare/prepare.php	Preparation::generic_call	6261-6304	static	call.arguments	Resolve positional arguments, vector inference or explicit binders and check promises before request.
+admission	types/struct.php	record_type_definition::method_symbol	1057-1087	static	method.arguments	Watch the receiver family and validate the optional method binder before requesting its slot.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::storage	106	declined	element.storage_literal	Only a signed word literal fits whole-value storage.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::storage	109	declined	element.storage_local	A signed word read needs a declared local.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::storage	112	declined	element.storage_binding	The named value has no matching local binder slot.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::storage	117	declined	element.storage_value	A whole-value relay requires a local, literal or directly bound generic call.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::storage	119	declined	element.storage_arity	The relay needs one source per parameter.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::storage	126	declined	element.storage_argument	A relay argument lacks a matching named local, slot or identity conversion.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::storage	128	declined	element.storage_reference	A writable relay operand must be a binder.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::operation	187-248	static	summary.collection	Cardinality, key operations, buffer operations and dense mutations have separate receiver, key, storage and delivery gates.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	298	declined	element.destination_provider	A selected leaf needs its own physical destination provider. Collection leaves are tracked in G08.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	284-300	static	summary.relay	A qualified readonly tail relay uses whole storage. Projected locals track private snapshots for edge forwarding.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	308	declined	element.buffer_initializer	A projected local buffer needs a matching element and an empty collection initializer.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	313	declined	element.buffer_scratch	The buffer header exceeds the shared frame after charging live slots.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	319	declined	element.throw_operand	The shared throw path requires construction of Exception from one string literal.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	328	declined	element.vector_initializer	The output vector must start as an empty collection.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	334	declined	element.vector_append	Output append requires the named vector local and its exact element type.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	340	declined	element.vector_return	The result must name the initialized output vector local.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	344	declined	element.write_capability	A written parameter lacks the Element promise.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	351	declined	element.whole_assignment	The whole-value convention needs plain assignment, identity conversion and Element.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	358	declined	element.whole_call	Whole-value statement calls require void delivery.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	365	declined	element.whole_return	Whole-value returns need identity conversion.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	368	declined	element.whole_initialization	Whole-value initialization cannot perform this conversion.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	371	declined	element.whole_local	The local type has no whole-value binder slot.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	387	declined	element.projected_iteration	Traversal requires this or a parameter owner, a collection role and direct identity delivery.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	390	declined	element.iteration_key	The projected loop cannot reserve its key result.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	396	declined	element.iteration_buffer	Borrowed traversal needs both a live buffer and an element slot.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	398	declined	element.iteration_item	The projected loop cannot reserve its owned item result.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	419	declined	element.nested_index	The row convention recognizes a direct two-key return through a qualified receiver.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	423	declined	element.collection_operation	The call lacks a recognized collection operation with the required receiver and operands.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	428	declined	element.indexed_compound	The dense element binder must admit the compound operation.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	434	declined	element.write_receiver	The indexed or append target does not identify a projected receiver.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	438	declined	element.write_key	The key cannot be delivered by the table or dense index convention.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	442	declined	element.append_layout	Append needs a dense layout.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	447	declined	element.write_slot	The record cannot supply the element slot for the dense write.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	452	declined	element.write_type	Indexed delivery needs the element itself or a signed word for Integer.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	455	declined	element.iteration_receiver	The iteration source does not identify the selected receiver.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	460	declined	element.iteration_slot	The record cannot provide a dense traversal slot.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	465	declined	element.iteration_type	A table value has no projected type.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	474	declined	element.iteration_delivery	Traversal needs direct identity delivery to the loop value, including any writable slot.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	485	declined	element.protected_return	A protected return has live temporary owners without a result binder.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	490	declined	element.protected_owner	The protected result needs projected locals and an initialized owner on return.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	494	declined	element.output_type	Projected echo accepts only signed words.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	503	declined	element.word_initializer	A projected control word needs an initial value.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	522,530	declined	element.local_owner	Record projection cannot construct the requested local owner.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	527	declined	element.owner_initializer	The local collection owner has no supported default or empty initializer.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	533	declined	element.record_local	A local record requires data layout and no authored destructor.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	534	declined	element.record_fields	The initializer cannot reserve projected fields and their snapshots.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	539	declined	element.local_binding	No physical binder position exists for the generic local.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	542	declined	element.local_provider	The record cannot describe the local binder snapshot.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	545	declined	element.local_type	The ordinary local differs from the selected element.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	551	declined	element.collection_assignment	Whole collection assignment lacks a projected replacement path.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	553	declined	element.record_conversion	Record assignment needs identity conversion and a compatible parameter destination.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	555	declined	element.record_assignment	The slot is neither a projectable record nor a binder.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	558	declined	element.assignment_binding	The replacement snapshot lacks a binder position.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	562	declined	element.assignment_fields	The record assignment cannot reserve the required member snapshots.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	569	declined	element.compound_operator	The binder lacks the selected compound operation.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	571	declined	element.assignment_capability	The replacement lacks the Element guarantee.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	575	declined	element.assignment_type	The non-element assignment target lacks signed word storage.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	581	declined	element.null_return	The null return path requires a collection observation.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	587	declined	element.transfer_provider	The projected Integer move lacks its binder projection.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	595,599	declined	element.return_owner	A returned parameter or direct call cannot supply an initialized owner.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	604	declined	element.owner_return	A returned collection local must name an initialized owner.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	611	declined	element.statement_form	No statement rule accepts this operation after ordinary preparation.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::owner_literal	618	declined	element.owner_literal	The collection literal has no constructible projected owner.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	795	declined	element.map_presence	A keyed hit only proves payload presence with non-null value evidence. Nullable payloads require a presence provider.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	660	declined	element.sparse_collection	A sparse probe needs a projected collection argument.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	663	declined	element.sparse_access	Sparse component roles cannot be mapped to the record binders.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	667	declined	element.sparse_result	A sparse read needs the value type projection.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	670	declined	element.probe_collection	The mask or weak probe cannot project its field.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	673	declined	element.probe_buffer	A weak liveness probe needs the backing buffer layout.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	679	declined	element.hash_provider	Hashing needs a record key projection for the operand.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	688	declined	element.callback_shape	Shared callback invocation needs a unary callback parameter outside the record path.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	692	declined	element.callback_binding	A value input needs a binder slot for the private snapshot.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	698	declined	element.callback_argument	The unary argument must be a matching local with identity conversion.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	708	declined	element.logical_operands	Lazy execution requires two Boolean operands.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	713	declined	element.arithmetic_type	The operation must execute on a signed word or an Integer binder.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	722	declined	element.comparison_provider	The record cannot supply the binder comparison provider.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	727	declined	element.comparison_binding	The nonrecord comparison needs the selected binder outside table storage.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	742	declined	element.cast	The Integer path recognizes identity, checked input and widening output for the selected binder.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	754	declined	element.record_base	A projected field must be based on this or a named local binding.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	766	declined	element.table_key_or_element	A table read needs a named key or field and a projected value type.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	768	declined	element.table_projection	The table field lacks a receiver projection.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	770	declined	element.table_receiver	A table read needs a projected receiver field or a parameter.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	773	declined	element.indexed_slot	Dense access needs a receiver and an element slot.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	779	declined	element.constructor_arity	The constructor inputs must cover the projected fields.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	784	declined	element.record_call_target	A projected call needs a generic binding or an instance with a recorded method or function origin.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	789	declined	element.receiver_owner	The intermediate receiver cannot provide physical owner offsets.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	812,874	declined	element.value_form	No compatible expression or direct call can deliver this result. Compare assigned and added against stored and updated in tests/generic_operations/counts.phs.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	820	declined	element.argument_binding	The by-value argument snapshot lacks a physical binder.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	825	declined	element.borrowed_owner	A borrowed collection used for an owner result must name its source.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	830	declined	element.contiguous_argument	Independently projected fields cannot supply a contiguous opaque binder.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	835	declined	element.owning_argument	A by-value record with buffer or collection fields lacks a whole snapshot.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	847,901	declined	element.argument_conversion	The substituted parameter and argument must agree with identity conversion.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	856	declined	element.indexed_access	The receiver or key cannot be delivered by the collection convention.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	864	declined	element.name_binding	The name must bind a local and any symbolic type must equal the selected element.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	869	declined	element.binary_operands	A Boolean comparison outside binder equality needs two signed words.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	870	declined	element.binary_operator	The remaining binary operator has no shared value recipe.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	876	declined	element.call_target	A nonrecord nested call must retain a generic binding.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	882	declined	element.collection_relay	A whole collection cannot be forwarded after element use, other edges, mutation or equality.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	888	declined	element.call_result	A direct nested call returns its selected element, a fixed control word or void.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	891	declined	element.forward_result	A collection relay admits the element, signed word or void.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	892	declined	element.call_arity	The nested call must cover the declared parameters.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	912	declined	element.forward_receiver	A forwarded receiver needs a matching readonly borrow or writable buffer.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	917	declined	element.reference_argument	A writable argument needs a named slot of the selected element type.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	921	declined	element.reference_binding	A writable name must bind a parameter, local or writable element.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	934	declined	element.forward_key	The forwarded table key fails the selected key convention.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	937	declined	element.argument_type	The ordinary forwarded value does not match the selected element binder.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	981	declined	element.destination_binding	The reference destination lacks a binder index.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	994	declined	element.iteration_key_snapshot	The record cannot reserve the observed traversal key.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1000	declined	element.parameter_snapshot	A written by-value binder lacks a physical snapshot position.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1005	declined	element.record_signature	The record convention excludes async and reference results and requires a complete projection.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1010	declined	element.record_scratch	Projected places exceed the frame after permitted receiver reuse.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1026	declined	element.whole_signature	Whole-value execution excludes async, reference results, equality and over-budget aligned scratch.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1036	declined	element.whole_parameter	Whole inputs require a binder or direct control word and writable inputs require a binder.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1042	declined	element.whole_result	A whole result must be a mapped type, signed word or void.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1043	declined	element.whole_write	Composed whole shapes cannot carry parameter writes.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1044-1050	static	summary.single	A single copy binder without composed shapes or edges can keep Element delivery instead of whole storage.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1056	declined	element.copy_binding	The selected element lacks a result position or copy permission.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1064	declined	element.callback_signature	Shared callback parameters require unary by-value delivery, binder result and no variadic or reference result.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	795	declined	element.callback_reference	A mutable callback input requires an existing reference parameter.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1068	declined	element.callback_input	The callback input must match a declared binder or the borrowed collection.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1079	declined	element.reference_parameter	A writable parameter must use the selected element in a callback-free signature.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1086	declined	element.parameter_type	An input outside the binders needs a supported fixed key or control word.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1094	declined	element.callback_or_vector_plan	Callback and vector transport require bounded scratch and compatible binder results. Vector output excludes Integer and nested edges.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1096	declined	element.callback_result	All callback results must identify the output binder.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1107	declined	element.collection_result	The collection result has no element, direct word, optional word or void representation.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1108	declined	element.scratch_limit	The shared element snapshots exceed the frame budget.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::begin	1256-1303	static	summary.convention	Select record, vector result, whole value or single binder based on receiver, result, input roles and binder identities.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::begin	1303	declined	element.no_element	No record, whole-value, collection or result binder convention fits the declaration.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::receiver	1312-1335	static	summary.receiver	Only a qualified first borrow supplies the buffer, dense, nested row or table convention.
+summary	04_analyze/prepare/prepare.php	Preparation::function_body	151-186	static	summary.lifecycle	Ordinary preparation always checks the body. Only symbolic declarations under enabled sharing collect and publish candidate summaries.
+summary	04_analyze/prepare/prepare.php	Preparation::sequence	495	static	summary.discard	A failed statement observation drops the candidate while preparation continues checking remaining statements.
+summary	04_analyze/prepare/record_projection.php	record_projection::applies	497-514	static	summary.record	Methods, record signatures, projected hash binders and extra borrowed collections use field projections. Exported Integer has a specific exception.
+binding	03_parse/parser.php	Parser::generic_instance	3206-3218	static	function.header	Reparse only the aliased header from its lexical file with the requested arguments.
+binding	04_analyze/prepare/generics.php	generic_call_binding::direct_signature	161-164	static	binding.typed_target	A published concrete signature selects an explicit implementation or a record bridge. Shared bindings supply their own signature.
+binding	04_analyze/prepare/generics.php	generic_call_binding::substitute	204-258	static	binding.applied	Rebuild record layouts, nested callback components, bounded buffers and native collections. Failure reaches the corresponding parameter or result decline.
+binding	04_analyze/prepare/generics.php	generic_call_binding::publish	324-335	static	binding.publication	Changes to shared convention, target identity or snapshot inputs dirty caller delivery.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind_application	343	declined	binding.parameter_substitution	Rebuilding a parameter with the actual binders failed in generic_call_binding::substitute.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind_application	347	declined	binding.result_substitution	The applied return type cannot be rebuilt from the receiver and method or function arguments.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	368	declined	binding.signature	Reference results, async or variadic signatures cannot use the address convention. Free template validation normally rejects these first.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	371-386	static	binding.convention	Collection results try applied signatures. Element borrows, compact ranges and vector headers select the direct input convention.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	386	declined	binding.argument_storage	An argument outside the ordinary Element and dense conventions lacks addressable storage.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	389	declined	binding.parameter_mode	A writable input lacks an eligible destination or receiver, or a default is present.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	393	declined	binding.callback_provider	The substituted callback lacks the qualified unary input or direct result representation.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	399	declined	binding.collection_provider	The receiver cannot be substituted or its dense storage kind is absent.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	410	declined	binding.parameter_type	A fixed input has no place in the selected signature convention.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	412	declined	binding.parameter_substitution	Rebuilding a parameter with the actual binders failed in generic_call_binding::substitute.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	414	declined	binding.dense_storage	Neither a recognized vector storage kind nor an addressable input is available.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	416	declined	binding.parameter_storage	The substituted input lacks an address or the dense by-value transfer exception.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	418	declined	binding.collection_copy	A by-value collection needs a copy provider unless it is the permitted writable-vector operand.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	424	declined	binding.result_type	The result is outside the fixed, table element, signed word and symbolic cases.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	426	declined	binding.result_storage	Substitution failed or the result lacks addressable delivery.
+binding	04_analyze/prepare/generics.php	generic_call_binding::bind	427	declined	binding.result_copy	No independent collection copy or eligible Element borrow is available for the result.
+binding	04_analyze/prepare/generics.php	Generic_Functions::request	546-574	static	function.demand	Symbolic callers can bind or intern a signature without adding it to executable roots. Other callers retain bindings or private demands.
+binding	04_analyze/prepare/generics.php	Generic_Functions::request	567	request	binding.unavailable	The initial signature decline enters Generic_Functions::intern. A symbolic caller creates no executable demand.
+binding	04_analyze/prepare/generics.php	Generic_Functions::intern	577-586	static	function.intern	One slot per family identity and ordered type identities. Refresh the header on changed origin or invalid signature.
+binding	04_analyze/prepare/generics.php	Generic_Functions::signature	624	signature	function.instance	Read the private header through Parser::generic_instance. This event alone does not count an executable body.
+provider	04_analyze/prepare/element_provider.php	Element_Provider::fixed_slot	86-108	static	provider.fixed	Require a qualified storage recipe, native copy contract, scalar representation, owner or bounded record layout.
+provider	04_analyze/prepare/element_provider.php	Element_Provider::range	354-380	static	provider.range	Check lifetime and provider geometry for compact values, nested buffer elements and managed or nullable representations.
+provider	04_analyze/prepare/generics.php	generic_call_binding::supplies	279-290	static	provider.frame	Check inline snapshot charges, vector output layout and equality support before binding descriptors.
+provider	04_analyze/prepare/generics.php	generic_call_binding::supplies	291-302	static	provider.collection	Check table policy, nested row layout, local range or dense operations. Header-only access can finish without a slot provider.
+provider	04_analyze/prepare/generics.php	generic_call_binding::supplies	303-311	static	provider.element	Storage-only uses a borrow. Other values need a fixed slot or an isolated replacement that fits its extra staged acquisition.
+provider	04_analyze/prepare/generics.php	generic_call_binding::supplies	312-320	static	provider.whole	Composed shapes need addressable values and a mapped copy provider at every required descriptor position.
+provider	04_analyze/prepare/generics.php	generic_call_binding::callback_provider	433-445	static	provider.callback	Check result word, arity, origin, variadic mode and the concrete value or readonly input representation.
+provider	04_analyze/prepare/generics.php	generic_call_binding::vector_operations	449-458	static	provider.vector	Check range, removal, replacement or transfer only as demanded by the receiver and uses.
+provider	04_analyze/prepare/record_projection.php	record_projection::finish	280-317	static	record.signature	Project parameter, receiver and result places. Reject unsupported modes, missing fields or unavailable descriptor types.
+provider	04_analyze/prepare/record_projection.php	record_projection::fields	320-350	static	record.fields	Project generic data without custom destruction, base or restricted union. Bind each observed member to its provider.
+provider	04_analyze/prepare/record_projection.php	record_projection::forwards	353-420	static	record.forward	Map scratch limits, tables, temporaries, sparse operations and child descriptors through call arguments and receiver identity.
+provider	04_analyze/prepare/record_projection.php	record_projection::supplies	423-457	static	record.supply	Check snapshot geometry, exact fields, projected providers, sparse members and vector operations on actual types.
+provider	04_analyze/prepare/record_projection.php	record_projection::supplies_projection	461-475	static	record.kind	Initialization, table access, hashing, equality, range and ordinary slots each require distinct evidence.
+graph	03_parse/parser.php	Parser::generic_method_header	3221-3234	static	method.parser	Attach the reparsed header to its receiver and bind the optional method argument without copying the body.
+graph	03_parse/parser.php	Parser::generic_body	3237-3245	static	body.materialize	Parse executable syntax on demand for free instances, abstract methods and private method implementations.
+graph	04_analyze/prepare/generics.php	Generic_Functions::resolve_calls	598	request	plan.declined	A declined graph may require a record bridge. If no bridge binds, diagnose the request before publishing any source body.
+graph	04_analyze/prepare/generics.php	Generic_Functions::prepare	638-670	static	function.reachable	Seed from external callers and revisit reachable instance signatures. Previously published private bodies cannot independently root themselves.
+graph	04_analyze/prepare/generics.php	Generic_Functions::prepare	676	bridge	function.record	The substituted declaration supplies a projected record plan. Lower the shared algorithm using this signature and omit the private body.
+graph	04_analyze/prepare/generics.php	Generic_Functions::prepare	681-696	static	function.nested	Resolve nested calls from prepared private bodies. Reuse an identical recursive key and diagnose a changed recursive argument.
+graph	04_analyze/prepare/generics.php	Generic_Functions::prepare	698-713	static	function.retirement	Retire replaced implementations, forget unreachable signatures and publish remaining bodies or bridges on the defining file.
+graph	04_analyze/prepare/generics.php	Generic_Record_Methods::request	1042-1059	static	method.slot	Key the receiver, method and optional argument separately from abstract headers. A missing direct binding settles a private signature.
+graph	04_analyze/prepare/generics.php	Generic_Record_Methods::settle_signature	1068-1083	static	method.header	Reuse a settled signature or rebuild through Parser::generic_method_header and retire the old definition.
+graph	04_analyze/prepare/generics.php	Generic_Record_Methods::prepare_templates	1097-1124	static	method.template	Installed summaries terminate here. Authored method bodies prepare symbolically and enforce readonly collection observations.
+graph	04_analyze/prepare/generics.php	Generic_Record_Methods::prepare	1127-1159	static	method.shared	Skip stale families. A successful record demand publishes a binding and retires any old private target.
+graph	04_analyze/prepare/generics.php	Generic_Record_Methods::prepare	1162	declined	method.binding	No applied method binding was available after receiver and method substitution.
+graph	04_analyze/prepare/generics.php	Generic_Record_Methods::prepare	1162	declined	method.summary	The abstract method did not supply the required record summary. Compare selected and direct in tests/generic_operations/routes.php.
+graph	04_analyze/prepare/generics.php	Generic_Record_Methods::prepare	1162	declined	method.plan	The record method binding failed graph demand or provider checks.
+graph	04_analyze/prepare/generics.php	Generic_Record_Methods::prepare	1163	static	method.installed	Installed members reject unavailable storage before any executable instance can be manufactured.
+graph	04_analyze/prepare/generics.php	Generic_Record_Methods::prepare	1174-1192	static	method.nested	Follow demands from private method bodies, reject recursive argument changes and retire unreachable slots.
+graph	04_analyze/prepare/generics.php	Generic_Record_Methods::check_families	1229-1242	static	method.abstract	Create abstract receiver layouts and method templates even without local callers.
+graph	04_analyze/prepare/incremental.php	Incremental_Preparation::prepare	87-104	static	graph.incremental	Rebuild the demand graph after weak identity activation changes. Preparation counts also include header and template entries.
+graph	04_analyze/prepare/program.php	Program_Preparation::requested_implementations	182-220	static	graph.fixed_point	Check abstract methods, require export plans and settle free, record and late static demands until no new work appears.
+graph	04_analyze/prepare/shared_generics.php	shared_generic_plan::settle_owners	141-160	static	graph.owners	Rebind child temporary owners in postorder. Upgrade a compatible relay and settle the resulting binder mappings.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	358	declined	plan.missing_summary	The root or selected declaration has no usable symbolic summary.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	366	declined	plan.recursive_mapping	A back edge changes the active binder mapping. Independent uses may differ.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	367-380	static	graph.import	Reuse a known plan or terminal installed summary. Otherwise clone the source summary and resolve edges through methods, imports and published functions.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	381	declined	plan.child_summary	The nested method, import or free target lacks a shared summary. See forward and large in tests/generic_operations/counts.phs.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	382	declined	plan.child_destination	A shaped parent cannot forward a child destination.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	383	declined	plan.child_callback	The nested target requires callback transport unavailable on this edge.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	384	declined	plan.child_output	The nested target constructs a vector result without a forwarding convention.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	385	declined	plan.child_equality	A nonrecord caller cannot forward the child equality projection.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	386	declined	plan.child_optional	The nested target requires an optional result convention.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	389	declined	plan.collection_edge	The callee collection requirement differs from the edge outside a record or same-receiver call.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	397	declined	plan.owner_binding	Postorder settlement cannot bind temporary owners, project a relay or remap a child binder.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	406	declined	plan.temporary_forwarding	The caller lacks the record plan or arguments for child temporaries.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	409	declined	plan.record_forwarding	The parent record cannot forward a child projection or satisfy its snapshot limit.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	413	declined	plan.whole_call	A whole-value parent excludes collection and record transport. Composed shapes need a storage-only or destination child.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	414	declined	plan.whole_slot	A required child slot has no argument or composed input mapping.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	418	declined	plan.result_slot	A single-element caller cannot supply a whole child slot from its result binder.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	422	declined	plan.dense_arguments	A dense edge must forward exactly the result binder.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	423	declined	plan.collection_projection	Collection projections differ outside the permitted header-to-dense upgrade.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	425-437	static	graph.observation	Inherit demands to a fixed point. Reject receiver mutation in a promised readonly observation rather than choosing a private body.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	441	declined	plan.temporary_binding	Temporary record owners need an active binding, dependencies and physical owner offsets.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	444	declined	plan.record_provider	The bound header fails record_projection::supplies for snapshots, field identity, descriptors or collection operations.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	445	declined	plan.provider	A record root lacks an eligible projection binding or generic_call_binding::supplies rejected a concrete provider.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	449	shared	plan.export	A declaration-only root publishes the demanded shared plan without an actual argument list.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	449	shared	plan.bound	The entire demand graph and root providers passed. Repeated demands reuse the named algorithm.
+publication	04_analyze/prepare/generics.php	Generic_Functions::request	552	declined	import.provider	The import lacks a binding or required descriptor. Reject without manufacturing a body.
+publication	04_analyze/prepare/generics.php	Generic_Functions::request	555	shared	imported	The installed descriptor plan terminates the call without creating a local implementation. See tests/physical_symbolic.php.
+publication	04_analyze/prepare/program.php	Program_Preparation::requested_implementations	195-207	static	export.root	Exported methods and free declarations demand a plan without an actual caller. Decline is a diagnostic.
+publication	04_analyze/prepare/program.php	Library_Exports::validate	362-374	static	export.signature	Generic free exports require synchronous fixed binder inputs by value or readonly reference and a binder result.
+publication	04_analyze/prepare/shared_generics.php	Shared_Generics::visibility	462-516	static	policy.copies	Recursion, snapshot count, missing owners and visibility budgets can suppress caller copies without creating a private implementation.
+publication	04_analyze/prepare/shared_generics.php	Shared_Generics::publish	522-535	static	plan.publication	Clear retired owners, register selected plans and invalidate affected defining units.
+publication	types/library_generic.php	library_generic::__construct	45-96	static	import.abi	Validate installed binder and descriptor positions and reconstruct the terminal shared plan. See tests/physical_symbolic.php.
+publication	types/library_generic.php	library_generic::header	108-136	static	export.abi	Check binder order, demand kinds, scratch limits, parameter modes and ordinary or tagged physical ABI before publishing.
+publication	types/library_record.php	Library_Record::headers	47-80	static	export.method	Publish qualified projected record methods only. Require compact storage and reject method binders, writable parameters and table or destination plans.
+publication	types/library_record.php	Library_Record::collect	342-386	static	import.method	Reconstitute installed method projections and attach the descriptor plans to their generic family.
+incremental	compiler/incremental_project.php	Incremental_Project::run	63-72	static	cache.generation	A changed storage policy or SDK generation discards the prior session and lowering baseline.
+incremental	compiler/incremental_project.php	Incremental_Project::compile	92-105	static	cache.caller	Compare method and free routes plus visible owner changes before reusing caller output.
+lowering	05_backend/lowering/calls.php	Scalar_Calls::published_direct_signature	186-232	static	lowering.call	Bind the concrete descriptor set or forward the parent providers. Projected method edges use the field convention.
+lowering	05_backend/lowering/declarations.php	Lowered_Declarations::bound_method	687-696	static	lowering.bound	Cache the projected signature by binding identity without manufacturing method bodies.
+lowering	05_backend/lowering/elements.php	Lowered_Elements::element_body	295-305	static	lowering.algorithm	Use shared_plan or its symbolic summary to lower ordinary statements with the selected physical signature.
+lowering	05_backend/lowering/field_places.php	Lowered_Field_Places::forward_places	231-269	static	lowering.forward	Select the shared owner and forward mapped record places or element descriptors.
+lowering	05_backend/lowering/projection_binding.php	projection_binding::resolve	32-70	static	lowering.projection	Resolve a selected descriptor role against its physical provider. Missing storage is a lowering error.
+lowering	05_backend/lowering/publication.php	Lowering_Publication::__construct	137-145	static	lowering.method	Register shared method plans on their owning source alongside independently published concrete methods.
+lowering	05_backend/lowering/publication.php	Lowering_Publication::__construct	299-334	static	lowering.bodies	Enumerate free instances. A shared_body projects the signature and skips the concrete queue. Only executable private implementations enter pending work.
+lowering	05_backend/lowering/publication.php	Lowering_Publication::finish	595-631	static	lowering.reuse	Lower each selected algorithm once and reuse operations for visible copies. Collect shared calls and descriptors separately from ordinary bodies.
+lowering	05_backend/lowering/scalar_ir.php	scalar_signature::project_fields	478-499	static	lowering.bridge	A concrete header supplies physical fields and projections to the shared signature. No separate algorithm is implied.
+emission	05_backend/emit_cpp/generics.php	Cpp_Generics::guarded_body	221-240	static	cpp.guard	Sparse guards choose direct or ordinary descriptor calls to the same body. Neither path creates a generic instance.
+emission	05_backend/emit_cpp/generics.php	Cpp_Generics::algorithms	357-383	static	cpp.definition	Count owning scpp_g_ definitions separately from import declarations, foreign inline copies and descriptor helpers.
+emission	05_backend/emit_cpp/generics.php	Cpp_Generics::call	389-429	static	cpp.call	Emit the selected ABI with bound arguments and result storage.
+emission	05_backend/emit_llvm_2/descriptors.php	Llvm2_Descriptors::identity	16-19	static	llvm.identity	Shared definitions use the tagged plan identity. Ordinary symbols retain their own names.
+emission	05_backend/emit_llvm_2/descriptors.php	Llvm2_Descriptors::bind_shared_callbacks	69-92	static	llvm.callback	Callback adapters bridge physical call signatures without specializing the generic owner.
+emission	05_backend/emit_llvm_2/renderer.php	Llvm2_Renderer::render	115-151	static	llvm.definition	Validate runtime services. Distinguish shared operations by owning algorithm membership from ordinary symbols and foreign copies.
+emission	05_backend/emit_llvm_2/renderer.php	Llvm2_Renderer::body	399-455	static	llvm.scratch	Frame overflow is a backend error. It cannot change a selected shared plan into a concrete body.
+emission	05_backend/emit_llvm/unit.php	Scalar_Llvm::generic_algorithms	185-383	static	reference.definition	The reference renderer consumes prepared algorithms, imported declarations and descriptor recipes separately.
+policy	04_analyze/prepare/generics.php	Generic_Functions::request	567	request	policy.explicit	Declaration explicitly requests a typed implementation after symbolic validation.
+policy	04_analyze/prepare/generics.php	Generic_Functions::resolve_calls	600	request	policy.explicit	Declaration explicitly requests a typed implementation after symbolic validation.
+policy	04_analyze/prepare/generics.php	Generic_Functions::prepare	683	concrete	policy.explicit	Declaration explicitly requests a typed implementation after symbolic validation.
+policy	04_analyze/prepare/generics.php	Generic_Record_Methods::prepare	1170	concrete	policy.explicit	Declaration explicitly requests a typed implementation after symbolic validation.

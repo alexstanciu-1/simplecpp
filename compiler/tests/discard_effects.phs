@@ -1,0 +1,43 @@
+function mark(string $label):int { echo $label; return 2; }
+function ping():void { echo "P"; }
+function text():string { echo "S"; return "discard this text after selecting it"; }
+function maybe(bool $present):?int { echo "M"; if ($present) {return 0;} return null; }
+
+42;
+$number int=3;
+$number;
+1 + 2 * mark("A");
+($number += 2) * mark("B");
+false && mark("bad");
+true || mark("bad");
+true && mark("C");
+false || mark("D");
+echo $number,"|";
+
+true ? ping() : mark("bad");
+false ? mark("bad") : text();
+match (mark("E")) { 1 => mark("bad"), 2 => ping(), default => text() };
+match (true) { false => ping(), default => false ? ping() : mark("F") };
+echo "|";
+mark("G") ?: ping();
+false ?: ping();
+maybe(true) ?? mark("bad");
+maybe(false) ?? mark("H");
+maybe(true) ?? ping();
+maybe(false) ?? ping();
+$table hash<int,string> = ["zero"=>0];
+$table["zero"] ?? ping();
+$table["missing"] ?? ping();
+echo count($table);
+$n ?int=null;
+($n ??= mark("I"));
+($n ??= mark("bad"));
+echo (int)$n,"|";
+
+$i int=0;
+for (1+mark("J"); ping(), $i<2; $i++, true ? mark("K") : ping()) { echo $i; }
+try { true ? throw new Exception("stop") : mark("bad"); }
+catch (Exception $e) { echo "T"; }
+try { match (1) { 1 => throw new Exception("stop"), default => ping() }; }
+catch (Exception $e) { echo "U"; }
+return 8;

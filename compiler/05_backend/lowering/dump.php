@@ -121,7 +121,7 @@ trait Lowered_Dumps
 		$this->scoped(function () use ($source, $binding) {
 			$type = $source->type_def();
 			$records = $visited = [];
-			if ($type instanceof carrier_type_definition && $type->family === 'result') {
+			if ($type instanceof carrier_type_definition && $type->result_protocol()?->has_error_alternative()) {
 				$payload = $this->structural_shape($type->payload_type, $source, $records, $visited, $binding->collections);
 				$value = $type instanceof aggregate_result_type_definition ? $this->optional_record_operand($source)->storage
 					: $this->runtime_carrier_operand($source);
@@ -198,7 +198,7 @@ trait Lowered_Dumps
 			return new lowered_structural_shape(encoding_shape::optional, $storage, $this->structural_shape($type->payload_type, $site, $records, $visited, $lists, $leaves));
 		}
 		if ($shape === encoding_shape::sequence || $shape === encoding_shape::mapping) {
-			$value = $type->write_type();
+			$value = $type->collection_element();
 			$element = $this->structural_shape($value, $site, $records, $visited, $lists, $leaves);
 			$slot = self::dense_scalar_slot($value) ?? $element->storage;
 			if ($shape === encoding_shape::sequence) {

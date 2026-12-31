@@ -34,7 +34,7 @@ PHS;
 		[$main, $wrong_key, 'Hash key requires string'],
 		[$main, $keys, null],
 		[$readonly . $main, $keys, 'Cannot write through read-only reference: row'],
-		[str_replace('??= 7', '??= fallback()', $main), $keys, 'Cannot prove the hash destination survives the ??= fallback'],
+		[str_replace('??= 7', '??= fallback()', $main), $keys, null],
 		[str_replace(')--', ')++', $main), $keys, null],
 		[$main, $keys, null],
 	];
@@ -83,6 +83,8 @@ PHS;
 		if (substr_count($entry, $outer) !== 1 || substr_count($entry, $leaf) !== 1 || strpos($entry, $outer) > strpos($entry, $leaf)) {
 			throw new \RuntimeException('Expected exactly one outer key followed by one leaf key');
 		}
+		$fallbacks = substr_count($entry, ($llvm ? 'invoke i64 @fn_' : $prefix) . 'fallback(');
+		if ($fallbacks !== (int)str_contains($source, '??= fallback()')) throw new \RuntimeException('Incorrect fallback call count');
 		$original ??= $entry;
 		if (($source === $main) !== ($entry === $original)) throw new \RuntimeException('Incorrect postfix update after edit');
 		$last = $entry;

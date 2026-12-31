@@ -50,7 +50,6 @@ $operations = [
 ];
 foreach ($baseline as $row => $types) foreach ($types as $t) {
 	foreach (['concrete', 'spec', 'unified'] as $mode) {
-		putenv('SCPP_SHARED_GENERICS=' . ($mode === 'unified' ? $mode : 0));
 		$seen = '';
 		foreach ($operations as $op => $spec) {
 			[$ret, $body] = $spec;
@@ -61,7 +60,7 @@ foreach ($baseline as $row => $types) foreach ($types as $t) {
 			$sig = "($params):$ret";
 			$call = ($ret === 'void' ? '' : 'return ') . "f<$t>(\$a$pass);";
 			$code = $mode === 'concrete' ? 'function g' . str_replace('T', $t, $sig . '{' . $body . '}')
-				: 'function f<T>' . $sig . '{' . $body . '} function g' . str_replace('T', $t, $sig) . '{' . $call . '}';
+				: ($mode === 'spec' ? '#[Specialize] ' : '') . 'function f<T>' . $sig . '{' . $body . '} function g' . str_replace('T', $t, $sig) . '{' . $call . '}';
 			$seen .= observe($root, $code);
 		}
 		echo "$t $mode $seen\n";

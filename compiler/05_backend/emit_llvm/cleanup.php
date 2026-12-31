@@ -35,8 +35,7 @@ trait Llvm_Cleanup
 			return '  call ' . $this->buffer_call($local->receiver, 'drop', $args) . "\n";
 		}
 		if ($local->destructor instanceof lowered_descriptor_drop) {
-			if ($local->destructor->private_range) $this->unit->binding('scpp_buffer_discard_one', 'compact-buffers');
-			return Llvm_Generic_Lifetime::drop($local, $local->activate_result ? $this->name('drop.result') : '');
+			return Llvm_Generic_Lifetime::drop($this->unit, $local, $local->activate_result ? $this->name('drop.result') : '');
 		}
 		if ($local->destructor instanceof native_destructor) {
 			if ($local->receiver->aggregate !== null && field_lifetime::guarded($local->receiver->type)) {
@@ -130,6 +129,14 @@ trait Llvm_Cleanup_Unit
 	private bool $uses_echo = false;
 	private bool $uses_throw = false;
 	private bool $uses_personality = false;
+
+	/** Generic scratch can own a private range even when collection storage uses native vectors. */
+	public function declare_private_discard(): string
+	{
+		$binding = $this->binding('scpp_buffer_discard_one', 'compact-buffers');
+		$this->scalar_helpers[$binding] = "declare void @$binding(ptr, ptr) nounwind\n";
+		return $binding;
+	}
 
 	/** Declare a generated native destructor once in this unit. */
 	private function declare_native_drop(native_destructor $drop, ?string $storage = null): string

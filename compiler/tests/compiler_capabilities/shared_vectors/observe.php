@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 use scpp\compiler\{diagnostic, diagnostic_group, entry_target, Module_Loader, Program_Frontend, Lowering_Publication, Scalar_Cpp, Scalar_Llvm};
 
+require_once __DIR__ . '/../specialize.php';
 require_once __DIR__ . '/../../../boot.php';
 foreach (['lowering/scalars', 'emit_cpp/unit', 'emit_llvm/unit'] as $file) require_once __DIR__ . "/../../../05_backend/$file.php";
 
 $root = $argv[1];
-file_put_contents("$root/module.json", '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}');
+file_put_contents("$root/module.json", '{"entry":"main.phs","sources":["main.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}');
 
 /** Prepare once and require both emitters to complete for each lowered unit. */
 function observe(string $root, string $code, bool $native_header_only = false): string
@@ -30,4 +31,16 @@ function observe(string $root, string $code, bool $native_header_only = false): 
 			throw new RuntimeException("Native vector observation pulled in application sequences");
 	}
 	return $unit->algorithms ? 'A' : 'E';
+}
+
+/** A rejected shared call is distinct from an emitted explicit specialization. */
+function reject_shared(string $root, string $code, string $reason): void
+{
+	try {
+		observe($root, $code);
+	} catch (diagnostic|diagnostic_group $error) {
+		if (!str_contains($error->getMessage(), "($reason at ")) throw $error;
+		return;
+	}
+	throw new RuntimeException("Expected $reason");
 }

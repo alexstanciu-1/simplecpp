@@ -12,8 +12,9 @@ final class Mt_Provisioning
 		if ($batch->arguments === []) self::reject($batch, 'Expected at least one segment worker');
 		if ($batch instanceof ast_parallel_expression && $batch->receiver !== null) {
 			$prepare($batch->receiver);
-			if ($batch->receiver->type_def() !== type_int64::instance()) self::reject($batch->receiver, 'Group workers requires int');
+			if (!$batch->receiver->type_def()->signed_word_scalar()) self::reject($batch->receiver, 'Group workers requires int');
 		}
+		$integer = type_registry::integer();
 		$caller_segment = $batch->root()->type_availability->caller_vector_segment;
 		$fixed_caller_batch = $caller_segment && $batch instanceof ast_parallel_expression
 			&& $batch->receiver instanceof ast_integer_expression && $batch->receiver->integer() === 1;
@@ -43,7 +44,7 @@ final class Mt_Provisioning
 							$prepare($input);
 							if ($launch->suspending_operands) self::reject($input, 'Await a scalar before binding it to an inline job');
 							$type = $input->type_def();
-							if ($caller_segment && !$published_pool && $type !== type_int64::instance()) {
+							if ($caller_segment && !$published_pool && !$type->signed_word_scalar()) {
 								self::reject($input, 'Caller job value binding requires int');
 							}
 							if (!thread_access::transferable($type))
@@ -56,19 +57,19 @@ final class Mt_Provisioning
 					$settings = $launch->arguments[0];
 					$bound = $settings instanceof ast_job_repetition ? $settings->arguments[0] : $settings;
 					$prepare($bound);
-					if ($bound->type_def() !== type_int64::instance()) self::reject($bound, 'each bound requires int');
+					if (!$bound->type_def()->signed_word_scalar()) self::reject($bound, 'each bound requires int');
 					if ($settings instanceof ast_job_repetition) {
 						$workers = $settings->arguments[1];
 						$prepare($workers);
-						if ($workers->type_def() !== type_int64::instance()) self::reject($workers, 'Job workers requires int');
-						$settings->settle_mt('each', type_int64::instance());
+						if (!$workers->type_def()->signed_word_scalar()) self::reject($workers, 'Job workers requires int');
+						$settings->settle_mt('each', $integer);
 					}
-					$inputs[] = type_int64::instance();
-					$launch->iteration->settle_type(type_int64::instance());
+					$inputs[] = $integer;
+					$launch->iteration->settle_type($integer);
 					$with_index($launch->iteration, $bind);
 				} else $bind();
-				$prepare($launch->receiver, new callback_type_definition(type_int64::instance(), $inputs));
-				$launch->settle_mt('inline_job', type_int64::instance());
+				$prepare($launch->receiver, new callback_type_definition($integer, $inputs));
+				$launch->settle_mt('inline_job', $integer);
 				continue;
 			}
 			if ($launch::class !== ast_call_expression::class || $launch->qualifier === call_qualifier::local || $launch->member_separator !== null || $launch->receiver !== null)
@@ -76,7 +77,7 @@ final class Mt_Provisioning
 			$symbol = $symbols->entry($launch->symbol_key());
 			$worker = $symbol->declaration();
 			if (!($worker instanceof ast_function_declaration) || $worker->is_async || $worker->returns_reference
-				|| $worker->return_type_def() !== type_int64::instance() || $launch->arguments === [] || count($worker->parameters) !== count($launch->arguments))
+				|| !$worker->return_type_def()->signed_word_scalar() || $launch->arguments === [] || count($worker->parameters) !== count($launch->arguments))
 				self::reject($launch, 'Segment worker requires one or more matching segment arguments and an int result');
 			if ($caller_segment) {
 				$segments = array_map(static fn($param) => $param->type_def(), $worker->parameters);
@@ -99,7 +100,7 @@ final class Mt_Provisioning
 		}
 		if ($batch->suspending_operands) self::reject($batch, 'Await batch inputs before the parallel block');
 		if ($caller_segment) {
-			$result = Type_Resolution::standard_collection('vector', type_int64::instance(), null, $batch, $symbols, $caller, $dependencies);
+			$result = Type_Resolution::standard_collection('vector', $integer, null, $batch, $symbols, $caller, $dependencies);
 			$batch->settle_caller_vector_segment($result ?? throw new \LogicException('Missing canonical vector publication'), $threaded_batch);
 		} else {
 			$result = type_registry::mt_join_result();
@@ -130,7 +131,7 @@ final class Mt_Provisioning
 			$projection = $element !== null ? Preparation::structural_collection($container, $owner) : null;
 			if ($type === null || !$type->is_caller_grant($record_grants)
 				|| ($record_grants && $projection?->element !== $element)
-				|| ($key !== null && ($projection?->keys === null || $projection->text_key !== ($key === type_string::instance())))
+				|| ($key !== null && ($projection?->keys === null || $projection->text_key !== ($key->scalar_kind() === value_kind::string)))
 				|| $owner::class !== ast_name_expression::class || $owner->local_binding() === null
 				|| ast_writable_element::origin($owner->local_binding()) !== null) {
 				self::reject($owner, $record_grants ? 'Caller job requires a local vector or hash with a verified segment layout'
@@ -191,7 +192,7 @@ final class Mt_Provisioning
 	{
 		foreach (array_slice($range->arguments, 1) as $bound) {
 			$prepare($bound);
-			if ($bound->type_def() !== type_int64::instance() || !($bound instanceof ast_integer_expression
+			if (!$bound->type_def()->signed_word_scalar() || !($bound instanceof ast_integer_expression
 				|| ($bound::class === ast_name_expression::class && $bound->local_binding() !== null))) {
 				self::reject($bound, 'Segment bounds require int locals or literals');
 			}

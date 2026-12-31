@@ -11,7 +11,7 @@ base = Path(sys.argv[1]).resolve()
 consumer = base / 'consumer'
 sdk = json.loads((consumer / 'toolchain.json').read_text())['sdk']
 facts = Path(sdk['root']) / sdk['sha256'] / 'native-layout/facts.json'
-env = dict(os.environ, SCPP_SHARED_GENERICS='unified', SCPP_COMPACT_BUFFER='1')
+env = dict(os.environ, SCPP_COMPACT_BUFFER='1')
 with tempfile.TemporaryDirectory(dir=base) as temp:
     root = Path(temp)
     config = root / 'toolchain.json'

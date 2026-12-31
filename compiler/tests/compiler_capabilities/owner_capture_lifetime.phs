@@ -77,6 +77,7 @@ function copy_handle<T>(T $value): T where T: Copyable {
     return $value;
 }
 
+#[Specialize]
 function apply_handle<T>(T $value, callback<T, T> $operation): T where T: Copyable {
     return $operation($value);
 }

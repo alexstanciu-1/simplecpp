@@ -39,7 +39,7 @@ final class async_task_binding
 	public static function supports_cooperative_collection(type_definition $type): bool
 	{
 		if (!self::cooperative_words() || !Generic_Policy::compact_buffers()
-			|| !$type instanceof record_type_definition || !$type->supports_inline_layout() || !$type->supports_value_copy()) return false;
+			|| Resolved_Value::record_layout($type) !== $type || !$type->supports_inline_layout() || !$type->supports_value_copy()) return false;
 		$shape = $type->standard_arguments();
 		if (!$shape) return false;
 		$key = $shape->collection_key();
@@ -64,13 +64,14 @@ trait concrete_async_task
 	{
 		if ($this->task_binding !== null) return $this->task_binding;
 		$cooperative = async_task_binding::cooperative_words();
-		$direct_unique = $cooperative && $this instanceof unique_record_type_definition;
-		$direct_copyable_owner = $cooperative && ($this instanceof shared_record_type_definition || $this instanceof weak_record_type_definition)
-			&& !$this->payload->exception_descendant();
+		$mode = Resolved_Value::storage_mode($this);
+		$direct_unique = $cooperative && $mode === value_storage_mode::unique;
+		$direct_copyable_owner = $cooperative && ($mode === value_storage_mode::shared || $mode === value_storage_mode::weak)
+			&& $this->supports_value_copy() && Resolved_Value::record_owner($this)?->payload->exception_descendant() === false;
 		if (async_task_binding::supports_cooperative_collection($this)) {
 			return $this->task_binding = new async_task_binding(cooperative_collection: true);
 		}
-		$direct_record = $cooperative && $this instanceof record_type_definition && $this->supports_cooperative_inline_result();
+		$direct_record = $cooperative && Resolved_Value::record_layout($this) === $this && $this->supports_cooperative_inline_result();
 		if ((!type_registry::HAS_ASYNC_FRAMES && !$direct_unique && !$direct_copyable_owner && !$direct_record)
 			|| (!$direct_record && !$this->supports_async_storage())) return null;
 		return $this->task_binding = new async_task_binding(cooperative_shared_or_weak: $direct_copyable_owner, cooperative_inline_record: $direct_record);
@@ -86,15 +87,15 @@ trait composed_async_task
 	public function async_task(): ?async_task_binding
 	{
 		// A direct Boolean word does not qualify a separate carrier transport.
-		if ($this->payload_type === type_bool::instance()
+		if ($this->payload_type->scalar_kind() === value_kind::boolean
 			&& async_task_binding::cooperative_words() && !type_registry::HAS_ASYNC_FRAMES) return null;
 		$payload = $this->payload_type->async_task();
 		if ($payload === null) return null;
 		if ($payload->cooperative_inline_record && !type_registry::HAS_ASYNC_FRAMES) {
-			if (!$this instanceof nullable_record_type_definition || !$this->payload_type instanceof record_type_definition) return null;
+			if (Resolved_Value::optional_payload($this) !== $this->payload_type || Resolved_Value::record_layout($this->payload_type) !== $this->payload_type) return null;
 			return $this->task_binding ??= new async_task_binding(cooperative_inline_record: true);
 		}
-		if ($this instanceof aggregate_result_type_definition && $this->supports_cooperative_unique_result()) {
+		if ($this->result_protocol()?->supports_cooperative_unique_result()) {
 			return $this->task_binding ??= new async_task_binding(cooperative_checked_unique: true);
 		}
 		if ($payload->cooperative_checked_unique || $payload->cooperative_checked_nullable_int

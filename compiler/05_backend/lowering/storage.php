@@ -18,10 +18,10 @@ trait Lowered_Storage
 		} elseif ($type instanceof fixed_array_type) {
 			$slot = $this->function->place('bytes_' . $type->bytes);
 			$this->fixed_initialize($slot, $type, $value);
-		} elseif ($type === type_vector_int64::instance()) {
+		} elseif (vector_storage_kind::of($type) === vector_storage_kind::integers) {
 			$slot = $this->function->place('vector');
 			$this->initialize_vector($slot, $value);
-		} elseif ($type === type_vector_string::instance()) {
+		} elseif (vector_storage_kind::of($type) === vector_storage_kind::strings) {
 			$slot = $this->string_vector_operand($value, true);
 		} elseif (self::native_collection($type)) {
 			$slot = $this->opaque_slot($type);
@@ -29,7 +29,7 @@ trait Lowered_Storage
 		} elseif (($hash = self::word_hash_storage($type)) !== null) {
 			$slot = $this->function->place($hash->value);
 			$this->initialize_hash($slot, $hash, $value);
-		} elseif ($type instanceof boxed_type_definition) {
+		} elseif (self::box_kind($type) !== null) {
 			$slot = $this->boxed_input($type, $value, $statement->initialization());
 		} else Scalar_Lowering::unsupported($statement);
 		return $slot;
@@ -68,10 +68,11 @@ trait Lowered_Storage
 				}
 				return;
 			}
-			if (lowered_hash_storage::tryFrom($place->type) !== null || lowered_weak_hash::tryFrom($place->type) !== null) {
+			$table = $this->function->record_tables[$place->type] ?? null;
+			if ($table !== null || lowered_hash_storage::tryFrom($place->type) !== null || lowered_weak_hash::tryFrom($place->type) !== null) {
 				$empty = $this->function->place($place->type);
 				$this->function->define(scalar_opcode::hash_init, [$empty]);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($place->type), $empty);
+				$this->function->instructions[] = new lowered_cleanup_local($table?->kind ?? builtin_drop::from($place->type), $empty);
 				++$this->next_guard;
 				$this->function->define(scalar_opcode::hash_take, [$place, $empty]);
 				return;

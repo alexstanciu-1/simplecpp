@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../04_analyze/prepare/shared_generics.php';
+require_once __DIR__ . '/../04_analyze/prepare/selector.php';
 
 /** Hold the declaration and buffer permissions constant while varying the standard family binding. */
 function check_owner_initialization(bool $standard): void
@@ -28,6 +29,12 @@ function check_owner_initialization(bool $standard): void
 	$program = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files));
 	$type = $program->entry->body()->statements[0]->type_def();
 	$owners = $program->entry->body()->statements[1]->type_def();
+	foreach (['append', 'replace'] as $name) {
+		$method = $type->declaration->generic_origin->method($name)->shared_body;
+		if (!Last_Use_Transfer::terminal_buffer_write($method->body())) {
+			throw new \RuntimeException("Missing terminal buffer write for $name");
+		}
+	}
 	$reserved = $standard && isset(type_registry::NULLABLE_STORAGE['nullable_vector']);
 	if (Element_Provider::nullable_reserved_element($type->nullable_type()) !== $reserved
 		|| !Collection_Roles::mask($type) || !Physical_Storage::compact_header($type->declaration->fields['items']->type_def(), type_int64::instance())
@@ -58,6 +65,7 @@ function check_collection_reset(): void
 	$client = <<<'PHS'
 		class Item { public int $n; }
 		data struct Row { public ?string $name; }
+		data struct Fields { public vector<int> $list; public hash<int,string> $map; }
 		struct Drop { public int $x; public function __destruct() { echo "D"; } }
 		PHS;
 	$shared = [
@@ -72,8 +80,14 @@ function check_collection_reset(): void
 	];
 	$cases = [...$shared, ...$composed, ...$denied];
 	foreach ($cases as $index => $shape) $client .= " \$v$index $shape;";
-	$files['entry'] = $frontend->collect(new source_file('entry.phs', $client . ' return 0;', flavor::php), $publication, $types);
+	$files['entry'] = $frontend->collect(new source_file('entry.phs', $client . ' $probe Fields; return 0;', flavor::php), $publication, $types);
 	$program = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files));
+	$fields = $program->entry->body()->statements[count($cases)]->type_def()->declaration->fields;
+	if (selector_sequence_element($fields['list'], false) !== null
+		|| selector_sequence_element($fields['list'], true) !== type_registry::integer()
+		|| selector_sequence_element($fields['map'], true) !== null) {
+		throw new \RuntimeException('Only a projected positional provider exposes selector elements');
+	}
 	foreach ($cases as $index => $shape) {
 		$type = $program->entry->body()->statements[$index]->type_def();
 		if (!Element_Provider::initialize($type) || Element_Provider::shared_collection_reset($type) !== in_array($shape, $shared, true)
@@ -168,7 +182,7 @@ if (!Generic_Capabilities::supports_element($large) || !Element_Provider::borrow
 // Each independent record temporary may need seven bytes of alignment padding.
 $count = intdiv(Generic_Capabilities::FRAME_BYTES, 32 + 7);
 if (!Physical_Storage::fits_record($large, $count) || Physical_Storage::fits_record($large, $count + 1)
-	|| !Element_Provider::staged_replacement($large, $count - 1) || Element_Provider::staged_replacement($large, $count)) {
+	|| !Element_Provider::staged_replacement($large, $count - 2) || Element_Provider::staged_replacement($large, $count - 1)) {
 	throw new \RuntimeException('Staged copies exceeded their frame budget');
 }
 
@@ -178,8 +192,19 @@ $too_wide = new buffer_type_definition(type_uint8::instance(), false, 1024);
 if (!$plan->fits_inline_argument($fits) || $plan->fits_inline_argument($too_wide)) {
 	throw new \RuntimeException('Two simultaneous inline owners must fit the shared frame');
 }
+$fixed = clone $plan;
 $plan->allow_staged_scratch();
 if (!$plan->fits_inline_argument($too_wide)) throw new \RuntimeException('A staged copy still consumed fixed frame storage');
+
+$relay = new shared_generic_plan('relay', [0], 0, true, [], snapshots: 3);
+$relay->allow_staged_scratch();
+$local_limit = $relay->local_scratch_limit();
+$plan->inherit_contract($fixed);
+$relay->inherit_contract($plan);
+if ($relay->local_scratch_limit() !== $local_limit || $relay->descriptor_limit() !== $fixed->descriptor_limit()
+	|| !$relay->fits_inline_argument($fits) || $relay->fits_inline_argument($too_wide) || $relay->inherit_contract($plan)) {
+	throw new \RuntimeException('A staged relay lost its transitive frame limit or failed to converge');
+}
 
 $optional = $large->nullable_type();
 $vector = type_vector_int64::instance();
@@ -218,7 +243,6 @@ if (Library_Opaque_Record::record($lookalike, 'runtime-json-document', true) !==
 	throw new \RuntimeException('A matching owner field acquired an SDK opaque binding');
 }
 // The authored vector provider prepares its observer methods on the unified route.
-putenv('SCPP_SHARED_GENERICS=unified');
 check_owner_initialization(true);
 check_owner_initialization(false);
 check_collection_reset();

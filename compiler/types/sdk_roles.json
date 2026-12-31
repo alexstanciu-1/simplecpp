@@ -1,4 +1,8 @@
 {
+    "cooperative-delivery-v1": {
+        "direct": ["void", "int64", "bool_t", "float64", "string", "nullable<string>", "result<int64>", "result<string>"],
+        "split_scalar": ["nullable<int64>", "result_or_false<int64>", "result_or_bool<int64>"]
+    },
     "collection-transport-v1": {
         "generator": {
             "pinned_positions": ["int"],
@@ -53,6 +57,9 @@
             "shared_value_keys": ["string"]
         },
         "cooperative": {
+            "parameter_scalars": ["int", "byte", "bool", "float", "string"],
+            "parameter_nullable": ["int", "int16", "bool", "float", "string"],
+            "parameter_enums": ["int", "string"],
             "parameter_positions": ["int", "bool"],
             "parameter_entries": [["string", "int"], ["int", "int"]],
             "positions": ["int", "string"],

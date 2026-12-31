@@ -8,7 +8,6 @@ use scpp\compiler\{diagnostic, diagnostic_group, entry_target, Lowered_Declarati
 require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
 
-putenv('SCPP_SHARED_GENERICS=unified');
 $load = static fn(string $file) => (new Program_Frontend())->prepare((new Module_Loader())->load($file), new entry_target(31));
 $program = $load($argv[1] . '/input/module.json');
 $unrequested = false;

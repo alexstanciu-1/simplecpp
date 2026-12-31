@@ -1,0 +1,21 @@
+function first(int $x):int { echo "A"; return $x+1; }
+function second(int $x):int { echo "B"; return $x+2; }
+class Holder {public function<int(int)> $op;}
+function change(Holder $h):int { echo "R"; $h->op=second(...); return 5; }
+function apply(callback<int,int> $op, int $n):int { return (int)$op(++$n); }
+function identity(int $x):int { return $x; }
+function compare(callback<int,int> $op):bool {
+    $saved=$op(7);
+    if ($op(7) && $saved) {
+        return (string)($op(7)+1) === (string)($saved+1);
+    }
+    return false;
+}
+if (!compare(identity(...))) { return 1; }
+$h=new Holder(); $h->op=first(...);
+$saved=(int)($h->op)(change($h));
+echo $saved,":",(int)(($h->op)(5) === 7),"|";
+false && ($h->op)(9);
+true || ($h->op)(9);
+echo apply(first(...),4);
+return 8;

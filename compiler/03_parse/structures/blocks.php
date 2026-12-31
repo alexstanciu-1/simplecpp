@@ -192,19 +192,25 @@ final class ast_writable_element extends ast_produced_binding
 	}
 }
 
-/** A throw operation exits without a value; only a statement or a fallback owns it. */
+/** A throw exits without producing a value or a storage slot. */
 final class ast_throw_expression extends ast_expression
 {
 	public private(set) ast_expression $operand;
 
-	/** Prepared fact: root view conversion; null until analyzed. No value type is produced. */
-	public ?int $conversion /** uint16 */ = null;
+	/** Prepared fact: root view conversion, null until analyzed. */
+	public private(set) ?int $conversion /** uint16 */ = null;
 
 	public function __construct(int $start /** uint32 */, ast_expression $operand)
 	{
 		parent::__construct($start, $operand->end);
 		$this->operand = $operand;
 		$operand->attach($this, observe: true);
+	}
+
+	public function settle_throw(int $conversion /** uint16 */): void
+	{
+		$this->settle_value(return_behavior::discarded(false), null);
+		$this->conversion = $conversion;
 	}
 
 	public function reset_preparation(): void
@@ -297,7 +303,7 @@ final class ast_take_expression extends ast_expression
 
 	public function settle_take(): void
 	{
-		$this->settle_value(type_bool::instance(), null);
+		$this->settle_value(type_registry::boolean(), null);
 	}
 }
 

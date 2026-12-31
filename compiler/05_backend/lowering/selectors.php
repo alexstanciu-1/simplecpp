@@ -53,20 +53,20 @@ final class lowered_selector_field
 }
 
 /** Snapshot a prepared selector while its source generation and lowered record contracts are available. */
-final readonly class Lowered_Selector
+final class Lowered_Selector
 {
 	/** PROPERTIES */
-	public string $catalog;
+	public private(set) string $catalog;
 	/** @var array<string,lowered_layout> */
-	public array $layouts;
+	public private(set) array $layouts;
 	/** @var lowered_selector_field[] */
-	public array $fields;
-	public string $model;
+	public private(set) array $fields;
+	public private(set) string $model;
 	/**
 	 * Public field names and required-input flags for projected readers, keyed by source model.
 	 * @var array<string,array<string,bool>>
 	 */
-	public array $input_fields;
+	public private(set) array $input_fields;
 
 	/** CONSTRUCTOR */
 	/**
@@ -138,7 +138,7 @@ final readonly class Lowered_Selector
 				'sequence', 'shared' => $this->layouts['r_' . Lowered_Declarations::symbol($fact->type->declaration->name())],
 				default => lowered_layout::nullable_word_name($type) ? null : ($this->layouts[$type] ?? null),
 			};
-			$leaf = isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$type]) ? lowered_layout::NARROW_NULLABLE_PAYLOADS[$type]::instance() : $fact->type;
+			$leaf = $fact->payload();
 			$bits = $leaf->integer_value_bits();
 			$unsigned = $bits !== null && !$leaf->integer_is_signed();
 			$native_integer = null;
@@ -146,11 +146,11 @@ final readonly class Lowered_Selector
 				$width = $bits + (int)!$unsigned;
 				$native_integer = $unsigned ? "std::uint{$width}_t" : "std::int{$width}_t";
 			}
-			if ($type === 'i64' && $bits === null && $leaf !== type_bool::instance()) throw new \RuntimeException("Unsupported selector scalar $name");
+			if ($type === 'i64' && $bits === null && $leaf->scalar_kind() !== value_kind::boolean) throw new \RuntimeException("Unsupported selector scalar $name");
 			if (!$nested && !in_array($type, ['i64', 'u64', 'f64', 'string', 'nullable_string', 'vector', 'vector_string'], true) && !lowered_layout::nullable_word_name($type)) throw new \RuntimeException("Unsupported lowered selector field $parent->name::$name");
 			$fields[] = new lowered_selector_field($parent, $path, $name, $type,
-				$nested ? $this->children($nodes, $id, $nested) : [], 'scpp_select_' . $this->catalog, $type === 'nullable_string' || lowered_layout::nullable_word_name($type) || ($fact->shared_handle !== null && !$fact->shared_handle->required),
-				$model->name, $fact->storage_type->name, $fact->type->name, $slots[$name], $fact->type === type_bool::instance(),
+				$nested ? $this->children($nodes, $id, $nested) : [], 'scpp_select_' . $this->catalog, $fact->nullable(),
+				$model->name, $fact->storage_type->name, $fact->type->name, $slots[$name], $fact->type->scalar_kind() === value_kind::boolean,
 				$native_integer, $unsigned, $layout->sequence_elements[$name] ?? null);
 		}
 		return $fields;

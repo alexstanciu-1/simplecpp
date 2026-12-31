@@ -15,6 +15,7 @@ using optional_text_hash = application_hash<scpp::string, scpp::nullable_string,
 using integer_optional_text_hash = application_hash<int64_t, scpp::nullable_string, integer_identity>;
 // Matches the two-word lowered scalar carrier. The payload is transported as bits.
 struct optional_word {
+    static constexpr bool tagged_word = true;
     int64_t present, payload;
     bool has_value() const noexcept { return present != 0; }
 };

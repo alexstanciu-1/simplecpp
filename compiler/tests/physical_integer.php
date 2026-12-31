@@ -31,7 +31,6 @@ function reject_integer(string $source, string $reason): void
 Generic_Policy::select_compact(true);
 Generic_Policy::select_projected_locals(true);
 putenv('SCPP_GENERIC_VISIBILITY=shared');
-putenv('SCPP_SHARED_GENERICS=unified');
 reject_integer('function cross<T,U>(T $a,U $b):int where T:Integer,U:Integer {return $a+$b;}
 	echo cross<byte,byte>((byte)1,(byte)2);', 'Unsupported binary operands');
 $numeric = 'function number<T>(T $x):int where T:Integer {return (int)$x;}';
@@ -39,9 +38,10 @@ reject_integer($numeric . ' enum Small:int {case A=1;} echo number<Small>(Small:
 reject_integer($numeric . ' $word uint64=stable_hash_string_u64("a"); echo number<uint64>($word);', 'must satisfy Integer: uint64');
 
 $fixtures = [];
-foreach (['concrete'=>'0', 'shared'=>'unified'] as $route => $mode) {
-	putenv("SCPP_SHARED_GENERICS=$mode");
-	$entry = integer_entry(file_get_contents(__DIR__ . '/physical_integer/main.phs'));
+$source = file_get_contents(__DIR__ . '/physical_integer/main.phs');
+$specialized = preg_replace('/^function (\w+)</m', '#[Specialize] function $1<', $source);
+foreach (['concrete'=>$specialized, 'shared'=>$source] as $route => $body) {
+	$entry = integer_entry($body);
 	$unit = (new Lowering_Publication($entry))->finish()[''];
 	$algorithms = array_keys($unit->algorithms);
 	sort($algorithms);

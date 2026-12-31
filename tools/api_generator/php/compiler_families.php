@@ -20,6 +20,44 @@ function compilerCapabilityFlags(object $compiler): array {
     return [array_slice($flags, 0, count($public), true), $flags, $implications];
 }
 
+/** Bind requested delivery to active scalar and carrier providers after checking the frame's physical limits. */
+function compilerCooperativeDelivery(object $catalog, array $definitions, array $carriers, string $wordProvider, bool $enabled): array {
+    $policy = at($catalog, 'cooperative-delivery-v1');
+    $modes = ['direct', 'split_scalar'];
+    fields($policy, $modes);
+    $selected = [];
+    foreach ($modes as $mode) {
+        foreach (names(at($policy, $mode), 'Duplicate cooperative delivery') as $identity) {
+            $split = $mode === 'split_scalar';
+            if ($identity === 'void') {
+                requireThat(!$split, 'Void has no split delivery');
+                $class = 'void';
+            } elseif (isset($definitions[$identity])) {
+                $definition = $definitions[$identity];
+                requireThat(!$split && ($identity === $wordProvider
+                    || in_array($definition['strategy'], ['boolean', 'floating', 'string'], true)),
+                    "Unsupported cooperative scalar: $identity");
+                $class = $definition['class'];
+            } else {
+                requireThat(preg_match('/^(nullable|result|result_or_false|result_or_bool)<([a-z][a-z0-9_]*)>$/D', $identity, $parts)
+                    && isset($definitions[$parts[2]]), "Unknown cooperative delivery: $identity");
+                $payload = $definitions[$parts[2]];
+                $word = $parts[2] === $wordProvider;
+                $text = $payload['strategy'] === 'string';
+                $compatible = $split ? $word && $parts[1] !== 'result'
+                    : ($parts[1] === 'result' && ($word || $text)) || ($parts[1] === 'nullable' && $text);
+                requireThat($compatible, "Unsupported cooperative carrier: $identity");
+                // A reduced target can omit the checked result service or the reserved text layout.
+                if (!isset($carriers[$identity])) continue;
+                $class = $carriers[$identity];
+            }
+            requireThat(!isset($selected[$class]), "Duplicate cooperative provider: $identity");
+            $selected[$class] = $mode;
+        }
+    }
+    return $enabled ? $selected : [];
+}
+
 /** Validate finite transport qualifications without granting type admission by spelling. */
 function compilerCollectionTransport(object $catalog, array $definitions, array $types): array {
     $available = [];
@@ -41,7 +79,8 @@ function compilerCollectionTransport(object $catalog, array $definitions, array 
             'readonly_positions' => ['value'], 'readonly_entries' => ['value', 'key']],
         'dispatch' => ['ref_entries' => ['value', 'key'], 'ref_scalars' => ['value']],
         'transform' => ['record_fields' => ['value', 'value'], 'identity_values' => ['value'], 'shared_value_keys' => ['key']],
-        'cooperative' => ['parameter_positions' => ['value'], 'parameter_entries' => ['value', 'key'],
+        'cooperative' => ['parameter_scalars' => ['value'], 'parameter_nullable' => ['value'], 'parameter_enums' => ['key'],
+            'parameter_positions' => ['value'], 'parameter_entries' => ['value', 'key'],
             'positions' => ['value'], 'entries' => ['value', 'key']],
         'counter' => ['keys' => ['key']],
     ];
@@ -70,6 +109,15 @@ function compilerCollectionTransport(object $catalog, array $definitions, array 
                     $definition = $available[$name];
                     $classes[] = $definition['class'];
                     $strategy = $definition['strategy'];
+                    // The scheduler has separate storage for a direct byte and a nullable signed halfword.
+                    if ($operation === 'cooperative' && isset($types[$definition['class']])
+                        && in_array($role, ['parameter_scalars', 'parameter_nullable', 'parameter_enums'], true)) {
+                        $lane = $types[$definition['class']];
+                        requireThat(($lane['signed'] && $lane['bits'] === 64)
+                            || ($role === 'parameter_scalars' && !$lane['signed'] && $lane['bits'] === 8)
+                            || ($role === 'parameter_nullable' && $lane['signed'] && $lane['bits'] === 16),
+                            "Unsupported cooperative parameter lane: $role");
+                    }
                     requireThat(in_array($strategy, ['integer', 'string'], true)
                         || ($strategy === 'transport' && isset($types[$definition['class']]))
                         || ($slots[$i] === 'value' && in_array($strategy, ['boolean', 'floating'], true)),
@@ -260,7 +308,7 @@ function compilerIntegerOperations(mixed $metadata, object $compiler, array $def
     requireThat(array_diff($updates, ['increment', 'decrement']) === [], 'Unsupported integer update operator');
     requireThat(at($group, 'condition') === 'nonzero_integer', 'Unsupported integer condition policy');
     foreach ($unary as $operator) {
-        requireThat(at($runtime[$operator === 'negative' ? 'negate' : 'positive'] ?? null, 'promotion') === 'preserve_operand', 'Integer unary must preserve operand');
+        requireThat(at($runtime[$operator === 'negative' ? 'negate' : $operator] ?? null, 'promotion') === 'preserve_operand', 'Integer unary must preserve operand');
     }
     foreach ($updates as $operator) foreach (['prefix', 'postfix'] as $form) {
         requireThat(at($runtime[$form . '_' . $operator] ?? null, 'promotion') === 'preserve_operand', 'Integer update must preserve operand');
@@ -388,8 +436,8 @@ function compilerPromotionPermissions(object $compiler, array $requirements): vo
 }
 
 /** Select physical operations from validated integer rows. Source admission still belongs to the operand pair. */
-function compilerIntegerStrategy(array $row, string $operator): ?string {
-    if ($row['result'] !== 'int64') return null;
+function compilerIntegerStrategy(array $row, string $operator, string $wordProvider): ?string {
+    if ($row['result'] !== $wordProvider) return null;
     return match ($row['lowering']) {
         'zero_checked_divide', 'zero_checked_remainder' => 'quotient',
         'checked_shift' => 'shift',
@@ -398,44 +446,104 @@ function compilerIntegerStrategy(array $row, string $operator): ?string {
     };
 }
 
-/** Intersect the actual permissions in both directions. Split rows can authorize disjoint operator subsets. */
-function compilerIntegerFamily(object $compiler, array $definitions, array $types, array $binary, array $promotions, array $conversions): array {
-    $groups = $operators = $pairs = $compounds = [];
-    foreach ($binary['int64'] ?? [] as $op => $row) {
-        $strategy = compilerIntegerStrategy($row, $op);
+/** Share the destination's direct write permission with the concrete type renderer. */
+function compilerDirectCompound(object $compiler, string $identity, array $operation): bool {
+    return $operation['result'] === $identity
+        && ($operation['compound'] ?? $compiler->arithmetic->$identity->compound ?? false);
+}
+
+/** Intersect the actual calculations for T/T, T/word and word/T independently.
+ * The compound result describes the calculation before conversion back to the destination.
+ * The two T operands always denote the same binder. */
+function compilerIntegerGuarantees(object $compiler, array $definitions, array $binary, array $promotions,
+    array $unary, array $updates, array $conditions, string $wordProvider): array {
+    $members = array_keys(array_filter($definitions, static fn(array $d): bool => $d['strategy'] === 'integer'));
+    $result = ['unary' => $unary[$wordProvider] ?? [], 'updates' => $updates[$wordProvider] ?? [], 'condition' => true];
+    $mixed = [];
+    foreach ($promotions as $left => $rows) foreach ($rows as $row) {
+        $right = $row['right'];
+        if ($row['execution'] !== $wordProvider || ($left !== $wordProvider && $right !== $wordProvider)
+            || ($row['result'] !== $wordProvider && ($definitions[$row['result']]['strategy'] ?? null) !== 'boolean')) continue;
+        if ($row[$left === $wordProvider ? 'right_conversion' : 'left_conversion'] !== 'integer_widen') continue;
+        foreach ($row['operators'] as $op) {
+            $mixed[$left][$right][0][$op] = $row['result'] === $wordProvider ? 'word' : 'boolean';
+        }
+        if ($row['write_back'] === ($right === $wordProvider ? 'integer_checked' : 'identity')) {
+            foreach ($row['compound_operators'] as $op) {
+                if (isset($binary[$left][$op]) && compilerDirectCompound($compiler, $left, $binary[$left][$op])) {
+                    $mixed[$left][$right][1][$op] = 'word';
+                }
+            }
+        }
+    }
+    foreach ($members as $name) {
+        $result['unary'] = array_values(array_intersect($result['unary'], $unary[$name] ?? []));
+        $result['updates'] = array_values(array_intersect($result['updates'], $updates[$name] ?? []));
+        $result['condition'] = $result['condition'] && ($conditions[$name]['strategy'] ?? null) === 'nonzero_integer';
+        foreach (['same' => [$name, $name], 'left' => [$name, $wordProvider], 'right' => [$wordProvider, $name]] as $shape => [$left, $right]) {
+            $plain = $mixed[$left][$right][0] ?? [];
+            $writes = $mixed[$left][$right][1] ?? [];
+            foreach ($binary[$left] ?? [] as $op => $row) {
+                $peers = $row['counts'] ?? $row['identity_peers'] ?? null;
+                if ($peers !== null ? !in_array($right, $peers, true) : $left !== $right) continue;
+                if (($definitions[$row['result']]['strategy'] ?? null) === 'boolean') $kind = 'boolean';
+                elseif ($row['lowering'] === 'native_three_way') $kind = 'word';
+                elseif ($row['result'] === $left && compilerIntegerStrategy($row, $op, $left) !== null) {
+                    $kind = $shape === 'same' || ($shape === 'left' && isset($row['counts'])) ? 'binder' : 'word';
+                } else continue;
+                $plain[$op] = $kind;
+                if (compilerDirectCompound($compiler, $left, $row)) $writes[$op] = $kind;
+            }
+            // compilerNumericPromotions validates power separately, including narrowing on write-back.
+            if (isset($binary[$wordProvider]['power'])) {
+                $plain['power'] = 'word';
+                if ($binary[$wordProvider]['power']['compound']) $writes['power'] = 'word';
+            }
+            foreach ([$plain, $writes] as $compound => $operations) {
+                $result[$shape][$compound] = isset($result[$shape][$compound])
+                    ? array_intersect_assoc($result[$shape][$compound], $operations) : $operations;
+            }
+        }
+    }
+    return $result;
+}
+
+/** Group operators with identical results and independent compound permissions. */
+function compilerIntegerGuaranteeCases(array $guarantees): string {
+    $cases = '';
+    foreach (['same' => '$left_binder && $right_binder', 'left' => '$left_binder', 'right' => '$right_binder'] as $shape => $test) {
+        [$plain, $writes] = $guarantees[$shape];
+        $groups = [];
+        foreach ($plain as $op => $kind) {
+            $expression = (isset($writes[$op]) ? '' : '$compound ? null : ') . "'$kind'";
+            $groups[$expression][] = "binary_operator::$op";
+        }
+        $cases .= "\t\t\t$test => match (\$operator) {\n";
+        foreach ($groups as $expression => $ops) $cases .= "\t\t\t\t" . implode(', ', $ops) . " => $expression,\n";
+        $cases .= "\t\t\t\tdefault => null,\n\t\t\t},\n";
+    }
+    return $cases;
+}
+
+/** Render the provider strategies, operation guarantees and common conversion permissions. */
+function compilerIntegerFamily(array $definitions, array $types, array $binary,
+    array $conversions, string $wordProvider, array $guarantees): array {
+    $groups = $identities = [];
+    foreach ($binary[$wordProvider] ?? [] as $op => $row) {
+        if (isset($row['identity_peers'])) $identities[] = "binary_operator::$op";
+        $strategy = compilerIntegerStrategy($row, $op, $wordProvider);
         if ($strategy === null) continue;
         $groups[$strategy][] = "binary_operator::$op";
-        if ($strategy === 'arithmetic' || $strategy === 'quotient') $operators[] = $op;
-    }
-    foreach ($promotions as $left => $rows) foreach ($rows as $row) {
-        if ($row['execution'] !== 'int64' || $row['result'] !== 'int64') continue;
-        $right = $row['right'];
-        if ($left !== 'int64' && $right !== 'int64') continue;
-        if ($row[$left === 'int64' ? 'right_conversion' : 'left_conversion'] !== 'integer_widen') continue;
-        foreach ($row['operators'] as $op) $pairs[$left][$right][] = $op;
-        if ($row['write_back'] === ($right === 'int64' ? 'integer_checked' : 'identity')) {
-            foreach ($row['compound_operators'] as $op) $compounds[$left][$right][] = $op;
-        }
     }
     $contexts = ['explicit_cast', 'typed_destination', 'compound_write_back'];
     $toBinder = $fromBinder = $contexts;
     $commonMax = PHP_INT_MAX;
-    $writable = $wordWrites = $operators;
     foreach ($definitions as $name => $definition) {
         if ($definition['strategy'] !== 'integer') continue;
         $commonMax = min($commonMax, PHP_INT_MAX >> (63 - digits($types[$name])));
-        $same = $compiler->arithmetic->$name ?? null;
-        $operators = array_intersect($operators, array_keys((array) ($same->operators ?? [])));
-        if (!($same->compound ?? false)) {
-            $writable = [];
-            if ($name === 'int64') $wordWrites = [];
-        }
-        if ($name === 'int64') continue;
-        $operators = array_intersect($operators, $pairs[$name]['int64'] ?? [], $pairs['int64'][$name] ?? []);
-        $writable = array_intersect($writable, $compounds[$name]['int64'] ?? []);
-        $wordWrites = array_intersect($wordWrites, $compounds['int64'][$name] ?? []);
-        $in = $conversions['int64:' . $name] ?? null;
-        $out = $conversions[$name . ':int64'] ?? null;
+        if ($name === $wordProvider) continue;
+        $in = $conversions[$wordProvider . ':' . $name] ?? null;
+        $out = $conversions[$name . ':' . $wordProvider] ?? null;
         $toBinder = array_intersect($toBinder, ($in['operation'] ?? null) === 'checked_integer' ? $in['contexts'] : []);
         $fromBinder = array_intersect($fromBinder, ($out['operation'] ?? null) === 'integer_widen' ? $out['contexts'] : []);
     }
@@ -448,20 +556,21 @@ function compilerIntegerFamily(object $compiler, array $definitions, array $type
         $out = in_array($context, $fromBinder, true) ? 'value_conversion::integer_widen' : 'null';
         if ($in !== $out) $casts .= "\t\t\tconversion_context::$context => \$to_binder ? $in : $out,\n";
     }
-    $permissions = static fn(array $allowed): string => implode(', ', array_map(
-        static fn(string $op): string => "binary_operator::$op", array_intersect($operators, $allowed)));
     return [
-        '@integer_word_compounds@' => $permissions($wordWrites),
+        '@integer_identity_peers@' => implode(', ', $identities),
+        '@integer_guarantees@' => compilerIntegerGuaranteeCases($guarantees),
+        '@integer_unary@' => implode(', ', array_map(static fn(string $op): string => "unary_operator::$op", $guarantees['unary'])),
+        '@integer_updates@' => implode(', ', array_map(static fn(string $op): string => "update_operator::$op", $guarantees['updates'])),
+        '@integer_condition@' => var_export($guarantees['condition'], true),
         '@integer_common_max@' => (string)$commonMax,
-        '@integer_compounds@' => $permissions($writable),
-        '@integer_arithmetic@' => $permissions($operators),
         '@integer_strategies@' => $strategies,
         '@integer_conversions@' => $casts,
     ];
 }
 
 /** Replace complete validated family groups, preserving the writable side of compound promotion. */
-function compilerNumericPromotions(array $promotions, array $definitions, array $types, array $binary, array $conversions): string {
+function compilerNumericPromotions(array $promotions, array $definitions, array $types, array $binary, array $conversions,
+    string $wordProvider, ?string $floatProvider): string {
     $families = [];
     $members = [];
     foreach ($definitions as $name => $definition) {
@@ -502,23 +611,24 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
     [$binaryDispatch, $binaryRows] = compilerNumericPromotionCases($cells, $expected, $definitions, "\t\t\t");
     [$compoundDispatch, $compoundRows] = compilerNumericPromotionCases($compoundCells, $expectedCompound, $definitions, "\t\t\t\t");
     $power = '';
-    if (isset($binary['int64']['power'])) {
+    if (isset($binary[$wordProvider]['power'])) {
+        requireThat($floatProvider !== null && isset($definitions[$floatProvider]), 'Power requires a floating provider');
         foreach ($families as $name => $family) {
             if ($family !== 4) {
                 requireThat($types[$name]['bits'] - (int)$types[$name]['signed'] <= 63, 'Unsupported power integer domain');
-                foreach (['int64', 'float64'] as $execution) {
+                foreach ([$wordProvider, $floatProvider] as $execution) {
                     $conversion = compilerPromotionConversion($conversions, $name, $execution);
                     requireThat($conversion === null || in_array('power', $conversion['promotion_operators'], true),
                         'Power requires authorized numeric promotion');
                 }
-                if ($name !== 'int64' && $binary['int64']['power']['compound']) {
-                    $back = $conversions['int64:' . $name] ?? null;
+                if ($name !== $wordProvider && $binary[$wordProvider]['power']['compound']) {
+                    $back = $conversions[$wordProvider . ':' . $name] ?? null;
                     requireThat(($back['operation'] ?? null) === 'checked_integer'
                         && in_array('compound_write_back', $back['contexts'], true), 'Power requires checked write-back');
                 }
             }
             $binaryRows[$name]['power'] = ['power'];
-            if ($binary['int64']['power']['compound']) $compoundRows[$name]['power'] = ['power'];
+            if ($binary[$wordProvider]['power']['compound']) $compoundRows[$name]['power'] = ['power'];
         }
         $power = strtr(<<<'PHP'
 		if ($operator === binary_operator::power) {
@@ -526,7 +636,7 @@ function compilerNumericPromotions(array $promotions, array $definitions, array 
 			return (($left_family | $right_family) & 4) ? @float@::instance() : @integer@::instance();
 		}
 
-PHP, ['@float@' => 'type_' . $definitions['float64']['class'], '@integer@' => 'type_' . $definitions['int64']['class']]);
+PHP, ['@float@' => 'type_' . $definitions[$floatProvider]['class'], '@integer@' => 'type_' . $definitions[$wordProvider]['class']]);
     }
     // A partial group retains its exact direction, conversions and independent write-back.
     $specific = '';
@@ -565,8 +675,7 @@ PHP, ['@float@' => 'type_' . $definitions['float64']['class'], '@integer@' => 't
 		$left_family = self::numeric_promotion_family($left);
 		$right_family = self::numeric_promotion_family($right);
 		if ($left_family === 0 || $right_family === 0) return null;
-@power@		if ($left === $right) return null;
-		if ($compound) {
+@power@		if ($compound) {
 			$mask = ($left_family << 3) | $right_family;
 			return match ($operator) {
 @compounds@				default => null,
@@ -582,6 +691,7 @@ PHP, ['@float@' => 'type_' . $definitions['float64']['class'], '@integer@' => 't
 	public static function numeric_promotion(type_definition $left, type_definition $right, binary_operator $operator,
 		bool $compound, ?int &$left_conversion, ?int &$right_conversion, ?int &$write_back = null): ?type_definition
 	{
+		if ($left === $right@same_domain_promotion@) return null;
 @specific@		$execution = self::numeric_promotion_execution($left, $right, $operator, $compound);
 		if ($execution === null) return null;
 		$conversion = $execution->scalar_kind() === value_kind::floating ? value_conversion::numeric_floating : value_conversion::integer_widen;
@@ -594,6 +704,7 @@ PHP, ['@float@' => 'type_' . $definitions['float64']['class'], '@integer@' => 't
 PHP;
     return strtr($method, [
         '@specific@' => $specific, '@power@' => $power,
+        '@same_domain_promotion@' => $power === '' ? '' : ' && $operator !== binary_operator::power',
         '@integral_exponent@' => $power === '' ? '' : ' || ($operator === binary_operator::power && $conversion === value_conversion::numeric_floating)',
         '@families@' => $familyCases, '@binary@' => $binaryDispatch, '@compounds@' => $compoundDispatch,
     ]);
