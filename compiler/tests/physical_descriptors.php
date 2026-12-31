@@ -15,7 +15,7 @@ Generic_Policy::select_projected_locals(true);
 $source = <<<'PHS'
 	function transfer<T>(T $x):T where T:Integer { return move($x); }
 	function relay<T>(T $x):T where T:Integer { return transfer<T>(move($x)); }
-	function combine<A,B>(A $a, B $b):int where A:Integer, B:Integer { return (int)$a - (int)$b; }
+	function combine<A,B>(A $a, B $b):int where A:Integer, B:Integer { return ($a + $a) + 100 * ($b + $b); }
 	function reverse<X,Y>(X $x, Y $y):int where X:Integer, Y:Integer { return combine<Y,X>($y,$x); }
 	function keep<T>(const T &$value):T { return $value; }
 	function duplicate<T>(buffer<T,2> &$b):void { $b->grow_and_copy_from(5, 1, $b, 0, 2); }
@@ -107,7 +107,15 @@ if ($children !== ['word'=>$word, 'values'=>$range, 'wide'=>[$element, 'compact_
 	'ordered'=>[descriptor_role::forward_buffer, 'r_Row']]) throw new \RuntimeException('Lost a member range policy');
 
 // Emit LLVM before the C++ backend adds its header requirements to this unit.
-$ir = (new Llvm2_Renderer())->render($unit, 'main.phs');
+// Integer arithmetic uses fixed scratch without a forwarded provider.
+set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
+	throw new \ErrorException($message, 0, $severity, $file, $line);
+}, E_DEPRECATED);
+try {
+	$ir = (new Llvm2_Renderer())->render($unit, 'main.phs');
+} finally {
+	restore_error_handler();
+}
 foreach ([
 	'%physical = type {i64,i64,ptr,ptr,ptr,i1,ptr,i64}',
 	'@physical.integer.1.1.0.255 = private constant {%physical, i64, i64}',

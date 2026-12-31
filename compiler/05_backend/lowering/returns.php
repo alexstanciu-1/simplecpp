@@ -65,7 +65,7 @@ trait Lowered_Returns
 				$this->function->instructions[] = new collection_word_result($this->value($statement->value));
 			} elseif ($statement->value && (!$this->result_local || !$statement->value instanceof ast_name_expression
 				|| !$statement->value->refers_to($this->result_local))) {
-				$target = $this->binders[$this->function->signature->shared->result] ?? null;
+				$target = $this->result_binder();
 				$source = $statement->value;
 				if ($this->integer_element($source->type_def())) {
 					// Preparation consumed the binding. The Integer descriptor supplies the trivial byte transfer.

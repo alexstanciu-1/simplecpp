@@ -304,12 +304,19 @@ trait Lowered_Elements
 		return $this->body($fn, signature: $signature);
 	}
 
+	/** A shared body with a fixed result or no result can have no result binder. */
+	private function result_binder(): ?type_definition
+	{
+		$slot = $this->function->signature->shared->result;
+		return $slot === null ? null : ($this->binders[$slot] ?? null);
+	}
+
 	/** Integer evidence belongs to this binder, even when another parameter also supplies arithmetic. */
 	private function integer_element(type_definition $type): bool
 	{
 		if (!$type instanceof generic_parameter_type) return false;
 		$plan = $this->function->signature->shared;
-		return $plan && ($plan->record || (!$plan->whole && $type === ($this->binders[$plan->result] ?? null)))
+		return $plan && ($plan->record || (!$plan->whole && $type === $this->result_binder()))
 			&& Physical_Storage::symbolic($type, $this->binders)?->integer();
 	}
 
@@ -429,7 +436,7 @@ trait Lowered_Elements
 			$descriptor = $this->descriptor_for($target);
 			$this->element_construct($slot, $value, $target);
 		} elseif ($plan->whole || $descriptor === 'd0') {
-			$target ??= $this->binders[$plan->result] ?? null;
+			$target ??= $this->result_binder();
 			$this->element_construct($slot, $value, $target);
 		} else {
 			$from = $this->reference($value);
@@ -510,7 +517,7 @@ trait Lowered_Elements
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to,
 				$this->locals[spl_object_id($value->local_binding())], word: $this->integer_element($value->type_def()));
 		} else {
-			$target ??= $this->binders[$this->function->signature->shared->result];
+			$target ??= $this->result_binder() ?? throw new \LogicException('Missing shared element target');
 			$this->checked_element($to, $value, $target);
 		}
 	}

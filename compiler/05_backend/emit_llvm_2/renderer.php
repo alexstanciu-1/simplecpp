@@ -343,8 +343,8 @@ final class Llvm2_Renderer
 		$record = $fn->signature->shared?->record;
 		foreach ($fn->scratch_backing as $name => $backing) {
 			$descriptor = $fn->forwarded_storage[$name] ?? null;
-			$slot = $record?->providers[$descriptor]->slot ?? null;
 			if (!$record || $descriptor === null || isset($fn->staged_storage[$name])) continue;
+			$slot = $record->providers[$descriptor]->slot ?? null;
 			$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
 			$groups[$backing][$name] = [$limit > Generic_Capabilities::SLOT_BYTES ? $descriptor : null,
 				max(Generic_Capabilities::SLOT_BYTES, $limit)];
@@ -442,7 +442,7 @@ final class Llvm2_Renderer
 			}
 			if ($place->type === 'element') {
 				$id = $fn->forwarded_storage[$place->name] ?? null;
-				$slot = $record?->providers[$id]->slot ?? null;
+				$slot = $id === null ? null : ($record?->providers[$id]->slot ?? null);
 				$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
 				if (!$record && $id !== null && $plan?->scratch_limit !== null) $limit = $plan->scratch_limit;
 				$staged = isset($fn->staged_storage[$place->name]);
