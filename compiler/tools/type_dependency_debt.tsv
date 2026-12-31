@@ -330,7 +330,6 @@
 2	compiler/04_analyze/prepare/prepare.php	Preparation::ordered_regex_rule_operand	static-call	library_collection::for_identity
 1	compiler/04_analyze/prepare/prepare.php	Preparation::owner_selection	hint	record_handle_definition
 1	compiler/04_analyze/prepare/prepare.php	Preparation::pinnable_collection	hint	record_type_definition
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	instanceof	record_type_definition
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_collection_key	instanceof	record_type_definition
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_collection_key	name	hash
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_fresh_append	instanceof	buffer_type_definition
@@ -965,7 +964,6 @@
 1	compiler/05_backend/lowering/exact_ownership.php	Exact_Ownership::certify	name	unique
 1	compiler/05_backend/lowering/exact_ownership.php	Exact_Ownership::scan	name	pending
 3	compiler/05_backend/lowering/exact_ownership.php	Exact_Ownership::write	name	unique
-1	compiler/05_backend/lowering/expressions.php	Scalar_Expressions::assignable_place	instanceof	vector_type_definition
 4	compiler/05_backend/lowering/expressions.php	Scalar_Expressions::reference	instanceof	record_type_definition
 1	compiler/05_backend/lowering/expressions.php	Scalar_Expressions::reference	instanceof	segment_type
 1	compiler/05_backend/lowering/expressions.php	Scalar_Expressions::reference	instanceof	vector_type_definition

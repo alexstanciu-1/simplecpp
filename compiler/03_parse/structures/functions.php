@@ -558,7 +558,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		if ($slot === null) return null;
 		$index = $this instanceof ast_named_call ? array_search($slot, $this->named->slots, true) : $slot;
 		$argument = $index === false ? null : ($this->arguments[$index] ?? null);
-		return $argument instanceof ast_name_expression ? $argument->local_binding() : null;
+		return $argument?->reference_origin();
 	}
 
 	/** Lower only after the coordinator has settled all reachable implementations. */

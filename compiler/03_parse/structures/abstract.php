@@ -403,12 +403,14 @@ enum expression_access
 {
 	case detached;
 	case replaceable;
+	/** A checked projection lends an interior place only for the current mutation. */
+	case scoped_element;
 	case readonly_slot;
 	case mutable_slot;
 
 	public function can_replace(): bool
 	{
-		return $this === self::replaceable || $this === self::mutable_slot;
+		return $this === self::replaceable || $this === self::scoped_element || $this === self::mutable_slot;
 	}
 
 	public function can_borrow(bool $readonly): bool
@@ -420,6 +422,12 @@ enum expression_access
 /** Literal producers can prove that evaluating and discarding their value loses no observable work. */
 trait literal_evaluation
 {
+	/** Evaluation may fail but must leave any previously selected inline storage in place. */
+	public function preserves_inline_storage(): bool
+	{
+		return true;
+	}
+
 	public function is_effect_free_literal(): bool
 	{
 		return $this->type_def()->copy_has_no_observable_effects();
@@ -559,6 +567,12 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return value_conversion::identity | ($this->required_payload === null ? 0 : value_conversion::EXTRACT);
 	}
 
+	/** A scoped interior projection or replacement recipe cannot establish a caller-owned origin. */
+	public function reference_origin(): ?ast_local_binding
+	{
+		return null;
+	}
+
 	/** Normal completion may produce a value, complete without one, or be impossible. */
 	public function completion(): return_behavior
 	{
@@ -579,6 +593,12 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	protected function detach_access(): void
 	{
 		$this->access = expression_access::detached;
+	}
+
+	/** Evaluation may fail but must leave any previously selected inline storage in place. */
+	public function preserves_inline_storage(): bool
+	{
+		return false;
 	}
 
 	/** A known result alone says nothing about operand effects, failure or retirement. */

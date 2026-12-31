@@ -110,8 +110,7 @@ trait Scalar_Expressions
 				self::selects_record_value($receiver),
 				$receiver instanceof ast_cast_expression && $receiver->checked_inline_result,
 				$receiver instanceof ast_call_expression && $receiver->reference_origin() === null => $this->record_source($receiver),
-				$retain_shared => $this->collection_place($receiver),
-				default => $this->assignable_place($receiver),
+				default => $this->assignable_place($receiver, $retain_shared),
 			};
 		} else {
 			if ($retain_shared && $access === record_access::checked_shared) $access = record_access::temporary_shared;
@@ -121,15 +120,17 @@ trait Scalar_Expressions
 		return $this->function->field($base, $field->field);
 	}
 
-	/** Materialize a prepared destination without turning an ordinary indexed read into a write. */
-	private function assignable_place(ast_expression $expression): scalar_place
+	/** Select only a prepared live element. Keep its shared root through index evaluation and the store. */
+	private function assignable_place(ast_expression $expression, bool $retain_shared = false): scalar_place
 	{
-		if (!$expression instanceof ast_index_expression || !$expression->writable_vector_element) return $this->reference($expression);
+		if (!$expression instanceof ast_index_expression || $expression->access !== expression_access::scoped_element) {
+			return $retain_shared ? $this->collection_place($expression) : $this->reference($expression);
+		}
 		$source = $expression->receiver;
-		$container = $this->assignable_place($source);
+		$container = $this->assignable_place($source, retain_shared: true);
 		$index = $this->value($expression->index);
 		$type = $source->type_def();
-		if (!$type instanceof vector_type_definition) return $this->projected_slot($container, $source, $index, 'buffer_list');
+		if (native_index_layout::of($type) !== native_index_layout::dense) return $this->projected_slot($container, $source, $index, 'buffer_list');
 		$slot = $this->function->temporary_place($this->sequence_type($type));
 		$this->sequence_op(sequence_action::select, $type, $container, $slot, $index);
 		return $slot;

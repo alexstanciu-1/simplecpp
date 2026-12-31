@@ -216,6 +216,17 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 		return $this->binding === $local || ($this->binding instanceof ast_object_access_expression && $this->binding->operand->refers_to($local));
 	}
 
+	/** A lexical read has no effectful receiver. A reference-returning call has its own effects. */
+	public function preserves_inline_storage(): bool
+	{
+		return $this->reference_origin() !== null;
+	}
+
+	public function reference_origin(): ?ast_local_binding
+	{
+		return $this->access->can_borrow(true) ? $this->local_binding() : null;
+	}
+
 	/** Return local storage for this occurrence, following a narrowing guard to its original variable. */
 	public function local_binding(): ?ast_local_binding
 	{

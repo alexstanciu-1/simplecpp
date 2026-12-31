@@ -338,6 +338,160 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/03_parse/structures/abstract.php",
+      "category": "contract",
+      "reason": "Follow a reference result to the original caller slot and recheck availability after argument evaluation. A reference does not imply a pure evaluation.",
+      "contract": "specs/native_reference_safety.md",
+      "fixture": "compiler/tests/php_reference_binding.php",
+      "sites": [
+        [
+          "ast_expression::reference_origin",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/common.php",
+      "category": "contract",
+      "reason": "Follow a reference result to the original caller slot and recheck availability after argument evaluation. A reference does not imply a pure evaluation.",
+      "contract": "specs/native_reference_safety.md",
+      "fixture": "compiler/tests/php_reference_binding.php",
+      "sites": [
+        [
+          "ast_name_expression::preserves_inline_storage",
+          "access",
+          {
+            "reference_origin": 1
+          }
+        ],
+        [
+          "ast_name_expression::reference_origin",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "ast_name_expression::reference_origin",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "category": "contract",
+      "reason": "Follow a reference result to the original caller slot and recheck availability after argument evaluation. A reference does not imply a pure evaluation.",
+      "contract": "specs/native_reference_safety.md",
+      "fixture": "compiler/tests/php_reference_binding.php",
+      "sites": [
+        [
+          "ast_call_expression::reference_origin",
+          "access",
+          {
+            "reference_origin": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Follow a reference result to the original caller slot and recheck availability after argument evaluation. A reference does not imply a pure evaluation.",
+      "contract": "specs/native_reference_safety.md",
+      "fixture": "compiler/tests/php_reference_binding.php",
+      "sites": [
+        [
+          "Preparation::bind_arguments",
+          "access",
+          {
+            "reference_origin": 2
+          }
+        ],
+        [
+          "Preparation::bind_reference",
+          "access",
+          {
+            "reference_origin": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "producer",
+      "reason": "Bind field and index projections at their producers. Check each enclosing storage lifetime and scoped element grant before publishing a replaceable leaf.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_inline_paths.py",
+      "sites": [
+        [
+          "Preparation::bind_property_write",
+          "typed",
+          {
+            "ast_field_assignment": 1,
+            "ast_instance_field": 1,
+            "ast_property_compound": 1,
+            "ast_property_update": 1,
+            "ast_storage_root": 1
+          }
+        ],
+        [
+          "Preparation::prepare_assignable_expression",
+          "typed",
+          {
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_inline_slot",
+          "access",
+          {
+            "field_access": 2,
+            "local_binding": 1
+          }
+        ],
+        [
+          "Preparation::prepare_inline_slot",
+          "dispatch",
+          {
+            "ast_field_expression": 2,
+            "ast_index_expression": 1,
+            "ast_local_declaration": 1,
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1,
+            "ast_this_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_inline_slot",
+          "typed",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Preparation::require_inline_rhs",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "Preparation::sequence",
+          "dispatch",
+          {
+            "ast_field_expression": 1
+          }
+        ]
+      ]
     }
   ]
 }

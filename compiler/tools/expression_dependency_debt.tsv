@@ -1013,11 +1013,9 @@
 1	compiler/03_parse/structures/functions.php	ast_call_expression::constructed_record	typed	ast_record_declaration
 1	compiler/03_parse/structures/functions.php	ast_call_expression::expression_qualified	context	member_separator
 1	compiler/03_parse/structures/functions.php	ast_call_expression::has_nonliteral_arguments	effects	is_effect_free_literal
-1	compiler/03_parse/structures/functions.php	ast_call_expression::reference_origin	access	local_binding
 2	compiler/03_parse/structures/functions.php	ast_call_expression::reference_origin	access	reference_origin
 1	compiler/03_parse/structures/functions.php	ast_call_expression::reference_origin	dispatch	ast_function_declaration
 1	compiler/03_parse/structures/functions.php	ast_call_expression::reference_origin	dispatch	ast_local_binding
-1	compiler/03_parse/structures/functions.php	ast_call_expression::reference_origin	dispatch	ast_name_expression
 1	compiler/03_parse/structures/functions.php	ast_call_expression::reference_origin	dispatch	ast_named_call
 1	compiler/03_parse/structures/functions.php	ast_call_expression::reference_origin	typed	ast_local_binding
 1	compiler/03_parse/structures/functions.php	ast_call_expression::reset_preparation	effects	stable_reads
@@ -2073,7 +2071,6 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::await_word_predicate	typed	ast_await_expression
 2	compiler/04_analyze/prepare/prepare.php	Preparation::base_initialization	context	parent
 1	compiler/04_analyze/prepare/prepare.php	Preparation::base_initialization	typed	ast_base_initialization
-2	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	access	local_binding
 3	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	context	parent
 1	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	dispatch	ast_await_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	dispatch	ast_binary_expression
@@ -2083,7 +2080,6 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	dispatch	ast_instance_field
 1	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	dispatch	ast_lambda_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	dispatch	ast_local_declaration
-1	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	dispatch	ast_name_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	dispatch	ast_parameter_declaration
 1	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	static	ast_collection_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::bind_arguments	static	ast_name_expression
@@ -2497,17 +2493,7 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::payload_match_result	typed	ast_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare	typed	ast_file_node
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	access	field_access
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	access	local_binding
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	context	flavor
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	dispatch	ast_field_expression
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	dispatch	ast_float_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	dispatch	ast_index_expression
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	dispatch	ast_integer_expression
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	dispatch	ast_keyword_expression
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	dispatch	ast_local_declaration
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	dispatch	ast_name_expression
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	dispatch	ast_parameter_declaration
-2	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	typed	ast_expression
 4	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_await_context	context	parent
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_await_context	dispatch	ast_assignment_statement
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_await_context	dispatch	ast_call_expression
@@ -3045,7 +3031,7 @@
 2	compiler/04_analyze/prepare/prepare.php	Preparation::writable_property	dispatch	ast_field_expression
 2	compiler/04_analyze/prepare/prepare.php	Preparation::writable_property	dispatch	ast_index_expression
 2	compiler/04_analyze/prepare/prepare.php	Preparation::writable_property	dispatch	ast_name_expression
-2	compiler/04_analyze/prepare/prepare.php	Preparation::writable_property	dispatch	ast_property_compound
+1	compiler/04_analyze/prepare/prepare.php	Preparation::writable_property	dispatch	ast_property_compound
 1	compiler/04_analyze/prepare/prepare.php	Preparation::writable_property	dispatch	ast_qualified_data
 1	compiler/04_analyze/prepare/prepare.php	Preparation::writable_property	dispatch	ast_this_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::writable_property	static	ast_index_expression
