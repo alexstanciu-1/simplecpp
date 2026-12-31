@@ -386,6 +386,46 @@ interface ast_closure_body
 	public function attach(ast_node $parent): void;
 }
 
+/** Caller demand is independent of the access a producer can supply. */
+enum expression_use
+{
+	case discard;
+	case value;
+	case condition;
+	case replacement;
+	case update;
+	case readonly_reference;
+	case mutable_reference;
+}
+
+/** Storage evidence for a prepared occurrence. Borrow checks still validate type, lifetime and escape. */
+enum expression_access
+{
+	case detached;
+	case replaceable;
+	case readonly_slot;
+	case mutable_slot;
+
+	public function can_replace(): bool
+	{
+		return $this === self::replaceable || $this === self::mutable_slot;
+	}
+
+	public function can_borrow(bool $readonly): bool
+	{
+		return $this === self::mutable_slot || ($readonly && $this === self::readonly_slot);
+	}
+}
+
+/** Literal producers can prove that evaluating and discarding their value loses no observable work. */
+trait literal_evaluation
+{
+	public function is_effect_free_literal(): bool
+	{
+		return $this->type_def()->copy_has_no_observable_effects();
+	}
+}
+
 /**
  * Base for value-producing source syntax; parsing preserves intent while preparation resolves its meaning.
  *
@@ -397,6 +437,9 @@ interface ast_closure_body
  */
 abstract class ast_expression extends ast_node implements ast_closure_body
 {
+	/** Prepared fact: access is independent of the type and constant value of a read. */
+	public private(set) expression_access $access = expression_access::detached;
+
 	/** Prepared fact: checked projection selected for this occurrence as an arrow receiver. */
 	public ?nullable_type_definition $member_borrow = null;
 	/** Prepared fact: the selected payload must stay alive after its carrier can change or expire. */
@@ -438,6 +481,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		$type = $this->type_def();
 		if ($type instanceof aggregate_result_type_definition) {
 			$this->checked_result = $type;
+			$this->access = expression_access::detached;
 			$this->type_def = $type->payload_type;
 		}
 		return $this->type_def();
@@ -515,12 +559,32 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return value_conversion::identity | ($this->required_payload === null ? 0 : value_conversion::EXTRACT);
 	}
 
-	/** A literal of a type whose plain value can be copied and destroyed without effects. */
+	/** Normal completion may produce a value, complete without one, or be impossible. */
+	public function completion(): return_behavior
+	{
+		return $this->type_def()->return_behavior();
+	}
+
+	/** Publish access only after preparation proves that the selected storage supports it. */
+	public function select_access(expression_access $access): void
+	{
+		if ($this->access !== expression_access::detached || $access === expression_access::detached
+			|| $this->completion() !== return_behavior::value) {
+			throw new \LogicException('Invalid expression access transition');
+		}
+		$this->access = $access;
+	}
+
+	/** A checked view no longer denotes the original slot, even when both share a representation. */
+	protected function detach_access(): void
+	{
+		$this->access = expression_access::detached;
+	}
+
+	/** A known result alone says nothing about operand effects, failure or retirement. */
 	public function is_effect_free_literal(): bool
 	{
-		return ($this instanceof ast_integer_expression || $this instanceof ast_float_expression
-			|| $this instanceof ast_keyword_expression || $this instanceof ast_string_expression)
-			&& $this->type_def()->copy_has_no_observable_effects();
+		return false;
 	}
 
 	/** Only a delegated operand needs extraction. Strong owners keep their handle identity. */
@@ -562,6 +626,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Clear operand-use and value facts before preparing this expression again. */
 	public function reset_preparation(): void
 	{
+		$this->access = expression_access::detached;
 		$this->member_borrow = null;
 		$this->retain_member_borrow = false;
 		$this->required_payload = null;

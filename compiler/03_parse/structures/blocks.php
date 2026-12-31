@@ -207,6 +207,12 @@ final class ast_throw_expression extends ast_expression
 		$operand->attach($this, observe: true);
 	}
 
+	public function completion(): return_behavior
+	{
+		if ($this->conversion === null) throw new \LogicException('Throw is not prepared');
+		return return_behavior::no_continuation;
+	}
+
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();

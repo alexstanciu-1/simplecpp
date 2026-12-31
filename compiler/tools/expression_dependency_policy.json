@@ -1,1 +1,33 @@
-{"categories":["syntax","producer","contract","optimization","tooling"],"exceptions":[]}
+{
+  "categories": [
+    "syntax",
+    "producer",
+    "contract",
+    "optimization",
+    "tooling"
+  ],
+  "exceptions": [
+    {
+      "file": "compiler/04_analyze/prepare/functions.php",
+      "scope": "Function_Preparation::expression",
+      "rule": "dispatch",
+      "reference": "ast_key_hash",
+      "count": 1,
+      "category": "syntax",
+      "reason": "Reset the owned key operand before reusing its syntax. This traversal grants no operation.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/expression_facts.php"
+    },
+    {
+      "file": "compiler/03_parse/structures/common.php",
+      "scope": "ast_update_statement::continues_destination",
+      "rule": "context",
+      "reference": "postfix",
+      "count": 1,
+      "category": "producer",
+      "reason": "The update producer supplies a continuing destination for prefix and an old value only for postfix.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/expression_facts.php"
+    }
+  ]
+}

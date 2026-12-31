@@ -665,10 +665,6 @@
 1	compiler/03_parse/structures/abstract.php	ast_expression	typed	ast_node
 1	compiler/03_parse/structures/abstract.php	ast_expression::constructs_inline_record	dispatch	ast_new_expression
 1	compiler/03_parse/structures/abstract.php	ast_expression::constructs_inline_record	dispatch	ast_struct_default
-1	compiler/03_parse/structures/abstract.php	ast_expression::is_effect_free_literal	dispatch	ast_float_expression
-1	compiler/03_parse/structures/abstract.php	ast_expression::is_effect_free_literal	dispatch	ast_integer_expression
-1	compiler/03_parse/structures/abstract.php	ast_expression::is_effect_free_literal	dispatch	ast_keyword_expression
-1	compiler/03_parse/structures/abstract.php	ast_expression::is_effect_free_literal	dispatch	ast_string_expression
 1	compiler/03_parse/structures/abstract.php	ast_expression::member_type	access	member_borrow
 1	compiler/03_parse/structures/abstract.php	ast_expression::prepare_collection_borrow	context	origin
 1	compiler/03_parse/structures/abstract.php	ast_expression::prepare_member_borrow	access	member_borrow

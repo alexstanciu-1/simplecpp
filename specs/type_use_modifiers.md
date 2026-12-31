@@ -53,6 +53,29 @@ field lifetimes. Native resource and exception fields and direct collection
 elements of this form are outside this publication. Redundant `value<Struct>`,
 nested storage overrides and `unique<Class>` remain unavailable.
 
+## Ownership of expression results
+
+Check the operation requested of each normally completing alternative of a
+conditional, match or coalescing expression. Only a value consumer requires
+a common value type. Apply the selected alternative's conversion and
+ownership rules once. Discarding a result requires no extra copy. Preserve any
+observable copies, construction, checked failures and retirement required
+by the expression itself. A non-returning path supplies no value or storage.
+
+Ordinary, compound and conditional assignments and prefix updates can
+continue through the selected destination.
+A value consumer instead observes the committed value, or the selected
+present value when conditional assignment skips its write. Postfix update
+delivers the previous value. Preserve the snapshot across reentrant cleanup
+that changes the destination again. A later failure leaves earlier commits
+and explicit transfers in effect.
+
+Each use still requires its own [transfer permissions](#explicit-ownership-transfer).
+Writing a unique owner and then using its destination grants no implicit copy
+or move. A consumer that needs an independent value must have a legal means
+to obtain it. A reference consumer must meet the
+[storage and lifetime rules](native_reference_safety.md#selecting-a-destination-or-a-reference).
+
 ## Optional values
 
 An optional inline record stores a genuine optional payload. Absence constructs no payload. Storage requires the payload's storage capability, including for nested applications. Copying requires payload copyability even when the source happens to be absent. Reset destroys a present payload. Presence tests inspect the state without copying. Checked value extraction copies a present payload and fails on absence. A condition additionally requires the appropriate condition capability.

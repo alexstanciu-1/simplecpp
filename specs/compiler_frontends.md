@@ -192,21 +192,27 @@ using prior body-local collection, while subsequent writes remain assignments. P
 Local collection records occurrences; function discovery notifies the coordinator. All locals in this first subset are mutable; immutable
 binding syntax is deferred rather than silently mapped to mutable let/auto.
 
-Implemented now: initialized local declarations and simple-name assignments;
-type annotations are single names; values are decimal integers/floats, `true`/`false`/`null`, quoted strings, or flavor-correct
-name references, calls and the scalar comparisons documented below. A sign immediately before a floating token is part of the bounded
-literal grammar; this does not introduce general unary expressions. Generated metadata registers the supported core scalar literals/types.
-The [scalar contract](compiler_scalars_v0_2.md) defines checked conversion
-at written type destinations and `(Type) operand` explicit scalar casts in all three flavors. Explicit and inferred declarations retain syntax, and PHP subsequent bare
-writes retain DeclareOrAssign intent. Empty input is valid. Statements require
-semicolons; a failed parse publishes no partial file. Unknown types, unknown names,
-duplicate declarations and large integer spellings remain analysis concerns.
+The [expression contract](expression_evaluation.md#expression-composition)
+defines how expressions compose. These are language rules. Individual
+implementation slices may still diagnose an unsupported operation during
+preparation. Keep the written syntax, grouping, source ranges and parent
+links independent of the operation requested by the enclosing expression.
 
-Planned extensions: expression statements and brace blocks. Semicolons are mandatory; no JS automatic
-semicolon insertion. Expressions: decimal integer tokens, names, parentheses, unary
-plus/minus, multiplication/division/remainder, addition/subtraction and shifts.
-Precedence descends in that order; binary operators associate left. Assignments are
-statements, not expressions in this slice. The executable subset additionally admits `return` with an integer/name value.
+In the C++, PHP and JS flavors an expression followed by a semicolon
+discards its result. JS has no automatic semicolon insertion. In Python
+an expression statement ends at the ordinary statement boundary. Each
+flavor keeps its own declaration and operator spellings. In particular,
+Python chained and parallel assignments retain their statement semantics.
+
+A nested assignment writes an existing destination. PHP first-write
+inference remains a declaration rule at an eligible statement boundary.
+Assignment operators associate right. A value consumer of `a = b = f()`
+receives the value committed to `a` after the inner write and the outer
+conversion. A parenthesized expression preserves its underlying operations.
+Postfix access, calls and updates bind more tightly than prefix operators.
+The [scalar contract](compiler_scalars_v0_2.md) defines operator admission,
+numeric precedence and conversion at each use.
+
 The [typed-function slice](compiler_entry_v0_2.md#typed-value-parameters-and-returns)
 adds explicit value parameters/returns, positional and nested calls, and calls in value
 positions. PHP uses `function f(int $value): int`, C++ `int f(int value)`, and JS
@@ -226,23 +232,21 @@ Prefix `!` binds above arithmetic; `&&` binds below equality and above `||`.
 Each operand independently admits bool, int64, float or string; the result is bool.
 See [logical expressions](../compiler/docs/logical.md) for short-circuit and incremental boundaries.
 
-The current compiler supports `nullable<T> ?? T` for published runtime nullable
-carriers, with an exact canonical payload fallback. It evaluates the left once
-and evaluates the fallback only when absent. Both branches are prepared; zero,
-false and empty string are present values. `??` associates right and binds below
-`||` but above `xor`. Broader wrapper pairs in the conditional matrix and application
-carriers remain deferred here. Statement-form `??=` supports declared nullable
-locals and writable scalar parameters (by value or by reference). PHP also
-admits instance fields and static properties with the published nullable
-scalar capability. Select
-the destination once and evaluate the fallback and ordinary assignment
-conversion only on absence. A by-value parameter updates its private copy.
-A writable reference updates the caller's slot. Present zero, false and empty
-text skip the fallback. Read-only storage, result destinations, implicit
-result fallback extraction and for headers remain excluded. Indexed stores
-follow their separate collection contracts. See [coalescing](../compiler/docs/coalesce.md).
+For a published `nullable<T> ?? T` value, the fallback supplies the
+canonical payload type. `??` associates right and binds below `||` but
+above `xor`. Test the left operand once. Present zero, false and empty
+text skip the fallback. The selected alternative supplies the requested
+[operation](expression_evaluation.md#selection-and-conditional-assignment).
 
-There is no member access, general string expressions, PHP inline HTML modes, C++ preprocessing, or JS prototypes. Named interpolation uses the bounded [three-flavor grammar](string_interpolation.md#active-v02-flavors).
+A conditional assignment `??=` needs a writable destination supporting
+presence and conditional storage. Evaluate and convert the fallback
+only on absence. A by-value parameter updates its private copy. A
+writable reference updates the caller's slot. Readonly storage and
+implicit result fallback extraction remain excluded. Indexed stores
+follow the [collection contract](array_semantics.md#indexed-compound-updates).
+
+PHP inline HTML, C++ preprocessing and JS prototypes remain outside these
+flavors. Named interpolation follows the [three-flavor grammar](string_interpolation.md#active-v02-flavors).
 
 Type-reference syntax preserves nested arguments, including vector<vector<int>>;
 that syntax alone does not make nested container specializations available.
@@ -254,8 +258,8 @@ application-vector writable references and traversal remain deferred. See
 Application vector/hash instance fields initialize empty and reuse their copy and mutation paths; recursive concrete field dependencies remain deferred.
 Every closing angle consumes one token. Shift expressions consume two byte-adjacent
 angles and produce one AST operation; whitespace/comments between angles prevent
-combination. Tokens are never rewritten or marked ignored. <<= and >>= retain their
-existing lexical tokens but compound assignment parsing remains deferred.
+combination. Tokens are never rewritten or marked ignored. `<<=` and `>>=`
+retain their own lexical tokens and select shift compounds.
 
 ## Lexical boundary
 
@@ -328,10 +332,10 @@ object, including after the binding changes. Union catch types remain deferred.
 Runtime guard failures unwind
 through source frames and are reported by the generated entry boundary.
 
-A throwing `??` fallback and a throwing `match` default use the same transport.
-Only the selected fallback evaluates its operand. A coalescing expression retains
-the carrier payload type, while a match gets its type from the value arms.
-Both forms check the exception operand during preparation.
+A throwing alternative of a conditional, coalescing or match expression
+uses the same transport. Check its exception operand during preparation.
+Only the selected alternative executes. A throwing alternative cannot
+complete normally and contributes no result type or destination.
 
 A braced `finally` may follow the try body directly or follow its last catch.
 It runs once after the protected operation has unwound or finished, including
@@ -441,29 +445,26 @@ Reads retain stable symbol entries with unknown constant values; initializer-onl
 changes need not invalidate reader bodies, while removal/type changes do.
 
 Mutable reference parameters use `T &$name` (PHP), `T &name` (C++), and `&name: T`
-(JS Simple C++ extension). Calls use ordinary variable expressions. Exact canonical
-storage identity, mutation, forwarding and argument ordering follow the shared
+(JS Simple C++ extension). An argument must supply the requested
+[reference guarantees](native_reference_safety.md). Exact canonical storage
+identity, mutation, forwarding and argument ordering follow the shared
 [function contract](compiler_entry_v0_2.md#explicit-mutable-reference-parameters).
-Read-only references and reference defaults are deferred.
+Reference defaults remain deferred.
 
-Braced `if`/`elseif`/`else if`/`else` now share one AST and preparation path across
-flavors. `elseif` is reserved in all three. Each branch body has a lexical scope;
-standalone blocks and unbraced arms remain deferred. Generated type handlers admit
-bool/int64/float64/string conditions and reject null/byte/void. See the
-[conditional contract](conditional_statements_v0_2.md).
-
-All flavors now admit braced `while (condition) { ... }` and
-`do { ... } while (condition);`, including nesting. Both reuse generated condition
-admission and lexical body scopes; the trailing do-while semicolon is mandatory.
-Break/continue and unbraced loops remain deferred. See the
-[loop contract](loop_statements_v0_2.md).
+In the C++, PHP and JS flavors, `if`, `elseif`, `else if` and `else`
+share branch-local scopes. A condition can consume an assignment or update
+through its usual [condition conversion](conditional_statements_v0_2.md).
+The same applies to `while` and `do ... while` tests. The trailing
+do-while semicolon is mandatory. See the [loop contract](loop_statements_v0_2.md).
 
 ## Bounded for header
 
-All flavors support [one initializer, condition and assignment update](../compiler/docs/for.md)
-with a braced body. Header-local declarations do not escape the loop; continue
-runs the update before the next test. Omitted/comma clauses and increments remain
-deferred. Header parsing reuses existing declaration/write and expression grammar.
+In a C++, PHP or JS `for` header an initializer can declare a local or
+evaluate an expression. Update expressions discard their results. In a
+comma-separated test, discard the preceding expressions and use the final
+one as a condition. Header locals do not escape the loop. A continue runs
+the update before the next test. Parentheses, separators and declarations
+retain their [header grammar](loop_statements_v0_2.md#for-headers).
 
 ## Typed literal constants
 
@@ -476,21 +477,19 @@ constants remain deferred.
 
 ## Compound assignment statements
 
-All flavors accept existing-local int64 `+=`, `-=`, `*=`, `/=`, `%=` through one
-assignment parser and shared underlying-operator map. PHP compound writes never
-declare locals. Types and write-back admission belong to generated operator rules
-and preparation. The [scalar contract](compiler_scalars_v0_2.md#int64-compound-assignment-statements--2026-11-05)
-defines ordering and limits. The same assignments are supported in `for` initializer
-and update clauses; compound expression values remain deferred.
-
+A compound assignment used as a statement discards its result. The same
+expression can supply a value or continue through the destination. PHP
+compound writes never declare locals. Apply the [operator and write-back
+rules](compiler_scalars_v0_2.md#int64-compound-assignment-statements--2026-11-05)
+to the selected storage, including in loop clauses.
 
 ## Discarded-value increment/decrement
 
-Prefix/postfix `++`/`--` on simple local names is supported at standalone statement
-and for initializer/update boundaries, with generated int64-only admission. PHP
-names retain `$`. These tokens do not enter value-expression parsing; consuming an
-update result, chained updates and complex targets remain deferred. One common
-parser handles every flavor and both header positions.
+In C++, PHP and JS, prefix and postfix `++` and `--` require an admitted
+update on a writable destination. Either spelling can be discarded or
+consumed in a larger expression. Prefix can continue through the selected
+destination. Postfix supplies only the old value. See [assignment and
+update results](expression_evaluation.md#assignment-and-update-results).
 
 ### Int64 unary signs
 
@@ -553,11 +552,12 @@ record. Ordinary member visibility, access and nonthrowing cleanup apply.
 
 A named, synchronous free function or directly dispatched method may declare
 `: never`. Preparation rejects an explicit return or a reachable end of its
-body. A standalone call to the helper ends normal flow on that branch. A throw
+body. A call to the helper ends normal flow on that branch. A throw
 can still enter an enclosing catch, and ordinary finally handling applies.
 The caller uses the resolved signature across files. The C++ declaration and
-definition use `[[noreturn]] void`. Storage, references, async results, virtual
-dispatch and expression-valued calls are outside this return-only contract.
+definition use `[[noreturn]] void`. A non-returning branch contributes no
+value or storage to its enclosing expression. The declaration does not
+provide references, async results or virtual dispatch.
 
 ## Abstract trait hooks
 
@@ -674,11 +674,12 @@ See [implementation and verification](../compiler/docs/interfaces.md).
 
 All three flavors admit `match (subject) { label => result, default => result }`.
 See the [language contract](match_v0_2.md) and
-[compiler ownership/lowering](../compiler/docs/match.md). Integer/enum subjects,
-constant labels and exact result types form the first slice. A plain enum match
-may omit default when its labels cover every declared case.
-Literal `match(true)` additionally admits ordered boolean conditions and lazy results.
-General boolean subjects and broader selection forms remain deferred.
+[compiler ownership/lowering](../compiler/docs/match.md). The subject supplies its
+label domain. A plain enum match may omit default when its labels cover
+every declared case. Literal `match(true)` selects ordered Boolean conditions.
+Check each arm for the requested use and evaluate only the selected result.
+A value use requires a common result type. Other uses follow the
+[selection rules](expression_evaluation.md#selection-and-conditional-assignment).
 
 ### Protected instance methods
 
@@ -706,8 +707,8 @@ method's ordinary access and argument contracts. At execution the qualifier
 finishes, including temporary destruction, before the first argument. An empty
 typed handle can qualify the call. See the [static call contract](static_members_v0_2.md#expression-qualified-static-calls--2026-10-07).
 
-The same postfix qualifier admits static property reads, plain statement assignments
-and constant reads. PHP distinguishes `produce()::$count` from `produce()::LIMIT`.
+The same postfix qualifier admits static property reads and permitted writes,
+including updates, as well as constant reads. PHP distinguishes `produce()::$count` from `produce()::LIMIT`.
 C++ and JS use `produce()::count` and `produce()::LIMIT` with their existing static
 data lookup. Inherited storage belongs to the selected declaration. On a write,
 the qualifier finishes before RHS evaluation and conversion. On a constant read,

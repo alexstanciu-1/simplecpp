@@ -14,6 +14,8 @@ namespace scpp\compiler;
  */
 class ast_integer_expression extends ast_key_literal
 {
+	use literal_evaluation;
+
 	public function settle_integer(int $value /** int64 */): void
 	{
 		$this->settle_value(type_registry::integer(), $value);
@@ -40,6 +42,8 @@ final class ast_destructure_position extends ast_integer_expression
  */
 final class ast_float_expression extends ast_expression
 {
+	use literal_evaluation;
+
 	public function settle_floating(float $value /** float64 */): void
 	{
 		$this->settle_value(type_registry::floating(), $value);
@@ -58,6 +62,8 @@ final class ast_float_expression extends ast_expression
  */
 final class ast_keyword_expression extends ast_expression
 {
+	use literal_evaluation;
+
 	public private(set) string $word;
 
 	/** $start and $end are token boundaries, with exclusive end. */
@@ -129,12 +135,17 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 		$current = $write ?? $local;
 		$this->settle_value($view ?? $local->type_def(), $unknown ? null : $current->constant(), !$unknown && $current->constant_known());
 		$this->binding = $local;
+		if ($view === null || $view === $local->type_def()) {
+			$this->select_access(Readonly_Access::readonly_origin($local) === null
+				? expression_access::mutable_slot : expression_access::readonly_slot);
+		}
 	}
 
 	/** Bind this read through its dominating test; a selected union arm supplies the occurrence type. */
 	public function settle_guard(ast_object_access_expression $guard, bool $narrow = false): void
 	{
 		if ($narrow) $this->settle_value($guard->target_type(), null);
+		$this->detach_access();
 		$this->binding = $guard;
 		$guard->used_as_guard = true;
 	}
@@ -722,14 +733,20 @@ final class ast_property_compound extends ast_assignment_statement
 		$this->attach_children([$value, $this->target]);
 	}
 
+	public function continues_destination(): bool
+	{
+		return true;
+	}
 }
 
 /** Discarded-value update, e.g. ++i or i--; no operand copy or synthetic literal is retained. */
 class ast_update_statement extends ast_storage_write
 {
+	/** PROPERTIES */
 	public private(set) update_operator $operator;
 	public private(set) bool $postfix;
 
+	/** CONSTRUCTOR */
 	/** $start/$end: token positions, including the statement delimiter where present. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, string $name,
 		update_operator $operator, bool $postfix)
@@ -739,6 +756,7 @@ class ast_update_statement extends ast_storage_write
 		$this->postfix = $postfix;
 	}
 
+	/** METHODS */
 	/** Check writable PHP carrier updates against their scalar payload capability. */
 	public function require_update_type(type_definition $type, ?ast_local_binding $consumed_local = null, bool $direct = true): void
 	{
@@ -758,6 +776,11 @@ class ast_update_statement extends ast_storage_write
 	public function settle_update(ast_local_binding $local): void
 	{
 		$this->settle_binding($local);
+	}
+
+	public function continues_destination(): bool
+	{
+		return !$this->postfix;
 	}
 }
 

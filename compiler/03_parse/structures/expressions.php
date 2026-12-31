@@ -718,6 +718,7 @@ final class ast_update_expression extends ast_discardable_expression
 	{
 		$type = $this->update instanceof ast_index_update ? $this->update->target->type_def() : $this->update->local_def()->type_def();
 		$this->settle_value($type, null);
+		if ($this->update->continues_destination()) $this->select_access(expression_access::replaceable);
 	}
 
 	public function reset_preparation(): void
@@ -727,7 +728,7 @@ final class ast_update_expression extends ast_discardable_expression
 	}
 }
 
-/** A numeric field write whose result is a detached value, e.g. ($point->x += 2). */
+/** A numeric field write with an independent value snapshot, e.g. ($point->x += 2). */
 final class ast_property_write_expression extends ast_expression
 {
 	public private(set) ast_property_compound|ast_property_update $write;
@@ -742,6 +743,7 @@ final class ast_property_write_expression extends ast_expression
 	public function settle_write(): void
 	{
 		$this->settle_value($this->write->target->type_def(), null);
+		if ($this->write->continues_destination()) $this->select_access(expression_access::replaceable);
 	}
 }
 
@@ -779,6 +781,7 @@ final class ast_condition_assignment extends ast_expression
 	{
 		$this->target->settle_local($local, unknown: true);
 		$this->settle_value($local->type_def(), null);
+		$this->select_access(expression_access::replaceable);
 		$this->conversion = $conversion;
 	}
 

@@ -14,6 +14,8 @@ namespace scpp\compiler;
  */
 class ast_string_expression extends ast_key_literal
 {
+	use literal_evaluation;
+
 	/** Prepared fact: decoded bytes; null means unprepared, empty string is valid. */
 	protected ?string $decoded_bytes = null;
 

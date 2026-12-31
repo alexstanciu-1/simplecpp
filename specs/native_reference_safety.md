@@ -10,6 +10,35 @@ A PHP writable loop can lend its selected slot to a direct synchronous free func
 
 See [collection borrows](../compiler/docs/collection_references.md), [object and ownership boundaries](type_use_modifiers.md) and [callable reference-return checks](../compiler/tests/closure_reference_returns_native.py).
 
+## Selecting a destination or a reference
+
+An expression can designate a writable destination without exposing an
+address. For example, a collection can provide checked reads and replacement
+by key. Saving its receiver and key permits a later write through that
+operation. It supplies no stable element address for a reference argument,
+capture or return. A readonly borrow likewise requires independently proven
+storage and lifetime.
+
+An assignment, compound assignment, conditional assignment or prefix update
+can pass its selected destination to an enclosing operation. A reference
+consumer must still be able to bind that destination under the ordinary rules
+for the requested mode and duration. A postfix update supplies only the old
+value. Neither a value snapshot nor a conversion creates a reference origin.
+
+For a conditional, match or coalescing expression, check each normally
+completing alternative against the requested reference type, access and
+lifetime. Evaluate the selection once and bind only the chosen storage.
+A path that throws contributes no reference. A path that completes with
+a void result cannot supply one. A call may borrow different eligible slots
+on different paths. An escaping reference must also satisfy the
+[same-origin rule](#same-origin-returns) on every returning path.
+
+Preserve the selected receiver through the last use of the borrow, including
+later argument evaluation and exceptional cleanup. Retain a shared owner
+when needed. Inline and unique storage require proof that intervening effects
+cannot invalidate the borrow. Rechecking an index before a write cannot
+justify keeping a raw reference across a possible relocation.
+
 ## Private collection copies at calls
 
 A by-value collection parameter has independent snapshot semantics. The compiler may omit
