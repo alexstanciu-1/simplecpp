@@ -561,8 +561,6 @@ trait Lowered_String_Output
 	/** Capture the committed text in independent storage before the next operand runs. */
 	private function mutation_text(ast_expression $expression): scalar_place
 	{
-		$write = $expression->mutation();
-		if ($write instanceof ast_index_assignment || $write instanceof ast_index_compound) return $this->indexed_text_result($write);
 		return $this->mutation_snapshot($expression, function (scalar_place $slot, $step) {
 			if ($step instanceof ast_assignment_statement && $step->string_append) $this->append_string_compound($slot, $step);
 			else {

@@ -1592,7 +1592,7 @@ final class Preparation
 	}
 
 	/** Prepare one field store for either a statement or an expression, including its ordinary conversion and lifetime checks. */
-	private function prepare_field_assignment(ast_field_assignment $statement, ?string $initializing = null, bool $select_before_rhs = false): void
+	private function prepare_field_assignment(ast_field_assignment $statement, ?string $initializing = null): void
 	{
 		$initializing_field = $this->bind_property_write($statement->target, $statement, initializing: $initializing);
 		$type = $statement->target->type_def();
@@ -1602,8 +1602,8 @@ final class Preparation
 			$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::typed_destination);
 		} else {
 			$root = $statement->target instanceof ast_field_expression ? $statement->target->record_field_root() : null;
-			if ($select_before_rhs && $root?->field_access === record_access::checked_unique
-				&& !$statement->value->preserves_inline_storage() && $this->lexical_reference_slot($statement->value) === null) {
+			if ($root?->field_access === record_access::checked_unique
+				&& !$this->stable_operand($statement->value)) {
 				$this->with_unique_borrow($root->receiver, $statement,
 					fn() => $this->value($statement->value, $initializing, destination: $type));
 			} else $this->value($statement->value, $initializing, destination: $type);
@@ -1616,23 +1616,79 @@ final class Preparation
 			: replacement_mode::prepare($type, $statement->value, $statement->conversion));
 		if ($statement->target instanceof ast_qualified_data) {
 			$statement->select_write_destination(field_write_selection::before_rhs);
-		} elseif ($statement->target instanceof ast_field_expression && $statement->target->field_access !== null
-			&& $type->scalar_kind() !== null) {
+		} elseif ($statement->target instanceof ast_field_expression && $statement->target->field_access !== null) {
 			$receiver = $statement->target->record_field_root()->field_access;
-			$statement->target->select_write_destination(match (true) {
-				$statement->target->writes_inline_element(),
-				$select_before_rhs && $receiver === record_access::checked_unique => field_write_selection::before_rhs,
-				$statement->write_selection === field_write_selection::retain_before_rhs,
-				$receiver === record_access::checked_shared && $before !== $this->suspension_count
-					=> field_write_selection::retain_before_rhs,
-				$type->scalar_kind() === value_kind::string, $receiver === record_access::checked_shared, $receiver === record_access::checked_unique
-					=> field_write_selection::after_rhs,
-				default => field_write_selection::before_rhs,
-			});
-		} elseif ($statement->write_selection === field_write_selection::after_rhs && $this->owner->parent->is_async) {
-			$this->prepare_suspending_field_assignment($statement);
+			$retain = $receiver === record_access::checked_shared
+				&& ($before !== $this->suspension_count || !$statement->value->preserves_inline_storage());
+			if ($type->scalar_kind() !== null) {
+				$statement->target->select_write_destination($retain || $statement->write_selection === field_write_selection::retain_before_rhs
+					? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);
+			} elseif ($retain && $statement->write_selection === field_write_selection::after_rhs) {
+				$statement->select_write_destination(field_write_selection::retain_before_rhs);
+			}
 		}
 		if ($initializing_field !== null) $this->constructor_initialization->states[$initializing_field->short_name] = 1;
+	}
+
+	/** Before binding, only literals and direct lexical reads are known to leave the owner alone. */
+	private function stable_operand(ast_expression $value): bool
+	{
+		return $value->preserves_inline_storage() || $this->lexical_reference_slot($value) !== null;
+	}
+
+	/** Prepare the key after its receiver has been selected and any required borrow has begun. */
+	private function prepare_index_read(ast_index_expression $syntax, ?string $initializing, expression_use $use): void
+	{
+		$type = $syntax->receiver instanceof ast_nullsafe_member ? $syntax->receiver->type_def()
+			: $syntax->receiver->prepare_collection_borrow();
+		if ($syntax instanceof ast_computed_member_read) {
+			if (!($type instanceof named_key_access_type)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
+		}
+		if ($type instanceof record_type_definition && $type->application?->weak_cache) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use lock(key) to read a weak_hash');
+		}
+		$roles = Collection_Roles::mask($type);
+		if (($syntax::class === ast_index_expression::class || $syntax instanceof ast_destructure_read)
+			&& ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))) {
+			$probe = $syntax->parent;
+			$isset = $probe instanceof ast_isset_expression && !$probe->success_query;
+			$coalesce = !$use->selects_slot() && $probe instanceof ast_binary_expression && $probe->operator === binary_operator::coalesce && $probe->left === $syntax;
+			$projection = $type->collection_projection($syntax->root()->type_availability);
+			$element = $type->standard_arguments()?->collection_element();
+			if (Collection_Roles::standard($type, Generic_Capabilities::MAP) && $syntax->source()->flavor === flavor::php
+				&& ($coalesce || ($isset && Resolved_Value::allows_absence($element)))) {
+				$direct = $coalesce && ($projection['direct_coalesce'] ?? false)
+					&& !Resolved_Value::allows_absence($element);
+				$lookup = $this->map_lookup($syntax, $syntax->receiver, $syntax->index, $initializing, $direct);
+				$view = new ast_collection_call($syntax->start, $syntax->end, 'map_lookup', null, [$syntax->receiver, $syntax->index]);
+				$view->attach($syntax);
+				$view->settle_runtime($lookup);
+				$syntax->select_collection_call($view);
+				$syntax->settle_element($lookup->return_type_def());
+			} elseif ($isset && ($presence = $projection['presence'] ?? null)
+				&& !Resolved_Value::allows_absence($element)) {
+				$this->collection_call($syntax, $syntax->receiver, $presence, [$syntax->index], $initializing);
+				$syntax->settle_element($element);
+			} elseif (($roles & Generic_Capabilities::MAP) && $isset) {
+				$this->collection_call($syntax, $syntax->receiver, 'has', [$syntax->index], $initializing);
+				$syntax->settle_element($type->declaration->generic_arguments[Collection_Roles::of($type)['Map'][0]]);
+			} else $syntax->settle_element($this->collection_call($syntax, $syntax->receiver, 'at', [$syntax->index], $initializing)->type_def());
+			if ($syntax instanceof ast_destructure_read) $this->destructure_read($syntax, $type);
+			return;
+		}
+		if (!($type instanceof index_read_type)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Indexed read requires a vector, hash, boxed container or readable string');
+		}
+		if ($syntax->source()->flavor === flavor::python && !($type instanceof python_index_read_type)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Provider does not support Python indexed reads');
+		}
+		$this->value($syntax->index, $initializing);
+		if ($syntax instanceof ast_computed_member_read && $syntax->index->type_def()->scalar_kind() !== value_kind::string) {
+			throw new diagnostic($syntax->source(), $syntax->index->byte_start(), 'Computed member name requires a string');
+		}
+		$type->prepare_index($syntax);
+		if ($syntax instanceof ast_destructure_read) $this->destructure_read($syntax, $type);
+		if (!$syntax->index->is_effect_free_literal()) $this->retain_member_place($syntax->receiver);
 	}
 
 	/** Prepare one index store for either a statement or an expression, including its ordinary conversion and lifetime checks. */
@@ -1693,6 +1749,21 @@ final class Preparation
 			|| ($receiver instanceof ast_name_expression && $prepared_root === null && !($binding instanceof ast_local_binding)))) {
 			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Computed member assignment requires a dynamic local, writable instance field or named static property');
 		}
+		$owner = self::indexed_field($receiver)?->record_field_root();
+		if ($owner?->field_access === record_access::checked_unique
+			&& (!$this->stable_operand($statement->index) || !$this->stable_operand($statement->value))) {
+			$this->with_unique_borrow($owner->receiver, $statement,
+				fn() => $this->prepare_index_store($statement, $prepared_root, $initializing));
+		} else $this->prepare_index_store($statement, $prepared_root, $initializing);
+		if ($binding instanceof ast_local_binding) $this->latest_writes[$binding->storage_id()] = null;
+	}
+
+	/** Bind the key and replacement value once while the selected receiver remains available. */
+	private function prepare_index_store(ast_index_assignment $statement, ?ast_storage_root $prepared_root, ?string $initializing): void
+	{
+		$receiver = $statement->receiver;
+		$type = $receiver->member_type();
+		$source = $statement->source();
 		$roles = Collection_Roles::mask($type);
 		if ($statement::class === ast_index_assignment::class && ($roles & (Generic_Capabilities::INSERT | Generic_Capabilities::REPLACE))) {
 			if ($prepared_root !== null) $this->prepare_projection($receiver);
@@ -1716,15 +1787,25 @@ final class Preparation
 			$statement->settle_write($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination),
 				$prepared_root, $type->byte_replace_access());
 		}
-		if ($binding instanceof ast_local_binding) $this->latest_writes[$binding->storage_id()] = null;
 	}
 
 	/** Prepare a conditional or eager indexed write through its existing collection route. */
 	private function prepare_index_compound(ast_index_compound $statement, ?string $initializing = null): void
 	{
-		$source = $statement->source();
 		$receiver = $statement->target->receiver;
 		$prepared_root = $this->prepare_index_mutation($statement, $initializing);
+		$owner = self::indexed_field($receiver)?->record_field_root();
+		if ($owner?->field_access === record_access::checked_unique && !$this->stable_operand($statement->value)) {
+			$this->with_unique_borrow($owner->receiver, $statement,
+				fn() => $this->prepare_index_calculation($statement, $prepared_root, $initializing));
+		} else $this->prepare_index_calculation($statement, $prepared_root, $initializing);
+	}
+
+	/** Prepare the calculation under the same owner protection as a plain store. */
+	private function prepare_index_calculation(ast_index_compound $statement, ?ast_storage_root $prepared_root, ?string $initializing): void
+	{
+		$source = $statement->source();
+		$receiver = $statement->target->receiver;
 		$collection = $receiver->member_type();
 		if ($collection instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables()
 			&& (!inline_box_type_definition::has_private_materialized()
@@ -1779,7 +1860,10 @@ final class Preparation
 			$value = $conditional && $prepared === null ? $statement->value : $this->saved_operand($target, $target->type_def());
 			$store = new ast_collection_call($target->start, $target->end, $method, token_kind::member, [$key, $value], $receiver);
 			$store->attach($statement);
-			$this->call($store);
+			$owner = self::indexed_field($receiver)?->record_field_root();
+			if ($owner?->field_access === record_access::checked_unique && $conditional && $prepared === null && !$this->stable_operand($value)) {
+				$this->with_unique_borrow($owner->receiver, $statement, fn() => $this->call($store));
+			} else $this->call($store);
 			if ($statement instanceof ast_index_assignment) $statement->select_collection_call($store);
 			else $statement->select_store($store);
 			$this->prepare_projection($conditional ? $target : $receiver);
@@ -2254,17 +2338,6 @@ final class Preparation
 		return true;
 	}
 
-	/** Select the shared destination before lowering an assignment whose RHS can suspend. */
-	private function prepare_suspending_field_assignment(ast_field_assignment $statement): void
-	{
-		$target = $statement->target;
-		if (!$target instanceof ast_field_expression) return;
-		$base = $target->record_field_root();
-		if (Resolved_Value::shared_payload($base->receiver->type_def()) !== null && self::field_rhs_suspends($statement->value)) {
-			$statement->select_write_destination(field_write_selection::retain_before_rhs);
-		}
-	}
-
 	/** Prepare the receiver and compound calculation for both value and statement uses. */
 	private function prepare_property_compound(ast_property_compound $site, ?string $initializing = null, bool $consumes_result = false): void
 	{
@@ -2298,7 +2371,7 @@ final class Preparation
 	}
 
 	/** Exclude transfers, aliases and suspension while evaluating a borrowed receiver's arguments or RHS. */
-	private function with_unique_borrow(ast_expression $receiver, ast_assignment_statement|ast_field_assignment|ast_call_expression $site, \Closure $prepare): mixed
+	private function with_unique_borrow(ast_expression $receiver, ast_assignment_statement|ast_field_assignment|ast_call_expression|ast_index_expression|ast_index_assignment $site, \Closure $prepare): mixed
 	{
 		$binding = $receiver instanceof ast_name_expression ? $receiver->local_binding() : null;
 		$owned = $binding instanceof ast_local_declaration && !$binding instanceof ast_local_alias
@@ -2326,6 +2399,9 @@ final class Preparation
 	{
 		$site = $this->selected_unique_slots[$id] ?? null;
 		if ($site instanceof ast_call_expression) throw new diagnostic($site->source(), $site->byte_start(), 'Argument may invalidate the unique method receiver');
+		if ($site instanceof ast_index_expression || $site instanceof ast_index_assignment) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Indexed access may invalidate the selected unique field owner');
+		}
 		if ($site !== null) throw new diagnostic($site->value->source(), $site->value->byte_start(),
 			$site instanceof ast_field_assignment ? 'Assignment RHS may invalidate the selected unique field owner'
 				: 'Compound RHS may invalidate the selected unique field owner');
@@ -2983,8 +3059,7 @@ final class Preparation
 			$prepare = fn() => $this->value($syntax->value, $initializing, destination: $destination);
 			foreach (self::selected_fields($selection) as $field) {
 				$root = $field->record_field_root();
-				if ($root->field_access === record_access::checked_unique && !$syntax->value->preserves_inline_storage()
-					&& $this->lexical_reference_slot($syntax->value) === null) {
+				if ($root->field_access === record_access::checked_unique && !$this->stable_operand($syntax->value)) {
 					$prepare = fn() => $this->with_unique_borrow($root->receiver, $outer, $prepare);
 				}
 			}
@@ -2998,7 +3073,7 @@ final class Preparation
 		}
 		foreach ($leaves as $id => $leaf) {
 			$type = $types[$id];
-			$operations[$id] = $this->branch_write($outer, $syntax, $leaf, $type, $continued, $use);
+			$operations[$id] = $this->branch_write($outer, $syntax, $leaf, $type, $continued);
 			if ($consumed && $result !== $type) {
 				if ($type->integer_is_signed() && !$result->integer_is_signed()) {
 					throw new diagnostic($leaf->source(), $leaf->byte_start(), 'Selected write results require a common value type');
@@ -3016,7 +3091,7 @@ final class Preparation
 
 	/** Settle a non-owning operation against already prepared operands. */
 	private function branch_write(ast_update_statement|ast_assignment_statement $outer, ?ast_condition_assignment $syntax,
-		ast_expression $leaf, type_definition $type, bool $continued, expression_use $use): ast_statement
+		ast_expression $leaf, type_definition $type, bool $continued): ast_statement
 	{
 		$local = $leaf instanceof ast_name_expression ? $leaf->local_binding() : null;
 		$operator = $outer->operator;
@@ -3029,7 +3104,7 @@ final class Preparation
 			$this->record_assignment($local, null);
 		}
 		if (!$continued && $leaf instanceof ast_index_expression) {
-			return $this->branch_index_write($outer, $syntax, $leaf, $use);
+			return $this->branch_index_write($outer, $syntax, $leaf);
 		}
 		if (!$continued && $leaf instanceof ast_field_expression) {
 			if ($syntax === null) {
@@ -3072,7 +3147,7 @@ final class Preparation
 
 	/** A selected element uses the existing checked path and replacement call, including any map presence probe. */
 	private function branch_index_write(ast_update_statement|ast_assignment_statement $outer, ?ast_condition_assignment $syntax,
-		ast_index_expression $leaf, expression_use $use): ast_statement
+		ast_index_expression $leaf): ast_statement
 	{
 		$operator = $outer->operator;
 		if ($syntax === null) {
@@ -3084,7 +3159,7 @@ final class Preparation
 		$root = $this->prepare_index_mutation($write, prepared: $leaf);
 		$type = $leaf->type_def();
 		$collection = $leaf->receiver->member_type();
-		$this->require_index_result($leaf, $use, $syntax?->operator, selected: true);
+		$this->require_index_result($leaf, $syntax?->operator);
 		if ($write instanceof ast_index_assignment) {
 			if ($write->collection_call === null && !$collection instanceof index_write_type) {
 				throw new diagnostic($leaf->source(), $leaf->byte_start(), 'Indexed assignment requires writable storage');
@@ -3128,13 +3203,14 @@ final class Preparation
 				if ($element === null) throw new diagnostic($target->source(), $target->byte_start(), 'Indexed assignment requires a published element type');
 				$target->settle_element($element, $write->byte_access);
 				$target->select_access(expression_access::replaceable);
-				if ($write->collection_call !== null && ($use === expression_use::update || $use === expression_use::replacement)
-					&& (Collection_Roles::mask($collection) & Generic_Capabilities::MAP)) {
-					$this->prepare_projection($target);
+				if ($write->collection_call !== null && $use->selects_destination()) {
+					$key = $this->saved_operand($target, $target->index->operand_type());
+					$this->collection_call($target, $target->receiver, 'at', [$key]);
+					if (Collection_Roles::mask($collection) & Generic_Capabilities::MAP) $this->prepare_projection($target);
 				}
 				$conversion = $write->collection_call?->conversion(1) ?? $write->conversion();
 			}
-			$this->require_index_result($target, $use, $operator);
+			$this->require_index_result($target, $operator);
 		} elseif ($target::class === ast_name_expression::class && !$target->constant_only
 			&& !str_contains($target->name, '\\') && !str_contains($target->name, '::')) {
 			$write = new ast_assignment_statement($syntax->start, $syntax->end, $target->name, $value,
@@ -3145,7 +3221,7 @@ final class Preparation
 		} elseif ($target instanceof ast_storage_root) {
 			if ($operator === null) {
 				$write = new ast_field_assignment($target, $value, $syntax->end, $syntax);
-				$this->prepare_field_assignment($write, $initializing, select_before_rhs: true);
+				$this->prepare_field_assignment($write, $initializing);
 				$conversion = $write->conversion();
 			} else {
 				$write = new ast_property_compound($target, $value, $operator, $syntax->end, $syntax);
@@ -3163,15 +3239,11 @@ final class Preparation
 			}
 			if (!$target->access->can_replace()) throw new diagnostic($target->source(), $target->byte_start(), 'Assignment requires a writable destination');
 			$type = $target->type_def();
-			$base = $target->mutation();
-			while (($base instanceof ast_update_statement || $base instanceof ast_assignment_statement) && $base->selected !== null) {
-				$base = $base->selected->mutation();
-			}
-			$field = $base instanceof ast_property_update || $base instanceof ast_property_compound || $base instanceof ast_field_assignment
-				? $base->target : null;
-			$root = $field instanceof ast_field_expression ? $field->record_field_root() : null;
+			// Branched operations returned above. This continuation has one original destination.
+			$field = self::selected_fields($target)->current();
+			$root = $field?->record_field_root();
 			$destination = $write->calculates_value() ? null : $type;
-			if ($root?->field_access === record_access::checked_unique && !$value->preserves_inline_storage() && $this->lexical_reference_slot($value) === null) {
+			if ($root?->field_access === record_access::checked_unique && !$this->stable_operand($value)) {
 				$this->with_unique_borrow($root->receiver, $write, fn() => $this->value($value, $initializing, destination: $destination));
 			} else $this->value($value, $initializing, destination: $destination);
 			if ($root !== null) {
@@ -3194,7 +3266,7 @@ final class Preparation
 	}
 
 	/** Result delivery requires a checked read and replacement when continuing through the saved key. */
-	private function require_index_result(ast_index_expression $target, expression_use $use, ?binary_operator $operator = null, bool $selected = false): void
+	private function require_index_result(ast_index_expression $target, ?binary_operator $operator = null): void
 	{
 		$receiver = $target->receiver;
 		$type = $receiver->member_type();
@@ -3202,13 +3274,23 @@ final class Preparation
 		$roles = Collection_Roles::mask($type);
 		$native = native_index_layout::of($type);
 		$integer = $element->scalar_kind() === value_kind::integer && $element->integer_fits_int64();
-		$text = $element->scalar_kind() === value_kind::string && ($selected || !$use->selects_destination())
-			&& $operator !== binary_operator::coalesce;
+		$text = $element->scalar_kind() === value_kind::string && $operator !== binary_operator::coalesce;
 		$provider = ($integer || $text) && ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))
 			&& ($roles & Generic_Capabilities::REPLACE);
-		$fixed = $type instanceof fixed_index_storage_type && Physical_Storage::byte_member($element) && $use !== expression_use::update && $use !== expression_use::replacement;
-		if ($receiver->member_borrow !== null || !($provider || $fixed || ($native !== null && ($integer || $text)
-			&& ($native !== native_index_layout::dense || !Physical_Storage::byte_member($element))))) {
+		$fixed = $type instanceof fixed_index_storage_type && Physical_Storage::byte_member($element);
+		$native_result = $native !== null && ($integer || $text)
+			&& ($native !== native_index_layout::dense || !Physical_Storage::byte_member($element));
+		if ($receiver->member_borrow !== null) {
+			$key = $native === null ? null : $type->collection_key();
+			$native_result = $native_result && ($element->signed_word_scalar() || $text)
+				&& ($key === null || $key->signed_word_scalar() || $key->scalar_kind() === value_kind::string);
+			$provider = $provider && ($roles & Generic_Capabilities::ELEMENT_ACCESS);
+			$fixed = false;
+			if (ast_index_expression::collection_storage_root($receiver) === null) {
+				throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Nullable indexed mutation requires writable local or instance-field storage');
+			}
+		}
+		if (!$provider && !$fixed && !$native_result) {
 			throw new diagnostic($target->source(), $target->byte_start(), 'Indexed result requires a supported readable and replaceable element');
 		}
 	}
@@ -3239,7 +3321,7 @@ final class Preparation
 		if ($syntax instanceof ast_update_expression) {
 			$this->write($syntax->update, $initializing, use: $use);
 			if ($syntax->update instanceof ast_index_update && $syntax->update->coalescing_write === null) {
-				$this->require_index_result($syntax->update->target, $use);
+				$this->require_index_result($syntax->update->target);
 			}
 			$syntax->settle_update();
 			return;
@@ -3552,56 +3634,10 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_index_expression) {
 			$this->value($syntax->receiver, $initializing);
-			$type = $syntax->receiver instanceof ast_nullsafe_member ? $syntax->receiver->type_def()
-				: $syntax->receiver->prepare_collection_borrow();
-			if ($syntax instanceof ast_computed_member_read) {
-				if (!($type instanceof named_key_access_type)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Computed member read requires a dynamic receiver');
-			}
-			if ($type instanceof record_type_definition && $type->application?->weak_cache) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use lock(key) to read a weak_hash');
-			}
-			$roles = Collection_Roles::mask($type);
-			if (($syntax::class === ast_index_expression::class || $syntax instanceof ast_destructure_read)
-				&& ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))) {
-				$probe = $syntax->parent;
-				$isset = $probe instanceof ast_isset_expression && !$probe->success_query;
-				$coalesce = !$use->selects_slot() && $probe instanceof ast_binary_expression && $probe->operator === binary_operator::coalesce && $probe->left === $syntax;
-				$projection = $type->collection_projection($syntax->root()->type_availability);
-				$element = $type->standard_arguments()?->collection_element();
-				if (Collection_Roles::standard($type, Generic_Capabilities::MAP) && $syntax->source()->flavor === flavor::php
-					&& ($coalesce || ($isset && Resolved_Value::allows_absence($element)))) {
-					$direct = $coalesce && ($projection['direct_coalesce'] ?? false)
-						&& !Resolved_Value::allows_absence($element);
-					$lookup = $this->map_lookup($syntax, $syntax->receiver, $syntax->index, $initializing, $direct);
-					$view = new ast_collection_call($syntax->start, $syntax->end, 'map_lookup', null, [$syntax->receiver, $syntax->index]);
-					$view->attach($syntax);
-					$view->settle_runtime($lookup);
-					$syntax->select_collection_call($view);
-					$syntax->settle_element($lookup->return_type_def());
-				} elseif ($isset && ($presence = $projection['presence'] ?? null)
-					&& !Resolved_Value::allows_absence($element)) {
-					$this->collection_call($syntax, $syntax->receiver, $presence, [$syntax->index], $initializing);
-					$syntax->settle_element($element);
-				} elseif (($roles & Generic_Capabilities::MAP) && $isset) {
-					$this->collection_call($syntax, $syntax->receiver, 'has', [$syntax->index], $initializing);
-					$syntax->settle_element($type->declaration->generic_arguments[Collection_Roles::of($type)['Map'][0]]);
-				} else $syntax->settle_element($this->collection_call($syntax, $syntax->receiver, 'at', [$syntax->index], $initializing)->type_def());
-				if ($syntax instanceof ast_destructure_read) $this->destructure_read($syntax, $type);
-				return;
-			}
-			if (!($type instanceof index_read_type)) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Indexed read requires a vector, hash, boxed container or readable string');
-			}
-			if ($syntax->source()->flavor === flavor::python && !($type instanceof python_index_read_type)) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Provider does not support Python indexed reads');
-			}
-			$this->value($syntax->index, $initializing);
-			if ($syntax instanceof ast_computed_member_read && $syntax->index->type_def()->scalar_kind() !== value_kind::string) {
-				throw new diagnostic($syntax->source(), $syntax->index->byte_start(), 'Computed member name requires a string');
-			}
-			$type->prepare_index($syntax);
-			if ($syntax instanceof ast_destructure_read) $this->destructure_read($syntax, $type);
-			if (!$syntax->index->is_effect_free_literal()) $this->retain_member_place($syntax->receiver);
+			$owner = self::indexed_field($syntax->receiver)?->record_field_root();
+			if ($owner?->field_access === record_access::checked_unique && !$this->stable_operand($syntax->index)) {
+				$this->with_unique_borrow($owner->receiver, $syntax, fn() => $this->prepare_index_read($syntax, $initializing, $use));
+			} else $this->prepare_index_read($syntax, $initializing, $use);
 			return;
 		}
 		if ($syntax instanceof ast_interpolated_string) {
@@ -7183,6 +7219,13 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** Return the field whose receiver must stay live while a chain of keys is evaluated. */
+	private static function indexed_field(ast_expression $receiver): ?ast_field_expression
+	{
+		while ($receiver instanceof ast_index_expression) $receiver = $receiver->receiver;
+		return $receiver instanceof ast_field_expression ? $receiver : null;
+	}
+
 	/** Selection operators keep their lazy evaluation while the consumer supplies a destination operation. */
 	private static function destination_selection(ast_expression $target): bool
 	{
@@ -7209,8 +7252,15 @@ final class Preparation
 	{
 		foreach (self::destination_leaves($target) as $leaf) {
 			if ($leaf instanceof ast_field_expression) yield $leaf;
-			elseif ($leaf instanceof prepared_mutation) {
+			elseif ($leaf instanceof ast_index_expression) {
+				if (($field = self::indexed_field($leaf->receiver)) !== null) yield $field;
+			} elseif ($leaf instanceof prepared_mutation) {
 				$write = $leaf->mutation();
+				if ($write instanceof ast_index_assignment || $write instanceof ast_index_update || $write instanceof ast_index_compound) {
+					$receiver = $write instanceof ast_index_assignment ? $write->receiver : $write->target->receiver;
+					if (($field = self::indexed_field($receiver)) !== null) yield $field;
+					continue;
+				}
 				if ($write instanceof ast_field_assignment || $write instanceof ast_property_update || $write instanceof ast_property_compound) {
 					if ($write->target instanceof ast_field_expression) yield $write->target;
 				} elseif (($write instanceof ast_assignment_statement || $write instanceof ast_update_statement) && $write->selected !== null) {
@@ -7860,33 +7910,6 @@ final class Preparation
 			if ($cause !== $b[$id]) $a[$id] = unavailable_storage::consumed;
 		}
 		return $a + $b;
-	}
-
-	/** A suspending right operand requires its write destination to survive until resumption. */
-	private static function field_rhs_suspends(ast_expression $e): bool
-	{
-		if ($e instanceof ast_construction_expression) {
-			foreach ($e->arguments as $argument) {
-				if (self::field_rhs_suspends($argument)) return true;
-			}
-			return false;
-		}
-		return match (true) {
-			$e instanceof ast_await_expression, $e instanceof ast_comparison_chain, $e instanceof ast_match_expression,
-				$e instanceof ast_collection_expression, $e instanceof ast_keyed_collection_expression => $e->suspends,
-			$e instanceof ast_call_expression => $e->suspending_operands,
-			$e instanceof ast_binary_expression => self::field_rhs_suspends($e->left) || self::field_rhs_suspends($e->right),
-			$e instanceof ast_ternary_expression => self::field_rhs_suspends($e->condition)
-				|| ($e->when_true !== null && self::field_rhs_suspends($e->when_true)) || self::field_rhs_suspends($e->when_false),
-			$e instanceof ast_index_expression => self::field_rhs_suspends($e->receiver) || self::field_rhs_suspends($e->index),
-			$e instanceof ast_field_expression, $e instanceof ast_qualified_data => self::field_rhs_suspends($e->receiver),
-			$e instanceof ast_unary_expression, $e instanceof ast_not_expression, $e instanceof ast_cast_expression,
-				$e instanceof ast_isset_expression, $e instanceof ast_nullsafe_member, $e instanceof ast_object_access_expression,
-				$e instanceof ast_throw_expression, $e instanceof ast_ownership_expression => self::field_rhs_suspends($e->operand),
-			$e instanceof ast_take_expression => self::field_rhs_suspends($e->input),
-			$e instanceof ast_condition_assignment => self::field_rhs_suspends($e->value),
-			default => false,
-		};
 	}
 
 	/** During this loop only the cursor may observe or change the collection's size. */

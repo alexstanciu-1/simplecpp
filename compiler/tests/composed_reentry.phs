@@ -1,0 +1,37 @@
+class Holder {
+    public Item $current;
+    public function __construct() { $this->current=new Item(); }
+}
+class Item {
+    public int $n=1;
+    public ?Holder $parent=null;
+    public function __destruct() {
+        $holder=$this->parent;
+        if ($holder !== null) {
+            echo "D",$holder->current->n;
+            $holder->current=new Item();
+            $holder->current->n=9;
+        }
+    }
+}
+$holder=new Holder();
+$holder->current->parent=$holder;
+function fresh():Item { $next=new Item(); $next->n=2; return $next; }
+$other=new Item();
+$saved=((true ? $holder->current : $other)=fresh());
+echo "|",$saved->n,":",$holder->current->n,":",$other->n;
+
+class Tracked {
+    public int $n=4;
+    public function __destruct() { echo "D",$this->n; }
+}
+function swap(Tracked &$slot):int { echo "S"; $slot=new Tracked(); return 2; }
+function replace_owner():void {
+    $old=new Tracked();
+    $other int=30;
+    $snapshot=((true ? $old->n : $other) += swap($old))++;
+    echo "V",$snapshot,":",$old->n,":",$other;
+}
+echo "|";
+replace_owner();
+return 8;

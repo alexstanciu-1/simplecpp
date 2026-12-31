@@ -683,10 +683,8 @@ trait Lowered_Selection
 	/** Visit only the selected destination. A short selector tests the place before entering its fallback. */
 	private function visit_destination(ast_expression $source, \Closure $visit, ?lowered_label $missing = null, bool $truth = false, ?lowered_label $false = null): void
 	{
-		if ($source instanceof ast_throw_expression) {
-			$this->throw_selected_expression($source);
-		} elseif ($source instanceof ast_call_expression && $source->completion() === return_behavior::no_continuation) {
-			$this->scoped_call_statement($source);
+		if ($source->completion() === return_behavior::no_continuation) {
+			$this->discard_expression($source);
 		} elseif ($source instanceof ast_match_expression || ($source instanceof ast_ternary_expression && $source->when_true !== null)) {
 			$this->write_conditional($source, fn(ast_expression $arm) => $this->visit_destination($arm, $visit, $missing, $truth, $false));
 		} elseif ($source instanceof ast_ternary_expression || ($source instanceof ast_binary_expression && $source->operator === binary_operator::coalesce)) {
@@ -741,7 +739,7 @@ trait Lowered_Selection
 	 * @param list<ast_storage_write> $steps
 	 */
 	private function selected_mutation(ast_storage_write $first, array $steps, bool $consume,
-		?lowered_label $reject, int $tested /** uint32 */): int|string
+		?\Closure $after): int|string
 	{
 		$branches = $first->branches;
 		$last = $steps ? $steps[array_key_last($steps)]->branches ?? $branches : $branches;
@@ -751,7 +749,7 @@ trait Lowered_Selection
 			$type = $common->type_def();
 			$value = 0;
 			foreach ([$first, ...$steps] as $index => $step) {
-				if ($reject !== null && $index === $tested + 1) $this->branch_absent($value, $reject);
+				if ($after !== null && $index > 0) $after($index - 1, $value);
 				$operation = $step->branches?->operation($common) ?? $step;
 				if (!$consume && $this->discard_managed_step($slot, $operation, $type)) continue;
 				$value = $this->apply_slot_mutation($operation, $slot, $type);
@@ -760,7 +758,7 @@ trait Lowered_Selection
 		}
 		$result = $consume ? $this->function->place($this->carrier_name($last->type) ?? 'i64') : null;
 		$this->visit_destination($first->selected, function (ast_expression $leaf, ?lowered_label $missing, bool $truth, ?lowered_label $false)
-			use ($branches, $last, $steps, $result, $reject, $tested) {
+			use ($branches, $last, $steps, $result, $after) {
 			$write = $branches->operation($leaf);
 			$type = $branches->payload($leaf) ?? $leaf->type_def();
 			$deliver = function (int|string $word) use ($result, $leaf, $type, $last) {
@@ -770,11 +768,17 @@ trait Lowered_Selection
 			$tail = array_map(fn($step) => $step->branches?->operation($leaf) ?? $step, $steps);
 			if ($leaf instanceof ast_index_expression) {
 				if (Lowered_Declarations::owned_text_storage($type) !== null) $this->indexed_text_result($write, $leaf, $missing, $truth, $false, $tail);
-				else $this->selected_index_word($leaf, $write, $tail, $deliver, $missing, $truth, $false, $reject, $tested);
+				else $this->selected_index_word($leaf, $write, $tail, $deliver, $missing, $truth, $false, $after);
 				return;
 			}
 			if ($leaf instanceof prepared_mutation) {
-				$deliver($this->mutation_word($leaf, true, [$write, ...$tail], $truth ? $missing : $false));
+				if ($result === null && (Lowered_Declarations::handle($type) || Lowered_Declarations::owned_text_storage($type) !== null
+					|| Resolved_Value::record_layout($type) === $type || vector_storage_kind::of($type) === vector_storage_kind::integers
+					|| self::word_hash_storage($type) !== null)) {
+					$this->mutation_snapshot($leaf, null, [$write, ...$tail], $missing ?? $false, $truth || $false !== null, $after);
+					return;
+				}
+				$deliver($this->mutation_word($leaf, $result !== null, [$write, ...$tail], $truth ? $missing : $false, $after));
 				return;
 			}
 			$slot = $this->field_write_destination($leaf);
@@ -782,14 +786,14 @@ trait Lowered_Selection
 			if ($false !== null) $this->test_destination($leaf, $slot, $false, true);
 			if ($branches->payload($leaf) !== null) {
 				if (carrier_storage::of($leaf->type_def()) === carrier_storage::nullable_text) {
-					$this->selected_text_payload($slot, [$write, ...$tail]);
+					$this->selected_text_payload($slot, [$write, ...$tail], $after);
 					return;
 				}
 				$slot = $this->function->field($slot, 'payload');
 			}
 			$word = 0;
 			foreach ([$write, ...$tail] as $index => $step) {
-				if ($reject !== null && $index === $tested + 1) $this->branch_absent($word, $reject);
+				if ($after !== null && $index > 0) $after($index - 1, $word);
 				if ($result === null && $this->discard_managed_step($slot, $step, $type)) continue;
 				$word = $this->apply_slot_mutation($step, $slot, $type);
 			}
@@ -807,20 +811,22 @@ trait Lowered_Selection
 		} elseif (Lowered_Declarations::owned_text_storage($type) !== null) {
 			if ($write->string_append ?? false) $this->append_string_compound($slot, $write);
 			else $this->replace_string($slot, $write->value, $write->conversion(), $write->replacement);
-		} else return false;
+		} elseif (Resolved_Value::record_layout($type) === $type) $this->assign_record($write, $slot);
+		else return false;
 		return true;
 	}
 
 	/** Commit each step back to a reserved text carrier before evaluating the next RHS.
 	 * @param list<ast_statement> $writes */
-	private function selected_text_payload(scalar_place $slot, array $writes): scalar_place
+	private function selected_text_payload(scalar_place $slot, array $writes, ?\Closure $after = null): scalar_place
 	{
 		$text = $this->string_literal_slot('');
 		if ($writes[0]->string_append ?? false) $this->function->define(scalar_opcode::result_copy_payload, [$text, $slot]);
-		foreach ($writes as $step) {
+		foreach ($writes as $i => $step) {
 			if ($step->string_append ?? false) $this->append_string_compound($text, $step);
 			else $this->replace_string($text, $step->value, $step->conversion(), $step->replacement);
 			$this->function->instructions[] = new lowered_nullable_string_write($slot, $text);
+			if ($after !== null) $after($i, $text);
 		}
 		return $text;
 	}
@@ -829,20 +835,20 @@ trait Lowered_Selection
 	 * Keep the selected owner or text alive beyond its branch scope.
 	 * @param list<ast_storage_write> $steps
 	 */
-	private function selected_snapshot(ast_storage_write $first, array $steps, \Closure $commit): scalar_place
+	private function selected_snapshot(ast_storage_write $first, array $steps, ?\Closure $commit, ?\Closure $after): ?scalar_place
 	{
 		if (($common = $first->branches->common_slot) !== null) {
 			$slot = $this->selected_reference($first->selected);
-			$value = $commit($slot, $first->branches->operation($common));
-			foreach ($steps as $step) $value = $commit($slot, $step->branches?->operation($common) ?? $step);
-			return $value;
+			$writes = array_map(fn($step) => $step->branches?->operation($common) ?? $step, [$first, ...$steps]);
+			return $this->commit_managed_steps($slot, $common->type_def(), $writes, $commit, $after);
 		}
 		$type = $first->branches->type;
 		$text = Lowered_Declarations::owned_text_storage($type) !== null;
 		$owner = Lowered_Declarations::handle($type);
 		$vector = vector_storage_kind::of($type) === vector_storage_kind::integers;
 		$hash = self::word_hash_storage($type);
-		if ($text) $result = $this->string_literal_slot('');
+		if ($commit === null) $result = null;
+		elseif ($text) $result = $this->string_literal_slot('');
 		elseif ($owner) $result = $this->empty_shared_slot();
 		elseif ($vector) $result = $this->open_vector_slot($this->function->place('vector'));
 		elseif ($hash !== null) {
@@ -851,20 +857,22 @@ trait Lowered_Selection
 			$this->guard_native_slot($result);
 		} else $result = $this->record_slot($type);
 		$this->visit_destination($first->selected, function (ast_expression $leaf, ?lowered_label $missing, bool $truth, ?lowered_label $false)
-			use ($first, $steps, $commit, $result, $text, $owner, $vector, $hash) {
+			use ($first, $steps, $commit, $result, $text, $owner, $vector, $hash, $after) {
+			$write = $first->branches->operation($leaf);
+			$tail = array_map(fn($step) => $step->branches?->operation($leaf) ?? $step, $steps);
 			if ($leaf instanceof ast_index_expression && $text) {
-				$tail = array_map(fn($step) => $step->branches?->operation($leaf) ?? $step, $steps);
-				$value = $this->indexed_text_result($first->branches->operation($leaf), $leaf, $missing, $truth, $false, $tail);
-				$this->store_string($result, $value, owned: true);
-				return;
+				$value = $this->indexed_text_result($write, $leaf, $missing, $truth, $false, $tail, $after);
+			} elseif ($leaf instanceof prepared_mutation) {
+				$value = $this->mutation_snapshot($leaf, $commit, [$write, ...$tail], $missing ?? $false, $truth || $false !== null, $after);
+			} else {
+				$slot = $this->field_write_destination($leaf);
+				if ($missing !== null) $this->test_destination($leaf, $slot, $missing, $truth);
+				if ($false !== null) $this->test_destination($leaf, $slot, $false, true);
+				if ($text && carrier_storage::of($leaf->type_def()) === carrier_storage::nullable_text) {
+					$value = $this->selected_text_payload($slot, [$write, ...$tail], $after);
+				} else $value = $this->commit_managed_steps($slot, $leaf->type_def(), [$write, ...$tail], $commit, $after);
 			}
-			$slot = $this->field_write_destination($leaf);
-			if ($missing !== null) $this->test_destination($leaf, $slot, $missing, $truth);
-			if ($false !== null) $this->test_destination($leaf, $slot, $false, true);
-			$writes = [$first->branches->operation($leaf)];
-			foreach ($steps as $step) $writes[] = $step->branches?->operation($leaf) ?? $step;
-			if ($text && carrier_storage::of($leaf->type_def()) === carrier_storage::nullable_text) $value = $this->selected_text_payload($slot, $writes);
-			else foreach ($writes as $write) $value = $commit($slot, $write);
+			if ($result === null) return;
 			if ($text) $this->store_string($result, $value, owned: true);
 			elseif ($owner) $this->function->instructions[] = lowered_owner_write::publish($result, false, $value, consume: true);
 			elseif ($vector || $hash !== null) $this->function->define(scalar_opcode::collection_move_replace, [$result, $value]);

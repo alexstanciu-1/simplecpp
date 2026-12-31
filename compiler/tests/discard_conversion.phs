@@ -1,0 +1,17 @@
+function change(byte &$small, bool &$flag):int {
+    echo "R";
+    $small=(byte)7;
+    $flag=false;
+    return 10;
+}
+$small byte=250;
+$wide int=30;
+$flag bool=true;
+$earlier int=0;
+try {
+    ($flag ? $small : $wide) += ($earlier=change($small,$flag));
+    echo "bad";
+} finally {
+    echo (int)$small,":",$wide,":",$earlier,":",(int)$flag;
+}
+return 8;

@@ -10,6 +10,10 @@ from writable_inline_paths import llvm
 
 
 CASES = {
+    'recheck': b'R4:5:5:b:1|aXY:aXY|fallbackA:YB:fallbackA:YB|2:2:2',
+    'nested': b'[]bczcz|[rz]bc|919|0243',
+    'reentry': b'D2|2:9:1|SD7V6:4:30D4',
+    'reselect': b'CKR7:8:5:34:90:1:0|H7:8:8:other:90M2:3:80:third',
     'references': b'P4:8|P8:4:8|4:9|0:5:10P5|5:10',
     'managed': b'Pleft:changed:selected string long enough to require storage|P9:2:9|6:6|XAB:XAB:newC:newC:1',
     'selection': b'CSK3:4:10:11|CK12:4:13|C6:7:13|CT7',

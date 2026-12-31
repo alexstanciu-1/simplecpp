@@ -279,6 +279,12 @@ class ast_binary_expression extends ast_expression
 	}
 
 	/** METHODS */
+	/** A primitive calculation preserves a selected inline slot when both operands do. */
+	public function preserves_inline_storage(): bool
+	{
+		return $this->numeric_execution !== null && $this->left->preserves_inline_storage() && $this->right->preserves_inline_storage();
+	}
+
 	public function settle_membership(type_definition $receiver, ?ast_collection_call $probe): void
 	{
 		$this->membership = $receiver instanceof element_membership_type ? $receiver->membership($this->left->type_def()) : $probe;

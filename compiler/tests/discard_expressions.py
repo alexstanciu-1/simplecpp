@@ -8,6 +8,8 @@ from writable_inline_paths import llvm
 
 
 CASES = {
+    'removal': (None, (1, b'KR0:90:2', b'hash_missing_key\n')),
+    'conversion': (None, (1, b'R7:30:10:0', b'integer_cast_out_of_range\n')),
     'truth': (None, (8, b'BYBMBTBXBZ5NCNDKFKBY1V', b'')),
     'effects': (None, (8, b'ABCD5|PSEPF|GPMMHMMPP1I2|JP0KP1KPTU', b'')),
     'owners': (None, (8, b'CD1MCD2MCD3MCD4MCD5MCD6MCLD7MCDH', b'')),

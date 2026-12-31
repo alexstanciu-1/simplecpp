@@ -1,0 +1,24 @@
+$left="a";
+$right="b";
+$other="c";
+$result=(((true ? ($left="q") : $right)="") ?: $other).="z";
+echo "[",$left,"]",$right,$other,$result,"|";
+
+class Box { public string $text="a"; public int $n=1; }
+$box=new Box();
+$fallback="c";
+(true ? ((true ? $box->text : $right)="r") : $fallback).="z";
+echo "[",$box->text,"]",$right,$fallback,"|";
+
+$a=new Box();
+$b=new Box();
+$value=new Box();
+$value->n=9;
+$saved=((true ? ($a=new Box()) : $b)=$value);
+echo $a->n,$b->n,$saved->n;
+$one=1;
+$two=2;
+$three=3;
+$old=(((true ? ($one=4) : $two)=0) ?: $three)++;
+echo "|",$one,$two,$three,$old;
+return 8;

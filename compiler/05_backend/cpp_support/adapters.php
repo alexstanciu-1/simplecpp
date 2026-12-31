@@ -19,7 +19,7 @@ final class cpp_adapter_parameter
 	public private(set) string $name;
 	public private(set) cpp_adapter_mode $mode;
 
-	public function __construct(type_definition $type, string $name, cpp_adapter_mode $mode)
+	public function __construct(type_definition $type, string $name, cpp_adapter_mode $mode, private bool $may_fold = false)
 	{
 		$this->type = $type;
 		$this->name = $name;
@@ -30,7 +30,7 @@ final class cpp_adapter_parameter
 	public function declaration(): string
 	{
 		$type = $this->type->cpp_type();
-		return match ($this->mode) {
+		return ($this->may_fold ? '[[maybe_unused]] ' : '') . match ($this->mode) {
 			cpp_adapter_mode::value => $type,
 			cpp_adapter_mode::const_reference => 'const ' . $type . '&',
 			cpp_adapter_mode::reference => $type . '&',

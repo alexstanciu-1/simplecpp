@@ -588,16 +588,11 @@
           "Preparation::assignment_expression",
           "dispatch",
           {
-            "ast_assignment_statement": 1,
             "ast_computed_member_read": 1,
-            "ast_field_assignment": 1,
-            "ast_field_expression": 2,
+            "ast_field_expression": 1,
             "ast_index_expression": 1,
             "ast_index_path": 1,
-            "ast_property_compound": 1,
-            "ast_property_update": 1,
-            "ast_storage_root": 1,
-            "ast_update_statement": 1
+            "ast_storage_root": 1
           }
         ],
         [
@@ -899,9 +894,7 @@
           "Lowered_String_Output::mutation_text",
           "dispatch",
           {
-            "ast_assignment_statement": 1,
-            "ast_index_assignment": 1,
-            "ast_index_compound": 1
+            "ast_assignment_statement": 1
           }
         ],
         [
@@ -1350,10 +1343,8 @@
           "dispatch",
           {
             "ast_binary_expression": 1,
-            "ast_call_expression": 1,
             "ast_match_expression": 1,
-            "ast_ternary_expression": 3,
-            "ast_throw_expression": 1
+            "ast_ternary_expression": 3
           }
         ],
         [
@@ -1516,6 +1507,219 @@
         ],
         [
           "Lowered_Selection::write_conditional",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "producer",
+      "reason": "Indexed operations bind their original field owner before keys and replacements. Check the prepared root, retain shared owners and exclude conflicting transfers of a unique owner while selected.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Preparation::indexed_field",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Preparation::indexed_field",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_assignment",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_calculation",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_calculation",
+          "context",
+          {
+            "flavor": 2
+          }
+        ],
+        [
+          "Preparation::prepare_index_calculation",
+          "dispatch",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_calculation",
+          "typed",
+          {
+            "ast_index_compound": 1,
+            "ast_storage_root": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_compound",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_mutation",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_read",
+          "context",
+          {
+            "flavor": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_read",
+          "dispatch",
+          {
+            "ast_computed_member_read": 1,
+            "ast_destructure_read": 2
+          }
+        ],
+        [
+          "Preparation::prepare_index_read",
+          "typed",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_store",
+          "typed",
+          {
+            "ast_index_assignment": 1,
+            "ast_storage_root": 1
+          }
+        ],
+        [
+          "Preparation::require_index_result",
+          "static",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Preparation::require_unselected_unique_slot",
+          "dispatch",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Preparation::selected_fields",
+          "dispatch",
+          {
+            "ast_index_assignment": 2,
+            "ast_index_compound": 1,
+            "ast_index_expression": 1,
+            "ast_index_update": 1
+          }
+        ],
+        [
+          "Preparation::stable_operand",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::value",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Preparation::with_unique_borrow",
+          "typed",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collections.php",
+      "category": "producer",
+      "reason": "Reacquire checked nullable storage after the RHS and use the saved key when a subsequent mutation needs the current element.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Lowered_Collections::indexed_text_result",
+          "access",
+          {
+            "member_borrow": 1
+          }
+        ],
+        [
+          "Lowered_Collections::indexed_word_destination",
+          "access",
+          {
+            "member_borrow": 1
+          }
+        ],
+        [
+          "Lowered_Collections::read_provider_text",
+          "typed",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Lowered_Collections::selected_index_word",
+          "dispatch",
+          {
+            "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/control.php",
+      "category": "producer",
+      "reason": "A continued indexed text write uses one saved selector. Every enclosing short selection tests the result at its own commit boundary.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Lowered_Control::mutation_snapshot",
+          "dispatch",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Lowered_Control::mutation_tests",
           "typed",
           {
             "ast_expression": 1

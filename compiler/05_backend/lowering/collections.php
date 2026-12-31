@@ -247,19 +247,21 @@ trait Lowered_Collections
 	/**
 	 * Keep one owned snapshot through the selected writes. Reacquire checked storage after each RHS.
 	 * @param list<ast_assignment_statement> $steps
+	 * @param null|\Closure(int,scalar_place):void $after
 	 */
-	private function indexed_text_result(ast_index_assignment|ast_index_compound $write, ?ast_index_expression $entry = null,
-		?lowered_label $missing = null, bool $truth = false, ?lowered_label $false = null, array $steps = []): scalar_place
+	private function indexed_text_result(ast_index_assignment|ast_index_compound $write, ast_index_expression $target,
+		?lowered_label $missing = null, bool $truth = false, ?lowered_label $false = null, array $steps = [],
+		?\Closure $after = null): scalar_place
 	{
 		$out = $this->string_literal_slot('');
-		$this->scoped(function () use ($write, $entry, $missing, $truth, $false, $steps, $out) {
+		$this->scoped(function () use ($write, $target, $missing, $truth, $false, $steps, $out, $after) {
 			$append = $write instanceof ast_index_compound;
-			$target = $entry ?? ($append ? $write->target : $write);
 			$receiver = $target->receiver;
 			$type = $receiver->member_type();
 			$store = $append ? $write->store_call : $write->collection_call;
 			$hash = self::string_hash($type);
 			if ($store) $select = $this->collection_destination($receiver);
+			elseif ($receiver->member_borrow !== null) $select = $this->nullable_index_selector($receiver, true);
 			elseif ($write->prepared_root !== null) $select = $this->nested_collection_selector($receiver, $write->prepared_root);
 			else {
 				$table = $this->collection_place($receiver);
@@ -273,11 +275,7 @@ trait Lowered_Collections
 					$old = $this->provider_slot($table, $target, $key, $missing);
 					$this->store_string($out, $old, owned: false);
 				} elseif ($store) {
-					$read = $target->collection_call;
-					$item = $this->function->place('string');
-					$this->function->instructions[] = new lowered_string_result($item);
-					$this->emit_bound_call($read, $this->published_direct_signature($read), $item, $table, null, null, [$key]);
-					$this->store_string($out, $this->guard_native_slot($item), owned: true);
+					$this->read_provider_text($target, $table, $key, $out);
 				} elseif ($hash) {
 					if ($missing !== null && !$truth) $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$table, $key]), $missing);
 					$old = $this->function->temporary_place('string');
@@ -291,9 +289,11 @@ trait Lowered_Collections
 				$empty = $truth ? $missing : $false;
 				if ($empty !== null) $this->branch_absent($this->byte_truth($target, $out), $empty);
 			}
-			foreach ([$write, ...$steps] as $step) {
-				if ($step->string_append ?? false) $this->append_operand($out, $step->value, $step->conversion());
-				else {
+			foreach ([$write, ...$steps] as $index => $step) {
+				if ($step->string_append ?? false) {
+					if ($index !== 0 && $store) $this->read_provider_text($target, $select(), $key, $out);
+					$this->append_operand($out, $step->value, $step->conversion());
+				} else {
 					$conversion = $step === $write ? $store?->conversion(1) ?? $step->conversion() : $step->conversion();
 					$this->replace_string($out, $step->value, $conversion, null);
 				}
@@ -308,9 +308,20 @@ trait Lowered_Collections
 				} elseif ($hash) $this->set_text_entry($type, $table, $key, $out);
 				else $this->function->define(scalar_opcode::vector_set, [$table, $key, $out]);
 				$checked = true;
+				if ($after !== null) $after($index, $out);
 			}
 		});
 		return $out;
+	}
+
+	/** A provider may have changed its stored value during the previous commit. Read through the saved key. */
+	private function read_provider_text(ast_index_expression $target, scalar_place $owner, scalar_place|int|string $key, scalar_place $out): void
+	{
+		$read = $target->collection_call;
+		$item = $this->function->place('string');
+		$this->function->instructions[] = new lowered_string_result($item);
+		$this->emit_bound_call($read, $this->published_direct_signature($read), $item, $owner, null, null, [$key]);
+		$this->store_string($out, $this->guard_native_slot($item), owned: true);
 	}
 
 	/** Read an owned snapshot before effects, then use the provider's checked replacement operation. */
@@ -368,31 +379,36 @@ trait Lowered_Collections
 	 */
 	private function indexed_write_value(ast_index_assignment|ast_index_update|ast_index_compound $write,
 		array $steps /** list<ast_assignment_statement|ast_update_statement> */, bool $consume, ast_index_expression $target,
-		?lowered_label $false = null, int $tested = 0): int|string
+		?\Closure $after = null): int|string
 	{
 		if ($write instanceof ast_index_update && $write->coalescing_write !== null) {
 			array_unshift($steps, $write);
-			++$tested;
+			if ($after !== null) {
+				$outer = $after;
+				$after = static function (int $index, int|string $word) use ($outer) {
+					if ($index > 0) $outer($index - 1, $word);
+				};
+			}
 			$write = $write->coalescing_write;
 		}
 		$out = $consume ? $this->function->place() : null;
 		$deliver = function (int|string $result) use ($out) {
 			if ($out !== null) $this->function->store($out, $result);
 		};
-		$this->scoped(fn() => $this->selected_index_word($target, $write, $steps, $deliver, reject_before_tail: $false, tested: $tested));
+		$this->scoped(fn() => $this->selected_index_word($target, $write, $steps, $deliver, after: $after));
 		return $out !== null ? $this->function->load($out) : 0;
 	}
 
 	/**
 	 * Reuse the observed word when an indexed operand selects its own destination.
 	 * A missing key branches away before any RHS or store. Only ??= can initialize an absent counter.
-	 * For a producer tested by Elvis, $tested counts its continuations before the truth check.
+	 * Each completed write can feed a short selector before the next operation.
 	 * @param list<ast_assignment_statement|ast_update_statement> $steps
 	 * @param \Closure(int|string):void $deliver
 	 */
 	private function selected_index_word(ast_index_expression $entry, ast_index_assignment|ast_index_update|ast_index_compound $write,
 		array $steps /** list<ast_assignment_statement|ast_update_statement> */, \Closure $deliver, ?lowered_label $missing = null,
-		bool $truth = false, ?lowered_label $false = null, ?lowered_label $reject_before_tail = null, int $tested = 0): void
+		bool $truth = false, ?lowered_label $false = null, ?\Closure $after = null): void
 	{
 		$conditional = $write instanceof ast_index_compound && $write->operator === binary_operator::coalesce;
 		if ($conditional) $this->begin_flow();
@@ -435,15 +451,17 @@ trait Lowered_Collections
 			$commit($value, $write instanceof ast_index_compound);
 		}
 		$result = $write instanceof ast_index_update && $write->postfix ? $old : $value;
-		if ($reject_before_tail !== null && $tested === 0) $this->branch_absent($value, $reject_before_tail);
+		if ($after !== null) $after(0, $value);
 		if ($steps) {
 			$slot = $this->function->place();
 			$this->function->store($slot, $value);
 			foreach ($steps as $index => $step) {
+				if ($store && ($step instanceof ast_update_statement || $step->operator !== null)) $this->function->store($slot, $read());
 				$result = $this->apply_slot_mutation($step, $slot, $element);
 				$value = $this->function->load($slot);
-				$commit($value, $step instanceof ast_assignment_statement && ($step->operator !== null || $observed !== null));
-				if ($reject_before_tail !== null && $tested === $index + 1) $this->branch_absent($value, $reject_before_tail);
+				// A continuation always replaces its selected entry, even for an outer plain assignment.
+				$commit($value, $step instanceof ast_assignment_statement);
+				if ($after !== null) $after($index + 1, $value);
 			}
 		}
 		$deliver($result);
@@ -484,7 +502,8 @@ trait Lowered_Collections
 			];
 		}
 		$hash = native_index_layout::of($type) === native_index_layout::table;
-		if ($root !== null) $select = $this->nested_collection_selector($receiver, $root);
+		if ($receiver->member_borrow !== null) $select = $this->nullable_index_selector($receiver, true);
+		elseif ($root !== null) $select = $this->nested_collection_selector($receiver, $root);
 		else {
 			$table = vector_storage_kind::of($type) === vector_storage_kind::integers
 				? $this->pack($receiver) : $this->collection_place($receiver);
@@ -542,7 +561,7 @@ trait Lowered_Collections
 			$writable = $site->runtime_binding()->is_reference(0);
 			// Only effect-free literal arguments may follow this immediate borrow.
 			$receiver = $site->receiver->member_borrow
-				? $this->nullable_vector_selector($site->receiver, $writable)()
+				? $this->nullable_index_selector($site->receiver, $writable)()
 				: $this->vector_address($site->receiver, $kind);
 			$count = $site->arguments ? $this->word_operand($site->runtime_binding()->parameters[1], $site->arguments[0], $site->conversion(1)) : null;
 			if ($site->name === 'has' || $site->name === 'capacity') {
@@ -624,7 +643,7 @@ trait Lowered_Collections
 		}
 		if (!$source instanceof ast_field_expression) return $this->reference($source);
 		return match ($source->field_access) {
-			record_access::inline, record_access::checked_inline, record_access::checked_shared,
+			record_access::inline, record_access::checked_inline, record_access::checked_shared, record_access::checked_unique,
 			record_access::scoped_shared, record_access::temporary_shared
 				=> $this->record_field_place($source, retain_shared: true),
 			default => Scalar_Lowering::unsupported($source),
@@ -649,7 +668,8 @@ trait Lowered_Collections
 		$args = [];
 		if ($key !== null) {
 			$index = $this->hash_key($key);
-			$parameters[] = new cpp_adapter_parameter($key->operand_type(), 'key', cpp_adapter_mode::const_reference);
+			// The native key recipe can fold a literal. Its argument must still be evaluated.
+			$parameters[] = new cpp_adapter_parameter($key->operand_type(), 'key', cpp_adapter_mode::const_reference, may_fold: true);
 			$args[] = new lowered_runtime_argument($index instanceof scalar_place ? 'string' : 'exact_int', $index);
 		}
 		if ($select !== null && !$defer) $slot = $select();
@@ -1510,8 +1530,8 @@ trait Lowered_Collections
 		$this->function->store($dest, $this->function->load($out));
 	}
 
-	/** Borrow only through the next native iteration or immediate member operation. */
-	private function nullable_vector_selector(ast_expression $source, bool $write = false): \Closure
+	/** Recheck the carrier for every read or store. The payload address lasts only through the immediate operation. */
+	private function nullable_index_selector(ast_expression $source, bool $write = false): \Closure
 	{
 		$carrier = $source->member_borrow;
 		$type = $source->member_type();
@@ -1519,7 +1539,8 @@ trait Lowered_Collections
 		$recipe = new cpp_inline_adapter('nullable_iteration_payload', $parameters, $type,
 			'return const_cast<' . $type->cpp_type() . '*>(&' . $carrier->lower_cpp_borrow('receiver') . ');',
 			false, headers: $carrier->cpp_headers());
-		$kind = Lowered_Declarations::native_vector_storage($type) ?? Scalar_Lowering::unsupported($source);
+		$kind = Lowered_Declarations::native_vector_storage($type) ?? self::native_integer_hash($type)?->value
+			?? (self::string_hash($type) ? self::native_value_name($type) : Scalar_Lowering::unsupported($source));
 		return function () use ($recipe, $args, $kind) {
 			$slot = $this->function->temporary_place($kind);
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0],

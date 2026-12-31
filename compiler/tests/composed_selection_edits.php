@@ -19,6 +19,12 @@ $changes[] = [$model, $ref, null];
 $changes[] = [$model, str_replace('$y int', '$y byte', $ref), 'Reference argument requires exact storage type'];
 $changes[] = [$model, '$v vector<int> = [2]; ' . str_replace(': $y)', ': $v[0])', $ref), 'stable variable storage'];
 $changes[] = [$model, $ref, null];
+$owner = 'struct Box {public int $n=3;} function replace(unique<Box> &$slot):int { $slot=new Box(); return 2; }'
+	. '$u unique<Box> = new Box(); $n int=7; ';
+$changes[] = [$model, $owner . '(true ? $u->n : $n) += 2; return 8;', null];
+foreach (['(false ? $u->n : $n)', '(match(1){1=>$u->n,default=>$n})', '(++$u->n)'] as $target) {
+	$changes[] = [$model, $owner . $target . ' += replace($u); return 8;', 'may invalidate the selected unique field owner'];
+}
 $changes[] = [$model, $main, null];
 $unchanged_through = 2;
 require __DIR__ . '/collection_edit_check.php';

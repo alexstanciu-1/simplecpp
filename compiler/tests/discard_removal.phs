@@ -1,0 +1,16 @@
+function key():string { echo "K"; return "selected"; }
+function erase(hash<int,string> &$rows, int $delta):int {
+    echo "R";
+    $rows->remove("selected");
+    return $delta;
+}
+$rows hash<int,string> = ["selected"=>4];
+$other int=90;
+$earlier int=0;
+try {
+    (($rows[key()] ?? $other) += erase($rows,($earlier=2)))++;
+    echo "bad";
+} finally {
+    echo count($rows),":",$other,":",$earlier;
+}
+return 8;

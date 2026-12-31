@@ -31,7 +31,7 @@ trait Lowered_Foreach
 		$storage = vector_storage_kind::of($type);
 		$layout = native_index_layout::of($type);
 		if ($source->member_borrow !== null && self::nullable_native_vector($source->type_def())) {
-			$select = $this->nullable_vector_selector($source);
+			$select = $this->nullable_index_selector($source);
 			$table = $select();
 			if ($storage === vector_storage_kind::integers) $this->scalar_vector_loop($s, $table, $select);
 			else $this->string_vector_loop($s, $table, $select);

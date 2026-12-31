@@ -1,0 +1,37 @@
+function choose(bool $flag):bool { echo "C"; return $flag; }
+function key(int $n):int { echo "K"; return $n; }
+function grow(vector<int> &$items, int &$index, bool &$flag):int {
+    echo "R";
+    $flag=false;
+    $index=1;
+    $items[0]=80;
+    for ($i int=0; $i<32; $i++) { $items[]=$i; }
+    return 3;
+}
+function replace(hash<int,string> &$rows, string &$name):int {
+    echo "H";
+    $name="other";
+    $rows->remove("a");
+    $rows["a"]=70;
+    return 2;
+}
+$items vector<int> = [4,5];
+$i int=0;
+$flag bool=true;
+$other int=90;
+$prior=((choose($flag) ? $items[key($i)] : $other) += grow($items,$i,$flag))++;
+echo $prior,":",$items[0],":",$items[1],":",count($items),":",$other,":",$i,":",(int)$flag,"|";
+$rows hash<int,string> = ["a"=>5,"other"=>8];
+$name="a";
+$n=(($rows[$name] ?? $other) += replace($rows,$name))++;
+echo $n,":",$rows["a"],":",$rows["other"],":",$name,":",$other;
+function rebind(hash<int,string> &$rows, string &$name):int {
+    echo "M";
+    $rows=["third"=>80];
+    $name="third";
+    return 2;
+}
+$name="missing";
+$initial=($rows[$name] ??= rebind($rows,$name))++;
+echo $initial,":",$rows["missing"],":",$rows["third"],":",$name;
+return 8;
