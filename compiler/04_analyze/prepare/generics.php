@@ -929,7 +929,7 @@ final class Generic_Capabilities
 	private static function supports_integer(type_definition $type): bool
 	{
 		if ($type instanceof generic_parameter_type) return $type->promises(self::INTEGER);
-		return type_registry::is_numeric_scalar($type) && $type->scalar_kind() === value_kind::integer;
+		return type_registry::is_integer_provider($type);
 	}
 
 	/** Check the same promises for functions, record substitutions and receiver-bound methods. */

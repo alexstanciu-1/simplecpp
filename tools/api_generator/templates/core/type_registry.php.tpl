@@ -31,6 +31,9 @@ final class type_registry
 	public const array INTEGER_COMPOUNDS = [@integer_compounds@];
 	public const array INTEGER_WORD_COMPOUNDS = [@integer_word_compounds@];
 	public const array INTEGER_ARITHMETIC = [@integer_arithmetic@];
+	public const array INTEGER_UNARY = [@integer_unary@];
+	public const array INTEGER_UPDATES = [@integer_updates@];
+	public const bool INTEGER_CONDITION = @integer_condition@;
 	public const array COLLECTION_TRANSPORT = @collection_transport@;
 	public const array COLLECTION_ROLES = @collection_roles@;
 	public const array STANDARD_COLLECTIONS = @standard_collections@;
@@ -145,6 +148,13 @@ final class type_registry
 		};
 	}
 
+	/** Only active arithmetic providers qualify, independently of storage width. */
+	public static function is_integer_provider(type_definition $type): bool
+	{
+		$family = self::numeric_promotion_family($type);
+		return $family === 1 || $family === 2;
+	}
+
 	/** Choose private enum storage from the generated widths, including module-gated source types. */
 	public static function compact_enum_storage(int $minimum /** int64 */, int $maximum /** int64 */): type_definition
 	{
@@ -160,6 +170,14 @@ final class type_registry
 	{
 		return match ($operator) {
 @integer_strategies@			default => null,
+		};
+	}
+
+	/** Universal calculation result before write-back. Both binder positions denote the same parameter. */
+	public static function integer_guarantee(binary_operator $operator, bool $left_binder, bool $right_binder, bool $compound = false): ?string
+	{
+		return match (true) {
+@integer_guarantees@			default => null,
 		};
 	}
 

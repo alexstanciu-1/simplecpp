@@ -85,6 +85,8 @@ final class Element_Provider
 	/** A fixed ABI recipe. Materializing a snapshot also requires a separate size and alignment check. */
 	public static function fixed_slot(type_definition $type): bool
 	{
+		// A copy descriptor can exist without a complete Element lifetime, including on an open collection.
+		if (!Generic_Capabilities::supports_element($type)) return false;
 		if ($type instanceof generic_parameter_type || $type->scalar_kind() === value_kind::boolean || generic_call_binding::storage_provider($type) !== null) return true;
 		if ($type instanceof native_module_value) {
 			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
@@ -94,8 +96,7 @@ final class Element_Provider
 		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
 		if (value_projection::resolve($type) === value_projection::nullable) {
 			$payload = $type->operand_payload();
-			return Physical_Storage::normalized_word_slot($payload)
-				|| ($payload instanceof enum_type_definition && Generic_Capabilities::supports_element($type));
+			return Physical_Storage::normalized_word_slot($payload) || $payload instanceof enum_type_definition;
 		}
 		if ($owner = Resolved_Value::record_owner($type)) return Resolved_Value::storage_mode($owner) !== value_storage_mode::unique
 			&& !$owner->payload->exception_descendant();

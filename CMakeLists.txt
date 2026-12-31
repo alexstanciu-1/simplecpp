@@ -592,6 +592,10 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/inventory.py)
   add_test(NAME compiler_generic_routes COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/routes.php)
+  add_test(NAME compiler_generic_guarantees COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/guarantees.php)
+  add_test(NAME compiler_generic_element COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/element.php)
   add_test(NAME compiler_generic_policy_syntax COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy_syntax.php)
   add_test(NAME compiler_generic_policy_cpp COMMAND ${Python3_EXECUTABLE} -B

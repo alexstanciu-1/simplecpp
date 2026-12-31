@@ -126,3 +126,27 @@ G09 still owns physical adapters. For now a shared caller of an explicitly
 specialized declaration receives a call-site diagnostic, including closed calls.
 G04–G05 must also reconcile concrete instance preparation with symbolic operation
 selection. G11 owns retirement of the legacy route switch and implicit fallback.
+
+### G03 provider guarantees
+
+The registry derives same-binder, binder/word and word/binder results and
+compound permissions independently. Unary, update and condition permissions
+come from validated plans. Integer membership uses the published numeric
+domain. Complement now checks its own metadata. A missing direct compound
+permission also removes the matching mixed write on that destination.
+G05 owns admitting the additional operations in shared lowering.
+
+Both publications reproduced identical registry bytes on regeneration
+within each profile. The focused probe matched 651 calculations across
+seven providers in each profile, including checked write-back, and verified
+that every absent operation lacked a common implementation. Withdrawal tests
+covered each provider, directional changes and inactive-provider recovery.
+The concrete and shared count baseline stayed unchanged.
+
+A Copyable binder and a collection over it previously passed the fixed-slot
+test without Element evidence. Require the lifetime proof before selecting a
+slot. Metadata, source and hybrid vectors all passed the same semantic checks
+with independent grants and seven lifetime withdrawals. Copy-only forwarding
+still emitted two shared algorithms and returned 8 with output `7ok` on both
+backends. Eleven targeted physical checks and eight final focused CTests
+passed, along with staged LLVM verification, policy, style and dependency scans.

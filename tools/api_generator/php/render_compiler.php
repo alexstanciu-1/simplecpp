@@ -383,7 +383,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     $unary = compilerUnaryPlan($compiler, $definitions);
     validateCompilerLoweringSafety($compiler, $binary, $unary);
     $promotions = compilerPromotionPlan($compiler, $conversions, $definitions, $binary);
-    $integerFamily = compilerIntegerFamily($compiler, $definitions, $types, $binary, $promotions, $conversions, $wordProvider);
+    $guarantees = compilerIntegerGuarantees($compiler, $definitions, $binary, $promotions, $unary, $updates, $conditions, $wordProvider);
+    $integerFamily = compilerIntegerFamily($definitions, $types, $binary, $conversions, $wordProvider, $guarantees);
     $numericPromotion = compilerNumericPromotions($promotions, $definitions, $types, $binary, $conversions,
         $wordProvider, $metadata->source_types->float ?? null);
     // The transport domain preserves all bits without exposing arithmetic or literal conversion.
@@ -1568,7 +1569,6 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
     $resultGroups = [];
     $rightCases = [];
     $flavorCases = '';
-    $compoundEnabled = isset($compiler->arithmetic->$identity) && $compiler->arithmetic->$identity->compound;
     $compoundOperators = [];
     $exactResults = [];
     $cases = '';
@@ -1599,7 +1599,7 @@ function compilerBinary(mixed $compiler, array $definitions, string $identity, a
             };
             $numericOperators[$strategy][] = "binary_operator::$op";
         }
-        if (($operation['compound'] ?? $compoundEnabled) && $operation['result'] === $identity) {
+        if (compilerDirectCompound($compiler, $identity, $operation)) {
             $compoundOperators[] = "binary_operator::$op";
         }
         if (isset($operation['flavors'])) {

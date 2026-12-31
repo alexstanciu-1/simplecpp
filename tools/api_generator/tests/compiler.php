@@ -92,6 +92,8 @@ foreach (['missing', 'extra', 'arity', 'unknown', 'alias', 'inactive', 'nested',
         })) throw $error;
     }
 }
+require_once __DIR__ . '/integer_guarantees.php';
+checkIntegerGuarantees($metadata, $facts);
 // Keep the legacy core matrix fixture deliberately core-only; optional activation has its own proofs.
 $optionalWidths = $metadata->compiler->modules->{'runtime-numeric'}->types;
 foreach ($optionalWidths as $identity) {
@@ -652,6 +654,21 @@ foreach (['floor', 'default'] as $operation) {
         throw new \LogicException('Swapped remainder binding accepted: ' . $operation);
     } catch (\RuntimeException $error) {
         requireThat(str_contains($error->getMessage(), 'strategy'), 'Expected remainder strategy mismatch');
+    }
+}
+// A unary operator must consult its own runtime provider even when its sibling is absent.
+foreach (['positive' => 'bit_not', 'bit_not' => 'positive'] as $active => $inactive) {
+    $single = unserialize(serialize($rawMetadata));
+    $single->compiler->integer_operators->unary = [$active];
+    $single->operations->$inactive->promotion = 'integer_domain_maximum';
+    $registry = renderCompiler($single, $facts)['types/registry.php'];
+    requireThat(str_contains($registry, "INTEGER_UNARY = [unary_operator::$active]"), "Missing isolated $active guarantee");
+    $single->operations->$active->promotion = 'integer_domain_maximum';
+    try {
+        renderCompiler($single, $facts);
+        throw new \LogicException("Accepted invalid $active provider");
+    } catch (\RuntimeException $error) {
+        requireThat(str_contains($error->getMessage(), 'Integer unary'), "Unexpected $active provider diagnostic");
     }
 }
 // Integer single-operand capabilities share one family owner and remain independently removable.
