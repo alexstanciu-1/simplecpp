@@ -1,0 +1,75 @@
+# GC14G — Common semantic operations and shared generic compilation
+
+Doc Status: planning
+
+Part of [general operations](general_operations.md). The starting point is the
+[E10 checkpoint](expression_composition.md) at 17ba42a02 on codex/general-operations,
+descended from db343eb828. Finish the concrete E10, E11 and E12 gates before G01.
+Track the symbolic intersections here and verify them before GC15. A recorded
+limitation is still open until its corresponding acceptance check passes.
+
+## Agreed decisions
+
+Validate every generic declaration symbolically, including unused declarations
+and explicitly specialized ones. Ordinary functions and methods share by default.
+The proposed PHS opt-in is `#[Specialize]` on a declaration. It selects a
+physical implementation only. A concrete argument cannot add a permission or
+change overload selection, promotion, conversion, result, ownership or evaluation
+order. Keep optimization independent of semantic validation. Preserve installed
+publication strategies and explicitly check their compatibility.
+
+Use the existing expression nodes, prepared destination, operation and conversion
+facts. Publish the same operation relationships from generated metadata, authored
+declarations, hybrid runtime definitions and constraint guarantees. Collect only
+the physical requirements used by prepared operations. Discharge known facts
+at binding time and forward unresolved obligations by binder identity. Resolve
+dynamic representation through descriptors. A missing shared implementation is
+a compiler limitation with a diagnostic at the responsible operation or call.
+Never request specialization to recover from it.
+
+## Ordered file and verification plan
+
+Paths are relative to compiler/ except specs/ and tools/api_generator/ at the
+repository root. P denotes 04_analyze/prepare, S denotes 03_parse/structures,
+L denotes 05_backend/lowering, C denotes 05_backend/emit_cpp and V denotes
+05_backend/emit_llvm_2. Grouped PHP file stems use the .php extension.
+Each row requires a focused local C++ and Runtime 2 LLVM 2 comparison before
+advancing. Verify LLVM IR with opt-18. Inspect route decisions separately
+from execution and record failures, affected edits and recovery.
+
+| Phase | Files and responsibility | Acceptance on both backends |
+|---|---|---|
+| G01 | 01_prepare_inputs/changes, P/{generics,element_contract,shared_generics,program}, S/functions, L/{publication,elements}, C/generics, V/renderer. Add tests/generic_operations/{routes.php,counts.py} and specs/planning/generic_operations_inventory.tsv. | Account for every fallback and concrete creation, including methods, nested calls, disabled sharing and exports. Reproduce assignment-result and constant fallbacks. Count algorithms, bridges and concrete bodies separately. No semantic change or unclassified route. |
+| G02 | 02_tokenize/tokens, 03_parse/parser, S/{functions,structs}, 01_prepare_inputs/changes, P/{generics,program}, types/library_generic. Reuse attribute syntax and preserve policy in cache and import identity. | Shared default, opt-in, invalid placement and duplicates, invalid unused body and invalid specialized Element addition even with only int callers. Edit policy and recover. Keep instrumented legacy routes until G11. |
+| G03 | tools/api_generator/php/compiler_families.php and templates/core/type_registry.php.tpl, regenerate compiler/generated/types/registry.php. Align types/{definition,conversion,physical_description} and P/{generics,element_provider,collection_roles}. | Reproduce generated output. Compare all active Integer guarantees and qualifying Element providers. Remove one capability at a time across metadata, source and hybrid definitions. Check unchanged concrete behavior. |
+| G04 | Add P/semantic_operations. Consolidate types/{definition,conversion}, S/{expressions,common,collections}, P/{destination,literals,generics}. Preserve compact prepared facts. | Compare normalized execution, conversion, write-back, result, destination, effects and lifetime for concrete and substituted symbolic operations. Include independent binders, mixed operand order and invalid programs. |
+| G05 | P/{semantic_operations,generics,element_contract}, L/{numeric,physical_binding,physical_resolver,elements}, C/generics, V/{numeric,descriptors}, tests/physical_integer.{php,py}. | Verify arithmetic, equality, ordering, bitwise, shifts, compound forms, both update forms, uniformly defined unary operations, Boolean interpretation, conversion and initialization. Check signedness, width restoration, checked narrowing, zero divisors, shift errors and unchanged failed destinations. Forward constant obligations. Accept 200 for byte and reject it for int8 at binding. |
+| G06 | P/{element_provider,element_contract}, types/{physical_description,physical_lifetime}, L/{elements,owners,returns}, C/generics, V/{ownership,managed}. | Check copy, return, assignment snapshots, reference replacement, aliasing and branch selection with scalars, strings, shared owners, inline records and collections. Compare failure and destructor traces. Acquire before publication, retire after it, preserve reentrant writes and never destroy a borrow. |
+| G07 | P/{element_contract,destination,shared_generics}, L/{elements,selection,structured,returns}, C/conditions, V/composition. Collect prepared requirements without parent-shape admission. | Compare direct and local forms of assignment and compound results, conditional and match selection, coalescing, writable continuation, calls and casts. Check single evaluation, short circuit, invalidation, cleanup and body counts. |
+| G08 | P/{collection_roles,record_projection,generics,element_contract}, L/{element_collections,projection_binding,record_values}, C/generics, V/{buffers,keys}. | Cover vector<T> replacement and increment, hash<V,K> replacement with HashKey, nested records, keyed and dense providers, default-on-miss and lookup contracts, reentry and RHS invalidation. Element alone grants no indexing. |
+| G09 | P/{generics,shared_generics,element_contract}, types/{callback,carrier}, L/{calls,callables,methods,runtime_calls}, C/function, V/renderer. | Check concrete and shared edges in both directions, reordered, repeated and independent arguments, recursive groups, methods, local and inline callbacks, captures, symbolic parameters and results. An unresolved explicit callee needs a valid adapter or a precise diagnostic. Never specialize a caller implicitly. |
+| G10 | Add P/generic_requirements. Consolidate P/{element_contract,shared_generics,record_projection}, L/{descriptor,projection_binding,physical_binding,physical_resolver}, C/generics, V/descriptors, types/{library_projection,library_generic}. | Bind only needed storage, lifetime, initialization, equality, key, integer and range projections. Verify ordering, forwarders, composed records, missing providers, source and installed interfaces. Inspect LLVM manifest for unintended C++ support. |
+| G11 | P/{generics,shared_generics,program}, 01_prepare_inputs/changes, L/publication, compiler/diagnostics, types/library_generic. Remove automatic fallback. | Distinguish invalid source, invalid arguments, range, forwarding, policy, unavailable implementation and absent descriptor. Remove a provider, identify binder, origin and call chain, recover after restoration. Zero implicit specialized bodies. |
+| G12 | Review all touched consumers including reference LLVM, native support, tooling and generated code. Audit compiler/{dependencies,incremental,incremental_project,generation_cleanup,symbols} and L/publication. Update specs/{metaprogramming_contract,expression_evaluation,numeric_module,authored_libraries}.md, compiler/docs/{type_dependencies,expression_dependencies}.md and both planning records. | Remove obsolete recognizers, operator lists and route controls. Verify constraint, operation, layout, body, callee, policy and installed-provider changes, deletion, failure and recovery against fresh compilation. Reconcile inventory and remaining exceptions. |
+
+## Test evidence
+
+Reuse physical_integer, physical_symbolic, physical_descriptors, physical_composition,
+compiler_capabilities/{unified_composition,unified_collections,composed_generics}
+and the expression fixtures. Group new checks under tests/generic_operations/
+for capabilities, semantic facts, integers, Elements, expressions, collections,
+records, calls, callbacks, descriptors, specialization, diagnostics and incremental
+recovery. Compare equivalent concrete, shared and explicitly specialized forms.
+Check values, stdout, stderr, status, failure state, side effects, lifetime and
+evaluation counts. Five distinct actuals should produce one shared algorithm
+or five explicitly requested physical instances, with zero accidental instances.
+Inspect prepared and lowered counts and pre-optimization C++ and LLVM definitions.
+
+Use focused local WSL checks only. Reserve complete generated matrices, the
+seven regressions, exhaustive dependency audits, preparation and lowering
+measurements, code size, descriptor overhead and the default regression suite
+on dev002 at 24 jobs for GC15. No intermediate uploads.
+
+## Evidence log
+
+The implementation gates remain open at plan publication.
