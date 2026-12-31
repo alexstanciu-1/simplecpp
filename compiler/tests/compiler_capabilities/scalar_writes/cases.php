@@ -219,15 +219,16 @@ function denied_stores(): \Generator
 	}
 }
 
-/** PHS whole-RHS step expressions have a narrower contract than discarded steps. */
+/** Captured updates use the same operation as discarded updates and expose the old or committed value. */
 function captured_cases(): \Generator
 {
-	foreach (TYPES as $type => [, $initial, , , $profile]) {
+	foreach (TYPES as $type => [$family, $initial, , , $profile]) {
+		$rule = decision($family, 'step');
 		foreach (['++' => '45', '--' => '43', 'pre++' => '55', 'pre--' => '33'] as $op => $output) {
 			$expr = str_starts_with($op, 'pre') ? substr($op, 3) . '$v' : '$v' . $op;
 			yield "capture.$type.$op" => witness("\$v $type = $initial; \$old = $expr;", $output,
-				reject: $type === 'int' ? '' : 'Update RHS requires an initialized int64 local',
-				profile: $profile, suffix: ' echo $old, $v;');
+				reject: REASONS[$rule] ?? '',
+				profile: $profile, suffix: observe_slot($type, '$old') . observe_slot($type, '$v'));
 		}
 	}
 }

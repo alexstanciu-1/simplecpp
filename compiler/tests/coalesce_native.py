@@ -44,6 +44,7 @@ def prove(work,flavor,libraries, *, quick=False):
     main+=local('items','vector<string>','[]')+f'{v}items[]="old";'+local('wrapped','nullable<vector<string>>',v+'items')
     main+=s['infer']('selected',f'{v}wrapped ?? {v}items')+f'{v}selected[0]="new";'
     main+=local('original','vector<string>',v+'wrapped')+f'if ({v}original[0]!=="old") {{return 97;}}'
+    main+=s['infer']('assigned',f'{v}none ??= 2')+f'if ((int){v}assigned!=2 || (int){v}none!=2) {{return 98;}}'
     main+='echo resolve(number(false));return 8;'
     expected=b'L0LF9L0303LF9'
     app,out=work/flavor,work/(flavor+'-out');sources = {'api':api,'main':main,'idle':fn('idle','int',[],'return 1;')}
@@ -102,7 +103,6 @@ def prove(work,flavor,libraries, *, quick=False):
         (local('n','nullable<bool>','null'),v+'n ?? '+v+'n','exact payload'),
         (local('n','nullable<int>','1'),v+'n ?? missing()','Unknown'),
         (local('n','result<int>','1'),v+'n ?? 2','nullable carrier'),
-        (local('n','nullable<int>','null'),v+'n ??= 2','Expected'),
     ]):
         bad=work/f'{flavor}-bad-{i}';write_app(bad,flavor,{'main':prefix+s['infer']('x',expr)+'return 8;'})
         got=fresh(bad,work/f'{flavor}-bad-out-{i}');assert error.lower() in got.get('error','').lower(),got

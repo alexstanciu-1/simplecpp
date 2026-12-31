@@ -833,15 +833,23 @@ final class ast_field_assignment extends ast_statement
 	public ?int $conversion /** uint16 */ = null;
 
 	/** CONSTRUCTOR */
-	public function __construct(ast_storage_root $target, ast_expression $value, int $end /** uint32 */)
+	public function __construct(ast_storage_root $target, ast_expression $value, int $end /** uint32 */,
+		?ast_condition_assignment $expression = null)
 	{
 		parent::__construct($target->start, $end);
 		$this->target = $target;
 		$this->value = $value;
-		$this->attach_children([$target, $value]);
+		if ($expression !== null) $this->attach($expression, observe: true);
+		else $this->attach_children([$target, $value]);
 	}
 
 	/** METHODS */
+	/** Use the same prepared conversion contract for field, local and indexed assignments. */
+	public function conversion(): int /** uint16 */
+	{
+		return $this->conversion ?? throw new \LogicException('Unprepared field assignment');
+	}
+
 	public function select_replacement(?replacement_mode $mode): void
 	{
 		$this->replacement = $mode;

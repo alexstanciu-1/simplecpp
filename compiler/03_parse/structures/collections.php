@@ -324,13 +324,15 @@ class ast_index_assignment extends ast_statement
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
-	public function __construct(ast_index_path $receiver, ast_expression $index, ast_expression $value, int $end /** uint32 */)
+	public function __construct(ast_index_path $receiver, ast_expression $index, ast_expression $value, int $end /** uint32 */,
+		?ast_condition_assignment $expression = null)
 	{
 		parent::__construct($receiver->start, $end);
 		$this->receiver = $receiver;
 		$this->index = $index;
 		$this->value = $value;
-		$this->attach_children([$receiver, $index, $value]);
+		if ($expression !== null) $this->attach($expression, observe: true);
+		else $this->attach_children([$receiver, $index, $value]);
 	}
 
 	/** METHODS */
@@ -393,10 +395,11 @@ final class ast_index_compound extends ast_assignment_statement
 
 	/** CONSTRUCTOR */
 	/** $end: exclusive token position after the semicolon. */
-	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
+	public function __construct(ast_index_expression $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */,
+		?ast_condition_assignment $expression = null)
 	{
 		$this->target = $target;
-		parent::__construct($target->start, $end, '', $value, assignment_intent::existing_binding, $operator);
+		parent::__construct($target->start, $end, '', $value, assignment_intent::existing_binding, $operator, $expression);
 	}
 
 	/** METHODS */

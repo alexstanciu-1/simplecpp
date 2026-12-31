@@ -831,6 +831,17 @@ trait Lowered_Hashes
 	/** Populate the destination using the resolved key and value operations. */
 	private function initialize_hash(scalar_place $slot, builtin_drop $kind, ast_expression $src): void
 	{
+		if ($src instanceof prepared_mutation) {
+			$source = $this->mutation_snapshot($src, function (scalar_place $target, $write) use ($kind, $src) {
+				$value = $this->hash_snapshot($src->type_def(), $kind, $write->value);
+				$this->function->define(scalar_opcode::collection_assign, [$target, $value]);
+				return $value;
+			});
+			$this->function->define(scalar_opcode::hash_copy, [$slot, $source]);
+			$this->function->instructions[] = new lowered_cleanup_local($kind, $slot);
+			++$this->next_guard;
+			return;
+		}
 		if ($this->construct_shared_result($src, $slot, $kind)) return;
 		if (($moved = self::moved_source($src)) !== null)
 			$src = $moved;

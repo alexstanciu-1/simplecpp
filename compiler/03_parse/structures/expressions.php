@@ -705,8 +705,14 @@ final class ast_isset_expression extends ast_expression
 	}
 }
 
-/** The detached value of a local update or a grouped coalescing indexed update. */
-final class ast_update_expression extends ast_expression
+/** One prepared write supplies its result and any continued access to the selected destination. */
+interface prepared_mutation
+{
+	public function mutation(): ast_statement;
+}
+
+/** Prefix updates preserve access to the selected destination. Postfix updates only deliver the old value. */
+final class ast_update_expression extends ast_expression implements prepared_mutation
 {
 	public function __construct(public private(set) ast_update_statement $update)
 	{
@@ -714,9 +720,15 @@ final class ast_update_expression extends ast_expression
 		$update->attach($this, observe: true);
 	}
 
+	public function mutation(): ast_statement
+	{
+		return $this->update;
+	}
+
 	public function settle_update(): void
 	{
-		$type = $this->update instanceof ast_index_update ? $this->update->target->type_def() : $this->update->local_def()->type_def();
+		$type = $this->update->selected?->type_def()
+			?? ($this->update instanceof ast_index_update ? $this->update->target->type_def() : $this->update->local_def()->type_def());
 		$this->settle_value($type, null);
 		if ($this->update->continues_destination()) $this->select_access(expression_access::replaceable);
 	}
@@ -729,7 +741,7 @@ final class ast_update_expression extends ast_expression
 }
 
 /** A numeric field write with an independent value snapshot, e.g. ($point->x += 2). */
-final class ast_property_write_expression extends ast_expression
+final class ast_property_write_expression extends ast_expression implements prepared_mutation
 {
 	public private(set) ast_property_compound|ast_property_update $write;
 
@@ -740,6 +752,11 @@ final class ast_property_write_expression extends ast_expression
 		$this->attach_children([$write]);
 	}
 
+	public function mutation(): ast_statement
+	{
+		return $this->write;
+	}
+
 	public function settle_write(): void
 	{
 		$this->settle_value($this->write->target->type_def(), null);
@@ -748,10 +765,15 @@ final class ast_property_write_expression extends ast_expression
 }
 
 /** An assignment used as an expression, e.g. while ((n = read()) >= 0). */
-final class ast_condition_assignment extends ast_expression
+final class ast_condition_assignment extends ast_expression implements prepared_mutation
 {
+	/** PREP FACTS */
+	/** Prepared fact: statement view over the operands owned by this expression. */
+	public private(set) ast_assignment_statement|ast_field_assignment|ast_index_assignment|null $write = null;
+	/** Prepared fact: RHS conversion for the committed result. */
 	public private(set) ?int $conversion /** uint16 */ = null;
 
+	/** CONSTRUCTOR */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public private(set) ast_expression $target,
 		public private(set) ast_expression $value, public private(set) ?binary_operator $operator = null)
 	{
@@ -759,35 +781,24 @@ final class ast_condition_assignment extends ast_expression
 		$this->attach_children([$target, $value]);
 	}
 
-	/** Follow only predicate operators up to the controlling statement. */
-	public function in_condition(): bool
+	/** METHODS */
+	public function mutation(): ast_statement
 	{
-		$node = $this;
-		while (true) {
-			$parent = $node->parent;
-			if ($parent instanceof ast_binary_expression) {
-				if (!($parent->operator->lazy() || in_array($parent->operator, [
-					binary_operator::equal, binary_operator::not_equal, binary_operator::identical, binary_operator::not_identical,
-					binary_operator::less, binary_operator::less_equal, binary_operator::greater, binary_operator::greater_equal,
-				], true))) break;
-			} elseif (!($parent instanceof ast_not_expression || $parent instanceof ast_isset_expression)) break;
-			$node = $parent;
-		}
-		return (($parent instanceof ast_if_arm || $parent instanceof ast_tested_loop) && $parent->condition === $node)
-			|| ($parent instanceof ast_for_statement && ($parent->conditions[array_key_last($parent->conditions)] ?? null) === $node);
+		return $this->write ?? throw new \LogicException('Assignment is not prepared');
 	}
 
-	public function settle_assignment(ast_local_declaration $local, int $conversion /** uint16 */): void
+	public function settle_assignment(ast_assignment_statement|ast_field_assignment|ast_index_assignment $write, int $conversion /** uint16 */): void
 	{
-		$this->target->settle_local($local, unknown: true);
-		$this->settle_value($local->type_def(), null);
+		$this->settle_value($this->target->type_def(), null);
 		$this->select_access(expression_access::replaceable);
+		$this->write = $write;
 		$this->conversion = $conversion;
 	}
 
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
+		$this->write = null;
 		$this->conversion = null;
 	}
 }

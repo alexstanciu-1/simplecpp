@@ -589,6 +589,20 @@ trait Lowered_Carriers
 			$this->map_read($lookup, $destination);
 			return;
 		}
+		if ($source instanceof prepared_mutation && $conversion === value_conversion::identity) {
+			$snapshot = $this->mutation_snapshot($source, function (scalar_place $target, $write) {
+				if ($write->string_append ?? false) {
+					$this->append_carried_string($write, $target);
+					return $target;
+				}
+				$commit = fn() => $this->write_nullable_string($target, $write->value, $write->conversion());
+				if (($write->operator ?? null) === binary_operator::coalesce) $this->write_absent_carrier($target, $commit);
+				else $commit();
+				return $target;
+			});
+			$this->function->instructions[] = new lowered_nullable_string_write($destination, $snapshot);
+			return;
+		}
 		if ($source->checked_result !== null && $conversion === value_conversion::identity) {
 			$this->function->instructions[] = new lowered_nullable_string_write($destination, $this->checked_record_payload($source));
 			return;
@@ -891,16 +905,10 @@ trait Lowered_Carriers
 			});
 			return $out;
 		}
-		if ($source instanceof ast_condition_assignment) {
-			$slot = $this->reference($source->target);
-			$this->function->store($slot, $this->carrier_value($slot->type, $source->value, $source->conversion));
-			return $slot;
-		}
 		if ($source instanceof ast_field_expression || $source instanceof ast_name_expression || ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return $this->reference($source);
-		if ($source instanceof ast_property_write_expression) return $this->numeric_field_snapshot($source);
-		if ($source instanceof ast_update_expression && $source->update::class === ast_update_statement::class) {
+		if ($source instanceof prepared_mutation) {
 			$place = $this->function->place($this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source));
-			$this->function->store($place, $this->update_local($source->update));
+			$this->function->store($place, $this->mutation_word($source));
 			return $place;
 		}
 		if ($source instanceof ast_match_expression || $source instanceof ast_ternary_expression) {

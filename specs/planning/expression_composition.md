@@ -48,13 +48,6 @@ See [inputs, types and infrastructure](expression_review/boundaries.md), [parser
 Both scanner controls and repository checks passed locally. The default profile reported 7,976 expression candidates across 457 PHP units and templates. The staged Runtime 2 profile reported 7,901 across 456. Their combined envelope has 6,087 distinct temporary rows. No permanent permissions were granted. An isolated fixture passed with its exact allowance and failed under strict mode, a new generated parent lookup and retirement of the original dispatch. Both concrete dependency profiles retained their previous counts.
 
 A callback invoked directly in a condition produced an undeclared fn_callback in C++ while a local worked. Both LLVM 2 forms produced Y7. E11 owns the corresponding emitter check. Ordinary indexed update expressions currently enter a lowering path that assumes conditional assignment. Guard this transition until E06. The census records candidates, including legitimate syntax. E12 must account for the dispositions and remaining restrictions before qualification.
-### E01 inventory
-
-See [inputs, types and infrastructure](expression_review/boundaries.md), [parser and preparation](expression_review/front.md), [lowering](expression_review/lowering.md), [emission and publication](expression_review/back.md) and [fixture migration](expression_review/negative.md). These baseline locations precede the implementation changes. Use the [scanner](../../compiler/docs/expression_dependencies.md) for current lines.
-
-Both scanner controls and repository checks passed locally. The default profile reported 7,976 expression candidates across 457 PHP units and templates. The staged Runtime 2 profile reported 7,901 across 456. Their combined envelope has 6,087 distinct temporary rows. No permanent permissions were granted. An isolated fixture passed with its exact allowance and failed under strict mode, a new generated parent lookup and retirement of the original dispatch. Both concrete dependency profiles retained their previous counts.
-
-A callback invoked directly in a condition produced an undeclared fn_callback in C++ while a local worked. Both LLVM 2 forms produced Y7. E11 owns the corresponding emitter check. Ordinary indexed update expressions currently enter a lowering path that assumes conditional assignment. Guard this transition until E06. The census records candidates, including legitimate syntax. E12 must account for the dispositions and remaining restrictions before qualification.
 
 ### E02 prepared facts
 
@@ -79,3 +72,11 @@ All 15 focused checks passed locally including same-file reset, invalid operands
 A writable field now publishes replacement permission after owner and lifetime checks. A live indexed projection requires scoped element access, separate from read and replacement. Managed siblings no longer block a scalar field store. The receiver is retained when needed. A literal or lexical read can preserve a selected inline slot, while an effectful call remains unproven even when it returns a reference. Reference calls forward the original slot across nested calls.
 
 All 20 focused CTests passed locally. C++ and freshly staged LLVM 2 agreed on managed field writes and copy isolation (`0:2:3:new:0:old`), nested reference calls (`SSS77`) and bounds failure after one index evaluation. Incremental edits and recovery passed. PHP, C++ and JS preparation repeated successfully with cleared access facts. This does not grant an escaping reference to a collection element or relax inline RHS invalidation.
+
+### E06 mutation results
+
+Existing assignment, property and update nodes expose the prepared operation through `prepared_mutation`. A continuation selects its original destination once. Each step commits separately and a later failure leaves prior commits intact. Numeric operations use the existing conversion and update workers. Managed assignments preserve an independent incoming value, including a retained shared owner before retirement. A discarded unique replacement does not require a copy. Captured byte updates now keep their changed local beyond the output operand's lexical scope.
+
+The focused C++ and freshly staged LLVM 2 fixtures cover assignments and updates, both optional branches, failed RHS after an inner commit, single receiver and key evaluation, shared identity, isolated text, record, vector and hash snapshots, and incremental rejection and recovery. Additional paired probes covered nullable text, discarded unique chains, provider and native indexed text, fixed byte assignment, narrow indexed integers and hash replacement during fallback. LLVM 2 reported `hash_missing_key` when a continued compound RHS removed the key.
+
+Indexed result restrictions still include borrowed or nullable receivers, text continuations, fixed-array continuations and storage without a supported snapshot path. Keep these visible in the E09 and E12 reviews. The ordinary property-update path still requires numeric storage. Branch-selected destinations are E07.

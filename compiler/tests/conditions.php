@@ -88,6 +88,11 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 		. 'if (' . $x . '=nextInt(2)) echo ' . $x . ';'
 		. 'if (' . $x . '=nextInt(1)) return 3; echo ' . $x . ';'
 		. $decl('text', 'string', '"old"') . 'if ((' . $var('text') . '="0")) return 2;echo ' . $var('text') . ';return 8;';
+	$nested = $fn('setFlag', $p, 'int', 'if ((' . $var('flag') . '=true)) return 3;return 0;')
+		. $decl('x', 'int', '0') . 'echo (' . $x . '=1); if ((' . $x . '=(' . $x . '=2))) echo ' . $x . ';'
+		. 'echo setFlag(false);return 8;';
+	$fixtures[$flavor->name . '_nested_assignment'] = ['cpp' => Lowered_Cpp_Program::standalone($prepare($nested)),
+		'stdout_hex' => bin2hex('123')];
 	$assigned = $prepare($source);
 	$assigned_cpp = Lowered_Cpp_Program::standalone($assigned);
 	$fixtures[$flavor->name . '_assignment'] = ['cpp' => $assigned_cpp, 'stdout_hex' => bin2hex('NN0N-1N33BN0N1N00')];
@@ -145,9 +150,6 @@ foreach ([flavor::cpp, flavor::php, flavor::js] as $flavor)
 	verify(Lowered_Cpp_Program::standalone($again) === $cpp && $again->body()->statement_visits === $visits, 'Reset/reprepare differs');
 	foreach ([
 		['if ((' . $x . '=1)) {} return 8;', 'existing local'],
-		[$decl('x', 'int', '0') . 'echo (' . $x . '=1); return 8;', 'control-statement condition'],
-		[$decl('x', 'int', '0') . 'if ((' . $x . '=(' . $x . '=1))) {}return 8;', 'control-statement condition'],
-		[$fn('bad', $p, 'bool', 'if ((' . $var('flag') . '=true)) return true;return false;') . 'return 8;', 'declared local'],
 		['if (null) {} return 8;', 'Unsupported condition type'],
 		[$fn('nothing', '', 'void', '') . 'if (nothing()) {} return 8;', 'Void call'],
 		['if (false) { missing(); } return 8;', 'Unknown function'],

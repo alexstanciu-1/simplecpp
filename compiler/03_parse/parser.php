@@ -1322,11 +1322,15 @@ final class Parser
 		$depth = 0;
 		$prefix = $c->is(token_kind::increment) || $c->is(token_kind::decrement);
 		$nullable = $flavor === flavor::php && $c->is(token_kind::variable) && $next === token_kind::question;
+		$grouped = $c->is(token_kind::lparen) || ($prefix && $next === token_kind::lparen);
 		for ($i = $start; isset($tokens[$i]); ++$i) {
 			$kind = $tokens[$i]->kind;
 			if ($depth === 0) {
 				if ($kind === $terminator || ($terminator === null && in_array($kind, [token_kind::comma, token_kind::semicolon, token_kind::rparen], true))) break;
-				if ($kind === token_kind::assign || binary_operator::compound($kind) !== null) return null;
+				if ($kind === token_kind::assign || binary_operator::compound($kind) !== null) {
+					if ($grouped) break;
+					return null;
+				}
 				if ($kind === token_kind::colon || ($kind === token_kind::question && !$nullable)) {
 					$nullable = $prefix = false;
 					break;
@@ -1342,7 +1346,7 @@ final class Parser
 			if (in_array($kind, [token_kind::lparen, token_kind::lbracket, token_kind::lbrace], true)) ++$depth;
 			if (in_array($kind, [token_kind::rparen, token_kind::rbracket, token_kind::rbrace], true)) --$depth;
 		}
-		if ($prefix || $nullable) return null;
+		if (($prefix && !$grouped) || $nullable) return null;
 		$value = $this->value();
 		$end = $this->statement_end($terminator);
 		return $value instanceof ast_call_expression ? new ast_call_statement($start, $end, $value) : new ast_discard_statement($value, $end);
@@ -1628,7 +1632,11 @@ final class Parser
 		$c = $this->cursor;
 		if (!$python && ($c->is(token_kind::increment) || $c->is(token_kind::decrement))) {
 			$operator = $this->take_update_operator();
-			$left = $this->update_value($this->primary(), $start, $operator, false);
+			$operand = $this->primary();
+			while ($c->is(token_kind::increment) || $c->is(token_kind::decrement)) {
+				$operand = $this->update_value($operand, $operand->start, $this->take_update_operator(), true);
+			}
+			$left = $this->update_value($operand, $start, $operator, false);
 		} else {
 			$left = $python && $c->keyword('not')
 				? $this->python_not($minimum_precedence) : $this->primary(argument_operand: $argument_operand);
@@ -1653,8 +1661,7 @@ final class Parser
 			$kind = $this->cursor->tokens->tokens[$this->cursor->position()]->kind;
 			if (!$python && $minimum_precedence <= 1 && ($kind === token_kind::assign || $this->compound_operator() !== null)) {
 				$operator = $this->compound_operator();
-				if ($grouped && (($left instanceof ast_index_expression && $operator === binary_operator::coalesce)
-					|| ($left instanceof ast_field_expression && $operator !== null))) break;
+				if ($grouped && $left instanceof ast_index_expression && $operator === binary_operator::coalesce) break;
 				$this->check_write_receiver($left);
 				$c->take($kind, 'assignment operator');
 				$rhs = $this->value(1);
@@ -2786,11 +2793,6 @@ final class Parser
 				$write = new ast_index_compound($value, $fallback, binary_operator::coalesce, $end);
 				$operator = $this->take_update_operator();
 				return new ast_update_expression(new ast_index_update($start, $c->position(), $write, $operator, true));
-			}
-			if (!$python && $value instanceof ast_field_expression && ($operator = $this->compound_operator()) !== null && !$operator->lazy()) {
-				$this->check_write_receiver($value);
-				$write = $this->property_compound($value, $operator, null);
-				return new ast_property_write_expression($write, $start, $c->take(token_kind::rparen, ') after compound assignment') + 1);
 			}
 			if ($python && $c->is(token_kind::comma)) {
 				$elements = [$value];

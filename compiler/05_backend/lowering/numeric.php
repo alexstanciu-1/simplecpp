@@ -192,7 +192,7 @@ trait Lowered_Numeric
 		if (!$source->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($source)) !== null) {
 			return $this->function->load($slot);
 		}
-		if ($source instanceof ast_property_write_expression) return $this->numeric_field_write_value($source);
+		if ($source instanceof prepared_mutation) return $this->mutation_word($source);
 		if ($source instanceof ast_binary_expression && $source->numeric_execution === numeric_execution::native_floating) {
 			return $this->value($source);
 		}

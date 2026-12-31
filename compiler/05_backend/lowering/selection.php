@@ -313,17 +313,12 @@ trait Lowered_Selection
 				return;
 			}
 			if ($e->byte_truth) {
-				if ($e instanceof ast_condition_assignment) {
-					if ($e->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($e);
-					$source = $this->string_operand($e->value);
-					$slot = $this->reference($e->target);
-					$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $slot, $source);
-				} else $slot = $this->string_operand($e);
+				$slot = $this->string_operand($e);
 				$this->function->instructions[] = new lowered_branch('ne', $this->byte_truth($e, $slot), 0, $yes, $no);
 				return;
 			}
 			if ($type->scalar_kind() === value_kind::floating) {
-				$operand = new lowered_runtime_argument('float64_bits', $e instanceof ast_condition_assignment ? $this->value($e) : $this->float_operand($e));
+				$operand = new lowered_runtime_argument('float64_bits', $this->float_operand($e));
 				$this->function->instructions[] = new lowered_branch('ne', $this->native_truth($type, $operand, cpp_adapter_mode::value), 0, $yes, $no);
 				return;
 			}

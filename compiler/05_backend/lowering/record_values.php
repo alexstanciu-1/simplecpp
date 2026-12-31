@@ -406,6 +406,13 @@ trait Lowered_Record_Values
 	{
 		if ($source instanceof ast_new_expression) $source = $source->archive_factory ?? $source;
 		$source = $this->awaited_operand($source);
+		if ($source instanceof prepared_mutation) {
+			return $this->mutation_snapshot($source, function (scalar_place $target, $write) {
+				$value = $this->stage_record($this->record_source($write->value));
+				$this->copy_record($target, $value);
+				return $value;
+			});
+		}
 		if (self::plain_record_lookup($source)) {
 			$slot = $this->record_slot($source->type_def());
 			$this->coalesce_hash_record($slot, $source);

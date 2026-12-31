@@ -1058,6 +1058,20 @@ interface index_write_type
 		?string $rhs_steps = null): string;
 }
 
+/** Inline indexing uses a fixed logical bound and reserves backing bytes even for an empty dimension. */
+interface fixed_index_storage_type extends indexed_collection_type, index_write_type
+{
+	public type_definition $element {
+		get;
+	}
+	public int $extent /** int64 */ {
+		get;
+	}
+	public int $bytes /** uint32 */ {
+		get;
+	}
+}
+
 /** An ordinary indexed store may create a missing entry and structurally change the collection. */
 interface inserting_index_store_type extends index_write_type
 {

@@ -558,11 +558,27 @@ trait Lowered_String_Output
 		return $this->materialize_string($expr, $conversion);
 	}
 
+	/** Capture the committed text in independent storage before the next operand runs. */
+	private function mutation_text(ast_expression $expression): scalar_place
+	{
+		$write = $expression->mutation();
+		if ($write instanceof ast_index_assignment || $write instanceof ast_index_compound) return $this->indexed_text_result($write);
+		return $this->mutation_snapshot($expression, function (scalar_place $slot, $step) {
+			if ($step instanceof ast_assignment_statement && $step->string_append) $this->append_string_compound($slot, $step);
+			else {
+				$conversion = $step->conversion();
+				$this->replace_string($slot, $step->value, $conversion, $step->replacement);
+			}
+			return $this->copy_string_slot($slot);
+		});
+	}
+
 	/** Borrow a selected string only after its compact carrier has been checked. */
 	private function selected_string_operand(ast_expression $expr): ?scalar_place
 	{
 		$selected = $this->staged_operands[spl_object_id($expr)] ?? null;
 		if ($selected?->type === 'string') return $selected;
+		if ($expr instanceof prepared_mutation) return $this->mutation_text($expr);
 		$carrier = $expr->checked_result;
 		return $carrier instanceof aggregate_result_type_definition && $carrier->has_reserved_text_alternatives()
 			? $this->checked_record_payload($expr) : null;

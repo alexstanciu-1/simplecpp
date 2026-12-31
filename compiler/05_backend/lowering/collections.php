@@ -244,8 +244,46 @@ trait Lowered_Collections
 		return $slot;
 	}
 
+	/** Publish an independent string only after the checked write has succeeded. */
+	private function indexed_text_result(ast_index_assignment|ast_index_compound $write): scalar_place
+	{
+		$out = $this->string_literal_slot('');
+		$this->scoped(function () use ($write, $out) {
+			$append = $write instanceof ast_index_compound;
+			$target = $append ? $write->target : $write;
+			$receiver = $target->receiver;
+			$type = $receiver->member_type();
+			$store = $append ? $write->store_call : $write->collection_call;
+			if ($append && $store) {
+				$this->provider_update($write, $out);
+				return;
+			}
+			$hash = self::string_hash($type);
+			if ($append && $hash && $write->prepared_root === null) {
+				$this->text_hash_compound($write, $type, $out);
+				return;
+			}
+			if ($store) $select = $this->collection_destination($receiver);
+			elseif ($write->prepared_root !== null) $select = $this->nested_collection_selector($receiver, $write->prepared_root);
+			else {
+				$table = $this->collection_place($receiver);
+				$select = static fn() => $table;
+			}
+			$key = $this->hash_key($target->index);
+			if ($append) {
+				$this->append_indexed_text($write, $key, $select, $hash, $out);
+				return;
+			}
+			$this->replace_string($out, $write->value, $store?->conversion(1) ?? $write->conversion(), null);
+			if ($store) $this->emit_bound_call($store, $this->published_direct_signature($store), null, $select(), null, null, [$key, $out]);
+			elseif ($hash) $this->set_text_entry($type, $select(), $key, $out);
+			else $this->function->define(scalar_opcode::vector_set, [$select(), $key, $out]);
+		});
+		return $out;
+	}
+
 	/** Read an owned snapshot before effects, then use the provider's checked replacement operation. */
-	private function provider_update(ast_index_update|ast_index_compound $site): void
+	private function provider_update(ast_index_update|ast_index_compound $site, ?scalar_place $text_result = null): void
 	{
 		$entry = $site->target;
 		$select = $this->collection_destination($entry->receiver);
@@ -291,59 +329,136 @@ trait Lowered_Collections
 			$item = $this->indexed_integer_result($site, $old, $type);
 		}
 		$this->emit_bound_call($store, $signature, null, $select(), null, null, [$key, $item]);
+		if ($text_result !== null) $this->store_string($text_result, $item, owned: true);
 	}
 
-	/** A coalescing update owns one parent and saved key through insertion and the postfix store. */
-	private function coalescing_index_update(ast_index_update $update, bool $consume): int|string
+	/**
+	 * Keep a checked collection path and its evaluated key through every committed step.
+	 * @param list<ast_assignment_statement|ast_update_statement> $steps
+	 */
+	private function indexed_write_value(ast_index_assignment|ast_index_update|ast_index_compound $write,
+		array $steps /** list<ast_assignment_statement|ast_update_statement> */, bool $consume, ast_index_expression $target): int|string
 	{
-		$write = $update->coalescing_write;
-		$entry = $write->target;
-		$receiver = $entry->receiver;
-		$store = $write->store_call;
-		$result = $consume ? $this->function->place() : null;
-		$this->begin_flow();
-		$this->scoped(function () use ($update, $write, $entry, $receiver, $store, $result) {
-			if ($store !== null || $receiver instanceof ast_index_expression) {
-				$select = $store !== null ? $this->collection_destination($receiver)
-					: $this->nested_collection_selector($receiver, $write->prepared_root);
-				$key = $this->hash_key($entry->index);
-				$owner = $select();
+		if ($write instanceof ast_index_update && $write->coalescing_write !== null) {
+			array_unshift($steps, $write);
+			$write = $write->coalescing_write;
+		}
+		$conditional = $write instanceof ast_index_compound && $write->operator === binary_operator::coalesce;
+		if ($conditional) $this->begin_flow();
+		$out = $consume ? $this->function->place() : null;
+		$this->scoped(function () use ($write, $steps, $conditional, $out, $target) {
+			$plain = $write instanceof ast_index_assignment;
+			$element = $target->type_def();
+			$store = $plain ? $write->collection_call : $write->store_call;
+			[$read, $commit] = $this->indexed_word_destination($target, $store, $write->prepared_root);
+			if ($plain) {
+				$value = $this->word_operand($element, $write->value, $store?->conversion(1) ?? $write->conversion());
+				$commit($value, false);
+			} elseif ($conditional && $target->position_probe === null && native_index_layout::of($target->receiver->member_type()) !== native_index_layout::table) {
+				$value = $read();
+			} elseif ($conditional) {
+				// The fallback may relocate storage. Keep the saved selectors, never an interior address.
+				$missing = $this->label('absent');
+				$done = $this->label('selected');
+				$selected = $this->function->place();
+				$this->scoped(fn() => $this->function->store($selected, $read($missing)));
+				$this->jump($done);
+				$this->function->instructions[] = $missing;
+				$this->scoped(function () use ($write, $element, $selected, $commit) {
+					$item = $this->word_operand($element, $write->value, $write->conversion());
+					$commit($item, false);
+					$this->function->store($selected, $item);
+				});
+				$this->jump($done);
+				$this->function->instructions[] = $done;
+				$value = $this->function->load($selected);
 			} else {
-				$owner = $this->collection_place($receiver);
-				$key = $this->hash_key($entry->index);
+				$old = $read();
+				$value = $this->indexed_integer_result($write, $old, $element);
+				$commit($value, $write instanceof ast_index_compound);
 			}
-			$absent = $this->label('initialize_counter');
-			$done = $this->label('counter_updated');
-			$find = function (?lowered_label $missing = null) use ($owner, $entry, $key, $store): scalar_place {
-				if ($store !== null) return $this->provider_slot($owner, $entry, $key, $missing);
-				if ($missing !== null) $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$owner, $key]), $missing);
-				$slot = $this->function->temporary_place('i64');
-				$this->function->instructions[] = new lowered_hash_slot($owner, $key, $slot);
-				return $slot;
-			};
-			$step = function (scalar_place $destination) use ($update, $entry, $result) {
-				$old = $this->update_slot($update, $destination, $entry->type_def());
-				if ($result !== null) $this->function->store($result, $old);
-			};
-			$this->scoped(fn() => $step($find($absent)));
-			$this->jump($done);
-			$this->function->instructions[] = $absent;
-			$this->scoped(function () use ($write, $entry, $owner, $key, $store, $find, $step) {
-				if ($store !== null) {
-					$signature = $this->published_direct_signature($store);
-					$args = $this->arguments($store, $signature, true, saved: [$key]);
-					$this->emit_bound_call($store, $signature, null, $owner, null, null, $args);
-				} else {
-					$value = $this->word_operand($entry->type_def(), $write->value, $write->conversion());
-					$this->function->define(scalar_opcode::hash_set, [$owner, $key, $value]);
+			$result = $write instanceof ast_index_update && $write->postfix ? $old : $value;
+			if ($steps) {
+				$slot = $this->function->place();
+				$this->function->store($slot, $value);
+				foreach ($steps as $step) {
+					$result = $this->apply_slot_mutation($step, $slot, $element);
+					$commit($this->function->load($slot), $step instanceof ast_assignment_statement && $step->operator !== null);
 				}
-				// Insertion may relocate the leaf storage. Select it with the original key.
-				$step($find());
-			});
-			$this->jump($done);
-			$this->function->instructions[] = $done;
+			}
+			if ($out !== null) $this->function->store($out, $result);
 		});
-		return $result !== null ? $this->function->load($result) : 0;
+		return $out !== null ? $this->function->load($out) : 0;
+	}
+
+	/**
+	 * Bind the owner and key once. Each read or replacement reselects the current nested storage.
+	 * @return array{\Closure,\Closure}
+	 */
+	private function indexed_word_destination(ast_index_expression $target, ?ast_collection_call $store, ?ast_storage_root $root): array
+	{
+		$receiver = $target->receiver;
+		$type = $receiver->member_type();
+		if ($store !== null) {
+			$select = $this->collection_destination($receiver);
+			$key = $this->hash_key($target->index);
+			$signature = $this->published_direct_signature($store);
+			$read = function (?lowered_label $missing = null) use ($select, $target, $key) {
+				if ($missing !== null) return $this->function->load($this->provider_slot($select(), $target, $key, $missing));
+				$call = $target->collection_call;
+				return $this->emit_bound_call($call, $this->published_direct_signature($call), null, $select(), null, null, [$key]);
+			};
+			$commit = function (int|string $value, bool $check) use ($store, $signature, $select, $target, $key) {
+				$owner = $select();
+				if ($check && $target->position_probe !== null) {
+					$this->provider_slot($owner, $target, $key);
+				}
+				$this->emit_bound_call($store, $signature, null, $owner, null, null, [$key, $value]);
+			};
+			return [$read, $commit];
+		}
+		if ($type instanceof fixed_index_storage_type) {
+			$base = $this->fixed_source($receiver);
+			$slot = $this->fixed_element($base, $type, $this->value($target->index));
+			return [
+				fn() => $this->function->define(scalar_opcode::byte_load, [$slot]),
+				fn($value) => $this->function->define(scalar_opcode::byte_store, [$slot, $value]),
+			];
+		}
+		$hash = native_index_layout::of($type) === native_index_layout::table;
+		if ($root !== null) $select = $this->nested_collection_selector($receiver, $root);
+		else {
+			$table = vector_storage_kind::of($type) === vector_storage_kind::integers
+				? $this->pack($receiver) : $this->collection_place($receiver);
+			$select = static fn() => $table;
+		}
+		$key = $hash ? $this->hash_key($target->index) : $this->value($target->index);
+		if (!$hash && ($word = self::sequence_word_kind($target->type_def())) !== null) {
+			$read = function () use ($type, $select, $key, $word) {
+				$slot = $this->function->temporary_place($word);
+				$this->sequence_op(sequence_action::select, $type, $select(), $slot, $key);
+				return $this->function->load($slot);
+			};
+			$commit = function (int|string $value) use ($type, $select, $key, $word) {
+				$item = $this->function->place($word);
+				$this->function->store($item, $value);
+				$this->sequence_op(sequence_action::set, $type, $select(), $item, $key);
+			};
+			return [$read, $commit];
+		}
+		$read = function (?lowered_label $missing = null) use ($select, $hash, $key) {
+			$table = $select();
+			if ($hash && $missing !== null) $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$table, $key]), $missing);
+			$op = $hash ? scalar_opcode::hash_at : ($table instanceof scalar_place ? scalar_opcode::vector_at : scalar_opcode::pack_at);
+			return $this->function->define($op, [$table, $key]);
+		};
+		$commit = function (int|string $value, bool $check) use ($select, $hash, $key) {
+			$table = $select();
+			if ($hash && $check) $this->function->define(scalar_opcode::hash_at, [$table, $key]);
+			$op = $hash ? scalar_opcode::hash_set : ($table instanceof scalar_place ? scalar_opcode::vector_set : scalar_opcode::pack_set);
+			$this->function->define($op, [$table, $key, $value]);
+		};
+		return [$read, $commit];
 	}
 
 	/** Stabilize the receiver before evaluating the index, then observe the current header. */
@@ -420,7 +535,7 @@ trait Lowered_Collections
 	{
 		$src = $this->awaited_operand($src);
 		$integer_vector = vector_storage_kind::of($src->type_def()) === vector_storage_kind::integers;
-		if (($src instanceof ast_call_expression && $src->reference_origin() === null)
+		if ($src instanceof prepared_mutation || ($src instanceof ast_call_expression && $src->reference_origin() === null)
 			|| ($src instanceof ast_index_expression && $integer_vector && native_index_layout::of($src->receiver->type_def()) === native_index_layout::table)
 			|| $src instanceof ast_collection_expression || $src instanceof ast_keyed_collection_expression) {
 			if ($integer_vector) {
@@ -881,7 +996,7 @@ trait Lowered_Collections
 	}
 
 	/** Copy a checked string before the RHS and reacquire its slot only at write-back. */
-	private function append_indexed_text(ast_index_compound $site, scalar_place|int|string $key, \Closure $select, bool $hash): void
+	private function append_indexed_text(ast_index_compound $site, scalar_place|int|string $key, \Closure $select, bool $hash, ?scalar_place $result = null): void
 	{
 		if ($site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 		$item = $this->function->place('string');
@@ -895,8 +1010,9 @@ trait Lowered_Collections
 		if ($hash) {
 			$destination = $this->function->temporary_place('string');
 			$this->function->instructions[] = new lowered_hash_slot($select(), $key, $destination);
-			$this->function->instructions[] = new lowered_string_transfer(string_transfer::move, $destination, $item);
+			$this->store_string($destination, $item, owned: $result === null);
 		} else $this->function->define(scalar_opcode::vector_set, [$select(), $key, $item]);
+		if ($result !== null) $this->store_string($result, $item, owned: true);
 	}
 
 	/** Probe the selected leaf, then repeat the same checked parent path after the RHS. */
@@ -1017,9 +1133,10 @@ trait Lowered_Collections
 		}
 		$element = $target->type_def();
 		if (($site instanceof ast_index_update || $site->calculates_value()) && Lowered_Declarations::subword_integer($element)
-			&& (($layout === native_index_layout::dense && ($word = self::sequence_word_kind($element)) !== null)
+			&& (($layout === native_index_layout::dense && self::sequence_word_kind($element) !== null)
 				|| ($layout === native_index_layout::table && self::word_hash_storage($type) !== null))) {
-			$this->narrow_index_mutation($site, $word ?? null);
+			[$read, $commit] = $this->indexed_word_destination($target, null, $site->prepared_root);
+			$commit($this->indexed_integer_result($site, $read(), $element), $site instanceof ast_index_compound);
 			return;
 		}
 		$hash = self::native_integer_hash($type);
@@ -1050,36 +1167,6 @@ trait Lowered_Collections
 		$this->function->define($hash !== null ? scalar_opcode::hash_set : scalar_opcode::vector_set, [$table, $key, $item]);
 	}
 
-	/** Use a typed sequence layout, or the hash word operations when no sequence layout applies. */
-	private function narrow_index_mutation(ast_index_compound|ast_index_update $site, ?string $word): void
-	{
-		$target = $site->target;
-		$receiver = $target->receiver;
-		$type = $receiver->type_def();
-		$select = $site->prepared_root !== null ? $this->nested_collection_selector($receiver, $site->prepared_root) : null;
-		$table = $select === null ? ($word === null ? $this->scalar_collection_operand($receiver) : $this->sequence_source($receiver)) : null;
-		$key = $word === null ? $this->hash_key($target->index) : $this->value($target->index);
-		$table ??= $select();
-		if ($word === null) {
-			$old = $this->function->define(scalar_opcode::hash_at, [$table, $key]);
-		} else {
-			$selected = $this->function->temporary_place($word);
-			$this->sequence_op(sequence_action::select, $type, $table, $selected, $key);
-			$old = $this->function->load($selected);
-		}
-		$value = $this->indexed_integer_result($site, $old, $target->type_def());
-		// Resolve the storage again after the RHS may have replaced it.
-		if ($site instanceof ast_index_compound && $select !== null) $table = $select();
-		if ($word === null) {
-			if ($site instanceof ast_index_compound) $this->function->define(scalar_opcode::hash_at, [$table, $key]);
-			$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
-		} else {
-			$item = $this->function->place($word);
-			$this->function->store($item, $value);
-			$this->sequence_op(sequence_action::set, $type, $table, $item, $key);
-		}
-	}
-
 	/** Apply the scalar operation in scratch storage, independent of the selected collection place. */
 	private function indexed_integer_result(ast_index_compound|ast_index_update $site, int|string $old, type_definition $element): string
 	{
@@ -1091,7 +1178,7 @@ trait Lowered_Collections
 	}
 
 	/** Keep the old value and key alive across the RHS, then check presence again before setting. */
-	private function text_hash_compound(ast_index_compound $site, hash_type_definition $type): void
+	private function text_hash_compound(ast_index_compound $site, hash_type_definition $type, ?scalar_place $result = null): void
 	{
 		if (!$site->string_append || $site->conversion() !== value_conversion::identity) Scalar_Lowering::unsupported($site);
 		$table = $this->collection_place($site->target->receiver);
@@ -1111,6 +1198,7 @@ trait Lowered_Collections
 		$this->function->instructions[] = new lowered_runtime_call('set', $header, [
 			new lowered_runtime_argument($table->type . '_ref', $table), $key_arg, new lowered_runtime_argument('string', $item),
 		], null, native_access::method);
+		if ($result !== null) $this->store_string($result, $item, owned: true);
 	}
 
 	/** Open an owned native vector slot before any operation that can fail while filling it. */

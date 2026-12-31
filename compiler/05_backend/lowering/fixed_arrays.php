@@ -98,9 +98,9 @@ trait Lowered_Fixed_Arrays
 		unset($this->breaks[$id], $this->continues[$id]);
 	}
 
-	private function fixed_element(scalar_place $base, fixed_array_type $type, int|string $index): scalar_place
+	private function fixed_element(scalar_place $base, fixed_index_storage_type $type, int|string $index): scalar_place
 	{
-		$stride = $type->element instanceof fixed_array_type ? $type->element->bytes : 1;
+		$stride = $type->element instanceof fixed_index_storage_type ? $type->element->bytes : 1;
 		$id = $this->function->define(scalar_opcode::bytes_index, [$base, $index, $type->extent, $stride]);
 		return new scalar_place($id, 'bytes_' . $stride);
 	}

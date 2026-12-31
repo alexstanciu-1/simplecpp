@@ -285,7 +285,9 @@ final class Compilation_Inspection
 			$row->field('kind', $value->update->postfix ? 'postfix_update' : 'prefix_update');
 			if ($value->update instanceof ast_index_update) {
 				$row->field('target', self::value($value->update->target));
-				$row->field('fallback', self::value($value->update->coalescing_write->value));
+				if ($value->update->coalescing_write !== null) $row->field('fallback', self::value($value->update->coalescing_write->value));
+			} elseif ($value->update->selected !== null) {
+				$row->field('target', self::value($value->update->selected));
 			} else $row->field('id', $value->update->local_def()->storage_id());
 			$row->field('operator', $value->update->operator->name);
 		}
@@ -295,7 +297,9 @@ final class Compilation_Inspection
 		}
 		if ($value instanceof ast_condition_assignment) {
 			$row->field('kind', 'condition_assignment');
-			$row->field('target', $value->target->local_def()->storage_id());
+			$row->field('target', $value->target instanceof ast_name_expression && $value->target->local_binding() !== null
+				? $value->target->local_binding()->storage_id() : self::value($value->target));
+			if ($value->operator !== null) $row->field('operator', $value->operator->name);
 			$row->field('conversion', value_conversion::name($value->conversion));
 			$row->field('value', self::value($value->value));
 		}

@@ -261,11 +261,7 @@ trait Scalar_Expressions
 			&& $value->left instanceof ast_index_expression && $value->left->coalescing_lookup !== null
 			&& ($value->type_def()->signed_word_scalar() || $value->type_def()->scalar_kind() === value_kind::boolean || Physical_Storage::byte_member($value->type_def()))) return $this->coalesce_hash_word($value);
 		if ($value instanceof ast_this_expression && $value->type_def() instanceof enum_type_definition) return $this->function->load($this->reference($value));
-		if ($value instanceof ast_update_expression && $value->update::class === ast_update_statement::class) return $this->update_local($value->update);
-		if ($value instanceof ast_update_expression && $value->update instanceof ast_index_update) {
-			return $this->coalescing_index_update($value->update, consume: true);
-		}
-		if ($value instanceof ast_property_write_expression) return $this->numeric_field_write_value($value);
+		if ($value instanceof prepared_mutation) return $this->mutation_word($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
 			&& ($this->carrier_name($value->left->type_def()) !== null || self::error_type($value->left->type_def()) === 'result_int64'
 				|| ($value->type_def()->scalar_kind() === value_kind::boolean && self::native_scalar_result($value->left->type_def())))) return $this->coalesce_scalar($value);
@@ -288,13 +284,6 @@ trait Scalar_Expressions
 			$out = $this->function->place();
 			$this->boxed_operation($value, $out);
 			return $this->function->load($out);
-		}
-		if ($value instanceof ast_condition_assignment) {
-			$type = $value->target->type_def();
-			if (!$type->signed_word_scalar() && !self::word_scalar($type)) Scalar_Lowering::unsupported($value);
-			$next = $this->word_operand($type, $value->value, $value->conversion);
-			$this->function->store($this->reference($value->target), $next);
-			return $next;
 		}
 		if ($value instanceof ast_unary_expression) {
 			$operand = $value->operand->type_def();

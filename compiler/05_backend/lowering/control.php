@@ -133,32 +133,111 @@ trait Lowered_Control
 	}
 
 	/** Select the field once and keep its receiver alive until the final store. */
-	private function numeric_field_write(ast_property_compound|ast_property_update $site, ?scalar_place $result = null): void
+	private function numeric_field_write(ast_property_compound|ast_property_update $site): void
 	{
-		$this->scoped(function () use ($site, $result) {
-			$slot = $this->field_write_destination($site->target);
-			$type = $site->target->type_def();
-			if ($site instanceof ast_property_compound) {
-				$this->scalar_compound($site, $slot, $type);
-				if ($result !== null) $this->function->store($result, $this->function->load($slot));
-			} else {
-				$value = $this->update_slot($site, $slot, $type);
-				if ($result !== null) $this->function->store($result, $value);
+		$this->scoped(fn() => $this->apply_slot_mutation($site, $this->field_write_destination($site->target), $site->target->type_def()));
+	}
+
+	/** Apply one prepared operation. Only a postfix step delivers the pre-store snapshot. */
+	private function apply_slot_mutation(ast_assignment_statement|ast_field_assignment|ast_update_statement $write,
+		scalar_place $slot, type_definition $type): int|string
+	{
+		if ($write instanceof ast_update_statement) return $this->update_slot($write, $slot, $type);
+		$field = $write instanceof ast_field_assignment;
+		$operator = $field ? null : $write->operator;
+		if ($operator === binary_operator::coalesce) {
+			$this->write_absent_carrier($slot, fn() => $this->write_direct_carrier($slot, $write->value, $write->conversion()));
+		} elseif ($operator !== null) {
+			$this->scalar_compound($write, $slot, $type);
+		} else {
+			$conversion = $write->conversion();
+			if (lowered_layout::carrier_layout_name($slot->type)) $this->commit_direct_carrier($slot, $write->value, $conversion);
+			else $this->function->store($slot, $this->word_operand($type, $write->value, $conversion));
+		}
+		return $this->function->load($slot);
+	}
+
+	/** A discarded first write uses the statement path. A continuation must preserve the initial selection. */
+	private function discard_mutation(ast_expression $expression): void
+	{
+		$write = $expression->mutation();
+		if (($write instanceof ast_index_update && $write->coalescing_write !== null)
+			|| (($write instanceof ast_assignment_statement || $write instanceof ast_update_statement) && $write->selected !== null)) {
+			$type = $expression->type_def();
+			if (Lowered_Declarations::handle($type)) {
+				$this->mutation_snapshot($expression, function (scalar_place $target, $step) {
+					$this->assign_owner($target, $step->value, $step->conversion());
+					return $target;
+				});
+			} elseif (Lowered_Declarations::owned_text_storage($type) !== null) $this->mutation_text($expression);
+			elseif (carrier_storage::of($type) === carrier_storage::nullable_text) $this->nullable_string_operand($expression);
+			else $this->mutation_word($expression, consume: false);
+		} else $this->statements([$write]);
+	}
+
+	/**
+	 * Collect continuations outside-in. Only the original producer selects storage.
+	 * @return array{ast_expression,ast_statement,list<ast_assignment_statement|ast_update_statement>}
+	 */
+	private function mutation_chain(ast_expression $expression): array
+	{
+		$steps = [];
+		$write = $expression->mutation();
+		while (($write instanceof ast_update_statement || $write instanceof ast_assignment_statement) && $write->selected !== null) {
+			$steps[] = $write;
+			$expression = $write->selected;
+			$write = $expression->mutation();
+		}
+		return [$expression, $write, array_reverse($steps)];
+	}
+
+	/** Managed writes acquire their own incoming snapshot before publishing it to the selected destination. */
+	private function mutation_snapshot(ast_expression $expression, \Closure $commit): scalar_place
+	{
+		[$base, $write, $steps] = $this->mutation_chain($expression);
+		$slot = $this->field_write_destination($base->target);
+		$snapshot = $commit($slot, $write);
+		foreach ($steps as $step) $snapshot = $commit($slot, $step);
+		return $snapshot;
+	}
+
+	/** A scalar result can leave the destination scope without extending its receiver lifetime. */
+	private function mutation_word(ast_expression $expression, bool $consume = true): int|string
+	{
+		[$expression, $write, $steps] = $this->mutation_chain($expression);
+		if ($write instanceof ast_index_assignment || $write instanceof ast_index_update || $write instanceof ast_index_compound) {
+			$target = $write instanceof ast_index_assignment ? $expression->target : $write->target;
+			return $this->indexed_write_value($write, $steps, $consume, $target);
+		}
+		if ($write::class === ast_update_statement::class && !$steps) return $this->update_local($write);
+		$type = $expression->type_def();
+		$apply = function (scalar_place $slot) use ($write, $steps, $type) {
+			$result = $this->apply_slot_mutation($write, $slot, $type);
+			foreach ($steps as $step) $result = $this->apply_slot_mutation($step, $slot, $type);
+			return $result;
+		};
+		if ($write::class === ast_assignment_statement::class) return $apply($this->reference($expression->target));
+		if ($write::class === ast_update_statement::class) {
+			$slot = $this->aliases[$write->name] ?? $this->locals[spl_object_id($write->local_def())];
+			if (!$slot instanceof scalar_place) {
+				$slot = $this->locals[spl_object_id($write->local_def())] = $this->materialize_word($slot, $type);
 			}
+			return $apply($slot);
+		}
+		$result = $consume ? $this->function->place($this->carrier_name($type) ?? 'i64') : null;
+		$this->scoped(function () use ($apply, $result, $write) {
+			$value = $apply($this->field_write_destination($write->target));
+			if ($result !== null) $this->function->store($result, $value);
 		});
+		return $result === null ? 0 : $this->function->load($result);
 	}
 
-	/** Keep the value snapshot outside the receiver's temporary lifetime. */
-	private function numeric_field_snapshot(ast_property_write_expression $site): scalar_place
+	/** A later continuation needs the same live slot even for a previously unplaced local. */
+	private function materialize_word(int|string $initial, type_definition $type): scalar_place
 	{
-		$result = $this->function->place($this->carrier_name($site->type_def()) ?? 'i64');
-		$this->numeric_field_write($site->write, $result);
-		return $result;
-	}
-
-	private function numeric_field_write_value(ast_property_write_expression $site): string
-	{
-		return $this->function->load($this->numeric_field_snapshot($site));
+		$slot = $this->function->place(Lowered_Declarations::addressable_word($type) ?? 'i64');
+		$this->function->store($slot, $initial);
+		return $slot;
 	}
 
 	/** A step preserves the storage width and snapshots the whole optional for postfix use. */
@@ -178,6 +257,8 @@ trait Lowered_Control
 		$id = spl_object_id($s->local_def());
 		$type = $s->local_def()->type_def();
 		$place = $this->aliases[$s->name] ?? $this->locals[$id];
+		// A temporary defined inside an operand scope cannot name a local after that scope ends.
+		if (!$place instanceof scalar_place && $this->depth > 0) $place = $this->locals[$id] = $this->materialize_word($place, $type);
 		if ($place instanceof scalar_place) return $this->update_slot($s, $place, $type);
 		$result = $this->numeric_update($s, $place, $type);
 		$this->locals[$id] = $result;

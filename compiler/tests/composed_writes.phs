@@ -1,0 +1,30 @@
+function key(int &$calls):int { $calls++; return 0; }
+function change(int &$slot):int { $slot=90; return 2; }
+function fail():int { echo "F"; throw new Exception("stop"); }
+function copied(int $x):int { return $x++; }
+
+$x int=3;
+$y int=0;
+$first=($x+=2)++;
+$second=(++$x)++;
+$third=($x=11)++;
+echo $first,":",$second,":",$third,":",$x,"|";
+$chain=($y=$x=17);
+$changed=($x+=change($x));
+echo $chain,":",$y,":",$changed,":",$x,":",copied($x),"|";
+
+$n int=0;
+$a vector<int>=[10];
+$old=$a[key($n)]++;
+$now=++$a[key($n)];
+$prior=($a[key($n)]+=3)++;
+$stored=($a[key($n)]=$x++);
+echo $old,":",$now,":",$prior,":",$stored,":",$a[0],":",$x,":",$n,"|";
+
+$prefix=(++$a[key($n)])++;
+$assigned=($a[key($n)]=3)++;
+echo $prefix,":",$assigned,":",$a[0],":",$n,"|";
+
+try { $y=(($x+=2) += fail()); }
+catch (Exception $e) { echo $x,":",$y; }
+return 8;

@@ -453,10 +453,15 @@ trait Lowered_Owners
 			$this->buffer_operation($e, $slot);
 			return;
 		}
-		if ($e instanceof ast_condition_assignment && $slot->type === 'shared') {
-			$target = $this->reference($e->target);
-			$this->assign_owner($target, $e->value, $e->conversion);
-			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $target);
+		if ($e instanceof prepared_mutation && $slot->type === 'shared') {
+			// Retiring the previous owner can write the same destination again. Keep the incoming snapshot.
+			$incoming = $this->mutation_snapshot($e, function (scalar_place $target, $write) {
+				$conversion = $write->conversion();
+				$value = $this->owner_snapshot(builtin_drop::shared, $write->value, $conversion);
+				$this->function->instructions[] = lowered_owner_write::publish($target, false, $value);
+				return $value;
+			});
+			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $incoming, consume: true);
 			return;
 		}
 		if ($e instanceof ast_this_expression && $this->receiver_control !== null) {

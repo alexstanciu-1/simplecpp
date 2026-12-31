@@ -578,13 +578,15 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	 */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */,
 		string $name,
-		ast_expression $value, assignment_intent $intent, ?binary_operator $operator = null)
+		ast_expression $value, assignment_intent $intent, ?binary_operator $operator = null,
+		?ast_condition_assignment $expression = null, public private(set) ?ast_expression $selected = null)
 	{
 		$this->value = $value;
 		$this->intent = $intent;
 		$this->operator = $operator;
 		parent::__construct($start, $end, $name);
-		$this->attach_assignment_value($value);
+		if ($expression !== null) $this->attach($expression, observe: true);
+		else $this->attach_assignment_value($value);
 	}
 
 	/** METHODS */
@@ -598,6 +600,13 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	{
 		return $this->value instanceof ast_integer_expression || ($this->value instanceof ast_name_expression
 			&& $this->value->local_binding() !== null);
+	}
+
+	/** A continuing assignment already has a selected destination and therefore needs no second lookup. */
+	public function settle_selected(type_definition $type, int $conversion /** uint16 */): void
+	{
+		$this->conversion = $conversion;
+		$this->replacement = replacement_mode::prepare($type, $this->value, $conversion);
 	}
 
 	public function settle_assignment(ast_local_binding $local, int $conversion /** uint16 */): void
@@ -733,10 +742,11 @@ final class ast_property_compound extends ast_assignment_statement
 {
 	public private(set) ast_storage_root $target;
 
-	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */)
+	public function __construct(ast_storage_root $target, ast_expression $value, binary_operator $operator, int $end /** uint32 */,
+		?ast_condition_assignment $expression = null)
 	{
 		$this->target = $target;
-		parent::__construct($target->start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $value, assignment_intent::existing_binding, $operator);
+		parent::__construct($target->start, $end, $target instanceof ast_field_expression ? $target->field : $target->name, $value, assignment_intent::existing_binding, $operator, $expression);
 	}
 
 	protected function attach_assignment_value(ast_expression $value): void
@@ -770,15 +780,9 @@ class ast_update_statement extends ast_storage_write
 
 	/** METHODS */
 	/** Check writable PHP carrier updates against their scalar payload capability. */
-	public function require_update_type(type_definition $type, ?ast_local_binding $consumed_local = null, bool $direct = true): void
+	public function require_update_type(type_definition $type, bool $direct = true): void
 	{
 		$operand = $this instanceof ast_index_update ? $type : ($type->update_operand($this->source()->flavor, $direct) ?? $type);
-		if ($consumed_local !== null) {
-			$optional_numeric = $operand !== $type && type_registry::is_numeric_scalar($operand);
-			if ($consumed_local instanceof ast_parameter_declaration || (!$operand->signed_word_scalar() && !$optional_numeric)) {
-				throw new diagnostic($this->source(), $this->byte_start(), 'Update RHS requires an initialized int64 local');
-			}
-		}
 		if ($operand !== $type) $type->require_extraction($this, conversion_context::assignment);
 		if (!$operand->supports_update($this->operator)) {
 			throw new diagnostic($this->source(), $this->byte_start(), 'Unsupported update type: ' . $operand->name);

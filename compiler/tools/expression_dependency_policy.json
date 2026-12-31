@@ -172,7 +172,6 @@
           "Parser::value",
           "dispatch",
           {
-            "ast_field_expression": 1,
             "ast_index_expression": 1
           }
         ]
@@ -275,43 +274,6 @@
           "dispatch",
           {
             "ast_update_expression": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/prepare.php",
-      "category": "transition",
-      "reason": "Temporary diagnostics protect missing indexed and composed result lowering through E06. Remove these guards before strict qualification.",
-      "contract": "specs/planning/expression_composition.md",
-      "fixture": "compiler/tests/indexed_updates.php",
-      "sites": [
-        [
-          "Preparation::value",
-          "access",
-          {
-            "coalescing_write": 1
-          }
-        ],
-        [
-          "Preparation::value",
-          "dispatch",
-          {
-            "ast_index_update": 1
-          }
-        ],
-        [
-          "Preparation::value",
-          "static",
-          {
-            "ast_name_expression": 1
-          }
-        ],
-        [
-          "Preparation::write",
-          "dispatch",
-          {
-            "ast_update_statement": 1
           }
         ]
       ]
@@ -483,12 +445,504 @@
             "ast_expression": 1,
             "ast_field_expression": 1
           }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/collections.php",
+      "category": "producer",
+      "reason": "The prepared mutation view references an existing write and exposes that operation to lowering. The source expression retains its operands for reset.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "ast_index_assignment::__construct",
+          "typed",
+          {
+            "ast_condition_assignment": 1
+          }
         ],
         [
-          "Preparation::sequence",
+          "ast_index_compound::__construct",
+          "typed",
+          {
+            "ast_condition_assignment": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/common.php",
+      "category": "producer",
+      "reason": "The prepared mutation view references an existing write and exposes that operation to lowering. The source expression retains its operands for reset.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "ast_assignment_statement::__construct",
+          "typed",
+          {
+            "ast_condition_assignment": 1,
+            "ast_expression": 1
+          }
+        ],
+        [
+          "ast_property_compound::__construct",
+          "typed",
+          {
+            "ast_condition_assignment": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/expressions.php",
+      "category": "producer",
+      "reason": "The prepared mutation view references an existing write and exposes that operation to lowering. The source expression retains its operands for reset.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "ast_condition_assignment",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_index_assignment": 1
+          }
+        ],
+        [
+          "ast_condition_assignment::mutation",
+          "typed",
+          {
+            "ast_statement": 1
+          }
+        ],
+        [
+          "ast_condition_assignment::settle_assignment",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_index_assignment": 1
+          }
+        ],
+        [
+          "ast_property_write_expression::mutation",
+          "typed",
+          {
+            "ast_statement": 1
+          }
+        ],
+        [
+          "ast_update_expression::mutation",
+          "typed",
+          {
+            "ast_statement": 1
+          }
+        ],
+        [
+          "prepared_mutation::mutation",
+          "typed",
+          {
+            "ast_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/structs.php",
+      "category": "producer",
+      "reason": "The prepared mutation view references an existing write and exposes that operation to lowering. The source expression retains its operands for reset.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "ast_field_assignment::__construct",
+          "typed",
+          {
+            "ast_condition_assignment": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "producer",
+      "reason": "Bind each source write to its ordinary statement operation. Validate the original access, receiver and lifetime for subsequent mutations, with no second operand evaluation.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Preparation::assignment_expression",
+          "access",
+          {
+            "field_access": 3
+          }
+        ],
+        [
+          "Preparation::assignment_expression",
+          "construction",
+          {
+            "ast_assignment_statement": 2,
+            "ast_field_assignment": 1,
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1,
+            "ast_property_compound": 1
+          }
+        ],
+        [
+          "Preparation::assignment_expression",
           "dispatch",
           {
-            "ast_field_expression": 1
+            "ast_assignment_statement": 1,
+            "ast_computed_member_read": 1,
+            "ast_field_assignment": 1,
+            "ast_field_expression": 2,
+            "ast_index_expression": 1,
+            "ast_index_path": 1,
+            "ast_property_compound": 1,
+            "ast_property_update": 1,
+            "ast_storage_root": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Preparation::assignment_expression",
+          "static",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Preparation::assignment_expression",
+          "typed",
+          {
+            "ast_condition_assignment": 1
+          }
+        ],
+        [
+          "Preparation::condition_owner_writes",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Preparation::condition_owner_writes",
+          "dispatch",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_field_assignment",
+          "access",
+          {
+            "field_access": 3
+          }
+        ],
+        [
+          "Preparation::prepare_field_assignment",
+          "dispatch",
+          {
+            "ast_field_expression": 5
+          }
+        ],
+        [
+          "Preparation::prepare_field_assignment",
+          "typed",
+          {
+            "ast_field_assignment": 1
+          }
+        ],
+        [
+          "Preparation::prepare_index_assignment",
+          "typed",
+          {
+            "ast_index_assignment": 1
+          }
+        ],
+        [
+          "Preparation::require_index_result",
+          "access",
+          {
+            "member_borrow": 1
+          }
+        ],
+        [
+          "Preparation::require_index_result",
+          "typed",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Preparation::require_unselected_unique_slot",
+          "dispatch",
+          {
+            "ast_field_assignment": 1
+          }
+        ],
+        [
+          "Preparation::value",
+          "access",
+          {
+            "coalescing_write": 1
+          }
+        ],
+        [
+          "Preparation::value",
+          "dispatch",
+          {
+            "ast_index_update": 1
+          }
+        ],
+        [
+          "Preparation::with_unique_borrow",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1
+          }
+        ],
+        [
+          "Preparation::writable_property",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Preparation::write",
+          "dispatch",
+          {
+            "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collections.php",
+      "category": "producer",
+      "reason": "Select the index operation once, preserve its key and owner, and use the prepared read or replacement at each step. A conditional store observes absence first.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Lowered_Collections::indexed_mutation",
+          "dispatch",
+          {
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Lowered_Collections::indexed_text_result",
+          "dispatch",
+          {
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Lowered_Collections::indexed_text_result",
+          "typed",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Lowered_Collections::indexed_word_destination",
+          "typed",
+          {
+            "ast_collection_call": 1,
+            "ast_index_expression": 1,
+            "ast_storage_root": 1
+          }
+        ],
+        [
+          "Lowered_Collections::indexed_write_value",
+          "access",
+          {
+            "coalescing_write": 2
+          }
+        ],
+        [
+          "Lowered_Collections::indexed_write_value",
+          "context",
+          {
+            "postfix": 1
+          }
+        ],
+        [
+          "Lowered_Collections::indexed_write_value",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_index_assignment": 1,
+            "ast_index_compound": 2,
+            "ast_index_update": 2
+          }
+        ],
+        [
+          "Lowered_Collections::indexed_write_value",
+          "typed",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1,
+            "ast_index_expression": 1,
+            "ast_index_update": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/control.php",
+      "category": "producer",
+      "reason": "Distinguish prepared stores and steps at the mutation producer. Preserve the selected destination through continuations and snapshot the outgoing value before scope exit.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Lowered_Control::apply_slot_mutation",
+          "dispatch",
+          {
+            "ast_field_assignment": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Lowered_Control::apply_slot_mutation",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Lowered_Control::discard_mutation",
+          "access",
+          {
+            "coalescing_write": 1
+          }
+        ],
+        [
+          "Lowered_Control::discard_mutation",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_index_update": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Lowered_Control::discard_mutation",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowered_Control::mutation_chain",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Lowered_Control::mutation_chain",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowered_Control::mutation_snapshot",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowered_Control::mutation_word",
+          "dispatch",
+          {
+            "ast_index_assignment": 2,
+            "ast_index_compound": 1,
+            "ast_index_update": 1
+          }
+        ],
+        [
+          "Lowered_Control::mutation_word",
+          "static",
+          {
+            "ast_assignment_statement": 1,
+            "ast_update_statement": 2
+          }
+        ],
+        [
+          "Lowered_Control::mutation_word",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowered_Control::update_local",
+          "context",
+          {
+            "depth": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/strings.php",
+      "category": "producer",
+      "reason": "Distinguish prepared stores and steps at the mutation producer. Preserve the selected destination through continuations and snapshot the outgoing value before scope exit.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Lowered_String_Output::mutation_text",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Lowered_String_Output::mutation_text",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/host/compilation.php",
+      "category": "tooling",
+      "reason": "Inspect the actual assignment or update target, including computed selectors and an optional fallback.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Compilation_Inspection::value_row",
+          "access",
+          {
+            "coalescing_write": 1,
+            "local_binding": 2
+          }
+        ],
+        [
+          "Compilation_Inspection::value_row",
+          "dispatch",
+          {
+            "ast_name_expression": 1
           }
         ]
       ]

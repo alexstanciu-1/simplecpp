@@ -18,6 +18,14 @@ trait Scalar_Calls
 	/** Select pack storage or materialize the vector used as the call argument. */
 	private function pack(ast_expression $source): string|scalar_place
 	{
+		if ($source instanceof prepared_mutation) {
+			return $this->mutation_snapshot($source, function (scalar_place $target, $write) {
+				$value = $this->function->place($target->type);
+				$this->initialize_vector($value, $write->value);
+				$this->function->define(scalar_opcode::collection_assign, [$target, $value]);
+				return $value;
+			});
+		}
 		if (($source instanceof ast_field_expression || ($source instanceof ast_name_expression && $source->declaration() instanceof ast_global_declaration)
 			|| ($source instanceof ast_call_expression && $source->reference_origin() !== null))
 			&& vector_storage_kind::of($source->type_def()) === vector_storage_kind::integers) {

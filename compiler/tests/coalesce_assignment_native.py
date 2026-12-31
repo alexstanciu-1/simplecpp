@@ -45,8 +45,11 @@ def prove(work,flavor,libraries, *, quick=False):
     main+=local('n','nullable<int>','null')+f'{v}n ??= null;if (isset({v}n)) {{return 95;}}'
     main+=local('other','nullable<int>','null')+f'{v}n ??= {v}other;if (isset({v}n)) {{return 96;}}{v}other=4;{v}n ??= {v}other;echo (int){v}n;'
     main+=f'{v}n=null;{v}n ??= fill({v}n);{v}n ??= fill({v}n);echo (int){v}n;'
-    main+='echo checked(3.75);return 8;'
-    expected=b'F90T4M3BC3'
+    main+=local('slot','nullable<int>','null')+s['infer']('captured',f'({v}slot ??= 2)')
+    main+=f'if ((int){v}captured!=2) {{return 98;}} {v}slot=null;'
+    main+=f'for ({v}slot ??= 3;(int){v}slot==3;{v}slot ??= 4) {{echo (int){v}slot;{v}slot=null;}}'
+    main+=f'echo (int){v}slot;echo checked(3.75);return 8;'
+    expected=b'F90T4M334BC3'
     app,out=work/flavor,work/(flavor+'-out');sources = {'api':api,'main':main,'idle':fn('idle','int',[],'return 1;')}
     wrong=api.replace(fallback,fn('fallback','string',[],'return "wrong";'))
     if quick:
@@ -101,9 +104,6 @@ def prove(work,flavor,libraries, *, quick=False):
         (f'{v}missing ??= 2;','existing local'),
         (local('n','nullable<int>','1')+f'{v}n ??= missing();','Unknown'),
         (local('n','nullable<int>','1')+f'{v}n ??= "wrong";','conversion'),
-        (local('n','nullable<int>','null')+s['infer']('x',f'({v}n ??= 2)'),'Expected'),
-        (local('n','nullable<int>','null')+f'for ({v}n ??= 2;false;{v}n=3) {{}}','plain local'),
-        (local('n','nullable<int>','null')+f'for ({v}n=null;false;{v}n ??= 3) {{}}','plain local'),
         (s['record']('Point',s['field']('x','int','0'))+s['local']('p','Point')+f'{v}p{s["access"]}x ??= 2;','nullable carrier' if flavor=='php' else 'compound'),
     ]
     if flavor != 'php':
