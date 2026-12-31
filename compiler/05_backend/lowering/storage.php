@@ -68,10 +68,11 @@ trait Lowered_Storage
 				}
 				return;
 			}
-			if (lowered_hash_storage::tryFrom($place->type) !== null || lowered_weak_hash::tryFrom($place->type) !== null) {
+			$table = $this->function->record_tables[$place->type] ?? null;
+			if ($table !== null || lowered_hash_storage::tryFrom($place->type) !== null || lowered_weak_hash::tryFrom($place->type) !== null) {
 				$empty = $this->function->place($place->type);
 				$this->function->define(scalar_opcode::hash_init, [$empty]);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($place->type), $empty);
+				$this->function->instructions[] = new lowered_cleanup_local($table?->kind ?? builtin_drop::from($place->type), $empty);
 				++$this->next_guard;
 				$this->function->define(scalar_opcode::hash_take, [$place, $empty]);
 				return;

@@ -165,3 +165,32 @@ unchanged callers, recovered after a result-type error and matched fresh
 outputs on both backends. Both dependency checks passed for the ordinary
 and staged profiles. The edit test uses a named callback, since the local
 stage excludes returned owned closures. Proceed to E12.
+
+### E12 focused gate
+
+The generated runner under compiler/tests/expression_composition compares
+ten selected intersections by default. Its cast column covers 19 integer
+producers. It exposed a C++ folding error in `(string)($x++)` at x=3.
+Formatting reread the updated slot and printed 44 instead of 34 including
+the final value. Count the format operand and the other scalar consumers
+found during the same use review. The dependency checker flagged the IR
+segment position. Its exact optimization allowance documents why this is
+an operand use. No temporary ledger entry was added.
+
+Both backends passed the selected cases and cast column and the two depth
+probes at 2, 4 and 8. The 12 functional and type checks passed locally,
+and the expression check passed after review. Both published profiles
+passed both dependency checks. See [negative migration](expression_review/negative.md)
+for edit and rejection coverage. The complete 22 by 18 qualification,
+including dedicated receiver, reference, throw and suspension cases and
+the remaining depths, is outstanding for GC15.
+
+The GC13 nested managed map now uses the registered native record table's
+cleanup kind and ordinary hash take. C++ clean and clear produced
+`4D4D4D7|0D7`. Reentry produced `D0:1:9`. The current staged provider
+supports clear and callback-free clean. It denies clean for both cases
+requiring authored retirement, as checked separately from clear. All eight
+reset verdicts passed. This provider difference is still visible. The
+staged target also has the closure and suspension limits described above.
+These focused gates allow G01 inventory to start. They do not qualify
+automatic specialization or any omitted generic intersection.

@@ -1726,6 +1726,17 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/05_backend/emit_cpp/folding.php",
+      "scope": "Cpp_Scalar_Uses::body",
+      "rule": "context",
+      "reference": "position",
+      "count": 1,
+      "category": "optimization",
+      "reason": "Count the lowered segment index operand as a scalar use so folding cannot reread a modified location. This position is an IR value, independent of source expression context.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/mt_segments_native.py"
     }
   ]
 }

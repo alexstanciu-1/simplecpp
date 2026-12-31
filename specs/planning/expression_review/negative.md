@@ -19,3 +19,11 @@ Static E01 review of `compiler/tests` against `specs/planning/expression_composi
 - **Effects and provider limits.** Preserve receiver and failure traces in `expression_static_native.py:146–184`, `qualified_match.py`, `expression_access_paths.py` and `indexed_dynamic_compound.py`. Keep constants unwritable. Retain `physical_integer.php:33–39` binder and numeric domain checks. `clean_native.py:57–79` rejects an indexed clean operand and exercises whole-slot reset. Qualify nested managed map reset independently of clear, using the published reset capability. `lowered_ir_{scalar,structured}.py` deliberately reject optional generator delivery and the nesting/collection sweeps contain storage-provider limitations. These do not establish expression-shape rejection.
 
 When migrating, pair each changed verdict with a surviving invalid case and an incremental bad/repaired edit. Compare fresh and retained diagnostics, effects, failure order, committed values and destruction on the applicable backends. No fixture was executed or edited for this inventory.
+
+### E12 focused review
+
+The five PHP drivers for indexed updates, scalar updates, assignments, coalescing assignment and match conditions passed locally, as did their five default native CTests. The indexed cases seed the entry and advance a separate loop counter. Scalar cases distinguish the old postfix value from the committed prefix value. A typed initializer can widen a byte result, while assignment to an existing slot still requires an admitted implicit conversion. Only literal `match(true)` selects ordered Boolean conditions. A local known to be true still needs ordinary label dispatch.
+
+`coalesce_scope.py` now executes a dynamic indexed conditional store in both the initializer and action of a loop. After rejected edits, the recovered C++ matched fresh output. The native trace `KF3K3` records two key evaluations and one fallback. The focused test passed. The same file retains failures for a missing key expression, a nullsafe write, a readonly reference, unsupported boxing, boxed parameter destinations and a captured mixed indexed store result.
+
+These checks cover the default samples. They do not qualify the full flavor and provider matrices, escaping indexed references, or unsupported storage and lifetime combinations.
