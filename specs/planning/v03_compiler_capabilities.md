@@ -2,7 +2,7 @@
 
 Doc Status: planning
 
-All four items are open proposals for v0.3. The starting point is the
+All five items are open proposals for v0.3. The starting point is the
 [physical operations work](physical_operations.md) at `c83a68ee5` and its
 [file audit](physical_audit_metadata.md). The v0.2 acceptance ledger stays closed.
 
@@ -84,7 +84,28 @@ removal, both branches of `??=`, failed acquisition and reentrant destructors.
 Identify the duplicate checks removed and explain any retained differences
 between intrinsic storage and authored providers.
 
-## Verification across all four items
+## 5. Reduce weak-key snapshot allocations
+
+WK01–WK06 store signed words directly. Each string or inline record passed to
+`weak_key_map::put` currently gets a private heap-backed snapshot, including
+on overwrite. The map retains its handle. Reads and traversal copy the value
+out using the existing Element operations.
+
+Measure allocations, peak live bytes and time per operation for dependency
+indexes under insertion, repeated replacement, expiration and incremental
+rebuilds. Compare the current implementation with inline row storage selected
+by physical layout, alignment, copy and retirement capabilities. Keep a
+handle fallback for payloads that lack safe inline operations or make rows
+too large. Include the cost of growth and compaction in the comparison.
+
+Require equivalent [weak-key semantics](../collection_traversal.md) on C++
+and LLVM 2. Verify independent snapshots, default construction only on a miss,
+single evaluation, rollback on copy failure, publication before reentrant
+retirement, and exactly-once cleanup through erase, pruning and destruction.
+Extend the [value matrix](../../compiler/tests/weak_key_values.phs) with
+allocation counts and compare against the existing word and owner paths.
+
+## Verification across all five items
 
 Use the [generic](../metaprogramming_contract.md), [evaluation](../expression_evaluation.md)
 and [buffer](../buffer_storage.md) contracts. Compare concrete and shared generic
