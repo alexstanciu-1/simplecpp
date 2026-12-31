@@ -9,6 +9,8 @@ final class record_projection
 	/** PROPERTIES */
 	/** @var list<array{int|string,?string}> Parameter, receiver or result and optional member. */
 	public private(set) array $places = [];
+	/** @var array<int,string> Physical inputs that directly alias a mutable fixed scalar slot. */
+	public private(set) array $fixed_references = [];
 	/** @var array<string,physical_projection> */
 	public private(set) array $providers = [];
 	/** @var array<string,true> */
@@ -115,6 +117,7 @@ final class record_projection
 		$providers = [];
 		foreach ($this->providers as $name => $projection) $providers[$name] = [$projection->slot, $projection->kind->name];
 		return ['mutates_receiver'=>$this->mutates_receiver, 'places'=>$this->places, 'providers'=>$providers, 'vectors'=>$this->vectors, 'exact'=>$this->exact]
+			+ ($this->fixed_references ? ['fixed_references'=>$this->fixed_references] : [])
 			+ ($this->members ? ['members'=>$this->members] : [])
 			+ ($this->sparse ? ['sparse'=>$this->sparse] : []) + ($this->present_values ? ['present_values'=>$this->present_values] : []);
 	}
@@ -328,7 +331,8 @@ final class record_projection
 	{
 		foreach ($fn->parameters as $i => $p) {
 			$type = $p->type_def();
-			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$type instanceof generic_parameter_type
+			$fixed = self::fixed_reference($p);
+			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$fixed && !$type instanceof generic_parameter_type
 				&& native_index_layout::of($type) !== native_index_layout::table && !$type instanceof dense_storage_type && !Collection_Roles::mask($type))) return false;
 			if ($type instanceof record_type_definition) {
 				if (isset($this->reads[spl_object_id($p) . '/@owner'])) $this->places[] = [$i, null];
@@ -337,6 +341,7 @@ final class record_projection
 				if (native_index_layout::of($type) === native_index_layout::table || $type instanceof dense_storage_type) {
 					if ($p->mode === passing_mode::value || !$this->collection($i, $type, $binders)) return false;
 				} elseif (!$this->require_type($type, $binders)) return false;
+				if ($fixed !== null) $this->fixed_references[count($this->places)] = $fixed;
 				$this->places[] = [$i, null];
 			}
 		}
@@ -583,6 +588,7 @@ final class record_projection
 		$p = new self();
 		$p->mutates_receiver = $data['mutates_receiver'];
 		$p->places = $data['places'];
+		$p->fixed_references = $data['fixed_references'] ?? [];
 		$p->vectors = $data['vectors'];
 		$p->sparse = $data['sparse'] ?? [];
 		$p->members = $data['members'] ?? [];
@@ -597,6 +603,13 @@ final class record_projection
 		return $p;
 	}
 
+	/** Only canonical fixed providers have a known slot representation independent of substitution. */
+	public static function fixed_reference(ast_parameter_declaration $parameter): ?string
+	{
+		if ($parameter->mode !== passing_mode::reference) return null;
+		return Physical_Storage::binding_position($parameter->type_def(), []);
+	}
+
 	/** Select independently projected places when a single collection receiver cannot describe the inputs. */
 	public static function applies(ast_function_declaration $fn): bool
 	{
@@ -606,7 +619,7 @@ final class record_projection
 		$first = ($fn->parameters[0] ?? null)?->type_def();
 		foreach ($fn->parameters as $parameter) {
 			$type = $parameter->type_def();
-			if ($type instanceof record_type_definition || self::row($type)) return true;
+			if ($type instanceof record_type_definition || self::row($type) || self::fixed_reference($parameter) !== null) return true;
 			// A published Integer binder supplies its address and descriptor. Its HashKey implication alone
 			// does not introduce a projected receiver into the binder-shaped export.
 			if (Generic_Policy::projected_locals() && $type instanceof generic_parameter_type && $type->has_hash_policy()

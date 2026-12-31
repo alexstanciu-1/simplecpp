@@ -95,8 +95,20 @@ function local<T>(T $x):T { return $x; }
 function caller<T>(T $x):T { return local<T>($x); }
 echo caller<int>(1);
 return 8;"""
-    error = check(work / 'edge', sdk, edge)
-    assert 'main.phs:3:' in error and 'Shared generic call requires a physical adapter for specialized target' in error, error
+    closed = edge.replace('):T { return local<T>($x);', '):int { return local<int>(1);')
+    method = """data struct Box<A> {
+    public A $value;
+    #[Specialize] public function local<B>(B $x):B {return $x;}
+    public function caller<B>(B $x):B {return $this->local<B>($x);}
+}
+$box Box<int> = {value:1};
+echo $box->caller<int>(2);
+return 8;"""
+    for name, program_text, line in [('edge', edge, 3), ('closed', closed, 3), ('method_edge', method, 4)]:
+        for suffix, source in [('used', program_text), ('unused', program_text.split('echo ')[0] + 'return 8;')]:
+            error = check(work / name / suffix, sdk, source)
+            assert f'main.phs:{line}:' in error, error
+            assert 'Shared generic call requires a physical adapter for specialized target: local' in error, error
     print('LLVM 2' if sdk else 'C++', 'specialization, forwarding and symbolic rejection passed')
 
 

@@ -220,8 +220,10 @@ trait Scalar_Expressions
 		if ($this->function->signature->shared?->record && ($value instanceof ast_field_expression
 			|| ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration))
 			&& Physical_Storage::direct_field_word($value->type_def())) {
+			$source = $this->reference($value);
+			if ($source->type === 'i64') return $this->function->load($source);
 			$word = $this->function->place();
-			$this->function->instructions[] = new lowered_element($value->type_def()->scalar_kind() === value_kind::boolean ? element_action::flag : element_action::word, $word, $this->reference($value));
+			$this->function->instructions[] = new lowered_element($value->type_def()->scalar_kind() === value_kind::boolean ? element_action::flag : element_action::word, $word, $source);
 			return $this->function->load($word);
 		}
 		if ($this->compares_elements($value)) return $this->truth_word($value);

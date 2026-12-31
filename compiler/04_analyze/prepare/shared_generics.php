@@ -48,10 +48,14 @@ final class shared_generic_plan
 
 	/** PROPERTIES */
 	public private(set) string $link_name;
-	/** Largest aligned element stride admitted by every private frame in this call chain. */
+	/** Smallest per-copy byte budget among fixed frames in this call chain, before padding. */
 	public private(set) ?int $scratch_limit = null;
+	/** Peak live snapshots in a chain forwarding one whole Element to a replacement. */
+	public private(set) ?int $replacement_snapshots = null;
 	/** Independent named copies can spill without constraining the caller's Element representation. */
 	public private(set) bool $staged_scratch = false;
+	/** A child requires projected inputs even though this relay has no applied storage of its own. */
+	public private(set) bool $projected_relay = false;
 
 	/** @var list<int> Required descriptor positions, sorted in declaration order. */
 	public private(set) array $needs = [];
@@ -77,12 +81,13 @@ final class shared_generic_plan
 		public private(set) array $ranges = [])
 	{
 		$this->link_name = $name;
-		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots) & ~self::ALIGNMENT_PADDING;
+		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots);
 		if ($buffer) $this->uses[$inline_buffer ? 'inline-buffer' : 'buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
 		if ($insert) $this->uses['insert'] = true;
 		if ($replacement) $this->uses['replace'] = true;
+		if ($replacement && !$collection && !$record && !$shapes) $this->replacement_snapshots = $snapshots;
 		if ($removal) $this->uses['remove'] = true;
 		$needs = !$vector_output && !$callbacks && !$whole && $collection !== generic_collection_projection::header ? [$result] : $required;
 		$this->needs = array_values(array_unique($needs));
@@ -105,15 +110,29 @@ final class shared_generic_plan
 	public function allow_staged_scratch(): void
 	{
 		$this->staged_scratch = true;
+		// Only the local allocation can spill. Graph closure still adds every callee limit.
+		$this->scratch_limit = null;
+	}
+
+	/** A callee constrains the argument, never the number of bytes reserved in this frame. */
+	public function local_scratch_limit(): ?int
+	{
+		if (!$this->snapshots || $this->record) return null;
+		return intdiv(self::FRAME_BYTES, $this->snapshots) & ~self::ALIGNMENT_PADDING;
+	}
+
+	public function descriptor_limit(): ?int
+	{
+		return $this->scratch_limit === null ? null : $this->scratch_limit & ~self::ALIGNMENT_PADDING;
 	}
 
 	/** Charge each simultaneous inline owner in this frame. Independent staged copies can spill. */
 	public function fits_inline_argument(type_definition $type): bool
 	{
-		if (!$this->snapshots || $this->staged_scratch || !$type instanceof buffer_type_definition || !$type->inline) {
+		if ($this->scratch_limit === null || !$type instanceof buffer_type_definition || !$type->inline) {
 			return true;
 		}
-		return $type->storage_bound() + self::ALIGNMENT_PADDING <= intdiv(self::FRAME_BYTES, $this->snapshots);
+		return $type->storage_bound() + self::ALIGNMENT_PADDING <= $this->scratch_limit;
 	}
 
 	public function observe_call(self $child): void
@@ -154,6 +173,7 @@ final class shared_generic_plan
 		if (!self::fits($count)) return false;
 		$projection->reserve_snapshots($count);
 		$this->record = $projection;
+		$this->projected_relay = true;
 		$this->whole = false;
 		$this->scratch_limit = null;
 		$this->storage_only = false;
@@ -165,10 +185,13 @@ final class shared_generic_plan
 	 * @param array<string,shared_generic_plan> $plans */
 	public function settle_owners(ast_function_declaration $fn, array $plans, scope $symbols, ?Dependency_Watches $dependencies): bool
 	{
-		if (!$this->edges || !Generic_Policy::projected_locals()) return true;
+		if (!$this->edges) return true;
+		$locals = Generic_Policy::projected_locals();
 		$binders = record_projection::body_binders($fn) + ($this->record?->temporaries ?? []);
 		foreach ($this->edges as $edge) {
 			$record = $plans[$edge->target]->record;
+			if (($record?->fixed_references || $plans[$edge->target]->projected_relay) && !$this->record && !$this->project_relay($fn, $binders)) return false;
+			if (!$locals) continue;
 			if (!$record?->temporaries) {
 				$edge->binding?->clear_temporaries();
 				continue;
@@ -180,7 +203,7 @@ final class shared_generic_plan
 				if (!$this->record->owner($type, $binders)) return false;
 			}
 		}
-		foreach ($this->edges as $edge) if ($edge->binding && !$edge->settle($binders)) return false;
+		if ($locals) foreach ($this->edges as $edge) if ($edge->binding && !$edge->settle($binders)) return false;
 		return true;
 	}
 
@@ -244,7 +267,8 @@ final class shared_generic_plan
 		// Compare the ordered obligations by value across independent preparations.
 		$projections = array_map(static fn(physical_projection $projection): array => $projection->tuple(), $this->projections());
 		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $projections, $this->collection?->value, $this->fixed_result, $this->record?->places, $this->callbacks,
-			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? [])];
+			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? []),
+			$this->replacement_snapshots, $this->record?->fixed_references];
 	}
 
 	/** A composed descriptor comes from the actual argument at the corresponding input. */
@@ -292,9 +316,13 @@ final class shared_generic_plan
 	/** Inherit confinement through calls until the graph stabilizes. */
 	public function inherit_contract(self $callee): bool
 	{
-		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit];
-		if (!$callee->staged_scratch && $callee->scratch_limit !== null) {
+		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit, $this->replacement_snapshots];
+		if ($callee->scratch_limit !== null) {
 			$this->scratch_limit = min($this->scratch_limit ?? self::FRAME_BYTES, $callee->scratch_limit);
+		}
+		if ($callee->replacement_snapshots !== null && !$this->collection && !$this->record && !$this->shapes
+			&& !$this->whole && !$callee->whole && !$this->callbacks) {
+			$this->replacement_snapshots = max($this->replacement_snapshots ?? $this->snapshots, $callee->replacement_snapshots);
 		}
 		if ($callee->collection || $callee->record) {
 			if ($this->collection === generic_collection_projection::header && $callee->collection === generic_collection_projection::dense) $this->collection = generic_collection_projection::dense;
@@ -303,7 +331,7 @@ final class shared_generic_plan
 		}
 		$this->worker_values = $this->worker_values && $callee->worker_values;
 		$this->storage_only = $this->storage_only && $callee->storage_only;
-		return $before !== [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit];
+		return $before !== [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit, $this->replacement_snapshots];
 	}
 
 	/** Propagate only physical demands through already admitted calls. */
@@ -422,7 +450,25 @@ final class Shared_Generics
 				$postorder[] = $name;
 				continue;
 			}
-			if (isset($active[$name]) && $mapping !== $active[$name]) return Generic_Routes::unavailable($fn, 'plan.recursive_mapping', __METHOD__, __LINE__);
+			if (isset($active[$name])) {
+				// Compose only the cycle. An outer caller may have supplied the same actual
+				// for two independent binders, concealing a changed recursive argument.
+				$identity = array_keys(record_projection::binders($fn));
+				$mapping = array_slice($mapping, 0, count($identity));
+				foreach (array_reverse($active, true) as $ancestor => $arguments) {
+					if ($ancestor === $name) break;
+					foreach ($mapping as $i => $slot) {
+						if (is_int($slot)) $mapping[$i] = $arguments[$slot] ?? null;
+					}
+				}
+				if ($mapping !== $identity) {
+					Generic_Routes::decline($fn, 'plan.recursive_mapping', __METHOD__, __LINE__);
+					throw new diagnostic($fn->source(), $fn->byte_start(), $fn->generic_method_origin
+						? 'Recursive generic method calls cannot change the specialization: ' . $name
+						: 'Recursive generic calls cannot change the type argument: func:' . $name);
+				}
+				continue;
+			}
 			if (isset($pending[$name]) || isset($this->plans[$name])) continue;
 			if ($fn instanceof library_generic || ($fn->generic_method_origin && $fn->parent->generic_origin->installed)) {
 				$this->plans[$name] = $summary;
@@ -439,16 +485,14 @@ final class Shared_Generics
 				$child = $target?->generic_summary;
 				if (!$child) return Generic_Routes::unavailable($fn, 'plan.child_summary', __METHOD__, __LINE__);
 				if ($child->destinations && $summary->shapes) return Generic_Routes::unavailable($fn, 'plan.child_destination', __METHOD__, __LINE__);
-				if ($child->callbacks) return Generic_Routes::unavailable($fn, 'plan.child_callback', __METHOD__, __LINE__);
+				if ($child->callbacks && !$summary->callbacks) return Generic_Routes::unavailable($fn, 'plan.child_callback', __METHOD__, __LINE__);
 				if ($child->vector_output) return Generic_Routes::unavailable($fn, 'plan.child_output', __METHOD__, __LINE__);
 				if ($child->equality && !$summary->record) return Generic_Routes::unavailable($fn, 'plan.child_equality', __METHOD__, __LINE__);
 				if ($child->optional) return Generic_Routes::unavailable($fn, 'plan.child_optional', __METHOD__, __LINE__);
 				// Projected calls bind their own places. A method can use a buffer internally
 				// even when the caller passes only an ordinary record receiver.
 				if (!$child->record && !$edge->same_receiver && $edge->collection !== ($child->collection !== null)) return Generic_Routes::unavailable($fn, 'plan.collection_edge', __METHOD__, __LINE__);
-				$next = [];
-				foreach ($edge->arguments as $argument) $next[] = is_int($argument) ? ($mapping[$argument] ?? $name . '#' . $argument) : $argument;
-				$queue[] = [$target, $next];
+				$queue[] = [$target, $edge->arguments];
 			}
 		}
 		$plans = $pending + $this->plans;
@@ -460,7 +504,6 @@ final class Shared_Generics
 			foreach (array_reverse($pending) as $plan) {
 				foreach ($plan->edges as $edge) {
 					$child = $pending[$edge->target] ?? $this->plans[$edge->target];
-					if ($plan->staged_scratch && !$child->staged_scratch && $child->scratch_limit !== null) return Generic_Routes::unavailable($origin, 'plan.scratch_forwarding', __METHOD__, __LINE__);
 					if ($child->record?->temporaries && (!$plan->record
 						|| array_diff_key($child->record->temporaries, $edge->arguments))) return Generic_Routes::unavailable($origin, 'plan.temporary_forwarding', __METHOD__, __LINE__);
 					if ($plan->record) {
@@ -468,15 +511,16 @@ final class Shared_Generics
 						if (!$plan->record->forwards($child, $edge)) return Generic_Routes::unavailable($origin, 'plan.record_forwarding', __METHOD__, __LINE__);
 						if ($plan->record->demand_count() !== $before) $changed = true;
 					}
-					if ($plan->whole) {
-						if ((!$child->storage_only && !$child->destinations) || $child->collection || $child->record) return Generic_Routes::unavailable($origin, 'plan.whole_call', __METHOD__, __LINE__);
+					if ($plan->whole || $plan->callbacks) {
+						// Only composed shapes forward storage alone. Ordinary binders supply full Element descriptors.
+						if (($plan->shapes && !$child->storage_only && !$child->destinations) || $child->collection || $child->record) return Generic_Routes::unavailable($origin, 'plan.whole_call', __METHOD__, __LINE__);
 						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) === null) return Generic_Routes::unavailable($origin, 'plan.whole_slot', __METHOD__, __LINE__);
 						if ($plan->propagate($child, $edge)) $changed = true;
 					}
-					if ($child->whole && !$plan->whole && !$plan->record) {
+					if ($child->whole && !$plan->whole && !$plan->callbacks && !$plan->record) {
 						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) !== $plan->result) return Generic_Routes::unavailable($origin, 'plan.result_slot', __METHOD__, __LINE__);
 					}
-					if ($plan->record || $plan->whole || $child->whole || $child->destinations) $plan->observe_call($child);
+					if ($plan->record || $plan->whole || $plan->callbacks || $child->whole || $child->destinations) $plan->observe_call($child);
 					if ($edge->collection && !$plan->record && $child->collection !== generic_collection_projection::header) {
 						if ($child->collection === generic_collection_projection::dense && $edge->arguments !== [$plan->result]) return Generic_Routes::unavailable($origin, 'plan.dense_arguments', __METHOD__, __LINE__);
 						if ($plan->collection !== $child->collection && !($plan->collection === generic_collection_projection::header && $child->collection === generic_collection_projection::dense)) return Generic_Routes::unavailable($origin, 'plan.collection_projection', __METHOD__, __LINE__);
@@ -501,7 +545,7 @@ final class Shared_Generics
 		if ($root->record?->temporaries && (!$binding instanceof generic_call_binding || !$dependencies
 			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return Generic_Routes::unavailable($origin, 'plan.temporary_binding', __METHOD__, __LINE__);
 		if ($binding instanceof ast_function_declaration || $binding?->receiver || ($binding && $root->record
-			&& ($root->record->temporaries || $root->record->has_members() || Collection_Roles::mask($origin->return_type_def())))) {
+			&& ($root->projected_relay || $root->record->fixed_references || $root->record->temporaries || $root->record->has_members() || Collection_Roles::mask($origin->return_type_def())))) {
 			if (!$root->record?->supplies($binding, $root->uses)) return Generic_Routes::unavailable($origin, 'plan.record_provider', __METHOD__, __LINE__);
 		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return Generic_Routes::unavailable($origin, 'plan.provider', __METHOD__, __LINE__);
 		$this->plans += $pending;

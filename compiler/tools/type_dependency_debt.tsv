@@ -1475,7 +1475,6 @@
 1	compiler/05_backend/lowering/runtime_calls.php	lowered_runtime_call::require_exception	static-call	type_void::instance
 1	compiler/05_backend/lowering/scalar_ir.php	scalar_function::require_owner	name	exception
 1	compiler/05_backend/lowering/scalar_ir.php	scalar_place::bind_cursor	name	cursor_frame
-2	compiler/05_backend/lowering/scalar_ir.php	scalar_signature::bind_shared	static-call	type_bool::instance
 1	compiler/05_backend/lowering/scalar_ir.php	scalar_signature::for_destinations	name	i64
 1	compiler/05_backend/lowering/scalar_ir.php	scalar_signature::project_fields	instanceof	record_type_definition
 1	compiler/05_backend/lowering/scalars.php	Scalar_Lowering::library_signature	instanceof	callback_type_definition

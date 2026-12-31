@@ -225,7 +225,7 @@ final class Cpp_Generics
 	{
 		$id = 'body_' . Lowered_Declarations::symbol($plan->link_name);
 		$args = array_keys($plan->projections());
-		foreach ($plan->inputs as $i => $slot) $args[] = $slot < 0 ? "raw$i" : "p$i";
+		foreach ($plan->inputs as $i => $slot) $args[] = $slot < 0 || isset($plan->record->fixed_references[$i]) ? "raw$i" : "p$i";
 		$args[] = 'out';
 		$guards = [];
 		foreach ($bindings as $field => $symbol) $guards[] = "$field == &$symbol";
@@ -371,7 +371,7 @@ final class Cpp_Generics
 			foreach ($plan->projections() as $name => $projection) {
 				$params[] = '[[maybe_unused]] ' . self::parameter($projection->kind, $headers) . " $name";
 			}
-			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($slot < 0 ? "raw$i" : "p$i");
+			foreach ($plan->inputs as $i => $slot) $params[] = "[[maybe_unused]] const void* " . ($slot < 0 || isset($plan->record->fixed_references[$i]) ? "raw$i" : "p$i");
 			$params[] = '[[maybe_unused]] void* out';
 			$foreign = !isset($unit->algorithms[$plan->name]);
 			$force = $unit->visibility?->inline($plan);
@@ -381,7 +381,10 @@ final class Cpp_Generics
 			$bindings = $unit->provider_loops[$plan->name] ?? [];
 			$dispatch = $bindings ? self::guarded_body($plan, $params, $bindings, $header) : '';
 			foreach ($plan->inputs as $i => $slot) {
-				if ($slot < 0) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
+				if ($fixed = $plan->record->fixed_references[$i] ?? null) {
+					$type = $fixed === 'text' ? lowered_slot_layout::TEXT_TYPE : 'int64_t';
+					$header .= "    [[maybe_unused]] auto& p$i = *static_cast<$type*>(const_cast<void*>(raw$i));\n";
+				} elseif ($slot < 0) $header .= "    [[maybe_unused]] int64_t p$i = *static_cast<const int64_t*>(raw$i);\n";
 			}
 			$text .= $definition($unit->operations[$plan->name], $header) . $dispatch . ($foreign ? "}\n" : '');
 		}
@@ -414,7 +417,7 @@ final class Cpp_Generics
 				$result = str_ends_with($adapter, '_flag') ? 'uint8_t' : 'int64_t';
 				$setup .= "    auto target$i = $input; auto cb$i = scpp_generic::bind<$source, $result>(target$i);\n";
 				$args[] = "&cb$i";
-			} else $args[] = $forward && $step->arguments[$i]->type !== 'i64' ? $input : "&($input)";
+			} else $args[] = $forward && !in_array($step->arguments[$i]->type, ['i64', 'string'], true) ? $input : "&($input)";
 		}
 		$owner = $step->callee->buffers['result'] ?? null;
 		$type = $step->callee->string_result() ? lowered_slot_layout::TEXT_TYPE : generic_collection_layout::tryFrom($kind)?->cpp();

@@ -34,7 +34,8 @@ trait Lowered_Field_Places
 	{
 		foreach ($projection->places as $i => [$source, $field]) {
 			$id = is_int($source) ? spl_object_id($fn->parameters[$source]) : $source;
-			$place = new scalar_place("p$i", 'element');
+			$fixed = $projection->fixed_references[$i] ?? null;
+			$place = new scalar_place("p$i", $fixed === null ? 'element' : ($fixed === 'text' ? 'string' : 'i64'));
 			if ($field === null) $this->locals[$id] = $place;
 			else $this->field_places[$id][$field] = $place;
 		}
@@ -174,7 +175,7 @@ trait Lowered_Field_Places
 			$this->function->store($from, $this->value($value));
 		} else {
 			$from = $this->reference($value);
-			$address = $from->type === 'i64';
+			$address = in_array($from->type, ['i64', 'string'], true);
 		}
 		$descriptor = $this->descriptor_for($value->type_def());
 		if ($value instanceof ast_field_expression && $value->type_def() instanceof generic_parameter_type) {
@@ -316,7 +317,7 @@ trait Lowered_Field_Places
 				$ordered[$slot] = $saved[$i];
 				continue;
 			}
-			if (Physical_Storage::direct_field_word($owner->parameters[$slot]->type_def())) {
+			if (Physical_Storage::direct_field_word($owner->parameters[$slot]->type_def()) && $owner->parameters[$slot]->mode !== passing_mode::reference) {
 				// Fixed scalar arguments cross this boundary as normalized words.
 				$ordered[$slot] = $this->function->place();
 				$this->function->store($ordered[$slot], $this->value($argument));

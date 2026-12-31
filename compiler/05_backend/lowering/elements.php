@@ -315,7 +315,7 @@ trait Lowered_Elements
 	private function integer_element(type_definition $type): bool
 	{
 		$plan = $this->function->signature->shared;
-		return $plan && ($plan->record || (!$plan->whole && $type === $this->result_binder()))
+		return $plan && ($plan->record || $plan->whole || $type === $this->result_binder())
 			&& Physical_Storage::symbolic($type, $this->binders)?->integer();
 	}
 
@@ -323,7 +323,7 @@ trait Lowered_Elements
 	private function element_descriptor(type_definition $type): string
 	{
 		$plan = $this->function->signature->shared;
-		return $plan->record || $plan->whole ? $this->descriptor_for($type) : 'd0';
+		return $plan->record || $plan->whole || $plan->callbacks ? $this->descriptor_for($type) : 'd0';
 	}
 
 	/** Caller-owned inputs stay borrowed until a written by-value parameter needs independent storage. */
@@ -496,14 +496,14 @@ trait Lowered_Elements
 			$target ??= $value->type_def();
 			$descriptor = $this->descriptor_for($target);
 			$this->element_construct($slot, $value, $target);
-		} elseif ($plan->whole || $descriptor === 'd0') {
-			$target ??= $this->result_binder();
+		} elseif ($plan->whole || $plan->callbacks || $descriptor === 'd0') {
+			$target ??= $plan->callbacks ? $value->type_def() : $this->result_binder();
 			$this->element_construct($slot, $value, $target);
 		} else {
 			$from = $this->reference($value);
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $slot, $from, $descriptor, address_of_source: $from->type === 'i64');
 		}
-		if (($plan->record || $descriptor === 'd0') && $this->integer_element($target ?? $value->type_def())) return $slot;
+		if (($plan->record || $plan->callbacks || $descriptor === 'd0') && $this->integer_element($target ?? $value->type_def())) return $slot;
 		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
 		if (!$retained) $this->function->forwarded_storage[$slot->name] = $descriptor;
 		if ($plan->staged_scratch || $staged_iteration) {

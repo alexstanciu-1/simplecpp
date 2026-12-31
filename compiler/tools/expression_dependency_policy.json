@@ -1844,7 +1844,7 @@
           "Element_Contract::observe",
           "dispatch",
           {
-            "ast_parameter_declaration": 2
+            "ast_parameter_declaration": 3
           }
         ]
       ]
@@ -2362,6 +2362,22 @@
           {
             "ast_index_assignment": 1,
             "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "category": "contract",
+      "reason": "A fixed reference parameter keeps its caller storage when a shared method assigns through the parameter.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/methods.py",
+      "sites": [
+        [
+          "record_projection::fixed_reference",
+          "typed",
+          {
+            "ast_parameter_declaration": 1
           }
         ]
       ]

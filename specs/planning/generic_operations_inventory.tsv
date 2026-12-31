@@ -108,7 +108,7 @@ summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	869
 summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	870	declined	element.binary_operator	The remaining binary operator has no shared value recipe.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	876	declined	element.call_target	A nonrecord nested call must retain a generic binding.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	882	declined	element.collection_relay	A whole collection cannot be forwarded after element use, other edges, mutation or equality.
-summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	888	declined	element.call_result	A direct nested call must return the selected element or void.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	888	declined	element.call_result	A direct nested call returns its selected element, a fixed control word or void.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	891	declined	element.forward_result	A collection relay admits the element, signed word or void.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	892	declined	element.call_arity	The nested call must cover the declared parameters.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	912	declined	element.forward_receiver	A forwarded receiver needs a matching readonly borrow or writable buffer.
@@ -128,11 +128,11 @@ summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1043	d
 summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1044-1050	static	summary.single	A single copy binder without composed shapes or edges can keep Element delivery instead of whole storage.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1056	declined	element.copy_binding	The selected element lacks a result position or copy permission.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1064	declined	element.callback_signature	Shared callback parameters require unary by-value delivery, binder result and no variadic or reference result.
-summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1066	declined	element.callback_reference	A mutable callback input lacks a shared transport.
-summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1068	declined	element.callback_input	The callback input must match the first binder or its borrowed collection.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	795	declined	element.callback_reference	A mutable callback input requires an existing reference parameter.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1068	declined	element.callback_input	The callback input must match a declared binder or the borrowed collection.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1079	declined	element.reference_parameter	A writable parameter must use the selected element in a callback-free signature.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1086	declined	element.parameter_type	An input outside the binders needs a supported fixed key or control word.
-summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1094	declined	element.callback_or_vector_plan	A callback or vector result needs a non-Integer output binder, bounded scratch and no nested edges, replacement, equality, slot access, removal or table.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1094	declined	element.callback_or_vector_plan	Callback and vector transport require bounded scratch and compatible binder results. Vector output excludes Integer and nested edges.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1096	declined	element.callback_result	All callback results must identify the output binder.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1107	declined	element.collection_result	The collection result has no element, direct word, optional word or void representation.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::summary	1108	declined	element.scratch_limit	The shared element snapshots exceed the frame budget.
@@ -216,10 +216,9 @@ graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	385	decline
 graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	386	declined	plan.child_optional	The nested target requires an optional result convention.
 graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	389	declined	plan.collection_edge	The callee collection requirement differs from the edge outside a record or same-receiver call.
 graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	397	declined	plan.owner_binding	Postorder settlement cannot bind temporary owners, project a relay or remap a child binder.
-graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	404	declined	plan.scratch_forwarding	A staged caller cannot bypass an unstaged callee scratch limit. See projected relay in tests/generic_operations/routes.php.
 graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	406	declined	plan.temporary_forwarding	The caller lacks the record plan or arguments for child temporaries.
 graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	409	declined	plan.record_forwarding	The parent record cannot forward a child projection or satisfy its snapshot limit.
-graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	413	declined	plan.whole_call	A whole-value parent needs a storage-only or destination child without collection or record transport.
+graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	413	declined	plan.whole_call	A whole-value parent excludes collection and record transport. Composed shapes need a storage-only or destination child.
 graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	414	declined	plan.whole_slot	A required child slot has no argument or composed input mapping.
 graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	418	declined	plan.result_slot	A single-element caller cannot supply a whole child slot from its result binder.
 graph	04_analyze/prepare/shared_generics.php	Shared_Generics::demand	422	declined	plan.dense_arguments	A dense edge must forward exactly the result binder.

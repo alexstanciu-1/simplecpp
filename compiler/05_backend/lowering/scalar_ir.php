@@ -539,9 +539,9 @@ final class scalar_signature
 			$input = $binding->parameter_type($index)->inputs[0];
 			$transport = $borrow || Lowered_Declarations::shared_slot($input) ? 'address'
 				: (Scalar_Function_Lowering::vector_word($input) ?? 'i64');
-			$this->adapters[$index] = $transport . ($binding->parameter_type($index)->result === type_bool::instance() ? '_flag' : '');
+			$this->adapters[$index] = $transport . (Scalar_Function_Lowering::vector_word($binding->parameter_type($index)->result) === 'u8' ? '_flag' : '');
 		}
-		if ($plan->callbacks || $plan->vector_output) $this->result_slot = $binding->return_type_def() === type_bool::instance() ? 'u8' : 'i64';
+		if ($plan->callbacks || $plan->vector_output) $this->result_slot = Scalar_Function_Lowering::vector_word($binding->return_type_def()) === 'u8' ? 'u8' : 'i64';
 		if ($plan->fixed_result) $this->result_slot = 'i64';
 	}
 

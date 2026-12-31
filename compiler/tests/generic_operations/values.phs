@@ -3,3 +3,5 @@ function replaceSlot<T>(T &$slot,T $next):T { $old=$slot; $slot=$next; return $o
 function assigned<T>(T &$slot,T $next):T { return ($slot=$next); }
 function pick<T>(bool $flag,T $a,T $b):T { return $flag ? $a : $b; }
 function borrowed<T>(T &$slot,const T &$next):T { return ($slot=$next); }
+function relay<T>(T $next,T &$slot):T { return assigned<T>($slot,$next); }
+function privateCopy<T>(T $next,T $slot):T { $saved=relay<T>($next,$slot); return $slot; }

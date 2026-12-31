@@ -33,7 +33,7 @@ TYPES = {
     'hash<int,string>': ('["k"=>11]', '["k"=>22]', '33', '["k"]', '11', '22'),
     'hash<string,string>': managed_values('["k"=>@]', '["k"]'),
 }
-FUNCTIONS = ('keep', 'replaceSlot', 'assigned', 'pick', 'borrowed')
+FUNCTIONS = ('keep', 'replaceSlot', 'assigned', 'pick', 'borrowed', 'relay', 'privateCopy')
 
 
 def program():
@@ -42,17 +42,24 @@ def program():
     for i, (actual, (a, b, changed, read, first, second)) in enumerate(TYPES.items()):
         direct = BODIES.replace('<T>', '').replace('T', actual)
         for name in FUNCTIONS:
-            direct = direct.replace('function ' + name + '(', f'function direct{i}_{name}(')
+            direct = direct.replace(name + '(', f'direct{i}_{name}(')
         source.append(direct)
         source.append(f'function fail{i}():{actual} {{ echo "F"; throw new Exception("stop"); }}')
         for mode in ('direct', 'shared'):
-            keep, replace, assigned, pick, borrowed = [
+            keep, replace, assigned, pick, borrowed, relay, private = [
                 f'{name}<{actual}>' if mode == 'shared' else f'direct{i}_{name}' for name in FUNCTIONS]
             # Observe the failed destination, then mutate every source before reading the saved results.
             source.append(f"""
 function {mode}{i}():void {{
     $a {actual}={a};
     $b {actual}={b};
+    $private={private}($b,$a);
+    echo $private{read},":",$a{read},":";
+    $target=$a;
+    $forwarded={relay}($b,$target);
+    echo $target{read},":";
+    $target{read}={changed};
+    echo $forwarded{read},":";
     $copy={keep}($a);
     $left={pick}(true,$a,$b);
     $right={pick}(false,$a,$b);
@@ -69,7 +76,7 @@ function {mode}{i}():void {{
     echo $left{read},":",$right{read},":",$old{read},":",$same{read},":",$alias{read},":",$chosen{read},":",$saved{read},"|";
 }}
 {mode}{i}();""")
-            expected.append('F' + ':'.join((first, second, first, second, first, second, second, first, second)) + '|')
+            expected.append(':'.join((second, first, second, second)) + ':F' + ':'.join((first, second, first, second, first, second, second, first, second)) + '|')
     return '\n'.join(source + ['return 8;']), ''.join(expected).encode()
 
 

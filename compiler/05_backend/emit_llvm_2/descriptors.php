@@ -55,7 +55,7 @@ trait Llvm2_Descriptors
 					&& !$this->geometry($binding->slot)->geometry->fits_shared_storage($limit)) {
 					throw new \RuntimeException("runtime_2 unsupported scratch $binding->name");
 				}
-				$args[] = 'ptr ' . $this->physical_descriptor($binding, $plan->staged_scratch ? null : $plan->scratch_limit);
+				$args[] = 'ptr ' . $this->physical_descriptor($binding, $plan->descriptor_limit());
 			}
 			foreach ($arguments as $place) $args[] = 'ptr ' . self::operand($place);
 		}

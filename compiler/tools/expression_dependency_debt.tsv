@@ -1514,7 +1514,7 @@
 2	compiler/04_analyze/prepare/element_contract.php	Element_Contract::can_stage_owned_map_row	dispatch	ast_parameter_declaration
 1	compiler/04_analyze/prepare/element_contract.php	Element_Contract::can_stage_owned_map_row	typed	ast_function_declaration
 1	compiler/04_analyze/prepare/element_contract.php	Element_Contract::delivery	typed	ast_expression
-10	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	access	local_binding
+9	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	access	local_binding
 5	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_binary_expression
 7	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_call_expression
 1	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_cast_expression
@@ -1527,7 +1527,7 @@
 1	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_keyword_expression
 3	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_local_binding
 1	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_local_declaration
-13	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_name_expression
+12	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_name_expression
 1	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_not_expression
 2	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_ownership_expression
 6	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	dispatch	ast_parameter_declaration
@@ -3424,7 +3424,7 @@
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::callback_operand	access	local_binding
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::callback_operand	access	reference_origin
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::callback_operand	dispatch	ast_callable_reference
-3	compiler/05_backend/lowering/calls.php	Scalar_Calls::callback_operand	dispatch	ast_lambda_expression
+2	compiler/05_backend/lowering/calls.php	Scalar_Calls::callback_operand	dispatch	ast_lambda_expression
 2	compiler/05_backend/lowering/calls.php	Scalar_Calls::callback_operand	dispatch	ast_name_expression
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::callback_operand	typed	ast_expression
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::collection_count	dispatch	ast_call_expression

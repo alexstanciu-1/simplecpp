@@ -20,12 +20,12 @@ for backend in cpp llvm; do
         result=$("$out/run")
         [[ $result == '04falsetrue|736false3|12|43|11|12:12|3true' ]] || { echo "unexpected $result"; exit 1; }
         if [[ $mode != spec ]]; then
-            [[ $(nm --defined-only "$out/run" | grep -c ' T scpp_g_') == 5 ]]
+            [[ $(nm --defined-only "$out/run" | grep -c ' T scpp_g_') == 6 ]]
             if [[ $backend == llvm ]]; then
                 [[ $(grep -c '^define internal void @g_callback_' "$out"/*/main.ll) == 4 ]]
             else
                 clang++ "${flags[@]}" -O0 -S -emit-llvm "$out"/*/main.cpp -o "$out/check.ir"
-                [[ $(grep -c '^define .*scpp_generic.*bind.*__invoke' "$out/check.ir") == 6 ]]
+                [[ $(grep -c '^define .*scpp_generic.*bind.*__invoke' "$out/check.ir") == 7 ]]
             fi
         fi
         echo "$backend $mode passed"

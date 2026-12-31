@@ -331,10 +331,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			// Whole-value replacement stages both the incoming and displaced records.
 			// Its range descriptor supplies commit and drop without exposing any collection operation.
-			$replace = !$plan->collection && !$plan->edges && isset($plan->uses['replace']);
+			$replace = $plan->replacement_snapshots;
 			foreach ($this->generic_arguments as $type) {
 				if ($plan->storage_only ? Element_Provider::borrow($type) : Element_Provider::fixed_slot($type)) continue;
-				if (!$replace || !Element_Provider::staged_replacement($type, $plan->snapshots)) return false;
+				if ($replace === null || !Element_Provider::staged_replacement($type, $replace)) return false;
 			}
 			return true;
 		}
@@ -400,7 +400,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$unified = Generic_Policy::route() === 'unified';
 		if ($unified) require_once __DIR__ . '/shared_generics.php';
 		if ($unified && $symbols && $dependencies && (Collection_Roles::mask($fn->return_type_def())
-			|| array_any($fn->parameters, static fn($p) => record_projection::row($p->type_def()) !== null))
+			|| array_any($fn->parameters, static fn($p) => record_projection::row($p->type_def()) !== null || record_projection::fixed_reference($p) !== null))
 			&& array_all($fn->parameters, static fn($p) => $p->effective_default() === null)) {
 			return $binding->bind_application($fn, $symbols, $dependencies);
 		}
@@ -463,12 +463,15 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	private static function callback_provider(callback_type_definition $type): bool
 	{
 		if ($type->reference_origin !== null || $type->variadic_slot !== null || count($type->inputs) !== 1
-			|| !Physical_Storage::direct_field_word($type->result)) return false;
+			|| (!Physical_Storage::direct_field_word($type->result) && !Physical_Storage::byte_member($type->result)
+				&& !$type->result instanceof generic_parameter_type)) return false;
 		$input = $type->inputs[0];
+		if ($input instanceof generic_parameter_type) return true;
 		return match ($type->input_mode(0)) {
+			passing_mode::reference => $input->signed_word_scalar(),
 			passing_mode::readonly_reference => $input->signed_word_scalar()
 				|| (native_index_layout::of($input) === native_index_layout::dense && vector_storage_kind::of($input) !== null),
-			passing_mode::value => Physical_Storage::direct_field_word($input)
+			passing_mode::value => Physical_Storage::direct_field_word($input) || Physical_Storage::byte_member($input)
 				|| Resolved_Value::storage_mode($input) === value_storage_mode::shared,
 			default => false,
 		};

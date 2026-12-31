@@ -258,3 +258,31 @@ a separate presence test and currently use a typed body. Five nested record
 algorithms shared against ten explicit controls on each backend. Differing
 field widths and symbolic preceding fields still trigger guarded fallback.
 G10–G11 must cover these layout and presence demands before closing fallback.
+
+### G09 Calls, forwarding and callback adapters
+
+All 39 focused CTests and ten staged LLVM 2 groups passed, including opt-18
+verification, both dependency scans and PHP style. The original eight
+algorithms now emit eight shared definitions on both targets with no typed
+forwarders or duplicated bodies. The checks separate the local allocation
+budget from limits imposed by callees. They also cover the replacement
+scratch required by forwarded record owners. The expanded value fixture
+has seven shared definitions against 63 direct controls. Reentrant owner
+replacement through a relay preserves both the result and destructor write.
+
+Fourteen forwarding bodies cover repeated and permuted arguments, independent
+Integer descriptors, writable slots and recursive groups. A changed recursive
+mapping is diagnosed even if outer arguments coincide. Twelve shared method
+and reference cases match 24 explicit controls. Six callback algorithms
+exercise inline and local targets, mutable references, nested calls, byte
+results and a second Integer binder. The reference LLVM and C++ shared
+callback fixture produced the same trace. An early convention edit shifted
+the collection field. The physical symbolic check caught this and the new
+facts are now appended after the existing fields.
+
+Typed callback pointers retain the capture-free contract. A local captured
+closure can invoke a generic function. Captured local declarations inside
+erased bodies, fixed and managed callback results, narrow mutable inputs
+and wider reference transports still need G10–G11 qualification or precise
+diagnostics. Calls from shared code into explicit specializations, including
+closed calls, report the target at the call site until an adapter is available.

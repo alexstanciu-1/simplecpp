@@ -17,13 +17,14 @@ OPERATIONS = {
     'checked': '(T &$slot,T $next,int $divisor):T { $copy=$next; $n=1/$divisor; return $slot=$copy; }',
     'store': '(T &$slot,T $next):void { $slot=$next; }',
     'save': '(T &$slot,T $next):T { return $slot=$next; }',
+    'relay': '(T $next,T &$slot):T { return SAVE($slot,$next); }',
     'local': '(T &$slot,T $next):T { $copy=($slot=$next); return $copy; }',
     'alias': '(T &$slot,const T &$next):T { return $slot=$next; }',
     'prior': '(T &$slot,T $next):T { $old=$slot; $slot=$next; return $old; }',
 }
 # D records the published owner observed during destruction. X marks the
 # last release of the incoming owner, including cleanup of the failing RHS.
-TRACE = b'D2X9|D2:2:9X|D2:2:9X|D2:2:9X|1:1D2X9|D2:2:9:8X|1:2D2X9|D2:92|' * len(ROUTES)
+TRACE = b'D2X9|D2:2:9X|D2:2:9X|D2:2:9X|D2:2:9X|1:1D2X9|D2:2:9:8X|1:2D2X9|D2:92|' * len(ROUTES)
 # Both heap and inline owners must publish the two incoming elements before
 # the old element retires. Its replacement of the first element must survive.
 TRACE += b'H2I2:11|'
@@ -45,6 +46,8 @@ def program():
                 names[name] = target + f'<{actual}>'
             if route == 'special':
                 source.append('#[Specialize]')
+            if name == 'relay':
+                body = body.replace('SAVE', names['save'].replace('<Item>', '<T>'))
             source.append(f'function {target}{body}')
         source.append(f'function run_{route}():void {{')
         source.append("""
@@ -64,6 +67,11 @@ $h=occupied();
 $saved={save}($h->current,incoming());
 echo ":",$saved->n,":",$h->current->n;
 $saved=new Item();
+echo "|";
+$h=occupied();
+$via={relay}(incoming(),$h->current);
+echo ":",$via->n,":",$h->current->n;
+$via=new Item();
 echo "|";
 $h=occupied();
 $local={local}($h->current,incoming());

@@ -197,9 +197,10 @@ trait Scalar_Calls
 			$result = $target->return_type_def();
 			if ($this->function->signature->shared) {
 				$signature = new scalar_signature($plan->name, $inputs, null, $result->return_behavior() === return_behavior::no_value, output: $plan->fixed_result ? 'i64' : 'element');
-				if ($this->function->signature->shared->whole || $plan->whole) {
+				$by_binder = $this->function->signature->shared->whole || $this->function->signature->shared->callbacks;
+				if ($by_binder || $plan->whole) {
 					$providers = [];
-					foreach ($plan->needs as $i) $providers[] = $this->function->signature->shared->whole
+					foreach ($plan->needs as $i) $providers[] = $by_binder
 						? $this->descriptor_for($target->descriptor_type($plan, $i)) : 'd0';
 				} else {
 					$providers = [];
@@ -1168,7 +1169,7 @@ trait Scalar_Calls
 					$args[$slot] = $this->callback_operand($operand, bound_shared: isset($signature->adapters[$slot]));
 					continue;
 				}
-				if ($signature->forwarded && $this->function->signature->shared->whole) {
+				if ($signature->forwarded && $this->function->signature->shared->whole && $signature->shared->inputs[$slot] !== -1) {
 					$args[$slot] = $signature->inputs[$slot] === 'view' ? $this->reference($operand) : $this->element_acquire($operand);
 					continue;
 				}
@@ -1631,15 +1632,15 @@ trait Scalar_Calls
 			$type = $operand->type_def();
 			$signature = $type->signature;
 			$typed_target = $contract?->synchronous_named_callback && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_CALLBACK);
-			$inline_word_target = $typed_target && $operand instanceof ast_lambda_expression && !$type->has_capture
+			$word_target = $typed_target && !$type->has_capture
 				&& !$type->has_defaults && !$type->borrows_receiver && $signature->result->signed_word_scalar()
 				&& count($signature->inputs) === 1 && $signature->inputs[0]->signed_word_scalar() && $signature->input_mode(0) === passing_mode::value
 				&& $signature->reference_origin === null && $signature->variadic_slot === null;
-			if ($typed_target && !$inline_word_target && !$signature->matches(callback_type_definition::byte_predicate())) {
+			if ($typed_target && !$word_target && !$signature->matches(callback_type_definition::byte_predicate())) {
 				throw new diagnostic($operand->source(), $operand->byte_start(), 'Runtime 2 typed callbacks require a named synchronous target');
 			}
 			$closure = $operand instanceof ast_lambda_expression ? $this->closure($operand,
-				bound_pointer_callback: $bound_shared || $inline_word_target)
+				bound_pointer_callback: $bound_shared || $word_target)
 				: $this->locals[spl_object_id($operand->local_binding())];
 			if (!$closure instanceof lowered_closure || $closure->captures) Scalar_Lowering::unsupported($operand);
 			return new scalar_place($closure->entry->name, 'function');

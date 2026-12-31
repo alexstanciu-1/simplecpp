@@ -7,6 +7,70 @@
     ],
     "exceptions": [
         {
+            "file": "compiler/05_backend/lowering/field_places.php",
+            "category": "physical",
+            "reason": "Take the address of native text storage when forwarding it to a projected input.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/methods.py",
+            "sites": [
+                [
+                    "Lowered_Field_Places::construct_leaf",
+                    "name",
+                    {
+                        "string": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/expressions.php",
+            "category": "physical",
+            "reason": "Read a native word reference directly while decoding projected fields through their descriptor.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/methods.py",
+            "sites": [
+                [
+                    "Scalar_Expressions::value",
+                    "name",
+                    {
+                        "i64": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/text.php",
+            "category": "physical",
+            "reason": "Materialize the exact text pointer representation before emitting a prepared transfer.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/methods.py",
+            "sites": [
+                [
+                    "Llvm2_Text::text_operation",
+                    "name",
+                    {
+                        "element": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_cpp/function.php",
+            "category": "physical",
+            "reason": "Recover the C++ text source from a projected address for an already selected text transfer.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/methods.py",
+            "sites": [
+                [
+                    "Scalar_Cpp_Function::steps",
+                    "name",
+                    {
+                        "element": 1
+                    }
+                ]
+            ]
+        },
+        {
             "file": "compiler/types/definition.php",
             "scope": "return_behavior::condition_type",
             "rule": "registry",
@@ -2578,7 +2642,6 @@
             "contract": "specs/native_abi.md",
             "fixture": "compiler/tests/physical_descriptors.php",
             "sites": [
-                ["Cpp_Generics::call", "name", {"i64": 1}],
                 ["Cpp_Generics::leaf", "name", {"i64": 2, "sequence": 4}]
             ]
         },

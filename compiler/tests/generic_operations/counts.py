@@ -45,7 +45,7 @@ def check_definitions(text, llvm, mode):
             name = symbol.removeprefix('fn_g.').removeprefix('scpp_g_')
             shared[name] += 1
             if name == 'relay':
-                assert 'scpp_g_stored(d0,' in body, body
+                assert ('@fn_g.stored(ptr ' if llvm else 'scpp_g_stored(d0,') in body, body
             continue
         match = re.fullmatch(r'fn_Q_\w+_generic_internal_(\d+)_(\w+)_internal_64_([a-f0-9]{64})', symbol)
         assert match, symbol
@@ -63,7 +63,7 @@ def check_definitions(text, llvm, mode):
     algorithms = set() if mode == '0' else {'added', 'assigned', 'stored', 'updated', 'small', 'large', 'forward'}
     adapters = set()
     if mode != '0':
-        (adapters if llvm else algorithms).add('relay')
+        algorithms.add('relay')
     fallback = set(BINARY + UNARY) - algorithms - adapters
     assert shared == Counter(algorithms), shared
     assert bridges == Counter(dict.fromkeys(adapters, len(ACTUALS))), bridges

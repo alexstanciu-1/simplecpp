@@ -7161,7 +7161,7 @@ final class Preparation
 		if ($function instanceof ast_function_declaration && $function->physical_specialization) {
 			$caller = $this->owner->parent;
 			if ($caller->is_symbolic_generic() && !$caller->physical_specialization) {
-				throw new diagnostic($call->source(), $call->byte_start(), 'Shared generic call requires a physical adapter for specialized target: ' . $function->name());
+				throw new diagnostic($call->source(), $call->byte_start(), 'Shared generic call requires a physical adapter for specialized target: ' . $call->name);
 			}
 		}
 		return $conversions;

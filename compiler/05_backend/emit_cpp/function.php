@@ -687,6 +687,7 @@ trait Scalar_Cpp_Function
 				$dest = $step->destination->name;
 				$src = $step->source->name;
 				if ($step->op === string_transfer::replace && $dest === $src) continue;
+				if ($step->source->type === 'element') $src = "*static_cast<const scpp::string*>($src)";
 				$text .= match ($step->op) {
 					string_transfer::copy => "    scpp::string $dest = $src;\n",
 					string_transfer::move => "    $dest = static_cast<scpp::string&&>($src);\n",

@@ -447,7 +447,7 @@ final class Llvm2_Renderer
 				$id = $fn->forwarded_storage[$place->name] ?? null;
 				$slot = $id === null ? null : ($record?->providers[$id]->slot ?? null);
 				$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
-				if (!$record && $id !== null && $plan?->scratch_limit !== null) $limit = $plan->scratch_limit;
+				if (!$record && $id !== null) $limit = $plan?->local_scratch_limit() ?? $limit;
 				$staged = isset($fn->staged_storage[$place->name]);
 				if ($staged && $iteration_limit !== null) $limit = $iteration_limit;
 				$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
