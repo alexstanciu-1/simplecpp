@@ -14,6 +14,13 @@ statement, loop clause, initializer, argument, return or larger expression
 where the flavor admits that syntax. A declaration still requires a
 declaration context.
 
+The same obligations apply to a symbolic destination. Forward its selected
+owner and access operation through shared calls. Evaluate keys once and
+revalidate storage after an invalidating right operand. A descriptor can
+supply physical copy, replacement or arithmetic operations only after
+preparation establishes the source permission. An expression consumed as
+a value retains its snapshot across later writes.
+
 These rules supersede earlier restrictions to standalone statements,
 whole right-hand sides or particular parent expressions, including those
 in the scalar, condition and match descriptions. The operator's type

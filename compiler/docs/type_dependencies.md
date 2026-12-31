@@ -15,3 +15,11 @@ Review an exception individually in tools/type_dependency_policy.json. Each row 
 ## Limits
 
 The checker locates syntactic dependencies. It cannot infer arbitrary dynamic strings, the meaning of renamed helpers, effects of an expression, or semantic restrictions encoded in native code or publication data. Review the underlying declarations and run paired positive and negative checks. Verify the generated output after changing templates. Substitution, grant removal, comparison of delivery contexts and tracing emitted operations back to their permission are independent acceptance gates in the [implementation plan](../../specs/planning/general_operations.md).
+
+## Generic operations
+
+Generic preparation derives requirements from each declared binder.
+Compare shared bodies with explicit `#[Specialize]` controls. Check the
+emitted owner counts independently of output equality. Exercise a missing
+descriptor and its restoration with both retained and fresh projects.
+A typed record bridge must call its shared owner.

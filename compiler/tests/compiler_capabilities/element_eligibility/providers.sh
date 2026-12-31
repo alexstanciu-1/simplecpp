@@ -13,5 +13,5 @@ for name in text_builder string_parts_builder json_document json_pull_reader jso
     printf '{"entry":"main.phs","general_api":true,"sources":["main.phs"],"dependencies":{"runtime":{"modules":%s}}}\n' \
         "$modules" >"$out/$name/module.json"
 done
-export SCPP_COMPACT_BUFFER=1 SCPP_SHARED_GENERICS=unified ASAN_OPTIONS=detect_leaks=1
+export SCPP_COMPACT_BUFFER=1 ASAN_OPTIONS=detect_leaks=1
 bash "$here/../unified_composition/native.sh" "$out"

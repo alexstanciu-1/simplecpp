@@ -578,7 +578,7 @@ trait Lowered_Owners
 			});
 			return;
 		}
-		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof vector_type_definition && Lowered_Declarations::shared_slot($e->type_def())) {
+		if ($e instanceof ast_index_expression && $e->receiver->type_def() instanceof vector_type_definition && Lowered_Declarations::sequence_handle($e->type_def()) !== null) {
 			$this->function->instructions[] = lowered_owner_write::publish($slot, $initialize, $this->sequence_source($e));
 			return;
 		}

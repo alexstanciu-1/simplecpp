@@ -22,6 +22,15 @@ def run(cmd, **kwargs):
     return sp.check_output(cmd, text=True, **kwargs)
 
 
+def source_manifest(app, mode):
+    """Prepare a separate marked control before timing the compiler."""
+    if mode == 'spec':
+        control = app.with_name(app.name + '-specialized')
+        run(['php', 'compiler/tests/compiler_capabilities/specialize.php', app, control])
+        app = control
+    return app / 'module.json'
+
+
 def generate(b, layout):
     inp = root / layout
     inp.mkdir(exist_ok=True)
@@ -35,9 +44,9 @@ def generate(b, layout):
                                         dependencies={'runtime': {'modules': ['numeric']}})))
     for mode in ('spec', 'shared'):
         dest = root / (layout + b + mode)
+        selected = source_manifest(inp, mode)
         start = time.perf_counter()
-        metrics = json.loads(run(['php', 'compiler/tools/lowered_ir.php', b, manifest, dest],
-                                 env=dict(os.environ, SCPP_SHARED_GENERICS=str(int(mode == 'shared')))))
+        metrics = json.loads(run(['php', 'compiler/tools/lowered_ir.php', b, selected, dest]))
         metrics['wall'] = (time.perf_counter() - start) * 1000
         (dest / 'metrics.json').write_text(json.dumps(metrics))
         if mode == 'spec':

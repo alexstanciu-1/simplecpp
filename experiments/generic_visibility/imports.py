@@ -1,14 +1,15 @@
 """X1–X6. Use actual compiler output with the V1–V3 native runner and no transformations."""
-from run import build, cc, execute, json, measure, os, root, run, src, time
+from run import source_manifest, build, cc, execute, json, measure, os, root, run, src, time
 
 
 def compile_program(key, iteration):
     layout, backend, mode, _ = key.split('-')
     dest = root / (layout + backend + mode)
-    env = dict(os.environ, SCPP_SHARED_GENERICS=str(int(mode != 'spec')), SCPP_GENERIC_VISIBILITY=mode)
+    env = dict(os.environ, SCPP_GENERIC_VISIBILITY=mode)
+    selected = source_manifest(root / layout, mode)
     start = time.perf_counter()
     report = json.loads(run(['php', 'compiler/tools/lowered_ir.php', backend,
-                             root / layout / 'module.json', dest], env=env))
+                             selected, dest], env=env))
     emitted = time.perf_counter()
     native = build(key, iteration is None)
     end = time.perf_counter()

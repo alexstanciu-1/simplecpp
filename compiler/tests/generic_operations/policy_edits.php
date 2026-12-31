@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 // Keep caller visibility enabled so removing a shared implementation must also retire its inline copies.
-putenv('SCPP_SHARED_GENERICS=unified');
 putenv('SCPP_GENERIC_VISIBILITY=visible');
 $function = 'function keep<T>(T $x):T where T:Element {return $x;}';
 $record = 'data struct Cell<A> { public A $value; public function read<B>(B $n):A {return $this->value;} }';

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use scpp\compiler\{entry_target, Incremental_Project, Project_Compiler};
 
+require_once __DIR__ . '/../specialize.php';
 require_once __DIR__ . '/../../../boot.php';
 
 /** Compare emitted sources independently of their bundle roots. @return array<string,string> */
@@ -27,7 +28,7 @@ foreach (['cpp', 'llvm'] as $backend) {
 	file_put_contents($manifest, '{"entry":"main.phs","sources":["main.phs","mid.phs","leaf.phs","other.phs"]}');
 	file_put_contents("$dir/other.phs", 'function independent():int {return 1;}');
 	file_put_contents("$dir/main.phs", 'function read_value(int $x):int {return middle<int>($x);} return read_value(42);');
-	file_put_contents("$dir/mid.phs", 'function middle<T>(T $x):int {return leaf<T>($x);}');
+	$middle = 'function middle<T>(T $x):int {return leaf<T>($x);}';
 	$create = fn(string $name) => new Incremental_Project($dir, "$base/$backend-$name", new entry_target(31), llvm: $backend === 'llvm');
 	$resident = $create('resident');
 	$stamp = time();
@@ -36,13 +37,18 @@ foreach (['cpp', 'llvm'] as $backend) {
 		: (new Project_Compiler())->run_report($manifest, $facts, $disk, false, []);
 	$previous = '';
 	foreach (['shared', 'visible', 'inline', 'inline', 'inline', 'inline', 'inline', 'shared', 'spec', 'inline'] as $step => $mode) {
-		putenv('SCPP_SHARED_GENERICS=' . (int)($mode !== 'spec'));
+		$mid = $mode === 'spec' ? specialize_fixture($middle) : $middle;
+		if (!$step || $mid !== file_get_contents("$dir/mid.phs")) {
+			file_put_contents("$dir/mid.phs", $mid);
+			touch("$dir/mid.phs", ++$stamp);
+		}
 		putenv("SCPP_GENERIC_VISIBILITY=$mode");
 		$value = $step >= 3 ? 2 : 1;
 		$source = 'function leaf<T>(T $x):int {return ' . $value . ';}';
 		if ($step === 4) $source = 'function leaf<T>(T $x):int {return hop<T>($x);} function hop<T>(T $x):int {return hop2<T>($x);} '
 			. 'function hop2<T>(T $x):int {return hop3<T>($x);} function hop3<T>(T $x):int {return 2;}';
 		if ($step === 5) $source = 'function leaf<T>(T $x):int {return middle<T>($x);}';
+		if ($mode === 'spec') $source = specialize_fixture($source);
 		if ($source !== $previous) {
 			file_put_contents("$dir/leaf.phs", $source);
 			touch("$dir/leaf.phs", ++$stamp);

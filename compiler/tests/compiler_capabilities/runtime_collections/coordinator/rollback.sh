@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run from the repository root with a disposable output directory.
 set -euo pipefail
-export SCPP_COMPACT_BUFFER=1 SCPP_SHARED_GENERICS=unified
+export SCPP_COMPACT_BUFFER=1
 root=$PWD
 src=$root/compiler/tests/compiler_capabilities/runtime_collections/coordinator
 out=$1

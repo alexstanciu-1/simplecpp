@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use scpp\compiler\{entry_target, Lowering_Publication, Module_Loader, Program_Frontend, Scalar_Cpp, Scalar_Llvm};
 
+require_once __DIR__ . '/../specialize.php';
 require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
 require_once __DIR__ . '/../../../05_backend/emit_cpp/unit.php';
@@ -52,9 +53,8 @@ foreach ($cases as $name => [$reference, $fallback, $shared, $constants, $src]) 
 		};
 		$src .= " function call$i(const $type &\$x$par):$ret {return f<$actual>(\$x$key);}";
 	}
-	file_put_contents("$root/main.phs", $src . 'return 0;');
 	foreach ([0, 1] as $mode) {
-		putenv("SCPP_SHARED_GENERICS=$mode");
+		file_put_contents("$root/main.phs", ($mode ? $src : specialize_fixture($src)) . 'return 0;');
 		$program = (new Program_Frontend())->prepare((new Module_Loader())->load("$root/module.json"), new entry_target(31));
 		$units = (new Lowering_Publication($program))->finish();
 		$bindings = $prepared = 0;
@@ -93,9 +93,8 @@ foreach ([
 	'MT safety: worker locals must be scalar' =>
 		'function probe<T>(const vector<T> &$a):int {return 1;} $n vector<int> = [3]; $jobs vector<int> = parallel {job (read: $seg=segment($n,0,1)) { $items vector<int> = [1]; return probe<int>($items); }};return 0;',
 ] as $reason => $source) {
-	file_put_contents("$root/main.phs", $source);
 	foreach ([0, 1] as $mode) {
-		putenv("SCPP_SHARED_GENERICS=$mode");
+		file_put_contents("$root/main.phs", ($mode ? $source : specialize_fixture($source)));
 		try {
 			(new Program_Frontend())->prepare((new Module_Loader())->load("$root/module.json"), new entry_target(31));
 			throw new RuntimeException("Expected $reason");

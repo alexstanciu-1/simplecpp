@@ -11,17 +11,18 @@ mapfile -t suites < <(php "$src/matrix.php" --list | tr ' ' '\n')
 
 shard() {
     local mode=$1 id=$2 tool=compiler filter=--verify suite dest n
-    export SCPP_SHARED_GENERICS=unified SCPP_GENERIC_VISIBILITY=visible
+    local options=()
+    export SCPP_GENERIC_VISIBILITY=visible
     case $mode in
-        forced) export SCPP_SHARED_GENERICS=0; filter='/.*/' ;;
-        previous) tool="$reference/compiler"; filter='/.*/' ;;
+        forced) options=(--specialize); filter='/.*/' ;;
+        previous) export SCPP_SHARED_GENERICS=unified; tool="$reference/compiler"; filter='/.*/' ;;
         *) export SCPP_GENERIC_VISIBILITY="$mode" ;;
     esac
     for ((n=id;n<${#suites[@]};n+=5)); do
         suite=${suites[n]}
         dest="$out/matrix/$mode/$suite"
         echo "$suite"
-        php "$src/matrix.php" "$dest" "$tool" "$filter" "--$suite"
+        php "$src/matrix.php" "$dest" "$tool" "$filter" "--$suite" "${options[@]}"
         if [[ $mode != previous ]]; then bash "$src/native.sh" "$dest" "$tool"; fi
     done
     echo completed "$mode" "$id"
@@ -29,13 +30,14 @@ shard() {
 
 physical() {
     local mode=$1 tool=compiler dest="$out/physical-$1"
-    export SCPP_SHARED_GENERICS=unified SCPP_GENERIC_VISIBILITY=visible
+    local options=()
+    export SCPP_GENERIC_VISIBILITY=visible
     case $mode in
-        forced) export SCPP_SHARED_GENERICS=0 ;;
-        previous) tool="$reference/compiler" ;;
+        forced) options=(--specialize) ;;
+        previous) export SCPP_SHARED_GENERICS=unified; tool="$reference/compiler" ;;
         *) export SCPP_GENERIC_VISIBILITY="$mode" ;;
     esac
-    php "$src/physical_scale.php" "$dest" "$tool" >"$dest.counts"
+    php "$src/physical_scale.php" "$dest" "$tool" "${options[@]}" >"$dest.counts"
     bash "$src/native.sh" "$dest" "$tool"
     echo done
 }

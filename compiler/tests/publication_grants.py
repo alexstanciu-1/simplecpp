@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-ENV = dict(os.environ, XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified')
+ENV = dict(os.environ, XDEBUG_MODE='off')
 
 
 def run(*arguments):

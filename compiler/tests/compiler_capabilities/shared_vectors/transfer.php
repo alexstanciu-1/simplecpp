@@ -45,7 +45,6 @@ $operations = [
 ];
 foreach ($expected as $type => $row) {
 	foreach (['concrete', 'spec', 'share'] as $mode) {
-		putenv('SCPP_SHARED_GENERICS=' . (int)($mode === 'share'));
 		$seen = '';
 		foreach ($operations as [$result, $op]) {
 			$index = str_contains($op, '$i');
@@ -56,9 +55,14 @@ foreach ($expected as $type => $row) {
 			$body = $sig . ' {' . $op . '}';
 			$call = ($result === 'void' ? '' : 'return ') . "f<$type>($pass);";
 			$code = $mode === 'concrete' ? 'function g' . str_replace('T', $type, $body)
-				: 'function f<T>' . $body . ' function g' . str_replace('T', $type, $sig) . '{' . $call . '}';
+				: ($mode === 'spec' ? '#[Specialize] ' : '') . 'function f<T>' . $body . ' function g' . str_replace('T', $type, $sig) . '{' . $call . '}';
+			$code = 'struct M {public string $text;} struct H {public C $object;} ' . $code;
+			if ($mode === 'share' && $row[strlen($seen)] === 'E') {
+				reject_shared($root, $code, 'plan.provider');
+				$code = specialize_fixture($code);
+			}
 			try {
-				$seen .= observe($root, 'struct M {public string $text;} struct H {public C $object;} ' . $code);
+				$seen .= observe($root, $code);
 			} catch (diagnostic|diagnostic_group $e) {
 				if (!str_contains($e->getMessage(), 'Unavailable runtime specialization: vector<byte>')) throw $e;
 				$seen .= 'P';

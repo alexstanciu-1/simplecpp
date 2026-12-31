@@ -78,7 +78,7 @@ def check(work, sdk, source, expected=None):
 
 
 def verify(work, sdk):
-    os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    os.environ.update(XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     check(work / 'policy', sdk, *program())
     # Concrete int arguments cannot grant addition to an Element binder.
     invalid = 'function bad<T>(T $x):T where T:Element { return $x+$x; }'

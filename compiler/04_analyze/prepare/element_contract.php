@@ -1094,7 +1094,8 @@ final class Element_Contract
 			if (!$forward && $type !== $this->element && $type instanceof generic_parameter_type
 				&& $parameter
 				&& $fn->parameters[$slot]->mode === passing_mode::readonly_reference) continue;
-			if ($forward && $this->collection instanceof buffer_type_definition && $type->signed_word_scalar()
+			if ($forward && ($this->collection instanceof buffer_type_definition || native_index_layout::of($this->collection) === native_index_layout::dense)
+				&& $fn->parameters[$slot]->type_def() === $type && $type->signed_word_scalar()
 				&& $fn->parameters[$slot]->mode === passing_mode::value && $this->index($argument)) continue;
 			// A fixed control argument has no element descriptor, including on recursive edges.
 			if (!$this->collection && Physical_Storage::direct_field_word($type) && $fn->parameters[$slot]->type_def() === $type

@@ -8,6 +8,17 @@ inventory = compiler.parent / 'specs/planning/generic_operations_inventory.tsv'
 with inventory.open() as stream:
     rows = list(csv.DictReader(stream, delimiter='\t'))
 assert rows and all(all(row.values()) and (compiler / row['file']).is_file() for row in rows)
+# Inspect static consumers too. A removed declaration must retire its ledger entry.
+for row in rows:
+    if row['route'] != 'static':
+        continue
+    owner, method = row['scope'].split('::')
+    source = (compiler / row['file']).read_text()
+    declaration = re.search(r'^(?:final |abstract )?(?:class|trait|enum) ' + re.escape(owner) + r'\b', source, re.M)
+    assert declaration, row['scope']
+    body = source[declaration.start():].split('\n}', 1)[0]
+    assert re.search(r'function\s+' + re.escape(method) + r'\s*\(', body), row['scope']
+
 registered = {(row['file'], row['scope'], row['route'], row['reason']) for row in rows if row['route'] != 'static'}
 
 # One conditional event may report multiple reasons. The route and reason

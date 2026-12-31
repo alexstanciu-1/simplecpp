@@ -243,7 +243,6 @@ if (Library_Opaque_Record::record($lookalike, 'runtime-json-document', true) !==
 	throw new \RuntimeException('A matching owner field acquired an SDK opaque binding');
 }
 // The authored vector provider prepares its observer methods on the unified route.
-putenv('SCPP_SHARED_GENERICS=unified');
 check_owner_initialization(true);
 check_owner_initialization(false);
 check_collection_reset();

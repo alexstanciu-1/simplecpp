@@ -131,3 +131,18 @@ All 11 focused tests and both dependency profiles passed. Reviewed LLVM 2 depend
 C++ local declaration timing now comes from native storage and drop recipes. The full optional-module comparison matched all 164 previous slots. Reference LLVM shares layout facts for vectors, optional collections, boxes and cleanup. The canonical iterator annotation query now belongs to the function declaration and participates in incremental invalidation. Stored callable invocation and reference cycle tracking share the owning-slot contract. The dependency scanner now treats interpolated brace text as data. This exposed additional native adapter references and corrected declaration attribution.
 
 The 16 dependency, namespace and reference checks, nine iterator and suspension checks and final 23-test selection passed, with overlap. Weak-key edits passed. Reference LLVM matched 141 layout comparisons and eight emitted units. Two reference Regex fixtures lacked the callback binding on both revisions. Both dependency profiles passed. The ledger still has 3,255 distinct temporary entries across the compiler. GC14E follows this gate. GC14G and GC15 have not started.
+
+### GC14E and GC14G — Focused gates
+
+See [expression composition](expression_composition.md) for E01–E12 evidence
+and [generic operations](generic_operations.md) for G01–G12. The generic
+implementation now requires explicit physical specialization. Both shared
+and marked source declarations receive symbolic validation. The inventory
+distinguishes bridge signatures from separate executable bodies. The old
+environment override no longer changes application compilation.
+
+GC15 still requires the complete producer and consumer matrix, deeper probes,
+review of remaining type and expression dependencies, seven regressions,
+performance comparisons and the dev002 default suite. The ordinary dependency
+checks enforce the current ceiling. Passing them does not establish zero
+migration entries or qualify an unsupported physical operation.

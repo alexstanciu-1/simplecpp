@@ -113,7 +113,7 @@ echo ":",$group->current->item->n,$next->item->n,"|";
 
 
 def verify(work, sdk, compact=True):
-    os.environ.update(SCPP_COMPACT_BUFFER='1' if compact else '0', XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    os.environ.update(SCPP_COMPACT_BUFFER='1' if compact else '0', XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     app = work / 'app'
     app.mkdir()
     module = dict(name='app', general_api=True, dependencies={'runtime': {'modules': ['numeric']}})

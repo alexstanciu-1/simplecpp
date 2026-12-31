@@ -652,11 +652,15 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy.py)
   add_test(NAME compiler_generic_policy_edits_cpp COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy_edits.php)
+  add_test(NAME compiler_generic_graph_edits_cpp COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/graph_edits.php)
   if(TARGET scpp_runtime2_sdk)
     add_test(NAME compiler_generic_policy_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy.py --sdk ${runtime2_sdk}/current)
     add_test(NAME compiler_generic_policy_edits_llvm2 COMMAND ${PHP_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy_edits.php ${runtime2_sdk}/current)
+    add_test(NAME compiler_generic_graph_edits_llvm2 COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/graph_edits.php ${runtime2_sdk}/current)
   endif()
   foreach(mode unified 0)
     add_test(NAME compiler_generic_counts_${mode}_cpp COMMAND ${Python3_EXECUTABLE} -B

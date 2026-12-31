@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # From the repository root, against a fresh CMake default build.
 set -euo pipefail
-export SCPP_SHARED_GENERICS=unified
 root=$PWD
 t=$root/compiler/tests/compiler_capabilities/runtime_collections/coordinator
 work=$(mktemp -d)

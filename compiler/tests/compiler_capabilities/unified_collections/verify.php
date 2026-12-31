@@ -6,8 +6,8 @@ use scpp\compiler\{diagnostic, diagnostic_group, entry_target, Lowering_Publicat
 
 require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
+require_once __DIR__ . '/../specialize.php';
 
-putenv('SCPP_SHARED_GENERICS=unified');
 $load = static fn(string $file) => (new Program_Frontend())->prepare((new Module_Loader())->load($file), new entry_target(31));
 $program = $load($argv[1] . '/input/module.json');
 $ordinary = 0;
@@ -17,11 +17,19 @@ foreach ($program->files as $file) foreach ($file->functions() as $fn) {
 	++$ordinary;
 }
 if ($ordinary !== 31) throw new RuntimeException('Unexpected collection implementation counts');
+$control = $load($argv[1] . '/spec/module.json');
+$marked = 0;
+foreach ($control->files as $file) foreach ($file->functions() as $fn) {
+	if (!$fn->is_generic_template()) continue;
+	if (!$fn->physical_specialization || $fn->shared_plan) throw new RuntimeException("Expected specialization of " . $fn->name());
+	++$marked;
+}
+if ($marked !== $ordinary) throw new RuntimeException('Mismatched collection declarations');
 $root = $argv[1] . '/worker';
 mkdir($root);
 file_put_contents("$root/module.json", '{"entry":"main.phs","general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}');
 // A worker must reject a reference further down an otherwise by-value chain.
-file_put_contents("$root/main.phs", <<<'PHS'
+$worker = <<<'PHS'
 function borrowed<T>(const T &$x):T {return $x;}
 function relay<T>(T $x):T {return borrowed<T>($x);}
 $n vector<int> = [3];
@@ -29,9 +37,9 @@ $jobs vector<int> = parallel {
     job (read: $seg = segment($n,0,1)) {return relay<int>($seg[0]);}
 };
 return 0;
-PHS);
-foreach ([0, 'unified'] as $mode) {
-	putenv("SCPP_SHARED_GENERICS=$mode");
+PHS;
+foreach ([specialize_fixture($worker), $worker] as $source) {
+	file_put_contents("$root/main.phs", $source);
 	try {
 		(new Program_Frontend())->prepare((new Module_Loader())->load("$root/module.json"), new entry_target(31));
 		throw new RuntimeException('Worker accepted a forwarded borrow');

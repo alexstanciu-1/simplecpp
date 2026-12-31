@@ -1,13 +1,13 @@
 """Measure complete fresh processes, including PHP startup and the experimental rewrite."""
-from run import build, execute, json, measure, os, root, run, sources, time, transform
+from run import source_manifest, build, execute, json, measure, os, root, run, sources, time, transform
 
 
 def full(key, iteration):
     layout, b, mode, _ = key.split('-')
     dest = root / (layout + b + mode)
+    selected = source_manifest(root / layout, mode)
     start = time.perf_counter()
-    report = json.loads(run(['php', 'compiler/tools/lowered_ir.php', b, root/layout/'module.json', dest],
-                            env=dict(os.environ, SCPP_SHARED_GENERICS=str(int(mode != 'spec')))))
+    report = json.loads(run(['php', 'compiler/tools/lowered_ir.php', b, selected, dest]))
     generated = time.perf_counter()
     if mode not in ('spec', 'shared'):
         for f in sources(dest):

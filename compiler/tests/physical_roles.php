@@ -44,7 +44,6 @@ function check_archive(string $owner, ?string $standard): void
 
 Generic_Policy::select_compact(true);
 Generic_Policy::select_projected_locals(true);
-putenv('SCPP_SHARED_GENERICS=unified');
 check_archive('collections', 'vector');
 check_archive('other', null);
 

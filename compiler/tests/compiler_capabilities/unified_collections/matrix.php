@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../../boot.php';
 require_once __DIR__ . '/../../../05_backend/lowering/scalars.php';
 require_once __DIR__ . '/../../../05_backend/emit_cpp/unit.php';
 require_once __DIR__ . '/../../../05_backend/emit_llvm/unit.php';
+require_once __DIR__ . '/../specialize.php';
 
 $root = $argv[1] . '/matrix';
 mkdir($root);
@@ -33,8 +34,7 @@ $cases = [
 	'vector while append' => 'vector<T> &$a,int $n):void {while($n>0){$a[]=$a[0];$n-=1;}}',
 	'hash copy' => 'const hash<V,K> &$a):hash<V,K> where K:HashKey {return $a;}',
 ];
-foreach (['0', 'unified'] as $mode) {
-	putenv("SCPP_SHARED_GENERICS=$mode");
+foreach (['specialized', 'ordinary'] as $expected) {
 	$counts = [];
 	foreach ($cases as $name => $body) {
 		$hash = str_starts_with($name, 'hash');
@@ -48,7 +48,7 @@ foreach (['0', 'unified'] as $mode) {
 			$call = (str_contains($header, ':void') ? '' : 'return ') . "probe<$args>(" . implode(',', $params[0]) . ');';
 			$code = ($name === 'vector forward' ? 'function keep<T>(T $x):T {return $x;} ' : '')
 				. "function probe<$formals>($body function check(" . strtr($header, $types) . " { $call } return 0;";
-			file_put_contents("$root/main.phs", $code);
+			file_put_contents("$root/main.phs", $expected === 'specialized' ? specialize_fixture($code) : $code);
 			$p = (new Program_Frontend())->prepare((new Module_Loader())->load("$root/module.json"), new entry_target(31));
 			$units = (new Lowering_Publication($p))->finish();
 			foreach ([Scalar_Cpp::class, Scalar_Llvm::class] as $backend) {
@@ -58,10 +58,9 @@ foreach (['0', 'unified'] as $mode) {
 			}
 			$plan = $unit->algorithms['probe'] ?? null;
 			$route = $plan ? 'ordinary' : 'specialized';
-			$expected = !$mode ? "specialized" : "ordinary";
-			if ($expected !== $route) throw new RuntimeException("$mode $name $args expected $expected got $route");
+			if ($expected !== $route) throw new RuntimeException("$name $args expected $expected got $route");
 			$counts[$route] = ($counts[$route] ?? 0) + 1;
 		}
 	}
-	echo "$mode ", json_encode($counts), "\n";
+	echo "$expected ", json_encode($counts), "\n";
 }

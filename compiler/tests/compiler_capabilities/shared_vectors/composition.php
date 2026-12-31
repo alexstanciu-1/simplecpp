@@ -7,16 +7,15 @@ use scpp\compiler\{diagnostic, diagnostic_group, entry_target, generic_call_bind
 require_once __DIR__ . '/observe.php';
 
 // Distinguish an unavailable application from each gate to sharing. Never classify a diagnostic as specialization.
-putenv('SCPP_SHARED_GENERICS=1');
 $cases = [
 	['shared', 'int', str_repeat('$a[$i]=$v;', 50)],
 	['shared', 'string', '$a[$i]=$v; $a[]=$v;'],
 	['shared', 'int', 'if ($i>0) {$a[$i]=$v;}'],
 	['shared', 'string', 'while ($i>0) {$i-=1; $a[$i]=$v;}'],
 	['shared', 'int', '$a[$i]=$a[0];'],
-	['body', 'int', 'put<T>($a,$i,$v);'],
+	['shared', 'int', 'put<T>($a,$i,$v);'],
 	['shared', 'uint32', '$a[$i]=$v + 10;'],
-	['signature', 'H', '$a[$i]=$v;'],
+	['provider', 'H', '$a[$i]=$v;'],
 	['shared', 'vector<vector<int>>', 'return $a[0];'],
 	['publication', 'byte', '$a[$i]=$v;'],
 ];
@@ -49,8 +48,11 @@ foreach ($cases as [$expected, $type, $body]) {
 			}
 		}
 	} catch (diagnostic|diagnostic_group $error) {
-		if (!str_contains($error->getMessage(), 'Unavailable runtime specialization: vector<byte>')) throw $error;
-		$actual = 'publication';
+		$actual = match (true) {
+			str_contains($error->getMessage(), 'Unavailable runtime specialization: vector<byte>') => 'publication',
+			str_contains($error->getMessage(), 'Unavailable descriptor for probe<T=H>') && str_contains($error->getMessage(), 'plan.provider') => 'provider',
+			default => throw $error,
+		};
 	}
 	if ($actual !== $expected) throw new RuntimeException("$type expected $expected, got $actual");
 	echo "$type $actual\n";
@@ -89,13 +91,11 @@ foreach (['int', 'int32', 'uint16', 'uint32'] as $type) {
 			. str_replace('T', $type, $params) . '):' . str_replace('T', $type, $result)
 			. ' {' . ($return ? 'return ' : '') . "probe<$type>($args);}";
 		$constant = str_contains($body, '4294967296');
-		$error = str_contains($body, '++') ? 'Unsupported update type: T'
-			: ($constant && $type !== 'int' ? "Conversion is outside $type range" : null);
+		$error = $constant && $type !== 'int' ? "Conversion is outside $type range" : null;
 		foreach ([0, 1] as $sharing) {
-			putenv("SCPP_SHARED_GENERICS=$sharing");
 			try {
-				$route = observe($root, $code);
-				if ($error || $route !== ($sharing && !$constant ? 'A' : 'E'))
+				$route = observe($root, $sharing ? $code : specialize_fixture($code));
+				if ($error || $route !== ($sharing ? 'A' : 'E'))
 					throw new RuntimeException("Unexpected $route for $type $body");
 			} catch (diagnostic|diagnostic_group $e) {
 				if (!$error || !str_contains($e->getMessage(), $error)) throw $e;

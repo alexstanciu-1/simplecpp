@@ -105,7 +105,7 @@ def definitions(text, llvm):
 
 
 def verify(work, sdk):
-    os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    os.environ.update(XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     app = work / 'app'
     app.mkdir()
     module = dict(name='app', general_api=True, dependencies={'runtime': {'modules': ['numeric']}})

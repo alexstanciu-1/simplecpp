@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # On demand. Publish the vector source independently of other collection exports.
 set -euo pipefail
-export SCPP_COMPACT_BUFFER=1 SCPP_SHARED_GENERICS=unified XDEBUG_MODE=off
+export SCPP_COMPACT_BUFFER=1 XDEBUG_MODE=off
 root=$PWD
 src=compiler/tests/compiler_capabilities/runtime_collections/vector
 work=$(mktemp -d)

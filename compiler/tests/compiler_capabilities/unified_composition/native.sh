@@ -4,6 +4,11 @@ set -euo pipefail
 shopt -s nullglob
 root=$(realpath "$1")
 compiler=${2:-compiler}
+specialize=false
+if [[ $compiler == --specialize ]]; then
+    compiler=compiler
+    specialize=true
+fi
 mkdir "$root-build"
 libs=(build/clang/libscpp_{llvm_support,json}.a)
 for module in process filesystem io regex fcgi; do
@@ -13,10 +18,14 @@ done
 libs+=(build/clang/libscpp_runtime.a)
 flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -I"$compiler/05_backend/native" "${OPT:--O2}" -fsanitize=address,undefined -fno-sanitize-recover=all)
 failed=0
-export SCPP_SHARED_GENERICS=${SCPP_SHARED_GENERICS:-unified}
 [[ -n "$(find "$root" -mindepth 2 -name module.json -print -quit)" ]]
 for src in "$root"/*/module.json; do
     group=$(basename "$(dirname "$src")")
+    expected=$(dirname "$src")/failure
+    if $specialize; then
+        php "$(dirname "$0")/../specialize.php" "$(dirname "$src")" "$root-build/source/$group"
+        src="$root-build/source/$group/module.json"
+    fi
     for backend in cpp llvm; do
         out="$root-build/$group/$backend"
         mkdir -p "$out"
@@ -29,7 +38,6 @@ for src in "$root"/*/module.json; do
         fi
         status=0
         "$out/run" >"$out.stdout" 2>"$out.stderr" || status=$?
-        expected=$(dirname "$src")/failure
         if [[ -f $expected ]]; then
             read -r before error <"$expected"
             if [[ $status == 1 && $(<"$out.stdout") == "$before" && $(<"$out.stderr") == "$error" ]]; then

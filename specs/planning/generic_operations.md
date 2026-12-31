@@ -349,3 +349,49 @@ groups, opt-18, retained and fresh policy edits, the quick authored record
 edits, symbolic incremental checks, installed sparse frontend and both
 dependency scans. The inventory accounts for 174 observed route reasons.
 G12 owns the remaining legacy comparison drivers and consumer review.
+
+### G12 — Consumers, incremental changes and controls
+
+The declaration owner checks that an unmarked function publishes only a bridge to
+its own shared algorithm. Methods have the corresponding guard. Typed targets
+are named explicitly. A diagnostic uses its reason code to select the category,
+so a source file named provider.phs cannot turn a missing operation into a
+descriptor failure. The route checker now verifies 82 static scopes as well as
+174 observed decisions. Scope identity survives line movement.
+
+The audit followed changed generic headers through Symbol_Publication, removal
+of caller watches and requests, shared owner retirement, incremental route and
+visibility comparison and lowering publication. Generation cleanup discards
+history roots on failure while preserving retry work. The new graph test
+compares fresh and resident products through eleven builds. It changes a
+same-cost operation, removes an operation, weakens a constraint, breaks and
+restores a forwarding edge, deletes the callee and removes the last caller.
+It checks retained output on failure and no work on repeat. A separate
+source-hidden archive probe changes a forwarded Integer requirement from
+7 to 200 and back to 7, with the same int8 application and output directory.
+Both C++ and LLVM 2 rejected the middle publication and ran both valid builds.
+
+Current comparison drivers generate marked fixtures in separate directories.
+Only legacy-environment negative tests and historical compiler invocations
+retain the old switch. The small visibility experiment emitted distinct
+shared and marked definitions in C++ and reference LLVM. Fixed word indices
+now forward through dense operations. Vector weak reads use the retained
+handle operation, including the weak form. The weak snapshot outlived vector
+clear and expired after last strong release in both shared and marked builds
+on LLVM 2. C++ and reference LLVM passed the focused lifetime probe too.
+
+All 47 focused CTests passed. Keyed and projection tests reran in isolation
+in 2.66 and 2.54 seconds. Eleven incremental and dependency checks passed
+with overlap. Thirteen staged groups, both edit drivers, LLVM verification,
+both scanner profiles and compiler style passed. This is focused evidence.
+The extended reference LLVM application needs collection symbols absent
+from the local archive. The unified benchmark needs the JSON provider.
+The full matrices and sustained measurements belong to GC15.
+
+The dense forwarding witness emitted four shared algorithms or nine explicit
+bodies. Compact Entry and nullable text storage, the single-owner record
+resize, nested map row delivery, the compact call and the 86-temporary frame
+boundary retain negative checks where the shared convention cannot bind.
+Their marked controls are separate observations. These limitations are not
+evidence of full representation coverage. The complete reference LLVM
+application and the full JSON benchmark remain unverified locally.

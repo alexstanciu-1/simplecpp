@@ -1,5 +1,5 @@
 """From root on dev002, python3 -B experiments/generic_visibility/vectors.py /tmp/new-directory"""
-from run import root, src, run, cc, build, measure, execute
+from run import source_manifest, root, src, run, cc, build, measure, execute
 from pathlib import Path
 import csv
 import json
@@ -56,10 +56,10 @@ for b in ('cpp', 'llvm'):
 def compile_one(key, iteration):
     _, backend, mode, lto = key.split('-')
     dest = root / ('split' + backend + mode)
+    selected = source_manifest(app, mode)
     start = time.perf_counter()
-    report = json.loads(run(['php', 'compiler/tools/lowered_ir.php', backend, app / 'module.json', dest],
-                            env=dict(os.environ, SCPP_SHARED_GENERICS=str(int(mode != 'spec')),
-                                     SCPP_GENERIC_VISIBILITY=mode)))
+    report = json.loads(run(['php', 'compiler/tools/lowered_ir.php', backend, selected, dest],
+                            env=dict(os.environ, SCPP_GENERIC_VISIBILITY=mode)))
     elapsed = (time.perf_counter() - start) * 1000
     trace = build(key)
     end = time.perf_counter()

@@ -55,7 +55,7 @@ def execute(work, sdk):
 
 
 def verify(work, sdk):
-    os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    os.environ.update(XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     execute(work, sdk)
     edits = work / 'edits'
     edits.mkdir()

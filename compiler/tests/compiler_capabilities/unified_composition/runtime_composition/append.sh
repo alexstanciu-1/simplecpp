@@ -7,7 +7,7 @@ mkdir -p "$root/input"
 cp "$here/../destination_ops.inc" "$root/input/ops.phs"
 cp "$here/../destination_workload.inc" "$root/input/main.phs"
 echo '{"entry":"main.phs","sources":["main.phs","ops.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}' >"$root/input/module.json"
-export SCPP_SHARED_GENERICS=unified SCPP_GENERIC_VISIBILITY=visible
+export SCPP_GENERIC_VISIBILITY=visible
 for backend in cpp llvm; do
     out="$root/$backend"
     php compiler/tools/lowered_ir.php "$backend" "$root/input/module.json" "$out" >"$out.log"
@@ -32,7 +32,7 @@ for mode in shared visible inline forced; do
     cp "$here/aliases.phs" "$out/aliases/main.phs"
     echo '{"entry":"main.phs","general_api":true,"sources":["main.phs"]}' >"$out/aliases/module.json"
     if [[ $mode == forced ]]; then
-        SCPP_SHARED_GENERICS=0 bash "$here/../native.sh" "$out"
+        bash "$here/../native.sh" "$out" --specialize
     else
         SCPP_GENERIC_VISIBILITY="$mode" bash "$here/../native.sh" "$out"
     fi

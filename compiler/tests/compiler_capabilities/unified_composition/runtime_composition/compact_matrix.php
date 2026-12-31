@@ -1,6 +1,28 @@
 <?php
 declare(strict_types=1);
 
+use scpp\compiler\{diagnostic, diagnostic_group, entry_target, Module_Loader, Program_Frontend};
+
+require_once __DIR__ . '/../../../../boot.php';
+
+/** Probe one missing value descriptor at a time before emitting the explicit native controls. */
+function compact_operations(string $dir, string $ops, string $type): string
+{
+	$explicit = preg_replace('/^function (put|change|get)</m', '#[Specialize] function $1<', $ops);
+	foreach (['put', 'change', 'get'] as $name) {
+		$probe = str_replace("#[Specialize] function $name<", "function $name<", $explicit);
+		file_put_contents("$dir/ops.phs", $probe);
+		try {
+			(new Program_Frontend())->prepare((new Module_Loader())->load("$dir/module.json"), new entry_target(31));
+			throw new RuntimeException("Unexpected shared transport for $name<$type>");
+		} catch (diagnostic|diagnostic_group $e) {
+			$reason = "Unavailable descriptor for $name<T=$type> because the argument cannot provide the required value transport (plan.provider at ";
+			if (!str_contains($e->getMessage(), $reason)) throw $e;
+		}
+	}
+	return $explicit;
+}
+
 // Generate disposable applications from independent expected values. Run through native.sh.
 $root = $argv[1];
 mkdir($root);
@@ -76,6 +98,9 @@ PHS;
 	$body = str_replace('buffer<TYPE>', "buffer<TYPE$policy>", $body);
 	mkdir("$root/$name");
 	copy(__DIR__ . '/compact/module.json', "$root/$name/module.json");
-	file_put_contents("$root/$name/ops.phs", $ops);
 	file_put_contents("$root/$name/main.phs", strtr($body, ['TYPE'=>$type,'FIRST'=>$a,'SECOND'=>$b,'DECL'=>$decl,'SETUP'=>$setup,'WRONG'=>$wrong]));
+	// Wide and inline layouts have separate storage admission probes.
+	$needs_transport = $policy === ',0,32' && in_array($name, ['entry', 'optional_text'], true);
+	$operations = $needs_transport ? compact_operations("$root/$name", $ops, $type) : $ops;
+	file_put_contents("$root/$name/ops.phs", $operations);
 }

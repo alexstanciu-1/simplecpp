@@ -4,11 +4,13 @@ set -euo pipefail
 src=$(dirname "$0")
 root=${1:?supply a fresh output directory}
 mkdir "$root"
-for route in unified 0; do
+for route in unified forced; do
+    options=()
+    if [[ $route == forced ]]; then options=(--specialize); fi
     out="$root/$route"
     php "$src/references.php" "$out" --conflicts
     status=0
-    SCPP_SHARED_GENERICS=$route bash "$src/native.sh" "$out" >"$out.log" || status=$?
+    bash "$src/native.sh" "$out" "${options[@]}" >"$out.log" || status=$?
     run=0
     blocked=0
     required=0

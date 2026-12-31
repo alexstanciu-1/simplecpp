@@ -4,14 +4,15 @@ set -euo pipefail
 src=$(dirname "$0")
 root=${1:?supply a fresh output directory}
 mkdir "$root"
-for route in unified 0; do
-    export SCPP_SHARED_GENERICS=$route
+for route in unified forced; do
+    options=()
+    if [[ $route == forced ]]; then options=(--specialize); fi
     for suite in references resumption; do
         out="$root/$route-$suite"
         php "$src/$suite.php" "$out"
-        bash "$src/native.sh" "$out"
+        bash "$src/native.sh" "$out" "${options[@]}"
     done
 done
 for backend in cpp llvm; do
-    SCPP_SHARED_GENERICS=unified php "$src/edits.php" "$root/edits-$backend" "$backend" visible --slots
+    php "$src/edits.php" "$root/edits-$backend" "$backend" visible --slots
 done

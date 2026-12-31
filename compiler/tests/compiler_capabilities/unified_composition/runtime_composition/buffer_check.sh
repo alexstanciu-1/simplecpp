@@ -32,8 +32,8 @@ for opt in O0 O2 O3 Os; do
         id="$out/$opt-$policy"
         mkdir "$id"
         cp -r "$qa/buffer" "$id/"
-        mode=unified
-        if [[ $policy == forced ]]; then mode=0; fi
-        SCPP_GENERIC_VISIBILITY=$policy SCPP_SHARED_GENERICS=$mode OPT=-$opt bash "$qa/../native.sh" "$id"
+        options=()
+        if [[ $policy == forced ]]; then options=(--specialize); fi
+        SCPP_GENERIC_VISIBILITY=${policy/forced/shared} OPT=-$opt bash "$qa/../native.sh" "$id" "${options[@]}"
     done
 done

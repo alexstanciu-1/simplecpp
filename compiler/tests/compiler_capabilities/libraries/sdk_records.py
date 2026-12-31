@@ -28,7 +28,7 @@ def compile_project(path, out, mode):
     cmd = ['php','compiler/main.php','build',path,pkg/'native-layout/facts.json',
            work/out/'gen',work/out/'bin',config,'--ir-'+mode]
     subprocess.run(cmd,cwd=base/'consumer',check=True,stdout=subprocess.DEVNULL,
-                   env=dict(os.environ,SCPP_COMPACT_BUFFER='1',SCPP_SHARED_GENERICS='unified'))
+                   env=dict(os.environ,SCPP_COMPACT_BUFFER='1'))
 
 def client(dep, mode):
     (app/'module.json').write_text(json.dumps(dict(name='example',general_api=True,

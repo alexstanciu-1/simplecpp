@@ -25,10 +25,11 @@ expression or choose a different conversion or transfer.
 
 Generic machinery may collect and propagate requirements, substitute type
 arguments, bind physical providers, publish calling conventions and select
-sharing or specialization. A sharing eligibility check may decline a route.
-It must preserve ordinary diagnostics and cannot define a second set of
-language rules. Missing support for sharing alone does not invalidate an
-otherwise supported concrete program.
+the implementation requested by the declaration. Check symbolic source
+permissions even in unused declarations. For a demanded shared body, report
+an unavailable operation or descriptor at the request with the relevant
+binder and originating operation. Preserve ordinary source diagnostics.
+A missing provider never authorizes implicit specialization.
 
 For installed libraries, [generic publication strategies](authored_libraries.md#generic-publication-strategies) determine whether the consumer binds a compiled definition or instantiates packaged source. Both use these same semantic rules. Optimizer specialization of a shared call does not change the publication strategy.
 
@@ -40,15 +41,15 @@ operation. It cannot compile an independent sequence of source statements.
 Concrete type identities, record layouts, receiver bindings and native ABI
 adapters do not imply separate executable bodies.
 
-The default implementation for eligible authored generics is shared lowering
+The default implementation for authored generics is shared lowering
 with budgeted caller visibility. Keep an independently callable owner even
 when the optimizer sees the body in another unit. Visibility never changes
 admission. Explicit specialization remains a verification reference and an
-implementation option. Preserve working programs during migration and
-account separately for each required concrete executable and its reason.
-The same effective policy applies to all stages of a build. A change of
-implementation route invalidates dependent preparation and output even
-without a source edit. Changes in visibility invalidate affected consumers.
+implementation option. Only the declaration can request separate typed
+bodies. The former environment switch has no effect. A typed bridge may
+adapt a call to a shared algorithm without copying its source body. Recheck
+dependent preparation and output on declaration policy changes. Changes in
+visibility invalidate affected consumers.
 
 In PHS, place the bare marker `#[Specialize]` before a generic function
 or before the public modifier of a method on a generic data struct. It
@@ -64,8 +65,8 @@ order, failure behavior, aliasing and exported ABI. Preparation checks each
 binding and checks the algorithm against the parameter promises. Deriving
 the physical needs of validated operations, including forwarded calls, grants
 no additional source permission. An eligible declaration has one algorithm
-and one private convention across callers. Unsupported forms keep their
-existing implementation and must be distinguished in measurements.
+and one private convention across callers. Count shared definitions, typed bridges and
+explicitly specialized bodies separately in measurements.
 
 Pass required immutable descriptors first in declaration order. A borrowed
 address alone needs no descriptor. A composed descriptor can reference its
@@ -133,8 +134,8 @@ Copy constructs into inactive aligned storage. Relocation constructs there
 and ends the source lifetime exactly once without throwing. A native move
 that leaves its source alive needs a separate destruction in the adapter.
 Replacement may stage a throwing copy before nonthrowing commit. Bound
-temporary storage and clean up only completed lifetimes. Unsupported layouts,
-operations and call shapes keep the specialized route. Dependency changes
+temporary storage and clean up only completed lifetimes. Diagnose unsupported
+layouts, operations and call shapes for the requested implementation. Dependency changes
 include nested child layout, policy and ordered descriptor demands even
 when the number of parameters is unchanged.
 

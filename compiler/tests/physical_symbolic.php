@@ -8,16 +8,15 @@ require_once __DIR__ . '/../types/library_generic.php';
 require_once __DIR__ . '/../05_backend/lowering/scalars.php';
 
 /** The client may supply descriptors but may never synthesize an unavailable imported body. */
-function symbolic_client(string $source, ?library_generic $import): prepared_entry
+function symbolic_client(string $source, ?library_generic $import, string $path = 'client.phs'): prepared_entry
 {
 	$publication = new Symbol_Publication();
 	$availability = (new type_availability())->with_library(null, $import ? ['func:keep'=>$import] : []);
-	$file = (new Source_Frontend())->collect(new source_file('client.phs', $source, flavor::php), $publication, $availability);
+	$file = (new Source_Frontend())->collect(new source_file($path, $source, flavor::php), $publication, $availability);
 	$files = ['entry'=>$file];
 	return Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files))->entry;
 }
 
-putenv('SCPP_SHARED_GENERICS=unified');
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 Generic_Policy::select_compact(true);
 Generic_Policy::select_projected_locals(true);
@@ -99,7 +98,7 @@ catch (diagnostic|diagnostic_group $error) {
 }
 $noisy = 'function keep<T>(T $x):T { echo "local"; return $x; } ' . $wide;
 try {
-	symbolic_client($noisy, null);
+	symbolic_client($noisy, null, 'provider.phs');
 	throw new \RuntimeException('An unavailable shared body silently specialized');
 }
 catch (diagnostic|diagnostic_group $error) {

@@ -38,7 +38,7 @@ foreach ($program->files as $file) {
 	}
 }
 echo "$argv[2] methods=$methods local-algorithms=$owners concrete=$concrete\n";
-if (getenv('SCPP_SHARED_GENERICS') === '0') {
+if (str_starts_with($argv[2], 'vector-concrete-')) {
 	if ($owners || $concrete !== (int)$argv[3]) throw new RuntimeException('Expected concrete control');
 } elseif ($concrete || $owners !== (int)$argv[3]) {
 	throw new RuntimeException("Unexpected implementations for $argv[2]");

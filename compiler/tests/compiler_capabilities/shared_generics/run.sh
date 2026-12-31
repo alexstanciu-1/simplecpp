@@ -7,18 +7,19 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/input"
 cp "$src/module.json" "$src"/*.phs "$work/input/"
-export SCPP_SHARED_GENERICS=1 SCPP_GENERIC_VISIBILITY=inline
+export SCPP_GENERIC_VISIBILITY=inline
 php "$src/visibility.php" "$work"
 php "$src/revisions.php" "$work"
 php "$src/counts.php" "$work"
+php "$src/../specialize.php" "$work/input" "$work/specialized"
 for backend in cpp llvm; do
     flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -Icompiler/05_backend/native "${OPT:--O0}" -fsanitize=address,undefined -fno-sanitize-recover=all)
     libs=("$build"/libscpp_{llvm_support,runtime}.a)
     for mode in spec shared visible inline; do
-        sharing=1
-        if [[ $mode == spec ]]; then sharing=0; fi
+        input="$work/input"
+        if [[ $mode == spec ]]; then input="$work/specialized"; fi
         out="$work/$backend$mode"
-        SCPP_SHARED_GENERICS=$sharing SCPP_GENERIC_VISIBILITY=$mode php compiler/tools/lowered_ir.php "$backend" "$work/input/module.json" "$out"
+        SCPP_GENERIC_VISIBILITY=$mode php compiler/tools/lowered_ir.php "$backend" "$input/module.json" "$out"
         objects=()
         algorithms=()
         while read -r f; do
@@ -29,7 +30,7 @@ for backend in cpp llvm; do
         done < <(find "$out" -name '*.cpp' -o -name '*.ll')
         clang++ "${flags[@]}" "${objects[@]}" "${libs[@]}" -o "$out/run"
         "$out/run"
-        if [[ $sharing == 1 ]]; then
+        if [[ $mode != spec ]]; then
             nm -g --defined-only "${objects[@]}" | awk '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != 8) exit 1}'
             clang++ "${flags[@]}" "$src/lifetime.cpp" "${algorithms[@]}" "${libs[@]}" -o "$out/lifetime"
             "$out/lifetime"

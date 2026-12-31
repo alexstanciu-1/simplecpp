@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/input"
 cp "$src"/{module.json,main.phs,ops.phs} "$work/input/"
-export SCPP_SHARED_GENERICS=1 SCPP_GENERIC_VISIBILITY=inline
+export SCPP_GENERIC_VISIBILITY=inline
 php "$src/composition.php" "$work"
 php "$src/locals.php" "$work"
 for fixture in transfer mutate main parameters compose integer locals; do
@@ -18,15 +18,21 @@ for fixture in transfer mutate main parameters compose integer locals; do
     # Default publication uses application storage. Regex publishes a distinct native type without parameter storage.
     if [[ $fixture == transfer ]] && ! grep -q 'class type_vector_nullable_string ' compiler/generated/types/vectors.php; then
         sed -i "/return 25;/r $src/replacement.inc" "$work/input/main.phs"
+        cat >>"$work/input/ops.phs" <<'PHS'
+#[Specialize] function push_optional<T>(vector<T> &$a,T $v):void {$a[]=$v;}
+#[Specialize] function head_optional<T>(vector<T> &$a,T $v):void {$a[0]=$v;}
+#[Specialize] function set_optional<T>(vector<T> &$a,int $i,T $v):void {$a[$i]=$v;}
+PHS
     fi
+    php "$src/../specialize.php" "$work/input" "$work/specialized"
     for backend in cpp llvm; do
         flags=(-std=c++23 -stdlib=libc++ -Iruntime/generated/public -Icompiler/05_backend/native "${OPT:--O0}" -fsanitize=address,undefined -fno-sanitize-recover=all)
         libs=("$build"/libscpp_{llvm_support,runtime}.a)
         for mode in spec shared visible inline; do
-            sharing=1
-            if [[ $mode == spec ]]; then sharing=0; fi
+            input="$work/input"
+            if [[ $mode == spec ]]; then input="$work/specialized"; fi
             out="$work/$fixture$backend$mode"
-            SCPP_SHARED_GENERICS=$sharing SCPP_GENERIC_VISIBILITY=$mode php compiler/tools/lowered_ir.php "$backend" "$work/input/module.json" "$out"
+            SCPP_GENERIC_VISIBILITY=$mode php compiler/tools/lowered_ir.php "$backend" "$input/module.json" "$out"
             objects=()
             algorithms=()
             while read -r f; do
@@ -47,18 +53,18 @@ for fixture in transfer mutate main parameters compose integer locals; do
                         cat "$work/stdout" "$work/stderr"; exit 1;
                     }
                 done
-                if [[ $sharing == 1 ]]; then
+                if [[ $mode != spec ]]; then
                     nm -g --defined-only "${objects[@]}" | awk '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != 12) exit 1}'
                 fi
                 continue
             fi
             "$out/run"
-            if [[ $sharing == 1 && $fixture != parameters ]]; then
+            if [[ $mode != spec && $fixture != parameters ]]; then
                 harness=lifetime
                 expected=7
                 if [[ $fixture == mutate ]]; then harness=mutation_lifetime; expected=4; fi
                 if [[ $fixture == transfer ]]; then harness=transfer_lifetime; fi
-                if [[ $fixture == compose ]]; then harness=compose_lifetime; expected=3; fi
+                if [[ $fixture == compose ]]; then harness=compose_lifetime; expected=4; fi
                 if [[ $fixture == locals ]]; then harness=locals_lifetime; expected=12; fi
                 nm -g --defined-only "${objects[@]}" | awk -v expected="$expected" '/ [TW] scpp_g_/ {if ($2 != "T" || seen[$3]++) exit 1} END {if (length(seen) != expected) exit 1}'
                 clang++ "${flags[@]}" "$src/$harness.cpp" "${algorithms[@]}" "${libs[@]}" -o "$out/lifetime"

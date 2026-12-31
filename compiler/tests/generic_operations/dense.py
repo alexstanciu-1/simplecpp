@@ -177,7 +177,7 @@ owner_{mode}();
 
 
 def verify(work, sdk, invalidation):
-    os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    os.environ.update(XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     source, expected, controls, functions, failures = program(invalidation, sdk)
     app = work / 'app'
     app.mkdir()

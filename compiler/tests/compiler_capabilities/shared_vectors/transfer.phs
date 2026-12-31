@@ -5,6 +5,9 @@ struct H {public C $object;}
 class Holder {public vector<int> $items = [];}
 function rebind(Holder &$h):int {$h=new Holder();return 88;}
 function replaceTexts(vector<string> &$a):string {$a=["replaced","kept"];return "new";}
+// This owner-containing record has no shared value transport for resize.
+#[Specialize]
+function resize_owner<T>(vector<T> &$a,int $n,T $v):void {$a->resize($n,$v);}
 function verify():int {
     $a vector<int> = [];
     if (vshift<int>($a)) {return 1;}
@@ -25,7 +28,7 @@ function verify():int {
     if ($r[0]->n!==21 || !vshift<S>($r)) {return 7;}
     $c=new C(); $c->n=8; $owner H; $owner->object=$c;
     $handles vector<H> = [$owner,$owner];
-    vresize<H>($handles,4,$owner);
+    resize_owner<H>($handles,4,$owner);
     if (!vshift<H>($handles) || $handles[0]->object->n!==8) {return 8;}
     $o vector<C> = []; vpush<C>($o,$c); vpush<C>($o,$o[0]);
     if (!vshift<C>($o) || $o[0]->n!==8) {return 9;}

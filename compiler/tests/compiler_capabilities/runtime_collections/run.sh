@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # On demand, from the repository root. Set SANITIZE=1 for instrumented execution.
 set -euo pipefail
-export SCPP_COMPACT_BUFFER=1 SCPP_SHARED_GENERICS=unified XDEBUG_MODE=off
+export SCPP_COMPACT_BUFFER=1 XDEBUG_MODE=off
 root=$PWD
 tests=$root/compiler/tests/compiler_capabilities/runtime_collections
 work=$(mktemp -d)
@@ -127,11 +127,15 @@ php "$tests/census.php" lib/module.json provider 26
 mkdir control
 echo '{"name":"app","general_api":true,"sources":["vector.phs","main.phs"]}' >control/module.json
 sed 's/^export //' lib/vector.phs >control/vector.phs
+php "$tests/../specialize.php" control concrete
+cp control/vector.phs shared.phs
 for n in 1 4 8; do
+    cp shared.phs control/vector.phs
     php "$tests/model.php" control "$n"
     sed -i '/^\$map.* RuntimeHash/d; /^\$map.*\["entry"\]/d; s/=\$map\([0-9]\)\["entry"\]/=$list\1[0]/' control/main.phs
     php "$tests/census.php" control/module.json "vector-shared-$n" 2
-    SCPP_SHARED_GENERICS=0 php "$tests/census.php" control/module.json "vector-concrete-$n" "$((2*n))"
+    cp concrete/vector.phs control/vector.phs
+    php "$tests/census.php" control/module.json "vector-concrete-$n" "$((2*n))"
 done
 manifest lib
 for backend in cpp llvm; do

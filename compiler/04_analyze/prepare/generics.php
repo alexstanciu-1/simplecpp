@@ -164,12 +164,12 @@ final class generic_storage_provider
 	}
 }
 
-/** A direct substitution borrows the family signature. Only the fallback needs a private declaration. */
+/** A direct substitution borrows the family signature. Only a typed target or a record bridge needs a private declaration. */
 final class generic_call_binding implements prepared_call_target, callable_signature
 {
 	/** PROPERTIES */
 	public private(set) ?shared_generic_plan $shared_plan = null;
-	private ?symbol_entry $fallback = null;
+	private ?symbol_entry $typed_target = null;
 	/** @var array<int,true> By-value inputs requiring physical snapshots. */
 	public private(set) array $physical_inputs = [];
 
@@ -189,7 +189,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** METHODS */
 	public function direct_signature(): callable_signature
 	{
-		return $this->fallback?->direct_signature() ?? $this;
+		return $this->typed_target?->direct_signature() ?? $this;
 	}
 
 	public function name(): string
@@ -309,7 +309,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	{
 		$actuals = Generic_Requirements::actuals($plan, $this);
 		// One shared activation can own several simultaneous snapshots. If their
-		// maximum charge exceeds the shared frame, retain ordinary typed delivery.
+		// maximum charge exceeds the shared frame, reject this descriptor binding.
 		foreach ($actuals as $argument) {
 			if (!$plan->fits_inline_argument($argument)) return false;
 		}
@@ -354,16 +354,16 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	}
 
 	/** Only changes to the caller's private convention require new delivery code. */
-	public function publish(?shared_generic_plan $plan, ?symbol_entry $fallback): bool
+	public function publish(?shared_generic_plan $plan, ?symbol_entry $typed_target): bool
 	{
 		$physical = [];
 		if (!$this->receiver && $plan && !$plan->record && (!$plan->whole || !$plan->shapes)) foreach ($plan->inputs as $i => $slot) {
 			if ($slot >= 0 && !$this->parameters[$i] instanceof callback_type_definition && !self::collection($this->parameters[$i]) && $this->parameters[$i]->scalar_kind() !== value_kind::string) $physical[$i] = true;
 		}
-		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->fallback !== $fallback || $physical !== $this->physical_inputs;
+		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->typed_target !== $typed_target || $physical !== $this->physical_inputs;
 		$this->physical_inputs = $physical;
 		$this->shared_plan = $plan;
-		$this->fallback = $fallback;
+		$this->typed_target = $typed_target;
 		return $changed;
 	}
 
@@ -566,7 +566,7 @@ final class Generic_Functions
 	private array $demands /** array<int,array<string,array{ast_node,?string}>> */ = [];
 	/** @var array<string,ast_function_declaration> Implementations published by the preceding successful preparation. */
 	private array $published /** array<string,ast_function_declaration> */ = [];
-	/** @var array<string,ast_function_declaration> Live algorithm owners in experimental mode. */
+	/** @var array<string,ast_function_declaration> Live shared algorithm owners. */
 	public private(set) array $shared = [];
 	/** @var array<int,string> Source owning each live direct call edge. */
 	private array $caller_sources = [];
@@ -644,15 +644,15 @@ final class Generic_Functions
 			$reason = null;
 			$plan = $origin->physical_specialization ? null : Generic_Routes::attempt(
 				fn() => $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding, $dependencies), $reason);
-			$fallback = null;
+			$typed_target = null;
 			if ($plan === null) {
 				Generic_Routes::record($origin, 'request', $origin->physical_specialization ? 'policy.explicit'
 					: 'plan.declined', __METHOD__, __LINE__);
 				$key = $this->intern($family, $origin, $binding->generic_arguments, $symbols, $dependencies);
 				$keys[$key] ??= [$site, $reason];
-				$fallback = $this->instances[$key]->target;
+				$typed_target = $this->instances[$key]->target;
 			}
-			if ($binding->publish($plan, $fallback)) $work?->change_source($this->caller_sources[$id]);
+			if ($binding->publish($plan, $typed_target)) $work?->change_source($this->caller_sources[$id]);
 		}
 		return $keys;
 	}

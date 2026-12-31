@@ -5,6 +5,7 @@ declare(strict_types=1);
 use scpp\compiler\{entry_target, Incremental_Project};
 
 require_once $argv[4] . '/compiler/boot.php';
+require_once __DIR__ . '/../specialize.php';
 
 /** Collect physical contents by stable source name. @return array<string,string> */
 function contents(string $dir, bool $llvm): array
@@ -22,7 +23,6 @@ function contents(string $dir, bool $llvm): array
 }
 
 [, $root, $backend, $policy] = $argv;
-putenv('SCPP_SHARED_GENERICS=unified');
 putenv("SCPP_GENERIC_VISIBILITY=$policy");
 $llvm = $backend === 'llvm';
 $app = "$root/app";
@@ -67,13 +67,24 @@ foreach (['return count($a);', '$n=0;foreach($a as $v) {$n+=1;} return $n;', 're
 		|| !str_contains(implode('', $files), 'scpp_g_relay')) throw new RuntimeException("Transitive descriptor mismatch $backend $policy $i");
 }
 
-// A route change without an edit must retire incompatible prepared calls.
-foreach ([['1', 'shared'], ['unified', 'shared'], ['unified', 'visible'], ['unified', 'inline'],
-	['unified', 'shared'], ['0', 'shared'], [null, null], ['unified', 'visible']] as $i => [$mode, $visibility]) {
-	putenv($mode === null ? "SCPP_SHARED_GENERICS" : "SCPP_SHARED_GENERICS=$mode");
+// Visibility changes leave sources untouched. Switching the physical route edits both declarations.
+$shared = [];
+foreach (['ops.phs', 'leaf.phs'] as $name) $shared[$name] = file_get_contents("$app/$name");
+$previous = false;
+foreach ([[false, 'shared'], [false, 'visible'], [false, 'inline'], [false, 'shared'],
+	[true, 'shared'], [false, null], [false, 'visible']] as $i => [$specialize, $visibility]) {
+	if ($previous !== $specialize) {
+		foreach ($shared as $name => $source) {
+			file_put_contents("$app/$name", $specialize ? specialize_fixture($source) : $source);
+			touch("$app/$name", time() + 40 + $i);
+		}
+		$previous = $specialize;
+	}
 	putenv($visibility === null ? "SCPP_GENERIC_VISIBILITY" : "SCPP_GENERIC_VISIBILITY=$visibility");
 	$resident->run();
 	$make("switch$i")->run();
-	if (contents("$root/transitive", $llvm) !== contents("$root/switch$i", $llvm) || $resident->run()['emitted_sources'])
-		throw new RuntimeException("Policy mismatch $backend $mode $visibility");
+	$files = contents("$root/transitive", $llvm);
+	if (!$files || $files !== contents("$root/switch$i", $llvm) || $resident->run()['emitted_sources']
+		|| str_contains(implode('', $files), 'scpp_g_relay') === $specialize)
+		throw new RuntimeException("Policy mismatch $backend $i $visibility");
 }

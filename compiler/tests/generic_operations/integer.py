@@ -121,7 +121,7 @@ def program(case):
 
 
 def verify(work, sdk, case):
-    os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    os.environ.update(XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     source, names, expected, failures = program(case)
     app = work / 'app'
     app.mkdir()

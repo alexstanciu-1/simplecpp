@@ -5,6 +5,9 @@ declare(strict_types=1);
 // Emission probes retain exact known blockers. Only executable programs enter the sanitizer runner.
 $root = $argv[1];
 $compiler = $argv[2] ?? 'compiler';
+$reference = realpath($compiler) !== realpath(__DIR__ . '/../../../..');
+$local = 'Unsupported scalar lowering: scpp\\compiler\\ast_local_declaration';
+$nested_table = $reference ? 'specialized' : 'shared';
 $regex = str_contains(file_get_contents("$compiler/generated/types/vectors.php"),'class type_vector_vector_string ');
 $cases = [
 	'vector<int>' => ['emit','shared'],
@@ -12,9 +15,9 @@ $cases = [
 	'vector<vector<vector<int>>>' => ['emit','shared'],
 	'vector<vector<S>>' => ['emit','shared'],
 	'vector<vector<C>>' => ['emit','shared'],
-	'hash<hash<int,string>,int>' => ['emit','specialized'],
+	'hash<hash<int,string>,int>' => ['emit',$nested_table],
 	'vector<vector<string>>' => ['emit',$regex ? 'Unsupported scalar lowering: scpp\\compiler\\ast_function_declaration' : 'shared'],
-	'hash<vector<S>,string>' => ['Unsupported scalar lowering: scpp\\compiler\\ast_local_declaration','Unavailable collection parameter storage'],
+	'hash<vector<S>,string>' => [$local, $reference ? 'Unavailable collection parameter storage' : $local],
 	'vector<hash<int,int>>' => ['Unsupported vector element','Unsupported vector element'],
 	'vector<hash<vector<S>,string>>' => ['Unsupported vector element','Unsupported vector element'],
 	'vector<hash<vector<int>,string>>' => ['Unsupported vector element','Unsupported vector element'],
@@ -24,7 +27,7 @@ $cases_live = [
 	'vector<vector<int>>' => ['', '[[17]]', '$y[0][0]', 'shared'],
 	'vector<vector<vector<int>>>' => ['', '[[[17]]]', '$y[0][0][0]', 'shared'],
 	'vector<vector<S>>' => ['$s S = {n:17};', '[[$s]]', '$y[0][0]->n', 'shared'],
-	'hash<hash<int,string>,int>' => ['', '[0=>["x"=>17]]', '$y[0]["x"]', 'specialized'],
+	'hash<hash<int,string>,int>' => ['', '[0=>["x"=>17]]', '$y[0]["x"]', $nested_table],
 ];
 $programs = [];
 foreach ($cases as $type => [$empty,$round]) {
@@ -33,7 +36,7 @@ foreach ($cases as $type => [$empty,$round]) {
 }
 foreach ($cases_live as $type => [$init,$value,$read,$route]) $programs[] = [$type,true,$init,$value,$read,17,$route];
 $manifest = '{"entry":"main.phs","sources":["main.phs"],"general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}';
-putenv('SCPP_SHARED_GENERICS=unified');
+if ($reference) putenv('SCPP_SHARED_GENERICS=unified');
 putenv('SCPP_GENERIC_VISIBILITY=visible');
 foreach ($programs as $n => [$type,$pass,$init,$value,$read,$expected,$route]) {
 	$declarations = ($expected ? 'data ' : '').'struct S { public int $n; } class C { public int $n; } ';

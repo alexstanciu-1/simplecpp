@@ -18,6 +18,10 @@ function verify():int {
     $y uint32 = 5;
     rebuild<uint32>($c,$x,2,$y);
     if (count($c)!==4 || $c[0]!==$y || $c[1]!==$x || $c[2]!==$x || $c[3]!==$y) {return 7;}
+    forwarded_set<int>($a,2,91);
+    if ($a[0]!==91 || $a[2]!==91 || $a[1]!==42) {return 8;}
+    forwarded_set<string>($b,2,$b[1]);
+    if ($b[0]!==$b[1] || $b[2]!==$b[1] || $b[3]!==$b[1]) {return 9;}
     return 0;
 }
 return verify();

@@ -8,7 +8,6 @@ require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
 require_once __DIR__ . '/../05_backend/emit_llvm_2/target.php';
 require_once __DIR__ . '/../05_backend/emit_llvm_2/renderer.php';
 
-putenv('SCPP_SHARED_GENERICS=unified');
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 Generic_Policy::select_compact(true);
 Generic_Policy::select_projected_locals(true);

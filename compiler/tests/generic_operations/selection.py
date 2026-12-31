@@ -135,7 +135,7 @@ def integer_program():
 
 
 def verify(work, sdk, integer):
-    os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    os.environ.update(XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     if integer:
         source, expected, failures = integer_program()
         functions, types = INTEGER, WIDTHS

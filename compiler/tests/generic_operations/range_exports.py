@@ -22,7 +22,7 @@ LOCAL = r'function local<U>(U $x):U where U:Integer { return Values\first<U>($x)
 # and 3.04 s alone with -O0 and a per-test native cache. CTest publishes one
 # archive and checks its installed diagnostic. Run without --smoke for both.
 def verify(work, sdk, smoke):
-    os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    os.environ.update(XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     config = work / 'config.json'
     if sdk:
         facts = sdk / 'compiler/metadata/linux-x86_64.json'
@@ -87,6 +87,24 @@ def verify(work, sdk, smoke):
                                (LOCAL + '\n' + INPUTS + 'return (int)local<int8>($s);', '1:52', 'T')]:
         main.write_text(body)
         build('app', f'main.phs:{site}: Conversion is outside int8 range (constant 200 for {binder})')
+    # Keep both the application and its output directory unchanged while the
+    # installed provider changes only the range carried by its private callee.
+    # Exclude the second archive, whose dependency key pins the old publication.
+    del dependencies['relay']
+    (app / 'module.json').write_text(json.dumps(dict(name='app', general_api=True, dependencies=dependencies)))
+    main.write_text(INPUTS + r'return (int)Values\first($s);')
+    for constant in (7, 200, 7):
+        private = work / 'base-private'
+        (private / 'ops.phs').write_text(BASE.replace('200', str(constant)))
+        private.rename(work / 'base')
+        build('base')
+        (work / 'base').rename(private)
+        if constant == 200:
+            build('app', 'main.phs:2:26: Conversion is outside int8 range (constant 200 for T)')
+        else:
+            build('app')
+            recovered = subprocess.run([work / 'app-bin/program'], capture_output=True, timeout=5)
+            assert (recovered.returncode, recovered.stdout, recovered.stderr) == (constant, b'', b''), recovered
     print('LLVM 2' if sdk else 'C++', 'installed Integer ranges passed')
 
 

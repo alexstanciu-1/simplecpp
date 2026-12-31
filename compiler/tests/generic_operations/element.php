@@ -61,7 +61,6 @@ function check_element(string $origin, type_definition $type): void
 	}
 }
 
-putenv('SCPP_SHARED_GENERICS=unified');
 Generic_Policy::select_compact(true);
 Generic_Policy::select_projected_locals(true);
 check_element('metadata', vector_provider('metadata'));

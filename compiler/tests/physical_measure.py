@@ -19,7 +19,7 @@ for source in ['module.json', 'ops.phs']:
     shutil.copy(fixture / source, app)
 shutil.copy(fixture / 'workload.inc', app / 'main.phs')
 driver = here.parents[1] / 'experiments/generic_visibility/driver.cpp'
-env = dict(os.environ, XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+env = dict(os.environ, XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
 flags = ['clang++', '-std=c++23', '-stdlib=libc++', '-O2', '-g0', '-Iruntime/generated/public']
 
 

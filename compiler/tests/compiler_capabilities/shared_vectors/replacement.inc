@@ -1,6 +1,6 @@
     $maybe vector<?string> = [];
-    vpush<?string>($maybe,null);
-    vhead<?string>($maybe,"a long string payload for replacement");
+    push_optional<?string>($maybe,null);
+    head_optional<?string>($maybe,"a long string payload for replacement");
     if ($maybe[0]!=="a long string payload for replacement") {return 26;}
-    vset<?string>($maybe,0,null);
+    set_optional<?string>($maybe,0,null);
     if ($maybe[0]!==null) {return 27;}

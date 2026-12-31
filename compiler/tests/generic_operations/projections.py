@@ -124,7 +124,7 @@ function pair_{actual}():void {{
 
 
 def verify(work, sdk):
-    os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    os.environ.update(XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     source, expected = program()
     app = work / 'app'
     app.mkdir()

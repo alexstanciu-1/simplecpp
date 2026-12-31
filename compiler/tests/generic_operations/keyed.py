@@ -192,7 +192,7 @@ function {runner}():void {{
 
 
 def verify(work, sdk):
-    os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    os.environ.update(XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
     check = ['php', Path(__file__).with_name('keyed_presence.php')]
     subprocess.run(check + ([sdk] if sdk else []), check=True)
     source, expected, failures = program(reserved_text=sdk is not None)

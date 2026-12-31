@@ -18,6 +18,7 @@ function additional():int {
     $refs vector<weak<Node>> = [];
     $refs[]=$w;
     $taken = read_item<weak<Node>>($refs,0);
+    $refs->clear();
     if (lock($taken)===null) {return 34;}
     $prev=$other;
     $c=$other;

@@ -44,10 +44,12 @@ final class Generic_Routes
 		foreach ($arguments as $i => $argument) $bindings[] = ($names[$i] ?? $i) . '=' . $argument->diagnostic_name();
 		if ($bindings) $name .= '<' . implode(', ', $bindings) . '>';
 		$detail = $origin->generic_failure ?? $reason;
-		$kind = str_contains($detail, 'provider') || str_contains($detail, 'binding.')
+		// The location and callee chain may themselves contain words such as "provider".
+		$code = explode(' ', $detail, 2)[0];
+		$kind = str_ends_with($code, 'provider') || str_starts_with($code, 'binding.')
 			? 'Unavailable descriptor' : 'Unavailable shared implementation';
 		if ($method && $family->installed) $kind = 'Unavailable installed member storage';
-		$explanation = match (explode(' ', $detail, 2)[0]) {
+		$explanation = match ($code) {
 			'plan.provider' => 'the argument cannot provide the required value transport',
 			'plan.record_provider' => 'the record cannot provide the required field operations',
 			'plan.child_summary' => 'a called function has no shared implementation',

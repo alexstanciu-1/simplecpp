@@ -205,4 +205,4 @@ $owners = $concrete = 0;
 foreach ((new Lowering_Publication($program))->finish() as $unit) $owners += count($unit->algorithms);
 foreach ($program->files as $file) foreach ($file->generic_methods() as $method) if (!$method->shared_body) ++$concrete;
 echo "$from $length $owners $concrete\n";
-if (getenv('SCPP_SHARED_GENERICS') !== '0' && ($owners !== 4 || $concrete)) throw new RuntimeException('Implementation count changed');
+if ($owners !== 4 || $concrete) throw new RuntimeException('Implementation count changed');

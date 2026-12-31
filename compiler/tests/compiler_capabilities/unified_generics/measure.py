@@ -8,7 +8,7 @@ import sys
 import time
 
 sys.path.insert(0, 'experiments/generic_visibility')
-from run import build, cc, execute, measure, root, run, src
+from run import build, cc, execute, measure, root, run, source_manifest, src
 
 records = '--records' in sys.argv
 here = Path(__file__).parent
@@ -42,6 +42,7 @@ for enabled, operations, main in [
         workload = main
         break
 shutil.copy(here / workload, app / 'main.phs')
+specialized = source_manifest(app, 'spec')
 keys = []
 for backend in ['cpp', 'llvm']:
     run(cc + (['-DCPP'] if backend == 'cpp' else []) + ['-c', src / 'driver.cpp', '-o', root / (backend + '.o')])
@@ -51,16 +52,16 @@ for backend in ['cpp', 'llvm']:
 samples = []
 def compile_one(key, iteration):
     _, backend, mode, _ = key.split('-')
-    old = mode.startswith('old') or mode == 'spec'
+    old = mode.startswith('old')
     compiler = Path(sys.argv[2] if old else '.') / 'compiler/tools/lowered_ir.php'
     policy = 'visible' if mode.endswith('visible') else 'shared'
-    env = dict(os.environ, SCPP_SHARED_GENERICS=str(int(mode != 'spec')) if old else 'unified',
-               SCPP_GENERIC_VISIBILITY=policy)
-    if (callbacks or composition) and mode.startswith('old'):
-        env['SCPP_SHARED_GENERICS'] = 'unified'
+    env = dict(os.environ, SCPP_GENERIC_VISIBILITY=policy)
+    if old:  # Historical checkout only.
+        env['SCPP_SHARED_GENERICS'] = 'unified' if callbacks or composition else '1'
+    manifest = specialized if mode == 'spec' else app / 'module.json'
     dest = root / ('split' + backend + mode)
     start = time.perf_counter()
-    m = json.loads(run(['php', compiler, backend, app / 'module.json', dest], env=env))
+    m = json.loads(run(['php', compiler, backend, manifest, dest], env=env))
     wall = (time.perf_counter() - start) * 1000
     frontend, backend_ms, optimizer, link, native = build(key)
     result = [wall, m['total_ns'] / 1e6, m['process_peak_bytes'], native, wall + native, frontend, backend_ms, optimizer, link]

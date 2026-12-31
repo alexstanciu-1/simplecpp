@@ -6,7 +6,6 @@ use scpp\compiler\{ast_generic_record_declaration, entry_target, flavor, Lowerin
 
 require_once __DIR__ . '/../../../boot.php';
 
-putenv('SCPP_SHARED_GENERICS=unified');
 $size = (int)($argv[1] ?? 3);
 $source = <<<'PHS'
 data struct Box<T> {
