@@ -34,13 +34,17 @@ final class lowered_stored_value
 	}
 
 	/** Check that every embedded member supports native copy, move and destruction. */
-	private static function native_members(record_type_definition $type): bool
+	public static function native_members(record_type_definition $type, bool $sequences = false): bool
 	{
 		if ($type->declaration->kind !== record_kind::structure || $type->base() !== null || !$type->declaration->fields) return false;
 		foreach ($type->declaration->fields as $field) {
 			$member = $field->type_def();
+			// An owning sequence carries its own element operations. Do not recurse into its elements.
+			if ($sequences && native_index_layout::of($member) === native_index_layout::dense
+				&& vector_storage_kind::of($member) === vector_storage_kind::sequence) continue;
 			if ($member instanceof record_type_definition) {
-				if ($member->declaration->method('__destruct') !== null || !self::native_members($member)) return false;
+				if ($member->declaration->method('__destruct') !== null || ($sequences && $member->declaration->is_restricted_union)
+					|| !self::native_members($member, $sequences)) return false;
 			} elseif (!self::direct_member($member, true)) return false;
 		}
 		return true;

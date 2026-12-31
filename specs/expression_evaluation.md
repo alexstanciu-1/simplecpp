@@ -40,13 +40,25 @@ value before evaluating the RHS and follows the compound update rules below.
 
 ## PHP scalar field writes through inline vector elements
 
-A checked index into a writable vector can select an inline struct for a
-scalar field store, numeric compound, increment or decrement. A chain of
-inline fields projects into the selected element. Check the index once
-before the RHS and write the final field in place. If the compiler cannot
-prove the selected element survives through the store, reject the write.
-The ordinary readonly, visibility, conversion and result snapshot rules
-apply.
+A writable vector in local, parameter or instance-field storage can supply
+a checked inline struct slot. Field and index projections compose while each
+step provides writable storage. For example, `$tree->nodes[$id]->generation++`
+updates only the selected integer even when another field owns a string.
+`$tree->nodes[$id]->name = $name` replaces the selected string using ordinary
+string ownership rules. Other fields and independent vector copies retain
+their values.
+
+Keep a selected shared owner alive while evaluating the index and through the
+store. Evaluate each reached index once and check it before evaluating the RHS.
+Apply normal visibility, private setter, readonly and borrow checks at each
+storage boundary. Scalar assignment, compound assignment, increment and
+decrement retain the ordinary conversion and result snapshot rules.
+
+An inline slot borrows its containing storage. Reject a suspension or an
+index or RHS that could invalidate a previously selected inline slot. In
+particular, a call that replaces the element or clears its vector cannot
+supply the RHS. Retaining the outer object alone does not stabilize its
+vector. A failed check or conversion performs no store.
 
 ## Typed hash and boxed keyed writes (2026-11-12)
 

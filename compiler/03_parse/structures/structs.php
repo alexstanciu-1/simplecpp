@@ -755,6 +755,13 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 		return $field;
 	}
 
+	/** A checked inline destination must be selected before any assignment conversion. */
+	public function writes_inline_element(): bool
+	{
+		$base = $this->record_field_root()->receiver;
+		return $base instanceof ast_index_expression && $base->writable_vector_element;
+	}
+
 	public function select_write_destination(field_write_selection $selection): void
 	{
 		$this->write_selection = $selection;

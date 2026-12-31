@@ -126,10 +126,11 @@ trait Scalar_Expressions
 	{
 		if (!$expression instanceof ast_index_expression || !$expression->writable_vector_element) return $this->reference($expression);
 		$source = $expression->receiver;
-		$container = $this->assignable_place($source);
+		$container = $source instanceof ast_field_expression && !$source->writes_inline_element()
+			? $this->collection_place($source) : $this->assignable_place($source);
 		$index = $this->value($expression->index);
 		$type = $source->type_def();
-		if (!$type instanceof vector_type_definition) return $this->projected_slot($container, $source, $index, 'buffer_list');
+		if (native_index_layout::of($type) !== native_index_layout::dense) return $this->projected_slot($container, $source, $index, 'buffer_list');
 		$slot = $this->function->temporary_place($this->sequence_type($type));
 		$this->sequence_op(sequence_action::select, $type, $container, $slot, $index);
 		return $slot;

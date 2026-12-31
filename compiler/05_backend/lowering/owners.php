@@ -328,7 +328,7 @@ trait Lowered_Owners
 				$value = $this->word_operand($type, $statement->value, $statement->conversion);
 				$this->function->store($destination(), $value);
 			}
-		}, scoped: $string || $selection === field_write_selection::retain_before_rhs);
+		}, scoped: $string || $field->writes_inline_element() || $selection === field_write_selection::retain_before_rhs);
 	}
 
 	/** Give the local one cleanup action after acquiring its initial reference. */

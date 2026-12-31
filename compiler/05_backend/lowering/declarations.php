@@ -1263,20 +1263,14 @@ final class Lowered_Declarations
 	{
 		if (!self::managed_record($type) || $type->declaration->method('__destruct') !== null) return false;
 		$vectors = $type->declaration->kind === record_kind::structure && $type->base() === null;
-		return self::direct_native_fields($type, $vectors);
+		return $vectors ? lowered_stored_value::native_members($type, sequences: true) : self::word_and_string_fields($type);
 	}
 
 	/** Check whether native word and string fields cover the complete record. */
 	public static function word_and_string_fields(type_definition $type): bool
 	{
-		return self::direct_native_fields($type, false);
-	}
-
-	/** Sequence elements can also use direct vector members with a published native layout. */
-	private static function direct_native_fields(type_definition $type, bool $vectors): bool
-	{
 		foreach ($type->declaration->fields as $field) {
-			if (!lowered_stored_value::direct_member($field->type_def(), $vectors)) return false;
+			if (!lowered_stored_value::direct_member($field->type_def(), false)) return false;
 		}
 		return true;
 	}

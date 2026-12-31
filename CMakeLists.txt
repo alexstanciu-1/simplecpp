@@ -1416,6 +1416,14 @@ if(BUILD_TESTING)
     add_test(NAME compiler_expression_path_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_access_paths.py ${case})
   endforeach()
+  foreach(case matrix bounds edits)
+    add_test(NAME compiler_php_inline_paths_cpp_${case} COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_inline_paths.py ${case})
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_php_inline_paths_llvm2_${case} COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_inline_paths.py ${case} --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
   add_test(NAME compiler_php_indexed_owner_target COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/indexed_owner_target.py)
   foreach(case replacement lifetime admission append mutations mutation_access missing_before missing_after missing_update hash_reinsert hash_missing hash_inline inline_vector)
     add_test(NAME compiler_php_indexed_owner_${case} COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/indexed_owner_target.py ${case})

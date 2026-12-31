@@ -367,6 +367,7 @@ final class Preparation
 						|| in_array($type->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean, value_kind::null], true))) {
 					$receiver = $statement->target->record_field_root()->field_access;
 					$statement->target->select_write_destination(match (true) {
+						$statement->target->writes_inline_element() => field_write_selection::before_rhs,
 						$statement->write_selection === field_write_selection::retain_before_rhs,
 						$receiver === record_access::checked_shared && $before !== $this->suspension_count
 							=> field_write_selection::retain_before_rhs,
@@ -2121,38 +2122,69 @@ final class Preparation
 	}
 
 	/** Resolve a writable projection on the original expression, keeping reads on their value path. */
-	private function prepare_assignable_expression(ast_expression $target, ?ast_expression $rhs, bool $suspends): bool
+	private function prepare_assignable_expression(ast_field_expression $target, ?ast_expression $rhs, bool $suspends): bool
 	{
-		if ($target->source()->flavor !== flavor::php
-			|| !in_array($target->type_def()->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean], true)) return false;
-		$expression = $target;
-		while ($expression instanceof ast_field_expression && $expression->field_access === record_access::inline) {
-			$expression = $expression->receiver;
+		if ($target->source()->flavor !== flavor::php) return false;
+		$root = $target->record_field_root();
+		$expression = $root->receiver;
+		if ($root->field_access !== record_access::inline || !$expression instanceof ast_index_expression
+			|| !$this->prepare_inline_slot($expression)) return false;
+		$type = $target->type_def();
+		$text = $type->scalar_kind() === value_kind::string;
+		$writable = $text ? Physical_Storage::lifetime($type)?->can_replace()
+			: in_array($type->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean], true);
+		if (!$writable) {
+			throw new diagnostic($target->source(), $target->byte_start(), 'Unsupported destination for an inline element field write');
 		}
-		if (!$expression instanceof ast_index_expression) return false;
-		$element = $expression->type_def();
-		if (!$element instanceof record_type_definition || $element->declaration->kind !== record_kind::structure
-			|| $element->declaration->is_restricted_union
-			|| ($element->storage_facts() & (Value_Storage::AUTHORED_DROP_MASK | Value_Storage::MANAGED | Value_Storage::IN_PLACE_ONLY))) return false;
-		$source = $expression->receiver;
-		$type = $source->type_def();
-		if (!$type instanceof native_index_storage_type || $type->collection_key() !== null || $type->write_type() !== $element) {
-			$projection = self::structural_collection($type, $expression);
-			if ($projection === null || $projection->keys !== null || $projection->element !== $element
-				|| !(Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) return false;
-		}
-		$binding = $source instanceof ast_name_expression ? $source->local_binding() : null;
-		if (!$binding instanceof ast_local_declaration && !$binding instanceof ast_parameter_declaration) return false;
-		Readonly_Access::require_writable($source, $binding);
-		$this->require_collection_available($source, $binding);
 		if ($suspends) {
 			throw new diagnostic($expression->source(), $expression->byte_start(), 'Inline vector write index cannot suspend');
 		}
 		if ($rhs !== null && !($rhs instanceof ast_integer_expression || $rhs instanceof ast_float_expression
-			|| $rhs instanceof ast_keyword_expression || $this->lexical_reference_slot($rhs) !== null)) {
+			|| $rhs instanceof ast_keyword_expression || ($text && $rhs instanceof ast_string_expression)
+			|| $this->lexical_reference_slot($rhs) !== null)) {
 			throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Cannot prove the selected inline vector element survives the right-hand side');
 		}
-		$expression->select_writable_vector_element();
+		return true;
+	}
+
+	/** Each checked index must expose live storage. An indexed read or a replacement alone is insufficient. */
+	private function prepare_inline_slot(ast_index_expression $entry): bool
+	{
+		$element = $entry->type_def();
+		$source = $entry->receiver;
+		$type = $source->type_def();
+		if (native_index_layout::of($type) === native_index_layout::dense) {
+			if (!$type instanceof nested_index_storage_type || $type->write_type() !== $element) return false;
+		} else {
+			$projection = self::structural_collection($type, $entry);
+			if (!$projection || $projection->keys !== null || $projection->element !== $element) return false;
+			$required = Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::REPLACE;
+			if ((Collection_Roles::mask($type) & $required) !== $required) {
+				throw new diagnostic($entry->source(), $entry->byte_start(), 'Indexed field write requires scoped element access and replacement');
+			}
+		}
+		if (native_index_layout::of($element) !== native_index_layout::dense && !Element_Provider::writable_product($element)) {
+			throw new diagnostic($entry->source(), $entry->byte_start(), 'Indexed field write requires an addressable inline struct with stable lifetime');
+		}
+		Readonly_Access::write($source, true);
+		$base = $source;
+		while ($base instanceof ast_field_expression && $base->field_access === record_access::inline) $base = $base->receiver;
+		if ($base instanceof ast_index_expression) {
+			if (!$this->prepare_inline_slot($base)) return false;
+			if (!$entry->index instanceof ast_integer_expression && $this->lexical_reference_slot($entry->index) === null) {
+				throw new diagnostic($entry->source(), $entry->index->byte_start(), 'Cannot prove the selected inline vector element survives the next index');
+			}
+		} elseif ($base instanceof ast_field_expression && in_array($base->field_access,
+			[record_access::checked_shared, record_access::temporary_shared, record_access::scoped_shared], true)) {
+			$this->retain_member_place($source);
+		} elseif (!$base instanceof ast_this_expression) {
+			$binding = $base instanceof ast_name_expression ? $base->local_binding() : null;
+			if (!$binding instanceof ast_local_declaration && !$binding instanceof ast_parameter_declaration) {
+				throw new diagnostic($source->source(), $source->byte_start(), 'Inline vector write requires writable collection storage');
+			}
+			$this->require_collection_available($base, $binding);
+		}
+		$entry->select_writable_vector_element();
 		return true;
 	}
 
