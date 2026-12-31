@@ -55,7 +55,7 @@ trait Cpp_Hashes
 		if (in_array($kind, ['weak_identity_flags', 'weak_identity_owners'], true) && isset($args[1])) {
 			$args[1] = "scpp_ir::strong_key($args[1])";
 			if ($step->op === scalar_opcode::hash_read) return "    scpp_ir::publish_hash_key($args[2], $args[0].get($args[1]));\n";
-			if ($step->op === scalar_opcode::hash_at) return "    const bool $step->result = $args[0].get($args[1]);\n";
+			if ($step->op === scalar_opcode::hash_at) return "    const auto $step->result = $args[0].get($args[1]);\n";
 			if ($step->op === scalar_opcode::hash_set) {
 				if ($kind === 'weak_identity_owners') $args[2] = "scpp_ir::strong_key($args[2])";
 				return "    $args[0].put($args[1], $args[2]);\n";

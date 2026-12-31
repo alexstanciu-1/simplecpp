@@ -1542,6 +1542,50 @@
             "reason": "The native cursor returns a success predicate for each step.",
             "contract": "specs/native_abi.md",
             "fixture": "compiler/tests/hash_operations_native.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/element_provider.php",
+            "scope": "Element_Provider::writable_product",
+            "rule": "instanceof",
+            "reference": "record_type_definition",
+            "count": 1,
+            "category": "physical",
+            "reason": "In-place projection requires the inline declaration and checks its member layout, authored drops and restricted unions.",
+            "contract": "specs/collection_traversal.md",
+            "fixture": "compiler/tests/weak_key_edits.php"
+        },
+        {
+            "file": "compiler/types/hash.php",
+            "scope": "weak_value_binding::prepare",
+            "rule": "instanceof",
+            "reference": "record_type_definition",
+            "count": 2,
+            "category": "physical",
+            "reason": "Only an inline declaration needs deferred product layout. Its enclosing declaration owns pending layout checks.",
+            "contract": "specs/collection_traversal.md",
+            "fixture": "compiler/tests/weak_key_edits.php"
+        },
+        {
+            "file": "compiler/types/hash.php",
+            "scope": "weak_value_binding::require_product",
+            "rule": "hint",
+            "reference": "record_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The pending layout validator takes an inline declaration whose layout has settled.",
+            "contract": "specs/collection_traversal.md",
+            "fixture": "compiler/tests/weak_key_edits.php"
+        },
+        {
+            "file": "compiler/types/hash.php",
+            "scope": "weak_value_binding::resolve",
+            "rule": "instanceof",
+            "reference": "record_type_definition",
+            "count": 1,
+            "category": "physical",
+            "reason": "Only a forward inline declaration can defer the physical product decision until its layout is known.",
+            "contract": "specs/collection_traversal.md",
+            "fixture": "compiler/tests/weak_key_edits.php"
         }
     ]
 }

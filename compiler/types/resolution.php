@@ -861,7 +861,11 @@ final class Type_Resolution
 			}
 			return self::standard_collection('hash', $record->weak, $key, $syntax, $symbols, $watcher, $dependencies, weak_cache: true);
 		}
+		if ($collection === 'weak_key_map') weak_value_binding::prepare($element, $key, $child, $second, $watcher);
 		$published = self::collection($family, $element, $key);
+		if ($published === null && $collection === 'weak_key_map') {
+			throw new diagnostic($child->source(), $child->byte_start(), 'Weak-key value lacks a supported snapshot and default-on-miss binding: ' . $element->name);
+		}
 		if ($published instanceof application_collection_type && $selection !== null && !$selection->supplies_storage($published)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), "Type $family is not published by installed SDK");
 		}

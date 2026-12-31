@@ -410,7 +410,6 @@
 2	compiler/04_analyze/prepare/prepare.php	Preparation::call	instanceof	lambda_type_definition
 2	compiler/04_analyze/prepare/prepare.php	Preparation::call	instanceof	owned_callable_type
 10	compiler/04_analyze/prepare/prepare.php	Preparation::call	instanceof	record_type_definition
-1	compiler/04_analyze/prepare/prepare.php	Preparation::call	instanceof	weak_key_map_type
 1	compiler/04_analyze/prepare/prepare.php	Preparation::call	new	position_index_type
 1	compiler/04_analyze/prepare/prepare.php	Preparation::call	registry	type_registry::exception
 1	compiler/04_analyze/prepare/prepare.php	Preparation::call	registry	type_registry::resolve(mixed)
@@ -462,7 +461,6 @@
 4	compiler/04_analyze/prepare/prepare.php	Preparation::foreach_loop	instanceof	record_type_definition
 1	compiler/04_analyze/prepare/prepare.php	Preparation::foreach_loop	instanceof	segment_type
 2	compiler/04_analyze/prepare/prepare.php	Preparation::foreach_loop	instanceof	shared_record_type_definition
-1	compiler/04_analyze/prepare/prepare.php	Preparation::foreach_loop	instanceof	weak_key_map_type
 1	compiler/04_analyze/prepare/prepare.php	Preparation::foreach_loop	registry	type_registry::integer
 5	compiler/04_analyze/prepare/prepare.php	Preparation::foreach_loop	static-call	generator_type_definition::produces
 1	compiler/04_analyze/prepare/prepare.php	Preparation::foreach_loop	static-call	inline_box_type_definition::has_private_owned_text
@@ -1659,11 +1657,9 @@
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	instanceof	inline_box_type_definition
 2	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	instanceof	owned_callable_type
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	instanceof	record_type_definition
-2	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	instanceof	shared_record_type_definition
 2	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	instanceof	type_uint64
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	instanceof	vector_type_definition
 2	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	instanceof	weak_hash_type
-1	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	instanceof	weak_key_map_type
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	instanceof	weak_record_type_definition
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	name	callback_view
 1	compiler/05_backend/lowering/calls.php	Scalar_Calls::call_value	name	cursor_frame
@@ -1857,7 +1853,6 @@
 1	compiler/05_backend/lowering/declarations.php	Lowered_Declarations::collect_layout	instanceof	type_vector_bool_t
 2	compiler/05_backend/lowering/declarations.php	Lowered_Declarations::collect_layout	instanceof	type_vector_int64
 1	compiler/05_backend/lowering/declarations.php	Lowered_Declarations::collect_layout	instanceof	type_vector_string
-1	compiler/05_backend/lowering/declarations.php	Lowered_Declarations::collect_layout	instanceof	weak_key_map_type
 1	compiler/05_backend/lowering/declarations.php	Lowered_Declarations::collect_layout	instanceof	weak_record_type_definition
 1	compiler/05_backend/lowering/declarations.php	Lowered_Declarations::collect_layout	static-call	type_bool::instance
 1	compiler/05_backend/lowering/declarations.php	Lowered_Declarations::collect_layout	static-call	type_float64::instance
@@ -2030,8 +2025,6 @@
 1	compiler/05_backend/lowering/foreach.php	Lowered_Foreach::traverse	instanceof	fixed_array_type
 1	compiler/05_backend/lowering/foreach.php	Lowered_Foreach::traverse	instanceof	generator_type_definition
 1	compiler/05_backend/lowering/foreach.php	Lowered_Foreach::traverse	instanceof	segment_type
-1	compiler/05_backend/lowering/foreach.php	Lowered_Foreach::traverse	instanceof	weak_key_map_type
-1	compiler/05_backend/lowering/foreach.php	Lowered_Foreach::weak_identity_loop	hint	weak_key_map_type
 1	compiler/05_backend/lowering/foreach.php	Lowered_Foreach::weak_identity_loop	name	shared
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering	hint	dense_storage_type
 2	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::block_statements	instanceof	aggregate_result_type_definition
@@ -2233,7 +2226,6 @@
 1	compiler/05_backend/lowering/handlers.php	Lowered_Handlers::saved_result	name	exception
 1	compiler/05_backend/lowering/handlers.php	Lowered_Handlers::saved_result	name	nullable_string
 1	compiler/05_backend/lowering/handlers.php	Lowered_Handlers::saved_result	name	string
-1	compiler/05_backend/lowering/hashes.php	Lowered_Hashes::application_hash_field	instanceof	weak_key_map_type
 1	compiler/05_backend/lowering/hashes.php	Lowered_Hashes::hash_append	name	hash_record
 1	compiler/05_backend/lowering/hashes.php	Lowered_Hashes::hash_key_loop	name	i64
 3	compiler/05_backend/lowering/hashes.php	Lowered_Hashes::hash_key_loop	name	string
@@ -2485,7 +2477,6 @@
 3	compiler/05_backend/lowering/owners.php	Lowered_Owners::write_owner	instanceof	shared_record_type_definition
 2	compiler/05_backend/lowering/owners.php	Lowered_Owners::write_owner	instanceof	vector_type_definition
 1	compiler/05_backend/lowering/owners.php	Lowered_Owners::write_owner	instanceof	weak_hash_type
-1	compiler/05_backend/lowering/owners.php	Lowered_Owners::write_owner	instanceof	weak_key_map_type
 3	compiler/05_backend/lowering/owners.php	Lowered_Owners::write_owner	name	shared
 1	compiler/05_backend/lowering/owners.php	Lowered_Owners::write_owner	name	unique
 1	compiler/05_backend/lowering/owners.php	Lowered_Owners::write_owner	name	weak
@@ -2928,8 +2919,6 @@
 1	compiler/05_backend/lowering/weak_hashes.php	lowered_weak_hash::from_type	instanceof	weak_hash_type
 1	compiler/05_backend/lowering/weak_hashes.php	lowered_weak_hash::from_type	instanceof	weak_record_type_definition
 1	compiler/05_backend/lowering/weak_hashes.php	lowered_weak_hash::from_type	static-call	type_string::instance
-1	compiler/05_backend/lowering/weak_identity.php	Lowered_Weak_Identity::authored_weak_identity_loop	hint	weak_key_map_type
-1	compiler/05_backend/lowering/weak_identity.php	Lowered_Weak_Identity::weak_identity_call	hint	weak_key_map_type
 1	compiler/05_backend/named_record_return.php	named_record_return	instanceof	record_type_definition
 1	compiler/05_backend/native/carrier_recipes.php	Native_Carrier_Recipes::active	hint	carrier_type_definition
 1	compiler/05_backend/native/carrier_recipes.php	Native_Carrier_Recipes::active	static-call	type_bool::instance

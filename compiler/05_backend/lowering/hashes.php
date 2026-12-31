@@ -731,7 +731,9 @@ trait Lowered_Hashes
 	/** Select the concrete table representation stored directly in a class field. */
 	public static function application_hash_field(type_definition $type): ?string
 	{
-		if ($type instanceof weak_key_map_type) return self::weak_identity_storage($type->iteration_value_type())?->value;
+		if ($type instanceof weak_identity_provider) {
+			return $type->value_binding() === weak_value_binding::word ? 'weak_identity_flags' : 'weak_identity_owners';
+		}
 		if (native_index_layout::of($type) !== native_index_layout::table) return null;
 		if (($optional_word = self::optional_word_hash($type)) !== null) return $optional_word->value;
 		$key = $type->collection_key();

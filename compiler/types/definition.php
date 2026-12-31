@@ -102,6 +102,11 @@ interface published_collection_application
 	public function source_arguments(): ?standard_collection_arguments;
 }
 
+/** An empty local literal has the same storage as default construction. */
+interface empty_local_collection extends default_construction_provider
+{
+}
+
 /** Generated concrete collection contract; canonical arguments serve layout planning, recipe data serves private lowering. */
 interface application_collection_type
 {

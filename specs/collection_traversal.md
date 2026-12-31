@@ -376,11 +376,29 @@ expiration.
 ## Weak object keys
 
 `weak_key_map<V,K>` compares shared application class and interface keys by
-owner identity, including across interface views. A map allocates its table on
-the first insertion. Values are booleans or strong application owners.
-`put` inserts or replaces, `remove` immediately retires a key, and `has`
-distinguishes a stored false from a miss. On a miss `get` returns false for a
-boolean and null for an owner.
+owner identity, including across interface views. An uninitialized local declaration,
+an empty local literal and a defaulted field start empty. The first insertion
+allocates the table.
+
+`put` snapshots its arguments once in written order and inserts or replaces the
+value. `remove` immediately retires a key. `has` distinguishes a stored default
+from a miss. A missing `get` leaves the map unchanged and returns the following
+value.
+
+| Value transport | Missing result |
+| --- | --- |
+| Boolean | `false` |
+| Signed 64-bit integer (`int`) | `0` |
+| String | `""` |
+| Required shared application class or interface | `null` |
+| Copyable inline Element product | A fresh default value |
+
+Products require a supported physical layout and DefaultConstructible.
+The default uses declared field initializers or a public zero-parameter
+constructor, invoked only on a miss. Deferred fields and authored destruction
+are outside this product transport. Strings and products have value semantics.
+Mutating a source, a lookup result or a foreach copy leaves the stored value
+unchanged. Shared members retain their ordinary shared identity.
 
 Reads and insertions opportunistically inspect other slots and release values
 whose keys have expired. An idle map can retain those values until the next

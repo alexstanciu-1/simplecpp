@@ -56,6 +56,14 @@ final class Element_Provider
 			|| $type instanceof native_field_value || $type instanceof owned_callable_type || $type->integer_value_bits() === 64;
 	}
 
+	/** Borrow a live product in place. Managed siblings need no copy or retirement. */
+	public static function writable_product(type_definition $element): bool
+	{
+		return $element instanceof record_type_definition && $element->declaration->kind === record_kind::structure
+			&& $element->supports_inline_layout() && !$element->declaration->is_restricted_union
+			&& !($element->storage_facts() & (Value_Storage::AUTHORED_DROP_MASK | Value_Storage::IN_PLACE_ONLY));
+	}
+
 	/** Member operations can project a composed record independently of its range layout. */
 	public static function projection(type_definition $type): bool
 	{

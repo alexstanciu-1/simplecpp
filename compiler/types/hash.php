@@ -279,8 +279,72 @@ final class weak_hash_type extends hash_type_definition implements application_c
 	}
 }
 
-/** Typed compiler index. Stored observers share allocation identity across adjusted interface views. */
-final class weak_key_map_type extends type_definition implements application_collection_type, iterable_type
+/** Bind storage independently of the observer identity. Only retained values need a handle. */
+enum weak_value_binding
+{
+	case word;
+	case owner;
+	case text;
+	case product;
+
+	/** Select a transport from the value's copy, default and physical storage evidence. */
+	public static function resolve(type_definition $value): ?self
+	{
+		if (Resolved_Value::shared_payload($value)?->required === $value) return self::owner;
+		// Forward fields are checked by the enclosing layout before publication.
+		if ($value instanceof record_type_definition && !$value->layout_ready()) return self::product;
+		if (!default_construction::of($value)->available() || !Generic_Capabilities::supports_element($value)) return null;
+		$physical = Physical_Storage::describe($value, physical_position::value);
+		return match ($physical?->representation) {
+			physical_representation::scalar => $value->scalar_kind() === value_kind::boolean
+				|| ($physical->encoding?->signed && $physical->encoding->bits === 64) ? self::word : null,
+			physical_representation::opaque => $value->scalar_kind() === value_kind::string ? self::text : null,
+			physical_representation::product => Element_Provider::writable_product($value)
+				&& !$value->has_deferred_fields() && !$value->constructor()?->parameters
+				&& !$value->constructor()?->is_private && !$value->constructor()?->is_protected ? self::product : null,
+			default => null,
+		};
+	}
+
+	/** Defer a product until its enclosing declaration has settled the member layout. */
+	public static function prepare(type_definition $element, ?type_definition $key, ast_type_reference $child,
+		?ast_type_reference $second, ?dependency_watcher $watcher): void
+	{
+		if ($key === null || Resolved_Value::shared_payload($key)?->required !== $key) {
+			$site = $second ?? $child;
+			throw new diagnostic($site->source(), $site->byte_start(), 'Weak-key map requires a non-null shared class or interface key');
+		}
+		if (!$element instanceof record_type_definition) return;
+		if ($watcher instanceof record_type_definition && !$element->layout_ready()) {
+			$watcher->defer_argument(new pending_generic_argument($element, $element, $child,
+				Generic_Capabilities::ELEMENT | Generic_Capabilities::DEFAULT_INIT, $child->source()->flavor, weak_value: true));
+		} else self::require_product($element, $child);
+	}
+
+	public static function require_product(record_type_definition $value, ast_type_reference $site): void
+	{
+		Generic_Capabilities::require_argument($value, $site, Generic_Capabilities::ELEMENT | Generic_Capabilities::DEFAULT_INIT,
+			'Weak-key value', $site->source()->flavor);
+		if (!$value->layout_ready() || self::resolve($value) !== self::product) {
+			throw new diagnostic($site->source(), $site->byte_start(), 'Weak-key value requires a copyable inline product with a supported default: ' . $value->name);
+		}
+	}
+
+	public function wrapped(): bool
+	{
+		return $this === self::text || $this === self::product;
+	}
+}
+
+/** Weak identity providers bind the observed key and the delivered snapshot separately. */
+interface weak_identity_provider extends iterable_type, empty_local_collection
+{
+	public function value_binding(): weak_value_binding;
+	public function runtime_method(string $name): ?runtime_function;
+}
+
+/** Stored observers share allocation identity across adjusted interface views. */
+final class weak_key_map_type extends type_definition implements application_collection_type, weak_identity_provider
 {
 	use stored_value_type;
 
@@ -289,12 +353,22 @@ final class weak_key_map_type extends type_definition implements application_col
 	private array $methods /** array<string,runtime_function|null> */ = [];
 
 	/** CONSTRUCTOR */
-	public function __construct(private shared_record_type_definition $key, private type_definition $value)
+	public function __construct(private shared_record_type_definition $key, private type_definition $value, private weak_value_binding $binding)
 	{
 		parent::__construct('weak_key_map<' . $value->name . ',' . $key->name . '>');
 	}
 
 	/** METHODS */
+	public function value_binding(): weak_value_binding
+	{
+		return $this->binding;
+	}
+
+	public function default_construction(): default_construction
+	{
+		return default_construction::empty;
+	}
+
 	public function cpp_type(): string
 	{
 		return Cpp_Identifier::collection_name('weak_key_map', $this->value) . '_by_' . Cpp_Identifier::qualified_path($this->key->name);
@@ -363,7 +437,8 @@ final class weak_key_map_type extends type_definition implements application_col
 	{
 		$header = 'scpp/core/scalars.hpp';
 		return $this->methods[$name] ??= match ($name) {
-			'get' => new runtime_function($name, [$this, $this->key], Resolved_Value::declared_record($this->value)?->shared ?? $this->value, $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
+			'get' => new runtime_function($name, [$this, $this->key], $this->binding === weak_value_binding::owner
+				? Resolved_Value::shared_payload($this->value)->shared : $this->value, $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
 			'put' => new runtime_function($name, [$this, $this->key, $this->value], type_void::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
 			'has', 'remove' => new runtime_function($name, [$this, $this->key], type_bool::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
 			'prune_expired' => new runtime_function($name, [$this], type_int64::instance(), $name, $header, reference_mask: 1, receiver_method: true, retains_receiver: false),
@@ -372,15 +447,13 @@ final class weak_key_map_type extends type_definition implements application_col
 	}
 
 	/** STATIC METHODS */
-	/** The two native value transports store a flag or a retained owner. Keys require an exact live identity. */
+	/** Require a live identity key and a separately qualified value transport. */
 	public static function specialize(type_definition $element, ?type_definition $key): ?self
 	{
 		$owner = Resolved_Value::declared_record($key);
 		if ($owner === null || $owner->required !== $key) return null;
-		if ($element->scalar_kind() !== value_kind::boolean && Resolved_Value::declared_record($element)?->required !== $element) {
-			return null;
-		}
-		return new self($owner->required, $element);
+		$binding = weak_value_binding::resolve($element);
+		return $binding === null ? null : new self($owner->required, $element, $binding);
 	}
 
 	public static function concrete_recipe(): string

@@ -1435,6 +1435,16 @@ if(BUILD_TESTING)
     add_test(NAME compiler_expression_path_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_access_paths.py ${case})
   endforeach()
+  add_test(NAME compiler_weak_values_cpp_edits COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py --edits)
+  add_test(NAME compiler_weak_values_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_weak_values_llvm2_edits COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py --edits --sdk ${runtime2_sdk}/current)
+    add_test(NAME compiler_weak_values_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/weak_key_values.py --sdk ${runtime2_sdk}/current)
+  endif()
   add_test(NAME compiler_php_indexed_owner_target COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/indexed_owner_target.py)
   foreach(case replacement lifetime admission append mutations mutation_access missing_before missing_after missing_update hash_reinsert hash_missing hash_inline inline_vector)
     add_test(NAME compiler_php_indexed_owner_${case} COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/indexed_owner_target.py ${case})

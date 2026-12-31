@@ -200,6 +200,10 @@ trait Lowered_Records
 	/** Construct in local storage or assign a previously snapshotted whole value. */
 	private function initialize_record(scalar_place $place, ast_expression $source): void
 	{
+		if ($source instanceof ast_call_expression && self::weak_lookup($source) !== null) {
+			$this->call($source, $place);
+			return;
+		}
 		if (prepared_map_lookup::immediate_for($source)) {
 			$this->initialize_record_value($place, $source, fresh: true);
 			return;

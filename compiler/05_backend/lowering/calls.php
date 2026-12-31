@@ -360,28 +360,9 @@ trait Scalar_Calls
 			return $this->invoke_owned($site, $site->receiver, $destination);
 		}
 		$method = $site->runtime_binding();
-		if ($method?->receiver_method && ($map = $site->receiver?->type_def()) instanceof weak_key_map_type
+		if ($method?->receiver_method && ($map = $site->receiver?->type_def()) instanceof weak_identity_provider
 			&& $method === $map->runtime_method($site->name)) {
-			if ($this->declarations->weak_identity !== []) return $this->weak_identity_call($site, $map);
-			$out = $this->function->place();
-			$this->scoped(function () use ($site, $map, $out) {
-				$table = $this->collection_place($site->receiver);
-				$args = [$table];
-				if ($site->arguments) $args[] = $this->owner_snapshot(builtin_drop::shared, $site->arguments[0]);
-				if ($site->name === 'put') {
-					$args[] = $map->iteration_value_type() instanceof shared_record_type_definition
-						? $this->owner_snapshot(builtin_drop::shared, $site->arguments[1]) : $this->value($site->arguments[1]);
-					$this->function->define(scalar_opcode::hash_set, $args);
-					return;
-				}
-				$op = match ($site->name) {
-					'get' => scalar_opcode::hash_at, 'has' => scalar_opcode::hash_has, 'remove' => scalar_opcode::hash_remove,
-					'prune_expired' => scalar_opcode::hash_prune,
-				};
-				if ($op === scalar_opcode::hash_at && $map->iteration_value_type() instanceof shared_record_type_definition) Scalar_Lowering::unsupported($site);
-				$this->function->store($out, $this->function->define($op, $args));
-			});
-			return $site->name === 'put' ? 0 : $this->function->load($out);
+			return $this->weak_identity_call($site, $map, $destination);
 		}
 		if ($method?->receiver_method && ($cache = $site->receiver?->type_def()) instanceof weak_hash_type
 			&& $method === $cache->runtime_method('prune_expired')) return $this->function->define(scalar_opcode::hash_prune, [$this->collection_place($site->receiver)]);

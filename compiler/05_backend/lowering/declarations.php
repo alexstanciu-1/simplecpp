@@ -668,7 +668,7 @@ final class Lowered_Declarations
 
 	/** CONSTRUCTOR */
 	/** Source location constants are relative to the application entry module. */
-	public function __construct(public private(set) ?string $source_root = null, private bool $authored_weak_identity = false)
+	public function __construct(public private(set) ?string $source_root = null, public private(set) bool $authored_weak_identity = false)
 	{
 	}
 
@@ -986,7 +986,7 @@ final class Lowered_Declarations
 			}
 			if (($hash = Scalar_Function_Lowering::application_hash_field($t)) !== null) {
 				if (!self::default_hash_storage($field) || ($parent !== null && $record->kind !== record_kind::class_type)) Scalar_Lowering::unsupported($field);
-				$fields[$field->short_name] = $this->authored_weak_identity && $t instanceof weak_key_map_type ? 'shared' : $hash;
+				$fields[$field->short_name] = $this->authored_weak_identity && $t instanceof weak_identity_provider ? 'shared' : $hash;
 				continue;
 			}
 			if (($hash = Scalar_Function_Lowering::word_hash_storage($t)) !== null || Scalar_Function_Lowering::string_hash($t)) {

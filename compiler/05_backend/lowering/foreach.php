@@ -58,7 +58,7 @@ trait Lowered_Foreach
 		elseif ($layout === native_index_layout::dense && ($storage === vector_storage_kind::floating || self::published_optional_collection($type))
 			&& $s->mode !== iteration_delivery::borrowed_write) $this->native_vector_loop($s, $type, $storage);
 		elseif ($layout === native_index_layout::dense) $this->sequence_loop($s);
-		elseif ($type instanceof weak_key_map_type) $this->weak_identity_loop($s, $type);
+		elseif ($type instanceof weak_identity_provider) $this->weak_identity_loop($s, $type);
 		elseif ($layout === native_index_layout::table) $this->hash_loop($s);
 		else Scalar_Lowering::unsupported($s);
 	}
@@ -110,14 +110,13 @@ trait Lowered_Foreach
 	}
 
 	/** Snapshot weak identities once. Each visited owner lives only for the current loop body. */
-	private function weak_identity_loop(ast_foreach_statement $s, weak_key_map_type $type): void
+	private function weak_identity_loop(ast_foreach_statement $s, weak_identity_provider $type): void
 	{
 		if ($s->keys_only || $s->mode === iteration_delivery::borrowed_write || $s->conversion !== value_conversion::identity) Scalar_Lowering::unsupported($s);
 		if ($this->declarations->weak_identity !== []) {
 			$this->authored_weak_identity_loop($s, $type);
 			return;
 		}
-		$kind = self::weak_identity_storage($type->iteration_value_type()) ?? Scalar_Lowering::unsupported($s);
 		$table = $this->collection_place($s->source_value);
 		$cursor = $this->function->place('hash_identity_cursor');
 		$this->function->define(scalar_opcode::hash_begin_live, [$table, $cursor]);
@@ -127,8 +126,8 @@ trait Lowered_Foreach
 		$test = $this->continues[$id] = $this->label('next');
 		$end = $this->breaks[$id] = $this->label('exhausted');
 		$this->function->instructions[] = $test;
-		$this->scoped(function () use ($s, $kind, $table, $cursor, $end) {
-			$value = $this->function->place($kind === builtin_drop::weak_identity_owners ? 'shared' : 'i64');
+		$this->scoped(function () use ($s, $type, $table, $cursor, $end) {
+			$value = $this->function->place($type->value_binding() === weak_value_binding::word ? 'i64' : 'shared');
 			$args = [$table, $cursor, $value];
 			if ($s->key !== null) $args[] = $this->locals[spl_object_id($s->key)] = $this->function->place('shared');
 			foreach (array_slice($args, 2) as $slot) if ($slot->type === 'shared') {
@@ -143,6 +142,7 @@ trait Lowered_Foreach
 			$this->function->instructions[] = $miss;
 			$this->jump($end);
 			$this->function->instructions[] = $body;
+			$value = $this->weak_iteration_value($type, $value);
 			$this->locals[spl_object_id($s->value)] = $value;
 			$this->publish_iteration_value($s, $value);
 			$this->block_statements($s->body);

@@ -794,7 +794,7 @@ final class pending_generic_argument
 
 	public function __construct(public private(set) record_type_definition $layout, public private(set) type_definition $argument,
 		public private(set) ast_type_reference $site, public private(set) int $flags /** int64 */, public private(set) flavor $flavor,
-		public private(set) bool $buffer = false, bool $sparse = false)
+		public private(set) bool $buffer = false, bool $sparse = false, public private(set) bool $weak_value = false)
 	{
 		$this->sparse = $sparse;
 	}

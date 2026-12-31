@@ -1249,7 +1249,7 @@ final class Preparation
 			$statement->source_value->prepare_member_borrow();
 			$source_type = $statement->source_value->member_type();
 		}
-		if ($source_type instanceof weak_key_map_type && $this->dependencies !== null) {
+		if ($source_type instanceof weak_identity_provider && $this->dependencies !== null) {
 			$this->dependencies->use_weak_identity($this->owner);
 		}
 		$roles = Collection_Roles::mask($source_type);
@@ -2473,7 +2473,8 @@ final class Preparation
 			if ($syntax instanceof ast_tuple_expression && !($type instanceof boxed_type_definition)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Tuple requires a mixed or dynamic destination');
 			}
-			if ($type instanceof buffer_type_definition && !$syntax->elements) {
+			if (!$syntax->elements && ($type instanceof buffer_type_definition
+				|| ($type instanceof empty_local_collection && $syntax->parent instanceof ast_local_declaration))) {
 				$syntax->settle_collection($type);
 				return;
 			}
@@ -5462,7 +5463,7 @@ final class Preparation
 					throw new diagnostic($call->source(), $call->byte_start(), 'Arrow method call requires a struct or collection receiver');
 				}
 				$this->runtime_call($call, $runtime);
-				if ($receiver->member_type() instanceof weak_key_map_type) $this->dependencies?->use_weak_identity($this->owner);
+				if ($receiver->member_type() instanceof weak_identity_provider) $this->dependencies?->use_weak_identity($this->owner);
 				return;
 			}
 		}
