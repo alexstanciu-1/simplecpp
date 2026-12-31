@@ -23,9 +23,10 @@ function inlineBoxProfile(array $profile, array $definitions, array $conversions
     requireThat(array_keys($families) === ['mixed', 'dynamic'], 'Unqualified inline box families');
     foreach ($families as $name => $policy) {
         $row = (object)$policy;
-        fields($row, ['echo', 'interpolation', 'copy', 'null_write', 'move', 'null_static', 'access_contracts']);
+        fields($row, ['echo', 'interpolation', 'copy', 'null_write', 'move', 'null_static', 'empty_object', 'access_contracts']);
         validateBoxStorage($name, $row);
         boolean(at($row, 'null_static'));
+        boolean(at($row, 'empty_object'));
         requireThat(in_array(at($row, 'move'), ['none', 'scalar', 'packed'], true), "Unqualified inline box transfer for $name");
         requireThat(!array_diff(names(at($row, 'access_contracts')), ['literal_key_interpolation', 'named_key_access']),
             "Unqualified inline box access for $name");

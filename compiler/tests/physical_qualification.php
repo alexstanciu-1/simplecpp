@@ -5,6 +5,7 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../04_analyze/prepare/shared_generics.php';
+require_once __DIR__ . '/../04_analyze/prepare/selector.php';
 
 /** Hold the declaration and buffer permissions constant while varying the standard family binding. */
 function check_owner_initialization(bool $standard): void
@@ -28,6 +29,12 @@ function check_owner_initialization(bool $standard): void
 	$program = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files));
 	$type = $program->entry->body()->statements[0]->type_def();
 	$owners = $program->entry->body()->statements[1]->type_def();
+	foreach (['append', 'replace'] as $name) {
+		$method = $type->declaration->generic_origin->method($name)->shared_body;
+		if (!Last_Use_Transfer::terminal_buffer_write($method->body())) {
+			throw new \RuntimeException("Missing terminal buffer write for $name");
+		}
+	}
 	$reserved = $standard && isset(type_registry::NULLABLE_STORAGE['nullable_vector']);
 	if (Element_Provider::nullable_reserved_element($type->nullable_type()) !== $reserved
 		|| !Collection_Roles::mask($type) || !Physical_Storage::compact_header($type->declaration->fields['items']->type_def(), type_int64::instance())
@@ -58,6 +65,7 @@ function check_collection_reset(): void
 	$client = <<<'PHS'
 		class Item { public int $n; }
 		data struct Row { public ?string $name; }
+		data struct Fields { public vector<int> $list; public hash<int,string> $map; }
 		struct Drop { public int $x; public function __destruct() { echo "D"; } }
 		PHS;
 	$shared = [
@@ -72,8 +80,14 @@ function check_collection_reset(): void
 	];
 	$cases = [...$shared, ...$composed, ...$denied];
 	foreach ($cases as $index => $shape) $client .= " \$v$index $shape;";
-	$files['entry'] = $frontend->collect(new source_file('entry.phs', $client . ' return 0;', flavor::php), $publication, $types);
+	$files['entry'] = $frontend->collect(new source_file('entry.phs', $client . ' $probe Fields; return 0;', flavor::php), $publication, $types);
 	$program = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files));
+	$fields = $program->entry->body()->statements[count($cases)]->type_def()->declaration->fields;
+	if (selector_sequence_element($fields['list'], false) !== null
+		|| selector_sequence_element($fields['list'], true) !== type_registry::integer()
+		|| selector_sequence_element($fields['map'], true) !== null) {
+		throw new \RuntimeException('Only a projected positional provider exposes selector elements');
+	}
 	foreach ($cases as $index => $shape) {
 		$type = $program->entry->body()->statements[$index]->type_def();
 		if (!Element_Provider::initialize($type) || Element_Provider::shared_collection_reset($type) !== in_array($shape, $shared, true)

@@ -1168,6 +1168,248 @@
             "reason": "Both Boolean keyword literals register the same canonical result declaration.",
             "contract": "specs/compiler_frontends.md",
             "fixture": "compiler/tests/conditions.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/literals.php",
+            "scope": "Literal_Declaration_Preparation::operand",
+            "rule": "registry",
+            "reference": "type_registry::integer",
+            "count": 1,
+            "category": "declaration",
+            "reason": "Canonical word literal parser and constant operation result.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/constants.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::call",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 6,
+            "category": "declaration",
+            "reason": "Declared intrinsic cardinality, membership, position and entry argument signatures obtain their canonical result or input role.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/collection_has.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::call",
+            "rule": "registry",
+            "reference": "type_registry::integer",
+            "count": 4,
+            "category": "declaration",
+            "reason": "Declared intrinsic cardinality, membership, position and entry argument signatures obtain their canonical result or input role.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/collection_has.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::call",
+            "rule": "registry",
+            "reference": "type_registry::string",
+            "count": 1,
+            "category": "declaration",
+            "reason": "Declared intrinsic cardinality, membership, position and entry argument signatures obtain their canonical result or input role.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/collection_has.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::call",
+            "rule": "static-call",
+            "reference": "library_collection::authored",
+            "count": 1,
+            "category": "external-abi",
+            "reason": "The installed reader or callback adapter requires proof of the selected library origin and associated arguments.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/provider_contracts.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::collection_membership",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 2,
+            "category": "declaration",
+            "reason": "The strict parameter and the result of the membership operation are predicates.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/collection_has.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::collection_transform",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The anonymous filter signature declares a Boolean predicate result.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/callback_quick.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::default_local",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 1,
+            "category": "declaration",
+            "reason": "False initialization uses the registered Boolean literal owner.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/typed_functions.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::installed_regex_callback_table",
+            "rule": "registry",
+            "reference": "type_registry::string",
+            "count": 1,
+            "category": "external-abi",
+            "reason": "The checked regular expression endpoint declares the canonical text role for pattern and rewrite inputs.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_regex_rewrites.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::nominal_json_vector",
+            "rule": "static-call",
+            "reference": "library_collection::authored",
+            "count": 1,
+            "category": "external-abi",
+            "reason": "The installed reader or callback adapter requires proof of the selected library origin and associated arguments.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/provider_contracts.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::ordered_regex_rule_call",
+            "rule": "registry",
+            "reference": "type_registry::string",
+            "count": 1,
+            "category": "external-abi",
+            "reason": "The checked regular expression endpoint declares the canonical text role for pattern and rewrite inputs.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_regex_rewrites.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::ordered_regex_rule_operand",
+            "rule": "registry",
+            "reference": "type_registry::string",
+            "count": 1,
+            "category": "external-abi",
+            "reason": "The checked regular expression endpoint declares the canonical text role for pattern and rewrite inputs.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_regex_rewrites.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::prepare_await_context",
+            "rule": "registry",
+            "reference": "type_registry::integer",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The cooperative frame and word predicate declare a canonical integer delivery slot.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/compiler_capabilities/run.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::prepare_await_field_store",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 1,
+            "category": "declaration",
+            "reason": "Reprojection after suspension records the exact expected delivered value, a condition or text payload.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/compiler_capabilities/run.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::prepare_await_field_store",
+            "rule": "registry",
+            "reference": "type_registry::string",
+            "count": 1,
+            "category": "declaration",
+            "reason": "Reprojection after suspension records the exact expected delivered value, a condition or text payload.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/compiler_capabilities/run.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::prepare_take",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The success output of an extraction is a predicate.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/carrier_values.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::rewrite_input",
+            "rule": "registry",
+            "reference": "type_registry::string",
+            "count": 3,
+            "category": "external-abi",
+            "reason": "The checked regular expression endpoint declares the canonical text role for pattern and rewrite inputs.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/lowered_ir_regex_rewrites.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::standard_scan",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The scan predicate yields a Boolean result.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/collection_has.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::value",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 8,
+            "category": "declaration",
+            "reason": "The expression owner assigns canonical predicate results and integer segment fields. These references construct results after admission.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/conditions.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::value",
+            "rule": "registry",
+            "reference": "type_registry::integer",
+            "count": 1,
+            "category": "declaration",
+            "reason": "The expression owner assigns canonical predicate results and integer segment fields. These references construct results after admission.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/conditions.php"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "scope": "Preparation::watch_shared_record",
+            "rule": "hint",
+            "reference": "record_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "Typed return of the observed nominal declaration.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/preparation_owner_views.php"
+        },
+        {
+            "file": "compiler/types/definition.php",
+            "scope": "Resolved_Value::shared_payload",
+            "rule": "hint",
+            "reference": "record_type_definition",
+            "count": 1,
+            "category": "declaration",
+            "reason": "Typed return of the stored shared payload declaration.",
+            "contract": "specs/compiler_frontends.md",
+            "fixture": "compiler/tests/preparation_owner_views.php"
         }
     ]
 }

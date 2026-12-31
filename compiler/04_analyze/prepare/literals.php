@@ -109,8 +109,8 @@ final class Literal_Declaration_Preparation
 		if (!($bound instanceof ast_extent_literal) || $bound->extent !== count($list->elements)) {
 			throw new diagnostic($list->source(), $list->byte_start(), 'Constant table requires a literal extent matching its element count');
 		}
-		if ($syntax->name === 'string' && $syntax->first_child === null) {
-			$element = type_string::instance();
+		$element = $syntax->first_child === null ? type_registry::resolve($syntax->name) : null;
+		if ($element?->scalar_kind() === value_kind::string) {
 			foreach ($list->elements as $item) {
 				if (!($item instanceof ast_string_expression)) throw new diagnostic($item->source(), $item->byte_start(), 'String table requires string literals');
 				$item->reset_preparation();
@@ -159,7 +159,7 @@ final class Literal_Declaration_Preparation
 		Dependency_Watches $dependencies, array &$path /** array<string,ast_computed_integer_constant> */, bool $retry): int /** int64 */
 	{
 		if ($retry) $expr->reset_preparation();
-		$integer = type_int64::instance();
+		$integer = type_registry::integer();
 		if ($expr instanceof ast_integer_expression) {
 			$integer->prepare_literal($expr);
 			return $expr->constant();
@@ -301,7 +301,7 @@ final class Literal_Declaration_Preparation
 		}
 
 		if (!$target->type_ready()) self::prepare($target, $symbols, $dependencies, $path);
-		if (($member ? $target->type_def()->scalar_kind() !== value_kind::integer : $target->type_def() !== type_int64::instance())
+		if (($member ? $target->type_def()->scalar_kind() !== value_kind::integer : !$target->type_def()->signed_word_scalar())
 			|| !is_int($target->constant())) {
 			throw new diagnostic($expr->source(), $expr->byte_start(), 'Integer constant operand required: ' . $expr->name);
 		}

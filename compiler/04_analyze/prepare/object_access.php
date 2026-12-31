@@ -12,7 +12,8 @@ final class Object_Access_Preparation
 		if ($site->target->first_child !== null) self::fail($site, 'Object access target must be a bare class, struct or interface name');
 		$target = Type_Resolution::local($site->target, $symbols, $owner, $dependencies);
 		if ($target instanceof record_type_definition) $target = $target->shared;
-		elseif (!($target instanceof shared_record_type_definition) || !$target->required) {
+		elseif ($target === null || Resolved_Value::storage_mode($target) !== value_storage_mode::shared
+			|| Resolved_Value::allows_absence($target) || Resolved_Value::record_owner($target) !== $target) {
 			self::fail($site, 'Object access target must be a class, struct or interface');
 		}
 		$source = $site->operand->type_def();
@@ -20,7 +21,7 @@ final class Object_Access_Preparation
 			&& $site->operand->local_binding() instanceof ast_parameter_declaration && $source->has_arm($target->payload)) {
 			$source = $source->base;
 		}
-		if (!($source instanceof shared_record_type_definition)) {
+		if (Resolved_Value::storage_mode($source) !== value_storage_mode::shared || Resolved_Value::record_owner($source) !== $source) {
 			self::fail($site, 'Object access operand must be a shared class, struct or interface');
 		}
 		foreach ([$source->payload, $target->payload] as $record) {

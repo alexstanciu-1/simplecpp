@@ -34,6 +34,7 @@ def verify(work):
         profile = copy.deepcopy(original)
         if phase == 'removed':
             profile['vector']['access_contracts'].remove('python_index_read')
+            del profile['compiler']['collection_literal_defaults']['php']['list']
         metadata.write_text(json.dumps(profile))
         run(ROOT / 'tools/api_generator/generate.php', 'emit-compiler', metadata,
             build / 'runtime-publication.json', layout / 'facts.json', layout / 'context.json', generated)

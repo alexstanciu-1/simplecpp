@@ -40,6 +40,7 @@ final class type_registry
 	public const array GENERIC_IMPLICATIONS = @generic_implications@;
 	@record_result_header@public const array POSITION_INDEX_KEYS = @position_keys@;
 	public const array STRING_PROVIDER = @string_provider@;
+	public const array COLLECTION_LITERAL_DEFAULTS = @collection_literal_defaults@;
 	public const array BOXED_STORAGE = @boxed_storage@;
 	public const ?array INLINE_BOXED_SCALARS = @inline_boxed_scalars@;
 	public const array PRECOMPILED_OPTIONALS = @precompiled_optionals@;

@@ -277,6 +277,19 @@ function compilerDefaultResetInterface(?object $provider, string $prefix = ', ')
     return boolean($provider->default_reset ?? false) ? $prefix . 'default_reset_type' : '';
 }
 
+/** A missing provider leaves the literal without a default. Explicit destinations remain independent. */
+function compilerLiteralDefaults(object $compiler, array $available): array {
+    $result = [];
+    foreach (fields($compiler->collection_literal_defaults ?? new \stdClass(), ['php', 'js']) as $flavor => $rules) {
+        foreach (fields($rules, ['list', 'entries', 'object']) as $form => $provider) {
+            $name = textValue($provider);
+            requireThat(preg_match('/^[a-z][a-z0-9_]*$/D', $name) === 1, 'Invalid literal provider name');
+            if (isset($available[$name])) $result[$flavor][$form] = $name;
+        }
+    }
+    return $result;
+}
+
 /** Generate the supported core scalar definitions; module membership determines availability. */
 function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?array $kinds = null, array $intrinsics = []): array {
     $kinds ??= valueKinds();
@@ -290,7 +303,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
     $types = registry($metadata, $facts);
     $registeredTypes = $types;
     $compiler = at($metadata, 'compiler');
-    fields($compiler, ['capability_flags', 'positional_subset_family', 'php_builtin_admission', 'php_kind_predicates', 'published_transport_types', 'optional_collection_abi', 'generic_syntax', 'interfaces', 'modules', 'integer_literals', 'value_types', 'conversions', 'floating_literals', 'conditions', 'comparisons', 'arithmetic', 'updates', 'unary', 'promotions', 'runtime_bindings', 'lowering_strategies', 'output', 'php_scalar_output', 'from_string', 'entry', 'integer_operators', 'conversion_families', 'mixed_numeric_operators', 'shifts', 'concatenation', 'strict_identity', 'three_way', 'power', 'exception', 'division']);
+    fields($compiler, ['capability_flags', 'positional_subset_family', 'php_builtin_admission', 'php_kind_predicates', 'published_transport_types', 'optional_collection_abi', 'collection_literal_defaults', 'generic_syntax', 'interfaces', 'modules', 'integer_literals', 'value_types', 'conversions', 'floating_literals', 'conditions', 'comparisons', 'arithmetic', 'updates', 'unary', 'promotions', 'runtime_bindings', 'lowering_strategies', 'output', 'php_scalar_output', 'from_string', 'entry', 'integer_operators', 'conversion_families', 'mixed_numeric_operators', 'shifts', 'concatenation', 'strict_identity', 'three_way', 'power', 'exception', 'division']);
     $phpAdmission = object($compiler->php_builtin_admission ?? new \stdClass());
     if (isset($metadata->string->functions, $compiler->php_kind_predicates)) {
         foreach ($phpAdmission as $name => $_) {
@@ -1112,6 +1125,8 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@mt_result_binding@' => $mtResultBinding,
         '@position_keys@' => var_export(array_fill_keys(positionIndexKeys($runtime), true), true),
         '@string_provider@' => var_export($providers['value_abi']['string'], true),
+        '@collection_literal_defaults@' => var_export(compilerLiteralDefaults($compiler,
+            array_column($runtime['boxed']['families'] ?? [], null, 'name') + ($inlineBoxes['families'] ?? [])), true),
         '@boxed_storage@' => var_export(array_map(static fn(array $family): array =>
             ['size'=>$family['size'], 'alignment'=>$family['alignment']],
             array_column($runtime['boxed']['families'] ?? [], null, 'name')) + ($inlineBoxes === null ? []

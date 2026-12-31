@@ -56,7 +56,8 @@ function selected_fields(ast_file_node $schema, ast_field_selector $selector, bo
 	foreach (array_slice($nodes, 1) as $node) {
 		$type = $node->type;
 		if ($type instanceof record_type_definition && !$node->explicit) continue;
-		$leaf = $type instanceof nullable_type_definition ? $type->payload_type : $type;
+		$leaf = Resolved_Value::storage_mode($type) === value_storage_mode::inline && Resolved_Value::allows_absence($type)
+			? $type->operand_payload() : $type;
 		if ($node->children === [] && ($leaf->scalar_kind() !== null || in_array($leaf->structural_encoding(),
 			[encoding_shape::signed_integer, encoding_shape::unsigned_integer], true))) continue;
 		throw new diagnostic($selector->source(), $node->offset, 'Select explicit fields of a record or a supported scalar leaf');
@@ -71,8 +72,7 @@ function selector_sequence_element(ast_instance_field $field, bool $projected_ve
 {
 	$storage = $field->type_def();
 	if ($storage instanceof native_sequence_reader_type) return $storage->collection_element();
-	if (!$projected_vectors || !$storage instanceof record_type_definition
-		|| $storage->application?->origin->standard_family !== 'vector') return null;
+	if (!$projected_vectors || !Collection_Roles::standard($storage, Generic_Capabilities::POSITIONAL)) return null;
 	return Preparation::structural_collection($storage, $field)?->element;
 }
 
@@ -115,7 +115,7 @@ function selector_expand(array &$nodes /** list<prepared_selector_node> */, int 
 			if (!$recursive) continue;
 			$type = $element;
 		}
-		if ($type instanceof weak_record_type_definition) continue;
+		if (Resolved_Value::storage_mode($type) === value_storage_mode::weak) continue;
 		$id = selector_child($nodes, $parent, $name, $selector, $offset, $projected_vectors);
 		if ($recursive && $nodes[$id]->type instanceof record_type_definition) {
 			selector_expand($nodes, $id, $selector, $offset, true, $active, $projected_vectors);

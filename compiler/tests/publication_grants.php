@@ -49,6 +49,10 @@ $frontend = new Source_Frontend();
 check_grant(fn() => $frontend->prepare(new source_file('read.py', "v: vector<int> = [7]\nreturn v[0]", flavor::python), $target),
 	$argv[2] === 'removed' ? 'Provider does not support Python indexed reads' : null);
 check_grant(fn() => $frontend->prepare(new source_file('read.phs', '$v vector<int> = [7]; return $v[0];', flavor::php), $target));
+check_grant(fn() => $frontend->prepare(new source_file('default.phs', '$v = [7]; return 0;', flavor::php), $target),
+	$argv[2] === 'removed' ? 'Collection requires an explicitly typed local initializer' : null);
+check_grant(fn() => $frontend->prepare(new source_file('typed.phs', '$v mixed = [7]; return 0;', flavor::php), $target));
+check_grant(fn() => $frontend->prepare(new source_file('keyed.phs', '$v = ["k" => 7]; return 0;', flavor::php), $target));
 if ($argv[2] !== 'full') exit(0);
 
 $provider = <<<'PHS'

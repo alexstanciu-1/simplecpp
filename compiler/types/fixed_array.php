@@ -50,6 +50,16 @@ final class fixed_array_type extends type_definition implements iterable_type, c
 	}
 
 	/** METHODS */
+	public function supports_inferred_local(): bool
+	{
+		return true;
+	}
+
+	public function supports_selection_result(): bool
+	{
+		return false;
+	}
+
 	public function default_construction(): default_construction
 	{
 		return default_construction::elements;

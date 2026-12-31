@@ -671,6 +671,11 @@ abstract class inline_box_type_definition extends boxed_type_definition
 		return type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['null_static'];
 	}
 
+	public function supports_empty_object_literal(): bool
+	{
+		return self::has_private_packed_history() && type_registry::INLINE_BOXED_SCALARS['families'][$this->name]['empty_object'];
+	}
+
 	/** The packed PHP static declaration starts with one inert null box. */
 	public function supports_default_static_property(): bool
 	{

@@ -407,10 +407,10 @@ final class Function_Preparation
 					$flag = $declaration->parameters[0];
 					// Conditional view admission needs both the result and the preceding flag.
 					$conditional = count($declaration->parameters) === 2 && $declaration->parameters[1] === $parameter
-						&& ($first_parameter_unavailable || $flag->type_def() === type_bool::instance()) && $flag->mode === passing_mode::value && $flag->default_value === null;
+						&& ($first_parameter_unavailable || $flag->type_def()->scalar_kind() === value_kind::boolean) && $flag->mode === passing_mode::value && $flag->default_value === null;
 					if ($parameter->type_reference->spelling() !== 'callback_view<void>' || (count($declaration->parameters) !== 1 && !$conditional)
 						|| $parameter->type_reference instanceof ast_variadic_type_reference
-						|| $declaration->is_async || $declaration->returns_reference || ($type !== null && $type !== type_void::instance())
+						|| $declaration->is_async || $declaration->returns_reference || ($type !== null && $type->return_behavior() !== return_behavior::no_value)
 						|| $declaration->parent instanceof ast_method_owner || $parameter->mode !== passing_mode::value || $parameter->default_value !== null) {
 						throw new diagnostic($parameter->source(), $parameter->byte_start(), 'A callback view requires a synchronous void free function with a required callback_view<void> parameter optionally preceded by a required by-value bool');
 					}
@@ -454,7 +454,7 @@ final class Function_Preparation
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Cursor parameters require an ordinary synchronous free function and a fixed owned or writable borrow parameter');
 				}
 				$cooperative_task = $declaration->is_async && async_task_binding::cooperative_words();
-				$arguments = $cooperative_task && $parameter_type instanceof record_type_definition ? $parameter_type->standard_arguments() : null;
+				$arguments = $cooperative_task && $parameter_type instanceof published_collection_application ? $parameter_type->standard_arguments() : null;
 				$cooperative_collection = match ($arguments?->collection_family()) {
 					'vector' => Collection_Transport::matches('cooperative', 'parameter_positions', $arguments->collection_element()),
 					'hash' => Collection_Transport::matches('cooperative', 'parameter_entries', $arguments->collection_element(), $arguments->collection_key()),
@@ -568,7 +568,8 @@ final class Function_Preparation
 		}
 		if ($default instanceof ast_new_expression && $default->source()->flavor === flavor::php) {
 			$record = Type_Resolution::named($default->target, $symbols, $default->lexical_root()->scope->namespace, $watcher, $dependencies);
-			if (!($record instanceof shared_record_type_definition) || !$record->required || $record->payload->declaration->kind !== record_kind::class_type
+			if ($record === null || Resolved_Value::storage_mode($record) !== value_storage_mode::shared
+				|| Resolved_Value::allows_absence($record) || Resolved_Value::record_owner($record)?->payload->declaration->kind !== record_kind::class_type
 				|| $default->target instanceof ast_called_type_reference
 				|| $default->arguments !== [] || $default->unpacked) {
 				throw new diagnostic($default->source(), $default->byte_start(), 'Object parameter default requires new T() for a concrete class');
@@ -598,8 +599,8 @@ final class Function_Preparation
 			$parameter->settle_default(value_conversion::identity);
 			return;
 		}
-		if ($parameter_type instanceof enum_type_definition
-			|| ($parameter_type instanceof nullable_enum_type_definition && $default instanceof ast_name_expression)) {
+		if (Resolved_Value::payload($parameter_type) instanceof enum_type_definition
+			&& (!Resolved_Value::allows_absence($parameter_type) || $default instanceof ast_name_expression)) {
 			if (!($default instanceof ast_name_expression)
 				|| !Enum_Preparation::reference($default, $symbols, $watcher, $dependencies)) {
 				throw new diagnostic($default->source(), $default->byte_start(), 'Enum parameter default requires an enum case');
@@ -611,8 +612,8 @@ final class Function_Preparation
 			}
 			type_registry::prepare_literal($default);
 		}
-		if ($default->type_def() === type_null::instance()
-			&& $parameter_type instanceof record_handle_definition && $parameter_type->accepts_null_default()) {
+		if ($default->type_def()->scalar_kind() === value_kind::null
+			&& Resolved_Value::record_owner($parameter_type) === $parameter_type && $parameter_type->accepts_null_default()) {
 			$parameter->settle_default(value_conversion::empty_owner);
 			return;
 		}

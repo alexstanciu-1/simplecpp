@@ -1568,6 +1568,10 @@
       "precompiled": ["vector_string"]
     },
     "published_transport_types": {"uint64": "runtime-numeric"},
+    "collection_literal_defaults": {
+      "php": {"list": "mixed", "entries": "mixed", "object": "dynamic"},
+      "js": {"list": "dynamic", "entries": "mixed", "object": "dynamic"}
+    },
     "generic_syntax": { "fixed_array": ["type", "integer_extent"] },
     "exception": {
       "name": "Exception",

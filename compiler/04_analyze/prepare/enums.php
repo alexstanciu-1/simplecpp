@@ -13,7 +13,8 @@ final class Enum_Preparation
 		if ($enum instanceof ast_dependent_enum) $enum->begin_evaluation($symbols, $dependencies);
 		$written = $enum->backing;
 		$backing = $written === null ? type_registry::integer() : Type_Resolution::resolve($written);
-		if ($backing !== type_string::instance() && !$backing?->integer_fits_int64()) {
+		$text = $backing?->scalar_kind() === value_kind::string;
+		if (!$text && !$backing?->integer_fits_int64()) {
 			throw new diagnostic($enum->source(), $enum->byte_start(), 'Enum backing requires an available integer type or string');
 		}
 		if ($enum->cases === []) throw new diagnostic($enum->source(), $enum->byte_start(), 'Enum requires at least one case');
@@ -25,7 +26,7 @@ final class Enum_Preparation
 				throw new diagnostic($case->source(), $case->duplicate_element()->byte_start(), 'Duplicate enum case: ' . $case->short_name);
 			}
 			$case->initializer->reset_preparation();
-			if ($backing === type_string::instance()) {
+			if ($text) {
 				if (!($case->initializer instanceof ast_string_expression)) {
 					throw new diagnostic($case->source(), $case->byte_start(), 'String-backed enum requires string literals');
 				}
@@ -50,13 +51,14 @@ final class Enum_Preparation
 				}
 				$key = $value;
 			}
-			if (isset($seen[$key])) throw new diagnostic($case->source(), $case->byte_start(), 'Duplicate enum value: ' . ($backing === type_string::instance() ? $case->short_name : $value));
+			if (isset($seen[$key])) throw new diagnostic($case->source(), $case->byte_start(), 'Duplicate enum value: ' . ($text ? $case->short_name : $value));
 			$seen[$key] = true;
 			$minimum = min($minimum, $value);
 			$maximum = max($maximum, $value);
 		}
 		$storage = $backing;
-		if ($backing === type_string::instance() || $written === null || $written->name === 'int') {
+		// An explicit fixed width keeps that width even when it resolves to the same type as int.
+		if ($text || $written === null || $written->name === 'int') {
 			$storage = type_registry::compact_enum_storage($minimum, $maximum);
 		}
 		$enum->definition->settle($backing, $storage);

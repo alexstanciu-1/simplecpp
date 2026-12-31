@@ -59,7 +59,7 @@ final class Last_Use_Transfer
 			|| !($write->target->type_def() instanceof private_value_transfer_type)
 			|| $write->value->type_def() !== $write->target->type_def()) return null;
 		$receiver = $write->target->receiver;
-		if (!($receiver instanceof ast_name_expression) || !($receiver->type_def() instanceof record_type_definition)) return null;
+		if (!$receiver instanceof ast_name_expression || $write->target->field_record !== $receiver->type_def()) return null;
 		$result = $receiver->local_binding();
 		return $result instanceof ast_local_declaration ? $result : null;
 	}
@@ -86,11 +86,17 @@ final class Last_Use_Transfer
 		$last = $body->statements[array_key_last($body->statements)] ?? null;
 		if (!$last instanceof ast_call_statement || generator_type_definition::produces($body->parent)) return null;
 		$call = $last->value;
-		if (!in_array($call->name, ['construct_next', 'replace_initialized'], true) || !$call->receiver instanceof ast_field_expression) return null;
+		if (!$call->receiver instanceof ast_field_expression || !($binding = $call->runtime_binding())) return null;
 		$type = $call->receiver->type_def();
-		$position = $call->name === 'construct_next' ? 0 : 1;
+		if (!$type instanceof buffer_type_definition || $type->inline || !$binding->is_reference(0)) return null;
+		$position = match ($binding) {
+			$type->runtime_method('construct_next') => 0,
+			$type->runtime_method('replace_initialized') => 1,
+			default => null,
+		};
+		if ($position === null) return null;
 		$read = $call->arguments[$position] ?? null;
-		if (!$type instanceof buffer_type_definition || $type->inline || !$read instanceof ast_name_expression
+		if (!$read instanceof ast_name_expression
 			|| $read->type_def() !== $type->element_type || $call->conversion($position + 1) !== value_conversion::identity) return null;
 		$source = $read->local_binding();
 		if (!$source instanceof ast_parameter_declaration || $source->mode !== passing_mode::value) return null;

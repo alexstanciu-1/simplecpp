@@ -521,11 +521,11 @@
     "families": {
       "mixed": {
         "echo": ["php"], "interpolation": ["php"], "copy": "cow", "null_write": "bootstrap",
-        "move": "scalar", "null_static": false, "access_contracts": ["literal_key_interpolation"]
+        "move": "scalar", "null_static": false, "empty_object": false, "access_contracts": ["literal_key_interpolation"]
       },
       "dynamic": {
         "echo": ["php"], "interpolation": [], "copy": "shared_container_identity", "null_write": "reject",
-        "move": "packed", "null_static": true, "access_contracts": ["named_key_access"]
+        "move": "packed", "null_static": true, "empty_object": true, "access_contracts": ["named_key_access"]
       }
     },
     "extraction": {"explicit_cast": ["int64", "string"]}

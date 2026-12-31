@@ -33,6 +33,11 @@ final class generator_type_definition extends type_definition implements iterabl
 	}
 
 	/** METHODS */
+	public function supports_selection_result(): bool
+	{
+		return false;
+	}
+
 	/** Return this generation's producer while its syntax is still available for lowering. */
 	public function producer(): ast_function_declaration
 	{

@@ -83,6 +83,13 @@ try {
 } catch (diagnostic $e) {
     if (!str_contains($e->getMessage(), 'Wrong attribute argument type for orm.column.width')) throw $e;
 }
+file_put_contents($argv[4], str_replace('width:int', 'width:byte', $registration));
+try {
+    $bind($p);
+    throw new Exception('Noncanonical attribute width accepted');
+} catch (diagnostic $e) {
+    if (!str_contains($e->getMessage(), 'Attribute fields require string, int or bool')) throw $e;
+}
 file_put_contents($argv[4], $registration);
 $current = $bind($p);
 $fresh = $bind(new Incremental_Project($argv[2], $argv[5], new entry_target(31)));

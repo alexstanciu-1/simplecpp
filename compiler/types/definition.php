@@ -1287,6 +1287,17 @@ final class Resolved_Value
 		return $type instanceof nullable_type_definition && $type->implicit_extraction() ? $type->resolved_payload() : null;
 	}
 
+	/** Union and intersection views borrow their base. Only the exact stored handle participates in owner joins. */
+	public static function owner_mode(?type_definition $type): ?value_storage_mode
+	{
+		return $type !== null && self::record_owner($type) === $type ? self::storage_mode($type) : null;
+	}
+
+	public static function shared_payload(?type_definition $type): ?record_type_definition
+	{
+		return self::owner_mode($type) === value_storage_mode::shared ? $type->receiver_record() : null;
+	}
+
 	/** Static qualification and construction can name a weak payload without borrowing it. */
 	public static function record_layout(?type_definition $type): ?record_type_definition
 	{
@@ -1347,6 +1358,14 @@ enum default_construction
 	}
 }
 
+/** Call completion is independent of the native spelling used for the return slot. */
+enum return_behavior
+{
+	case value;
+	case no_value;
+	case no_continuation;
+}
+
 /** Canonical definitions own the resolved value view. Flow proofs belong to individual reads. */
 abstract class type_definition
 {
@@ -1398,6 +1417,11 @@ abstract class type_definition
 	public function update_operand(flavor $flavor, bool $direct = true): ?type_definition
 	{
 		return $this;
+	}
+
+	public function return_behavior(): return_behavior
+	{
+		return return_behavior::value;
 	}
 
 	/** Whole result protocol, including both sentinel variants. */
@@ -1606,6 +1630,12 @@ abstract class type_definition
 	public function supports_inferred_local(): bool
 	{
 		return false;
+	}
+
+	/** A branch result needs a joinable value. Local-only storage owners opt out. */
+	public function supports_selection_result(): bool
+	{
+		return $this->supports_inferred_local();
 	}
 
 	/** Current support for global storage; independent of local/constant declarations. */

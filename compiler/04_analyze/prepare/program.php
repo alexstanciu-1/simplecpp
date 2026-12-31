@@ -384,7 +384,7 @@ final class Library_Exports
 			$result = library_value::prepared($fn->return_type_def(), $runtime_2);
 			if ($fn->is_async || $fn->returns_reference || $fn->variadic_slot() !== null
 				|| $fn->return_type_def() instanceof text_builder_type
-				|| ($fn->return_type_def() === type_void::instance() && !self::allows_void($fn, $runtime_2))
+				|| ($fn->return_type_def()->return_behavior() === return_behavior::no_value && !self::allows_void($fn, $runtime_2))
 				|| (!library_function::admits_result($result, $trusted_owner, $name, $runtime_2)
 					&& $projection === null
 					&& Library_Inline_Record::result($fn->return_type_def(), $file->type_availability->library, $runtime_2) === null
