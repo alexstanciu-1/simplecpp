@@ -1247,6 +1247,12 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/query_companion.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
   add_test(NAME compiler_expression_provider COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_provider.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR})
+  add_test(NAME compiler_expression_provider_edits COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_provider.py ${CMAKE_CXX_COMPILER} ${CMAKE_BINARY_DIR} --edits)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_expression_provider_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_provider.py --sdk ${runtime2_sdk}/current)
+  endif()
   add_test(NAME compiler_reflection_flavors COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/reflection_flavors.py ${CMAKE_BINARY_DIR})
   if(SCPP_ENABLE_JSON)

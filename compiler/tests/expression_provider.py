@@ -33,18 +33,45 @@ with tempfile.TemporaryDirectory() as directory:
     schema.write_text('1')
     manifest.write_text(json.dumps(config))
     main = module / 'main.phs'
+    # Convert the first argument before the second argument changes its source.
+    arguments = """function render_id(string $value, int $next): void {
+    echo "|", $value, ":", $next;
+}
+$id = 7;
+$ids vector<int> = [7];
+render_id((string)(query { Invoices.{Number WHERE Id=$id} })->id, ++$id);
+$id = 7;
+render_id((string)bind_invoice_Number_by_id($id)->id, ++$id);
+render_id((string)$ids[0], ++$ids[0]);
+$id = 7;
+$records vector<BoundInvoiceNumber> = [query { Invoices.{Number WHERE Id=$id} }];
+render_id((string)$records[0]->id, ++$records[0]->id);
+return 0;
+"""
     source = main.read_text()
+    edits = '--edits' in sys.argv
+    if not edits:
+        source = source.replace('return 0;', arguments)
     main.write_text('data struct query {public int $x;}\nfunction make_query(): query {'
                     "$v query = ['x' => 4]; return $v;}\n" + source)
     source = main.read_text()
+    expected = b'7 19 3|7:8|7:8|7:8|7:8'
+    if sys.argv[1] == '--sdk':
+        result = subprocess.run([build/'scpp', 'run', module], env=env, capture_output=True)
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), result
+        sys.exit(0)
     assert compile_project()
+    if not edits:
+        bundle = json.loads((out/'manifest.json').read_text())
+        units = [out/path for path in bundle['translation_units']]
+        headers = bundle['build']['inputs']['modules']['runtime']['root']
+        subprocess.run([sys.argv[1], '-std=c++23', '-stdlib=libc++', '-fuse-ld=mold',
+                        '-I', headers, *units, *bundle['link_inputs'], '-o', work/'invoice'], check=True)
+        result = subprocess.run([work/'invoice'], capture_output=True)
+        assert (result.returncode, result.stdout, result.stderr) == (0, expected, b''), result
+        sys.exit(0)
+
     assert not compile_project()
-    bundle = json.loads((out/'manifest.json').read_text())
-    units = [out/path for path in bundle['translation_units']]
-    subprocess.run([sys.argv[1], '-std=c++23', '-stdlib=libc++', '-fuse-ld=mold',
-                    '-I', repo/'runtime/generated/public', *units, *bundle['link_inputs'],
-                    '-o', work/'invoice'], check=True)
-    assert subprocess.check_output([work/'invoice']).strip() == b'7 19 3'
     stamp = schema.stat()
     schema.write_text('2')
     os.utime(schema, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))

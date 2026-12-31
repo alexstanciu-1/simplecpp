@@ -128,3 +128,13 @@ instances for returned Element assignment and Integer compound assignment.
 Both backends rejected prefix and postfix updates on symbolic Integer.
 Track these explicitly in [G01, G05, G06 and G07](generic_operations.md).
 This evidence does not establish shared support for those expressions.
+
+### E10 concrete gate
+
+Registered query syntax, a direct authored factory, an indexed scalar and
+a record field in a runtime vector all passed the converted first argument
+before the second argument changed its source. Both backends printed
+`7 19 3|7:8|7:8|7:8|7:8`. The C++ test selects the same SDK headers as the
+manifest link inputs. The separate schema, grammar and diagnostic edit test
+passed on the original source in 2.72 seconds in isolation. Concrete E10
+checks passed. The symbolic intersections above remain required in GC14G.
