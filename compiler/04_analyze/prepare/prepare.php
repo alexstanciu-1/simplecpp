@@ -7145,6 +7145,14 @@ final class Preparation
 		foreach ($borrows ?? [] as $borrow) $this->require_storage_available($borrow, $borrow->reference_origin());
 		// Invocation follows every argument evaluation. Preserve earlier snapshots, invalidate future reads.
 		if ($writes !== []) $this->invalidate_references($call, $writes);
+		// Check the physical edge after ordinary admission. A shared body cannot implicitly
+		// become specialized to call a private implementation without a descriptor adapter.
+		if ($function instanceof ast_function_declaration && $function->physical_specialization) {
+			$caller = $this->owner->parent;
+			if ($caller->is_symbolic_generic() && !$caller->physical_specialization) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'Shared generic call requires a physical adapter for specialized target: ' . $function->name());
+			}
+		}
 		return $conversions;
 	}
 

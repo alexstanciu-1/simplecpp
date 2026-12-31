@@ -592,6 +592,18 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/inventory.py)
   add_test(NAME compiler_generic_routes COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/routes.php)
+  add_test(NAME compiler_generic_policy_syntax COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy_syntax.php)
+  add_test(NAME compiler_generic_policy_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy.py)
+  add_test(NAME compiler_generic_policy_edits_cpp COMMAND ${PHP_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy_edits.php)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_policy_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy.py --sdk ${runtime2_sdk}/current)
+    add_test(NAME compiler_generic_policy_edits_llvm2 COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/policy_edits.php ${runtime2_sdk}/current)
+  endif()
   foreach(mode unified 0)
     add_test(NAME compiler_generic_counts_${mode}_cpp COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/counts.py --mode ${mode})

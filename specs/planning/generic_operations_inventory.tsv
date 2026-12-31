@@ -259,3 +259,7 @@ emission	05_backend/emit_llvm_2/descriptors.php	Llvm2_Descriptors::bind_shared_c
 emission	05_backend/emit_llvm_2/renderer.php	Llvm2_Renderer::render	115-151	static	llvm.definition	Validate runtime services. Distinguish shared operations by owning algorithm membership from ordinary symbols and foreign copies.
 emission	05_backend/emit_llvm_2/renderer.php	Llvm2_Renderer::body	399-455	static	llvm.scratch	Frame overflow is a backend error. It cannot change a selected shared plan into a concrete body.
 emission	05_backend/emit_llvm/unit.php	Scalar_Llvm::generic_algorithms	185-383	static	reference.definition	The reference renderer consumes prepared algorithms, imported declarations and descriptor recipes separately.
+policy	04_analyze/prepare/generics.php	Generic_Functions::request	567	request	policy.explicit	Declaration explicitly requests a typed implementation after symbolic validation.
+policy	04_analyze/prepare/generics.php	Generic_Functions::resolve_calls	600	request	policy.explicit	Declaration explicitly requests a typed implementation after symbolic validation.
+policy	04_analyze/prepare/generics.php	Generic_Functions::prepare	683	concrete	policy.explicit	Declaration explicitly requests a typed implementation after symbolic validation.
+policy	04_analyze/prepare/generics.php	Generic_Record_Methods::prepare	1170	concrete	policy.explicit	Declaration explicitly requests a typed implementation after symbolic validation.

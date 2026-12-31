@@ -107,3 +107,22 @@ Eleven focused CTests passed, then all four route, inventory and count tests
 passed after registration. Both staged count modes passed with opt-18 and
 no C++ support. Both dependency profiles and PHP style passed. This gate
 measures existing fallback. G11 must eliminate implicit routes.
+
+### G02 declaration policy
+
+The parser reuses attribute tokens. A bare marker selects physical specialization
+and survives method and function rebinding. Shared exports reject the marker.
+The policy participates in header reuse, caller invalidation and build identity.
+Four explicit route sites bring the inventory to 181 distinct reasons by scope.
+
+All 15 focused CTests passed. C++ and freshly staged LLVM 2 emitted two shared
+algorithms and 15 explicitly typed bodies. Five typed forwarders passed distinct
+descriptors to the same shared algorithm. Both rejected invalid Element addition
+in unused and int-only declarations for functions and methods. Seven incremental
+states matched fresh builds including failure, recovery and an unchanged caller.
+LLVM verification, both count modes, both dependency profiles and style passed.
+
+G09 still owns physical adapters. For now a shared caller of an explicitly
+specialized declaration receives a call-site diagnostic, including closed calls.
+G04–G05 must also reconcile concrete instance preparation with symbolic operation
+selection. G11 owns retirement of the legacy route switch and implicit fallback.

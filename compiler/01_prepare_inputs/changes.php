@@ -61,7 +61,8 @@ final class Generic_Policy
 	public static function cache_key(string $policy): string
 	{
 		if (self::$sparse !== 7) $policy .= '-sparse-' . self::$sparse;
-		return self::compact_buffers() ? "compact-v1-$policy" : $policy;
+		// Older projects did not include declaration-level implementation policy.
+		return self::compact_buffers() ? "physical-v2-compact-$policy" : "physical-v2-$policy";
 	}
 
 	public static function route(): string

@@ -1767,6 +1767,45 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/03_parse/parser.php",
+      "category": "syntax",
+      "reason": "Look ahead for the bare physical policy marker while preserving reflection attributes with arguments or dotted names.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/policy_syntax.php",
+      "sites": [
+        [
+          "Parser::specialization_marker",
+          "context",
+          {
+            "position": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Check the physical policy of the declared target and lexical caller after argument admission.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/policy.py",
+      "sites": [
+        [
+          "Preparation::bind_arguments",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "Preparation::bind_arguments",
+          "dispatch",
+          {
+            "ast_function_declaration": 1
+          }
+        ]
+      ]
     }
   ]
 }

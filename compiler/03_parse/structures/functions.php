@@ -957,6 +957,8 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 
 	/** PROPERTIES */
 	public private(set) bool $exported = false;
+	/** Written #[Specialize] policy, retained on reparsed implementation headers. */
+	public private(set) bool $physical_specialization = false;
 	public private(set) ?library_projection_export $projection_export = null;
 
 	public private(set) bool $is_private;
@@ -1047,6 +1049,12 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** METHODS */
+	public function mark_specialized(int $start /** uint32 */): void
+	{
+		$this->physical_specialization = true;
+		$this->modifier_start = $start;
+	}
+
 	public function mark_exported(): void
 	{
 		$this->exported = true;
@@ -1302,11 +1310,13 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function bind_generic_origin(self $origin): void
 	{
 		$this->generic_origin = $origin;
+		if ($origin->physical_specialization) $this->mark_specialized($origin->modifier_start);
 	}
 
 	public function bind_generic_method_origin(ast_function_declaration $origin): void
 	{
 		$this->generic_method_origin = $origin;
+		if ($origin->physical_specialization) $this->mark_specialized($origin->modifier_start);
 	}
 
 	public function generic_method_source(): ?ast_file_node

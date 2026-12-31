@@ -50,6 +50,15 @@ The same effective policy applies to all stages of a build. A change of
 implementation route invalidates dependent preparation and output even
 without a source edit. Changes in visibility invalidate affected consumers.
 
+In PHS, place the bare marker `#[Specialize]` before a generic function
+or before the public modifier of a method on a generic data struct. It
+requests a separate physical implementation for each demanded binding.
+The compiler checks the symbolic body even when no caller demands it.
+Duplicate markers, shared exports and installed shared members are invalid.
+A shared caller needs an adapter to invoke a specialized target. Diagnose
+the call when no such adapter is available. The marker is part of the
+declaration contract used by incremental compilation.
+
 Both routes preserve the same source permissions, binding identities, call
 order, failure behavior, aliasing and exported ABI. Preparation checks each
 binding and checks the algorithm against the parameter promises. Deriving

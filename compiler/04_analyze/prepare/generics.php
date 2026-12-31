@@ -564,7 +564,8 @@ final class Generic_Functions
 			}
 			return $binding;
 		}
-		Generic_Routes::record($origin, 'request', Generic_Policy::current() === '' ? 'policy.disabled' : 'binding.unavailable', __METHOD__, __LINE__);
+		Generic_Routes::record($origin, 'request', $origin->physical_specialization ? 'policy.explicit'
+			: (Generic_Policy::current() === '' ? 'policy.disabled' : 'binding.unavailable'), __METHOD__, __LINE__);
 		$key = $this->intern($family, $origin, $arguments, $symbols, $dependencies);
 		if (!$caller->parent->is_symbolic_generic()) {
 			$this->demands[spl_object_id($caller)][$key] = true;
@@ -592,10 +593,12 @@ final class Generic_Functions
 		foreach ($this->bindings[$id] ?? [] as $binding) {
 			$family = $binding->generic_family;
 			$origin = $family->declaration();
-			$plan = $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding, $dependencies);
+			// Preserve the prepared call binding. The declaration controls physical publication only.
+			$plan = $origin->physical_specialization ? null : $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding, $dependencies);
 			$fallback = null;
 			if ($plan === null) {
-				Generic_Routes::record($origin, 'request', $graph ? 'plan.declined' : 'policy.disabled', __METHOD__, __LINE__);
+				Generic_Routes::record($origin, 'request', $origin->physical_specialization ? 'policy.explicit'
+					: ($graph ? 'plan.declined' : 'policy.disabled'), __METHOD__, __LINE__);
 				$key = $this->intern($family, $origin, $binding->generic_arguments, $symbols, $dependencies);
 				$keys[$key] = true;
 				$fallback = $this->instances[$key]->target;
@@ -668,7 +671,7 @@ final class Generic_Functions
 				$this->signature($item, $origin, $symbols, $dependencies);
 			}
 			$function = $item->function;
-			if ($graph && $origin->generic_summary?->record && $graph->demand($origin, $symbols, $function->dependency_source_key(), $function)) {
+			if (!$origin->physical_specialization && $graph && $origin->generic_summary?->record && $graph->demand($origin, $symbols, $function->dependency_source_key(), $function)) {
 				if (!$function->shared_body && ($prior = $function->optional_body())) {
 					$dependencies->forget($prior);
 					$prior->reset_preparation();
@@ -677,7 +680,8 @@ final class Generic_Functions
 				$function->bind_shared_body($origin);
 				continue;
 			}
-			Generic_Routes::record($origin, 'concrete', $graph ? 'function.fallback' : 'policy.disabled', __METHOD__, __LINE__);
+			Generic_Routes::record($origin, 'concrete', $origin->physical_specialization ? 'policy.explicit'
+				: ($graph ? 'function.fallback' : 'policy.disabled'), __METHOD__, __LINE__);
 			$function->bind_shared_body(null);
 			if ($function->optional_body() === null) Parser::generic_body($function);
 			$body = $function->body();
@@ -1149,7 +1153,7 @@ final class Generic_Record_Methods
 			$origin = $family->method($item->name);
 			$binding = $item->binding;
 			$abstract = $origin->shared_body;
-			if ($graph && $binding && $abstract?->generic_summary?->record
+			if (!$origin->physical_specialization && $graph && $binding && $abstract?->generic_summary?->record
 				&& ($plan = $graph->demand($abstract, $symbols, $item->record->definition->dependency_source_key(), $binding, $dependencies))) {
 				if ($binding->publish($plan, null)) $work?->change_source($item->record->definition->dependency_source_key());
 				if ($old = $item->target?->declaration()) {
@@ -1158,12 +1162,12 @@ final class Generic_Record_Methods
 				}
 				continue;
 			}
-			Generic_Routes::record($origin, 'declined', !$graph ? 'policy.disabled'
+			if (!$origin->physical_specialization) Generic_Routes::record($origin, 'declined', !$graph ? 'policy.disabled'
 				: (!$binding ? 'method.binding' : (!$abstract?->generic_summary?->record ? 'method.summary' : 'method.plan')), __METHOD__, __LINE__);
 			if ($family->installed) throw new diagnostic($origin->source(), $origin->byte_start(), 'Unavailable installed member storage: ' . $origin->name());
 			$this->settle_signature($item, $origin, $symbols, $dependencies);
 			$method = $item->target?->declaration();
-			Generic_Routes::record($origin, 'concrete', 'method.instance', __METHOD__, __LINE__);
+			Generic_Routes::record($origin, 'concrete', $origin->physical_specialization ? 'policy.explicit' : 'method.instance', __METHOD__, __LINE__);
 			if ($binding?->publish(null, $item->target)) $work?->change_source($method->dependency_source_key());
 			if ($method->optional_body() === null) Parser::generic_body($method);
 			$body = $method->body();

@@ -120,6 +120,30 @@ final class Parser
 		return $this->root ?? throw new \LogicException('Parser root is not installed');
 	}
 
+	/** Return the first modifier token. Reflection attributes have arguments or a dotted name. */
+	public function specialization_marker(): ?int /** uint32|null */
+	{
+		$c = $this->cursor;
+		$start = null;
+		while ($c->is(token_kind::attribute) && $c->next_is(token_kind::identifier)) {
+			$at = $c->position();
+			if ($c->tokens->text_at($at + 1) !== 'Specialize'
+				|| ($c->tokens->tokens[$at + 2]->kind ?? null) !== token_kind::rbracket) break;
+			if ($start !== null) throw new diagnostic($c->tokens->source, $c->offset(), 'Duplicate #[Specialize]');
+			$start = $c->take(token_kind::attribute, '#[');
+			$c->take(token_kind::identifier, 'Specialize');
+			$c->take(token_kind::rbracket, ']');
+		}
+		return $start;
+	}
+
+	/** Report a misplaced policy at the marker even after reading the declaration header. */
+	public function invalid_specialization(int $start /** uint32 */): never
+	{
+		throw new diagnostic($this->cursor->tokens->source, $this->required_root()->byte_at($start),
+			'#[Specialize] requires a generic function or a method of a generic data struct');
+	}
+
 	/** Read dotted attribute names and named literal arguments, preserving source anchors.
 	 * @return array<string,reflection_attribute_use>
 	 */
@@ -199,14 +223,21 @@ final class Parser
 		$imports = [];
 		while (!$this->cursor->at_end() && (!$braced || !$this->cursor->is(token_kind::rbrace)))
 		{
+			$specialize = $this->cursor->is(token_kind::attribute) ? $this->specialization_marker() : null;
 			$attributes = [];
-			if ($this->cursor->is(token_kind::attribute) || ($this->cursor->is(token_kind::at_sign) && $grammar instanceof Js_Grammar)) {
+			if (($specialize === null && $this->cursor->is(token_kind::attribute)) || ($this->cursor->is(token_kind::at_sign) && $grammar instanceof Js_Grammar)) {
 				$attributes = $this->reflection_attributes();
 			}
 			if ($attributes && ($this->cursor->at_end() || $this->cursor->tokens->text_at($this->cursor->position()) !== 'data')) {
 				throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Reflection attributes require a data class or data struct');
 			}
-			$word = $this->cursor->tokens->text_at($this->cursor->position());
+			$word = $this->cursor->at_end() ? '' : $this->cursor->tokens->text_at($this->cursor->position());
+			if ($specialize !== null) {
+				if ($word === 'export')
+					throw new diagnostic($source, $root->byte_at($specialize), '#[Specialize] is incompatible with a shared export');
+				if (!$this->cursor->keyword('async') && !$grammar->function_start($this))
+					$this->invalid_specialization($specialize);
+			}
 			if ($grammar instanceof Php_Grammar && $word === 'include' && $this->cursor->next_is(token_kind::keyword)
 				&& $this->cursor->tokens->text_at($this->cursor->position() + 1) === 'as') {
 				if ($statements !== []) throw new diagnostic($source, $this->cursor->offset(), 'include as must precede the first executable statement');
@@ -280,7 +311,7 @@ final class Parser
 				if (!$grammar->function_start($this)) throw new diagnostic($source, $this->cursor->offset(), 'Expected individual function export');
 			}
 			if ($this->cursor->keyword('async') || $grammar->function_start($this)) {
-				$function = $this->function_declaration($grammar);
+				$function = $this->function_declaration($grammar, $specialize);
 				if ($export) $function->mark_exported();
 				$declarations->import($function);
 				$nodes[] = $function;
@@ -1048,7 +1079,7 @@ final class Parser
 	}
 
 	/** Discover the stable header before parsing its body; local collection never enters the global index. */
-	private function function_declaration(statement_grammar $grammar): ast_function_declaration
+	private function function_declaration(statement_grammar $grammar, ?int $specialize /** uint32|null */): ast_function_declaration
 	{
 		$modifier = $this->cursor->position();
 		$async = $this->cursor->keyword('async');
@@ -1059,6 +1090,11 @@ final class Parser
 		$root = $this->required_root();
 		$function->attach($root);
 		$source = $this->cursor->tokens->source;
+		if ($specialize !== null) {
+			if (!$function->generic_parameters)
+				$this->invalid_specialization($specialize);
+			$function->mark_specialized($specialize);
+		}
 		if ($function->short_name === 'main') {
 			throw new diagnostic($source, $root->byte_at($function->name_position()),
 				'Explicit main is not supported yet');

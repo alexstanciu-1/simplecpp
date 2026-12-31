@@ -364,8 +364,25 @@ final class ast_generic_record_declaration extends ast_record_declaration
 	/** @param array<string,shared_generic_plan> $plans */
 	public function install(array $plans, ?string $standard_family = null, int $grants = 0): void
 	{
+		$this->require_shared_methods();
 		$this->installed = $plans;
 		$this->bind_collection($standard_family, $grants);
+	}
+
+	public function mark_exported(): void
+	{
+		$this->require_shared_methods();
+		parent::mark_exported();
+	}
+
+	/** Published method plans have no source specialization input in the installed interface. */
+	private function require_shared_methods(): void
+	{
+		foreach ($this->methods as $method) {
+			if ($method->physical_specialization)
+				throw new diagnostic($method->source(), $this->root()->byte_at($method->modifier_start),
+					'#[Specialize] is incompatible with a shared export');
+		}
 	}
 
 	public function bind_collection(?string $standard_family, int $grants): void
@@ -427,7 +444,7 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		return true;
 	}
 
-	/** @return array{array<string,string>,array<string,string>,list<string>} Lexical field and method contracts in written order. */
+	/** @return array{array<string,string>,array<string,array{bool,string}>,list<string>} Lexical field and method contracts in written order. */
 	private function contract_syntax(): array
 	{
 		$fields = array_map(static fn(ast_instance_field $field): string => $field->source_text(), $this->fields);
@@ -435,7 +452,8 @@ final class ast_generic_record_declaration extends ast_record_declaration
 		$file = $this->root();
 		foreach ($this->methods as $name => $method) {
 			$start = $method->byte_start();
-			$headers[$name] = substr($file->source()->content, $start, $file->byte_at($method->header_end) - $start);
+			$headers[$name] = [$method->physical_specialization,
+				substr($file->source()->content, $start, $file->byte_at($method->header_end) - $start)];
 		}
 		return [$fields, $headers, array_map(static fn(ast_type_reference $role): string => $role->spelling(), $this->adoptions)];
 	}
