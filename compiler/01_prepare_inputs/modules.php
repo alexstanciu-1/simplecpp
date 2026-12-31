@@ -561,14 +561,14 @@ final class compilation_session
 			'caller_vector_segment'=>in_array('caller-vector-segment', Llvm2_Target::facts()['services'], true),
 			'fill_factories'=>['vector_filled'=>'vector'],
 			'requirements'=>['vector'=>[
-				'element_access'=>true, 'writable_iteration'=>true,
+				'element_access'=>true, 'writable_iteration'=>true, 'owned_callable_element'=>true,
 				'projection'=>['values'=>'items', 'position'=>'index', 'fresh_append'=>true, 'presence'=>'has', 'observe'=>['has', 'capacity']],
 				'operations'=>[
 					'compact'=>['void', 'int'], 'capacity'=>['int'], 'has'=>['bool', 'int'],
 					'reserve'=>['void', 'int'], 'clear'=>['void'], 'resize'=>['void', 'int', 0], 'remove'=>['bool', 'int'],
 				],
 			], 'hash'=>[
-				'element_access'=>true, 'writable_iteration'=>true,
+				'element_access'=>true, 'writable_iteration'=>true, 'owned_callable_element'=>true,
 				'projection'=>[
 					'values'=>'values', 'keys'=>'keys', 'direct_coalesce'=>true, 'copied_lookup_payloads'=>['string'],
 					'ordinal'=>'runtime_hash_next_index', 'position'=>'position', 'observe'=>['position', 'live_has', 'live_count', 'cache_position', 'cache_limit', 'cache_ordinal', 'cache_next'],

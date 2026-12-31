@@ -1703,6 +1703,246 @@
             "reason": "Use the segment provider key contract before choosing the worker key transport.",
             "contract": "specs/expression_evaluation.md",
             "fixture": "compiler/tests/incremental_mt_workers.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Validate scalar and boxed encoders, typed result exports and the private mixed publication service.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_json.php",
+            "sites": [
+                ["Authored_Roles::runtime_json", "registry", {"type_registry::resolve(mixed)": 1, "type_registry::specialize(result)": 1}],
+                ["Authored_Roles::runtime_json", "static-call", {"type_string::instance": 2}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Bind parse exports by endpoint name, result and reader collection identity.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_json_document.php",
+            "sites": [
+                ["Authored_Roles::runtime_json_document", "name", {"json_document_parse": 1, "json_document_parse_default": 1}],
+                ["Authored_Roles::runtime_json_document", "registry", {"type_registry::specialize(result)": 3}],
+                ["Authored_Roles::runtime_json_document", "static-call", {"type_bool::instance": 1, "type_int64::instance": 1, "type_string::instance": 1}],
+                ["Authored_Roles::runtime_json_pull_reader", "registry", {"type_registry::specialize(result)": 3}],
+                ["Authored_Roles::runtime_json_pull_reader", "static-call", {"library_collection::for_identity": 3, "type_bool::instance": 3, "type_int64::instance": 1, "type_string::instance": 2}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Require the structural probe grant and exact text and word column identities.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_json_structural.php",
+            "sites": [
+                ["Authored_Roles::runtime_json_structural", "static-call", {"inline_box_type_definition::has_private_json_probe": 1, "library_collection::for_identity": 2, "type_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Check numbered and named row archives, callback table identity, mode tags and the private packed history grant.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_regex.php",
+            "sites": [
+                ["Authored_Roles::runtime_regex", "class-constant", {"library_collection::nullable_named_columns": 1, "library_collection::nullable_named_rows": 1, "library_collection::nullable_numbered_matrix": 1}],
+                ["Authored_Roles::runtime_regex", "instanceof", {"library_collection": 1}],
+                ["Authored_Roles::runtime_regex", "static-call", {"inline_box_type_definition::has_private_packed_history": 2, "library_collection::for_identity": 12, "library_collection::nullable_regex_row": 3, "type_bool::instance": 1, "type_int64::instance": 1, "type_string::instance": 1}],
+                ["Authored_Roles::runtime_regex_callbacks", "name", {"scalar": 4}],
+                ["Authored_Roles::runtime_regex_callbacks", "static-call", {"library_collection::for_identity": 4, "library_collection::regex_callback_table": 1, "type_int64::instance": 1, "type_string::instance": 1}],
+                ["Authored_Roles::runtime_regex_rules", "static-call", {"library_collection::for_identity": 3, "type_int64::instance": 1, "type_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Pin byte predicate signatures and field search return sentinels.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_fields.php",
+            "sites": [
+                ["Authored_Roles::runtime_fields", "static-call", {"callback_type_definition::byte_predicate": 1, "library_collection::for_identity": 2, "type_bool::instance": 3, "type_int64::instance": 1, "type_nullable_string::instance": 1, "type_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Check stream endpoints, nullable parameters, result carriers and the canonical text sink.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_io.php",
+            "sites": [
+                ["Authored_Roles::runtime_io", "static-call", {"aggregate_result_type_definition::of": 1, "type_bool::instance": 1, "type_float64::instance": 1, "type_int64::instance": 1, "type_nullable_int64::instance": 1, "type_nullable_string::instance": 1, "type_result_or_false_int64::instance": 1, "type_result_or_false_string::instance": 1, "type_string::instance": 1, "type_void::instance": 1}],
+                ["Authored_Roles::sink", "static-call", {"type_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Process session handles and word, text and void transports are fixed by the process archive.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_process_peak_rss.php",
+            "sites": [
+                ["Authored_Roles::runtime_managed_process", "static-call", {"type_int64::instance": 1, "type_string::instance": 1}],
+                ["Authored_Roles::runtime_process_channel", "static-call", {"type_int64::instance": 1, "type_string::instance": 1, "type_void::instance": 1}],
+                ["Authored_Roles::runtime_process_fragment", "static-call", {"type_int64::instance": 1, "type_string::instance": 1, "type_void::instance": 1}],
+                ["Authored_Roles::runtime_process_usage", "static-call", {"type_bool::instance": 1, "type_int64::instance": 1, "type_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "UTC calendar entries return the published result carrier.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_datetime_utc.php",
+            "sites": [
+                ["Authored_Roles::runtime_datetime", "registry", {"type_registry::specialize(result)": 1}],
+                ["Authored_Roles::runtime_datetime", "static-call", {"type_int64::instance": 1, "type_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "The date formatter accepts an optional timestamp and returns canonical text.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_datetime_date.php",
+            "sites": [
+                ["Authored_Roles::runtime_datetime_date", "static-call", {"type_nullable_int64::instance": 1, "type_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Clock service ordinals, widths and no-value returns are fixed by the provider.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_datetime_clock.php",
+            "sites": [
+                ["Authored_Roles::runtime_datetime_clock", "static-call", {"type_int64::instance": 1, "type_string::instance": 1, "type_uint64::instance": 1, "type_void::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "The timestamp parser uses an optional base and a false sentinel result.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_datetime_strtotime.php",
+            "sites": [
+                ["Authored_Roles::runtime_datetime_strtotime", "static-call", {"type_nullable_int64::instance": 1, "type_result_or_false_int64::instance": 1, "type_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Check transfer results, archive collection identities and private box grants.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_curl.php",
+            "sites": [
+                ["Authored_Roles::runtime_curl", "registry", {"type_registry::specialize(result)": 1}],
+                ["Authored_Roles::runtime_curl", "static-call", {"aggregate_result_type_definition::of": 1, "inline_box_type_definition::has_private_materialized": 1, "inline_box_type_definition::has_private_packed_history": 1, "library_collection::for_identity": 1, "type_bool::instance": 1, "type_int64::instance": 1, "type_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Check statement, row and scalar bindings including private box grants.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_mysqli.php",
+            "sites": [
+                ["Authored_Roles::runtime_mysqli", "static-call", {"aggregate_result_type_definition::of": 6, "inline_box_type_definition::has_private_materialized": 1, "inline_box_type_definition::has_private_packed_history": 1, "library_collection::for_identity": 4, "type_bool::instance": 9, "type_dynamic::instance": 1, "type_float64::instance": 1, "type_int64::instance": 1, "type_string::instance": 1, "type_void::instance": 3}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Check path, status, error and sentinel carriers against the filesystem archive.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_filesystem.php",
+            "sites": [
+                ["Authored_Roles::runtime_filesystem", "registry", {"type_registry::specialize(result)": 8, "type_registry::specialize(result_or_false)": 4}],
+                ["Authored_Roles::runtime_filesystem", "static-call", {"aggregate_result_type_definition::of": 2, "type_bool::instance": 1, "type_int64::instance": 3, "type_string::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Require the private packed history grant for the form decoder and its mixed destination.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_form.php",
+            "sites": [
+                ["Authored_Roles::runtime_form", "registry", {"type_registry::resolve(mixed)": 1}],
+                ["Authored_Roles::runtime_form", "static-call", {"inline_box_type_definition::has_private_packed_history": 1, "type_string::instance": 1, "type_void::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "The stream ABI fixes the request handle operations and text and status transports.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_fcgi.php",
+            "sites": [
+                ["Authored_Roles::runtime_fcgi", "static-call", {"type_int64::instance": 1, "type_string::instance": 1, "type_void::instance": 1}]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/authored_roles.php",
+            "category": "external-abi",
+            "reason": "Window and webview entries publish fixed handle, result and scalar signatures.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_ui.php",
+            "sites": [
+                ["Authored_Roles::runtime_ui", "registry", {"type_registry::specialize(result)": 1}],
+                ["Authored_Roles::runtime_ui", "static-call", {"type_bool::instance": 1, "type_int64::instance": 1, "type_string::instance": 1, "type_void::instance": 2}]
+            ]
+        },
+        {
+            "file": "compiler/host/library.php",
+            "category": "external-abi",
+            "reason": "Structural JSON preflight requires the private probe grant.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_json_structural.php",
+            "sites": [
+                ["Library_Build::session", "static-call", {"inline_box_type_definition::has_private_json_probe": 1}]
+            ]
+        },
+        {
+            "file": "compiler/host/library.php",
+            "category": "external-abi",
+            "reason": "The native library archive must match the pinned string ABI fingerprint.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "compiler/tests/provider_contracts.php",
+            "sites": [
+                ["Library_Build::publish", "registry", {"type_registry::string_provider": 1}]
+            ]
+        },
+        {
+            "file": "compiler/host/compilation.php",
+            "category": "physical",
+            "reason": "Use the registered binary64 formatter to round-trip an already classified floating value in inspection output.",
+            "contract": "compiler/host/inspection_writer.php",
+            "fixture": "compiler/tests/inspection_scalars.py",
+            "sites": [
+                ["Compilation_Inspection::write_scalar", "registry", {"type_registry::floating": 1}]
+            ]
+        },
+        {
+            "file": "compiler/host/sdk_modules.php",
+            "category": "external-abi",
+            "reason": "The field bridge requires the canonical text list. Rule bridges additionally support text collections with word or text keys.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "compiler/tests/provider_contracts.php",
+            "sites": [
+                ["Sdk_Modules::text_collection", "registry", {"type_registry::integer": 1, "type_registry::specialize(hash)": 1, "type_registry::specialize(vector)": 1, "type_registry::string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/types/availability.php",
+            "category": "external-abi",
+            "reason": "The scalar dispatch tag and verified library collection subjects identify installed callback entry points.",
+            "contract": "specs/authored_libraries.md",
+            "fixture": "runtime_2/publish_regex.php",
+            "sites": [
+                ["type_availability::regex_callback_role", "instanceof", {"library_collection": 1}],
+                ["type_availability::regex_callback_role", "name", {"scalar": 1}]
+            ]
         }
     ]
 }

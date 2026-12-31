@@ -36,12 +36,10 @@ final class Selector_Decoder
 				$schema[$name] = $field->required_data_input();
 				if (!isset($selected[$name])) continue;
 				$node = $model->fields[$name];
-				$type = $node->type;
-				$optional = $type instanceof carrier_type_definition || ($node->shared_handle && !$node->shared_handle->required);
 				$child = $selected[$name];
 				$leaf = $child >= 0 ? new cpp_decoder_leaf("projection_$child", "read_$child(d)")
-					: self::leaf($type instanceof carrier_type_definition ? $type->payload_type : $type);
-				$leaves[$name] = [$leaf->cpp_type, $leaf->read_expression, $optional, $node->storage_type instanceof native_sequence_reader_type];
+					: self::leaf($node->payload());
+				$leaves[$name] = [$leaf->cpp_type, $leaf->read_expression, $node->nullable(), $node->storage_type instanceof native_sequence_reader_type];
 			}
 			$lines[] = self::shape($id, $schema, $leaves);
 		}
@@ -97,11 +95,11 @@ final class Selector_Decoder
 			return new cpp_decoder_leaf($cpp,"detail::projection_integer<$cpp>(d,d.$reader())");
 		}
 		if ($shape === encoding_shape::null_value) return new cpp_decoder_leaf('std::nullptr_t', 'detail::read_null(d)');
-		return match ($type->scalar_kind()?->name) {
-			'boolean', 'bool_t', 'bool' => new cpp_decoder_leaf('bool', 'd.read_boolean()'),
-			'float64', 'float', 'floating' => new cpp_decoder_leaf('double','d.read_floating()'),
-			'integer', 'int64', 'int' => new cpp_decoder_leaf('::scpp::int64','d.read_integer()'),
-			'string' => new cpp_decoder_leaf('::scpp::string','d.read_string()'),
+		return match ($type->scalar_kind()) {
+			value_kind::boolean => new cpp_decoder_leaf('bool', 'd.read_boolean()'),
+			value_kind::floating => new cpp_decoder_leaf('double','d.read_floating()'),
+			value_kind::integer => new cpp_decoder_leaf('::scpp::int64','d.read_integer()'),
+			value_kind::string => new cpp_decoder_leaf('::scpp::string','d.read_string()'),
 			default => throw new \LogicException('Unclassified projected JSON leaf ' . $type->name),
 		};
 	}

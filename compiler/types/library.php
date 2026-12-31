@@ -333,7 +333,7 @@ final class Library_Regex_Callback
 
 	public static function signature_identity(callback_type_definition $signature): ?string
 	{
-		if ($signature->result !== type_string::instance() || count($signature->inputs) !== 1
+		if ($signature->result !== library_value::text->canonical() || count($signature->inputs) !== 1
 			|| $signature->input_mode(0) !== passing_mode::value || $signature->reference_origin !== null
 			|| $signature->variadic_slot !== null) return null;
 		return self::row_identity($signature->inputs[0]);
@@ -502,7 +502,7 @@ enum library_value: string
 			return self::tryFrom($type->family . '<' . $collection->name . '>');
 		}
 		if ($type instanceof library_collection) return $runtime_2 ? self::tryFrom($type->name) : null;
-		$value = $type === type_bool::instance() ? self::boolean : self::tryFrom($type->name);
+		$value = $type->scalar_kind() === value_kind::boolean ? self::boolean : self::tryFrom($type->name);
 		if ($value?->boxed() && (!self::boxed_archive($runtime_2) || !$type instanceof inline_box_type_definition)) return null;
 		if ($value?->boxed_result_service() !== null && !self::boxed_result_archive($runtime_2)) return null;
 		if ($value === self::sentinel_mixed && !inline_box_type_definition::has_private_packed_history()) return null;
@@ -663,16 +663,15 @@ final class library_function extends runtime_function
 	public function with_collections(callable $resolve): self
 	{
 		$apply = static function(type_definition $type) use ($resolve): type_definition {
-			if (($row = Library_Regex_Callback::archive_row($type)) !== null) {
-				return Library_Regex_Callback::type($resolve($row));
-			}
+			$row = Library_Regex_Callback::archive_row($type);
+			$type = $row ?? $type;
 			if (!$type instanceof standard_collection_arguments) return $type;
 			$record = $resolve($type);
 			$matches = $type instanceof library_collection
 				? (library_collection::authored($record) ?? library_collection::authored_nullable_regex_row($record)) === $type
 				: Type_Resolution::published_collection($record) === $type;
 			if (!$matches) throw new \LogicException('Mismatched standard collection application');
-			return $record;
+			return $row === null ? $record : Library_Regex_Callback::type($record);
 		};
 		$result = $this->return_type_def();
 		$result = $result instanceof aggregate_result_type_definition
@@ -948,7 +947,7 @@ final class library_function extends runtime_function
 			|| $parameters !== [Library_Opaque_Record::installed_type('ui_app', $nominal)])) throw $invalid;
 		if (in_array($nullable, ['ui_window', 'webview'], true) && (array_keys($labels) !== ['event'] || $modes !== [passing_mode::readonly_reference]
 			|| $parameters !== [Library_Opaque_Record::installed_type('ui_event', $nominal)])) throw $invalid;
-		if ($nominal_result instanceof aggregate_result_type_definition && $nominal_result->family === 'result_or_bool'
+		if ($nominal_result !== null && value_projection::resolve($nominal_result) === value_projection::bool_sentinel
 			&& ($parameters !== [Library_Opaque_Record::installed_type('mysqli', $nominal), type_string::instance()]
 				|| array_keys($labels) !== ['db', 'sql'] || $modes !== [passing_mode::readonly_reference, passing_mode::readonly_reference])) throw $invalid;
 		// The SDK owns the managed record ABI. A public library cannot opt into

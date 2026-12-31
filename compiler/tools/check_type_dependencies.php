@@ -22,12 +22,33 @@ function dependency_sources(string $root, string $generated): \Generator
 	}
 }
 
+/** Expand a shared rationale without losing the exact declaration, rule or count. @param list<array<string,mixed>> $rows */
+function dependency_reviews(array $rows /** list<array<string,mixed>> */): \Generator
+{
+	foreach ($rows as $row) {
+		if (!array_key_exists('sites', $row)) {
+			yield $row;
+			continue;
+		}
+		$sites = $row['sites'];
+		unset($row['sites']);
+		if (array_intersect_key($row, array_flip(['scope', 'rule', 'reference', 'references', 'count']))
+			|| !is_array($sites) || !$sites || !array_is_list($sites)) throw new \RuntimeException('Invalid dependency group');
+		foreach ($sites as $site) {
+			if (!is_array($site) || !array_is_list($site) || count($site) !== 3 || !is_array($site[2])) {
+				throw new \RuntimeException('Expected declaration, rule and reference counts');
+			}
+			yield $row + ['scope'=>$site[0], 'rule'=>$site[1], 'references'=>$site[2]];
+		}
+	}
+}
+
 /** @return array<string,int> Reviewed occurrence limits by dependency. */
 function dependency_exceptions(string $path): array /** array<string,int> */
 {
 	$policy = json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
 	$allowed = [];
-	foreach ($policy['exceptions'] as $row) {
+	foreach (dependency_reviews($policy['exceptions']) as $row) {
 		foreach (['file', 'scope', 'rule', 'reason', 'contract', 'fixture'] as $field) {
 			if (!is_string($row[$field] ?? null) || trim($row[$field]) === '') throw new \RuntimeException("Missing $field");
 		}

@@ -776,7 +776,7 @@ final class Type_Resolution
 		$source_callable = $child->name === 'function' && $child->first_child !== null && $symbols !== null && $watcher !== null;
 		$regex_table = $source_callable && $provider !== null && $family === 'hash'
 			&& $selection->publishes_regex_callback_table();
-		$native_callable_element = isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family]);
+		$native_callable_element = isset(type_registry::OWNED_CALLABLE_ELEMENTS[$family]) && !$selection?->uses_source_collection($family);
 		$source_callable_element = $source_callable && $selection->allows_source_owned_callable_element($family);
 		$signature = $source_callable && ($native_callable_element || $regex_table || $source_callable_element)
 			? self::callback_signature($child, $symbols, $namespace, $watcher, $dependencies) : null;

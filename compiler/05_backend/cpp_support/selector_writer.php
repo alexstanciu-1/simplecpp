@@ -220,18 +220,19 @@ CPP;
 			$child = $writers[$field->type->name];
 			$value = $field->shared_handle ? '*v.operator->()' : 'v';
 			$action = "$child($value,*p.children[$edge],out,{&$descriptor,$index});";
-			if ($field->shared_handle && !$field->shared_handle->required) $action = "if (v) $action else out.absent({&$descriptor,$index});";
+			if ($field->nullable()) $action = "if (v) $action else out.absent({&$descriptor,$index});";
 		} else {
 			$type = $field->type;
-			$optional = $type instanceof carrier_type_definition;
+			$optional = $field->nullable();
+			$payload = $field->payload();
 			$value = $optional ? $type->lower_cpp_borrow('v') : 'v';
-			$shape = ($optional ? $type->payload_type : $type)->structural_encoding();
+			$shape = $payload->structural_encoding();
 			$value = match ($shape) {
 				encoding_shape::signed_integer => "static_cast<::scpp::int64>($value)",
 				encoding_shape::unsigned_integer => "static_cast<std::uint64_t>($value)",
 				default => $value,
 			};
-			if (($optional ? $type->payload_type : $type) === type_bool::instance()) $value = "static_cast<bool>($value)";
+			if ($payload->scalar_kind() === value_kind::boolean) $value = "static_cast<bool>($value)";
 			$action = $shape === encoding_shape::null_value ? "out.absent({&$descriptor,$index});" : "out.scalar({&$descriptor,$index},$value);";
 			if ($optional) $action = 'if (' . $type->lower_cpp_presence('v') . ") $action else out.absent({&$descriptor,$index});";
 		}

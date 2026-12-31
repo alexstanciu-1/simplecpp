@@ -47,7 +47,6 @@ final class type_availability
 	];
 
 	private const array REGEX_CALLBACK_SUBJECTS = [
-		'string' => 'scalar',
 		'vector<string>' => 'vector',
 		'hash<string,int64>' => 'int_keys',
 		'hash<string,string>' => 'string_keys',
@@ -202,8 +201,8 @@ final class type_availability
 	public private(set) bool $explicit_collections = false;
 	/** Host-attached definitions bind by canonical role outside the application class namespace. */
 	private bool $private_collection_symbols = false;
-	/** Only the host-attached source collections publish ordinary owned callable elements. */
-	private bool $source_owned_callable_elements = false;
+	/** @var array<string,true> Host-attached families granted ordinary owned callable elements. */
+	private array $source_owned_callable_elements = [];
 	public private(set) ?string $interface_digest = null;
 
 	/** @var bool[] Native owning membership index; no module or session references. */
@@ -359,8 +358,8 @@ final class type_availability
 
 	public function json_owner_result(type_definition $payload): bool
 	{
-		return $this->json_tree_owners() && $payload instanceof shared_record_type_definition && $payload->required
-			&& $payload->payload->declaration->kind === record_kind::class_type && $payload->payload->declaration->is_data
+		return $this->json_tree_owners() && ($record = Resolved_Value::shared_payload($payload)) !== null
+			&& !Resolved_Value::allows_absence($payload) && $record->declaration->kind === record_kind::class_type && $record->declaration->is_data
 			&& defined(type_registry::class . '::AUTHORED_OWNER_RESULTS') && type_registry::AUTHORED_OWNER_RESULTS;
 	}
 
@@ -1691,11 +1690,14 @@ final class type_availability
 	{
 		if ($this->standard_collections) throw new \LogicException('Expected one standard collection provider');
 		$this->private_collection_symbols = true;
-		$this->source_owned_callable_elements = true;
+		foreach (array_keys($profile['bindings']) as $family) {
+			if (($profile['requirements'][$family]['owned_callable_element'] ?? false) === true)
+				$this->source_owned_callable_elements[$family] = true;
+		}
 		$this->caller_vector_segment = $profile['caller_vector_segment'] ?? false;
 		$this->bind_collection_roles($profile, $explicit);
-		$this->interface_digest = hash('sha256', $this->interface_digest . '|private-collection-symbols|owned_callable_element'
-			. ($this->caller_vector_segment ? '|caller-vector-segment' : ''));
+		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, 'private-collection-symbols',
+			$this->source_owned_callable_elements, $this->caller_vector_segment], JSON_THROW_ON_ERROR));
 	}
 
 	/** Bind the selected families and fingerprint their shared access contracts. @param array<string,mixed> $profile */
@@ -1717,11 +1719,16 @@ final class type_availability
 		$this->interface_digest = hash('sha256', json_encode([$this->interface_digest, $bindings, $profile['fill_factories'] ?? [], $explicit, $this->segment_storage, $this->position_index_keys, $this->collection_io, $this->authored_aliases, $this->unavailable_roles, $this->missing_headers, $this->collection_methods, $this->collection_projections, $this->collection_access], JSON_THROW_ON_ERROR));
 	}
 
+	/** Source families carry their own grants even if the native catalog also declares the same name. */
+	public function uses_source_collection(string $family): bool
+	{
+		return $this->private_collection_symbols && isset($this->standard_collections[$family]);
+	}
+
 	/** Read the private source provider's owned_callable_element grant for one family. */
 	public function allows_source_owned_callable_element(string $family): bool
 	{
-		return $this->source_owned_callable_elements && isset($this->standard_collections[$family])
-			&& in_array($family, ['vector', 'hash'], true);
+		return $this->uses_source_collection($family) && isset($this->source_owned_callable_elements[$family]);
 	}
 
 	/** Explicit imports and the canonical spelling reference a single stable entry. */
@@ -1865,8 +1872,8 @@ final class type_availability
 		if (($this->records[$name] ?? null) !== [$owner, $header]) return null;
 		$record = $this->nominal_headers[$name]->declaration_nodes[0] ?? null;
 		$result = $operation?->return_type_def();
-		return $record instanceof ast_record_declaration && $result instanceof aggregate_result_type_definition
-			&& $result->family === 'result' && $result->payload_type === $record->definition ? $record->definition : null;
+		return $record instanceof ast_record_declaration && $result !== null && value_projection::resolve($result) === value_projection::checked
+			&& $result->operand_payload() === $record->definition ? $record->definition : null;
 	}
 
 	public function allows_type(string $module, string $name): bool
@@ -2003,13 +2010,13 @@ final class type_availability
 
 	public function has_php_regex_callback_row(string $identity): bool
 	{
-		$key = self::regex_callback_role(type_string::instance(), $identity);
+		$key = self::regex_callback_role(library_value::text->canonical(), $identity);
 		return isset($this->runtime_regex[$key]);
 	}
 
 	public function publishes_regex_callback_table(?string $identity = null): bool
 	{
-		$role = $identity === null ? 'preg_replace_callback_array' : self::regex_callback_role(type_string::instance(), $identity, true);
+		$role = $identity === null ? 'preg_replace_callback_array' : self::regex_callback_role(library_value::text->canonical(), $identity, true);
 		return $this->publishes_preg_matches() || isset($this->runtime_regex[$role]);
 	}
 
@@ -2416,6 +2423,7 @@ final class type_availability
 			&& $this->byte_operations === $other->byte_operations
 			&& $this->standard_collections === $other->standard_collections
 			&& $this->private_collection_symbols === $other->private_collection_symbols
+			&& $this->source_owned_callable_elements === $other->source_owned_callable_elements
 			&& $this->explicit_collections === $other->explicit_collections
 			&& (bool)$this->runtime_io_stdout === (bool)$other->runtime_io_stdout
 			&& (bool)$this->runtime_io_stream_owner === (bool)$other->runtime_io_stream_owner
@@ -2445,9 +2453,11 @@ final class type_availability
 			? $name . '_boxed' : null;
 	}
 
+	/** Accept only the scalar archive identity or a validated collection placeholder. */
 	private static function regex_callback_role(type_definition $subject, string $identity, bool $table = false): ?string
 	{
-		$family = self::REGEX_CALLBACK_SUBJECTS[$subject->name] ?? null;
+		$family = $subject === library_value::text->canonical() ? 'scalar'
+			: ($subject instanceof library_collection ? (self::REGEX_CALLBACK_SUBJECTS[$subject->name] ?? null) : null);
 		if ($family === null) return null;
 		$prefix = Library_Regex_Callback::prefix($identity);
 		$base = $table ? 'preg_replace_callback_array' : 'preg_replace_callback';

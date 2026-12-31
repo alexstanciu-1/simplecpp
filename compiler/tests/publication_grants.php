@@ -24,14 +24,14 @@ function check_grant(callable $prepare, ?string $expected = null): ?string
 }
 
 /** Retain the implementation while changing only the consumer's published operation or signature. */
-function hybrid_grant(string $source, ?string $reserve, string $body): void
+function hybrid_grant(string $source, ?string $reserve, string $body, bool $owned = false): void
 {
 	$methods = ['capacity'=>['int']];
 	if ($reserve !== null) $methods['reserve'] = ['void', $reserve];
 	$types = new type_availability();
 	$types->bind_source_collections(['bindings'=>['vector'=>'RuntimeVector'], 'requirements'=>['vector'=>[
 		'operations'=>$methods, 'projection'=>['values'=>'items', 'observe'=>['capacity']],
-		'element_access'=>true, 'writable_iteration'=>true,
+		'element_access'=>true, 'writable_iteration'=>true, 'owned_callable_element'=>$owned,
 	]]], false);
 	$frontend = new Source_Frontend();
 	$publication = new Symbol_Publication();
@@ -106,4 +106,10 @@ foreach (['int', null, 'string', 'int'] as $reserve) {
 	};
 	check_grant(fn() => hybrid_grant($source, $reserve, '$v->reserve(2); return $v->capacity();'), $error);
 	if ($reserve === null) hybrid_grant($source, null, 'return $v->capacity();');
+}
+
+// A private source publication masks the default metadata grant for the same spelling.
+foreach ([true, false, true] as $owned) {
+	check_grant(fn() => hybrid_grant($source, 'int', '$calls vector<function<int()>>; return 0;', $owned),
+		$owned ? null : 'Type does not accept arguments: function');
 }

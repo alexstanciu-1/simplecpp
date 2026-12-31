@@ -394,7 +394,7 @@ final class Compilation_Inspection
 	{
 		$row->field($key, $value === null || $value === constant_evaluation::unavailable ? null : match ($type->scalar_kind()) {
 			value_kind::integer => (string)$value,
-			value_kind::floating => type_float64::instance()->cpp_constant($value),
+			value_kind::floating => type_registry::floating()->cpp_constant($value),
 			value_kind::boolean => $value,
 			default => throw new \LogicException('Unexpected scalar fact for ' . $type->name),
 		});

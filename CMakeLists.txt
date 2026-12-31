@@ -565,6 +565,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_provider_inputs COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/provider_inputs.php)
   add_test(NAME compiler_gc_type_roles COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/gc_type_roles.php)
   add_test(NAME compiler_provider_contracts COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/provider_contracts.php)
+  add_test(NAME compiler_selector_projection_facts COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/selector_projection_facts.php)
   if(UNIX)
     add_test(NAME compiler_publication_grants COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/publication_grants.py ${CMAKE_CURRENT_BINARY_DIR})

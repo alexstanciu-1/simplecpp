@@ -6,9 +6,11 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../04_analyze/prepare/shared_generics.php';
+require_once __DIR__ . '/../04_analyze/prepare/collection_io.php';
+require_once __DIR__ . '/../04_analyze/prepare/authored_roles.php';
 
 /** Prepare the same source declaration with and without a selected SDK origin. */
-function provider_vector(bool $selected): type_definition
+function provider_vector(bool $selected, string $element = 'int'): type_definition
 {
 	$types = new type_availability();
 	if ($selected) {
@@ -24,11 +26,47 @@ function provider_vector(bool $selected): type_definition
 	$files = [
 		'vector'=>$frontend->collect(new source_file('vector.phs', $source, flavor::php), $publication,
 			$types->with_buffer_operations(true, $selected ? 'vector' : null)),
-		'entry'=>$frontend->collect(new source_file('entry.phs', '$items ' . $family . '<int>; return 0;', flavor::php),
+		'entry'=>$frontend->collect(new source_file('entry.phs', '$items ' . $family . '<' . $element . '>; return 0;', flavor::php),
 			$publication, $types),
 	];
 	$program = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files));
 	return $program->entry->body()->statements[0]->type_def();
+}
+
+/** Change one grant without changing the installed declarations or the indexed access roles. */
+function callable_provider(?bool $vector, ?bool $hash, bool $source = true): type_availability
+{
+	$profile = ['native'=>['general:func:cli_arguments'=>'scpp_cli_arguments'], 'role_profile'=>'builders-v5',
+		'bindings'=>['vector'=>'RuntimeVector', 'hash'=>'RuntimeHash']];
+	foreach (['vector'=>$vector, 'hash'=>$hash] as $family => $grant) {
+		$contract = ['operations'=>[], 'projection'=>['values'=>'items'], 'element_access'=>true, 'writable_iteration'=>true];
+		if ($grant !== null) $contract['owned_callable_element'] = $grant;
+		$profile['requirements'][$family] = $contract;
+	}
+	$types = new type_availability();
+	if ($source) $types->bind_source_collections($profile, true);
+	else $types->bind_standard_collections($profile, true);
+	return $types;
+}
+
+$missing = callable_provider(null, null);
+$denied = callable_provider(false, false);
+$vector = callable_provider(true, false);
+$hash = callable_provider(false, true);
+$both = callable_provider(true, true);
+$installed = callable_provider(true, true, false);
+foreach ([$missing, $denied, $vector, $hash, $both, $installed] as $provider) {
+	if ($provider->uses_source_collection('vector') !== ($provider !== $installed)
+		|| $provider->uses_source_collection('buffer') || $provider->allows_source_owned_callable_element('buffer')
+		|| $provider->allows_source_owned_callable_element('vector') !== ($provider === $vector || $provider === $both)
+		|| $provider->allows_source_owned_callable_element('hash') !== ($provider === $hash || $provider === $both)) {
+		throw new \LogicException('An owned callable grant crossed a collection provider boundary');
+	}
+}
+if (!$missing->same_as($denied) || !$vector->same_as(callable_provider(true, false))
+	|| $vector->same_as($hash) || $both->same_as($vector)
+	|| count(array_unique([$denied->interface_digest, $vector->interface_digest, $hash->interface_digest, $both->interface_digest])) !== 4) {
+	throw new \LogicException('The effective owned callable grants must participate in publication identity');
 }
 
 $entry = (new Source_Frontend())->prepare(new source_file('weak.phs',
@@ -75,6 +113,31 @@ foreach ([false, true] as $source) {
 		if (library_value::parameter($name, passing_mode::readonly_reference, $source) !== null) {
 			throw new \LogicException("Unpublished archive input $name");
 		}
+	}
+}
+
+// A callback's row is rebound with the same provider and argument checks as an ordinary input.
+$role = 'regex\callback_scalar';
+$callback = library_function::installed('runtime-regex', $role, [
+	'parameters'=>[
+		['name'=>'pattern', 'mode'=>'readonly_reference', 'type'=>'string'],
+		['name'=>'callback', 'mode'=>'readonly_reference', 'type'=>Library_Regex_Callback::NUMBERED],
+		['name'=>'subject', 'mode'=>'readonly_reference', 'type'=>'string'],
+		['name'=>'limit', 'mode'=>'value', 'type'=>'int64'],
+		['name'=>'count', 'mode'=>'reference', 'type'=>'int64'],
+		['name'=>'flags', 'mode'=>'value', 'type'=>'int64'],
+	],
+	'result'=>library_value::sentinel_text->value, 'symbol'=>'fn_' . library_function::identity('runtime-regex', $role), 'abi'=>'ordinary-v2',
+], true);
+$texts = provider_vector(true, 'string');
+$bound = $callback->with_collections(static fn() => $texts);
+if ($bound->parameters[1] !== Library_Regex_Callback::type($texts)) throw new \LogicException('Unbound Regex callback row');
+foreach ([$selected, provider_vector(false, 'string')] as $wrong) {
+	try {
+		$callback->with_collections(static fn() => $wrong);
+		throw new \LogicException('Unqualified Regex callback row accepted');
+	} catch (\LogicException $error) {
+		if ($error->getMessage() !== 'Mismatched standard collection application') throw $error;
 	}
 }
 

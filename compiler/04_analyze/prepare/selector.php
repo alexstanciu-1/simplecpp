@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** A selected schema field or root, with child indices in its own node list. */
 final class prepared_selector_node
 {
+	/** PROPERTIES */
 	public private(set) type_definition $type;
 	public private(set) ?type_definition $storage_type;
 	public private(set) ?ast_instance_field $field;
@@ -16,6 +17,7 @@ final class prepared_selector_node
 	public array $children /** array<string,uint32> */ = [];
 	public bool $explicit = false;
 
+	/** CONSTRUCTOR */
 	/** Retain the schema and source anchor; each node starts with an empty child index. */
 	public function __construct(type_definition $type, ?type_definition $storage_type = null,
 		?ast_instance_field $field = null, ?shared_record_type_definition $shared_handle = null, ?int $offset /** uint32 */ = null,
@@ -27,6 +29,20 @@ final class prepared_selector_node
 		$this->shared_handle = $shared_handle;
 		$this->offset = $offset;
 		$this->path = $path;
+	}
+
+	/** METHODS */
+	/** A selected record may be absent through its relationship, a scalar through its inline wrapper. */
+	public function nullable(): bool
+	{
+		return $this->shared_handle !== null ? Resolved_Value::allows_absence($this->shared_handle)
+			: value_projection::resolve($this->type) === value_projection::nullable;
+	}
+
+	/** Selection has already projected a shared relationship to its record declaration. */
+	public function payload(): type_definition
+	{
+		return value_projection::resolve($this->type) === value_projection::nullable ? $this->type->operand_payload() : $this->type;
 	}
 }
 
@@ -56,8 +72,7 @@ function selected_fields(ast_file_node $schema, ast_field_selector $selector, bo
 	foreach (array_slice($nodes, 1) as $node) {
 		$type = $node->type;
 		if ($type instanceof record_type_definition && !$node->explicit) continue;
-		$leaf = Resolved_Value::storage_mode($type) === value_storage_mode::inline && Resolved_Value::allows_absence($type)
-			? $type->operand_payload() : $type;
+		$leaf = $node->payload();
 		if ($node->children === [] && ($leaf->scalar_kind() !== null || in_array($leaf->structural_encoding(),
 			[encoding_shape::signed_integer, encoding_shape::unsigned_integer], true))) continue;
 		throw new diagnostic($selector->source(), $node->offset, 'Select explicit fields of a record or a supported scalar leaf');
