@@ -201,6 +201,7 @@ final class Program_Preparation
 			}
 			foreach ($roots as $export) {
 				if (!$graph?->demand($export, $symbols, $export->dependency_source_key(), null)) {
+					if (!$graph) Generic_Routes::decline($export, 'export.disabled', __METHOD__, __LINE__);
 					throw new diagnostic($export->source(), $export->byte_start(), 'Unsupported generic export: ' . $export->name());
 				}
 			}

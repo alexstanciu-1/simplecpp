@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/element_provider.php';
+require_once __DIR__ . '/generic_routes.php';
 
 /** Symbolic element with only the operations promised by its binder. */
 final class generic_parameter_type extends type_definition
@@ -339,11 +340,11 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$binders = record_projection::binders($fn);
 		foreach ($fn->parameters as $parameter) {
 			$type = $this->substitute($binders, $parameter->type_def(), $symbols, $dependencies);
-			if (!$type) return null;
+			if (!$type) return Generic_Routes::unavailable($parameter, 'binding.parameter_substitution', __METHOD__, __LINE__);
 			$this->parameters[] = $type;
 		}
 		$result = $this->substitute($binders, $fn->return_type_def(), $symbols, $dependencies);
-		if (!$result) return null;
+		if (!$result) return Generic_Routes::unavailable($fn, 'binding.result_substitution', __METHOD__, __LINE__);
 		$this->output = $result;
 		return $this;
 	}
@@ -364,7 +365,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** @param list<type_definition> $arguments */
 	public static function bind(symbol_entry $family, ast_function_declaration $fn, array $arguments, ?scope $symbols = null, ?Dependency_Watches $dependencies = null): ?self
 	{
-		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return null;
+		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return Generic_Routes::unavailable($fn, 'binding.signature', __METHOD__, __LINE__);
 		$binders = array_values($fn->generic_arguments);
 		$binding = new self($family, $arguments);
 		$unified = Generic_Policy::route() === 'unified';
@@ -382,20 +383,20 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
 		$vector = count($binders) === 1 && native_index_layout::of($receiver) === native_index_layout::dense && $receiver->collection_element() === $binders[0];
 		// Header observations borrow the receiver. Its element never crosses the call boundary.
-		if (!$vector && !$ordinary) foreach ($arguments as $type) if (!self::addressable($type)) return null;
+		if (!$vector && !$ordinary) foreach ($arguments as $type) if (!self::addressable($type)) return Generic_Routes::unavailable($fn, 'binding.argument_storage', __METHOD__, __LINE__);
 		foreach ($fn->parameters as $i => $p) {
 			if (($p->mode === passing_mode::reference && !($ordinary && $reference && $p->type_def() instanceof generic_parameter_type)
-				&& !($vector && $i === 0) && !($collection && $p->type_def() === $collection)) || $p->effective_default() !== null) return null;
+				&& !($vector && $i === 0) && !($collection && $p->type_def() === $collection)) || $p->effective_default() !== null) return Generic_Routes::unavailable($p, 'binding.parameter_mode', __METHOD__, __LINE__);
 			$input = $p->type_def();
 			if ($ordinary && $input instanceof callback_type_definition) {
 				$concrete = $binding->substitute($binders, $input);
-				if (!$concrete || !self::callback_provider($concrete)) return null;
+				if (!$concrete || !self::callback_provider($concrete)) return Generic_Routes::unavailable($p, 'binding.callback_provider', __METHOD__, __LINE__);
 				$binding->parameters[] = $concrete;
 				continue;
 			}
 			if ($collection && $input === $collection) {
 				$concrete = $binding->substitute($binders, $input);
-				if (!$concrete || (native_index_layout::of($concrete) === native_index_layout::dense && !vector_storage_kind::of($concrete))) return null;
+				if (!$concrete || (native_index_layout::of($concrete) === native_index_layout::dense && !vector_storage_kind::of($concrete))) return Generic_Routes::unavailable($p, 'binding.collection_provider', __METHOD__, __LINE__);
 				$binding->parameters[] = $concrete;
 				continue;
 			}
@@ -406,24 +407,24 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				continue;
 			}
 			if (!$input instanceof generic_parameter_type && !Generic_Capabilities::symbolic($input)
-				&& !($vector && $input->signed_word_scalar())) return null;
+				&& !($vector && $input->signed_word_scalar())) return Generic_Routes::unavailable($p, 'binding.parameter_type', __METHOD__, __LINE__);
 			$type = $binding->substitute($binders, $input);
-			if ($type === null) return null;
+			if ($type === null) return Generic_Routes::unavailable($p, 'binding.parameter_substitution', __METHOD__, __LINE__);
 			if ($vector && $i === 0) {
-				if (vector_storage_kind::of($type) === null && !self::addressable($type)) return null;
+				if (vector_storage_kind::of($type) === null && !self::addressable($type)) return Generic_Routes::unavailable($p, 'binding.dense_storage', __METHOD__, __LINE__);
 			} elseif (!self::addressable($type) && !($vector && $input === $binders[0] && $p->mode === passing_mode::value
-				&& vector_storage_kind::transferable($type))) return null;
+				&& vector_storage_kind::transferable($type))) return Generic_Routes::unavailable($p, 'binding.parameter_storage', __METHOD__, __LINE__);
 			if ($p->mode === passing_mode::value && self::collection($type) && !self::copy_provider($type)
-				&& !($vector && $i > 0 && $input === $binders[0] && $fn->parameters[0]->mode === passing_mode::reference)) return null;
+				&& !($vector && $i > 0 && $input === $binders[0] && $fn->parameters[0]->mode === passing_mode::reference)) return Generic_Routes::unavailable($p, 'binding.collection_copy', __METHOD__, __LINE__);
 			$binding->parameters[] = $type;
 		}
 		$result = $fn->return_type_def();
 		$fixed = ($vector || $collection || $reference) && ($result->scalar_kind() === value_kind::boolean || $result->return_behavior() === return_behavior::no_value)
 			|| ($ordinary && ($result->scalar_kind() === value_kind::boolean || (value_projection::resolve($result) === value_projection::nullable && $result->operand_payload()->signed_word_scalar())));
-		if (!$fixed && !(native_index_layout::of($collection) === native_index_layout::table && $result === $collection->collection_element()) && !$result->signed_word_scalar() && !Generic_Capabilities::symbolic($result)) return null;
+		if (!$fixed && !(native_index_layout::of($collection) === native_index_layout::table && $result === $collection->collection_element()) && !$result->signed_word_scalar() && !Generic_Capabilities::symbolic($result)) return Generic_Routes::unavailable($fn, 'binding.result_type', __METHOD__, __LINE__);
 		$output = $binding->substitute($binders, $result);
-		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output->scalar_kind() === value_kind::boolean))) return null;
-		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::borrow($output))) return null;
+		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output->scalar_kind() === value_kind::boolean))) return Generic_Routes::unavailable($fn, 'binding.result_storage', __METHOD__, __LINE__);
+		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::borrow($output))) return Generic_Routes::unavailable($fn, 'binding.result_copy', __METHOD__, __LINE__);
 		$binding->output = $output;
 		return $binding;
 	}
@@ -548,8 +549,10 @@ final class Generic_Functions
 		$binding = Generic_Policy::current() !== '' ? generic_call_binding::bind($family, $origin, $arguments, $symbols, $dependencies) : null;
 		if ($origin instanceof library_generic) {
 			if (!$binding || (!$caller->parent->is_symbolic_generic() && !$binding->supplies($origin->shared_plan))) {
+				Generic_Routes::decline($caller, 'import.provider', __METHOD__, __LINE__);
 				throw new diagnostic($caller->source(), $caller->byte_start(), 'Unavailable descriptor for imported generic ' . $origin->name());
 			}
+			Generic_Routes::record($origin, 'shared', 'imported', __METHOD__, __LINE__);
 			$binding->publish($origin->shared_plan, null);
 			return $binding;
 		}
@@ -561,6 +564,7 @@ final class Generic_Functions
 			}
 			return $binding;
 		}
+		Generic_Routes::record($origin, 'request', Generic_Policy::current() === '' ? 'policy.disabled' : 'binding.unavailable', __METHOD__, __LINE__);
 		$key = $this->intern($family, $origin, $arguments, $symbols, $dependencies);
 		if (!$caller->parent->is_symbolic_generic()) {
 			$this->demands[spl_object_id($caller)][$key] = true;
@@ -591,6 +595,7 @@ final class Generic_Functions
 			$plan = $graph?->demand($origin, $symbols, $this->caller_sources[$id], $binding, $dependencies);
 			$fallback = null;
 			if ($plan === null) {
+				Generic_Routes::record($origin, 'request', $graph ? 'plan.declined' : 'policy.disabled', __METHOD__, __LINE__);
 				$key = $this->intern($family, $origin, $binding->generic_arguments, $symbols, $dependencies);
 				$keys[$key] = true;
 				$fallback = $this->instances[$key]->target;
@@ -616,6 +621,7 @@ final class Generic_Functions
 			$identity .= $index === $last ? $part : strlen($part) . ':' . $part;
 		}
 		$name = ':generic:' . $origin->short_name . ':' . hash('sha256', $identity);
+		Generic_Routes::record($origin, 'signature', 'function.instance', __METHOD__, __LINE__);
 		$function = Parser::generic_instance($origin, $name, $item->arguments);
 		$function->bind_signature_symbol($item->target);
 		try {
@@ -667,9 +673,11 @@ final class Generic_Functions
 					$dependencies->forget($prior);
 					$prior->reset_preparation();
 				}
+				Generic_Routes::record($origin, 'bridge', 'function.record', __METHOD__, __LINE__);
 				$function->bind_shared_body($origin);
 				continue;
 			}
+			Generic_Routes::record($origin, 'concrete', $graph ? 'function.fallback' : 'policy.disabled', __METHOD__, __LINE__);
 			$function->bind_shared_body(null);
 			if ($function->optional_body() === null) Parser::generic_body($function);
 			$body = $function->body();
@@ -1150,9 +1158,12 @@ final class Generic_Record_Methods
 				}
 				continue;
 			}
+			Generic_Routes::record($origin, 'declined', !$graph ? 'policy.disabled'
+				: (!$binding ? 'method.binding' : (!$abstract?->generic_summary?->record ? 'method.summary' : 'method.plan')), __METHOD__, __LINE__);
 			if ($family->installed) throw new diagnostic($origin->source(), $origin->byte_start(), 'Unavailable installed member storage: ' . $origin->name());
 			$this->settle_signature($item, $origin, $symbols, $dependencies);
 			$method = $item->target?->declaration();
+			Generic_Routes::record($origin, 'concrete', 'method.instance', __METHOD__, __LINE__);
 			if ($binding?->publish(null, $item->target)) $work?->change_source($method->dependency_source_key());
 			if ($method->optional_body() === null) Parser::generic_body($method);
 			$body = $method->body();

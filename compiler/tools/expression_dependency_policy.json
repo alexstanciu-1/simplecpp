@@ -1737,6 +1737,36 @@
       "reason": "Count the lowered segment index operand as a scalar use so folding cannot reread a modified location. This position is an IR value, independent of source expression context.",
       "contract": "specs/expression_evaluation.md",
       "fixture": "compiler/tests/mt_segments_native.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/generic_routes.php",
+      "category": "tooling",
+      "reason": "Borrow the source site to report a generic planning decision during a scoped observation. The observer never grants an operation or changes its route.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/routes.php",
+      "sites": [
+        [
+          "Generic_Routes::record",
+          "typed",
+          {
+            "ast_node": 1
+          }
+        ],
+        [
+          "Generic_Routes::decline",
+          "typed",
+          {
+            "ast_node": 1
+          }
+        ],
+        [
+          "Generic_Routes::unavailable",
+          "typed",
+          {
+            "ast_node": 1
+          }
+        ]
+      ]
     }
   ]
 }

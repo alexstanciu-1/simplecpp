@@ -73,3 +73,37 @@ on dev002 at 24 jobs for GC15. No intermediate uploads.
 ## Evidence log
 
 The implementation gates remain open at plan publication.
+
+### G01 inventory and observation
+
+The [inventory](generic_operations_inventory.tsv) records 83 static decisions
+and 177 distinct scope, route and reason combinations. The inventory test
+checks every emitted reason against a stable scope independently of line
+numbers. Static rows include reference emission, imports and cache handling.
+The scoped observer reports individual planning attempts. An early decline
+can lead to a successful typed bridge, so count final implementations from
+published bodies and emitted definitions separately. Nested observation
+and exception recovery restored the previous observer.
+
+The eight-function fixture uses int, byte, int16, uint16 and int32. Both
+backends returned 8 with empty stderr and five repetitions of
+`4:4:7:7:4:20:200:200|`. Pre-optimization counts with shared visibility were:
+
+| Local configuration | Shared algorithms | Typed forwarding definitions | Other concrete definitions |
+|---|---:|---:|---:|
+| C++ unified | 4 | 0 | 20 |
+| Runtime 2 LLVM 2 unified | 3 | 5 | 20 |
+| C++ forced concrete | 0 | 0 | 40 |
+| Runtime 2 LLVM 2 forced concrete | 0 | 0 | 40 |
+
+Returned assignments and compounds decline at element.value_form. The cast
+of 200 declines at element.constant_range and causes a missing callee
+summary in forward. The projected relay hits plan.scratch_forwarding.
+Typed record signatures for updated and small still bind to shared bodies.
+The selected record method loses its summary while a direct field return
+shares. Preserve these as migration baselines until each cause is removed.
+
+Eleven focused CTests passed, then all four route, inventory and count tests
+passed after registration. Both staged count modes passed with opt-18 and
+no C++ support. Both dependency profiles and PHP style passed. This gate
+measures existing fallback. G11 must eliminate implicit routes.

@@ -355,7 +355,7 @@ final class Shared_Generics
 		$queue = [[$origin, array_keys(record_projection::binders($origin))]];
 		while ($queue) {
 			[$fn, $mapping] = array_pop($queue);
-			if (!$fn instanceof ast_function_declaration || !($summary = $fn->generic_summary)) return null;
+			if (!$fn instanceof ast_function_declaration || !($summary = $fn->generic_summary)) return Generic_Routes::unavailable($origin, 'plan.missing_summary', __METHOD__, __LINE__);
 			$name = $summary->name;
 			// A second independent use may substitute different arguments. Only a back edge must close.
 			if ($mapping === null) {
@@ -363,7 +363,7 @@ final class Shared_Generics
 				$postorder[] = $name;
 				continue;
 			}
-			if (isset($active[$name]) && $mapping !== $active[$name]) return null;
+			if (isset($active[$name]) && $mapping !== $active[$name]) return Generic_Routes::unavailable($fn, 'plan.recursive_mapping', __METHOD__, __LINE__);
 			if (isset($pending[$name]) || isset($this->plans[$name])) continue;
 			if ($fn instanceof library_generic || ($fn->generic_method_origin && $fn->parent->generic_origin->installed)) {
 				$this->plans[$name] = $summary;
@@ -378,11 +378,15 @@ final class Shared_Generics
 			foreach ($summary->edges as $edge) {
 				$target = $this->methods[$edge->target] ?? $fn->root()->type_availability->imported('func:' . $edge->target) ?? $symbols->resolve('func:' . $edge->target);
 				$child = $target?->generic_summary;
-				if (!$child || ($child->destinations && $summary->shapes)
-					|| $child->callbacks || $child->vector_output || ($child->equality && !$summary->record) || $child->optional) return null;
+				if (!$child) return Generic_Routes::unavailable($fn, 'plan.child_summary', __METHOD__, __LINE__);
+				if ($child->destinations && $summary->shapes) return Generic_Routes::unavailable($fn, 'plan.child_destination', __METHOD__, __LINE__);
+				if ($child->callbacks) return Generic_Routes::unavailable($fn, 'plan.child_callback', __METHOD__, __LINE__);
+				if ($child->vector_output) return Generic_Routes::unavailable($fn, 'plan.child_output', __METHOD__, __LINE__);
+				if ($child->equality && !$summary->record) return Generic_Routes::unavailable($fn, 'plan.child_equality', __METHOD__, __LINE__);
+				if ($child->optional) return Generic_Routes::unavailable($fn, 'plan.child_optional', __METHOD__, __LINE__);
 				// Projected calls bind their own places. A method can use a buffer internally
 				// even when the caller passes only an ordinary record receiver.
-				if (!$child->record && !$edge->same_receiver && $edge->collection !== ($child->collection !== null)) return null;
+				if (!$child->record && !$edge->same_receiver && $edge->collection !== ($child->collection !== null)) return Generic_Routes::unavailable($fn, 'plan.collection_edge', __METHOD__, __LINE__);
 				$next = [];
 				foreach ($edge->arguments as $argument) $next[] = is_int($argument) ? ($mapping[$argument] ?? $name . '#' . $argument) : $argument;
 				$queue[] = [$target, $next];
@@ -390,33 +394,33 @@ final class Shared_Generics
 		}
 		$plans = $pending + $this->plans;
 		foreach ($postorder as $name) {
-			if (!$pending[$name]->settle_owners($owners[$name], $plans, $symbols, $dependencies)) return null;
+			if (!$pending[$name]->settle_owners($owners[$name], $plans, $symbols, $dependencies)) return Generic_Routes::unavailable($owners[$name], 'plan.owner_binding', __METHOD__, __LINE__);
 		}
 		do {
 			$changed = false;
 			foreach (array_reverse($pending) as $plan) {
 				foreach ($plan->edges as $edge) {
 					$child = $pending[$edge->target] ?? $this->plans[$edge->target];
-					if ($plan->staged_scratch && !$child->staged_scratch && $child->scratch_limit !== null) return null;
+					if ($plan->staged_scratch && !$child->staged_scratch && $child->scratch_limit !== null) return Generic_Routes::unavailable($origin, 'plan.scratch_forwarding', __METHOD__, __LINE__);
 					if ($child->record?->temporaries && (!$plan->record
-						|| array_diff_key($child->record->temporaries, $edge->arguments))) return null;
+						|| array_diff_key($child->record->temporaries, $edge->arguments))) return Generic_Routes::unavailable($origin, 'plan.temporary_forwarding', __METHOD__, __LINE__);
 					if ($plan->record) {
 						$before = $plan->record->demand_count();
-						if (!$plan->record->forwards($child, $edge)) return null;
+						if (!$plan->record->forwards($child, $edge)) return Generic_Routes::unavailable($origin, 'plan.record_forwarding', __METHOD__, __LINE__);
 						if ($plan->record->demand_count() !== $before) $changed = true;
 					}
 					if ($plan->whole) {
-						if ((!$child->storage_only && !$child->destinations) || $child->collection || $child->record) return null;
-						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) === null) return null;
+						if ((!$child->storage_only && !$child->destinations) || $child->collection || $child->record) return Generic_Routes::unavailable($origin, 'plan.whole_call', __METHOD__, __LINE__);
+						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) === null) return Generic_Routes::unavailable($origin, 'plan.whole_slot', __METHOD__, __LINE__);
 						if ($plan->propagate($child, $edge)) $changed = true;
 					}
 					if ($child->whole && !$plan->whole && !$plan->record) {
-						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) !== $plan->result) return null;
+						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) !== $plan->result) return Generic_Routes::unavailable($origin, 'plan.result_slot', __METHOD__, __LINE__);
 					}
 					if ($plan->record || $plan->whole || $child->whole || $child->destinations) $plan->observe_call($child);
 					if ($edge->collection && !$plan->record && $child->collection !== generic_collection_projection::header) {
-						if ($child->collection === generic_collection_projection::dense && $edge->arguments !== [$plan->result]) return null;
-						if ($plan->collection !== $child->collection && !($plan->collection === generic_collection_projection::header && $child->collection === generic_collection_projection::dense)) return null;
+						if ($child->collection === generic_collection_projection::dense && $edge->arguments !== [$plan->result]) return Generic_Routes::unavailable($origin, 'plan.dense_arguments', __METHOD__, __LINE__);
+						if ($plan->collection !== $child->collection && !($plan->collection === generic_collection_projection::header && $child->collection === generic_collection_projection::dense)) return Generic_Routes::unavailable($origin, 'plan.collection_projection', __METHOD__, __LINE__);
 					}
 					if ($plan->inherit_contract($child)) $changed = true;
 				}
@@ -434,14 +438,15 @@ final class Shared_Generics
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
 		if (!$root->record?->temporaries && $binding instanceof generic_call_binding) $binding->clear_temporaries();
 		if ($root->record?->temporaries && (!$binding instanceof generic_call_binding || !$dependencies
-			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return null;
+			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return Generic_Routes::unavailable($origin, 'plan.temporary_binding', __METHOD__, __LINE__);
 		if ($binding instanceof ast_function_declaration || $binding?->receiver || ($binding && $root->record
 			&& ($root->record->temporaries || Collection_Roles::mask($origin->return_type_def())))) {
-			if (!$root->record?->supplies($binding, $root->uses)) return null;
-		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return null;
+			if (!$root->record?->supplies($binding, $root->uses)) return Generic_Routes::unavailable($origin, 'plan.record_provider', __METHOD__, __LINE__);
+		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return Generic_Routes::unavailable($origin, 'plan.provider', __METHOD__, __LINE__);
 		$this->plans += $pending;
 		$this->owners += $owners;
 		if ($this->policy !== 'shared' && $binding instanceof generic_call_binding) $this->roots[$source][$root_name] = ($this->roots[$source][$root_name] ?? 0) + 1;
+		Generic_Routes::record($origin, 'shared', $binding === null ? 'plan.export' : 'plan.bound', __METHOD__, __LINE__);
 		return $root;
 	}
 
