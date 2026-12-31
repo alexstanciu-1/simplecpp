@@ -3,10 +3,11 @@
 
 // Private table_provider::OPS order. Keys and values retain their published native representation.
 namespace scpp_generic {
-enum operation { count, empty, has, read, put, remove, limit, next, snapshot };
+enum operation { count, empty, has, read, put, remove, limit, next, snapshot, lookup };
 
 template<class Table, class Key = decltype(Table::keyed_entry::key),
-         class Value = decltype(Table::keyed_entry::value), bool application = false, class StoredKey = Key>
+         class Value = decltype(Table::keyed_entry::value), bool application = false, class StoredKey = Key,
+         class StoredValue = Value, bool bytes = false>
 inline void* table_operation(int64_t op, const void* raw, int64_t index,
                              const void* k, const void* input, void* output) {
     auto& t = *static_cast<Table*>(const_cast<void*>(raw));
@@ -19,8 +20,29 @@ inline void* table_operation(int64_t op, const void* raw, int64_t index,
     case count: *word = t.size(); break;
     case empty: *word = t.size() == 0; break;
     case has: *word = t.has(key()); break;
-    case read: ::new (output) Value(t.at(key())); break;
-    case put: t.set(key(), *static_cast<const Value*>(input)); break;
+    case read:
+        if constexpr (bytes) __builtin_memcpy(output, t.at(key()).data, sizeof(Value));
+        else if constexpr (!__is_same(Value, StoredValue)) {
+            const auto& selected = t.at(key());
+            publish_hash_value(::new (output) Value{}, selected);
+        } else ::new (output) Value(t.at(key()));
+        break;
+    case lookup: {
+        if constexpr (application) {
+            Value value{};
+            if (!t.probe(key(), &value)) return nullptr;
+            if constexpr (!__is_same(Value, StoredValue)) if (!value) return nullptr;
+            return ::new (output) Value(static_cast<Value&&>(value));
+        } else {
+            auto value = t.find(key());
+            if (!value.has_value()) return nullptr;
+            return ::new (output) Value(static_cast<Value&&>(value.checked_ref()));
+        }
+    }
+    case put:
+        if constexpr (bytes) t.set_record(key(), input, sizeof(Value), nullptr);
+        else t.set(key(), StoredValue(*static_cast<const Value*>(input)));
+        break;
     case remove: *word = t.remove(key()); break;
     case limit: *word = t.iteration_limit(); break;
     case snapshot: {
@@ -38,7 +60,10 @@ inline void* table_operation(int64_t op, const void* raw, int64_t index,
         Value* slot;
         if constexpr (application) {
             *word = t.select(pos, index, input ? &selected : nullptr);
-            slot = *word ? &t.current(pos) : nullptr;
+            if (!*word) return nullptr;
+            if constexpr (bytes) slot = reinterpret_cast<Value*>(t.current(pos).data);
+            else if constexpr (!__is_same(Value, StoredValue)) slot = &t.current(pos).control;
+            else slot = &t.current(pos);
         } else {
             *word = t.iteration_next_key(pos, index, selected);
             slot = *word ? &t.iteration_reference(pos) : nullptr;

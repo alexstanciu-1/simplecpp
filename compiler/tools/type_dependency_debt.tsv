@@ -63,7 +63,7 @@
 1	compiler/04_analyze/prepare/destination.php	Destination_Plan::candidate	instanceof	record_type_definition
 1	compiler/04_analyze/prepare/element_contract.php	Element_Contract::begin	instanceof	buffer_type_definition
 1	compiler/04_analyze/prepare/element_contract.php	Element_Contract::begin	instanceof	dense_storage_type
-3	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	instanceof	buffer_type_definition
+2	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	instanceof	buffer_type_definition
 1	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	instanceof	callback_type_definition
 2	compiler/04_analyze/prepare/element_contract.php	Element_Contract::expression	instanceof	record_type_definition
 1	compiler/04_analyze/prepare/element_contract.php	Element_Contract::has_callback	instanceof	callback_type_definition

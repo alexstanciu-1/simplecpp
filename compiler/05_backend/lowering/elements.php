@@ -378,6 +378,14 @@ trait Lowered_Elements
 	private function element_mutation_result(scalar_place $result, ast_expression $expression): void
 	{
 		[, $first, $steps] = $this->mutation_chain($expression);
+		if ($first instanceof ast_field_assignment) {
+			$this->projected_member_store($first, $result, $steps);
+			return;
+		}
+		if ($first instanceof ast_index_assignment) {
+			$this->indexed_element_result($first, $steps, $result);
+			return;
+		}
 		$commit = function (?ast_expression $leaf) use ($result, $first, $steps) {
 			$local = $leaf ? $leaf->local_binding() : $first->local_def();
 			$write = $leaf ? $first->branches->operation($leaf) : $first;
@@ -391,6 +399,26 @@ trait Lowered_Elements
 		else $commit(null);
 	}
 
+	/** Each write owns its input before publication. A failing commit unwinds that
+	 * input. An intermediate result expires before evaluating the next RHS.
+	 * @param list<ast_statement> $writes
+	 * @param \Closure(scalar_place):void $commit */
+	private function commit_element_steps(array $writes /** list<ast_statement> */, type_definition $type,
+		?scalar_place $result, \Closure $commit): void
+	{
+		$descriptor = $this->element_descriptor($type);
+		foreach ($writes as $i => $write) {
+			$escape = $i === array_key_last($writes) ? $result : null;
+			$slot = $escape ?? $this->function->place('element');
+			$this->scoped(function () use ($slot, $type, $write, $descriptor, $commit) {
+				$this->element_construct($slot, $write->value, $type);
+				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $slot);
+				++$this->next_guard;
+				$commit($slot);
+			}, $escape);
+		}
+	}
+
 	/** Own the result before publishing the replacement. Retirement may reenter
 	 * the caller and overwrite the same slot. A failed transfer unwinds the result. */
 	private function element_assignment_result(scalar_place $result, ast_assignment_statement $write, ast_local_binding $local): void
@@ -400,14 +428,11 @@ trait Lowered_Elements
 		$descriptor = $this->element_descriptor($type);
 		$destination = self::destination_provider($local);
 		$storage = $destination ?? $this->iteration_destination($local);
-		$this->scoped(function () use ($result, $type, $write, $target, $descriptor, $storage, $destination) {
-			$this->element_construct($result, $write->value, $type);
-			$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $result);
-			++$this->next_guard;
+		$this->commit_element_steps([$write], $type, $result, function (scalar_place $result) use ($type, $target, $descriptor, $storage, $destination) {
 			$source = $storage ? $this->slot_input($result, $type, $storage) : $result;
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace,
 				$target, $source, $storage ?? $descriptor, $destination !== null);
-		}, $result);
+		});
 	}
 
 	/** Named values have a live source. Acquire other expressions before committing the replacement. */
@@ -516,6 +541,10 @@ trait Lowered_Elements
 			$this->write_conditional($value, fn(ast_expression $arm) => $this->element_construct($to, $arm, $target));
 			return;
 		}
+		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce && $value->left instanceof ast_index_expression) {
+			$this->element_lookup($to, $value);
+			return;
+		}
 		if ($value instanceof ast_condition_assignment && !$value->operator && !$this->integer_element($value->type_def())) {
 			$this->element_mutation_result($to, $value);
 			return;
@@ -622,19 +651,11 @@ trait Lowered_Elements
 	/** Check a selected place before evaluating the RHS and commit only on success. */
 	private function element_compound(ast_assignment_statement $site): void
 	{
-		$destination = $storage = null;
-		if ($site instanceof ast_index_compound) {
-			$type = $site->target->type_def();
-			$base = $this->reference($site->target->receiver);
-			$slot = $this->function->temporary_place('element');
-			$this->function->instructions[] = new collection_leaf('slot', $base, $this->value($site->target->index), slot: $slot, stride: $this->slot_stride($type));
-		} else {
-			$local = $site->local_def();
-			$type = $local->type_def();
-			$slot = $this->locals[spl_object_id($local)];
-			$destination = self::destination_provider($local);
-			$storage = $destination ?? $this->iteration_destination($local);
-		}
+		$local = $site->local_def();
+		$type = $local->type_def();
+		$slot = $this->locals[spl_object_id($local)];
+		$destination = self::destination_provider($local);
+		$storage = $destination ?? $this->iteration_destination($local);
 		$this->integer_mutation($site, $slot, $type, $storage, $destination !== null);
 	}
 

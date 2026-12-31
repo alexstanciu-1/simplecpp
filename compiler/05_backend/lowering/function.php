@@ -502,6 +502,10 @@ final class Scalar_Function_Lowering
 			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->record
 				&& $statement->type_def() instanceof record_type_definition) {
 				$id = spl_object_id($statement);
+				if ($statement->initializer instanceof ast_index_expression && record_projection::row($statement->initializer->receiver->type_def()) === $statement->type_def()) {
+					$this->locals[$id] = $this->element_acquire($statement->initializer);
+					continue;
+				}
 				if (Collection_Roles::mask($statement->type_def())) {
 					$slot = $this->locals[$id] = $this->fresh_owner($statement->type_def(), $statement->initializer);
 					$this->field_places[$id] = $this->owner_fields($statement->type_def(), $slot);
@@ -518,8 +522,12 @@ final class Scalar_Function_Lowering
 				} else $this->locals[spl_object_id($statement)] = $this->element_acquire($statement->initializer, target: $statement->type_def());
 				continue;
 			}
-			if (($statement instanceof ast_index_compound && $this->integer_element($statement->target->type_def()))
-				|| ($statement::class === ast_assignment_statement::class && $statement->operator && $this->integer_element($statement->local_def()->type_def()))) {
+			if (($statement instanceof ast_index_compound || $statement instanceof ast_index_update)
+				&& $this->integer_element($statement->target->type_def())) {
+				$this->indexed_write_value($statement, [], false, $statement->target);
+				continue;
+			}
+			if ($statement::class === ast_assignment_statement::class && $statement->operator && $this->integer_element($statement->local_def()->type_def())) {
 				$this->element_compound($statement);
 				continue;
 			}
@@ -926,7 +934,9 @@ final class Scalar_Function_Lowering
 					$this->function->instructions[] = lowered_owner_write::publish($slot, false);
 				});
 			} elseif ($statement instanceof ast_field_assignment) {
-				$this->assign_field($statement);
+				if ($this->function->signature->shared?->record && $statement->target->type_def() instanceof generic_parameter_type)
+					$this->projected_member_store($statement);
+				else $this->assign_field($statement);
 			} elseif ($statement::class === ast_local_declaration::class && vector_storage_kind::of($statement->type_def()) === vector_storage_kind::strings
 				&& (self::checked_text_vector($statement->initializer->type_def())
 				|| ($statement->initializer instanceof ast_index_expression && (self::native_collection($statement->initializer->receiver->type_def())

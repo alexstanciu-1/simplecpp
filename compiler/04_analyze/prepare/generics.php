@@ -399,7 +399,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$binding = new self($family, $arguments);
 		$unified = Generic_Policy::route() === 'unified';
 		if ($unified) require_once __DIR__ . '/shared_generics.php';
-		if ($unified && $symbols && $dependencies && Collection_Roles::mask($fn->return_type_def())
+		if ($unified && $symbols && $dependencies && (Collection_Roles::mask($fn->return_type_def())
+			|| array_any($fn->parameters, static fn($p) => record_projection::row($p->type_def()) !== null))
 			&& array_all($fn->parameters, static fn($p) => $p->effective_default() === null)) {
 			return $binding->bind_application($fn, $symbols, $dependencies);
 		}
@@ -418,13 +419,13 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				&& !($vector && $i === 0) && !($collection && $p->type_def() === $collection)) || $p->effective_default() !== null) return Generic_Routes::unavailable($p, 'binding.parameter_mode', __METHOD__, __LINE__);
 			$input = $p->type_def();
 			if ($ordinary && $input instanceof callback_type_definition) {
-				$concrete = $binding->substitute($binders, $input);
+				$concrete = $binding->substitute($binders, $input, $symbols, $dependencies);
 				if (!$concrete || !self::callback_provider($concrete)) return Generic_Routes::unavailable($p, 'binding.callback_provider', __METHOD__, __LINE__);
 				$binding->parameters[] = $concrete;
 				continue;
 			}
 			if ($collection && $input === $collection) {
-				$concrete = $binding->substitute($binders, $input);
+				$concrete = $binding->substitute($binders, $input, $symbols, $dependencies);
 				if (!$concrete || (native_index_layout::of($concrete) === native_index_layout::dense && !vector_storage_kind::of($concrete))) return Generic_Routes::unavailable($p, 'binding.collection_provider', __METHOD__, __LINE__);
 				$binding->parameters[] = $concrete;
 				continue;
@@ -432,12 +433,12 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$key = native_index_layout::of($collection) === native_index_layout::table && $input === $collection->collection_key();
 			if ($ordinary && ($input instanceof generic_parameter_type || ($p->mode === passing_mode::value
 				&& ($key || Physical_Storage::direct_field_word($input))))) {
-				$binding->parameters[] = $binding->substitute($binders, $input);
+				$binding->parameters[] = $binding->substitute($binders, $input, $symbols, $dependencies);
 				continue;
 			}
 			if (!$input instanceof generic_parameter_type && !Generic_Capabilities::symbolic($input)
 				&& !($vector && $input->signed_word_scalar())) return Generic_Routes::unavailable($p, 'binding.parameter_type', __METHOD__, __LINE__);
-			$type = $binding->substitute($binders, $input);
+			$type = $binding->substitute($binders, $input, $symbols, $dependencies);
 			if ($type === null) return Generic_Routes::unavailable($p, 'binding.parameter_substitution', __METHOD__, __LINE__);
 			if ($vector && $i === 0) {
 				if (vector_storage_kind::of($type) === null && !self::addressable($type)) return Generic_Routes::unavailable($p, 'binding.dense_storage', __METHOD__, __LINE__);
@@ -451,7 +452,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$fixed = ($vector || $collection || $reference) && ($result->scalar_kind() === value_kind::boolean || $result->return_behavior() === return_behavior::no_value)
 			|| ($ordinary && ($result->scalar_kind() === value_kind::boolean || (value_projection::resolve($result) === value_projection::nullable && $result->operand_payload()->signed_word_scalar())));
 		if (!$fixed && !(native_index_layout::of($collection) === native_index_layout::table && $result === $collection->collection_element()) && !$result->signed_word_scalar() && !Generic_Capabilities::symbolic($result)) return Generic_Routes::unavailable($fn, 'binding.result_type', __METHOD__, __LINE__);
-		$output = $binding->substitute($binders, $result);
+		$output = $binding->substitute($binders, $result, $symbols, $dependencies);
 		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output->scalar_kind() === value_kind::boolean))) return Generic_Routes::unavailable($fn, 'binding.result_storage', __METHOD__, __LINE__);
 		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::borrow($output))) return Generic_Routes::unavailable($fn, 'binding.result_copy', __METHOD__, __LINE__);
 		$binding->output = $output;
@@ -506,7 +507,16 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public static function table_policy(type_definition $type): ?string
 	{
 		if (!$type instanceof hash_type_definition) return null;
-		if ($type->collection_element()->signed_word_scalar() && Resolved_Value::storage_mode($type->collection_key()) === value_storage_mode::shared) return 'hash_owner';
+		$element = $type->collection_element();
+		$key = $type->collection_key();
+		if ($element->signed_word_scalar() && Resolved_Value::storage_mode($key) === value_storage_mode::shared) return 'hash_owner';
+		if ($key->signed_word_scalar() || $key->scalar_kind() === value_kind::string) {
+			if (Resolved_Value::shared_payload($element) !== null)
+				return $key->signed_word_scalar() ? 'hash_integer_owner' : 'hash_callable';
+			if (Element_Provider::writable_product($element) && $element->declaration->is_data
+				&& vector_storage_kind::plain_slot($element, true))
+				return $key->signed_word_scalar() ? 'hash_record' : 'hash_record_string';
+		}
 		return (generic_collection_layout::of($type) ?? $type->normalized_word_table())?->table_policy();
 	}
 
@@ -881,6 +891,8 @@ final class Generic_Capabilities
 	/** A symbolic collection contains a binder at any depth. Concrete collection identities remain provider-owned. */
 	public static function symbolic(type_definition $type): bool
 	{
+		if ($application = Resolved_Value::record_layout($type)?->application)
+			return array_any($application->arguments, self::symbolic(...));
 		if ($type instanceof dense_storage_type) return self::symbolic($type->element_type);
 		if (native_index_layout::of($type) === native_index_layout::table) return self::symbolic($type->collection_element()) || self::symbolic($type->collection_key());
 		return $type instanceof generic_parameter_type;

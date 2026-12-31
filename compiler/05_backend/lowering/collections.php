@@ -475,6 +475,36 @@ trait Lowered_Collections
 	{
 		$receiver = $target->receiver;
 		$type = $receiver->member_type();
+		$element = $target->type_def();
+		if ($store && $this->integer_element($element) && $this->function->signature->shared->record) {
+			$key = $this->function->place();
+			$this->function->store($key, $this->value($target->index));
+			$read = function () use ($key, $target, $element) {
+				$item = $this->function->place('element');
+				$this->forward_places($target->collection_call, [], $item, saved: [$key]);
+				return $this->element_load($item, $this->element_descriptor($element));
+			};
+			$commit = function ($value) use ($key, $store, $element) {
+				$item = $this->function->place('element');
+				$this->checked_integer_store($element, $item, $value);
+				$this->forward_places($store, [], null, saved: [$key, $item]);
+			};
+			return [$read, $commit];
+		}
+		if ($this->integer_element($element) && native_index_layout::of($type) === native_index_layout::dense) {
+			$base = $this->reference($receiver);
+			$index = $this->value($target->index);
+			// A call on the RHS can move the backing allocation. Resolve the saved index again at commit.
+			$select = function () use ($base, $index, $element) {
+				$slot = $this->function->temporary_place('element');
+				$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, stride: $this->slot_stride($element));
+				return $slot;
+			};
+			return [
+				fn() => $this->element_load($select(), $this->element_descriptor($element)),
+				fn($value) => $this->checked_integer_store($element, $select(), $value, $this->slot_stride($element)),
+			];
+		}
 		if ($store !== null) {
 			$select = $this->collection_destination($receiver);
 			$key = $this->hash_key($target->index);

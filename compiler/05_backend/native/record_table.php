@@ -6,6 +6,20 @@ namespace scpp\compiler;
 /** Both C++ emitters instantiate the same native storage policy over their own payload layout. */
 final class Native_Record_Table
 {
+	/** Trivial entries use record_bytes. Text rows have a native entry with the row's C++ lifetime. */
+	public static function generic_arguments(table_provider $table): string
+	{
+		$text = $table->kind === 'hash_record_string';
+		$key = $text ? 'scpp::string' : 'int64_t';
+		$row = $table->row;
+		if ($table->bytes) {
+			$storage = $text ? 'scpp_ir::string_record_hash' : 'scpp_ir::record_hash';
+			return "$storage, $key, $row, true, $key, $row, true";
+		}
+		$policy = $text ? 'string_identity' : 'integer_identity';
+		return "scpp_ir::application_hash<$key, $row, scpp_ir::$policy>, $key, $row, true";
+	}
+
 	/** Observer tables need the common storage implementation without native vector or hash aliases. */
 	public static function header(bool $aliases = true): string
 	{

@@ -56,6 +56,12 @@ final class Element_Provider
 			|| $type instanceof native_field_value || $type instanceof owned_callable_type || $type->integer_value_bits() === 64;
 	}
 
+	/** An inline destination replaces one scalar independently of managed siblings. */
+	public static function writable_leaf(type_definition $type): bool
+	{
+		return $type->scalar_kind() !== null && Physical_Storage::lifetime($type)?->can_replace();
+	}
+
 	/** Borrow a live product in place. Managed siblings need no copy or retirement. */
 	public static function writable_product(type_definition $element): bool
 	{

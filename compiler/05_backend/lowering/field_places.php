@@ -110,6 +110,39 @@ trait Lowered_Field_Places
 		return $this->field_places[$base instanceof ast_this_expression ? 'this' : spl_object_id($base->local_binding())] ?? [];
 	}
 
+	/** Form a field address only after the row has been selected or copied. */
+	private function projected_member_place(ast_field_expression $field): scalar_place
+	{
+		$base = $field->receiver;
+		if ($base instanceof ast_index_expression) {
+			$source = $base->receiver;
+			$type = $source->type_def();
+			if (native_index_layout::of($type) === native_index_layout::dense) {
+				$row = $this->function->temporary_place('element');
+				$this->function->instructions[] = new collection_leaf('slot', $this->reference($source), $this->value($base->index),
+					slot: $row, stride: $this->slot_stride($base->type_def()));
+			} elseif (Collection_Roles::mask($type) & Generic_Capabilities::POSITIONAL) {
+				$row = $this->projected_slot(null, $source, $this->value($base->index), 'buffer_list');
+			} else $row = $this->element_acquire($base);
+		} else $row = $this->reference($base);
+		$address = $this->function->temporary_place('element');
+		$this->function->instructions[] = new lowered_owner_member($row, record_projection::member_offset($field), $address);
+		return $address;
+	}
+
+	/** Preparation proved that the RHS preserves the selected inline slot.
+	 * @param list<ast_assignment_statement> $steps */
+	private function projected_member_store(ast_field_assignment $write, ?scalar_place $result = null,
+		array $steps /** list<ast_assignment_statement> */ = []): void
+	{
+		$target = $this->projected_member_place($write->target);
+		$type = $write->target->type_def();
+		$descriptor = $this->element_descriptor($type);
+		$this->commit_element_steps([$write, ...$steps], $type, $result, function (scalar_place $slot) use ($target, $descriptor) {
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $target, $slot, $descriptor);
+		});
+	}
+
 	/** Construct an inactive destination once from the prepared source operation. */
 	private function construct_leaf(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
@@ -231,8 +264,10 @@ trait Lowered_Field_Places
 	/** Rebind the existing prepared call in declaration order after evaluation in written order.
 	 * @param array<string,scalar_place> $out
 	 * @param array<string,scalar_place>|null $receiver
+	 * @param array<int,scalar_place> $saved Previously evaluated operands keyed by source position.
 	 */
-	private function forward_places(ast_call_expression $site, array $out, ?scalar_place $to, ?array $receiver = null): void
+	private function forward_places(ast_call_expression $site, array $out, ?scalar_place $to, ?array $receiver = null,
+		array $saved /** map<uint32,scalar_place> */ = []): void
 	{
 		$fn = $site->implementation();
 		$name = $fn instanceof generic_call_binding ? $fn->name() : ($fn->generic_method_origin ?? $fn->generic_origin)->name();
@@ -277,6 +312,10 @@ trait Lowered_Field_Places
 		elseif ($site->receiver) $ordered['this'] = $this->field_source($site->receiver);
 		foreach ($site->arguments as $i => $argument) {
 			$slot = $site->named->slots[$i] ?? $i;
+			if (isset($saved[$i])) {
+				$ordered[$slot] = $saved[$i];
+				continue;
+			}
 			if (Physical_Storage::direct_field_word($owner->parameters[$slot]->type_def())) {
 				// Fixed scalar arguments cross this boundary as normalized words.
 				$ordered[$slot] = $this->function->place();
@@ -286,6 +325,12 @@ trait Lowered_Field_Places
 			$borrow = $owner->parameters[$slot]->mode !== passing_mode::value;
 			if ($borrow && $argument instanceof ast_name_expression && Collection_Roles::mask($argument->type_def())) {
 				$owners[$slot] = $this->locals[spl_object_id($argument->local_binding())] ?? null;
+			}
+			if ($argument instanceof ast_name_expression && $argument->local_binding() instanceof ast_local_declaration
+				&& Resolved_Value::record_layout($argument->type_def()) === $argument->type_def() && isset($this->locals[spl_object_id($argument->local_binding())])
+				&& $owner->parameters[$slot]->type_def() instanceof generic_parameter_type) {
+				$ordered[$slot] = $this->reference($argument);
+				continue;
 			}
 			if ($argument->type_def() instanceof record_type_definition) $ordered[$slot] = $borrow ? $this->field_source($argument) : $this->acquire_fields($argument);
 			else {

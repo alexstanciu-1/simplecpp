@@ -150,7 +150,7 @@ final class structured_unit
 				$this->descriptors[$name] = $slot === 'text' ? true : new lowered_equality($slot);
 				return;
 			case descriptor_role::policy:
-				$this->descriptors[$name] = new table_provider($slot);
+				$this->descriptors[$name] = $binding->table ?? new table_provider($slot);
 				return;
 			case descriptor_role::required:
 				$this->descriptor(new lowered_descriptor(descriptor_role::element, $slot));

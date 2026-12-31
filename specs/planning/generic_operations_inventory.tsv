@@ -73,6 +73,7 @@ summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	595,59
 summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	604	declined	element.owner_return	A returned collection local must name an initialized owner.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::observe	611	declined	element.statement_form	No statement rule accepts this operation after ordinary preparation.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::owner_literal	618	declined	element.owner_literal	The collection literal has no constructible projected owner.
+summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	795	declined	element.map_presence	A keyed hit only proves payload presence with non-null value evidence. Nullable payloads require a presence provider.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	660	declined	element.sparse_collection	A sparse probe needs a projected collection argument.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	663	declined	element.sparse_access	Sparse component roles cannot be mapped to the record binders.
 summary	04_analyze/prepare/element_contract.php	Element_Contract::expression	667	declined	element.sparse_result	A sparse read needs the value type projection.

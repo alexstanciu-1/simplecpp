@@ -685,7 +685,9 @@ final class record_type_definition extends inheritable_type_definition implement
 				&& (!$transfer || Element_Provider::members($this->declaration)));
 			$lifetime = new physical_lifetime($this->storage, $retirement, $transfer);
 		}
-		if ($lifetime && Generic_Capabilities::element_storage($this, $lifetime)) {
+		// An open data product has leaf guarantees but no concrete representation yet.
+		if ($lifetime && (Generic_Capabilities::element_storage($this, $lifetime)
+			|| (($flags & Generic_Capabilities::COPY) && Element_Provider::open_product($this)))) {
 			$flags |= Generic_Capabilities::ELEMENT;
 		}
 		$this->lifetime = $lifetime;

@@ -1320,7 +1320,7 @@
           "Lowered_Selection::selected_snapshot",
           "dispatch",
           {
-            "ast_index_expression": 1
+            "ast_index_expression": 2
           }
         ],
         [
@@ -1714,7 +1714,7 @@
           "Lowered_Control::mutation_snapshot",
           "dispatch",
           {
-            "ast_index_assignment": 1,
+            "ast_index_assignment": 2,
             "ast_index_compound": 1
           }
         ],
@@ -2033,7 +2033,7 @@
           "Element_Contract::expression",
           "dispatch",
           {
-            "ast_binary_expression": 1
+            "ast_binary_expression": 2
           }
         ]
       ]
@@ -2134,6 +2134,234 @@
           {
             "ast_assignment_statement": 1,
             "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "category": "contract",
+      "reason": "Collect read, write and lookup requirements from the prepared collection call or indexed operation. A copied row supplies contiguous storage through its local binding.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/projections.py",
+      "sites": [
+        [
+          "Element_Contract::expression",
+          "access",
+          {
+            "local_binding": 2
+          }
+        ],
+        [
+          "Element_Contract::expression",
+          "dispatch",
+          {
+            "ast_field_assignment": 1,
+            "ast_field_expression": 1,
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1,
+            "ast_index_expression": 3,
+            "ast_local_declaration": 1,
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Element_Contract::observe",
+          "dispatch",
+          {
+            "ast_field_assignment": 1,
+            "ast_field_expression": 1,
+            "ast_index_compound": 1,
+            "ast_index_expression": 1,
+            "ast_index_update": 6
+          }
+        ],
+        [
+          "Element_Contract::projected_member",
+          "dispatch",
+          {
+            "ast_index_expression": 1,
+            "ast_name_expression": 2
+          }
+        ],
+        [
+          "Element_Contract::projected_member",
+          "typed",
+          {
+            "ast_field_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "category": "contract",
+      "reason": "Qualify the field path and retain its canonical offset and binder obligation.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/projections.py",
+      "sites": [
+        [
+          "record_projection::member_offset",
+          "typed",
+          {
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "record_projection::require_member",
+          "typed",
+          {
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "record_projection::require_member",
+          "dispatch",
+          {
+            "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/element_collections.php",
+      "category": "producer",
+      "reason": "Retain the index and snapshot while delivering a lazy lookup or a replacement result.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/keyed.py",
+      "sites": [
+        [
+          "Element_Collections::element_lookup",
+          "typed",
+          {
+            "ast_binary_expression": 1
+          }
+        ],
+        [
+          "Element_Collections::indexed_element_result",
+          "typed",
+          {
+            "ast_index_assignment": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/elements.php",
+      "category": "producer",
+      "reason": "Select the prepared producer that constructs inactive result storage.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/keyed.py",
+      "sites": [
+        [
+          "Lowered_Elements::element_construct",
+          "dispatch",
+          {
+            "ast_binary_expression": 1,
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Lowered_Elements::element_mutation_result",
+          "dispatch",
+          {
+            "ast_field_assignment": 1,
+            "ast_index_assignment": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/expressions.php",
+      "category": "producer",
+      "reason": "Resolve a row field using its qualified member projection.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/projections.py",
+      "sites": [
+        [
+          "Scalar_Expressions::reference",
+          "dispatch",
+          {
+            "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "category": "producer",
+      "reason": "Project a checked inline member or forward the contiguous local that owns a copied row.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/projections.py",
+      "sites": [
+        [
+          "Lowered_Field_Places::forward_places",
+          "access",
+          {
+            "local_binding": 2
+          }
+        ],
+        [
+          "Lowered_Field_Places::forward_places",
+          "dispatch",
+          {
+            "ast_local_declaration": 1,
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Lowered_Field_Places::projected_member_place",
+          "dispatch",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Lowered_Field_Places::projected_member_place",
+          "typed",
+          {
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "Lowered_Field_Places::projected_member_store",
+          "typed",
+          {
+            "ast_field_assignment": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/function.php",
+      "category": "producer",
+      "reason": "Preserve contiguous row locals and route indexed updates through the common mutation path.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/dense.py",
+      "sites": [
+        [
+          "Scalar_Function_Lowering::statements",
+          "dispatch",
+          {
+            "ast_index_expression": 1,
+            "ast_index_update": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/owners.php",
+      "category": "producer",
+      "reason": "Hold the independently owned result during replacement and reentrant retirement.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/dense.py",
+      "sites": [
+        [
+          "Lowered_Owners::indexed_owner_result",
+          "typed",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_expression": 1
           }
         ]
       ]

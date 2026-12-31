@@ -342,6 +342,18 @@ final class Element_Contract
 				&& count($operand->arguments) === 1 && $operand->arguments[0] instanceof ast_string_expression
 				|| Generic_Routes::decline($operand, 'element.throw_operand', __METHOD__, __LINE__);
 		}
+		if ($this->record && $s instanceof ast_field_assignment && $s->target instanceof ast_field_expression
+			&& $s->target->type_def() instanceof generic_parameter_type) {
+			++$this->slots;
+			return $this->projected_member($s->target, write: true) && $this->delivery($s->value);
+		}
+		if (($s instanceof ast_index_compound || $s instanceof ast_index_update) && $s->store_call
+			&& $s->target->collection_call && $s->target->type_def() instanceof generic_parameter_type
+			&& $s->target->type_def()->promises(Generic_Capabilities::INTEGER)
+			&& (Collection_Roles::mask($s->target->receiver->type_def()) & Generic_Capabilities::POSITIONAL)) {
+			return $this->expression($s->target->collection_call) && $this->expression($s->store_call)
+				&& ($s instanceof ast_index_update || $this->delivery($s->value));
+		}
 		if (($s instanceof ast_index_assignment || $s instanceof ast_append_statement) && $s->collection_call) {
 			return $this->expression($s->collection_call);
 		}
@@ -438,7 +450,7 @@ final class Element_Contract
 			$base = match (true) {
 				$s instanceof ast_foreach_statement => $s->source_value,
 				$s instanceof ast_index_assignment, $s instanceof ast_append_statement => $s->receiver,
-				$s instanceof ast_index_compound => $s->target->receiver,
+				$s instanceof ast_index_compound, $s instanceof ast_index_update => $s->target->receiver,
 				$s instanceof ast_call_statement => $s->value->receiver ?? null,
 				default => null,
 			};
@@ -456,12 +468,13 @@ final class Element_Contract
 			if ($s instanceof ast_call_statement) return $s->value instanceof ast_call_expression
 				&& $this->operation($s->value)
 				|| Generic_Routes::decline($s, 'element.collection_operation', __METHOD__, __LINE__);
-			if ($s instanceof ast_index_compound) {
+			if ($s instanceof ast_index_compound || $s instanceof ast_index_update) {
 				$this->replacement = $this->slot_access = true;
 				return (native_index_layout::of($s->target->receiver->type_def()) === native_index_layout::dense
-					&& $s->target->type_def() instanceof generic_parameter_type && $s->target->type_def()->supports_compound($s->operator)
+					&& ($type = $s->target->type_def()) instanceof generic_parameter_type
+					&& ($s instanceof ast_index_update ? $type->supports_update($s->operator) : $type->supports_compound($s->operator))
 					|| Generic_Routes::decline($s, 'element.indexed_compound', __METHOD__, __LINE__))
-					&& $this->expression($s->target) && $this->delivery($s->value);
+					&& $this->expression($s->target) && ($s instanceof ast_index_update || $this->delivery($s->value));
 			}
 			if ($s instanceof ast_index_assignment || $s instanceof ast_append_statement) {
 				++$this->slots;
@@ -568,6 +581,10 @@ final class Element_Contract
 				}
 				if (!$s->type_def()->declaration->is_data || $s->type_def()->declaration->method('__destruct'))
 					return Generic_Routes::decline($s, 'element.record_local', __METHOD__, __LINE__);
+				if ($s->initializer instanceof ast_index_expression && record_projection::row($s->initializer->receiver->type_def()) === $s->type_def()) {
+					++$this->slots;
+					return $this->record->snapshot_row($s->type_def(), $this->binders) && $this->delivery($s->initializer);
+				}
 				if (!$this->reserve_fields($s->type_def())) return Generic_Routes::decline($s, 'element.record_fields', __METHOD__, __LINE__);
 				return $this->expression($s->initializer);
 			}
@@ -689,6 +706,30 @@ final class Element_Contract
 		return $this->expression($value);
 	}
 
+	/** A dense provider lends its checked row. Keyed access delivers an owned row. */
+	private function projected_member(ast_field_expression $field, bool $write = false): bool
+	{
+		$base = $field->receiver;
+		if (!$this->record->require_member($field, $this->binders, $write)) return false;
+		if ($base instanceof ast_name_expression) return $this->expression($base);
+		if (!$base instanceof ast_index_expression) return false;
+		$receiver = $base->receiver;
+		$type = $receiver->type_def();
+		if (record_projection::row($type) !== $base->type_def()) return false;
+		if (Collection_Roles::mask($type) & Generic_Capabilities::POSITIONAL) {
+			$projection = $type->collection_projection($receiver->root()->type_availability);
+			if (!$projection || !isset($projection['values']) || !$receiver instanceof ast_name_expression) return false;
+			$this->record->read($receiver, $projection['values']);
+			return $this->record->require_buffer($base->type_def(), $this->binders)
+				&& $this->record->require_slot($base->type_def(), $this->binders) && $this->expression($base->index);
+		}
+		if (native_index_layout::of($type) !== native_index_layout::dense) {
+			++$this->slots;
+			if (!$this->record->snapshot_row($base->type_def(), $this->binders)) return false;
+		}
+		return $this->expression($base);
+	}
+
 	/** Collect same-binder edges and reject operations without a physical provider. */
 	private function expression(ast_expression $value): bool
 	{
@@ -742,11 +783,23 @@ final class Element_Contract
 		}
 		if ($value instanceof ast_keyword_expression && $value->type_def()->scalar_kind() === value_kind::boolean) return true;
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
+			&& $value->type_def() instanceof generic_parameter_type && $value->left instanceof ast_index_expression
+			&& $value->left->type_def() === $value->type_def() && $value->right->type_def() === $value->type_def()) {
+			if ($lookup = prepared_map_lookup::immediate_for($value)) {
+				if (!$this->record || !$this->record->require_present_value($value->type_def(), $this->binders))
+					return Generic_Routes::decline($value, 'element.map_presence', __METHOD__, __LINE__);
+				return $this->expression($lookup->probe) && $this->expression($lookup->read) && $this->delivery($value->right);
+			}
+			if ($value->left->coalescing_lookup && native_index_layout::of($value->left->receiver->type_def()) === native_index_layout::table)
+				return $this->expression($value->left) && $this->delivery($value->right);
+		}
+		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
 			&& self::nullable_word($value->left->type_def()) && $value->type_def()->signed_word_scalar())
 			return $this->expression($value->left) && $this->expression($value->right);
 		if ($value instanceof prepared_mutation) {
 			$write = $value->mutation();
-			if ($write instanceof ast_update_statement || $write::class === ast_assignment_statement::class)
+			if ($write instanceof ast_field_assignment || $write instanceof ast_update_statement || $write instanceof ast_index_assignment
+				|| $write instanceof ast_index_compound || $write::class === ast_assignment_statement::class)
 				return $this->observe($write);
 		}
 		if ($value instanceof ast_match_expression && $value->type_def() instanceof generic_parameter_type) {
@@ -815,6 +868,8 @@ final class Element_Contract
 			if ($this->collection && $this->operation($value)) return true;
 		}
 		if ($this->record) {
+			if ($value instanceof ast_field_expression && $value->receiver instanceof ast_index_expression)
+				return $this->projected_member($value);
 			if ($value instanceof ast_field_expression || $value instanceof ast_name_expression || $value instanceof ast_this_expression) {
 				$base = $value instanceof ast_field_expression ? $value->receiver : $value;
 				if (!$base instanceof ast_this_expression && !($base instanceof ast_name_expression && $base->local_binding() instanceof ast_local_binding))
@@ -893,7 +948,9 @@ final class Element_Contract
 						if (($input = $arg->local_binding()) instanceof ast_parameter_declaration) $this->record->read_owner($input);
 					}
 					// An opaque binder requires a contiguous value. Field projections supply independent addresses.
-					if ($arg->type_def() instanceof record_type_definition && $fn->parameters[$slot]->type_def() instanceof generic_parameter_type)
+					if ($arg->type_def() instanceof record_type_definition && $fn->parameters[$slot]->type_def() instanceof generic_parameter_type
+						&& !($arg instanceof ast_name_expression && $arg->local_binding() instanceof ast_local_declaration
+							&& $arg->local_binding()->initializer instanceof ast_index_expression && $this->record->require_type($arg->type_def(), $this->binders)))
 						return Generic_Routes::decline($arg, 'element.contiguous_argument', __METHOD__, __LINE__);
 					// An owning call needs a whole snapshot. Independent addresses alone cannot supply it.
 					if ($fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof record_type_definition) {
@@ -975,7 +1032,7 @@ final class Element_Contract
 			if ($forward && $type === $this->collection) {
 				$mode = $fn->parameters[$slot]->mode;
 				if (!$this->receiver_name($argument) || ($mode !== passing_mode::readonly_reference
-					&& !($type instanceof buffer_type_definition && $mode === passing_mode::reference)))
+					&& $mode !== passing_mode::reference))
 					return Generic_Routes::decline($argument, 'element.forward_receiver', __METHOD__, __LINE__);
 				continue;
 			}

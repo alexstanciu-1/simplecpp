@@ -30,7 +30,7 @@ final class lowered_descriptor
 
 	/** CONSTRUCTOR */
 	/** The required-delivery adapter depends on the ordinary shared element provider. */
-	public function __construct(descriptor_role $role, string $slot)
+	public function __construct(descriptor_role $role, string $slot, public private(set) ?table_provider $table = null)
 	{
 		if ($slot === '' || ($role === descriptor_role::required && $slot !== 'shared')) {
 			throw new \LogicException("Invalid $role->name descriptor slot");

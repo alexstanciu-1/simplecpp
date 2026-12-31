@@ -3781,7 +3781,6 @@
 1	compiler/05_backend/lowering/elements.php	Lowered_Elements::element_acquire	typed	ast_expression
 1	compiler/05_backend/lowering/elements.php	Lowered_Elements::element_body	typed	ast_function_declaration
 1	compiler/05_backend/lowering/elements.php	Lowered_Elements::element_comparison	typed	ast_binary_expression
-1	compiler/05_backend/lowering/elements.php	Lowered_Elements::element_compound	dispatch	ast_index_compound
 1	compiler/05_backend/lowering/elements.php	Lowered_Elements::element_compound	typed	ast_assignment_statement
 1	compiler/05_backend/lowering/elements.php	Lowered_Elements::element_construct	access	local_binding
 2	compiler/05_backend/lowering/elements.php	Lowered_Elements::element_construct	dispatch	ast_call_expression

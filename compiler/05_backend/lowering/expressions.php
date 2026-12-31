@@ -29,8 +29,11 @@ trait Scalar_Expressions
 			|| ($argument instanceof ast_binary_expression && $argument->operator === binary_operator::coalesce))) {
 			return $this->selected_reference($argument);
 		}
-		if ($argument instanceof ast_field_expression && $this->function->signature->shared?->record)
-			return $this->field_source($argument->receiver)[$argument->field];
+		if ($argument instanceof ast_field_expression && $this->function->signature->shared?->record) {
+			if ($argument->receiver instanceof ast_index_expression) return $this->projected_member_place($argument);
+			$fields = $this->field_source($argument->receiver);
+			return $fields[$argument->field] ?? $this->projected_member_place($argument);
+		}
 		if (($moved = self::moved_source($argument)) !== null)
 			return $this->reference($moved);
 		if ($this->guarded_receivers && ($selected = $this->guarded_receivers[spl_object_id($argument)] ?? null) !== null) return $selected;

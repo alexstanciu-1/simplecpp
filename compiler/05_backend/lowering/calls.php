@@ -625,6 +625,8 @@ trait Scalar_Calls
 					'string', 'nullable_string', 'text_builder', 'string_parts_builder', 'hash_int64', 'hash_string', 'hash_byte',
 					'hash_string_string', 'hash_string_int64', 'mixed', 'dynamic', 'exception', 'result_int64'], true)) continue;
 			$input = ($callee->parameters[$i] ?? null)?->type_def();
+			// A plain record table uses its builtin hash storage even through a reference.
+			if ($input !== null && self::record_hash($input)?->value === $type) continue;
 			if ($type === builtin_drop::shared->value && $input !== null
 				&& $this->declarations->application_hash_storage($input, $callee->parameters[$i]->mode) === $type) continue;
 			if ($input !== null && ((!$callee->has_receiver() && (self::text_result($input) || self::boxed_carrier($input)))

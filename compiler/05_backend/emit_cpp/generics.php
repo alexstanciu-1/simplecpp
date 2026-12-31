@@ -99,9 +99,11 @@ final class Cpp_Generics
 			if ($s->word) {
 				// A word table may deliver eight bytes to an exact-width result. Managed reads stay direct.
 				$word = $s->word->name;
+				$test = $s->op === 'lookup' ? "$slot = nullptr != " : '';
+				$present = $s->op === 'lookup' ? " && $slot" : '';
 				return "    { bool compact = {$s->stride}->stride < sizeof($word);\n"
-					. "      {$s->policy}($op, $base, $index, $key, nullptr, compact ? static_cast<void*>(&$word) : $out);\n"
-					. "      if (compact) __builtin_memcpy($out, &$word, {$s->stride}->stride); }\n";
+					. "      $test{$s->policy}($op, $base, $index, $key, nullptr, compact ? static_cast<void*>(&$word) : $out);\n"
+					. "      if (compact$present) __builtin_memcpy($out, &$word, {$s->stride}->stride); }\n";
 			}
 			$result = $out === null ? 'nullptr' : "&$out";
 			$prefix = $slot ? "auto* $slot = " : '';
@@ -266,7 +268,10 @@ final class Cpp_Generics
 			if (($kind === 'key_equal_word') || str_starts_with($kind, 'equal_')) continue;
 			if ($projection instanceof table_provider) {
 				$arguments = match ($projection->kind) {
+					'hash_record', 'hash_record_string' => Native_Record_Table::generic_arguments($projection),
 					'hash_vector' => 'scpp_ir::vector_hash, int64_t, scpp::vector_int64, true',
+					'hash_callable' => 'scpp_ir::callable_hash, scpp::string, scpp::application_control*, true, scpp::string, scpp_ir::strong_key',
+					'hash_integer_owner' => 'scpp_ir::integer_owner_hash, int64_t, scpp::application_control*, true, int64_t, scpp_ir::strong_key',
 					'hash_owner' => 'scpp_ir::owner_hash, scpp::application_control*, int64_t, true, scpp_ir::strong_key',
 					default => "scpp::$projection->kind",
 				};

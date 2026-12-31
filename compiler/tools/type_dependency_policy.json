@@ -2806,6 +2806,18 @@
             "sites": [
                 ["Llvm_Owners::exact_release", "name", {"weak": 1}]
             ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "scope": "record_projection::row",
+            "rule": "hint",
+            "references": {
+                "record_type_definition": 1
+            },
+            "category": "physical",
+            "reason": "Return the canonical row declaration whose field offsets and exact member storage are checked at binding.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/projections.py"
         }
     ]
 }

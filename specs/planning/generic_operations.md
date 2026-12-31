@@ -242,3 +242,19 @@ C++ emits eight shared functions. LLVM 2 emits seven shared functions and
 five typed relay forwarders. G09 tracks the fixed reference parameter ABI
 and relay route. A nullable symbolic payload still needs a published carrier.
 These tests use an existing nullable word carrier. G08 owns indexed leaves.
+
+### G08 Indexed operations and record projections
+
+All 34 focused CTests passed. The staged LLVM 2 checks, dependency scans
+and compiler style checks passed. Dense indexing shared ten algorithms
+against 24 direct controls on C++ and 34 on LLVM 2 (including byte vectors).
+Seven more shared algorithms per backend checked growth, removal, narrowing
+and owner reentry. Writes save the index, check the selected position before
+the RHS and check the current slot again when committing the result.
+
+Keyed access shared nine algorithms against 21 explicit controls and checked
+18 failures. A hit preserves falsey values. Nullable payloads still require
+a separate presence test and currently use a typed body. Five nested record
+algorithms shared against ten explicit controls on each backend. Differing
+field widths and symbolic preceding fields still trigger guarded fallback.
+G10–G11 must cover these layout and presence demands before closing fallback.

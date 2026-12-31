@@ -49,7 +49,7 @@ final class projection_binding
 			generic_projection::initialize => $type instanceof record_type_definition
 				? self::element($plan, $type, false, descriptor_role::initialize)
 				: self::provider(descriptor_role::initialize, generic_collection_layout::of($type)->value),
-			generic_projection::table => self::provider(descriptor_role::policy, generic_call_binding::table_policy($type)),
+			generic_projection::table => self::table($type),
 			generic_projection::entry => $type->normalized_word_table() ? self::provider(descriptor_role::element, 'i64')
 				: self::element($plan, $type->collection_element(), false),
 			generic_projection::transfer => ($type instanceof private_value_transfer_type && Lowered_Declarations::owned_text_storage($type))
@@ -67,6 +67,17 @@ final class projection_binding
 				: self::element($plan, $type instanceof enum_type_definition ? $type->storage() : $type, $result && !$plan->fixed_result),
 			generic_projection::storage => self::storage($type),
 		};
+	}
+
+	/** Bind the native table wrapper independently of the row lifetime descriptor. */
+	private static function table(type_definition $type): self
+	{
+		$kind = generic_call_binding::table_policy($type);
+		if ($kind !== 'hash_record' && $kind !== 'hash_record_string') return self::provider(descriptor_role::policy, $kind);
+		$element = $type->collection_element();
+		$row = 'r_' . Lowered_Declarations::symbol($element->name);
+		$table = new table_provider($kind, $row, !Lowered_Declarations::managed_record($element));
+		return new self(new lowered_descriptor(descriptor_role::policy, $table->name(), $table));
 	}
 
 	private static function provider(descriptor_role $role, string $slot): self
@@ -104,7 +115,8 @@ final class projection_binding
 		if ($kind = Scalar_Function_Lowering::collection_slot($type)) return self::provider($role, $kind);
 		if ($owner = Lowered_Declarations::sequence_handle($type)) return self::provider($role, $owner->value);
 		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
-			if ($plan->storage_only || Element_Provider::composed_record($type)) {
+			if ($plan->storage_only || Element_Provider::composed_record($type)
+				|| ($plan->record?->has_members() && vector_storage_kind::plain_slot($type, true))) {
 				$kind = 'r_' . Lowered_Declarations::symbol($type->declaration->name());
 				return new self(new lowered_descriptor($role, $kind), managed_output: $result, output: $result ? $kind : null);
 			}

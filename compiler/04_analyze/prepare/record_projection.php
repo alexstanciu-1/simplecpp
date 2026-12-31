@@ -15,12 +15,16 @@ final class record_projection
 	private array $reads = [];
 	/** @var array<int,true> Struct fields forwarded as exact references, including through sibling methods. */
 	private array $exact = [];
+	/** @var array<int,true> Immediate map reads where a key hit must imply a present payload. */
+	private array $present_values = [];
 	/** @var array<int|string,string> Source parameter or receiver field to its physical table policy. */
 	public private(set) array $tables = [];
 	/** @var array<int|string,int|string> Map declared vector parameters and receiver fields to their element binders. */
 	private array $vectors = [];
 	/** @var array<string,array<int|string,array{?string,int|string}>> Receiver layout to demanded field ordinal, name and type position. */
 	private array $sparse = [];
+	/** @var array<string,array<string,array{int,int|string,bool}>> Field offset, leaf binder and indexed write requirement by row slot and name. */
+	private array $members = [];
 	/** @var array<int|string,true> Physical element positions reachable through a private owner. */
 	private array $owned_slots = [];
 	/** @var array<int|string,int> Copies reserved in this activation only. */
@@ -82,6 +86,24 @@ final class record_projection
 		return true;
 	}
 
+	/** @param array<int|string,type_definition> $binders */
+	public function require_member(ast_field_expression $field, array $binders, bool $write): bool
+	{
+		$slot = Physical_Storage::binding_position($field->receiver->type_def(), $binders);
+		$leaf = Physical_Storage::binding_position($field->type_def(), $binders);
+		$offset = self::member_offset($field);
+		if (!is_string($slot) || $offset === null || $leaf === null || !$this->require_type($field->type_def(), $binders)) return false;
+		$indexed_write = $write && $field->receiver instanceof ast_index_expression;
+		$this->members[$slot][$field->field] = [$offset, $leaf, $indexed_write || ($this->members[$slot][$field->field][2] ?? false)];
+		$this->field_use($field, $binders);
+		return true;
+	}
+
+	public function has_members(): bool
+	{
+		return $this->members !== [];
+	}
+
 	public function write_receiver(): void
 	{
 		$this->mutates_receiver = true;
@@ -92,7 +114,9 @@ final class record_projection
 	{
 		$providers = [];
 		foreach ($this->providers as $name => $projection) $providers[$name] = [$projection->slot, $projection->kind->name];
-		return ['mutates_receiver'=>$this->mutates_receiver, 'places'=>$this->places, 'providers'=>$providers, 'vectors'=>$this->vectors, 'exact'=>$this->exact] + ($this->sparse ? ['sparse'=>$this->sparse] : []);
+		return ['mutates_receiver'=>$this->mutates_receiver, 'places'=>$this->places, 'providers'=>$providers, 'vectors'=>$this->vectors, 'exact'=>$this->exact]
+			+ ($this->members ? ['members'=>$this->members] : [])
+			+ ($this->sparse ? ['sparse'=>$this->sparse] : []) + ($this->present_values ? ['present_values'=>$this->present_values] : []);
 	}
 
 	/** Select only the receiver and input fields actually read by the prepared operations. */
@@ -113,9 +137,28 @@ final class record_projection
 		elseif (!$binder->integer()) $this->providers['read' . $binder->slot] = $binder->projection(generic_projection::delivery);
 	}
 
+	/** @param array<int|string,type_definition> $binders */
+	public function require_present_value(type_definition $type, array $binders): bool
+	{
+		$slot = Physical_Storage::binding_position($type, $binders);
+		if (!is_int($slot)) return false;
+		$this->present_values[$slot] = true;
+		return true;
+	}
+
 	public function read_owner(ast_parameter_declaration $input): void
 	{
 		$this->reads[spl_object_id($input) . '/@owner'] = true;
+	}
+
+	/** A keyed lookup owns a complete row, independent of the selected leaf.
+	 * @param array<int|string,type_definition> $binders */
+	public function snapshot_row(type_definition $type, array $binders): bool
+	{
+		$slot = Physical_Storage::binding_position($type, $binders);
+		if ($slot === null || !$this->require_type($type, $binders)) return false;
+		$this->snapshot($slot);
+		return true;
 	}
 
 	public function snapshot(int|string $slot): void
@@ -153,10 +196,14 @@ final class record_projection
 		return $this->fixed_widths[$slot] ?? $this->limits[$slot] ?? Generic_Capabilities::SLOT_BYTES;
 	}
 
+	/** Forwarding a write can strengthen an existing read without adding any provider. */
 	public function demand_count(): int
 	{
-		$count = count($this->providers) + array_sum($this->limits) + count($this->exact) + (int)$this->mutates_receiver;
+		$count = count($this->providers) + array_sum($this->limits) + count($this->exact) + count($this->present_values) + (int)$this->mutates_receiver;
 		foreach ($this->sparse as $demands) $count += count($demands);
+		foreach ($this->members as $demands) {
+			foreach ($demands as [, , $write]) $count += 1 + (int)$write;
+		}
 		return $count;
 	}
 
@@ -362,6 +409,20 @@ final class record_projection
 			}
 			$this->limits[$parent] = min($this->limits[$parent] ?? $limit, $limit);
 		}
+		foreach ($child->record?->members ?? [] as $slot => $fields) {
+			$row = $edge->arguments[$slot] ?? null;
+			if (!is_string($row) || isset($edge->unbound[$slot])) return false;
+			foreach ($fields as $name => [$offset, $leaf, $write]) {
+				$parent = is_int($leaf) ? ($edge->arguments[$leaf] ?? null) : $leaf;
+				if ($parent === null || isset($edge->unbound[$leaf])) return false;
+				$this->members[$row][$name] = [$offset, $parent, $write || ($this->members[$row][$name][2] ?? false)];
+			}
+		}
+		foreach ($child->record?->present_values ?? [] as $slot => $_) {
+			$parent = $edge->arguments[$slot] ?? null;
+			if (is_int($parent)) $this->present_values[$parent] = true;
+			elseif ($parent === null || !($fixed = Physical_Storage::fixed_provider($parent)) || Resolved_Value::allows_absence($fixed)) return false;
+		}
 		foreach ($child->record?->exact ?? [] as $slot => $_) {
 			$parent = $edge->arguments[$slot] ?? null;
 			if (is_int($parent)) $this->exact[$parent] = true;
@@ -425,6 +486,21 @@ final class record_projection
 		foreach ($this->limits as $slot => $limit) {
 			if (!Physical_Storage::fits_snapshot(self::provider_type($header, $slot, generic_projection::element), $limit)) return false;
 		}
+		foreach ($this->members as $slot => $fields) {
+			$row = self::provider_type($header, $slot, generic_projection::element);
+			if (Resolved_Value::record_layout($row) !== $row || !Element_Provider::writable_product($row)
+				|| !Generic_Capabilities::supports_element($row)) return false;
+			$layout = Physical_Storage::projection_geometry($row);
+			foreach ($fields as $name => [$offset, $leaf, $write]) {
+				$part = self::provider_type($header, $leaf, generic_projection::element);
+				if (($write && !Element_Provider::writable_leaf($part))
+					|| ($layout['offsets'][$name] ?? null) !== $offset || !Physical_Storage::exact_member($part)
+					|| $row->declaration->fields[$name]->type_def() !== $part) return false;
+			}
+		}
+		foreach ($this->present_values as $slot => $_) {
+			if (Resolved_Value::allows_absence(self::binders($header)[$slot])) return false;
+		}
 		foreach ($this->exact as $slot => $_) {
 			$type = self::binders($header)[$slot];
 			if (record_type_definition::struct_field_type($type) !== $type) return false;
@@ -461,6 +537,8 @@ final class record_projection
 	private function supplies_projection(type_definition $type, physical_projection $projection): bool
 	{
 		$slot = $projection->slot;
+		if (isset($this->members[$slot]) && ($projection->kind === generic_projection::stride || $projection->kind === generic_projection::element)
+			&& vector_storage_kind::plain_slot($type, true)) return true;
 		return match ($projection->kind) {
 			generic_projection::initialize => Element_Provider::initialize($type),
 			generic_projection::table, generic_projection::entry => generic_call_binding::table_policy($type) !== null,
@@ -475,6 +553,30 @@ final class record_projection
 	}
 
 	/** STATIC METHODS */
+	/** An indexed row uses the collection's canonical element, independently of the key binder. */
+	public static function row(type_definition $collection): ?record_type_definition
+	{
+		$row = native_index_layout::of($collection) !== null ? $collection->collection_element()
+			: (Resolved_Value::record_layout($collection) === $collection ? $collection->standard_arguments()?->collection_element() : null);
+		return $row && Resolved_Value::record_layout($row) === $row && $row->application && !Collection_Roles::mask($row)
+			&& $row->declaration->is_data ? $row : null;
+	}
+
+	/** Only a fixed prefix can supply a static offset before substitution. Check the actual layout again at binding. */
+	public static function member_offset(ast_field_expression $field): ?int
+	{
+		$row = $field->receiver->type_def();
+		if (Resolved_Value::record_layout($row) !== $row || !$row->application || !$row->declaration->is_data
+			|| $row->base() || !Element_Provider::writable_product($row)) return null;
+		$offset = 0;
+		foreach ($row->declaration->fields as $name => $member) {
+			if ($name === $field->field) return $offset;
+			if (!Physical_Storage::direct_field_word($member->type_def())) return null;
+			$offset += 8;
+		}
+		return null;
+	}
+
 	/** @param array<string,mixed> $data */
 	public static function installed(array $data): self
 	{
@@ -483,7 +585,9 @@ final class record_projection
 		$p->places = $data['places'];
 		$p->vectors = $data['vectors'];
 		$p->sparse = $data['sparse'] ?? [];
+		$p->members = $data['members'] ?? [];
 		$p->exact = $data['exact'];
+		$p->present_values = $data['present_values'] ?? [];
 		$kinds = array_column(generic_projection::cases(), null, 'name');
 		foreach ($data['providers'] as $name => [$slot, $kind]) {
 			if ((!is_int($slot) && !is_string($slot)) || !isset($kinds[$kind]) || !preg_match('/^[a-zA-Z_][a-zA-Z_0-9]*$/D', $name))
@@ -502,7 +606,7 @@ final class record_projection
 		$first = ($fn->parameters[0] ?? null)?->type_def();
 		foreach ($fn->parameters as $parameter) {
 			$type = $parameter->type_def();
-			if ($type instanceof record_type_definition) return true;
+			if ($type instanceof record_type_definition || self::row($type)) return true;
 			// A published Integer binder supplies its address and descriptor. Its HashKey implication alone
 			// does not introduce a projected receiver into the binder-shaped export.
 			if (Generic_Policy::projected_locals() && $type instanceof generic_parameter_type && $type->has_hash_policy()
@@ -546,6 +650,7 @@ final class record_projection
 	 * @param array<int|string,type_definition> $types */
 	private static function children(type_definition $type, string $path, array &$types): void
 	{
+		if ($row = self::row($type)) $types[$path . '_0'] = $row;
 		if (!Collection_Roles::mask($type)) return;
 		foreach ($type->application->arguments as $i => $child) {
 			if (!Collection_Roles::mask($child)) continue;

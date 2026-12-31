@@ -19,10 +19,20 @@ final class collection_word_result implements lowered_operation
 /** A single native entry point per physical table keeps key comparison inside the provider. */
 final class table_provider
 {
-	public const array OPS = ['count', 'empty', 'has', 'read', 'put', 'remove', 'limit', 'next', 'snapshot'];
+	public const array OPS = ['count', 'empty', 'has', 'read', 'put', 'remove', 'limit', 'next', 'snapshot', 'lookup'];
 
-	public function __construct(public private(set) string $kind)
+	public function __construct(public private(set) string $kind, public private(set) ?string $row = null, public private(set) bool $bytes = false)
 	{
+	}
+
+	public function name(): string
+	{
+		return $this->row === null ? $this->kind : $this->kind . '_' . $this->row;
+	}
+
+	public function application(): bool
+	{
+		return in_array($this->kind, ['hash_vector', 'hash_owner', 'hash_callable', 'hash_integer_owner', 'hash_record', 'hash_record_string'], true);
 	}
 }
 
@@ -152,6 +162,38 @@ trait Element_Collections
 		return $address;
 	}
 
+	/** A hit constructs the destination once. A miss leaves it inactive for the fallback. */
+	private function element_lookup(scalar_place $out, ast_binary_expression $value): void
+	{
+		$this->begin_flow();
+		$entry = $value->left;
+		$lookup = prepared_map_lookup::immediate_for($value);
+		if ($lookup) $position = $this->value($lookup->probe);
+		else {
+			$hit = $this->function->place();
+			$this->function->instructions[] = new collection_leaf('lookup', $this->reference($entry->receiver),
+				key: $this->reference($entry->index), output: $out, slot: $hit, stride: $this->element_descriptor($entry->type_def()),
+				policy: $this->table_policy($entry->receiver), word: $this->function->place());
+			$position = $this->function->load($hit);
+		}
+		$missing = $this->label('missing');
+		$done = $this->label('lookup_done');
+		$found = $lookup ? $this->label('found') : $done;
+		$this->function->instructions[] = new lowered_branch('eq', $position, 0, $missing, $found);
+		$this->function->instructions[] = $missing;
+		$this->scoped(fn() => $this->element_construct($out, $value->right));
+		$this->jump($done);
+		if ($lookup) {
+			$this->function->instructions[] = $found;
+			$id = spl_object_id($lookup->read->arguments[0]);
+			$this->locals[$id] = $this->function->define(scalar_opcode::add, [$position, -1]);
+			$this->element_construct($out, $lookup->read);
+			unset($this->locals[$id]);
+			$this->jump($done);
+		}
+		$this->function->instructions[] = $done;
+	}
+
 	/** Select each checked address before reading the final element. */
 	private function collection_access(ast_index_expression $e, scalar_place $out, ?string $copy = null): void
 	{
@@ -170,6 +212,33 @@ trait Element_Collections
 			stride: $this->slot_stride($e->type_def()));
 		$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $out, $slot,
 			$copy ?? $this->element_descriptor($e->type_def()));
+	}
+
+	/** Save the selector once and reacquire storage at each write. An intermediate
+	 * snapshot expires before the following RHS. Only the last result escapes.
+	 * @param list<ast_assignment_statement> $steps */
+	private function indexed_element_result(ast_index_assignment $first, array $steps /** list<ast_assignment_statement> */,
+		scalar_place $result): void
+	{
+		$call = $first->collection_call;
+		$base = $call ? null : $this->reference($first->receiver);
+		$policy = $call ? null : $this->table_policy($first->receiver);
+		$element = $first->value->type_def();
+		if ($call) {
+			if (Physical_Storage::direct_field_word($first->index->type_def())) {
+				$key = $this->function->place();
+				$this->function->store($key, $this->value($first->index));
+			} else $key = $this->element_acquire($first->index, forwarding: true);
+		} else $key = $policy ? $this->reference($first->index) : $this->value($first->index);
+		$this->commit_element_steps([$first, ...$steps], $element, $result, function (scalar_place $slot) use ($element, $call, $base, $policy, $key) {
+			if ($call) {
+				$this->forward_places($call, [], null, saved: [$key, $slot]);
+				return;
+			}
+			$input = $this->slot_input($slot, $element, $policy ? 'entry_' . $policy : null);
+			if ($policy) $this->function->instructions[] = new collection_leaf('put', $base, key: $key, input: $input, policy: $policy);
+			else $this->replace_element_slot($base, $key, $element, $input);
+		});
 	}
 
 	/** Capture a key or index before evaluating the input. Acquire any aliased source before growth. */

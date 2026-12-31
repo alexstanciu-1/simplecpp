@@ -160,7 +160,7 @@ final class Scalar_Cpp
 				} elseif ($projection instanceof lowered_equality) $this->definitions .= Cpp_Generics::equality($name, $projection);
 				if ($projection instanceof table_provider) {
 					$this->module_headers['hashes'] = $this->header('scpp/hashes.hpp');
-					if ($projection->kind === 'hash_owner') $this->uses_application_hashes = true;
+					if ($projection->application()) $this->uses_application_hashes = true;
 					$this->module_headers['generic_table'] ??= file_get_contents(__DIR__ . '/../native/generic_table.hpp');
 				}
 				if ($projection instanceof lowered_element_layout && $projection->owner) $this->uses_owners = true;

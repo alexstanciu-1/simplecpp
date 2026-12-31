@@ -144,8 +144,7 @@ trait Lowered_Control
 	private function apply_slot_mutation(ast_assignment_statement|ast_field_assignment|ast_update_statement $write,
 		scalar_place $slot, type_definition $type, ?ast_local_binding $local = null): int|string
 	{
-		if ($this->integer_element($type)) {
-			$local ??= $write->local_def();
+		if ($local !== null) {
 			$destination = self::destination_provider($local);
 			return $this->integer_mutation($write, $slot, $type, $destination ?? $this->iteration_destination($local), $destination !== null);
 		}
@@ -204,6 +203,8 @@ trait Lowered_Control
 		$after = $this->mutation_tests($expression, count($steps), $reject, $truth, $outer);
 		if ($continuation) $steps = [...$steps, ...$continuation];
 		if (isset($write->branches)) return $this->selected_snapshot($write, $steps, $commit, $after);
+		if ($write instanceof ast_index_assignment && Resolved_Value::shared_payload($base->type_def()) !== null)
+			return $this->indexed_owner_result($write, $base->target, $steps, $after);
 		if (($write instanceof ast_index_assignment || $write instanceof ast_index_compound)
 			&& Lowered_Declarations::owned_text_storage($base->type_def()) !== null) {
 			return $this->indexed_text_result($write, $base->target, steps: $steps, after: $after);
@@ -259,10 +260,11 @@ trait Lowered_Control
 		if ($write::class === ast_update_statement::class && !$steps) return $this->update_local($write);
 		$type = $expression->type_def();
 		$apply = function (scalar_place $slot) use ($write, $steps, $type, $after) {
-			$result = $this->apply_slot_mutation($write, $slot, $type);
+			$local = $this->integer_element($type) ? $write->local_def() : null;
+			$result = $this->apply_slot_mutation($write, $slot, $type, $local);
 			foreach ($steps as $index => $step) {
 				if ($after !== null) $after($index, $result);
-				$result = $this->apply_slot_mutation($step, $slot, $type, $this->integer_element($type) ? $write->local_def() : null);
+				$result = $this->apply_slot_mutation($step, $slot, $type, $local);
 			}
 			return $result;
 		};
@@ -308,7 +310,7 @@ trait Lowered_Control
 		$type = $s->local_def()->type_def();
 		$place = $this->aliases[$s->name] ?? $this->locals[$id];
 		if ($this->integer_element($type)) {
-			return $this->apply_slot_mutation($s, $place, $type);
+			return $this->apply_slot_mutation($s, $place, $type, $s->local_def());
 		} else {
 			// A temporary defined inside an operand scope cannot name a local after that scope ends.
 			if (!$place instanceof scalar_place && $this->depth > 0) $place = $this->locals[$id] = $this->materialize_word($place, $type);

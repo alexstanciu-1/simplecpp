@@ -2288,8 +2288,10 @@ final class Preparation
 		if ($root->field_access !== record_access::inline || !$expression instanceof ast_index_expression
 			|| !$this->prepare_inline_slot($expression)) return false;
 		$type = $target->type_def();
-		// The scalar store binds only a replaceable leaf, independently of any managed siblings.
-		if ($type->scalar_kind() === null || !Physical_Storage::lifetime($type)?->can_replace()) {
+		// An open leaf promises replacement. Recheck the concrete storage on substitution.
+		$replaceable = $type instanceof generic_parameter_type ? $type->promises(Generic_Capabilities::ELEMENT)
+			: Element_Provider::writable_leaf($type);
+		if (!$replaceable) {
 			throw new diagnostic($target->source(), $target->byte_start(), 'Unsupported destination for an inline element field write');
 		}
 		if ($suspends) {
@@ -3274,14 +3276,22 @@ final class Preparation
 		$element = $target->type_def();
 		$roles = Collection_Roles::mask($type);
 		$native = native_index_layout::of($type);
+		// Symbolic collection elements carry a copy and replacement contract.
+		// The operation itself was checked on the writable index before result delivery.
+		$borrowed = $receiver->member_borrow !== null;
+		$symbolic = $element instanceof generic_parameter_type && $element->promises(Generic_Capabilities::ELEMENT)
+			&& $element->supports_value_copy() && !$borrowed;
+		if ($symbolic && $native !== null && $type->write_type() === $element) return;
 		$integer = $element->scalar_kind() === value_kind::integer && $element->integer_fits_int64();
 		$text = $element->scalar_kind() === value_kind::string && $operator !== binary_operator::coalesce;
-		$provider = ($integer || $text) && ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))
+		$owner = $operator === null && !$borrowed && Resolved_Value::shared_payload($element) !== null
+			&& $element->supports_value_copy() && ($native === null || $type->collection_element() === $element);
+		$provider = ($integer || $text || $symbolic || $owner) && ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))
 			&& ($roles & Generic_Capabilities::REPLACE);
 		$fixed = $type instanceof fixed_index_storage_type && Physical_Storage::byte_member($element);
-		$native_result = $native !== null && ($integer || $text)
+		$native_result = $native !== null && ($integer || $text || $owner)
 			&& ($native !== native_index_layout::dense || !Physical_Storage::byte_member($element));
-		if ($receiver->member_borrow !== null) {
+		if ($borrowed) {
 			$key = $native === null ? null : $type->collection_key();
 			$native_result = $native_result && ($element->signed_word_scalar() || $text)
 				&& ($key === null || $key->signed_word_scalar() || $key->scalar_kind() === value_kind::string);

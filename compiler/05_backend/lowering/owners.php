@@ -340,6 +340,57 @@ trait Lowered_Owners
 			scope_source: self::ownership_temporary($s->initializer));
 	}
 
+	/** Keep the incoming owner independent of any reentrant replacement during retirement.
+	 * @param list<ast_storage_write> $steps */
+	private function indexed_owner_result(ast_index_assignment $write, ast_index_expression $target, array $steps,
+		?\Closure $after, ?lowered_label $missing = null, bool $truth = false, ?lowered_label $false = null): scalar_place
+	{
+		$out = $this->empty_shared_slot();
+		$this->scoped(function () use ($write, $target, $steps, $after, $missing, $truth, $false, $out) {
+			$receiver = $target->receiver;
+			$type = $receiver->member_type();
+			$store = $write->collection_call;
+			if ($store) $select = $this->collection_destination($receiver);
+			elseif ($write->prepared_root !== null) $select = $this->nested_collection_selector($receiver, $write->prepared_root);
+			else {
+				$base = $this->collection_place($receiver);
+				$select = static fn() => $base;
+			}
+			$key = $this->hash_key($target->index);
+			$hash = self::owner_hash_kind($type) !== null;
+			$checked = $missing !== null || $false !== null;
+			if ($checked) $this->scoped(function () use ($select, $store, $target, $key, $truth, $missing, $hash, $type, $false) {
+				$table = $select();
+				if ($store) $old = $this->provider_slot($table, $target, $key, $truth ? null : $missing);
+				elseif ($hash) {
+					if ($missing !== null && !$truth) $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$table, $key]), $missing);
+					$old = $this->empty_shared_slot();
+					$this->function->define(scalar_opcode::hash_read, [$table, $key, $old]);
+				} else {
+					$old = $this->function->temporary_place('shared');
+					$this->sequence_op(sequence_action::select, $type, $table, $old, $key);
+				}
+				if ($missing !== null) $this->test_destination($target, $old, $missing, $truth);
+				if ($false !== null) $this->test_destination($target, $old, $false, true);
+			});
+			foreach ([$write, ...$steps] as $i => $step) {
+				$conversion = $i === 0 ? $store?->conversion(1) ?? $step->conversion() : $step->conversion();
+				$this->assign_owner($out, $step->value, $conversion);
+				$table = $select();
+				if ($store) {
+					if ($checked && $target->position_probe !== null) $this->provider_slot($table, $target, $key);
+					$this->emit_bound_call($store, $this->published_direct_signature($store), null, $table, null, null, [$key, $out]);
+				} elseif ($hash) {
+					if ($checked) $this->scoped(fn() => $this->function->define(scalar_opcode::hash_read, [$table, $key, $this->empty_shared_slot()]));
+					$this->function->define(scalar_opcode::hash_set, [$table, $key, $out]);
+				} else $this->sequence_op(sequence_action::set, $type, $table, $out, $key);
+				$checked = true;
+				if ($after !== null) $after($i, $out);
+			}
+		});
+		return $out;
+	}
+
 	/** Replace a local or borrowed owner slot after the prepared check succeeds. */
 	private function assign_owner(scalar_place $slot, ast_expression $value, int $conversion /** uint16 */): void
 	{

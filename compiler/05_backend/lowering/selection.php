@@ -862,6 +862,8 @@ trait Lowered_Selection
 			$tail = array_map(fn($step) => $step->branches?->operation($leaf) ?? $step, $steps);
 			if ($leaf instanceof ast_index_expression && $text) {
 				$value = $this->indexed_text_result($write, $leaf, $missing, $truth, $false, $tail, $after);
+			} elseif ($leaf instanceof ast_index_expression && $owner) {
+				$value = $this->indexed_owner_result($write, $leaf, $tail, $after, $missing, $truth, $false);
 			} elseif ($leaf instanceof prepared_mutation) {
 				$value = $this->mutation_snapshot($leaf, $commit, [$write, ...$tail], $missing ?? $false, $truth || $false !== null, $after);
 			} else {

@@ -46,7 +46,7 @@ final class Scalar_Llvm
 	private array $defined = [];
 	/** @var array<string,scalar_signature> */
 	private array $called = [];
-	/** @var array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Structural_Dump|lowered_source_path|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
+	/** @var array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|Llvm_Record_Table|Llvm_Table_Policy|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Structural_Dump|lowered_source_path|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> Published native calls requiring a C ABI adapter. */
 	public array $runtime_calls = [];
 	private bool $uses_stack_scopes = false;
 	private bool $uses_pack = false;
@@ -220,6 +220,7 @@ final class Scalar_Llvm
 				continue;
 			}
 			if ($projection instanceof table_provider) {
+				if ($projection->row !== null) $this->runtime_calls[$kind] = new Llvm_Table_Policy($projection, $this->layouts);
 				$this->definitions .= Llvm_Generics::table($projection, $unit->visibility !== null);
 				continue;
 			}
@@ -769,7 +770,7 @@ final class Scalar_Llvm
 	/** STATIC METHODS */
 	/**
 	 * Emit each used adapter once across all source units.
-	 * @param array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Structural_Dump|lowered_source_path|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
+	 * @param array<string,Llvm_Field_Adapter|lowered_position_index|lowered_runtime_call|lowered_json_record_decode|Llvm_Record_Table|Llvm_Table_Policy|Llvm_Stored_Value|Llvm_Structural_Export|Llvm_Structural_Dump|lowered_source_path|Llvm_Native_Sequence_Element|Llvm_Native_Optional_Hash> $calls
 	 */
 	public static function runtime_adapters(array $calls): string
 	{
@@ -894,10 +895,11 @@ CPP;
 				$bodies .= $binding->adapter(str_starts_with($symbol, 'g_buffer_'));
 				continue;
 			}
-			if ($binding instanceof Llvm_Record_Table) {
-				$headers['record_table'] = Native_Record_Table::header();
-				if ($binding->table->optional) $headers['stored_optional'] ??= file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
-				$bodies .= $binding->adapter();
+			if ($binding instanceof Llvm_Record_Table || $binding instanceof Llvm_Table_Policy) {
+				$headers['record_table'] ??= Native_Record_Table::header();
+				if ($binding instanceof Llvm_Record_Table && $binding->table->optional)
+					$headers['stored_optional'] ??= file_get_contents(__DIR__ . '/../native/stored_optional.hpp');
+				$bodies .= $binding->adapter($headers);
 				continue;
 			}
 			if ($binding->access === native_access::construct) $native_values[$binding->result->type] = true;

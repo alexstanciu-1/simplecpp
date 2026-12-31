@@ -186,11 +186,19 @@ trait Scalar_Llvm_Function
 			}
 			if ($s->word) {
 				$word = self::operand($s->word);
+				$read = "%$id.small";
+				$status = '';
+				if ($s->op === 'lookup') {
+					$read = "%$id.narrow_hit";
+					$slot = self::operand($s->slot);
+					$status = "  %$id.hit = icmp ne ptr %$id, null\n  %$id.present = zext i1 %$id.hit to i64\n"
+						. "  store i64 %$id.present, ptr $slot\n  $read = and i1 %$id.hit, %$id.small\n";
+				}
 				$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 				return "  %$id.width = load i64, ptr %$s->stride\n  %$id.small = icmp ult i64 %$id.width, 8\n"
 					. "  %$id.sink = select i1 %$id.small, ptr $word, ptr $out\n"
 					. $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr null, ptr %$id.sink)", $id, $actions)
-					. "  %$id.bytes = select i1 %$id.small, i64 %$id.width, i64 0\n"
+					. $status . "  %$id.bytes = select i1 $read, i64 %$id.width, i64 0\n"
 					. "  call void @llvm.memmove.p0.p0.i64(ptr $out, ptr $word, i64 %$id.bytes, i1 false)\n";
 			}
 			return $flow->call("ptr %{$s->policy}(i64 $op, ptr $base, i64 $index, ptr $key, ptr $input, ptr $out)", $s->slot?->name ?? $id, $actions);
