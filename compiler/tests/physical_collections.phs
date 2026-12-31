@@ -116,4 +116,22 @@ $values vector<int> = [4];
 $values[access_key()]+=change_vector($values);
 $values[0]++;
 echo $values[0];
+
+// Both managed children must use their own descriptors during forward retirement.
+struct Detail {
+    public string $name = "a rather long string that lives outside inline storage";
+    public int $id = 4;
+}
+struct Row {
+    public Detail $first;
+    public Detail $second;
+    public function __destruct() { echo "D", $this->first->id; }
+}
+$original Row;
+$nested_map hash<Row,string> = [];
+$nested_map["a"] = $original;
+$original->first->id = 7;
+$nested_map["b"] = $original;
+echo $nested_map["a"]->second->id;
+$nested_map->clear();
 return 0;

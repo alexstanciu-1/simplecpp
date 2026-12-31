@@ -92,6 +92,8 @@ final class Llvm2_Renderer
 	private array $globals = [];
 	/** @var array<string,scalar_signature> */
 	private array $imports = [];
+	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|true> */
+	private array $descriptors;
 	private Runtime_Requirements $requirements;
 	private ?generic_visibility $visibility;
 
@@ -107,6 +109,7 @@ final class Llvm2_Renderer
 	{
 		$facts = Llvm2_Target::facts();
 		$this->requirements = $unit->requirements;
+		$this->descriptors = $unit->descriptors;
 		$this->records = $unit->provider_layouts;
 		$this->cursor_plans = $unit->cursor_plans;
 		if ($unit->record_providers) {

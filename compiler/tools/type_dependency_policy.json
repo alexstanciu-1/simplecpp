@@ -1943,6 +1943,442 @@
                 ["type_availability::regex_callback_role", "instanceof", {"library_collection": 1}],
                 ["type_availability::regex_callback_role", "name", {"scalar": 1}]
             ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/curl.php",
+            "category": "external-abi",
+            "reason": "Capture text lifetimes and word status for transfer handles.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/curl/check.py",
+            "sites": [
+                ["Llvm2_Curl::curl_capture", "name", {"string": 1}],
+                ["Llvm2_Curl::curl_lifecycle", "name", {"i64": 1, "string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/datetime.php",
+            "category": "external-abi",
+            "reason": "Match calendar, timestamp and sleep word operands and date text output.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/datetime_utc/check.py",
+            "sites": [
+                ["Llvm2_Datetime::datetime_calendar", "name", {"i64": 2}],
+                ["Llvm2_Datetime::datetime_date_calendar", "name", {"i64": 1}],
+                ["Llvm2_Datetime::datetime_mktime", "name", {"i64": 2}],
+                ["Llvm2_Datetime::datetime_sleep_chunk", "name", {"i64": 1}],
+                ["Llvm2_Datetime::datetime_strtotime", "name", {"i64": 2, "string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/fcgi.php",
+            "category": "external-abi",
+            "reason": "Match the FastCGI text argument ABI.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/fcgi/check.py",
+            "sites": [
+                ["Llvm2_Fcgi::fcgi", "name", {"string": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/filesystem.php",
+            "category": "external-abi",
+            "reason": "Check text, stat word and write status transports.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/filesystem_read/check.py",
+            "sites": [
+                ["Llvm2_Filesystem::filesystem_mutation", "name", {"i64": 1, "string": 1}],
+                ["Llvm2_Filesystem::filesystem_owned_text", "name", {"string": 2}],
+                ["Llvm2_Filesystem::filesystem_stat_words", "name", {"i64": 2, "string": 1}],
+                ["Llvm2_Filesystem::filesystem_status", "name", {"i64": 1, "string": 1}],
+                ["Llvm2_Filesystem::filesystem_words", "name", {"i64": 1}],
+                ["Llvm2_Filesystem::filesystem_write", "name", {"i64": 1, "string": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/filesystem_pin.php",
+            "category": "external-abi",
+            "reason": "File locking uses a word status.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/filesystem_pin/check.py",
+            "sites": [
+                ["Llvm2_Filesystem_Pin::filesystem_lock", "name", {"i64": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/filesystem_scan_bridge.php",
+            "category": "external-abi",
+            "reason": "Directory scan exports carry word and text arguments.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/filesystem_scan/check.py",
+            "sites": [
+                ["Llvm2_Filesystem_Scan_Bridge::filesystem_scan_call", "name", {"i64": 2, "string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/io_stdout.php",
+            "category": "external-abi",
+            "reason": "Select the target stream accessor ABI and match output flags and text places.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/io_stdout/check.py",
+            "sites": [
+                ["Llvm2_Io_Stdout::form_stderr_warning", "name", {"string": 1}],
+                ["Llvm2_Io_Stdout::io_stdout_flag", "name", {"i64": 1}],
+                ["Llvm2_Io_Stdout::io_stdout_write", "name", {"i64": 1, "string": 1}],
+                ["Llvm2_Io_Stdout::load_std_stream", "name", {"accessor": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/io_stream_owner.php",
+            "category": "external-abi",
+            "reason": "Check owned stream read and write slot layouts.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/io_stream_owner/check.py",
+            "sites": [
+                ["Llvm2_Io_Stream_Owner::io_stream_owner", "name", {"i64": 2, "string": 2}],
+                ["Llvm2_Io_Stream_Owner::io_stream_read", "name", {"string": 1}],
+                ["Llvm2_Io_Stream_Owner::io_stream_write", "name", {"string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/io_unix.php",
+            "category": "external-abi",
+            "reason": "Check socket and receive argument layouts.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/io_unix_endpoint/check.py",
+            "sites": [
+                ["Llvm2_Io_Unix::io_unix", "name", {"string": 1}],
+                ["Llvm2_Io_Unix::io_unix_receive", "name", {"string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/mysqli.php",
+            "category": "external-abi",
+            "reason": "Match native text and compact word ID buffers and require published private box services for parameter capture.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/mysqli/check.py",
+            "sites": [
+                ["Llvm2_MySqli::mysqli_connector", "name", {"i64": 2}],
+                ["Llvm2_MySqli::mysqli_connector", "static-call", {"inline_box_type_definition::has_private_materialized": 2}],
+                ["Llvm2_MySqli::mysqli_text_input", "name", {"string": 1}],
+                ["Llvm2_MySqli::mysqli_values_capture", "name", {"i64": 1}],
+                ["Llvm2_MySqli::mysqli_values_capture", "static-call", {"inline_box_type_definition::has_private_packed_history": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/process_child.php",
+            "category": "external-abi",
+            "reason": "Check the child launch text bridge.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/process_child/check.py",
+            "sites": [
+                ["Llvm2_Process_Child::process_child", "name", {"string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/process_current_rss.php",
+            "category": "external-abi",
+            "reason": "Current memory usage returns a machine word.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/process_peak_rss/check.py",
+            "sites": [
+                ["Llvm2_Process_Current_Rss::process_current_rss_pages", "name", {"i64": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/process_peak_rss.php",
+            "category": "external-abi",
+            "reason": "Peak memory usage returns a machine word.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/process_peak_rss/check.py",
+            "sites": [
+                ["Llvm2_Process_Peak_Rss::process_peak_rss_kib", "name", {"i64": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/process_shell.php",
+            "category": "external-abi",
+            "reason": "The shell bridge has fixed word status and text arguments.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/process_shell/check.py",
+            "sites": [
+                ["Llvm2_Process_Shell::process_shell", "name", {"i64": 2, "string": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/regex.php",
+            "category": "external-abi",
+            "reason": "Check PCRE2 JIT, capture and search transport against the native declarations.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/regex/check.py",
+            "sites": [
+                ["Llvm2_Regex::regex_captures", "name", {"string": 1}],
+                ["Llvm2_Regex::regex_jit_available", "name", {"i64": 1}],
+                ["Llvm2_Regex::regex_search", "name", {"i64": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/ui.php",
+            "category": "external-abi",
+            "reason": "The GTK bridge requires text storage.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/ui/check.py",
+            "sites": [
+                ["Llvm2_Ui::ui_gtk", "name", {"string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/webview.php",
+            "category": "external-abi",
+            "reason": "The host bridge requires text storage.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/webview/check.py",
+            "sites": [
+                ["Llvm2_Webview::webview_host", "name", {"string": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/worker_archive.php",
+            "category": "external-abi",
+            "reason": "Verify exact canonical word and boolean signature of the pinned probe export.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/workers_authored/check.py",
+            "sites": [
+                ["Llvm2_Worker_Archive::archive", "registry", {"type_registry::boolean": 1, "type_registry::integer": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/target.php",
+            "category": "external-abi",
+            "reason": "Pin private boxed services and diagnostic availability to the target ABI profile.",
+            "contract": "specs/native_abi.md",
+            "fixture": "runtime_2/qualification/boxed_policy/check.py",
+            "sites": [
+                ["Llvm2_Target::abi", "static-call", {"inline_box_type_definition::has_private_json_probe": 1, "inline_box_type_definition::has_private_materialized": 1, "inline_box_type_definition::has_private_owned_text": 1, "inline_box_type_definition::has_private_packed_history": 1, "inline_box_type_definition::has_private_string_keys": 1}],
+                ["Llvm2_Target::boxed_json_diagnostics", "static-call", {"inline_box_type_definition::has_private_json_probe": 1, "inline_box_type_definition::has_private_materialized": 1, "inline_box_type_definition::has_private_packed_history": 1}],
+                ["Llvm2_Target::services", "static-call", {"inline_box_type_definition::has_private_json_probe": 1, "inline_box_type_definition::has_private_materialized": 1, "inline_box_type_definition::has_private_packed_history": 2}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/boxed.php",
+            "category": "physical",
+            "reason": "Resolve scalar table tags, text buffers and authorized private table and history operations.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "runtime_2/qualification/boxed_policy/check.py",
+            "sites": [
+                ["Llvm2_Inline_Boxes::inline_box_instruction", "static-call", {"inline_box_type_definition::has_private_tables": 1}],
+                ["Llvm2_Inline_Boxes::inline_box_to_string", "name", {"float64": 1, "int64": 1, "string": 1}],
+                ["Llvm2_Inline_Boxes::private_boxed_calculation", "name", {"string": 1}],
+                ["Llvm2_Inline_Boxes::private_boxed_concat", "name", {"string": 2}],
+                ["Llvm2_Inline_Boxes::private_boxed_cross_family", "static-call", {"inline_box_type_definition::has_private_packed_history": 1}],
+                ["Llvm2_Inline_Boxes::private_boxed_extract", "static-call", {"inline_box_type_definition::has_private_packed_history": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/boxed_tables.php",
+            "category": "physical",
+            "reason": "Check key and value transports plus distinct JSON, history, materialization and key service grants.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "runtime_2/qualification/boxed_policy/check.py",
+            "sites": [
+                ["Llvm2_Private_Boxed_Tables::private_boxed_call", "name", {"i64": 1}],
+                ["Llvm2_Private_Boxed_Tables::private_boxed_call", "static-call", {"inline_box_type_definition::has_private_materialized": 1, "inline_box_type_definition::has_private_packed_history": 1}],
+                ["Llvm2_Private_Boxed_Tables::private_boxed_instruction", "static-call", {"inline_box_type_definition::has_private_string_keys": 2}],
+                ["Llvm2_Private_Boxed_Tables::private_boxed_json_call", "static-call", {"inline_box_type_definition::has_private_json_probe": 1}],
+                ["Llvm2_Private_Boxed_Tables::private_boxed_key", "name", {"string": 1}],
+                ["Llvm2_Private_Boxed_Tables::private_boxed_key_operations", "static-call", {"inline_box_type_definition::has_private_owned_text": 1, "inline_box_type_definition::has_private_string_keys": 1}],
+                ["Llvm2_Private_Boxed_Tables::private_boxed_keyed_boolean", "static-call", {"inline_box_type_definition::has_private_materialized": 1}],
+                ["Llvm2_Private_Boxed_Tables::private_boxed_tables", "static-call", {"inline_box_type_definition::has_private_json_probe": 1, "inline_box_type_definition::has_private_materialized": 1}],
+                ["Llvm2_Private_Boxed_Tables::private_materialized_tables", "static-call", {"inline_box_type_definition::has_private_packed_history": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/dump_box.php",
+            "category": "physical",
+            "reason": "The public dump label distinguishes object(dynamic) and array. The implementation requires the packed table grant.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "runtime_2/qualification/boxed_policy/check.py",
+            "sites": [
+                ["Llvm2_Dump_Box::dump_box", "name", {"dynamic": 1}],
+                ["Llvm2_Dump_Box::dump_box", "static-call", {"inline_box_type_definition::has_private_packed_history": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/cooperative_words.php",
+            "category": "physical",
+            "reason": "A suspended frame retains text places and transfers unique owners.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "runtime_2/qualification/cooperative_words/check.py",
+            "sites": [
+                ["Llvm2_Cooperative_Words::word_frame_begin", "name", {"string": 3}],
+                ["Llvm2_Cooperative_Words::word_frame_destroy", "name", {"string": 1}],
+                ["Llvm2_Cooperative_Words::word_frame_operation", "name", {"unique": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/parallel.php",
+            "category": "physical",
+            "reason": "Validate the worker segment slot, range and borrowed text stride.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "runtime_2/qualification/workers_authored/check.py",
+            "sites": [
+                ["Llvm2_Parallel::balanced_segment_range", "name", {"ir_segment_range": 1}],
+                ["Llvm2_Parallel::caller_grant_element", "name", {"string": 1}],
+                ["Llvm2_Parallel::caller_segment_element", "name", {"string": 1}],
+                ["Llvm2_Parallel::caller_segment_slot", "name", {"string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/entry.php",
+            "category": "physical",
+            "reason": "Use the nullable text destination for environment lookup.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "runtime_2/qualification/io_stdout/check.py",
+            "sites": [
+                ["Llvm2_Entry::entry_environment", "name", {"nullable_string": 1, "string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/text_result.php",
+            "category": "physical",
+            "reason": "Indirect text and boxed payloads have separate lifetime operations.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "runtime_2/qualification/io_stdout/check.py",
+            "sites": [
+                ["Llvm2_Text_Result::indirect_result_ops", "name", {"string": 1}],
+                ["Llvm2_Text_Result::indirect_result_type", "name", {"string": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/buffers.php",
+            "category": "physical",
+            "reason": "Buffer transfer and native output recipes use compact word, string or builder slots.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_collections.py",
+            "sites": [
+                ["Llvm2_Buffers::native_byte_output", "name", {"i64": 1}],
+                ["Llvm2_Buffers::native_record_output", "name", {"i64": 1}],
+                ["Llvm2_Buffers::transfer", "name", {"string": 1, "string_parts_builder": 2, "text_builder": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/descriptors.php",
+            "category": "physical",
+            "reason": "Bind callback frame tags and the word commit slot in the shared calling convention.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                ["Llvm2_Descriptors::bind_shared_callbacks", "name", {"callback": 1, "function": 2}],
+                ["Llvm2_Descriptors::commit_element", "name", {"i64": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/generators.php",
+            "category": "physical",
+            "reason": "Frame capture and yield recipes distinguish text ownership, unique transfer and the byte slot.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/lowered_ir_suspension.py",
+            "sites": [
+                ["Llvm2_Generators::cursor_boxed_slot", "name", {"string": 1}],
+                ["Llvm2_Generators::cursor_commit_key", "name", {"string": 1}],
+                ["Llvm2_Generators::cursor_fail", "name", {"string": 1}],
+                ["Llvm2_Generators::cursor_frame", "name", {"string": 1}],
+                ["Llvm2_Generators::cursor_local_owner_write", "name", {"unique": 1}],
+                ["Llvm2_Generators::cursor_open_mixed_capture", "name", {"string": 1}],
+                ["Llvm2_Generators::cursor_open_owned_captures", "name", {"string": 1}],
+                ["Llvm2_Generators::cursor_slot_type", "name", {"string": 1}],
+                ["Llvm2_Generators::cursor_yield", "name", {"u8": 1}],
+                ["Llvm2_Generators::generator", "name", {"string": 1, "unique": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/keys.php",
+            "category": "physical",
+            "reason": "The published fingerprint implementation consumes lowered text and unsigned word tags.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_collections.py",
+            "sites": [
+                ["Llvm2_Keys::published_word_fingerprint", "name", {"string": 1, "u64": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/nullable.php",
+            "category": "physical",
+            "reason": "Match the boolean text opcode and optional text slot.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/exception_presence.py",
+            "sites": [
+                ["Llvm2_Nullable::nullable_instruction", "name", {"ir_bool_text": 3, "nullable_string": 3}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/ownership.php",
+            "category": "physical",
+            "reason": "Select prepared member layout, weak identity, builder destruction and private boxed cleanup.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_collections.py",
+            "sites": [
+                ["Llvm2_Ownership::cleanup_actions", "name", {"string_parts_builder": 1, "text_builder": 1}],
+                ["Llvm2_Ownership::cleanup_actions", "static-call", {"inline_box_type_definition::has_private_tables": 1}],
+                ["Llvm2_Ownership::empty_members", "name", {"string": 1}],
+                ["Llvm2_Ownership::final_release", "name", {"string": 1}],
+                ["Llvm2_Ownership::inline_drop", "name", {"string": 1}],
+                ["Llvm2_Ownership::member_type", "name", {"string": 1}],
+                ["Llvm2_Ownership::weak_identity_word", "name", {"weak": 1}],
+                ["Llvm2_Ownership::write_owner", "name", {"weak": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/renderer.php",
+            "category": "physical",
+            "reason": "Render lowered opcodes, callable tags and slot layout, including global cleanup and required private table grants.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                ["Llvm2_Renderer::body", "name", {"cursor_frame": 1, "element": 2, "exception": 1, "f64": 1, "file_link": 1, "i64": 1, "pending": 1, "sequence": 1, "shared": 1, "string": 1, "string_parts_builder": 1, "text_builder": 1, "u64": 1, "unique": 1, "weak": 1}],
+                ["Llvm2_Renderer::global_cleanup", "name", {"dynamic": 1, "nullable_string": 1, "shared": 1, "string": 1}],
+                ["Llvm2_Renderer::global_definition", "name", {"f64": 1, "i64": 1}],
+                ["Llvm2_Renderer::instruction", "name", {"callback": 1, "method": 1}],
+                ["Llvm2_Renderer::instruction", "predicate", {"is_boxed": 1}],
+                ["Llvm2_Renderer::leave", "name", {"string_parts_builder": 1, "text_builder": 1}],
+                ["Llvm2_Renderer::leave", "static-call", {"inline_box_type_definition::has_private_tables": 1}],
+                ["Llvm2_Renderer::operation", "name", {"i64": 2, "sequence": 1, "shared": 1, "string": 3, "string_parts_builder": 2, "text_builder": 2, "weak": 1}],
+                ["Llvm2_Renderer::operation", "static-call", {"inline_box_type_definition::has_private_tables": 1}],
+                ["Llvm2_Renderer::signature", "name", {"function": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/returns.php",
+            "category": "physical",
+            "reason": "The direct return convention checks the lowered word slot.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_integer.py",
+            "sites": [
+                ["Llvm2_Return::finish", "name", {"i64": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/root_error.php",
+            "category": "physical",
+            "reason": "Check the retained exception place for the root error instruction.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/exception_presence.py",
+            "sites": [
+                ["Llvm2_Root_Error::root_error_instruction", "name", {"exception": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/text.php",
+            "category": "physical",
+            "reason": "Choose text, nullable and builder slot initialization, access and output recipes.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_collections.py",
+            "sites": [
+                ["Llvm2_Text::builder_init", "name", {"text_builder": 1}],
+                ["Llvm2_Text::builder_ops", "name", {"text_builder": 1}],
+                ["Llvm2_Text::constant_read", "name", {"string": 1}],
+                ["Llvm2_Text::global_text_definition", "name", {"nullable_string": 1}],
+                ["Llvm2_Text::published_text", "name", {"string": 1}]
+            ]
         }
     ]
 }

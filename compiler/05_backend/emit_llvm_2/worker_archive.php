@@ -35,8 +35,8 @@ final class Llvm2_Worker_Archive
 		$probe = $package->exports['func:runtime_workers\\worker_word_probe'] ?? null;
 		if (count($package->exports) !== 1 || $package->records || count($package->artifacts) !== 1
 			|| !in_array(Runtime_Requirements::WORKER_BATCH, $package->services ?? [], true)
-			|| !$probe instanceof library_function || $probe->parameters !== [type_int64::instance(), type_bool::instance()]
-			|| $probe->return_type_def() !== type_int64::instance() || $probe->is_reference(0) || $probe->is_const_reference(0)
+			|| !$probe instanceof library_function || $probe->parameters !== [type_registry::integer(), type_registry::boolean()]
+			|| $probe->return_type_def() !== type_registry::integer() || $probe->is_reference(0) || $probe->is_const_reference(0)
 			|| $probe->is_reference(1) || $probe->is_const_reference(1)) {
 			throw new \RuntimeException('Incompatible Runtime 2 worker archive');
 		}

@@ -6,6 +6,17 @@ namespace scpp\compiler;
 /** Private boxed tables use the target's shared control and one ordered row buffer. */
 trait Llvm2_Private_Boxed_Tables
 {
+	/** The table ABI uses one bit for both copy-on-write and bootstrapping a null root. */
+	private static function private_boxed_cow(string $family): int /** uint8 */
+	{
+		$policy = type_registry::INLINE_BOXED_SCALARS['families'][$family] ?? null;
+		return match ([$policy['copy'] ?? null, $policy['null_write'] ?? null]) {
+			['cow', 'bootstrap'] => 1,
+			['shared_container_identity', 'reject'] => 0,
+			default => throw new \LogicException("Unqualified Runtime 2 boxed table policy for $family"),
+		};
+	}
+
 	/** Adapt the same retained slot operations to the existing range descriptor. */
 	private function boxed_element_ops(): string
 	{
@@ -83,13 +94,13 @@ IR;
 				$this->private_boxed_tables();
 				[$key_source, $key_args] = $this->private_boxed_key($step->arguments[1], $id);
 				$value = $step->arguments[2];
-				$mixed = (int)($step->arguments[0]->type === 'mixed');
+				$cow = self::private_boxed_cow($step->arguments[0]->type);
 				$text_key = (int)($step->arguments[1] instanceof scalar_place);
 				$fresh_append = $step->arguments[3] ?? 0;
 				$operand = self::operand($value);
 				$input = $value instanceof scalar_place ? "  $id.value = load %boxed.value, ptr $operand\n"
 					: "  $id.value = insertvalue %boxed.value {i64 {$tags['int64']}, i64 0, i64 0}, i64 $operand, 1\n";
-				return $key_source . $input . "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, i1 false, i1 $fresh_append, $key_args, %boxed.value $id.value)\n"
+				return $key_source . $input . "  $id.state = call i64 @boxed.set(ptr $slot, i1 $cow, i1 $text_key, i1 false, i1 $fresh_append, $key_args, %boxed.value $id.value)\n"
 					. $this->private_boxed_check("$id.state", $id);
 			case scalar_opcode::box_size:
 				$this->private_boxed_tables();
@@ -135,7 +146,7 @@ IR;
 		$this->private_boxed_tables();
 		$text = $inserts = '';
 		$slot = self::operand($step->out);
-		$mixed = (int)($step->out->type === 'mixed');
+		$cow = self::private_boxed_cow($step->out->type);
 		foreach ($step->entries as $i => [$key, $value]) {
 			$row = "$id.$i";
 			[$normalize, $key_args] = $this->private_boxed_key($key, $row, true);
@@ -143,7 +154,7 @@ IR;
 			$text_key = (int)($key instanceof scalar_place);
 			$operand = self::operand($value);
 			$inserts .= "  $row.value = load %boxed.value, ptr $operand\n"
-				. "  $row.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $text_key, i1 true, i1 false, $key_args, %boxed.value $row.value)\n"
+				. "  $row.state = call i64 @boxed.set(ptr $slot, i1 $cow, i1 $text_key, i1 true, i1 false, $key_args, %boxed.value $row.value)\n"
 				. $this->private_boxed_check("$row.state", $row);
 		}
 		return $text . $this->private_boxed_container($slot, count($step->entries), "$id.table") . $inserts;
@@ -156,7 +167,7 @@ IR;
 	{
 		$this->private_boxed_tables();
 		$parent = self::operand($path->root);
-		$mixed = (int)($path->root->type === 'mixed');
+		$cow = self::private_boxed_cow($path->root->type);
 		$text = '';
 		$updates = [];
 		$keys = $path->keys;
@@ -166,9 +177,9 @@ IR;
 			$child = self::operand($path->children[$i]);
 			[$normalize, $key_args] = $this->private_boxed_key($key, $row);
 			$text .= $normalize . $this->private_boxed_path_child($parent, $key_args, $child, $row, $i === 0);
-			if ($publish && $mixed) {
+			if ($publish && $cow) {
 				$updates[] = $this->private_boxed_path_publish($parent, $key_args, $key instanceof scalar_place,
-					$child, $mixed, "$id.write.$i");
+					$child, $cow, "$id.write.$i");
 			}
 			$parent = $child;
 		}
@@ -189,12 +200,12 @@ IR;
 			. "  call void @retain(ptr $id.owner)\n  store %boxed.value $leaf.child, ptr $slot\n";
 	}
 
-	/** Mixed alone can bootstrap a null binding. Every other receiver needs a table before fallback. */
+	/** Only the copy-on-write table protocol bootstraps a null binding. Every other receiver needs a table before fallback. */
 	private function private_boxed_path_presence(lowered_inline_box_path $path, string $parent, string $key,
 		string $slot, string $id): string
 	{
 		$label = substr($id, 1);
-		$bootstrap = !$path->children && $path->root->type === 'mixed';
+		$bootstrap = !$path->children && self::private_boxed_cow($path->root->type);
 		$text = '';
 		if ($bootstrap) {
 			$text = "  $id.root = load %boxed.value, ptr $parent\n"
@@ -216,26 +227,26 @@ IR;
 		return $bootstrap ? $text . "  br label %$label.done\n$label.done:\n" : $text;
 	}
 
-	/** Descend again after RHS completion. Mixed publishes private copies back from the leaf. */
+	/** Descend again after RHS completion. Publish detached copies back from the leaf. */
 	private function private_boxed_path_store(lowered_inline_box_path_store $step, string $id): string
 	{
 		[$text, $parent, $key, $text_key, $updates] = $this->private_boxed_path_address($step->path, $id, true, $step->append);
-		$mixed = (int)($step->path->root->type === 'mixed');
+		$cow = self::private_boxed_cow($step->path->root->type);
 		$value = self::operand($step->value);
-		if ($step->append) $text .= $this->private_boxed_path_append($parent, $value, $mixed, "$id.leaf");
+		if ($step->append) $text .= $this->private_boxed_path_append($parent, $value, $cow, "$id.leaf");
 		else {
 			if ($step->require_leaf) $text .= $this->private_boxed_require($parent, $key, "$id.recheck");
-			$text .= $this->private_boxed_path_publish($parent, $key, $text_key, $value, $mixed, "$id.leaf");
+			$text .= $this->private_boxed_path_publish($parent, $key, $text_key, $value, $cow, "$id.leaf");
 		}
 		return $text . implode('', array_reverse($updates));
 	}
 
 	/** Derive the new key from the reached post-RHS table, then reuse checked insertion. */
-	private function private_boxed_path_append(string $parent, string $value, int $mixed /** uint8 */, string $id): string
+	private function private_boxed_path_append(string $parent, string $value, int $cow /** uint8 */, string $id): string
 	{
 		$this->private_boxed_append_helper();
 		return "  $id.value = load %boxed.value, ptr $value\n"
-			. "  $id.state = call i64 @boxed.append(ptr $parent, i1 $mixed, %boxed.value $id.value)\n"
+			. "  $id.state = call i64 @boxed.append(ptr $parent, i1 $cow, %boxed.value $id.value)\n"
 			. $this->private_boxed_check("$id.state", $id);
 	}
 
@@ -334,11 +345,11 @@ IR;
 
 	/** The selected key already owns any bytes needed by this checked insertion. */
 	private function private_boxed_path_publish(string $parent, string $key_args, bool $text, string $value,
-		int $mixed /** uint8 */, string $id): string
+		int $cow /** uint8 */, string $id): string
 	{
 		$text_key = (int)$text;
 		return "  $id.value = load %boxed.value, ptr $value\n"
-			. "  $id.state = call i64 @boxed.set(ptr $parent, i1 $mixed, i1 $text_key, i1 false, i1 false, $key_args, %boxed.value $id.value)\n"
+			. "  $id.state = call i64 @boxed.set(ptr $parent, i1 $cow, i1 $text_key, i1 false, i1 false, $key_args, %boxed.value $id.value)\n"
 			. $this->private_boxed_check("$id.state", $id);
 	}
 
@@ -729,14 +740,14 @@ IR;
 				return $this->private_boxed_boolean_result($step, $id, "call {i64,i64} @boxed.empty(ptr $slot)");
 			case 'clear':
 				$this->private_boxed_tables();
-				$mixed = (int)($source->type === 'mixed');
-				return "  $id.state = call i64 @boxed.clear(ptr $slot, i1 $mixed)\n"
+				$cow = self::private_boxed_cow($source->type);
+				return "  $id.state = call i64 @boxed.clear(ptr $slot, i1 $cow)\n"
 					. $this->private_boxed_check("$id.state", $id);
 			case 'boxed.insert_cursor_entry':
 				$this->private_boxed_tables();
 				$key = self::operand($step->arguments[1]->value);
 				$value = self::operand($step->arguments[2]->value);
-				$mixed = (int)($source->type === 'mixed');
+				$cow = self::private_boxed_cow($source->type);
 				$text_tag = type_registry::INLINE_BOXED_SCALARS['tags']['string'];
 				return "  $id.key = load %boxed.value, ptr $key\n"
 					. "  $id.tag = extractvalue %boxed.value $id.key, 0\n"
@@ -746,7 +757,7 @@ IR;
 					. "  $id.bytes = getelementptr %control, ptr $id.owner, i32 1\n"
 					. "  $id.text.pointer = select i1 $id.text, ptr $id.bytes, ptr null\n"
 					. "  $id.value = load %boxed.value, ptr $value\n"
-					. "  $id.state = call i64 @boxed.set(ptr $slot, i1 $mixed, i1 $id.text, i1 false, i1 false, i64 $id.word, ptr $id.text.pointer, %boxed.value $id.value)\n"
+					. "  $id.state = call i64 @boxed.set(ptr $slot, i1 $cow, i1 $id.text, i1 false, i1 false, i64 $id.word, ptr $id.text.pointer, %boxed.value $id.value)\n"
 					. $this->private_boxed_check("$id.state", $id);
 			case 'iteration_limit':
 				$this->private_boxed_tables();
@@ -788,10 +799,10 @@ IR;
 		$key = $step->arguments[1]->value;
 		[$normalize, $key_args] = $this->private_boxed_key($key, $id);
 		$text_key = (int)($key instanceof scalar_place);
-		$mixed = (int)($source instanceof scalar_place && $source->type === 'mixed');
+		$cow = self::private_boxed_cow($source->type);
 		$call = $step->operation === 'boxed.has'
 			? "call {i64,i64} @boxed.has(ptr $box, $key_args)"
-			: "call {i64,i64} @boxed.remove(ptr $box, i1 $mixed, i1 $text_key, $key_args)";
+			: "call {i64,i64} @boxed.remove(ptr $box, i1 $cow, i1 $text_key, $key_args)";
 		return $normalize . $this->private_boxed_boolean_result($step, $id, $call);
 	}
 

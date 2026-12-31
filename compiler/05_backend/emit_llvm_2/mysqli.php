@@ -170,7 +170,7 @@ IR;
 			. "  store i64 $id.captured, ptr " . self::operand($step->result) . "\n";
 	}
 
-	/** Complete the canonical ID borrow and counted tail after source evaluation. */
+	/** The ID bridge borrows compact i64 storage after all source operands have run. */
 	private function mysqli_id_slice(lowered_runtime_call $step, string $id): string
 	{
 		$bridge = library_function::identity('runtime-mysqli', mysqli_id_slice_binding::BRIDGE);
@@ -178,7 +178,7 @@ IR;
 		$tail = array_slice($step->arguments, 5);
 		$tags = $step->pack?->tags;
 		if ($step->operation !== $bridge || $receiver->kind !== 'mysqli_stmt' || !$ids->value instanceof scalar_place
-			|| $ids->kind !== 'sequence' || $ids->value->buffer !== compact_buffer::slot(type_int64::instance())
+			|| $ids->kind !== 'sequence' || $ids->value->buffer !== 'i64'
 			|| $offset->kind !== 'int' || $count->kind !== 'int' || $codes->kind !== 'string'
 			|| $tags === null || count($tags) !== count($tail)) {
 			throw new \LogicException('Invalid ID slice bridge call');

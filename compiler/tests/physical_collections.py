@@ -33,7 +33,7 @@ def build(sdk, work):
 def observe(program):
     success = (b'0716|1212|3:42:12|3|2|0|stop5|keep42|short5|tail47|'
                b'keep:a heap-backed original longer than inline|'
-               b'tail:second heap-backed original longer than inline|41|D1S2D2F3D3KR7KR7')
+               b'tail:second heap-backed original longer than inline|41|D1S2D2F3D3KR7KR74D4D4D7D7')
     # Both failures must preserve the original row. Missing parents precede fallback evaluation.
     cases = [(0, success, b''), (1, b'1210', b'modulo_by_zero\n'), (1, b'1211', b'hash_missing_key\n')]
     for count, expected in enumerate(cases):
