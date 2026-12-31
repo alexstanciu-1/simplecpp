@@ -22,7 +22,9 @@ Workers use separate clones under /home/alexv/tmp/simple_cpp_mp_{linux,apple,win
 Keep each lane's probes under runtime_2/qualification/platform in its own
 directory. Coordinate changes to common files before editing. Bring reviewed
 commits into the joined branch and record the pin used by dependent work.
-Leave v0.2/develop-php untouched until the user reviews MP-08.
+The approved integration after PR #251 requires combined CI and the
+24-job dev002 suite. Keep [Beta release gates](../checklist.md#beta-platform-release-gates)
+open until the final package review.
 
 ## Current Windows decision
 

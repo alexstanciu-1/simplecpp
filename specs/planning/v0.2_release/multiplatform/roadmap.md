@@ -14,8 +14,12 @@ A successful probe qualifies only its stated boundary.
 | MP-04 | Replay installed Core on each desktop target. Include ownership, error delivery, threading and limited async. |
 | MP-05 | Match Linux Wide on every desktop. Exercise each module and the combined profile with real providers. |
 | MP-06 | Verify host and target pairs separately. Run WebView transitions on iPhone Simulator and Android API 33 and 35. Link device builds. |
-| MP-07 | Move each self-contained SDK to a clean host. Check offline target installation, doctor, target listing, cache isolation, notices and checksums. |
-| MP-08 | Freeze one joined revision. Replay the matrix and Linux regression suite, reconcile failures and document limitations. Bring a go/no-go for review before merging. |
+| MP-07 | Verify SDK relocation, offline target installation, doctor, target listing, cache isolation, notices and checksums. Track independent clean installs in the Beta checklist. |
+| MP-08 | Freeze one joined revision. Replay the matrix and Linux regression suite, reconcile failures and document limitations. Require green CI and the 24-job dev002 regression suite on the combined development revision. |
+
+The [Beta release gates](../checklist.md#beta-platform-release-gates)
+cover independent clean installations, redistribution, signing and
+notarization. They remain mandatory for the Beta release.
 
 ## Qualification rules
 
@@ -48,6 +52,6 @@ A successful aggregate alone cannot establish
 the complete release matrix.
 
 Match that revision with native Windows 11 execution, WSL2, the dev002
-24-job regression suite and the distribution review. Record any difference
+24-job regression suite. Record any difference
 in the source revision of a package or executable and rerun affected checks
 before making the go/no-go recommendation.

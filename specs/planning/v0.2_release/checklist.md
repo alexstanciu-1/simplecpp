@@ -6,6 +6,21 @@ Doc Status: planning
 
 Use this file as the release index. Link detailed investigations and measurements from the relevant row. Mark a gate complete only with evidence for the candidate being qualified. When a change invalidates that evidence, reopen the affected gate. Record a named decision and its scope for any accepted limitation.
 
+## Beta platform release gates
+
+The multi-platform SDK may integrate into `v0.2/develop-php` after the
+combined CI and 24-job dev002 regression suite pass. Keep the following
+gates open until the exact Beta packages have evidence. The
+[development qualification](multiplatform/qualification.md) covers
+producer trials and earlier revisions. It does not authorize distribution.
+
+- [ ] Verify fresh offline installation, relocation and upgrades for each supported desktop package. Record the producer and consumer, OS and CPU, archive checksum, prerequisites, doctor, target listing, cache isolation, and standalone Debug and Release results after SDK retirement.
+- [ ] Run Core and Wide on an [independent Windows 11 guest](../../../runtime_2/platform/windows/consumer.md#validate-a-prepared-offline-guest) with only documented external inputs. Record WebView2 availability. Windows 10 22H2 remains experimental and optional.
+- [ ] Verify the [offline Apple Silicon consumer](../../../runtime_2/platform/apple/tools/README.md#evidence-required-from-a-second-mac) on a separate clean Mac with the declared Xcode tools. Retain dependency listings and detached application receipts.
+- [ ] Review redistribution permissions for every bundled tool, runtime library and third-party dependency. Reconcile notices and source obligations against the final manifests. Retain required sources in durable storage and verify their provenance, including the [Linux inventories](multiplatform/linux_sources.md).
+- [ ] Record and approve the Windows signing and macOS Developer ID signing and notarization policies. Apply and verify them on the final artifacts, recording any explicitly accepted exceptions.
+- [ ] Verify final package checksums after signing and repeat clean installation and launch from the exact artifacts intended for publication. Record the release go/no-go before tagging or publishing.
+
 ## Baseline
 
 - [x] [G4G at be4611ff3](../unified_generics/runtime_g4_lifetime_audit.md#integrated-replay) recorded 148 projects across six configurations, 888 matching executions and incremental equivalence on four installed pairings.

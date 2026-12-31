@@ -40,7 +40,7 @@ for the scope of PRs #249 and #250 and the remaining cooperative async limitatio
    prerequisites.
 3. **Performance (R07).** Establish budgets from matched Alpha measurements on
    dev002, including incremental builds and scalability.
-4. **Distribution (R08).** Qualify clean installation and upgrades on each
+4. **[Distribution (R08)](checklist.md#beta-platform-release-gates).** Qualify clean installation and upgrades on each
    approved platform, then review dependency manifests, notices, checksums and
    release automation.
 5. **Compiler diagnostics.** Keep cooperative async support limited in v0.2.

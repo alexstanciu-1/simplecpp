@@ -11,17 +11,16 @@ labels and required steps against the latest job list.
 
 ## Review disposition
 
-Hold the merge. The hosted matrix, dev002 support and regression suites,
-WSL2 trials, native Windows replay and supplemental iOS 18.0 test
-passed. Retain the supplemental checks described in the
-[recovery handoff](handoff.md#recovery-after-frozen-qualification)
-alongside the frozen SDK. Two gates remain.
+The hosted matrix, dev002 support and regression suites, WSL2 trials,
+native Windows replay and supplemental iOS 18.0 test passed at the
+revisions identified below. The [recovery handoff](handoff.md#recovery-after-frozen-qualification)
+identifies the supplemental changes included in development integration.
 
-1. Run the SDKs on independent clean Windows 11 and Apple Silicon
-   consumers after arranging eligible hosts and approved private transfer.
-   Producer isolation alone cannot establish clean installation.
-2. Close the distribution gates below before public package publication.
-   The tested archives are private qualification builds.
+After PR #251, development integration requires green combined CI and
+the default dev002 regression suite at 24 jobs. Independent clean installs,
+redistribution, signing and final package checks are open
+[Beta release gates](../checklist.md#beta-platform-release-gates).
+The tested archives are private qualification builds.
 
 Windows 10 remains experimental and optional. No physical iPhone or
 Android device execution is claimed. Preserve the published Alpha scope.
