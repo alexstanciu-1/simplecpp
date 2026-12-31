@@ -528,13 +528,8 @@ final class Preparation
 				}
 			}
 			elseif ($statement instanceof ast_discard_statement) {
-				$value = $statement->value;
-				// E08 will lower all discarded results with their effects and cleanup.
-				if (!($value instanceof ast_await_expression || ($value instanceof ast_nullsafe_member && $value->operand instanceof ast_call_expression)
-					|| ($value instanceof ast_update_expression && $value->update instanceof ast_index_update))) {
-					throw new diagnostic($source, $value->byte_start(), 'Discarding this expression is not yet supported');
-				}
-				$this->value($value);
+				$this->value($statement->value, use: expression_use::discard);
+				if ($statement->value->completion() === return_behavior::no_continuation) $next = statement_completion::throws;
 			}
 			elseif ($statement instanceof ast_delay_statement) {
 				if (!$function->is_async) throw new diagnostic($source, $statement->byte_start(), 'Async timer requires an async function');
@@ -547,9 +542,8 @@ final class Preparation
 			}
 			elseif ($statement instanceof ast_call_statement) {
 				$statement->prepare_delivery(null);
-				$this->expression_visits++;
-				$this->call($statement->value);
-				if ($statement->value->type_def()->return_behavior() === return_behavior::no_continuation) $next = statement_completion::throws;
+				$this->value($statement->value, use: expression_use::discard);
+				if ($statement->value->completion() === return_behavior::no_continuation) $next = statement_completion::throws;
 				if ($view !== null && !$this->view_call($statement->value, $view, $function->parameters[0])) {
 					throw new diagnostic($source, $statement->byte_start(), 'A callback view consumer permits only direct invocation or forwarding of its parameters');
 				}
@@ -844,7 +838,7 @@ final class Preparation
 	}
 
 	/** Validate closed cases and introduce each payload binding only while preparing its result. */
-	private function prepare_payload_match(ast_match_expression $match, ast_payload_enum_declaration $enum, ?string $initializing, ?type_definition $destination): void
+	private function prepare_payload_match(ast_match_expression $match, ast_payload_enum_declaration $enum, ?string $initializing, ?type_definition $destination, expression_use $use): void
 	{
 		$this->dependencies?->watch($this->symbols->entry($enum->symbol_key()), $this->owner);
 		$remaining = $enum->variants;
@@ -888,26 +882,29 @@ final class Preparation
 			}
 			$this->local_frames[] = $bindings;
 			try {
-				$this->payload_match_result($arm->result, $result, $initializing, $destination);
+				$this->payload_match_result($arm->result, $result, $initializing, $destination, $use);
 			} finally {
 				array_pop($this->local_frames);
 			}
 		}
 		if ($default !== null) {
-			$this->payload_match_result($default->result, $result, $initializing, $destination);
-			if ($result === null) throw new diagnostic($default->source(), $default->byte_start(), 'Throwing match default requires a value arm');
+			$this->payload_match_result($default->result, $result, $initializing, $destination, $use);
 		} elseif ($remaining) {
 			$missing = array_map(fn(ast_payload_enum_case $case): string => $enum->name() . '::' . $case->name, $remaining);
 			throw new diagnostic($match->source(), $match->byte_start(), 'Non-exhaustive match, missing enum cases: ' . implode(', ', $missing));
 		}
-		$match->settle_result($result);
+		$match->settle_result($result ?? return_behavior::discarded(false));
 	}
 
 	/** Join a present object with an optional view or null in a payload match. */
-	private function payload_match_result(ast_expression $branch, ?type_definition &$result, ?string $initializing, ?type_definition $destination): void
+	private function payload_match_result(ast_expression $branch, ?type_definition &$result, ?string $initializing, ?type_definition $destination, expression_use $use): void
 	{
-		$this->value($branch, $initializing);
-		if ($branch instanceof ast_throw_expression) return;
+		if ($use === expression_use::discard) {
+			$this->selection_result($branch, $result, $initializing, $use);
+			return;
+		}
+		$this->value($branch, $initializing, use: $use);
+		if ($branch->completion() === return_behavior::no_continuation) return;
 		$type = $branch->type_def();
 		$selected = Resolved_Value::shared_payload($result);
 		$incoming = Resolved_Value::shared_payload($type);
@@ -1141,7 +1138,7 @@ final class Preparation
 		$skipped_status = $this->take_status;
 		$skipped_storage = $this->unavailable;
 		$this->condition_paths($condition->left, $skipped_ready, $skipped_storage, $condition->operator === binary_operator::logical_and);
-		$this->value($condition->right, $initializing);
+		$this->value($condition->right, $initializing, use: expression_use::condition);
 		$this->unavailable = self::join_storage($this->unavailable, $skipped_storage);
 		$this->take_ready = array_intersect_key($skipped_ready, $this->take_ready);
 		$this->take_status = self::common_status($skipped_status, $this->take_status);
@@ -1215,7 +1212,7 @@ final class Preparation
 	/** Shared generated condition admission; preparation evaluates no runtime condition. */
 	private function condition(ast_expression $condition, ?string $initializing = null): void
 	{
-		$this->value($condition, $initializing);
+		$this->value($condition, $initializing, use: expression_use::condition);
 		$condition->project_result_payload()->prepare_condition($condition);
 	}
 
@@ -1487,10 +1484,7 @@ final class Preparation
 				foreach ($statement->conditions as $i => $test) {
 					$this->guard_reads = [];
 					if ($i === $last) $this->condition($test);
-					elseif ($test instanceof ast_call_expression) {
-						$this->expression_visits++;
-						$this->call($test);
-					} else $this->value($test);
+					else $this->value($test, use: expression_use::discard);
 				}
 			} else {
 				$test = $statement->condition;
@@ -2540,9 +2534,10 @@ final class Preparation
 	}
 
 	/** Prepare each lazy arm with the initialization facts available on its own path. */
-	private function ternary(ast_ternary_expression $value, ?string $initializing, ?type_definition $return_type = null): void
+	private function ternary(ast_ternary_expression $value, ?string $initializing, ?type_definition $return_type = null,
+		expression_use $use = expression_use::value): void
 	{
-		$this->value($value->condition, $initializing);
+		$this->value($value->condition, $initializing, use: expression_use::condition);
 		$condition_type = $value->condition->project_result_payload();
 		if ($value->when_true === null && $value->condition->checked_result?->consumes_payload()) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Use take before selecting a move-only result payload');
@@ -2556,21 +2551,27 @@ final class Preparation
 		$this->condition_paths($value->condition, $otherwise, $storage_entry);
 		$yes = $value->when_true ?? $value->condition;
 		$no = $value->when_false;
-		if ($value->when_true !== null) $this->prepare_ternary_arm($yes, $initializing, $return_type);
+		if ($value->when_true !== null) $this->prepare_ternary_arm($yes, $initializing, $return_type, $use);
 		$yes_storage = $this->unavailable;
 		$yes_ready = $this->take_ready;
 		$yes_status = $this->take_status;
 		$this->take_ready = $otherwise;
 		$this->take_status = $status;
 		$this->unavailable = $storage_entry;
-		$this->prepare_ternary_arm($no, $initializing, $return_type);
-		if (!$yes instanceof ast_throw_expression) $this->unavailable = $no instanceof ast_throw_expression
-			? $yes_storage : self::join_storage($yes_storage, $this->unavailable);
-		$this->take_ready = array_intersect_key($yes_ready, $this->take_ready);
-		$this->take_status = self::common_status($yes_status, $this->take_status);
-
-		$left = $yes instanceof ast_throw_expression ? null : $yes->type_def();
-		$right = $no instanceof ast_throw_expression ? null : $no->type_def();
+		$this->prepare_ternary_arm($no, $initializing, $return_type, $use);
+		$yes_continues = $yes->completion() !== return_behavior::no_continuation;
+		$no_continues = $no->completion() !== return_behavior::no_continuation;
+		if ($yes_continues) {
+			$this->unavailable = $no_continues ? self::join_storage($yes_storage, $this->unavailable) : $yes_storage;
+			$this->take_ready = $no_continues ? array_intersect_key($yes_ready, $this->take_ready) : $yes_ready;
+			$this->take_status = $no_continues ? self::common_status($yes_status, $this->take_status) : $yes_status;
+		}
+		if ($use === expression_use::discard || (!$yes_continues && !$no_continues)) {
+			$value->settle_result(return_behavior::discarded($yes_continues || $no_continues));
+			return;
+		}
+		$left = $yes_continues ? $yes->type_def() : null;
+		$right = $no_continues ? $no->type_def() : null;
 		$type = $this->owner_selection($left, $right, $no, false, $return_type);
 		if ($type === null) {
 			$type = $return_type;
@@ -2585,12 +2586,12 @@ final class Preparation
 	}
 
 	/** Preserve the PHP return context for nested alternatives while preparing each operand once. */
-	private function prepare_ternary_arm(ast_expression $arm, ?string $initializing, ?type_definition $return_type): void
+	private function prepare_ternary_arm(ast_expression $arm, ?string $initializing, ?type_definition $return_type, expression_use $use): void
 	{
 		if ($return_type !== null && $arm instanceof ast_ternary_expression) {
 			++$this->expression_visits;
 			$this->ternary($arm, $initializing, $return_type);
-		} else $this->value($arm, $initializing, destination: $return_type);
+		} else $this->value($arm, $initializing, destination: $return_type, use: $use);
 	}
 
 	/** Apply the existing scalar and contextual return rules after preparing the alternative. */
@@ -2642,10 +2643,12 @@ final class Preparation
 	}
 
 	/** Check one lazy arm without retaining a second result-type or branch-fact structure. */
-	private function selection_result(ast_expression $branch, ?type_definition &$result, ?string $initializing, string $construct): void
+	private function selection_result(ast_expression $branch, ?type_definition &$result, ?string $initializing, expression_use $use): void
 	{
-		$this->value($branch, $initializing);
-		$this->prepared_selection_result($branch, $result, $construct);
+		$this->value($branch, $initializing, use: $use);
+		if ($branch->completion() === return_behavior::no_continuation) return;
+		if ($use === expression_use::discard) $result ??= return_behavior::discarded(true);
+		else $this->prepared_selection_result($branch, $result, 'Match');
 	}
 
 	/** Join an already prepared arm, including the saved operand of a PHP short ternary. */
@@ -2814,7 +2817,7 @@ final class Preparation
 
 	/** Resolve each expression once; a reference retains its exact declaration binding. */
 	private function value(ast_expression $syntax, ?string $initializing = null, bool $allow_callback = false, ?type_definition $destination = null,
-		bool $cooperative_argument = false): void
+		bool $cooperative_argument = false, expression_use $use = expression_use::value): void
 	{
 		if ($syntax instanceof ast_take_expression) {
 			$this->prepare_take($syntax, $initializing);
@@ -2871,7 +2874,7 @@ final class Preparation
 					|| ($destination instanceof nullable_record_type_definition
 						&& nullable_record_type_definition::reserved_owner($destination->payload_type) !== null)
 					|| Type_Resolution::published_collection($destination->payload_type) instanceof native_sequence_type);
-			$this->ternary($syntax, $initializing, $collection_context ? $destination : null);
+			$this->ternary($syntax, $initializing, $collection_context ? $destination : null, $use);
 			return;
 		}
 		if ($syntax instanceof ast_match_expression) {
@@ -2879,7 +2882,7 @@ final class Preparation
 			$this->value($syntax->subject, $initializing);
 			$subject = $syntax->subject->type_def();
 			if ($subject instanceof record_type_definition && $subject->declaration instanceof ast_payload_enum_declaration) {
-				$this->prepare_payload_match($syntax, $subject->declaration, $initializing, $destination);
+				$this->prepare_payload_match($syntax, $subject->declaration, $initializing, $destination, $use);
 				return;
 			}
 			$type = $subject->dispatch_label_type();
@@ -2908,22 +2911,19 @@ final class Preparation
 				}
 				// Carry condition effects to the next arm and join selected results separately.
 				$remaining_storage = $this->unavailable;
-				$this->selection_result($arm->result, $result, $initializing, 'Match');
-				$storage_join = self::join_storage($storage_join, $this->unavailable);
+				$this->selection_result($arm->result, $result, $initializing, $use);
+				if ($arm->result->completion() !== return_behavior::no_continuation) $storage_join = self::join_storage($storage_join, $this->unavailable);
 				$this->unavailable = $remaining_storage;
 			}
 			if ($default === null) {
 				$this->require_exhaustive_enum_match($syntax, $seen);
 			} else {
 				// Fallback runs after conditions, even when written first. Preserve reference-call invalidation.
-				$this->selection_result($default->result, $result, $initializing, 'Match');
-				if (!$default->result instanceof ast_throw_expression) $storage_join = self::join_storage($storage_join, $this->unavailable);
-				if ($result === null) {
-					throw new diagnostic($default->source(), $default->byte_start(), 'Throwing match default requires a value arm');
-				}
+				$this->selection_result($default->result, $result, $initializing, $use);
+				if ($default->result->completion() !== return_behavior::no_continuation) $storage_join = self::join_storage($storage_join, $this->unavailable);
 			}
 			$this->unavailable = $storage_join;
-			$syntax->settle_result($result);
+			$syntax->settle_result($result ?? return_behavior::discarded(false));
 			return;
 		}
 		if ($syntax instanceof ast_object_access_expression) {
@@ -3066,7 +3066,7 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_nullsafe_member) {
 			$member = $syntax->operand;
-			$this->value($member, $initializing, destination: $syntax->parent instanceof ast_discard_statement ? type_void::instance() : null);
+			$this->value($member, $initializing, use: $use === expression_use::discard ? $use : expression_use::value);
 			$guarded = $syntax->guarded_member;
 			$kind = $guarded instanceof ast_call_expression ? 'method call' : 'field read';
 			$owner = $guarded->receiver->type_def();
@@ -3400,7 +3400,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_not_expression) {
-			$this->value($syntax->operand, $initializing);
+			$this->value($syntax->operand, $initializing, use: expression_use::condition);
 			$this->logical_operand($syntax->operand);
 			$syntax->settle_not();
 			return;
@@ -3417,7 +3417,8 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_binary_expression) {
-			if (!($syntax instanceof ast_continued_comparison)) $this->value($syntax->left, $initializing);
+			$operand_use = $syntax->operator->logical() ? expression_use::condition : expression_use::value;
+			if (!($syntax instanceof ast_continued_comparison)) $this->value($syntax->left, $initializing, use: $operand_use);
 			if ($syntax instanceof ast_key_equivalence) {
 				$this->value($syntax->right, $initializing);
 				$key = $syntax->left->type_def();
@@ -3442,7 +3443,7 @@ final class Preparation
 			} elseif ($syntax->operator->lazy()) {
 				$this->prepare_lazy_operand($syntax, $initializing);
 			} else {
-				$this->value($syntax->right, $initializing);
+				$this->value($syntax->right, $initializing, use: $operand_use);
 			}
 			if ($syntax->operator->membership()) {
 				$target = $syntax->right->type_def();
@@ -3622,7 +3623,7 @@ final class Preparation
 			if ($expected !== null && $target->return_type_def() !== $expected) {
 				throw self::unsupported_await($syntax);
 			}
-			if ($target->return_type_def()->return_behavior() === return_behavior::no_value && $destination?->return_behavior() !== return_behavior::no_value && !($syntax->parent instanceof ast_discard_statement)) {
+			if ($target->return_type_def()->return_behavior() === return_behavior::no_value && $destination?->return_behavior() !== return_behavior::no_value && $use !== expression_use::discard) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Void call cannot be used as a value');
 			}
 			$syntax->settle($suspends);
@@ -3630,8 +3631,8 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_call_expression) {
 			$this->call($syntax, $initializing);
-			if ($syntax->type_def()->return_behavior() === return_behavior::no_continuation) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use a never call as a standalone statement');
-			if ($syntax->type_def()->return_behavior() === return_behavior::no_value && $destination?->return_behavior() !== return_behavior::no_value) {
+			if ($use !== expression_use::discard && $syntax->completion() === return_behavior::no_continuation) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use a never call as a standalone statement');
+			if ($use !== expression_use::discard && $syntax->completion() === return_behavior::no_value && $destination?->return_behavior() !== return_behavior::no_value) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Void call cannot be used as a value');
 			}
 			return;
@@ -6629,18 +6630,22 @@ final class Preparation
 				$conversions[] = value_conversion::identity;
 				continue;
 			}
+			$mode = $parameter instanceof ast_instance_field ? passing_mode::value : ($parameter?->mode ?? $function->input_mode($slot));
 			if ($argument !== $prepared) {
 				$cooperative_argument = $argument instanceof ast_await_expression
 					&& $type->signed_word_scalar() && $binding === null && $function instanceof ast_function_declaration
 					&& $call instanceof ast_call_expression && $this->prepare_cooperative_argument($call, $function, $index);
 				$this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition,
-					destination: $type, cooperative_argument: $cooperative_argument);
+					destination: $type, cooperative_argument: $cooperative_argument, use: match ($mode) {
+						passing_mode::value => expression_use::value,
+						passing_mode::reference => expression_use::mutable_reference,
+						passing_mode::readonly_reference => expression_use::readonly_reference,
+					});
 			}
 			if ($slot === 0 && $call instanceof ast_collection_call) self::prepare_collection_key($call, $argument, $type);
 			if ($unpacked && $slot === $variadic && $argument->type_def() !== $type) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Unpacked argument requires ' . $type->diagnostic_name());
 			}
-			$mode = $parameter instanceof ast_instance_field ? passing_mode::value : ($parameter?->mode ?? $function->input_mode($slot));
 			if (value_delivery::of($argument, $mode) === value_delivery::borrow) {
 				if ($argument instanceof ast_name_expression && $argument->local_binding() !== null) $borrows[] = $argument;
 				$this->bind_reference($argument, $type, $writes, $mode === passing_mode::readonly_reference,

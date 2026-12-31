@@ -449,7 +449,6 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	registry	type_registry::string
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	static-call	inline_box_type_definition::has_private_packed_history
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	static-call	nullable_record_type_definition::reserved_owner
-1	compiler/04_analyze/prepare/prepare.php	Preparation::value	static-call	type_void::instance
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value_argument	instanceof	class_union_type_definition
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value_argument	instanceof	intersection_type_definition
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value_argument	instanceof	record_type_definition

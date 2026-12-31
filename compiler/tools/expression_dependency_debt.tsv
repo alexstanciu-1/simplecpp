@@ -2457,7 +2457,6 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::local_alias	typed	ast_local_alias
 1	compiler/04_analyze/prepare/prepare.php	Preparation::logical_operand	context	flavor
 1	compiler/04_analyze/prepare/prepare.php	Preparation::logical_operand	typed	ast_expression
-1	compiler/04_analyze/prepare/prepare.php	Preparation::loop	dispatch	ast_call_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::loop	dispatch	ast_do_while_statement
 4	compiler/04_analyze/prepare/prepare.php	Preparation::loop	dispatch	ast_for_statement
 1	compiler/04_analyze/prepare/prepare.php	Preparation::loop	dispatch	ast_while_else_statement
@@ -2495,7 +2494,6 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::ordered_regex_rule_operand	dispatch	ast_keyed_collection_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::ordered_regex_rule_operand	typed	ast_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::owner_selection	typed	ast_expression
-1	compiler/04_analyze/prepare/prepare.php	Preparation::payload_match_result	dispatch	ast_throw_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::payload_match_result	typed	ast_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare	typed	ast_file_node
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepare_assignable_expression	access	field_access
@@ -2924,7 +2922,6 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::take_guard	dispatch	ast_take_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::take_guard	typed	ast_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::take_guard	typed	ast_take_expression
-4	compiler/04_analyze/prepare/prepare.php	Preparation::ternary	dispatch	ast_throw_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::ternary	typed	ast_ternary_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::ternary_arm_conversion	dispatch	ast_throw_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::ternary_arm_conversion	typed	ast_expression
@@ -2956,7 +2953,7 @@
 2	compiler/04_analyze/prepare/prepare.php	Preparation::value	construction	ast_archive_call
 2	compiler/04_analyze/prepare/prepare.php	Preparation::value	construction	ast_collection_call
 23	compiler/04_analyze/prepare/prepare.php	Preparation::value	context	flavor
-20	compiler/04_analyze/prepare/prepare.php	Preparation::value	context	parent
+18	compiler/04_analyze/prepare/prepare.php	Preparation::value	context	parent
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	context	position
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_await_expression
 2	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_binary_expression
@@ -2972,7 +2969,6 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_continued_comparison
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_destructure_position
 3	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_destructure_read
-2	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_discard_statement
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_field_assignment
 8	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_field_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_field_selector
@@ -3010,7 +3006,7 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_take_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_ternary_expression
 4	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_this_expression
-3	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_throw_expression
+2	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_throw_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_type_marker
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_unary_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_update_expression

@@ -1667,9 +1667,9 @@ final class Parser
 				if ($short && $this->cursor->tokens->source->flavor !== flavor::php) {
 					throw new diagnostic($this->cursor->tokens->source, $this->cursor->offset(), 'Full ternary requires a true branch');
 				}
-				$when_true = $short ? null : $this->value();
+				$when_true = $short ? null : ($c->keyword('throw') ? $this->throw_expression() : $this->value());
 				$this->cursor->take(token_kind::colon, ': after ternary true branch');
-				$when_false = $this->value(ast_ternary_expression::PRECEDENCE);
+				$when_false = $c->keyword('throw') ? $this->throw_expression() : $this->value(ast_ternary_expression::PRECEDENCE);
 				$left = new ast_ternary_expression($left, $when_true, $when_false, $start, $this->cursor->position());
 				continue;
 			}
@@ -2632,7 +2632,7 @@ final class Parser
 		if ($c->tokens->source->flavor === flavor::php && $c->keyword('function')) return $this->lambda_expression(true);
 		if ($c->tokens->source->flavor !== flavor::python && $this->lambda_start($argument_operand)) return $this->lambda_expression();
 		if ($c->keyword('throw')) {
-			throw new diagnostic($c->tokens->source, $c->offset(), 'Throw expression requires a ?? fallback or match default');
+			throw new diagnostic($c->tokens->source, $c->offset(), 'Throw expression requires a fallback or selection arm');
 		}
 		if ($c->keyword('super') && $c->tokens->source->flavor === flavor::python) {
 			$start = $c->position();
@@ -2663,7 +2663,7 @@ final class Parser
 					}
 				}
 				$c->take(token_kind::arrow, '=>');
-				$result = $labels === [] && $c->keyword('throw') ? $this->throw_expression() : $this->value();
+				$result = $c->keyword('throw') ? $this->throw_expression() : $this->value();
 				$arms[] = new ast_match_arm($labels, $result, $arm_start, $c->position());
 				if (!$c->is(token_kind::comma)) break;
 				$c->take(token_kind::comma, ',');

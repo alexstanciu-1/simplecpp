@@ -1363,6 +1363,12 @@ enum return_behavior
 	case value;
 	case no_value;
 	case no_continuation;
+
+	/** The canonical completion of a selection whose alternatives supply only effects. */
+	public static function discarded(bool $continues): type_definition
+	{
+		return $continues ? type_void::instance() : type_never::instance();
+	}
 }
 
 /** Canonical definitions own the resolved value view. Flow proofs belong to individual reads. */

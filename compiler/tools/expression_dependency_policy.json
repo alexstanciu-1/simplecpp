@@ -282,21 +282,10 @@
     {
       "file": "compiler/04_analyze/prepare/prepare.php",
       "category": "transition",
-      "reason": "Temporary diagnostics protect missing indexed and composed result lowering through E06 and discarded effects through E08. Remove these guards before strict qualification.",
+      "reason": "Temporary diagnostics protect missing indexed and composed result lowering through E06. Remove these guards before strict qualification.",
       "contract": "specs/planning/expression_composition.md",
       "fixture": "compiler/tests/indexed_updates.php",
       "sites": [
-        [
-          "Preparation::sequence",
-          "dispatch",
-          {
-            "ast_await_expression": 1,
-            "ast_call_expression": 1,
-            "ast_index_update": 1,
-            "ast_nullsafe_member": 1,
-            "ast_update_expression": 1
-          }
-        ],
         [
           "Preparation::value",
           "access",

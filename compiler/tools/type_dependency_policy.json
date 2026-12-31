@@ -7,6 +7,19 @@
     ],
     "exceptions": [
         {
+            "file": "compiler/types/definition.php",
+            "scope": "return_behavior::discarded",
+            "rule": "static-call",
+            "references": {
+                "type_void::instance": 1,
+                "type_never::instance": 1
+            },
+            "category": "registration",
+            "reason": "Map the two completion states of an effects-only selection to their canonical return contracts. No operand type participates in dispatch.",
+            "contract": "specs/expression_evaluation.md",
+            "fixture": "compiler/tests/expression_use.php"
+        },
+        {
             "file": "compiler/types/callback.php",
             "scope": "lambda_type_definition::owned_signature",
             "rule": "hint",
