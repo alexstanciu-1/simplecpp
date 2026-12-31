@@ -188,6 +188,10 @@ final class Scalar_Llvm
 		$external = [];
 		foreach ($unit->shared_imports as $name => [$projections, $arity]) $external[$name] = [count($projections), $arity];
 		foreach ($unit->descriptors as $kind => $projection) {
+			if ($projection instanceof physical_member_layout) {
+				$this->definitions .= "@g_$kind = private constant {i64, i1} {i64 $projection->offset, i1 " . (int)$projection->normalized . "}\n";
+				continue;
+			}
 			if ($projection === generic_collection_layout::compact) {
 				$this->buffer_descriptor($kind);
 				continue;
@@ -204,6 +208,11 @@ final class Scalar_Llvm
 			}
 			if ($kind === 'key_equal_word') {
 				$this->scalar_helpers[$kind] = "declare i64 @g_key_equal_word(ptr, ptr) nounwind\n";
+				continue;
+			}
+			if (str_starts_with($kind, 'presence_')) {
+				$body = $kind === 'presence_always' ? 'ret i64 1' : "%tag = load i64, ptr %p, align 1\n  ret i64 %tag";
+				$this->definitions .= "define internal i64 @g_$kind(ptr %p) nounwind {\n  $body\n}\n";
 				continue;
 			}
 			if (str_starts_with($kind, 'key_hash_')) {

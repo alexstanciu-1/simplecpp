@@ -15,13 +15,17 @@ inline void* table_operation(int64_t op, const void* raw, int64_t index,
         if constexpr (__is_same(Key, StoredKey)) return *static_cast<const Key*>(k);
         else return StoredKey(*static_cast<const Key*>(k));
     };
+    // The native tagged word and the lowered carrier have different C++ types.
+    // Copy their common representation without aliasing either through the other.
+    constexpr bool tagged = requires { Value::tagged_word; };
     auto* word = static_cast<int64_t*>(output);
     switch (op) {
     case count: *word = t.size(); break;
     case empty: *word = t.size() == 0; break;
     case has: *word = t.has(key()); break;
     case read:
-        if constexpr (bytes) __builtin_memcpy(output, t.at(key()).data, sizeof(Value));
+        if constexpr (tagged) __builtin_memcpy(output, &t.at(key()), sizeof(Value));
+        else if constexpr (bytes) __builtin_memcpy(output, t.at(key()).data, sizeof(Value));
         else if constexpr (!__is_same(Value, StoredValue)) {
             const auto& selected = t.at(key());
             publish_hash_value(::new (output) Value{}, selected);
@@ -31,6 +35,7 @@ inline void* table_operation(int64_t op, const void* raw, int64_t index,
         if constexpr (application) {
             Value value{};
             if (!t.probe(key(), &value)) return nullptr;
+            if constexpr (tagged) return __builtin_memcpy(output, &value, sizeof(Value));
             if constexpr (!__is_same(Value, StoredValue)) if (!value) return nullptr;
             return ::new (output) Value(static_cast<Value&&>(value));
         } else {
@@ -40,7 +45,11 @@ inline void* table_operation(int64_t op, const void* raw, int64_t index,
         }
     }
     case put:
-        if constexpr (bytes) t.set_record(key(), input, sizeof(Value), nullptr);
+        if constexpr (tagged) {
+            Value value;
+            __builtin_memcpy(&value, input, sizeof(Value));
+            t.set(key(), value);
+        } else if constexpr (bytes) t.set_record(key(), input, sizeof(Value), nullptr);
         else t.set(key(), StoredValue(*static_cast<const Value*>(input)));
         break;
     case remove: *word = t.remove(key()); break;
@@ -51,7 +60,10 @@ inline void* table_operation(int64_t op, const void* raw, int64_t index,
         Value value{};
         if constexpr (application) ready = t.advance(pos, index, static_cast<Key*>(nullptr), &value);
         else ready = t.iteration_next(pos, index, value);
-        if (ready) ::new (output) Value(static_cast<Value&&>(value));
+        if (ready) {
+            if constexpr (tagged) __builtin_memcpy(output, &value, sizeof(Value));
+            else ::new (output) Value(static_cast<Value&&>(value));
+        }
         break;
     }
     case next: {

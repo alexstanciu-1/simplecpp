@@ -1143,7 +1143,8 @@ final class Lowered_Declarations
 		return $layouts[$name] = $this->layouts[$name] ??= new lowered_layout($name, $fields, $slots, $elements, $managed, $drops, $completed ?? [], $owned_base, $owned_member,
 			$managed ? lowered_stored_value::from($type) : null, $record_tables, $owned_subobjects,
 			has_optional_fields: $has_optional_fields, ordered_inline_cleanup: $ordered_inline_cleanup,
-			composed_range: ($fields === [] || $managed || $record->method('__destruct')) && Element_Provider::composed_record($type),
+			composed_range: $managed ? Element_Provider::record_transfer($type)
+				: ($fields === [] || $record->method('__destruct')) && Element_Provider::composed_record($type),
 			provider: library_value::provider($type),
 			range_source: Generic_Policy::compact_buffers() && $record->method('__destruct') ? $record->name() : null,
 			root_exception_fields: $root_exception_fields, cooperative_record_slot: $cooperative_slot);

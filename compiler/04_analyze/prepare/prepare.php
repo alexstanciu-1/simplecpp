@@ -6305,7 +6305,12 @@ final class Preparation
 		}
 		foreach (array_values($template->generic_parameters) as $position => $flags) {
 			if (self::inline_mixed_move_binding($template, $arguments[$position], $flags)) continue;
-			$this->require_generic_capabilities($arguments[$position], $prepared ?? $written[$position], $flags, $template instanceof library_generic ? $call->source()->flavor : $template->source()->flavor);
+			$site = $prepared ?? $written[$position];
+			$this->require_generic_capabilities($arguments[$position], $site, $flags, $template instanceof library_generic ? $call->source()->flavor : $template->source()->flavor);
+			if ($template instanceof library_generic && !$arguments[$position] instanceof generic_parameter_type) {
+				foreach ($template->shared_plan->ranges[$position] ?? [] as $requirement)
+					$requirement->at($site)->check($arguments[$position]);
+			}
 		}
 		$target = $this->dependencies->generic_functions(true)->request($this->owner, $family, $template, $arguments, $this->symbols, $this->dependencies);
 		$binding = $target instanceof generic_call_binding ? $target : null;

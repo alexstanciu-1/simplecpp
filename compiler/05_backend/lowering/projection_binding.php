@@ -44,8 +44,10 @@ final class projection_binding
 			return self::provider(descriptor_role::element, 'shared');
 		}
 		return match ($projection) {
+			generic_projection::member => self::member($type, $reference->member),
 			generic_projection::hashing => self::provider(descriptor_role::key_hash, generic_call_binding::equality_provider($type)),
 			generic_projection::equality => self::equality($plan, $type),
+			generic_projection::presence => self::provider(descriptor_role::presence, Element_Provider::presence($type)),
 			generic_projection::initialize => $type instanceof record_type_definition
 				? self::element($plan, $type, false, descriptor_role::initialize)
 				: self::provider(descriptor_role::initialize, generic_collection_layout::of($type)->value),
@@ -67,6 +69,14 @@ final class projection_binding
 				: self::element($plan, $type instanceof enum_type_definition ? $type->storage() : $type, $result && !$plan->fixed_result),
 			generic_projection::storage => self::storage($type),
 		};
+	}
+
+	/** Substitute the field ordinal against the same physical layout admitted by preparation. */
+	private static function member(record_type_definition $row, int $ordinal /** uint32 */): self
+	{
+		$layout = record_projection::member_layout($row, $ordinal) ?? throw new \LogicException('Unqualified row member');
+		$slot = $layout->offset . '_' . (int)$layout->normalized;
+		return new self(new lowered_descriptor(descriptor_role::member, $slot, member: $layout));
 	}
 
 	/** Bind the native table wrapper independently of the row lifetime descriptor. */
@@ -115,7 +125,7 @@ final class projection_binding
 		if ($kind = Scalar_Function_Lowering::collection_slot($type)) return self::provider($role, $kind);
 		if ($owner = Lowered_Declarations::sequence_handle($type)) return self::provider($role, $owner->value);
 		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
-			if ($plan->storage_only || Element_Provider::composed_record($type)
+			if ($plan->storage_only || Element_Provider::record_transfer($type)
 				|| ($plan->record?->has_members() && vector_storage_kind::plain_slot($type, true))) {
 				$kind = 'r_' . Lowered_Declarations::symbol($type->declaration->name());
 				return new self(new lowered_descriptor($role, $kind), managed_output: $result, output: $result ? $kind : null);

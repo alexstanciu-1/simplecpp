@@ -13,6 +13,11 @@ from policy import check
 
 
 SOURCE = """
+struct WideUnused { public int $a; public int $b; public int $c; public int $d; }
+function transfer<T>(T $x):T where T:Integer { return move($x); }
+function moved<T>(T $x):T where T:Integer { return transfer<T>(move($x)); }
+function addUsed<A,B>(B $x,B $y):B where B:Integer { return $x+$y; }
+function saveUsed<A,B>(B $x,B $y):B { return $x=$y; }
 function second<A,B>(A $a,B $b):B { return $b; }
 function choose<A,B>(A $a,B $b):A { return second<B,A>($b,$a); }
 function repeat<T>(T $x,T $y):T { return second<T,T>($x,$y); }
@@ -52,11 +57,12 @@ echo $out,":",$text,":",$n,"|";
 $a byte=243;
 $b int8=-13;
 echo separate<byte,int8>($a,$b),":",separate<int8,byte>($b,$a),":",reverse<byte,int8>($a,$b),":",same<byte>($a,(byte)3),":",mirror<byte,int8>($a,$b);
+echo "|",addUsed<WideUnused,int>(4,7),":",saveUsed<WideUnused,int>(4,7),":",(int)moved<byte>($a),":",moved<int>(40);
 return 8;
 """
 EXPECTED = (b'first value in managed storage:7:new value in managed storage|'
             b'first value in managed storage:new value in managed storage:7|'
-            b'9:new value in managed storage:9|256:-256:-256:-240:512')
+            b'9:new value in managed storage:9|256:-256:-256:-240:512|11:7:243:40')
 # An expanding argument cannot satisfy the same recursive signature.
 EXPANDING = """
 function expand<T>(const vector<T> &$a):int {

@@ -243,7 +243,7 @@ trait Scalar_Cpp_Function
 				$text .= "    {$step->out->name} = $expr;\n";
 				continue;
 			}
-			if ($step instanceof element_key_hash) {
+			if ($step instanceof element_observation) {
 				$text .= "    {$step->out->name} = {$step->provider}({$step->input->name});\n";
 				continue;
 			}
@@ -297,7 +297,12 @@ trait Scalar_Cpp_Function
 				continue;
 			}
 			if ($step instanceof lowered_owner_member) {
-				$text .= "    [[maybe_unused]] auto* {$step->address->name} = static_cast<unsigned char*>(static_cast<void*>({$step->owner->name})) + $step->offset;\n";
+				$offset = $step->offset;
+				if (is_string($offset)) {
+					$offset .= '->offset';
+					if ($step->read_descriptor) $offset .= " + (std::endian::native == std::endian::big && {$step->offset}->normalized ? 8 - {$step->read_descriptor}->stride : 0)";
+				}
+				$text .= "    [[maybe_unused]] auto* {$step->address->name} = static_cast<unsigned char*>(static_cast<void*>({$step->owner->name})) + $offset;\n";
 				continue;
 			}
 			if ($step instanceof lowered_field_commit) {
@@ -320,6 +325,9 @@ trait Scalar_Cpp_Function
 				if ($step->address_of_source) $from = "&$from";
 				$d = "static_cast<const scpp_generic::element_descriptor*>($step->descriptor)";
 				if ($step->destination_parameter) $to = "const_cast<void*>(static_cast<const void*>($to))";
+				if ($step->member !== null) {
+					$text .= "    if ({$step->member}->normalized) { auto word = {$d}->widen($from); __builtin_memcpy($to, &word, 8); } else ";
+				}
 				$text .= match ($step->action) {
 					element_action::bytes => "    __builtin_memcpy($to, $from, {$step->descriptor}->stride);\n",
 					element_action::copy => "    {$step->descriptor}->copy($step->descriptor, $to, $from);\n",

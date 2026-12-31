@@ -55,6 +55,8 @@ function init():Bucket {
 }
 '''
 REENTRY = ('put', 'save', 'local')
+OPTIONAL = ('lookup', 'lazy', 'read', 'put', 'present')
+KEYS = [('string', '"null"', '"zero"', '"missing"', '"full"'), ('int', '1', '2', '3', '4')]
 
 
 def program():
@@ -115,13 +117,62 @@ echo {insert}($a,{miss},{first}),":",{insert}($a,{miss},{second}),":",{copy}($a,
 }}''')
             runs.append(f'if (cli_argc()===1) reentry_{route}_{name}();')
             expected.append('D2:9:2|')
-    # A key hit alone cannot prove presence for a nullable substitution.
-    runs.append('$nulls hash<?int,string> = ["k"=>null]; echo shared_lookup<?int,string>($nulls,"k",7)??9;')
-    return '\n'.join(source + runs + ['return 8;']), (''.join(expected)+'7').encode(), failures
+        # Key membership and payload presence are independent. A stored zero
+        # must skip even a fallback that would throw, and misses never insert.
+        for key, empty, zero, miss, full in KEYS:
+            names = {}
+            for name in OPTIONAL:
+                target = f'{route}_{name}<?int,{key}>' if generic else f'direct_{key}_optional_{name}'
+                if not generic:
+                    body = OPERATIONS[name].replace('V', '?int').replace('K', key)
+                    source.append(f'function {target}{body}')
+                names[name] = target
+            runner = f'optional_{route}_{key}'
+            failures.append((1, b'3', b'coalesce_selected_branch_has_no_usable_value_domain\n'))
+            source.append("""
+function {runner}():void {{
+    $a hash<?int,{key}> = [{empty}=>null,{zero}=>0,{full}=>24];
+    if (cli_argc()==={failure}) {{ try {{ echo {lazy}($a,{miss},{empty})??9; }} finally {{ echo count($a); }} }}
+    if (cli_argc()>1) return;
+    echo (int){present}($a,{empty}),(int){present}($a,{miss}),":",
+        {read}($a,{empty})??9,":",{lookup}($a,{empty},7)??9,":",
+        {lookup}($a,{miss},8)??9,":",{lookup}($a,{zero},7)??9,":",
+        {lazy}($a,{zero},{miss})??9,":",{lazy}($a,{empty},{full})??9,":",
+        {lazy}($a,{miss},{full})??9,":",count($a),"|";
+    {put}($a,{empty},0);
+    echo {lookup}($a,{empty},7)??9,":";
+    {put}($a,{empty},null);
+    echo {lookup}($a,{empty},7)??9,":",count($a),"|";
+}}
+""".format(failure=len(failures)+1, runner=runner, key=key, empty=empty, zero=zero, miss=miss, full=full, **names))
+            runs.append(f'{runner}();')
+            expected.append('10:9:7:8:0:0:24:24:3|0:7:3|')
+        # Reordering the value binder in a relay must forward its own presence
+        # operation, independently of the hash policy of the first binder.
+        if route == 'shared':
+            source.append("""function shared_relay<K,V>(const hash<V,K> &$a,K $k,V $v):V where K:HashKey {
+    return shared_lookup<V,K>($a,$k,$v);
+}""")
+            target = 'shared_relay<string,?bool>'
+        elif generic:
+            target = 'special_lookup<?bool,string>'
+        else:
+            target = 'direct_optional_bool'
+            body = OPERATIONS['lookup'].replace('V', '?bool').replace('K', 'string')
+            source.append(f'function {target}{body}')
+        source.append(f'''function flags_{route}():void {{
+    $a hash<?bool,string> = ["k"=>null,"z"=>false];
+    echo {target}($a,"k",true)??false,":",{target}($a,"z",true)??true,":",{target}($a,"m",true)??false,"|";
+}}''')
+        runs.append(f'if (cli_argc()===1) flags_{route}();')
+        expected.append('true:false:true|')
+    return '\n'.join(source + runs + ['return 8;']), ''.join(expected).encode(), failures
 
 
 def verify(work, sdk):
     os.environ.update(XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+    check = ['php', Path(__file__).with_name('keyed_presence.php')]
+    subprocess.run(check + ([sdk] if sdk else []), check=True)
     source, expected, failures = program()
     app = work / 'app'
     app.mkdir()
@@ -152,9 +203,14 @@ def verify(work, sdk):
     text = (generated / manifest['sources'][manifest['entry']]).read_text()
     shared = re.findall(r'^(?:define i64 @fn_g\.|extern "C" [^\n]*?void scpp_g_)(\w+)\([^\n]*\) \{', text, re.M)
     concrete = re.findall(r'^[^\n;]*?fn_Q_\w+_generic_internal_\d+_(\w+)_internal_64_[a-f0-9]{64}\([^\n]*\) \{', text, re.M)
-    assert Counter(shared) == Counter('shared_' + name for name in OPERATIONS), shared
+    assert Counter(shared) == Counter('shared_' + name for name in (*OPERATIONS, 'relay')), shared
     special = ['special_' + name for name in OPERATIONS for _ in TYPES] + ['special_' + name for name in REENTRY]
-    assert Counter(concrete) == Counter(special + ['shared_lookup']), concrete
+    special += ['special_' + name for name in OPTIONAL for _ in KEYS] + ['special_lookup']
+    assert Counter(concrete) == Counter(special), concrete
+    if sdk:
+        assert '@physical.presence_word' in text and '@physical.presence_always' in text
+    else:
+        assert 'g_policy_hash_optional_word' in text and 'g_policy_hash_string_optional_word' in text
     print('LLVM 2' if sdk else 'C++', 'keyed reads, writes and lazy fallback passed')
 
 

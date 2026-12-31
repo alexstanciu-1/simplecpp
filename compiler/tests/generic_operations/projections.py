@@ -24,20 +24,17 @@ KEYED = {
     'replace': '(hash<Cell<T>,K> &$a,K $k,T $n):T { $c=$a[$k]; $c->value=$n; $a[$k]=$c; return $a[$k]->value; }',
 }
 TYPES = [('int', 'string', '"abc"', '11', '22'),
+         ('bool', 'int', '19', 'false', 'true'),
+         ('int8', 'int', '18', '-5', '29'),
          ('string', 'int', '17', '"original managed value in a row"', '"changed managed value in a row"')]
 
 
-# G10/G11 controls. The bool field and standalone bool have different widths.
-# A binder before the target field needs an offset supplied by the actual layout.
-FALLBACKS = """
-data struct Pair<T> { public T $left; public T $right; }
-function guardedWidth<T>(const vector<Cell<T>> &$v):T { return $v[0]->value; }
-function guardedOffset<T>(const vector<Pair<T>> &$v):T { return $v[0]->right; }
-$c Cell<bool>={tag:3,value:true};
-$flags vector<Cell<bool>> = [$c];
-$p Pair<int>={left:5,right:7};
-$pairs vector<Pair<int>> = [$p];
-echo guardedWidth<bool>($flags),":",guardedOffset<int>($pairs),"|";
+# The second field moves with the substituted prefix. Leave a live sibling on each side.
+DYNAMIC = """
+data struct Pair<T> { public T $left; public T $right; public int $guard; }
+function choose<T>(const vector<Pair<T>> &$v,bool $left):T { return $left ? $v[0]->left : $v[0]->right; }
+function forwarded<T>(bool $left,const vector<Pair<T>> &$v):T { return choose<T>($v,$left); }
+function change<T>(vector<Pair<T>> &$v,T $n):T { return $v[0]->right=$n; }
 """
 NEGATIVE = """
 data struct Box<T> where T:Copyable { public T $value; }
@@ -89,7 +86,19 @@ function {runner}():void {{
             calls.append(f'{runner}();')
             a, b = first.strip('"'), second.strip('"')
             expected.append(f'III{a}:{b}:7:{a}:7|{b}:{a}:{b}:{b}:{a}|')
-    return '\n'.join(source + calls + [FALLBACKS, 'return 8;']), ''.join(expected).encode() + b'true:7|'
+    source.append(DYNAMIC)
+    for actual, _, _, first, second in TYPES:
+        source.append(f"""
+function pair_{actual}():void {{
+    $p Pair<{actual}>={{left:{first},right:{second},guard:93}};
+    $pairs vector<Pair<{actual}>> = [$p];
+    echo forwarded<{actual}>(true,$pairs),":",forwarded<{actual}>(false,$pairs),":",change<{actual}>($pairs,{first}),":";
+    echo $pairs[0]->left,":",$pairs[0]->right,":",$pairs[0]->guard,"|";
+}}""")
+        calls.append(f'pair_{actual}();')
+        a, b = first.strip('"'), second.strip('"')
+        expected.append(f'{a}:{b}:{a}:{a}:{a}:93|')
+    return '\n'.join(source + calls + ['return 8;']), ''.join(expected).encode()
 
 
 def verify(work, sdk):
@@ -97,7 +106,7 @@ def verify(work, sdk):
     source, expected = program()
     app = work / 'app'
     app.mkdir()
-    (app / 'module.json').write_text('{"name":"app","general_api":true}')
+    (app / 'module.json').write_text('{"name":"app","general_api":true,"dependencies":{"runtime":{"modules":["numeric"]}}}')
     (app / 'main.phs').write_text(source)
     if sdk:
         run = subprocess.run([sdk / 'scpp', 'run', app], capture_output=True)
@@ -121,9 +130,9 @@ def verify(work, sdk):
     shared = re.findall(r'^(?:define [^@\n]+@fn_g\.|extern "C" [^\n]*?void scpp_g_)(\w+)\([^\n]*\) \{', text, re.M)
     concrete = re.findall(r'^[^\n;]*?fn_Q_\w+_generic_internal_\d+_(\w+)_internal_64_[a-f0-9]{64}\([^\n]*\) \{', text, re.M)
     names = DENSE | KEYED
-    assert Counter(shared) == Counter('shared_' + name for name in names), shared
+    assert Counter(shared) == Counter('shared_' + name for name in names) + Counter(['choose', 'forwarded', 'change']), shared
     explicit = Counter('special_' + name for name in names for _ in TYPES)
-    assert Counter(concrete) == explicit + Counter(['guardedWidth', 'guardedOffset']), concrete
+    assert Counter(concrete) == explicit, concrete
 
     (app / 'main.phs').write_text(NEGATIVE)
     if sdk:
@@ -139,7 +148,7 @@ def verify(work, sdk):
             process.wait()
     assert 'must satisfy' in error and 'Element' in error and 'Box<T>' in error, error
     print('LLVM 2' if sdk else 'C++', len(shared), 'shared projected bodies,', explicit.total(),
-          'explicit specializations and two guarded fallbacks')
+          'explicit specializations, no implicit instances')
 
 
 if __name__ == '__main__':

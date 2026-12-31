@@ -588,7 +588,7 @@ final class scalar_signature
 	/** A transparent managed input uses its single member's descriptor. */
 	private function bind_input_member(int $index /** uint32 */, type_definition $type): void
 	{
-		if (Lowered_Declarations::managed_record($type) && !Element_Provider::composed_record($type)) {
+		if (Lowered_Declarations::managed_record($type) && !Element_Provider::record_transfer($type)) {
 			$this->input_members[$index] = current($type->declaration->fields)->short_name;
 		}
 	}

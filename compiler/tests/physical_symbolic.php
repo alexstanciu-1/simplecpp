@@ -128,4 +128,27 @@ foreach (['header'=>[], 'vector'=>['d0', 'stride0'], 'hash'=>['d0', 'd1', 'table
 		throw new \RuntimeException("Incorrect shared operand convention for $wire");
 	}
 }
+
+// A published field ordinal has one matching descriptor even when a sibling uses the same binder.
+$header = (new record_projection())->interface_data();
+$header['members'] = ['arg0_0'=>['left'=>[0, 0, false], 'right'=>[1, 0, true]]];
+$header['providers'] = [
+	'field_arg0_0_0'=>['arg0_0', 'member', 0],
+	'field_arg0_0_1'=>['arg0_0', 'member', 1],
+];
+$loaded = record_projection::installed($header);
+if ($loaded->interface_data() !== $header || $loaded->member_provider('arg0_0', 'right') !== 'field_arg0_0_1')
+	throw new \RuntimeException('Installed sibling projection lost its ordinal');
+foreach ([null, 0, 2] as $wrong) {
+	$broken = $header;
+	if ($wrong === null) unset($broken['providers']['field_arg0_0_1']);
+	else $broken['providers']['field_arg0_0_1'][2] = $wrong;
+	try {
+		record_projection::installed($broken);
+	} catch (\RuntimeException $error) {
+		if (!in_array($error->getMessage(), ['Invalid member ordinal', 'Missing member projection'], true)) throw $error;
+		continue;
+	}
+	throw new \RuntimeException('Invalid member projection accepted');
+}
 echo "Symbolic descriptions passed\n";

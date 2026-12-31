@@ -162,7 +162,8 @@ final class lowered_element implements lowered_operation
 	/** CONSTRUCTOR */
 	/** Transfers carry the resolved effect. Scalar conversions retain their own checked operation. */
 	public function __construct(element_action|physical_binding $action, scalar_place $to, scalar_place $from,
-		lowered_descriptor|string $descriptor = 'd0', bool $destination_parameter = false, bool $address_of_source = false, ?string $storage = null)
+		lowered_descriptor|string $descriptor = 'd0', bool $destination_parameter = false, bool $address_of_source = false, ?string $storage = null,
+		public private(set) ?string $member = null)
 	{
 		$this->binding = $action instanceof physical_binding ? $action : null;
 		if ($action instanceof physical_binding) {
@@ -190,11 +191,11 @@ final class lowered_element implements lowered_operation
 	/** Bind the operation after the caller has evaluated and selected both addresses. */
 	public static function transfer(physical_operation $operation, scalar_place $to, scalar_place $from,
 		lowered_descriptor|string $descriptor = 'd0', bool $destination_parameter = false, bool $address_of_source = false,
-		?string $storage = null, bool $word = false): self
+		?string $storage = null, bool $word = false, ?string $member = null): self
 	{
 		$provider = lowered_descriptor::operand($descriptor);
 		$binding = Physical_Resolver::resolve($operation, physical_target::descriptor, $provider->name, word: $word);
-		return new self($binding, $to, $from, $provider, $destination_parameter, $address_of_source, $storage);
+		return new self($binding, $to, $from, $provider, $destination_parameter, $address_of_source, $storage, $member);
 	}
 }
 
@@ -255,8 +256,8 @@ final class runtime_word_operation implements lowered_operation
 	}
 }
 
-/** Observe a live key using the policy supplied by its caller. */
-final class element_key_hash implements lowered_operation
+/** Return one word from a live value through its prepared hash or presence provider. */
+final class element_observation implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $input, public private(set) scalar_place $out,
 		public private(set) string $provider)

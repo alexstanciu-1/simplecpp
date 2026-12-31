@@ -1890,7 +1890,7 @@
           "integer_range_requirement::__construct",
           "typed",
           {
-            "ast_expression": 1
+            "ast_node": 1
           }
         ],
         [
@@ -1898,6 +1898,13 @@
           "typed",
           {
             "ast_function_declaration": 2
+          }
+        ],
+        [
+          "integer_range_requirement::at",
+          "typed",
+          {
+            "ast_node": 1
           }
         ]
       ]
@@ -2196,12 +2203,12 @@
     {
       "file": "compiler/04_analyze/prepare/record_projection.php",
       "category": "contract",
-      "reason": "Qualify the field path and retain its canonical offset and binder obligation.",
+      "reason": "Keep the field ordinal stable during substitution and qualify its layout only at the closed call.",
       "contract": "specs/expression_evaluation.md",
       "fixture": "compiler/tests/generic_operations/projections.py",
       "sites": [
         [
-          "record_projection::member_offset",
+          "record_projection::member_ordinal",
           "typed",
           {
             "ast_field_expression": 1
@@ -2378,6 +2385,22 @@
           "typed",
           {
             "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "category": "contract",
+      "reason": "Attach an imported range requirement to the local call site so rebinding preserves source diagnostics.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/range_exports.py",
+      "sites": [
+        [
+          "generic_call_edge::__construct",
+          "typed",
+          {
+            "ast_call_expression": 1
           }
         ]
       ]

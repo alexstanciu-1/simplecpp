@@ -112,13 +112,18 @@ echo ":",$group->current->item->n,$next->item->n,"|";
     return '\n'.join(source + calls + ['if (cli_argc()===1) verify_buffers();', 'return 8;'])
 
 
-def verify(work, sdk):
-    os.environ.update(SCPP_COMPACT_BUFFER='1', XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
+def verify(work, sdk, compact=True):
+    os.environ.update(SCPP_COMPACT_BUFFER='1' if compact else '0', XDEBUG_MODE='off', SCPP_SHARED_GENERICS='unified', SCPP_GENERIC_VISIBILITY='shared')
     app = work / 'app'
     app.mkdir()
     module = dict(name='app', general_api=True, dependencies={'runtime': {'modules': ['numeric']}})
     (app / 'module.json').write_text(json.dumps(module))
-    (app / 'main.phs').write_text(program())
+    source = program()
+    if not compact:
+        source = source[:source.index('class Bucket')] + source[source.index('function direct_publish'):]
+        source = source.replace('if (cli_argc()===1) verify_buffers();', '')
+    (app / 'main.phs').write_text(source)
+    trace = TRACE if compact else TRACE.removesuffix(b'H2I2:11|')
     if sdk:
         exe = subprocess.check_output([sdk / 'scpp', 'build', app], text=True).strip()
         generated = app / '.scpp/debug/compiler/generated'
@@ -134,13 +139,13 @@ def verify(work, sdk):
         finally:
             process.stdin.close()
             process.wait()
-        measure(generated, work / 'native', TRACE)
+        measure(generated, work / 'native', trace)
         exe = work / 'native/program'
         manifest = json.loads((generated / 'manifest.json').read_text())
     failures = [b'FX1'] * len(ROUTES) + [b'X1'] * len(ROUTES)
-    for count, trace in enumerate([TRACE] + failures):
+    for count, trace in enumerate([trace] + failures):
         result = subprocess.run([exe, *(['arg'] * count)], capture_output=True, timeout=5)
-        expected = (1, trace, b'division_by_zero\n') if count else (8, TRACE, b'')
+        expected = (1, trace, b'division_by_zero\n') if count else (8, trace, b'')
         assert (result.returncode, result.stdout, result.stderr) == expected, (count, result)
     text = (generated / manifest['sources'][manifest['entry']]).read_text()
     shared = re.findall(r'^(?:define i64 @fn_g\.|extern "C" [^\n]*?void scpp_g_)(\w+)\([^\n]*\) \{', text, re.M)
@@ -153,6 +158,7 @@ def verify(work, sdk):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', type=Path)
+    parser.add_argument('--noncompact', action='store_true')
     args = parser.parse_args()
     with TemporaryDirectory(prefix='generic-replacement-') as tmp:
-        verify(Path(tmp), args.sdk)
+        verify(Path(tmp), args.sdk, not args.noncompact)

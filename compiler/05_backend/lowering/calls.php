@@ -198,18 +198,16 @@ trait Scalar_Calls
 			if ($this->function->signature->shared) {
 				$signature = new scalar_signature($plan->name, $inputs, null, $result->return_behavior() === return_behavior::no_value, output: $plan->fixed_result ? 'i64' : 'element');
 				$by_binder = $this->function->signature->shared->whole || $this->function->signature->shared->callbacks;
-				if ($by_binder || $plan->whole) {
-					$providers = [];
-					foreach ($plan->needs as $i) $providers[] = $by_binder
-						? $this->descriptor_for($target->descriptor_type($plan, $i)) : 'd0';
-				} else {
-					$providers = [];
-					foreach ($plan->value_projections() as $name => $reference) {
-						$projection = $reference->kind;
-						$providers[] = in_array($projection, [generic_projection::buffer, generic_projection::inline_buffer], true)
-							? $this->buffer_layout($target->projection_type($plan, $reference), $projection === generic_projection::inline_buffer)
-							: ($projection === generic_projection::inline_codec ? $this->buffer_codec($target->projection_type($plan, $reference)) : $name);
+				$providers = [];
+				foreach ($plan->value_projections() as $name => $reference) {
+					$projection = $reference->kind;
+					if (($by_binder || $plan->whole) && ($projection === generic_projection::element || $projection === generic_projection::storage)) {
+						$providers[] = $by_binder ? $this->descriptor_for($target->projection_type($plan, $reference)) : 'd0';
+						continue;
 					}
+					$providers[] = in_array($projection, [generic_projection::buffer, generic_projection::inline_buffer], true)
+						? $this->buffer_layout($target->projection_type($plan, $reference), $projection === generic_projection::inline_buffer)
+						: ($projection === generic_projection::inline_codec ? $this->buffer_codec($target->projection_type($plan, $reference)) : $name);
 				}
 				if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
 				$signature->forward_providers($plan, $providers);
@@ -376,7 +374,7 @@ trait Scalar_Calls
 			&& $method === $cache->runtime_method('prune_expired')) return $this->function->define(scalar_opcode::hash_prune, [$this->collection_place($site->receiver)]);
 		if ($method?->receiver_method && $site->name === 'has' && ($table_type = $site->receiver?->type_def()) instanceof hash_type_definition
 			&& (self::integer_vector_hash($table_type) || self::word_hash_storage($table_type) === builtin_drop::hash_owner
-				|| $table_type instanceof weak_hash_type)) {
+				|| self::optional_word_hash($table_type) !== null || $table_type instanceof weak_hash_type)) {
 			$out = $this->function->place();
 			$this->scoped(function () use ($site, $out) {
 				$table = $this->collection_place($site->receiver);

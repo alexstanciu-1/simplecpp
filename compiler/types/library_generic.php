@@ -51,11 +51,18 @@ final class library_generic extends ast_function_declaration
 			|| !is_array($signature['binders'] ?? null) || !array_is_list($signature['binders'])
 			|| !is_array($signature['parameters'] ?? null) || !array_is_list($signature['parameters'])) throw $invalid;
 		$profile = $standalone ? library_constraint_profile::tagged : library_constraint_profile::ordinary;
-		$flags = [];
-		foreach ($signature['binders'] as $binder) {
+		$flags = $ranges = [];
+		foreach ($signature['binders'] as $slot => $binder) {
 			$name = $binder['name'] ?? null;
 			if (!self::identifier($name) || isset($flags[$name]) || Type_Resolution::registered_builtin($name)) throw $invalid;
 			$flags[$name] = $profile->flags($binder['constraint'] ?? null) ?? throw $invalid;
+			if (array_key_exists('ranges', $binder)) {
+				if ($binder['constraint'] !== 'Integer' || !is_array($binder['ranges']) || !array_is_list($binder['ranges'])) throw $invalid;
+				foreach ($binder['ranges'] as $value) {
+					if (!is_int($value) || ($value >= 0 && $value <= type_registry::INTEGER_COMMON_MAX)) throw $invalid;
+					$ranges[$slot][$value] = new integer_range_requirement($value, $name);
+				}
+			}
 		}
 		$names = array_keys($flags);
 		$result = $signature['result'] ?? null;
@@ -87,7 +94,7 @@ final class library_generic extends ast_function_declaration
 		if (!is_array($needs) || !array_is_list($needs) || !array_all($needs, static fn($i) => is_int($i) && isset($names[$i]))
 			|| !is_bool($abi['whole'] ?? null) || !is_bool($abi['storage_only'] ?? null) || !is_bool($signature['worker_values'] ?? null)) throw $invalid;
 		$plan = new shared_generic_plan($key, $inputs, $result, $signature['worker_values'], [], $needs,
-			storage_only: $abi['storage_only'], whole: $abi['whole']);
+			storage_only: $abi['storage_only'], whole: $abi['whole'], ranges: $ranges);
 		$plan->qualify($module, true);
 		$this->summarize_generic($plan);
 		$this->publish_shared_plan($plan);
@@ -117,7 +124,13 @@ final class library_generic extends ast_function_declaration
 		$binders = $params = $projections = [];
 		foreach ($fn->generic_parameters as $name => $flags) {
 			$constraint = $profile->constraint($flags) ?? throw $error;
-			$binders[] = ['name'=>$name, 'constraint'=>$constraint];
+			$binder = ['name'=>$name, 'constraint'=>$constraint];
+			if (isset($plan->ranges[count($binders)])) {
+				if ($constraint !== 'Integer') throw $error;
+				$binder['ranges'] = array_keys($plan->ranges[count($binders)]);
+				sort($binder['ranges']);
+			}
+			$binders[] = $binder;
 		}
 		$types = array_values($fn->generic_arguments);
 		foreach ($fn->parameters as $i => $p) {

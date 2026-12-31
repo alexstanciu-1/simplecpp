@@ -523,8 +523,8 @@ $id.managed:\n";
 				$text .= "  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
-			if ($step instanceof element_key_hash) {
-				$id = $flow->name('hash');
+			if ($step instanceof element_observation) {
+				$id = $flow->name('observe');
 				$text .= "  %$id = call i64 %{$step->provider}(ptr %{$step->input->name}) nounwind\n  store i64 %$id, ptr %{$step->out->name}\n";
 				continue;
 			}
@@ -585,7 +585,13 @@ $id.managed:\n";
 				continue;
 			}
 			if ($step instanceof lowered_owner_member) {
-				$text .= "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $step->offset\n";
+				$offset = $step->offset;
+				if (is_string($offset)) {
+					$id = $flow->name('member');
+					$text .= "  %$id = load i64, ptr %$offset\n";
+					$offset = "%$id";
+				}
+				$text .= "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $offset\n";
 				continue;
 			}
 			if ($step instanceof lowered_field_commit) {
@@ -628,6 +634,15 @@ $id.managed:\n";
 					$this->scalar_helpers['bytes_copy'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 					$size = $flow->name('width');
 					$text .= "  %$size = load i64, ptr %$step->descriptor\n  call void @llvm.memmove.p0.p0.i64(ptr %$to, ptr %$from, i64 %$size, i1 false)\n";
+					continue;
+				}
+				if ($step->member !== null) {
+					$id = $flow->name('member');
+					$text .= "  %$id.mode = getelementptr {i64, i1}, ptr %$step->member, i32 0, i32 1\n"
+						. "  %$id.normalized = load i1, ptr %$id.mode\n  br i1 %$id.normalized, label %$id.word, label %$id.assign\n$id.word:\n"
+						. Llvm_Generics::integer_access($flow, $to, $from, $step->descriptor, false)
+						. "  br label %$id.done\n$id.assign:\n" . $flow->call("void %$assign$args", '', $actions)
+						. "  br label %$id.done\n$id.done:\n";
 					continue;
 				}
 				$text .= match ($step->action) {

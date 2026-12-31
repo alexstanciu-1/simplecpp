@@ -42,6 +42,14 @@ final class Element_Provider
 			&& self::composed_record($payload) && Lifetime_Evidence::guarded_payload($payload);
 	}
 
+	/** A missing tagged word owns no resources. Replacing it with the fallback needs no retirement. */
+	public static function presence(type_definition $type): ?string
+	{
+		if (!Resolved_Value::allows_absence($type)) return 'always';
+		$payload = Resolved_Value::implicit_nullable_payload($type);
+		return $payload && Physical_Storage::direct_field_word($payload) ? 'word' : null;
+	}
+
 	/** A borrow can address a complete provider even when no fixed temporary can hold its value. */
 	public static function borrow(type_definition $type): bool
 	{
@@ -85,7 +93,17 @@ final class Element_Provider
 	/** Reserve the incoming copy and displaced record alongside the live snapshots. */
 	public static function staged_replacement(type_definition $type, int $snapshots /** uint32 */): bool
 	{
-		return self::composed_record($type) && Physical_Storage::fits_record($type, $snapshots + 2);
+		return self::record_transfer($type) && Physical_Storage::fits_record($type, $snapshots + 2);
+	}
+
+	/** A whole record can publish member operations independently of the collection storage profile. */
+	public static function record_transfer(type_definition $type): bool
+	{
+		if (self::composed_record($type)) return true;
+		if (!self::writable_product($type) || !Lifetime_Evidence::product($type)
+			|| !Generic_Capabilities::supports_element($type) || !self::members($type->declaration)) return false;
+		$lifetime = Physical_Storage::lifetime($type);
+		return $lifetime?->can_acquire() && $lifetime->can_replace() && $lifetime->can_retire();
 	}
 
 	/** A fixed ABI recipe. Materializing a snapshot also requires a separate size and alignment check. */

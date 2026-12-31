@@ -285,9 +285,20 @@ IR;
 		$id = $binding->name;
 		$role = $binding->role;
 		$slot = $binding->slot;
+		if ($member = $binding->member) {
+			$name = "@physical.$id";
+			$this->globals[$name] = "$name = private constant {i64, i1} {i64 $member->offset, i1 " . (int)$member->normalized . "}\n";
+			return $name;
+		}
 		if ($role === descriptor_role::inline_codec && $slot === 'text') return $this->compact_text_codec();
 		if ($this->trusted_sparse && $role === descriptor_role::key_equal && $slot === 'word') {
 			return $this->key_operation(new lowered_descriptor(descriptor_role::equality, $slot));
+		}
+		if ($role === descriptor_role::presence) {
+			$name = "@physical.$id";
+			$body = $slot === 'always' ? 'ret i64 1' : "%tag = load i64, ptr %p, align 1\n  ret i64 %tag";
+			$this->globals[$name] = "define internal i64 $name(ptr %p) nounwind {\n  $body\n}\n";
+			return $name;
 		}
 		if ($role === descriptor_role::key_hash) return $this->key_operation($binding);
 		if ($role === descriptor_role::equality) return $this->value_equality($binding);
@@ -570,7 +581,14 @@ IR;
 			$after = "  $id.failed = select i1 $id.ok, ptr null, ptr $to\n"
 				. "  call void $stage.release(ptr $id.failed, i1 $to.stack)\n";
 		}
-		return $before . self::callback($d, $id, $op) . "  $id.ok = call i1 $id.fn(ptr %$d, ptr $to, ptr $from$count)\n"
+		$call = $before . self::callback($d, $id, $op) . "  $id.ok = call i1 $id.fn(ptr %$d, ptr $to, ptr $from$count)\n"
 			. $after . $this->guard("$id.ok", 'allocation_failed');
+		if ($step->member === null) return $call;
+		$label = substr($id, 1);
+		return "  $id.mode = getelementptr {i64, i1}, ptr %$step->member, i32 0, i32 1\n"
+			. "  $id.normalized = load i1, ptr $id.mode\n"
+			. "  br i1 $id.normalized, label %$label.word, label %$label.assign\n$label.word:\n"
+			. self::widen_element($to, $from, "%$d", "$id.extend")
+			. "  br label %$label.done\n$label.assign:\n" . $call . "  br label %$label.done\n$label.done:\n";
 	}
 }

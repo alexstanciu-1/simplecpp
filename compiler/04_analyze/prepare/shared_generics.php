@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/generic_requirements.php';
+
 /** Physical demands on a shared receiver. The values preserve published call fingerprints. */
 enum generic_collection_projection: string
 {
@@ -16,21 +18,25 @@ enum generic_collection_projection: string
 /** Preserve the original conversion site without keeping its syntax tree alive in callers. */
 final class integer_range_requirement
 {
-	private source_file $source;
+	private ?source_file $source;
 	private int $offset /** uint32 */;
-	private int $value /** int64 */;
 
-	public function __construct(ast_expression $expression, private string $binder)
+	public function __construct(private int $value /** int64 */, private string $binder, ?ast_node $site = null)
 	{
-		$this->source = $expression->source();
-		$this->offset = $expression->byte_start();
-		$this->value = $expression->constant();
+		$this->source = $site?->source();
+		$this->offset = $site?->byte_start() ?? 0;
+	}
+
+	/** Installed signatures carry values alone. The importing source owns the diagnostic. */
+	public function at(ast_node $site): self
+	{
+		return new self($this->value, $this->binder, $site);
 	}
 
 	public function check(type_definition $type): void
 	{
 		if ($this->value < $type::MINIMUM || $this->value > $type::MAXIMUM) {
-			throw new diagnostic($this->source, $this->offset,
+			throw new diagnostic($this->source ?? throw new \LogicException('Unlocated integer range requirement'), $this->offset,
 				"Conversion is outside $type->name range (constant $this->value for $this->binder)");
 		}
 	}
@@ -78,13 +84,14 @@ final class shared_generic_plan
 		public private(set) ?record_projection $record = null,
 		public private(set) array $callbacks = [], public private(set) bool $vector_output = false, bool $insert = false,
 		public private(set) array $writes = [], bool $stride = false, public private(set) array $destinations = [], bool $entry = false, bool $buffer = false, private array $relay_slots = [], bool $inline_buffer = false,
-		public private(set) array $ranges = [])
+		public private(set) array $ranges = [], bool $presence = false)
 	{
 		$this->link_name = $name;
 		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots);
 		if ($buffer) $this->uses[$inline_buffer ? 'inline-buffer' : 'buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
+		if ($presence) $this->uses['presence'] = true;
 		if ($insert) $this->uses['insert'] = true;
 		if ($replacement) $this->uses['replace'] = true;
 		if ($replacement && !$collection && !$record && !$shapes) $this->replacement_snapshots = $snapshots;
@@ -207,58 +214,16 @@ final class shared_generic_plan
 		return true;
 	}
 
-	/** @return array<string,physical_projection> Stable descriptor names in binder order. */
+	/** @return array<string,physical_projection> */
 	public function projections(): array
 	{
-		$providers = $this->value_projections();
-		foreach ($this->destinations as $index => $slot) $providers["slot$index"] = new physical_projection($slot, generic_projection::element, $index);
-		return $providers;
+		return Generic_Requirements::ordered($this);
 	}
 
 	/** @return array<string,physical_projection> */
 	public function value_projections(): array
 	{
-		// Projected calls already rebound every child layout through its own call edge.
-		// A transitive use says nothing about the caller's result binder.
-		if ($this->record) return $this->record->providers;
-		$layouts = [];
-		if (isset($this->uses['buffer'])) $layouts['layout' . $this->result] = new physical_projection($this->result, generic_projection::buffer);
-		if (isset($this->uses['inline-buffer'])) {
-			$layouts['inline_layout' . $this->result] = new physical_projection($this->result, generic_projection::inline_buffer);
-			$layouts['inline_codec' . $this->result] = new physical_projection($this->result, generic_projection::inline_codec);
-		}
-		return $layouts + $this->value_arguments();
-	}
-
-	/** @return array<string,physical_projection> */
-	private function value_arguments(): array
-	{
-		if ($this->callbacks || $this->vector_output) {
-			$providers = [];
-			foreach ($this->needs as $i) $providers["d$i"] = new physical_projection($i, generic_projection::element);
-			if ($this->vector_output) {
-				$providers['dv'] = new physical_projection($this->result, generic_projection::storage);
-				$providers['init'] = new physical_projection($this->result, generic_projection::initialize);
-			}
-			return $providers;
-		}
-		if ($this->collection === generic_collection_projection::header) return [];
-		if ($this->collection === generic_collection_projection::table) {
-			$projections = $this->table_only ? [] : ['d0' => new physical_projection(0, generic_projection::element)];
-			if ($this->key_snapshot) $projections['d1'] = new physical_projection(1, generic_projection::storage);
-			$projections['table'] = new physical_projection(1, generic_projection::table);
-			if (isset($this->uses['entry'])) $projections['entry_table'] = new physical_projection(1, generic_projection::entry);
-			return $projections;
-		}
-		if (!$this->whole) {
-			$ordered = ['d0' => new physical_projection($this->result, generic_projection::element)];
-			if ($this->collection === generic_collection_projection::dense && isset($this->uses['stride'])) $ordered['stride0'] = new physical_projection($this->result, generic_projection::stride);
-			if ($this->equality) $ordered['eq'] = new physical_projection($this->result, generic_projection::equality);
-			return $ordered;
-		}
-		$ordered = [];
-		foreach ($this->needs as $i) $ordered["d$i"] = new physical_projection($i, $this->shapes ? generic_projection::storage : generic_projection::element);
-		return $ordered;
+		return Generic_Requirements::values($this);
 	}
 
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
@@ -283,7 +248,7 @@ final class shared_generic_plan
 	public function forward_ranges(self $callee, generic_call_edge $edge): bool
 	{
 		$changed = false;
-		foreach ($callee->ranges as $slot => $requirements) {
+		foreach ($edge->imported_ranges ?? $callee->ranges as $slot => $requirements) {
 			if (isset($edge->integers[$slot])) {
 				foreach ($requirements as $requirement) $requirement->check($edge->integers[$slot]);
 				continue;
@@ -302,7 +267,7 @@ final class shared_generic_plan
 	/** Recheck every use, even when the algorithm was selected by a previous valid substitution. */
 	public function check_ranges(ast_function_declaration $origin, generic_call_binding|ast_function_declaration|null $binding): void
 	{
-		if (!$this->ranges) return;
+		if (!$this->ranges || (!$binding && !$origin->generic_method_origin)) return;
 		if (!$binding) throw new diagnostic($origin->source(), $origin->byte_start(),
 			'Unsupported generic export: ' . $origin->name() . ' requires integer range evidence absent from the installed interface');
 		$arguments = record_projection::binders($binding);

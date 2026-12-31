@@ -110,7 +110,7 @@ final class structured_unit
 	public array $provider_loops /** array<string,array<string,string>> */ = [];
 	/** @var array<string,scalar_function> Source-owned or optimizer-visible bodies. */
 	public array $operations = [];
-	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|true> Interned physical projections used by this source. */
+	/** @var array<string,generic_collection_layout|lowered_slot_layout|lowered_equality|table_provider|physical_member_layout|true> Interned physical projections used by this source. */
 	public array $descriptors = [];
 	/** @var array<string,array{scalar_function,scalar_function}> Consumer-owned copy and release operations. */
 	public array $record_providers = [];
@@ -137,6 +137,9 @@ final class structured_unit
 		$slot = $binding->slot;
 		if (isset($this->descriptors[$name])) return;
 		switch ($binding->role) {
+			case descriptor_role::member:
+				$this->descriptors[$name] = $binding->member;
+				return;
 			case descriptor_role::parameter:
 			case descriptor_role::initialize:
 			case descriptor_role::buffer:
@@ -144,6 +147,7 @@ final class structured_unit
 				return;
 			case descriptor_role::key_equal:
 			case descriptor_role::key_hash:
+			case descriptor_role::presence:
 				$this->descriptors[$name] = true;
 				return;
 			case descriptor_role::equality:

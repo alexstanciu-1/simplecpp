@@ -3,11 +3,11 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Address a member of an erased owner using its statically qualified physical offset. */
+/** Address a member of an erased owner using a fixed offset or the applied field projection. */
 final class lowered_owner_member implements lowered_operation
 {
-	public function __construct(public private(set) scalar_place $owner, public private(set) int $offset,
-		public private(set) scalar_place $address)
+	public function __construct(public private(set) scalar_place $owner, public private(set) int|string $offset,
+		public private(set) scalar_place $address, public private(set) ?string $read_descriptor = null)
 	{
 	}
 
@@ -112,7 +112,7 @@ trait Lowered_Field_Places
 	}
 
 	/** Form a field address only after the row has been selected or copied. */
-	private function projected_member_place(ast_field_expression $field): scalar_place
+	private function projected_member_place(ast_field_expression $field, bool $write = false, ?string &$member = null): scalar_place
 	{
 		$base = $field->receiver;
 		if ($base instanceof ast_index_expression) {
@@ -127,7 +127,9 @@ trait Lowered_Field_Places
 			} else $row = $this->element_acquire($base);
 		} else $row = $this->reference($base);
 		$address = $this->function->temporary_place('element');
-		$this->function->instructions[] = new lowered_owner_member($row, record_projection::member_offset($field), $address);
+		$slot = Physical_Storage::binding_position($base->type_def(), $this->binders);
+		$member = $this->function->signature->shared->record->member_provider($slot, $field->field);
+		$this->function->instructions[] = new lowered_owner_member($row, $member, $address, $write ? null : $this->descriptor_for($field->type_def()));
 		return $address;
 	}
 
@@ -136,11 +138,11 @@ trait Lowered_Field_Places
 	private function projected_member_store(ast_field_assignment $write, ?scalar_place $result = null,
 		array $steps /** list<ast_assignment_statement> */ = []): void
 	{
-		$target = $this->projected_member_place($write->target);
+		$target = $this->projected_member_place($write->target, true, $member);
 		$type = $write->target->type_def();
 		$descriptor = $this->element_descriptor($type);
-		$this->commit_element_steps([$write, ...$steps], $type, $result, function (scalar_place $slot) use ($target, $descriptor) {
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $target, $slot, $descriptor);
+		$this->commit_element_steps([$write, ...$steps], $type, $result, function (scalar_place $slot) use ($target, $descriptor, $member) {
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $target, $slot, $descriptor, member: $member);
 		});
 	}
 
@@ -279,10 +281,13 @@ trait Lowered_Field_Places
 		foreach ($plan->value_projections() as $reference) {
 			$slot = $reference->slot;
 			$kind = $reference->kind;
-			if ($kind === generic_projection::hashing || $kind === generic_projection::equality || $kind === generic_projection::transfer) {
+			if ($kind === generic_projection::hashing || $kind === generic_projection::equality || $kind === generic_projection::presence || $kind === generic_projection::transfer) {
 				$types[$slot] ??= record_projection::provider_type($fn, $slot, $kind);
 			}
-			if ($reference->table_input()) {
+			if ($kind === generic_projection::member) {
+				$parent = Physical_Storage::binding_position($types[$slot], $this->binders);
+				$providers[] = record_projection::member_name($parent, $reference->member);
+			} elseif ($reference->table_input()) {
 				if (!$plan->record) $policy = $this->table_policy($site->arguments[0]);
 				elseif (is_int($slot)) $policy = $this->table_policy($site->arguments[$slot]);
 				else $policy = $this->function->signature->shared->record->tables[$slot];
@@ -291,8 +296,8 @@ trait Lowered_Field_Places
 				$providers[] = $types[$slot] === ($this->binders['result'] ?? null) ? 'init' : $this->descriptor_for($types[$slot]);
 			} elseif ($kind === generic_projection::delivery && is_int($slot)) {
 				$providers[] = $this->projection_name($types[$slot], $kind) ?? $this->descriptor_for($types[$slot]);
-			} elseif ($kind === generic_projection::hashing) $providers[] = $this->projection_name($types[$slot], $kind)
-				?? throw new \LogicException('Unbound key hash');
+			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::presence) $providers[] = $this->projection_name($types[$slot], $kind)
+				?? throw new \LogicException("Unbound $kind->name");
 			elseif ($kind === generic_projection::equality) $providers[] = $this->equality_for($types[$slot]);
 			elseif ($kind === generic_projection::transfer) $providers[] = $this->projection_name($types[$slot], $kind)
 				?? throw new \LogicException('Unbound private transfer');

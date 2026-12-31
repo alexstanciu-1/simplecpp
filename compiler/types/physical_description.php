@@ -143,13 +143,23 @@ final class physical_type_description
 	}
 }
 
+/** Location and representation of a closed field inside a projected row. */
+final class physical_member_layout
+{
+	public function __construct(public private(set) int $offset /** uint32 */, public private(set) bool $normalized)
+	{
+	}
+}
+
 /** Distinct projections of the same binder may coexist in one private signature. */
 enum generic_projection
 {
 	case element;
 	case delivery;
+	case member;
 	case equality;
 	case hashing;
+	case presence;
 	case table;
 	case entry;
 	case storage;
@@ -171,7 +181,8 @@ final class physical_projection
 
 	/** CONSTRUCTOR */
 	/** Table and entry slots refer to the source input. Other slots refer to a binder or composed path. */
-	public function __construct(int|string $slot, generic_projection $kind, ?int $destination /** uint32 */ = null)
+	public function __construct(int|string $slot, generic_projection $kind, ?int $destination /** uint32 */ = null,
+		public private(set) ?int $member /** uint32 */ = null)
 	{
 		$this->slot = $slot;
 		$this->kind = $kind;

@@ -623,6 +623,7 @@ final class Scalar_Cpp
 			if (in_array('nullable_string', $layout->fields, true)) $this->uses_carriers = true;
 			if (in_array('optional_owner_hash', $layout->fields, true)) $this->uses_application_hashes = true;
 			if ($layout->range_fields !== null) {
+				$this->uses_buffer_range = true;
 				$this->uses_sequences = true;
 				$this->uses_inline_buffers = true;
 			}

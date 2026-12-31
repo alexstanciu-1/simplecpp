@@ -901,7 +901,13 @@ final class Llvm2_Renderer
 			return $this->local_buffer($step->to, 'init');
 		}
 		if ($step instanceof lowered_owner_member) {
-			return "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $step->offset\n";
+			$offset = $step->offset;
+			$prefix = '';
+			if (is_string($offset)) {
+				$prefix = "  $id.offset = load i64, ptr %$offset\n";
+				$offset = "$id.offset";
+			}
+			return $prefix . "  %{$step->address->name} = getelementptr i8, ptr %{$step->owner->name}, i64 $offset\n";
 		}
 		if ($step instanceof lowered_owner_construct && ($step->width !== null || $this->function->signature->shared?->record?->initializes_owner())) {
 			// Only compact dense owners have a zero empty state and bytewise consuming transfer.
@@ -1077,8 +1083,8 @@ final class Llvm2_Renderer
 		if ($step instanceof lowered_buffer_range) return $this->dense_range($step, $id);
 		if ($step instanceof append_window) return $this->append_window($step);
 		if ($step instanceof runtime_word_operation) return $this->word_operation($step, substr($id, 1));
-		if ($step instanceof element_key_hash || $step instanceof element_comparison) {
-			$args = $step instanceof element_key_hash ? "ptr %{$step->input->name}" : "ptr %{$step->left->name}, ptr %{$step->right->name}";
+		if ($step instanceof element_observation || $step instanceof element_comparison) {
+			$args = $step instanceof element_observation ? "ptr %{$step->input->name}" : "ptr %{$step->left->name}, ptr %{$step->right->name}";
 			return "  $id = call i64 %{$step->provider}($args) nounwind\n  store i64 $id, ptr %{$step->out->name}\n";
 		}
 		if ($step instanceof sparse_mutation) return $this->sparse_mutation($step, $id);

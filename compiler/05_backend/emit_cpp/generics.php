@@ -196,8 +196,10 @@ final class Cpp_Generics
 			return 'const scpp::detail::element_layout*';
 		}
 		return match ($projection) {
+			generic_projection::member => 'const scpp_generic::member*',
 			generic_projection::initialize => 'scpp_generic::init_fn',
 			generic_projection::hashing => 'scpp_generic::hash_fn',
+			generic_projection::presence => 'scpp_generic::observe_fn',
 			generic_projection::equality => 'scpp_generic::equal_fn',
 			generic_projection::table => 'scpp_generic::table_fn',
 			default => 'const scpp_generic::descriptor*',
@@ -261,6 +263,15 @@ final class Cpp_Generics
 				. "    [](auto*, void*) noexcept {}, nullptr};\n";
 		}
 		foreach (array_diff_key($kinds, ['word' => true, 'string' => true, 'element_required' => true]) as $kind => $projection) {
+			if ($projection instanceof physical_member_layout) {
+				$text .= "static constexpr scpp_generic::member g_$kind{{$projection->offset}, " . (int)$projection->normalized . "};\n";
+				continue;
+			}
+			if (str_starts_with($kind, 'presence_')) {
+				$body = $kind === 'presence_always' ? 'return 1;' : 'int64_t tag; __builtin_memcpy(&tag, p, sizeof(tag)); return tag;';
+				$text .= "static int64_t g_$kind([[maybe_unused]] const void* p) noexcept { $body }\n";
+				continue;
+			}
 			if (str_starts_with($kind, 'key_hash_')) {
 				$text .= "extern \"C\" int64_t g_$kind(const void*) noexcept;\n";
 				continue;
@@ -269,6 +280,8 @@ final class Cpp_Generics
 			if ($projection instanceof table_provider) {
 				$arguments = match ($projection->kind) {
 					'hash_record', 'hash_record_string' => Native_Record_Table::generic_arguments($projection),
+					'hash_optional_word' => 'scpp_ir::optional_word_hash, int64_t, scpp_ir::optional_word, true',
+					'hash_string_optional_word' => 'scpp_ir::string_optional_word_hash, scpp::string, scpp_ir::optional_word, true',
 					'hash_vector' => 'scpp_ir::vector_hash, int64_t, scpp::vector_int64, true',
 					'hash_callable' => 'scpp_ir::callable_hash, scpp::string, scpp::application_control*, true, scpp::string, scpp_ir::strong_key',
 					'hash_integer_owner' => 'scpp_ir::integer_owner_hash, int64_t, scpp::application_control*, true, int64_t, scpp_ir::strong_key',

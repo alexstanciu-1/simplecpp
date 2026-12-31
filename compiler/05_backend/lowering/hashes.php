@@ -484,6 +484,8 @@ trait Lowered_Hashes
 			$this->function->store($out, $this->function->load($this->function->field($slot, 'payload')));
 			$this->write_absent_carrier($slot, function () use ($source, $out) {
 				if ($source->right instanceof ast_throw_expression) $this->throw_selected_expression($source->right);
+				elseif ($source->left->type_def() === $source->right->type_def() && self::optional_word_hash($source->left->receiver->type_def()))
+					$this->function->store($out, $this->checked_payload($this->carrier_operand($source->right), scalar_opcode::coalesce_checked));
 				else $this->function->store($out, $this->word_operand($source->type_def(), $source->right, $source->right_conversion));
 			});
 		});

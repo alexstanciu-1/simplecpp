@@ -307,9 +307,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
+		$actuals = Generic_Requirements::actuals($plan, $this);
 		// One shared activation can own several simultaneous snapshots. If their
 		// maximum charge exceeds the shared frame, retain ordinary typed delivery.
-		foreach ($this->generic_arguments as $argument) {
+		foreach ($actuals as $argument) {
 			if (!$plan->fits_inline_argument($argument)) return false;
 		}
 		// Record member projections cannot stand in for the independent vector result.
@@ -318,7 +319,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			[generic_collection_layout::vector, generic_collection_layout::vector_bool], true)) return false;
 		if (!$plan->record && $plan->equality && self::equality_provider($this->generic_arguments[$plan->result]) === null) return false;
 		if (!$plan->whole || !$plan->shapes) {
-			if ($plan->collection === generic_collection_projection::table && !self::table_policy($this->parameters[0])) return false;
+			if ($plan->collection === generic_collection_projection::table) {
+				if (!self::table_policy($this->parameters[0])) return false;
+				if (isset($plan->uses['presence']) && Element_Provider::presence($this->parameters[0]->collection_element()) === null) return false;
+			}
 			if ($plan->collection === generic_collection_projection::rows) return Element_Provider::fixed_slot($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
 			if (in_array($plan->collection, [generic_collection_projection::dense, generic_collection_projection::header], true)) {
@@ -332,14 +336,14 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			// Whole-value replacement stages both the incoming and displaced records.
 			// Its range descriptor supplies commit and drop without exposing any collection operation.
 			$replace = $plan->replacement_snapshots;
-			foreach ($this->generic_arguments as $type) {
+			foreach ($actuals as $type) {
 				if ($plan->storage_only ? Element_Provider::borrow($type) : Element_Provider::fixed_slot($type)) continue;
 				if ($replace === null || !Element_Provider::staged_replacement($type, $replace)) return false;
 			}
 			return true;
 		}
 		// A borrowed container can copy its retained storage without exposing any element.
-		if (!self::collection($this->output) && array_any($this->generic_arguments, static fn($type): bool => !self::addressable($type))) return false;
+		if (!self::collection($this->output) && array_any($actuals, static fn($type): bool => !self::addressable($type))) return false;
 		// An intermediate composed binding may have no independent descriptor at the call boundary.
 		foreach ($plan->needs as $slot) {
 			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
@@ -514,6 +518,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$key = $type->collection_key();
 		if ($element->signed_word_scalar() && Resolved_Value::storage_mode($key) === value_storage_mode::shared) return 'hash_owner';
 		if ($key->signed_word_scalar() || $key->scalar_kind() === value_kind::string) {
+			if (Element_Provider::presence($element) === 'word')
+				return $key->signed_word_scalar() ? 'hash_optional_word' : 'hash_string_optional_word';
 			if (Resolved_Value::shared_payload($element) !== null)
 				return $key->signed_word_scalar() ? 'hash_integer_owner' : 'hash_callable';
 			if (Element_Provider::writable_product($element) && $element->declaration->is_data

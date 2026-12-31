@@ -13,6 +13,8 @@ final class generic_call_edge
 	public private(set) array $unbound = [];
 	/** @var array<int,type_definition> Concrete integer arguments discharge the callee's range checks locally. */
 	public private(set) array $integers = [];
+	/** @var ?array<int,array<int,integer_range_requirement>> Archive requirements located at this call. */
+	public private(set) ?array $imported_ranges = null;
 	/** @var array<int|string,int|string> Binder positions or canonical closed and composed arguments. */
 	public private(set) array $arguments;
 	public private(set) string $target;
@@ -22,7 +24,7 @@ final class generic_call_edge
 	/** CONSTRUCTOR */
 	/** @param list<type_definition> $binders @param list<int|string|null> $inputs
 	 * @param array<int,int|string> $tables Callee argument positions mapped to caller parameters or receiver fields. */
-	public function __construct(generic_call_binding|ast_function_declaration $call, array $binders, public private(set) bool $collection, public private(set) array $inputs = [], public private(set) bool $same_receiver = false,
+	public function __construct(ast_call_expression $site, generic_call_binding|ast_function_declaration $call, array $binders, public private(set) bool $collection, public private(set) array $inputs = [], public private(set) bool $same_receiver = false,
 		public private(set) array $tables = [])
 	{
 		$this->binding = Generic_Policy::projected_locals() && $call instanceof generic_call_binding ? $call : null;
@@ -36,6 +38,12 @@ final class generic_call_edge
 			$arguments[$key] = $slot ?? $type->name;
 		}
 		$this->arguments = $arguments;
+		if ($call instanceof generic_call_binding && $call->generic_family->declaration() instanceof library_generic) {
+			foreach ($call->shared_plan->ranges as $slot => $requirements) {
+				foreach ($requirements as $value => $requirement)
+					$this->imported_ranges[$slot][$value] = $requirement->at($site);
+			}
+		}
 	}
 
 	/** METHODS */
@@ -83,6 +91,7 @@ final class Element_Contract
 	/** @var array<int,type_definition> Hash iteration keys in this preparation. */
 	private array $iteration_keys = [];
 	private bool $equality = false;
+	private bool $presence = false;
 
 	/** CONSTRUCTOR */
 	/** @param list<type_definition> $binders */
@@ -149,7 +158,7 @@ final class Element_Contract
 			}
 		}
 		ksort($inputs);
-		$this->edges[] = new generic_call_edge($call, $this->binders, false, $inputs);
+		$this->edges[] = new generic_call_edge($value, $call, $this->binders, false, $inputs);
 		return true;
 	}
 
@@ -641,7 +650,7 @@ final class Element_Contract
 			if (!$s->value) return true;
 			if ($s->value->type_def() instanceof type_null) return $this->collection !== null
 				|| Generic_Routes::decline($s, 'element.null_return', __METHOD__, __LINE__);
-			if (Generic_Policy::projected_locals() && !$this->collection && !$this->whole
+			if (!$this->collection && !$this->whole
 				&& $this->element instanceof generic_parameter_type && $this->element->promises(Generic_Capabilities::INTEGER)
 				&& $s->conversion() === value_conversion::identity && $s->value instanceof ast_ownership_expression
 				&& $s->value->transfer === move_postcondition::unavailable && $s->value->type_def() === $this->element) {
@@ -798,10 +807,11 @@ final class Element_Contract
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
 			&& $value->type_def() instanceof generic_parameter_type && $value->left instanceof ast_index_expression
 			&& $value->left->type_def() === $value->type_def() && $value->right->type_def() === $value->type_def()) {
+			if ($this->record && !$this->record->require_presence($value->type_def(), $this->binders))
+				return Generic_Routes::decline($value, 'element.map_presence', __METHOD__, __LINE__);
+			$this->presence = true;
 			if ($lookup = prepared_map_lookup::immediate_for($value)) {
-				if (!$this->record || !$this->record->require_present_value($value->type_def(), $this->binders))
-					return Generic_Routes::decline($value, 'element.map_presence', __METHOD__, __LINE__);
-				return $this->expression($lookup->probe) && $this->expression($lookup->read) && $this->delivery($value->right);
+				return $this->record && $this->expression($lookup->probe) && $this->expression($lookup->read) && $this->delivery($value->right);
 			}
 			if ($value->left->coalescing_lookup && native_index_layout::of($value->left->receiver->type_def()) === native_index_layout::table)
 				return $this->expression($value->left) && $this->delivery($value->right);
@@ -945,7 +955,7 @@ final class Element_Contract
 					$roles = [Physical_Storage::binding_position($container->collection_element(), $this->binders),
 						Physical_Storage::binding_position($container->collection_key(), $this->binders)];
 				}
-				$this->edges[] = new generic_call_edge($target, $this->binders, $forward, $roles, $call->receiver instanceof ast_this_expression, $tables);
+				$this->edges[] = new generic_call_edge($call, $target, $this->binders, $forward, $roles, $call->receiver instanceof ast_this_expression, $tables);
 			} else return Generic_Routes::decline($value, 'element.value_form', __METHOD__, __LINE__);
 			foreach ($call->arguments as $i => $arg) {
 				if ($value instanceof ast_call_expression) {
@@ -1034,7 +1044,7 @@ final class Element_Contract
 			return Generic_Routes::decline($value, 'element.forward_result', __METHOD__, __LINE__);
 		if (count($value->arguments) !== count($fn->parameters)) return Generic_Routes::decline($value, 'element.call_arity', __METHOD__, __LINE__);
 		$forwarded_key = $forward && $this->collection instanceof native_index_storage_type ? $this->collection->collection_key() : null;
-		$direct_integer = Generic_Policy::projected_locals() && !$this->collection && !$this->whole
+		$direct_integer = !$this->collection && !$this->whole
 			&& count($value->arguments) === 1 && $this->element instanceof generic_parameter_type
 			&& $this->element->promises(Generic_Capabilities::INTEGER);
 		foreach ($value->arguments as $i => $argument) {
@@ -1099,7 +1109,7 @@ final class Element_Contract
 			}
 			++$this->slots;
 		}
-		$this->edges[] = new generic_call_edge($target, $this->binders, $forward);
+		$this->edges[] = new generic_call_edge($value, $target, $this->binders, $forward);
 		return true;
 	}
 
@@ -1134,7 +1144,7 @@ final class Element_Contract
 			if (!$type instanceof generic_parameter_type) continue;
 			$slot = array_search($type, $this->binders, true);
 			if (!is_int($slot)) throw new \LogicException('Missing integer binder for checked conversion');
-			$ranges[$slot][$value->constant()] ??= new integer_range_requirement($value, $type->name);
+			$ranges[$slot][$value->constant()] ??= new integer_range_requirement($value->constant(), $type->name, $value);
 		}
 		$table = native_index_layout::of($this->collection) === native_index_layout::table;
 		$writes = $this->writes;
@@ -1279,7 +1289,7 @@ final class Element_Contract
 			ranges: $ranges, relay_slots: $this->relay_slots, snapshots: $this->collection ? 0 : $this->slots, edges: $this->edges, cost: $this->cost,
 			buffer: $this->buffer_layout, inline_buffer: Generic_Policy::projected_locals()
 				&& $this->collection instanceof buffer_type_definition && $this->collection->inline > 0, stride: $this->slot_access || $this->traversal, entry: (bool)$this->entries,
-			equality: $this->equality, optional: $optional, table_only: $table && $observation && !$this->edges,
+			equality: $this->equality, optional: $optional, presence: $this->presence, table_only: $table && $observation && !$this->edges,
 			storage_only: !$this->collection && !$this->replacement && !$type->promises(Generic_Capabilities::INTEGER),
 			fixed_result: $fn->return_type_def() !== $type, removal: $this->removal, insert: $this->insertion, replacement: $this->replacement, writes: $writes, destinations: $destinations, key_snapshot: $this->key_snapshot,
 			collection: match (true) {

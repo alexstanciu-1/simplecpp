@@ -201,7 +201,7 @@ trait Scalar_Expressions
 			$this->scoped(function () use ($value, $out) {
 				$hash = $this->projection_name($value->operand->type_def(), generic_projection::hashing)
 					?? throw new \LogicException('Unbound key hash');
-				$this->function->instructions[] = new element_key_hash($this->comparison_input($value->operand), $out, $hash);
+				$this->function->instructions[] = new element_observation($this->comparison_input($value->operand), $out, $hash);
 			});
 			return $this->function->load($out);
 		}
@@ -236,12 +236,12 @@ trait Scalar_Expressions
 			if ($operand instanceof boxed_type_definition && $value->operator === unary_operator::bit_not) return $this->boxed_complement($value->operand);
 			if ($this->integer_element($value->type_def()) || type_registry::is_numeric_scalar($value->type_def())) return $this->numeric_unary($value);
 		}
+		if (($moved = self::moved_source($value)) !== null)
+			return $this->value($moved);
 		if ($this->integer_element($value->type_def())) {
 			if ($value instanceof prepared_mutation) return $this->mutation_word($value);
 			return $value instanceof ast_binary_expression ? $this->numeric_binary($value) : $this->element_word($value);
 		}
-		if (($moved = self::moved_source($value)) !== null)
-			return $this->value($moved);
 		if (!$value->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($value)) !== null) {
 			return $this->function->load($slot);
 		}

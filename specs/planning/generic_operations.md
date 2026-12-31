@@ -286,3 +286,34 @@ erased bodies, fixed and managed callback results, narrow mutable inputs
 and wider reference transports still need G10–G11 qualification or precise
 diagnostics. Calls from shared code into explicit specializations, including
 closed calls, report the target at the call site until an adapter is available.
+
+### G10 Physical requirements, substitution and installed evidence
+
+Generic_Requirements assembles ordered value and destination projections.
+Forwarding consumes that order. Unused free binders no longer impose scratch
+requirements. The physical descriptor check caught recursive lowering of a
+moved Integer. Resolve the consumed operand before requesting an Integer load.
+The paired forwarding fixture now includes moved values and unused wide types.
+
+Eight projected algorithms matched 20 explicit controls with no implicit
+instances, including normalized bool and int8 fields and offsets after a
+symbolic field. The installed projection checks reject missing or mismatched
+ordinals. Keyed lookup distinguishes missing keys, present null, zero and
+false using a separate presence operation. Ten shared bodies, 32 explicit
+controls and 24 failure paths passed. Legacy installed presence contracts
+retain their original domain. Managed nullable text needs a separate lifetime
+recipe. Noncompact C++ now uses the full member transfer descriptor for the
+managed Box case, including publish-before-retire and destructor reentry.
+
+Two independent source-hidden archives propagated Integer constants through
+a reordered binder. Both targets passed valid execution, invalid explicit and
+inferred arguments, and a local wrapper diagnostic. A range edit changes the
+semantic digest while preserving the physical signature. The installed record
+method format still lacks an Integer constraint and retains its diagnostic.
+
+All 42 focused CTests passed. The two-archive C++ case took 3.04 seconds in
+isolation. Its default installed diagnostic now takes 0.74 seconds and the full
+test runs on demand without --smoke. Eight checks including symbolic incremental
+equivalence passed again. Thirteen freshly staged LLVM 2 groups, opt-18, both
+dependency scans and compiler style passed. The reference LLVM nullable relay
+also ran successfully, and projected member IR passed opt-18 verification.

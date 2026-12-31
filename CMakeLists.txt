@@ -612,6 +612,8 @@ if(BUILD_TESTING)
     add_test(NAME compiler_generic_dense_invalidation_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/dense.py --invalidation --sdk ${runtime2_sdk}/current)
   endif()
+  add_test(NAME compiler_generic_replacement_noncompact_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/replacement.py --noncompact)
   foreach(case values replacement composition selection coalescing dense keyed projections methods forwarding callbacks)
     add_test(NAME compiler_generic_${case}_cpp COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/${case}.py)
@@ -620,6 +622,12 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/${case}.py --sdk ${runtime2_sdk}/current)
     endif()
   endforeach()
+  add_test(NAME compiler_generic_range_exports_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/range_exports.py --smoke)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_generic_range_exports_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/range_exports.py --smoke --sdk ${runtime2_sdk}/current)
+  endif()
   add_test(NAME compiler_generic_ranges_cpp COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/ranges.py)
   if(TARGET scpp_runtime2_sdk)

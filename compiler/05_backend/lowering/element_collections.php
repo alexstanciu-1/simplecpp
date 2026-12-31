@@ -32,7 +32,7 @@ final class table_provider
 
 	public function application(): bool
 	{
-		return in_array($this->kind, ['hash_vector', 'hash_owner', 'hash_callable', 'hash_integer_owner', 'hash_record', 'hash_record_string'], true);
+		return in_array($this->kind, ['hash_vector', 'hash_owner', 'hash_callable', 'hash_integer_owner', 'hash_optional_word', 'hash_string_optional_word', 'hash_record', 'hash_record_string'], true);
 	}
 }
 
@@ -162,7 +162,7 @@ trait Element_Collections
 		return $address;
 	}
 
-	/** A hit constructs the destination once. A miss leaves it inactive for the fallback. */
+	/** A key hit selects a snapshot. Missing keys and absent payloads both take the lazy fallback. */
 	private function element_lookup(scalar_place $out, ast_binary_expression $value): void
 	{
 		$this->begin_flow();
@@ -178,19 +178,29 @@ trait Element_Collections
 		}
 		$missing = $this->label('missing');
 		$done = $this->label('lookup_done');
-		$found = $lookup ? $this->label('found') : $done;
+		$found = $this->label('found');
+		$provider = $this->function->signature->shared->record
+			? $this->projection_name($value->type_def(), generic_projection::presence) : 'present0';
+		$present = $this->function->place();
 		$this->function->instructions[] = new lowered_branch('eq', $position, 0, $missing, $found);
-		$this->function->instructions[] = $missing;
-		$this->scoped(fn() => $this->element_construct($out, $value->right));
-		$this->jump($done);
+		$this->function->instructions[] = $found;
 		if ($lookup) {
-			$this->function->instructions[] = $found;
 			$id = spl_object_id($lookup->read->arguments[0]);
 			$this->locals[$id] = $this->function->define(scalar_opcode::add, [$position, -1]);
 			$this->element_construct($out, $lookup->read);
 			unset($this->locals[$id]);
-			$this->jump($done);
 		}
+		// A key hit and a present payload are independent. An absent carrier is inert.
+		$this->function->instructions[] = new element_observation($out, $present, $provider);
+		$this->function->instructions[] = new lowered_branch('eq', $this->function->load($present), 0, $missing, $done);
+		$this->function->instructions[] = $missing;
+		$this->scoped(function () use ($out, $value, $present, $provider) {
+			$this->element_construct($out, $value->right);
+			// Homogeneous nullable words select a usable payload or fail on an empty fallback.
+			$this->function->instructions[] = new element_observation($out, $present, $provider);
+			$this->function->define(scalar_opcode::coalesce_checked, [$this->function->load($present), 0]);
+		});
+		$this->jump($done);
 		$this->function->instructions[] = $done;
 	}
 

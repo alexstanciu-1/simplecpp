@@ -7,6 +7,26 @@
     ],
     "exceptions": [
         {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "Qualify the substituted record member geometry and normalization against the declared field ordinal.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/projections.py",
+            "sites": [
+                ["record_projection::member_layout", "hint", {"record_type_definition": 1}]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/projection_binding.php",
+            "category": "physical",
+            "reason": "Resolve an admitted member ordinal against the concrete record layout and its scalar encoding.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/projections.py",
+            "sites": [
+                ["projection_binding::member", "hint", {"record_type_definition": 1}]
+            ]
+        },
+        {
             "file": "compiler/05_backend/lowering/field_places.php",
             "category": "physical",
             "reason": "Take the address of native text storage when forwarding it to a projected input.",

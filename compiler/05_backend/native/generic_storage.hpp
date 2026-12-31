@@ -9,6 +9,11 @@
 
 // Private projection for algorithms needing copy construction and destruction.
 namespace scpp_generic {
+// A substituted field either has its standalone layout or occupies a normalized word.
+struct member {
+    std::uint64_t offset;
+    bool normalized;
+};
 // Only the synchronous call borrows the typed function pointer object.
 struct callback {
     const void* target;
@@ -45,7 +50,8 @@ template<class T> inline void construct_owner(void* dst, void* src) noexcept {
     const auto& layout = T::scpp_range.range;
     layout.move(&layout, static_cast<unsigned char*>(dst), static_cast<unsigned char*>(src), 1);
 }
-using hash_fn = std::int64_t (*)(const void*);
+using observe_fn = std::int64_t (*)(const void*);
+using hash_fn = observe_fn;
 using equal_fn = std::int64_t (*)(const void*, const void*);
 using table_fn = void* (*)(std::int64_t, const void*, std::int64_t, const void*, const void*, void*);
 struct descriptor {
