@@ -8,14 +8,14 @@ trait Lowered_Native_Values
 {
 	public static function string_hash(type_definition $type): bool
 	{
-		return $type instanceof hash_type_definition && $type->value_type === type_string::instance()
-			&& ($type->key_type === type_string::instance() || Lowered_Declarations::word_hash_key($type->key_type));
+		return native_index_layout::of($type) === native_index_layout::table && $type->collection_element()->scalar_kind() === value_kind::string
+			&& ($type->collection_key()->scalar_kind() === value_kind::string || Lowered_Declarations::word_hash_key($type->collection_key()));
 	}
 
 	/** Native string tables store integral keys in one lossless machine word. */
 	public static function native_storage_type(type_definition $type): type_definition
 	{
-		if (self::string_hash($type) && $type->key_type !== type_string::instance()) return type_hash_string_int64::instance();
+		if (self::string_hash($type) && $type->collection_key()->scalar_kind() !== value_kind::string) return type_hash_string_int64::instance();
 		return $type;
 	}
 
@@ -31,13 +31,13 @@ trait Lowered_Native_Values
 	public static function reserved_text_sentinel(type_definition $type): bool
 	{
 		return carrier_storage::reserved_layout('nullable_string') !== null && $type instanceof carrier_type_definition
-			&& $type->family === 'result_or_false' && $type->payload_type === type_string::instance();
+			&& value_projection::resolve($type) === value_projection::false_sentinel && $type->payload_type->scalar_kind() === value_kind::string;
 	}
 
 	/** Published carriers use their native hash payload at the carrier boundary. */
 	public static function nullable_hash(type_definition $type): bool
 	{
-		return $type instanceof published_collection_optional && $type->payload_type instanceof hash_type_definition;
+		return $type instanceof published_collection_optional && native_index_layout::of($type->payload_type) === native_index_layout::table;
 	}
 
 	public static function optional_text_vector(type_definition $type): bool
@@ -45,13 +45,21 @@ trait Lowered_Native_Values
 		return self::nullable_native_vector($type) && vector_storage_kind::of($type->payload_type) === vector_storage_kind::strings;
 	}
 
+	/** A checked native carrier delivers its published text sequence as an independent value. */
+	public static function checked_text_vector(type_definition $type): bool
+	{
+		return value_projection::resolve($type) === value_projection::checked
+			&& carrier_storage::of($type) !== carrier_storage::aggregate
+			&& vector_storage_kind::of($type->operand_payload()) === vector_storage_kind::strings;
+	}
+
 	/** Published aggregates with typed text collection slots used across ordinary calls. */
 	public static function published_text_collection(type_definition $type): bool
 	{
 		if (!$type instanceof nested_index_storage_type || $type instanceof application_collection_type) return false;
 		if (self::published_optional_collection($type)) return true;
-		if ($type instanceof hash_type_definition) return $type->key_type === type_string::instance() && $type->value_type === type_vector_string::instance();
-		return $type instanceof vector_type_definition && ($type->element_type === type_vector_string::instance()
+		if ($type instanceof hash_type_definition) return $type->collection_key()->scalar_kind() === value_kind::string && vector_storage_kind::of($type->value_type) === vector_storage_kind::strings;
+		return $type instanceof vector_type_definition && (vector_storage_kind::of($type->element_type) === vector_storage_kind::strings
 			|| self::string_hash($type->element_type)
 			|| ($type->element_type instanceof vector_type_definition && self::published_optional_collection($type->element_type)));
 	}
@@ -73,12 +81,12 @@ trait Lowered_Native_Values
 	{
 		if (self::string_hash($type) || $type instanceof type_hash_mysqli_stmt_string) return true;
 		if ($type instanceof application_collection_type) return false;
-		if ($type instanceof hash_type_definition && $type->key_type === type_string::instance()) $element = $type->value_type;
+		if ($type instanceof hash_type_definition && $type->collection_key()->scalar_kind() === value_kind::string) $element = $type->value_type;
 		elseif ($type instanceof vector_type_definition) $element = $type->element_type;
 		else return false;
-		if ($element instanceof vector_type_definition) return $element instanceof type_vector_string || self::flagged_capture($element->element_type);
-		if ($type instanceof vector_type_definition && $element instanceof hash_type_definition && $element->key_type === type_string::instance()) {
-			return $element->value_type === type_string::instance() || self::flagged_capture($element->value_type);
+		if ($element instanceof vector_type_definition) return vector_storage_kind::of($element) === vector_storage_kind::strings || self::flagged_capture($element->element_type);
+		if ($type instanceof vector_type_definition && $element instanceof hash_type_definition && $element->key_type->scalar_kind() === value_kind::string) {
+			return $element->value_type->scalar_kind() === value_kind::string || self::flagged_capture($element->value_type);
 		}
 		return self::flagged_capture($element);
 	}
@@ -104,8 +112,8 @@ trait Lowered_Native_Values
 	/** Published, owning result types whose by-value call arguments need independent storage. */
 	public static function text_result(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && ($type->payload_type instanceof type_vector_string
-			|| ($type->result_protocol() !== null && $type->payload_type === type_string::instance()));
+		return $type instanceof carrier_type_definition && (vector_storage_kind::of($type->payload_type) === vector_storage_kind::strings
+			|| ($type->result_protocol() !== null && $type->payload_type->scalar_kind() === value_kind::string));
 	}
 
 	/** Runtime carriers constructed and copied by their published native operations. */
@@ -118,7 +126,7 @@ trait Lowered_Native_Values
 	/** Published nullable vectors copy the payload through the native vector ABI. */
 	public static function nullable_native_vector(type_definition $type): bool
 	{
-		return $type instanceof published_collection_optional && $type->payload_type instanceof vector_type_definition;
+		return $type instanceof published_collection_optional && native_index_layout::of($type->payload_type) === native_index_layout::dense;
 	}
 
 	/** Scalar result signatures that use the published native carrier storage. */
@@ -129,14 +137,14 @@ trait Lowered_Native_Values
 
 	private static function falseable_string_vector(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && $type->family === 'result_or_false' && $type->payload_type instanceof type_vector_string;
+		return $type instanceof carrier_type_definition && value_projection::resolve($type) === value_projection::false_sentinel && vector_storage_kind::of($type->payload_type) === vector_storage_kind::strings;
 	}
 
 	/** These result-or-false carriers use the published native constructors and payload accessors. */
 	private static function opaque_falseable(type_definition $type): bool
 	{
-		return $type instanceof carrier_type_definition && $type->family === 'result_or_false'
-			&& ($type->payload_type instanceof type_mixed || $type->payload_type === type_string::instance() || $type->payload_type instanceof type_vector_string || self::native_handle($type->payload_type));
+		return $type instanceof carrier_type_definition && value_projection::resolve($type) === value_projection::false_sentinel
+			&& ($type->payload_type instanceof type_mixed || $type->payload_type->scalar_kind() === value_kind::string || vector_storage_kind::of($type->payload_type) === vector_storage_kind::strings || self::native_handle($type->payload_type));
 	}
 
 	/** Published wrappers use their provider's native slot for forwarding, wrapping and extraction.
@@ -179,7 +187,7 @@ trait Lowered_Native_Values
 			$this->hash_read_into($source, $slot);
 			return $slot;
 		}
-		if (self::native_scalar_result($type) || $type instanceof type_result_vector_string) {
+		if (self::native_scalar_result($type) || self::checked_text_vector($type)) {
 			if ($source instanceof ast_name_expression || $source instanceof ast_field_expression
 				|| ($source instanceof ast_call_expression && $source->reference_origin() !== null)) return $this->reference($source);
 			$slot = $this->opaque_slot($type);
@@ -316,7 +324,7 @@ trait Lowered_Native_Values
 	{
 		if (self::published_optional_collection($type)) return $this->optional_collection_value($type->value_type, $source, $conversion);
 		if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($source);
-		if ($type->value_type === type_vector_string::instance()) return $this->string_vector_operand($source, true);
+		if (vector_storage_kind::of($type->value_type) === vector_storage_kind::strings) return $this->string_vector_operand($source, true);
 		if ($type instanceof type_hash_mysqli_stmt_string) {
 			$value = $this->opaque_slot($type->value_type);
 			$this->write_native_value($value, $type->value_type, $source, $conversion);
@@ -334,7 +342,7 @@ trait Lowered_Native_Values
 		$parameters = [new cpp_adapter_parameter($type, 'target', cpp_adapter_mode::reference)];
 		$args = [new lowered_runtime_argument($slot->type . '_ref', $slot)];
 		$elements = [];
-		$text_key = $type->key_type === type_string::instance();
+		$text_key = $type->collection_key()->scalar_kind() === value_kind::string;
 		$discarded_keys = '';
 		foreach ($source instanceof ast_keyed_collection_expression ? $source->entries : [] as $i => $entry) {
 			if ($entry->key->type_def() !== $source_key) Scalar_Lowering::unsupported($entry->value);
@@ -409,7 +417,7 @@ trait Lowered_Native_Values
 		if (self::native_payload_carrier($target) && $conversion !== value_conversion::identity) {
 			$input = $source->type_def();
 			$pattern = 'wrap_' . $slot->type;
-			if ($conversion === value_conversion::empty_carrier && $input === type_null::instance()) {
+			if ($conversion === value_conversion::empty_carrier && $input->scalar_kind() === value_kind::null) {
 				$this->value($source);
 				$this->clear_native_value($slot, $target);
 				return;
@@ -426,17 +434,17 @@ trait Lowered_Native_Values
 			} elseif (($conversion & value_conversion::WRAP) && self::native_scalar_result($target)) {
 				$input = $target->payload_type;
 				$payload_conversion = $conversion & ~value_conversion::WRAP;
-				$args = [match ($input) {
-					type_bool::instance() => new lowered_runtime_argument('bool', $this->word_operand($input, $source, $payload_conversion)),
-					type_float64::instance() => new lowered_runtime_argument('float64_bits', $this->word_operand($input, $source, $payload_conversion)),
-					type_string::instance() => new lowered_runtime_argument('string', $this->string_operand($source, $payload_conversion)),
+				$args = [match ($input->scalar_kind()) {
+					value_kind::boolean => new lowered_runtime_argument('bool', $this->word_operand($input, $source, $payload_conversion)),
+					value_kind::floating => new lowered_runtime_argument('float64_bits', $this->word_operand($input, $source, $payload_conversion)),
+					value_kind::string => new lowered_runtime_argument('string', $this->string_operand($source, $payload_conversion)),
 				}];
 				$parameters = [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)];
 				$conversion = value_conversion::WRAP | value_conversion::identity;
 			} else {
 				if ($conversion !== (value_conversion::WRAP | value_conversion::identity)) Scalar_Lowering::unsupported($source);
-				if ($input === type_bool::instance()) $arg = new lowered_runtime_argument('bool', $this->value($source));
-				elseif ($input === type_string::instance()) $arg = new lowered_runtime_argument('string', $this->string_operand($source));
+				if ($input->scalar_kind() === value_kind::boolean) $arg = new lowered_runtime_argument('bool', $this->value($source));
+				elseif ($input->scalar_kind() === value_kind::string) $arg = new lowered_runtime_argument('string', $this->string_operand($source));
 				elseif (($box = self::box_kind($input)) !== null) $arg = new lowered_runtime_argument($box->value, $this->box_operand($source));
 				elseif (self::native_handle($input) && $input === $target->payload_type && $input instanceof native_module_value) {
 					$handle = $this->opaque_slot($input);
@@ -463,15 +471,15 @@ trait Lowered_Native_Values
 						return;
 					}
 				}
-				elseif ($input === type_vector_string::instance()) $arg = new lowered_runtime_argument('vector_string', $this->string_vector_operand($source, false));
-				elseif ($input === type_vector_int64::instance() && self::nullable_native_vector($target)) {
+				elseif (vector_storage_kind::of($input) === vector_storage_kind::strings) $arg = new lowered_runtime_argument('vector_string', $this->string_vector_operand($source, false));
+				elseif (vector_storage_kind::of($input) === vector_storage_kind::integers && self::nullable_native_vector($target)) {
 					$arg = new lowered_runtime_argument('vector_int64', $this->scalar_collection_operand($source));
 				}
 				else Scalar_Lowering::unsupported($source);
 				$parameters = [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::const_reference)];
 				$args = [$arg];
 			}
-			$body = $target->lower_cpp_conversion($conversion, $input === type_null::instance() ? 'nullptr' : 'input', source_type: $input);
+			$body = $target->lower_cpp_conversion($conversion, $input->scalar_kind() === value_kind::null ? 'nullptr' : 'input', source_type: $input);
 			$recipe = new cpp_inline_adapter($pattern, $parameters, $target, "return $body;", false, headers: $target->cpp_headers());
 			$this->function->instructions[] = new lowered_runtime_call($recipe->pattern, $recipe->headers[0], $args, $slot, adapter: new lowered_native_adapter($recipe));
 			return;

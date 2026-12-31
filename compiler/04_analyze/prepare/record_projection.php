@@ -170,7 +170,7 @@ final class record_projection
 	 * @param list<type_definition> $binders */
 	public function collection(int|string $source, type_definition $type, array $binders): bool
 	{
-		if ($type instanceof hash_type_definition) {
+		if (native_index_layout::of($type) === native_index_layout::table) {
 			$this->tables[$source] = '';
 			return true;
 		}
@@ -282,12 +282,12 @@ final class record_projection
 		foreach ($fn->parameters as $i => $p) {
 			$type = $p->type_def();
 			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$type instanceof generic_parameter_type
-				&& !$type instanceof hash_type_definition && !$type instanceof dense_storage_type && !Collection_Roles::mask($type))) return false;
+				&& native_index_layout::of($type) !== native_index_layout::table && !$type instanceof dense_storage_type && !Collection_Roles::mask($type))) return false;
 			if ($type instanceof record_type_definition) {
 				if (isset($this->reads[spl_object_id($p) . '/@owner'])) $this->places[] = [$i, null];
 				if (!$this->fields($type, $i, spl_object_id($p), $binders)) return false;
 			} else {
-				if ($type instanceof hash_type_definition || $type instanceof dense_storage_type) {
+				if (native_index_layout::of($type) === native_index_layout::table || $type instanceof dense_storage_type) {
 					if ($p->mode === passing_mode::value || !$this->collection($i, $type, $binders)) return false;
 				} elseif (!$this->require_type($type, $binders)) return false;
 				$this->places[] = [$i, null];
@@ -299,7 +299,7 @@ final class record_projection
 			if ($this->initializes_owner()) {
 				if ($result !== $binders['result']) return false;
 			} elseif (!$this->fields($result, 'out', 'out', $binders)) return false;
-		} elseif (!in_array($result, [type_void::instance(), type_bool::instance(), type_registry::integer()], true) && !$this->require_type($result, $binders)) return false;
+		} elseif ($result->return_behavior() !== return_behavior::no_value && !Physical_Storage::direct_field_word($result) && !$this->require_type($result, $binders)) return false;
 		// Share a policy only for identical symbolic types, independent of concrete substitutions.
 		$policies = [];
 		foreach ($this->tables as $source => $_) {
@@ -384,7 +384,7 @@ final class record_projection
 				continue;
 			}
 			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::inline_buffer, generic_projection::inline_codec, generic_projection::transfer, generic_projection::hashing, generic_projection::equality], true)) return false;
-			if ($child->collection === 'hash' && !$child->record) $slot = $edge->inputs[$slot] ?? null;
+			if ($child->collection === generic_collection_projection::table && !$child->record) $slot = $edge->inputs[$slot] ?? null;
 			elseif (isset($edge->unbound[$slot])) return false;
 			elseif (is_int($slot) || isset($edge->arguments[$slot])) $slot = $edge->arguments[$slot] ?? null;
 			if ($slot === null) return false;
@@ -508,7 +508,7 @@ final class record_projection
 			if (Generic_Policy::projected_locals() && $type instanceof generic_parameter_type && $type->has_hash_policy()
 				&& !($fn->exported && ($fn->generic_parameters[$type->name] ?? null) === Generic_Capabilities::INTEGER)) return true;
 			if ($type !== $first && $parameter->mode !== passing_mode::value
-				&& ($type instanceof hash_type_definition || $type instanceof dense_storage_type)) return true;
+				&& (native_index_layout::of($type) === native_index_layout::table || $type instanceof dense_storage_type)) return true;
 		}
 		return false;
 	}

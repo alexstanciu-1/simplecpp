@@ -69,7 +69,7 @@ final class Library_Record
 				}
 				$methods[$name] = ['parameters'=>$params, 'result'=>$method->return_type_reference->spelling(),
 					'symbol'=>self::method_symbol($plan, $tagged), 'projection'=>$plan->record->interface_data(),
-					'snapshots'=>$plan->snapshots,'uses'=>$plan->uses, 'collection'=>$plan->collection, 'fixed'=>$plan->fixed_result,
+					'snapshots'=>$plan->snapshots,'uses'=>$plan->uses, 'collection'=>$plan->collection?->value, 'fixed'=>$plan->fixed_result,
 					'binder'=>$plan->result, 'writes'=>$plan->writes, 'equality'=>$plan->equality];
 			}
 			if (!$fields || !$methods) throw new \RuntimeException('Expected exported storage and methods');
@@ -369,7 +369,8 @@ final class Library_Record
 				$projection = record_projection::installed($api['projection']);
 				$uses = $api['uses'];
 				$plan = new shared_generic_plan($method->name(), array_fill(0, count($projection->places), 0),
-					$api['binder'], false, [], snapshots:$api['snapshots'], collection:$api['collection'], fixed_result:$api['fixed'],
+					$api['binder'], false, [], snapshots:$api['snapshots'], collection:$api['collection'] === null ? null : generic_collection_projection::from($api['collection']),
+					fixed_result:$api['fixed'],
 					removal:isset($uses['remove']), replacement:isset($uses['replace']), insert:isset($uses['insert']),
 					equality:$api['equality'], record:$projection, writes:$api['writes']);
 				$plan->qualify($module, true);

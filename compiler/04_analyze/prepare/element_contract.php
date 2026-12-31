@@ -102,9 +102,9 @@ final class Element_Contract
 	private function storage(ast_expression $value): bool
 	{
 		$type = $value->type_def();
-		if ($value instanceof ast_integer_expression) return $type === type_registry::integer();
+		if ($value instanceof ast_integer_expression) return $type->signed_word_scalar();
 		if ($value instanceof ast_name_expression) {
-			if ($type === type_registry::integer()) return $value->local_binding() instanceof ast_local_declaration;
+			if ($type->signed_word_scalar()) return $value->local_binding() instanceof ast_local_declaration;
 			$slot = array_search($type, $this->binders, true);
 			if ($slot === false || !$value->local_binding() instanceof ast_local_binding) return false;
 			$this->required[] = $slot;
@@ -170,7 +170,7 @@ final class Element_Contract
 	{
 		$receiver ??= $this->collection;
 		$key = $receiver instanceof native_index_storage_type ? $receiver->collection_key() : null;
-		if ($key === null) return $e->type_def() === type_registry::integer() && $this->expression($e);
+		if ($key === null) return $e->type_def()->signed_word_scalar() && $this->expression($e);
 		if ($e->type_def() !== $key) return false;
 		if ($this->record && $e instanceof ast_field_expression) return $this->expression($e);
 		if (!$e instanceof ast_name_expression) return false;
@@ -344,11 +344,11 @@ final class Element_Contract
 			return $this->storage($s->value);
 		}
 		if ($this->whole && $s instanceof ast_call_statement)
-			return $s->value->type_def() === type_void::instance() && $this->storage($s->value);
+			return $s->value->type_def()->return_behavior() === return_behavior::no_value && $this->storage($s->value);
 		if ($this->whole && ($s instanceof ast_return_statement || $s::class === ast_local_declaration::class)) {
 			if ($s instanceof ast_return_statement) return !$s->value || ($s->conversion() === value_conversion::identity && $this->storage($s->value));
 			if ($s->initialization() !== value_conversion::identity) return false;
-			if ($s->type_def() === type_registry::integer()) return $this->storage($s->initializer);
+			if ($s->type_def()->signed_word_scalar()) return $this->storage($s->initializer);
 			$slot = array_search($s->type_def(), $this->binders, true);
 			if ($slot === false) return false;
 			$this->required[] = $slot;
@@ -356,8 +356,8 @@ final class Element_Contract
 			return $this->storage($s->initializer);
 		}
 		if ($s instanceof ast_call_statement
-			&& $s->value->has_direct_signature() && ($s->value->type_def() === type_void::instance()
-				|| ($this->record && in_array($s->value->type_def(), [type_bool::instance(), type_registry::integer()], true))))
+			&& $s->value->has_direct_signature() && ($s->value->type_def()->return_behavior() === return_behavior::no_value
+				|| ($this->record && Physical_Storage::direct_field_word($s->value->type_def()))))
 			return $this->expression($s->value);
 		if ($this->record && $s instanceof ast_foreach_statement && $s->item_call) {
 			// Project the prepared calls on a stable receiver. Borrowed slots additionally need the live buffer.
@@ -422,7 +422,7 @@ final class Element_Contract
 					$this->slot_access = true;
 				}
 				return ($s->value->type_def() === $element || ($element instanceof generic_parameter_type && $element->promises(Generic_Capabilities::INTEGER)
-						&& $s->value->type_def() === type_registry::integer())) && $this->delivery($s->value);
+						&& $s->value->type_def()->signed_word_scalar())) && $this->delivery($s->value);
 			}
 			if ($s instanceof ast_foreach_statement) {
 				if (!$this->receiver_name($s->source_value)) return false;
@@ -443,7 +443,7 @@ final class Element_Contract
 				}
 				return !$s->keys_only && $s->value === $s->destination && $s->conversion === value_conversion::identity;
 			}
-			if ($s::class === ast_local_declaration::class && $s->type_def() === type_registry::integer())
+			if ($s::class === ast_local_declaration::class && $s->type_def()->signed_word_scalar())
 				return $this->expression($s->initializer);
 			if ($s instanceof ast_return_statement && !$s->value) return true;
 		}
@@ -459,12 +459,12 @@ final class Element_Contract
 				&& (!($s->protected_completion & statement_completion::returns) || $this->record->initializes_owner()));
 		}
 		if ($this->record && Generic_Policy::projected_locals() && $s instanceof ast_echo_statement) {
-			foreach ($s->values as $value) if ($value->type_def() !== type_registry::integer() || !$this->expression($value)) return false;
+			foreach ($s->values as $value) if (!$value->type_def()->signed_word_scalar() || !$this->expression($value)) return false;
 			return true;
 		}
 		if ($this->record && ($s::class === ast_local_declaration::class || $s::class === ast_assignment_statement::class)) {
 			$local = $s instanceof ast_local_declaration ? $s : $s->local_def();
-			if ($local instanceof ast_local_declaration && in_array($local->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
+			if ($local instanceof ast_local_declaration && Physical_Storage::direct_field_word($local->type_def())) {
 				$value = $s instanceof ast_local_declaration ? $s->initializer : $s->value;
 				return $value && $this->expression($value);
 			}
@@ -526,7 +526,7 @@ final class Element_Contract
 					&& $this->delivery($s->value);
 				if (!$this->element->promises(Generic_Capabilities::ELEMENT) || !$this->delivery($s->value)) return false;
 				++$this->slots;
-			} elseif ($type !== type_registry::integer() || !$this->expression($s->value)) return false;
+			} elseif (!$type->signed_word_scalar() || !$this->expression($s->value)) return false;
 		} elseif ($s instanceof ast_return_statement) {
 			if (!$s->value) return true;
 			if ($s->value->type_def() instanceof type_null) return $this->collection !== null;
@@ -636,18 +636,18 @@ final class Element_Contract
 			return $arg instanceof ast_name_expression && $arg->local_binding() instanceof ast_local_binding
 				&& $arg->type_def() === $type->inputs[0] && $value->conversion(0) === value_conversion::identity;
 		}
-		if ($this->record && $value instanceof ast_keyword_expression && $value->type_def() === type_bool::instance()) return true;
-		if ($value instanceof ast_not_expression && $value->operand->type_def() === type_bool::instance())
+		if ($this->record && $value instanceof ast_keyword_expression && $value->type_def()->scalar_kind() === value_kind::boolean) return true;
+		if ($value instanceof ast_not_expression && $value->operand->type_def()->scalar_kind() === value_kind::boolean)
 			return $this->expression($value->operand);
 		if ($value instanceof ast_binary_expression && $value->numeric_execution === numeric_execution::predicate
-			&& $value->left->type_def() === type_registry::integer() && $value->right->type_def() === type_registry::integer())
+			&& $value->left->type_def()->signed_word_scalar() && $value->right->type_def()->signed_word_scalar())
 			return $this->expression($value->left) && $this->expression($value->right);
 		if ($value instanceof ast_binary_expression && $value->operator->lazy())
-			return $value->left->type_def() === type_bool::instance() && $value->right->type_def() === type_bool::instance()
+			return $value->left->type_def()->scalar_kind() === value_kind::boolean && $value->right->type_def()->scalar_kind() === value_kind::boolean
 				&& $this->expression($value->left) && $this->expression($value->right);
 		if ($value instanceof ast_binary_expression && in_array($value->operator, type_registry::INTEGER_ARITHMETIC, true)) {
 			$execution = $value->execution_type();
-			return ($execution === type_registry::integer() || ($execution instanceof generic_parameter_type && $execution->promises(Generic_Capabilities::INTEGER)))
+			return ($execution->signed_word_scalar() || ($execution instanceof generic_parameter_type && $execution->promises(Generic_Capabilities::INTEGER)))
 				&& $this->expression($value->left) && $this->expression($value->right);
 		}
 		if ($value instanceof ast_binary_expression && ($type = $value->left->type_def()) instanceof generic_parameter_type
@@ -789,8 +789,8 @@ final class Element_Contract
 			&& (!$value->type_def() instanceof generic_parameter_type || $value->type_def() === $this->element);
 		if ($value instanceof ast_integer_expression) return true;
 		if ($value instanceof ast_binary_expression) {
-			if ($value->type_def() === type_bool::instance()) {
-				if ($value->left->type_def() !== type_registry::integer() || $value->right->type_def() !== type_registry::integer()) return false;
+			if ($value->type_def()->scalar_kind() === value_kind::boolean) {
+				if (!$value->left->type_def()->signed_word_scalar() || !$value->right->type_def()->signed_word_scalar()) return false;
 			} else return false;
 			return $this->expression($value->left) && $this->expression($value->right);
 		}
@@ -806,8 +806,9 @@ final class Element_Contract
 			$this->binders[] = $this->collection;
 			return $this->storage($value);
 		}
-		if (!$forward && $target->return_type_def() !== $this->element && $target->return_type_def() !== type_void::instance()) return false;
-		if ($forward && !in_array($target->return_type_def(), [$this->element, type_registry::integer(), type_void::instance()], true)) return false;
+		if (!$forward && $target->return_type_def() !== $this->element && $target->return_type_def()->return_behavior() !== return_behavior::no_value) return false;
+		if ($forward && $target->return_type_def() !== $this->element && !$target->return_type_def()->signed_word_scalar()
+			&& $target->return_type_def()->return_behavior() !== return_behavior::no_value) return false;
 		if (count($value->arguments) !== count($fn->parameters)) return false;
 		$forwarded_key = $forward && $this->collection instanceof native_index_storage_type ? $this->collection->collection_key() : null;
 		$direct_integer = Generic_Policy::projected_locals() && !$this->collection && !$this->whole
@@ -838,12 +839,12 @@ final class Element_Contract
 			if (!$forward && $type !== $this->element && $type instanceof generic_parameter_type
 				&& $argument instanceof ast_name_expression && $argument->local_binding() instanceof ast_parameter_declaration
 				&& $fn->parameters[$slot]->mode === passing_mode::readonly_reference) continue;
-			if ($forward && $this->collection instanceof buffer_type_definition && $type === type_registry::integer()
+			if ($forward && $this->collection instanceof buffer_type_definition && $type->signed_word_scalar()
 				&& $fn->parameters[$slot]->mode === passing_mode::value && $this->index($argument)) continue;
 			// A Runtime 2 Integer producer can receive a canonical control word through the existing address ABI.
 			if (Generic_Policy::projected_locals() && !$this->collection && $target->return_type_def() === $this->element
 				&& $this->element instanceof generic_parameter_type && $this->element->promises(Generic_Capabilities::INTEGER)
-				&& $type === type_registry::integer() && $fn->parameters[$slot]->type_def() === $type
+				&& $type->signed_word_scalar() && $fn->parameters[$slot]->type_def() === $type
 				&& $fn->parameters[$slot]->mode === passing_mode::value && $this->expression($argument)) continue;
 			if ($type === $forwarded_key) {
 				if (!$this->index($argument)) return false;
@@ -924,12 +925,12 @@ final class Element_Contract
 			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
 				is_int($index) ? $index : null, false, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
 				collection: match (true) {
-					$table => 'hash',
-					$this->collection instanceof sparse_buffer_type_definition => 'sparse',
-					$this->collection instanceof dense_storage_type => 'vector',
+					$table => generic_collection_projection::table,
+					$this->collection instanceof sparse_buffer_type_definition => generic_collection_projection::sparse,
+					$this->collection instanceof dense_storage_type => generic_collection_projection::dense,
 					default => null,
 				}, removal: $this->removal, insert: $this->insertion, key_snapshot: $this->key_snapshot,
-				equality: $this->equality, fixed_result: in_array($fn->return_type_def(), [type_bool::instance(), type_registry::integer()], true), record: $this->record);
+				equality: $this->equality, fixed_result: Physical_Storage::direct_field_word($fn->return_type_def()), record: $this->record);
 		}
 		if ($this->whole) {
 			if ($fn->is_async || $fn->returns_reference || $this->equality
@@ -938,7 +939,7 @@ final class Element_Contract
 			foreach ($fn->parameters as $parameter) {
 				$i = array_search($parameter->type_def(), $this->binders, true);
 				if ($i === false && $parameter->mode === passing_mode::value
-					&& in_array($parameter->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
+					&& Physical_Storage::direct_field_word($parameter->type_def())) {
 					$inputs[] = -1;
 					continue;
 				}
@@ -947,7 +948,7 @@ final class Element_Contract
 				if ($i >= count($fn->generic_arguments)) $shapes[$i] = $parameter->type_def()->name;
 			}
 			$result = array_search($fn->return_type_def(), $this->binders, true);
-			if ($result === false && !in_array($fn->return_type_def(), [type_registry::integer(), type_void::instance()], true)) return null;
+			if ($result === false && !$fn->return_type_def()->signed_word_scalar() && $fn->return_type_def()->return_behavior() !== return_behavior::no_value) return null;
 			if ($shapes && $this->writes) return null;
 			// A single binder used only for copies can retain the ordinary Element convention.
 			$single = !$shapes && !$this->edges && $result !== false && array_all($this->required, static fn($i) => $i === $result);
@@ -987,9 +988,9 @@ final class Element_Contract
 			$slot = array_search($p->type_def(), $binders, true);
 			// A fixed text key travels by address, just like a symbolic key. Scalar controls stay words.
 			if ($slot === false && $table
-				&& $p->type_def() === $this->collection->collection_key() && $p->type_def() === type_string::instance()) $slot = count($binders) + 1;
+				&& $p->type_def() === $this->collection->collection_key() && $p->type_def()->scalar_kind() === value_kind::string) $slot = count($binders) + 1;
 			if ($slot === false && ($p->mode !== passing_mode::value ||
-				!in_array($p->type_def(), [type_registry::integer(), type_bool::instance()], true))) return null;
+				!Physical_Storage::direct_field_word($p->type_def()))) return null;
 			$inputs[] = $slot === false ? -1 : $slot;
 		}
 		if ($callbacks || $this->vector_output) {
@@ -999,15 +1000,17 @@ final class Element_Contract
 				|| $output->promises(Generic_Capabilities::INTEGER)
 				|| !shared_generic_plan::fits($this->slots) || $table) return null;
 			foreach ($callbacks as $i => $_) if ($fn->parameters[$i]->type_def()->result !== $output) return null;
-			$kind = $this->collection ? ($this->slots === 0 ? 'header' : 'vector') : null;
+			$kind = $this->collection ? ($this->slots === 0 ? generic_collection_projection::header : generic_collection_projection::dense) : null;
 			return new shared_generic_plan($fn->name(), $inputs, $this->vector_output ? count($binders) : $slot,
 				false, [], required: $this->required, cost: $this->cost, collection: $kind, callbacks: $callbacks, vector_output: $this->vector_output !== null);
 		}
 		// Header operations never materialize an element. Isolated stores can still use a retained slot provider.
 		$observation = !$this->slot_access && !$this->slots && !in_array($result, $inputs, true) && $fn->return_type_def() !== $type;
 		$header = $this->collection instanceof dense_storage_type && $observation;
-		$optional = $fn->return_type_def() instanceof type_nullable_int64;
-		if ($this->collection && !$optional && !in_array($fn->return_type_def(), [$type, type_registry::integer(), type_bool::instance(), type_void::instance()], true)) return null;
+		$return = $fn->return_type_def();
+		$optional = value_projection::resolve($return) === value_projection::nullable && $return->operand_payload()->signed_word_scalar();
+		if ($this->collection && !$optional && $return !== $type && !Physical_Storage::direct_field_word($return)
+			&& $return->return_behavior() !== return_behavior::no_value) return null;
 		if (!shared_generic_plan::fits($this->slots)) return null;
 		$plan = new shared_generic_plan($fn->name(), $inputs, $result, $worker, [],
 			relay_slots: $this->relay_slots, snapshots: $this->collection ? 0 : $this->slots, edges: $this->edges, cost: $this->cost,
@@ -1017,9 +1020,9 @@ final class Element_Contract
 			storage_only: !$this->collection && !$this->replacement && !$type->promises(Generic_Capabilities::INTEGER),
 			fixed_result: $fn->return_type_def() !== $type, removal: $this->removal, insert: $this->insertion, replacement: $this->replacement, writes: $writes, destinations: $destinations, key_snapshot: $this->key_snapshot,
 			collection: match (true) {
-				$header => 'header',
-				$table => 'hash',
-				$this->collection instanceof dense_storage_type => $this->collection->element_type === $type ? 'vector' : 'rows',
+				$header => generic_collection_projection::header,
+				$table => generic_collection_projection::table,
+				$this->collection instanceof dense_storage_type => $this->collection->element_type === $type ? generic_collection_projection::dense : generic_collection_projection::rows,
 				default => null,
 			});
 		$this->prepare_named_staging($fn, $plan);
@@ -1029,7 +1032,7 @@ final class Element_Contract
 	/** A selected row has two owned results and two identity snapshots inside the sink call. */
 	private function can_stage_owned_map_row(ast_function_declaration $fn): bool
 	{
-		if (!Generic_Policy::projected_locals() || $fn->return_type_def() !== type_void::instance()) return false;
+		if (!Generic_Policy::projected_locals() || $fn->return_type_def()->return_behavior() !== return_behavior::no_value) return false;
 		$statements = $fn->body()->statements;
 		$loop = $statements[0] ?? null;
 		if (count($statements) !== 1 || !$loop instanceof ast_foreach_statement || $loop->mode !== iteration_delivery::owned
@@ -1038,7 +1041,7 @@ final class Element_Contract
 		$statements = $loop->body->statements;
 		$write = $statements[0] ?? null;
 		if (count($statements) !== 1 || !$write instanceof ast_index_assignment || !($sink = $write->collection_call)
-			|| $sink->type_def() !== type_void::instance() || !$sink->has_direct_signature()
+			|| $sink->type_def()->return_behavior() !== return_behavior::no_value || !$sink->has_direct_signature()
 			|| !($call = $sink->implementation()) instanceof generic_call_binding) return false;
 		$source = $loop->source_value;
 		$target = $sink->receiver;
@@ -1178,8 +1181,8 @@ final class Element_Contract
 			$collection instanceof buffer_type_definition => $collection->element_type,
 			$layout === native_index_layout::table => $collection->collection_element(),
 			$collection !== null => $binders[0],
-			count($binders) === 1 && (in_array($result, [type_bool::instance(), type_void::instance()], true)
-				|| ($result === type_registry::integer() && $binders[0]->promises(Generic_Capabilities::INTEGER))) => $binders[0],
+			count($binders) === 1 && ($result->scalar_kind() === value_kind::boolean || $result->return_behavior() === return_behavior::no_value
+				|| ($result->signed_word_scalar() && $binders[0]->promises(Generic_Capabilities::INTEGER))) => $binders[0],
 			default => $result,
 		};
 		$contract = new self($element, $binders, $collection);
@@ -1190,10 +1193,10 @@ final class Element_Contract
 		}
 		$contract->whole = generic_call_binding::collection($result)
 			|| (!$collection && count($binders) > 1 && self::has_destination($fn))
-			|| (!$collection && $result === type_registry::integer() && !$element instanceof generic_parameter_type)
+			|| (!$collection && $result->signed_word_scalar() && !$element instanceof generic_parameter_type)
 			|| (!$collection && $result instanceof generic_parameter_type && !$result->promises(Generic_Capabilities::INTEGER)
 				&& array_all($fn->parameters, static fn($p) => $p->type_def() instanceof generic_parameter_type
-					|| in_array($p->type_def(), [type_registry::integer(), type_bool::instance()], true))
+					|| Physical_Storage::direct_field_word($p->type_def()))
 				&& array_any($fn->parameters, static fn($p) => $p->mode === passing_mode::value && $p->type_def() instanceof generic_parameter_type && $p->type_def() !== $result));
 		if ($contract->whole) {
 			foreach ($fn->parameters as $p) {

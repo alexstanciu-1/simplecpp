@@ -1133,9 +1133,7 @@ trait Lowered_Collections
 		$type = $source->type_def();
 		$target = $source->value_type();
 		if (vector_storage_kind::of($target) !== vector_storage_kind::strings) Scalar_Lowering::unsupported($source);
-		$native_result = in_array(value_projection::resolve($type), [value_projection::checked, value_projection::false_sentinel], true)
-			&& carrier_storage::of($type) !== carrier_storage::aggregate;
-		if ($native_result || self::optional_text_vector($type)
+		if (self::checked_text_vector($type) || self::falseable_string_vector($type) || self::optional_text_vector($type)
 			|| ($source instanceof ast_index_expression && self::native_collection($source->receiver->type_def()))) {
 			$this->write_native_value($slot, $target, $source, $conversion);
 			return;

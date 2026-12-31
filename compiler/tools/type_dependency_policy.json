@@ -1648,6 +1648,17 @@
             "reason": "Each already allocated environment field uses its IR storage copy operation. Saved operands must agree with the physical slot.",
             "contract": "specs/language/closures.md",
             "fixture": "compiler/tests/mapper_delivery.py"
+        },
+        {
+            "file": "compiler/04_analyze/prepare/generics.php",
+            "scope": "generic_parameter_type::binary_result",
+            "rule": "registry",
+            "reference": "type_registry::boolean",
+            "count": 1,
+            "category": "declaration",
+            "reason": "After checking the same binder and its equality promise, the identity comparison publishes the canonical predicate result.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/physical_symbolic.php"
         }
     ]
 }

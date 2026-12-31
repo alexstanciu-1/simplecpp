@@ -3,6 +3,16 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Physical demands on a shared receiver. The values preserve published call fingerprints. */
+enum generic_collection_projection: string
+{
+	case header = 'header';
+	case dense = 'vector';
+	case rows = 'rows';
+	case table = 'hash';
+	case sparse = 'sparse';
+}
+
 /** Binders precede composed positions in first-use order. */
 final class shared_generic_plan
 {
@@ -33,7 +43,7 @@ final class shared_generic_plan
 		public private(set) ?int $result, public private(set) bool $worker_values,
 		public private(set) array $shapes, array $required = [], public private(set) int $snapshots = 0,
 		public private(set) array $edges = [], public private(set) int $cost = 0, public private(set) bool $storage_only = false,
-		public private(set) ?string $collection = null,
+		public private(set) ?generic_collection_projection $collection = null,
 		public private(set) bool $fixed_result = false, bool $removal = false, bool $replacement = false, public private(set) bool $key_snapshot = false,
 		public private(set) bool $table_only = false, public private(set) bool $whole = false,
 		public private(set) bool $equality = false, public private(set) bool $optional = false,
@@ -49,7 +59,7 @@ final class shared_generic_plan
 		if ($insert) $this->uses['insert'] = true;
 		if ($replacement) $this->uses['replace'] = true;
 		if ($removal) $this->uses['remove'] = true;
-		$needs = !$vector_output && !$callbacks && !$whole && $collection !== 'header' ? [$result] : $required;
+		$needs = !$vector_output && !$callbacks && !$whole && $collection !== generic_collection_projection::header ? [$result] : $required;
 		$this->needs = array_values(array_unique($needs));
 		sort($this->needs);
 	}
@@ -184,8 +194,8 @@ final class shared_generic_plan
 			}
 			return $providers;
 		}
-		if ($this->collection === 'header') return [];
-		if ($this->collection === 'hash') {
+		if ($this->collection === generic_collection_projection::header) return [];
+		if ($this->collection === generic_collection_projection::table) {
 			$projections = $this->table_only ? [] : ['d0' => new physical_projection(0, generic_projection::element)];
 			if ($this->key_snapshot) $projections['d1'] = new physical_projection(1, generic_projection::storage);
 			$projections['table'] = new physical_projection(1, generic_projection::table);
@@ -194,7 +204,7 @@ final class shared_generic_plan
 		}
 		if (!$this->whole) {
 			$ordered = ['d0' => new physical_projection($this->result, generic_projection::element)];
-			if ($this->collection === 'vector' && isset($this->uses['stride'])) $ordered['stride0'] = new physical_projection($this->result, generic_projection::stride);
+			if ($this->collection === generic_collection_projection::dense && isset($this->uses['stride'])) $ordered['stride0'] = new physical_projection($this->result, generic_projection::stride);
 			if ($this->equality) $ordered['eq'] = new physical_projection($this->result, generic_projection::equality);
 			return $ordered;
 		}
@@ -208,7 +218,7 @@ final class shared_generic_plan
 	{
 		// Compare the ordered obligations by value across independent preparations.
 		$projections = array_map(static fn(physical_projection $projection): array => $projection->tuple(), $this->projections());
-		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $projections, $this->collection, $this->fixed_result, $this->record?->places, $this->callbacks,
+		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $projections, $this->collection?->value, $this->fixed_result, $this->record?->places, $this->callbacks,
 			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? [])];
 	}
 
@@ -228,7 +238,7 @@ final class shared_generic_plan
 			$this->scratch_limit = min($this->scratch_limit ?? self::FRAME_BYTES, $callee->scratch_limit);
 		}
 		if ($callee->collection || $callee->record) {
-			if ($this->collection === 'header' && $callee->collection === 'vector') $this->collection = 'vector';
+			if ($this->collection === generic_collection_projection::header && $callee->collection === generic_collection_projection::dense) $this->collection = generic_collection_projection::dense;
 			$this->key_snapshot = $this->key_snapshot || $callee->key_snapshot;
 			$this->uses += $callee->uses;
 		}
@@ -404,9 +414,9 @@ final class Shared_Generics
 						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) !== $plan->result) return null;
 					}
 					if ($plan->record || $plan->whole || $child->whole || $child->destinations) $plan->observe_call($child);
-					if ($edge->collection && !$plan->record && $child->collection !== 'header') {
-						if ($child->collection === 'vector' && $edge->arguments !== [$plan->result]) return null;
-						if ($plan->collection !== $child->collection && !($plan->collection === 'header' && $child->collection === 'vector')) return null;
+					if ($edge->collection && !$plan->record && $child->collection !== generic_collection_projection::header) {
+						if ($child->collection === generic_collection_projection::dense && $edge->arguments !== [$plan->result]) return null;
+						if ($plan->collection !== $child->collection && !($plan->collection === generic_collection_projection::header && $child->collection === generic_collection_projection::dense)) return null;
 					}
 					if ($plan->inherit_contract($child)) $changed = true;
 				}

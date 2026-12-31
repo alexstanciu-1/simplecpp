@@ -33,14 +33,14 @@ final class projection_binding
 		bool $result, bool $forward_buffer = false): self
 	{
 		$projection = $reference->kind;
-		if ($type instanceof buffer_type_definition && Generic_Policy::compact_buffers()
-			&& in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery, generic_projection::stride], true)) {
+		if (in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery, generic_projection::stride], true)
+			&& generic_collection_layout::of($type) === generic_collection_layout::compact) {
 			$role = $projection === generic_projection::storage ? descriptor_role::storage : descriptor_role::element;
 			return self::provider($role, 'compact_' . compact_buffer::owner($type));
 		}
 		// The exact Runtime 2 error slot owns the same strong control pointer as a shared slot.
-		if (Generic_Policy::projected_locals() && $type instanceof type_exception
-			&& in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery], true)) {
+		if (Generic_Policy::projected_locals() && in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery], true)
+			&& carrier_storage::of($type) === carrier_storage::exception && Resolved_Value::record_owner($type) === null) {
 			return self::provider(descriptor_role::element, 'shared');
 		}
 		return match ($projection) {
@@ -51,19 +51,19 @@ final class projection_binding
 				: self::provider(descriptor_role::initialize, generic_collection_layout::of($type)->value),
 			generic_projection::table => self::provider(descriptor_role::policy, generic_call_binding::table_policy($type)),
 			generic_projection::entry => $type->normalized_word_table() ? self::provider(descriptor_role::element, 'i64')
-				: self::element($plan, $type->value_type, false),
+				: self::element($plan, $type->collection_element(), false),
 			generic_projection::transfer => ($type instanceof private_value_transfer_type && Lowered_Declarations::owned_text_storage($type))
 				|| Element_Provider::composed_record($type)
 				? self::provider(descriptor_role::buffer, compact_buffer::slot($type)) : new self(null),
 			generic_projection::buffer => self::provider($forward_buffer ? descriptor_role::forward_buffer : descriptor_role::buffer,
 				compact_buffer::slot($type)),
 			generic_projection::inline_buffer => self::provider(descriptor_role::buffer,
-				$type === type_nullable_string::instance() ? 'shared' : compact_buffer::slot($type)),
-			generic_projection::inline_codec => $type === type_nullable_string::instance()
+				Physical_Storage::compact_text_cell($type, true) ? 'shared' : compact_buffer::slot($type)),
+			generic_projection::inline_codec => Physical_Storage::compact_text_cell($type, true)
 				? self::provider(descriptor_role::inline_codec, 'text') : new self(null),
 			generic_projection::stride => self::element($plan, $type, false),
 			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
-				&& record_type_definition::struct_field_type($type) !== $type ? self::provider(descriptor_role::required, 'shared')
+				&& Resolved_Value::shared_payload($type)?->required === $type ? self::provider(descriptor_role::required, 'shared')
 				: self::element($plan, $type instanceof enum_type_definition ? $type->storage() : $type, $result && !$plan->fixed_result),
 			generic_projection::storage => self::storage($type),
 		};
@@ -78,7 +78,7 @@ final class projection_binding
 	{
 		$kind = generic_call_binding::equality_provider($type);
 		if ($plan->record?->has_sparse() && $kind === 'word') return self::provider(descriptor_role::key_equal, 'word');
-		return self::provider(descriptor_role::equality, $type instanceof nullable_type_definition ? carrier_storage::direct_name($type) : $kind);
+		return self::provider(descriptor_role::equality, $kind === 'optional' ? carrier_storage::direct_name($type) : $kind);
 	}
 
 	/** Managed slots use element providers even when only storage was requested. */
@@ -99,7 +99,7 @@ final class projection_binding
 			return new self(new lowered_descriptor($role, Lowered_Declarations::optional_record_name($type)), managed_output: $result);
 		}
 		if ($type->integer_value_bits() === 64) return self::provider($role, 'i64');
-		if ($type === type_string::instance()) return self::provider($role, 'string');
+		if ($type->scalar_kind() === value_kind::string) return self::provider($role, 'string');
 		if ($layout = generic_collection_layout::of($type)) return self::provider($role, $layout->value);
 		if ($kind = Scalar_Function_Lowering::collection_slot($type)) return self::provider($role, $kind);
 		if ($owner = Lowered_Declarations::sequence_handle($type)) return self::provider($role, $owner->value);
@@ -113,7 +113,7 @@ final class projection_binding
 		}
 		$kind = match (true) {
 			$type instanceof record_type_definition => 'r_' . Lowered_Declarations::symbol($type->name),
-			$type instanceof nullable_type_definition => carrier_storage::direct_name($type),
+			value_projection::resolve($type) === value_projection::nullable => carrier_storage::direct_name($type),
 			default => Scalar_Function_Lowering::vector_word($type) ?? Lowered_Declarations::integer_layout_kind($type),
 		};
 		return new self(new lowered_descriptor($role, $kind), result_slot: $result ? $kind : null);

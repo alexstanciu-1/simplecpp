@@ -529,7 +529,7 @@ final class scalar_signature
 		$this->shared = $plan;
 		foreach ($plan->projections() as $reference) {
 			$type = $binding->projection_type($plan, $reference);
-			$result = $reference->slot === ($plan->collection === 'hash' ? 0 : $plan->result);
+			$result = $reference->slot === ($plan->collection === generic_collection_projection::table ? 0 : $plan->result);
 			$this->bind_projection(projection_binding::resolve($plan, $reference, $type, $result));
 		}
 		if (!$plan->storage_only) {

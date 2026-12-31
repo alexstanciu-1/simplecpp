@@ -314,7 +314,6 @@ trait Lowered_Elements
 	/** Integer evidence belongs to this binder, even when another parameter also supplies arithmetic. */
 	private function integer_element(type_definition $type): bool
 	{
-		if (!$type instanceof generic_parameter_type) return false;
 		$plan = $this->function->signature->shared;
 		return $plan && ($plan->record || (!$plan->whole && $type === $this->result_binder()))
 			&& Physical_Storage::symbolic($type, $this->binders)?->integer();
@@ -335,7 +334,7 @@ trait Lowered_Elements
 			$id = spl_object_id($p);
 			$descriptor = $this->element_descriptor($p->type_def());
 			$copy = $this->function->place('element');
-			$integer = $p->type_def()->promises(Generic_Capabilities::INTEGER);
+			$integer = Physical_Storage::symbolic($p->type_def(), $this->binders)?->integer() ?? false;
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire,
 				$copy, $this->locals[$id], $descriptor, word: $integer);
 			$this->locals[$id] = $copy;
@@ -370,7 +369,7 @@ trait Lowered_Elements
 	{
 		if (!$local instanceof ast_writable_element) return null;
 		$source = $local->parent->source_value;
-		return $source->type_def() instanceof hash_type_definition
+		return native_index_layout::of($source->type_def()) === native_index_layout::table
 			? 'entry_' . $this->table_policy($source) : $this->slot_stride($local->type_def());
 	}
 
@@ -384,7 +383,7 @@ trait Lowered_Elements
 		$storage = $destination ?? $this->iteration_destination($local);
 		$provider = $storage ?? $this->element_descriptor($type);
 		$value = $statement->value;
-		if ($input = self::integer_cast_source($value, $type)) {
+		if ($input = $this->integer_cast_source($value, $type)) {
 			$this->checked_integer_store($type, $target, $this->value($input), $storage, $destination !== null);
 			return;
 		}
@@ -397,7 +396,7 @@ trait Lowered_Elements
 		$temp = $this->function->place('element');
 		$descriptor = $this->element_descriptor($type);
 		$receiver_copy = $storage === null && $this->function->signature->shared?->record
-			&& $type instanceof generic_parameter_type && $value->type_def() === $type
+			&& Physical_Storage::symbolic($type, $this->binders) !== null && $value->type_def() === $type
 			&& $value instanceof ast_field_expression && $value->receiver instanceof ast_this_expression;
 		$this->scoped(function () use ($value, $type, $target, $provider, $storage, $destination, $temp, $descriptor, $receiver_copy) {
 			$this->function->forwarded_storage[$temp->name] = $descriptor;
@@ -427,7 +426,7 @@ trait Lowered_Elements
 		if ($plan->whole || $plan->callbacks || $plan->vector_output) $descriptor = $this->descriptor_for($value->type_def());
 		// A vector-to-vector snapshot can stay in its retained representation until delivery.
 		$retained = $vector_slot && $value instanceof ast_index_expression && $value->type_def() === $target
-			&& $value->receiver->type_def() instanceof vector_type_definition;
+			&& native_index_layout::of($value->receiver->type_def()) === native_index_layout::dense;
 		if ($retained) {
 			$descriptor = $this->slot_stride($target);
 			$this->collection_access($value, $slot, $descriptor);
@@ -455,7 +454,7 @@ trait Lowered_Elements
 		}
 		// Forwarding a private argument is an acquisition, not a new source local.
 		$range = null;
-		if ($forwarding && $plan->record && $target instanceof generic_parameter_type) {
+		if ($forwarding && $plan->record && Physical_Storage::symbolic($target, $this->binders) !== null) {
 			$range = $this->projection_name($target, generic_projection::buffer);
 		}
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor, $range), $slot);
@@ -501,7 +500,7 @@ trait Lowered_Elements
 				$slot = $this->checked_buffer_slot($base, $index, $type, $layout);
 				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $slot, $this->element_descriptor($type));
 			}
-		} elseif ($this->function->signature->shared?->vector_output && $value->type_def() instanceof vector_type_definition) {
+		} elseif ($this->function->signature->shared?->vector_output && native_index_layout::of($value->type_def()) === native_index_layout::dense) {
 			$this->function->instructions[] = new lowered_owner_construct($to, $this->reference($value));
 		} elseif ($this->function->signature->shared?->record) {
 			$this->construct_leaf($to, $value, $target);
@@ -513,7 +512,7 @@ trait Lowered_Elements
 		} elseif ($value instanceof ast_name_expression && ($this->function->signature->shared?->whole || $this->function->signature->shared?->callbacks)) {
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $this->reference($value),
 				$this->descriptor_for($value->type_def()));
-		} elseif ($value instanceof ast_name_expression && $value->type_def() instanceof generic_parameter_type) {
+		} elseif ($value instanceof ast_name_expression && Physical_Storage::symbolic($value->type_def(), $this->binders) !== null) {
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to,
 				$this->locals[spl_object_id($value->local_binding())], word: $this->integer_element($value->type_def()));
 		} else {
@@ -523,18 +522,18 @@ trait Lowered_Elements
 	}
 
 	/** Fuse a prepared canonical-to-binder cast with delivery to that same binder. */
-	private static function integer_cast_source(ast_expression $value, type_definition $target): ?ast_expression
+	private function integer_cast_source(ast_expression $value, type_definition $target): ?ast_expression
 	{
-		return Generic_Policy::projected_locals() && $target instanceof generic_parameter_type
+		return Generic_Policy::projected_locals() && Physical_Storage::symbolic($target, $this->binders)?->integer()
 			&& $value instanceof ast_cast_expression && $value->type_def() === $target
-			&& $value->conversion() === value_conversion::integer_checked && $value->operand->type_def() === type_registry::integer()
+			&& $value->conversion() === value_conversion::integer_checked && $value->operand->type_def()->signed_word_scalar()
 			? $value->operand : null;
 	}
 
 	/** Direct delivery checks the destination once, including a cast to the same binder. */
 	private function checked_element(scalar_place $to, ast_expression $value, type_definition $target): void
 	{
-		$input = self::integer_cast_source($value, $target) ?? $value;
+		$input = $this->integer_cast_source($value, $target) ?? $value;
 		$this->checked_integer_store($target, $to, $this->value($input));
 	}
 
@@ -542,7 +541,8 @@ trait Lowered_Elements
 	private function compares_elements(ast_expression $e): bool
 	{
 		return $this->function->signature->shared && $e instanceof ast_binary_expression
-			&& $e->left->type_def() instanceof generic_parameter_type && in_array(self::predicate($e->operator), ['eq', 'ne'], true);
+			&& in_array(self::predicate($e->operator), ['eq', 'ne'], true)
+			&& Physical_Storage::symbolic($e->left->type_def(), $this->binders) !== null;
 	}
 
 	/** Equality observes the field as stored, even when another read must check presence. */

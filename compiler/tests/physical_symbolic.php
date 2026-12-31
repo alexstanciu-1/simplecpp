@@ -119,4 +119,13 @@ foreach (['capacity', 'initialized_count'] as $operation) {
 		throw new \RuntimeException("Header-only $operation acquired an element layout");
 	}
 }
+// A change of physical projection must survive an archive round trip and invalidate the caller.
+foreach (['header'=>[], 'vector'=>['d0', 'stride0'], 'hash'=>['d0', 'd1', 'table', 'entry_table']] as $wire => $names) {
+	$projection = generic_collection_projection::from($wire);
+	$plan = new shared_generic_plan('transfer', [0], 0, false, [], collection: $projection,
+		key_snapshot: true, stride: true, entry: true);
+	if (array_keys($plan->projections()) !== $names || $plan->convention()[7] !== $wire) {
+		throw new \RuntimeException("Incorrect shared operand convention for $wire");
+	}
+}
 echo "Symbolic descriptions passed\n";
