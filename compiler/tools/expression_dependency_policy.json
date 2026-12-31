@@ -107,13 +107,6 @@
         ],
         [
           "Parser::for_actions",
-          "construction",
-          {
-            "ast_index_update": 1
-          }
-        ],
-        [
-          "Parser::for_actions",
           "context",
           {
             "position": 1
@@ -1368,6 +1361,164 @@
           "typed",
           {
             "ast_expression": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/parser.php",
+      "category": "syntax",
+      "reason": "Parse for actions and distinguish destructuring from an ordinary expression. Discard wraps the original expression and preserves its parent.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/discard_expressions.py",
+      "sites": [
+        [
+          "Parser::destructure_start",
+          "context",
+          {
+            "position": 1
+          }
+        ],
+        [
+          "Parser::for_actions",
+          "dispatch",
+          {
+            "ast_storage_root": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/control.php",
+      "category": "producer",
+      "reason": "Dispatch effects to the producer responsible for a call, suspension, throw or lazy selection. Only literal producers can bypass evaluation. Other values use ordinary storage or scalar evaluation.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/discard_expressions.py",
+      "sites": [
+        [
+          "Lowered_Control::discard_expression",
+          "dispatch",
+          {
+            "ast_await_expression": 1,
+            "ast_binary_expression": 1,
+            "ast_call_expression": 2,
+            "ast_nullsafe_member": 1,
+            "ast_selection_expression": 1,
+            "ast_ternary_expression": 1,
+            "ast_throw_expression": 1
+          }
+        ],
+        [
+          "Lowered_Control::discard_expression",
+          "effects",
+          {
+            "is_effect_free_literal": 1
+          }
+        ],
+        [
+          "Lowered_Control::discard_expression",
+          "typed",
+          {
+            "ast_expression": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/discard_storage.php",
+      "category": "producer",
+      "reason": "Evaluate a selected place without copying its contents. Preserve the receiver of qualified data and the presence probe of indexed reads. Construct temporary collections in the full-expression cleanup region.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/discard_expressions.py",
+      "sites": [
+        [
+          "Lowered_Effects::coalescing_effects",
+          "dispatch",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Lowered_Effects::coalescing_effects",
+          "typed",
+          {
+            "ast_binary_expression": 1
+          }
+        ],
+        [
+          "Lowered_Effects::discard_storage",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Lowered_Effects::discard_storage",
+          "dispatch",
+          {
+            "ast_collection_expression": 1,
+            "ast_field_expression": 1,
+            "ast_index_expression": 1,
+            "ast_keyed_collection_expression": 1,
+            "ast_name_expression": 1,
+            "ast_qualified_data": 1,
+            "ast_this_expression": 1
+          }
+        ],
+        [
+          "Lowered_Effects::discard_storage",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/function.php",
+      "category": "producer",
+      "reason": "Identify the final statement carrying an expression. Its prepared completion determines whether control can reach the end of the function.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/discard_expressions.py",
+      "sites": [
+        [
+          "Scalar_Function_Lowering::body",
+          "dispatch",
+          {
+            "ast_discard_statement": 1,
+            "ast_return_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/selection.php",
+      "category": "producer",
+      "reason": "Emit the selected arm directly on a condition-only path. Short ternaries reuse their initial test and coalescing distinguishes presence from truth.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/discard_expressions.py",
+      "sites": [
+        [
+          "Lowered_Selection::condition",
+          "dispatch",
+          {
+            "ast_binary_expression": 1,
+            "ast_selection_expression": 1,
+            "ast_ternary_expression": 1
+          }
+        ],
+        [
+          "Lowered_Selection::condition",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowered_Selection::write_conditional",
+          "typed",
+          {
+            "ast_expression": 1
           }
         ]
       ]

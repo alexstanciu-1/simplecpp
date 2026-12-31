@@ -88,3 +88,11 @@ Preparation checks every normally completing arm and records the operation and r
 All 22 focused local CTests and six freshly staged LLVM 2 selection cases passed. Both dependency profiles passed. Depth 4 and 16 probes bound preparation visits and generated C++ growth for conditional references and continued writes. Additional C++ and LLVM 2 probes agreed on nested short selectors, mixed-width snapshots, nullable payloads and shared receiver replacement. A missing key selected the fallback without insertion. An existing key removed by the RHS produced `hash_missing_key` on both backends. Selected text continuations now reuse the saved key.
 
 References require compatible whole slots and at least one normally returning arm. Mixed integer results require a supplied type covering the values. The general non-returning expression path remains an E08 review item. No exhaustive matrix was run.
+
+### E08 effects, truth and completion
+
+Discarded expressions and non-final loop tests run the same effects path. Evaluate reached calls, checks and construction, preserve short circuits and clean up temporary owners. A discarded or condition-only selection needs no common payload representation. Coalescing tests presence before truth, so a present zero skips the fallback. Returning a void selection checks every continuing arm. Terminating returns and arms supply no value.
+
+All 29 focused CTests, five freshly staged LLVM 2 cases and both dependency profiles passed locally. The paired cases cover effects, mixed conditions, owner lifetime, bounds and division. Additional probes checked reset, void returns, bare collection literals, nullable strings and owners, direct stores in loop headers and checked record reads. A focused Python comparison-chain failure exposed missing keyword operators in shared infix parsing. Restoring keyword dispatch fixed it.
+
+Native record storage can check a slot without copying. An authored by-value accessor still runs and retires its result. The indexed record destructor probe therefore observed different temporary counts across providers. Preserve this distinction in the E09 lifetime review. Generator and mixed probes used C++ only because the staged Runtime 2 profile lacks those services. Direct non-returning operands in eager arithmetic, initialization and argument binding still need consumer review in E10.

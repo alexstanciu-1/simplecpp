@@ -244,6 +244,8 @@ class ast_binary_expression extends ast_expression
 	public private(set) ast_collection_call|vector_membership|null $membership = null;
 	/** Prepared fact: ordinary binary settlement retains the execution descriptor until reset; key tests leave it absent. */
 	protected ?type_definition $execution_type = null;
+	/** Prepared fact: coalescing tests the selected operand directly. */
+	public private(set) bool $condition_only = false;
 	/** Prepared fact: possible successful payloads of a runtime-dispatched operation. */
 	public private(set) int $result_kinds /** uint16 */ = 0;
 	/** Prepared fact: selected numeric execution; null for operations owned by another path. */
@@ -281,6 +283,14 @@ class ast_binary_expression extends ast_expression
 	{
 		$this->membership = $receiver instanceof element_membership_type ? $receiver->membership($this->left->type_def()) : $probe;
 		$this->settle_binary(type_registry::boolean(), $receiver);
+	}
+
+	/** Presence selects a branch, whose normal completion needs only effects or truth. */
+	public function settle_coalescing_use(bool $condition): void
+	{
+		$this->settle_value($condition ? return_behavior::condition_type() : return_behavior::discarded(true), null);
+		$this->execution_type = $this->left->value_type();
+		$this->condition_only = $condition;
 	}
 
 	/** Publish the result and conversions, with a folded value for integer constant declarations. */
@@ -381,6 +391,7 @@ class ast_binary_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->membership = null;
+		$this->condition_only = false;
 		$this->execution_type = null;
 		$this->numeric_execution = null;
 		$this->result_kinds = 0;

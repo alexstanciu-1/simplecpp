@@ -8,6 +8,18 @@
     "exceptions": [
         {
             "file": "compiler/types/definition.php",
+            "scope": "return_behavior::condition_type",
+            "rule": "registry",
+            "references": {
+                "type_registry::boolean": 1
+            },
+            "category": "registration",
+            "reason": "Register the canonical truth result of condition-only selection. Each alternative validates its own truth conversion before the join.",
+            "contract": "specs/expression_evaluation.md",
+            "fixture": "compiler/tests/discard_truth.phs"
+        },
+        {
+            "file": "compiler/types/definition.php",
             "scope": "return_behavior::discarded",
             "rule": "static-call",
             "references": {

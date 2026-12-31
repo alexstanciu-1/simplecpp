@@ -4,11 +4,13 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/selection.php';
+require_once __DIR__ . '/discard_storage.php';
 
 /** Resolve structured statements into lexical regions and concrete CFG successors. */
 trait Lowered_Control
 {
 	use Lowered_Selection;
+	use Lowered_Effects;
 
 	private bool $has_flow = false;
 	private int $next_block = 0;
@@ -316,8 +318,7 @@ trait Lowered_Control
 			$last = array_key_last($conditions);
 			foreach ($conditions as $i => $condition) {
 				if ($i === $last) $this->condition($condition, $body, $exhaust);
-				elseif ($condition instanceof ast_call_expression && $condition->type_def() === type_void::instance()) $this->call($condition);
-				else $this->value($condition);
+				else $this->discard_expression($condition);
 			}
 		}));
 		$this->function->instructions[] = $body;
@@ -363,5 +364,33 @@ trait Lowered_Control
 		}
 		unset($this->breaks[$id]);
 		$this->function->instructions[] = $end;
+	}
+
+	/** Complete the selected operation, including access checks and temporary cleanup. */
+	private function discard_expression(ast_expression $expression): void
+	{
+		if ($expression->is_effect_free_literal()) return;
+		if ($expression instanceof ast_call_expression) {
+			$this->scoped_call_statement($expression);
+			return;
+		}
+		$this->scoped(function () use ($expression) {
+			if ($expression instanceof ast_throw_expression) $this->throw_selected_expression($expression);
+			elseif ($expression instanceof prepared_mutation) $this->discard_mutation($expression);
+			elseif ($expression instanceof ast_nullsafe_member && $expression->operand instanceof ast_call_expression) {
+				$this->discard_nullsafe_call($expression);
+			} elseif ($expression instanceof ast_await_expression) $this->call($this->awaited_operand($expression));
+			elseif ($expression instanceof ast_ternary_expression && $expression->when_true === null) {
+				$this->short_selection($this->truth_word($expression->condition), null, fn() => $this->discard_expression($expression->when_false));
+			} elseif ($expression instanceof ast_selection_expression) {
+				$this->write_conditional($expression, fn(ast_expression $arm) => $this->discard_expression($arm));
+			} elseif ($expression instanceof ast_binary_expression && $expression->operator === binary_operator::coalesce) {
+				$this->begin_flow();
+				$this->coalescing_effects($expression);
+			} elseif (!$this->discard_storage($expression)) {
+				if ($expression->type_def()->scalar_kind() === value_kind::floating) $this->float_operand($expression);
+				else $this->value($expression);
+			}
+		});
 	}
 }

@@ -56,12 +56,21 @@ final class ast_match_arm extends ast_node
 	}
 }
 
-/** A selection returns a value. Its result type is shared; branch values stay on the owned operands. */
+/** A truth consumer tests the selected arm directly. A value consumer uses the joined result. */
 abstract class ast_selection_expression extends ast_expression
 {
-	public function settle_result(type_definition $type): void
+	public private(set) bool $condition_only = false;
+
+	public function settle_result(type_definition $type, bool $condition_only = false): void
 	{
 		$this->settle_value($type, null);
+		$this->condition_only = $condition_only;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->condition_only = false;
 	}
 }
 

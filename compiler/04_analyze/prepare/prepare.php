@@ -264,7 +264,7 @@ final class Preparation
 			if ($generator instanceof generator_type_definition
 				&& !($statement instanceof ast_try_statement || $statement instanceof ast_throw_statement
 					|| $statement instanceof ast_yield_statement || $statement instanceof ast_echo_statement
-					|| $statement instanceof ast_call_statement || ($statement instanceof ast_discard_statement && $statement->value instanceof ast_nullsafe_member) || $statement instanceof ast_return_statement
+					|| $statement instanceof ast_call_statement || $statement instanceof ast_discard_statement || $statement instanceof ast_return_statement
 					|| $statement instanceof ast_local_declaration || $statement instanceof ast_storage_write
 					|| $statement instanceof ast_block_statement || $statement instanceof ast_foreach_statement || $statement instanceof ast_if_statement || $statement instanceof ast_loop_statement
 					|| $statement instanceof ast_break_statement || $statement instanceof ast_continue_statement)) {
@@ -472,11 +472,16 @@ final class Preparation
 							'Entry requires a value return');
 					}
 					$this->value($statement->value);
-					$this->require_integer($statement->value, 'Entry return requires int64');
-					$statement->settle_conversion(Exit_Preparation::decide($statement->value->constant(),
+					if ($statement->value->completion() === return_behavior::no_continuation) {
+						$statement->settle_conversion(value_conversion::identity);
+					} else {
+						$this->require_integer($statement->value, 'Entry return requires int64');
+						$statement->settle_conversion(Exit_Preparation::decide($statement->value->constant(),
 							$target, $statement->value)->value);
+					}
 				}
-				$next = statement_completion::returns;
+				$next = $statement->value?->completion() === return_behavior::no_continuation
+					? statement_completion::throws : statement_completion::returns;
 			}
 			else {
 				throw new \LogicException('Unhandled statement preparation');
@@ -786,13 +791,13 @@ final class Preparation
 			$missing = array_map(fn(ast_payload_enum_case $case): string => $enum->name() . '::' . $case->name, $remaining);
 			throw new diagnostic($match->source(), $match->byte_start(), 'Non-exhaustive match, missing enum cases: ' . implode(', ', $missing));
 		}
-		$match->settle_result($result ?? return_behavior::discarded(false));
+		$match->settle_result($result ?? return_behavior::discarded(false), $use === expression_use::condition && $result !== null);
 	}
 
 	/** Join a present object with an optional view or null in a payload match. */
 	private function payload_match_result(ast_expression $branch, ?type_definition &$result, ?string $initializing, ?type_definition $destination, expression_use $use): void
 	{
-		if ($use === expression_use::discard || $use->selects_slot()) {
+		if ($use->allows_void() || $use === expression_use::condition || $use->selects_slot()) {
 			$this->selection_result($branch, $result, $initializing, $use);
 			return;
 		}
@@ -918,6 +923,7 @@ final class Preparation
 		$ready_join = $status_join = null;
 		$remaining_storage = $this->unavailable;
 		$storage_join = [];
+		$tests_continue = true;
 		$paired = count($statement->arms) === 2 && $statement->arms[1]->condition === null;
 		foreach ($statement->arms as $arm) {
 			if ($before !== null) $this->constructor_initialization->states = $before;
@@ -930,6 +936,11 @@ final class Preparation
 			if ($arm->condition !== null) {
 				$this->guard_reads = [];
 				$this->condition($arm->condition);
+				if ($arm->condition->completion() === return_behavior::no_continuation) {
+					$tests_continue = false;
+					$has_else = true;
+					$completion |= statement_completion::throws;
+				}
 				$remaining_storage = $this->unavailable;
 				if ($view !== null && ($arm->condition::class !== ast_name_expression::class
 					|| $view === $function->parameters[0] || !$arm->condition->refers_to($function->parameters[0]))) {
@@ -963,6 +974,7 @@ final class Preparation
 			$this->local_frames[] = [];
 			$arm_completion = $this->sequence($arm->body->statements, $source, $target, $function, $view);
 			array_pop($this->local_frames);
+			if (!$tests_continue) continue;
 			$completion |= $arm_completion;
 			if (($arm_completion & statement_completion::fallthrough) !== 0) {
 				$storage_join = self::join_storage($storage_join, $this->unavailable);
@@ -1106,12 +1118,13 @@ final class Preparation
 	private function condition(ast_expression $condition, ?string $initializing = null): void
 	{
 		$this->value($condition, $initializing, use: expression_use::condition);
-		$condition->project_result_payload()->prepare_condition($condition);
+		if ($condition->completion() !== return_behavior::no_continuation) $condition->project_result_payload()->prepare_condition($condition);
 	}
 
 	/** Check an already prepared logical operand against its source flavor's admission rule. */
 	private function logical_operand(ast_expression $operand): void
 	{
+		if ($operand->completion() === return_behavior::no_continuation) return;
 		$type = $operand->project_result_payload();
 		if ($type->scalar_kind() !== value_kind::boolean && ($source = $operand->source())->flavor === flavor::python) {
 			throw new diagnostic($source, $operand->byte_start(), 'Python logical operand requires bool');
@@ -1354,8 +1367,9 @@ final class Preparation
 	{
 		$this->local_frames[] = [];
 		try {
-			$this->sequence($statement->initializers, $source, $target, $function);
-			return $this->loop($statement, $source, $target, $function, $previous);
+			$initial = $this->sequence($statement->initializers, $source, $target, $function);
+			$loop = $this->loop($statement, $source, $target, $function, $previous);
+			return ($initial & statement_completion::fallthrough) ? $loop : $initial;
 		}
 		finally {
 			array_pop($this->local_frames);
@@ -1370,6 +1384,7 @@ final class Preparation
 		$entry_guards = $statement instanceof ast_for_statement ? $this->guards : [];
 		$storage_exit = [];
 		$test = null;
+		$test_continues = true;
 		$this->forget_values();
 		if (!$post_test) {
 			if ($statement instanceof ast_for_statement) {
@@ -1378,10 +1393,12 @@ final class Preparation
 					$this->guard_reads = [];
 					if ($i === $last) $this->condition($test);
 					else $this->value($test, use: expression_use::discard);
+					if ($test->completion() === return_behavior::no_continuation) $test_continues = false;
 				}
 			} else {
 				$test = $statement->condition;
 				$this->condition($test);
+				$test_continues = $test->completion() !== return_behavior::no_continuation;
 			}
 			if ($test !== null) {
 				$storage_exit = $this->unavailable;
@@ -1410,6 +1427,7 @@ final class Preparation
 		$this->unavailable = ($body_falls ? $this->unavailable : []) + ($storage_continues ?? []);
 		if ($post_test) {
 			$this->condition($statement->condition);
+			$test_continues = $statement->condition->completion() !== return_behavior::no_continuation;
 			if (($body_falls || $storage_continues !== null) && $this->unavailable !== []) {
 				[$false_writes] = self::condition_owner_writes($statement->condition);
 				$storage_exit = array_diff_key($this->unavailable, $false_writes);
@@ -1439,6 +1457,11 @@ final class Preparation
 			return ($completion & $terminal) | $otherwise;
 		}
 		$this->unavailable = $storage_exit + ($storage_breaks ?? []);
+		if (!$test_continues) {
+			if (!$post_test) return statement_completion::throws;
+			return ($completion & $terminal) | statement_completion::throws
+				| (($completion & statement_completion::breaks) ? statement_completion::fallthrough : 0);
+		}
 		if ($statement instanceof ast_for_statement && !$statement->conditions && !($completion & statement_completion::breaks)) {
 			return $completion & $terminal;
 		}
@@ -2604,8 +2627,8 @@ final class Preparation
 		$this->value($operand, $initializing);
 		$this->require_exception($operand->type_def(), $operand);
 		$type = $operand->type_def();
-		$throw->conversion = $type instanceof type_exception ? value_conversion::identity
-			: type_registry::exception()->prepare_conversion($operand, conversion_context::typed_destination);
+		$throw->settle_throw($type instanceof type_exception ? value_conversion::identity
+			: type_registry::exception()->prepare_conversion($operand, conversion_context::typed_destination));
 	}
 
 	/** Prepare each lazy arm with the initialization facts available on its own path. */
@@ -2617,7 +2640,8 @@ final class Preparation
 		if ($value->when_true === null && $value->condition->checked_result?->consumes_payload()) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Use take before selecting a move-only result payload');
 		}
-		if ($value->when_true !== null || Resolved_Value::owner_mode($condition_type) !== value_storage_mode::unique) {
+		$condition_continues = $value->condition->completion() !== return_behavior::no_continuation;
+		if ($condition_continues && ($value->when_true !== null || Resolved_Value::owner_mode($condition_type) !== value_storage_mode::unique)) {
 			$condition_type->prepare_condition($value->condition);
 		}
 		$otherwise = $this->take_ready;
@@ -2641,8 +2665,19 @@ final class Preparation
 			$this->take_ready = $no_continues ? array_intersect_key($yes_ready, $this->take_ready) : $yes_ready;
 			$this->take_status = $no_continues ? self::common_status($yes_status, $this->take_status) : $yes_status;
 		}
-		if ($use === expression_use::discard || (!$yes_continues && !$no_continues)) {
-			$value->settle_result(return_behavior::discarded($yes_continues || $no_continues));
+		if ($use === expression_use::void_return) {
+			foreach ([$yes, $no] as $arm) {
+				if ($arm->completion() === return_behavior::value) throw new diagnostic($arm->source(), $arm->byte_start(), 'Void function cannot return a value');
+			}
+		}
+		if ($use->allows_void() || !$condition_continues || (!$yes_continues && !$no_continues)) {
+			$value->settle_result(return_behavior::discarded($condition_continues && ($yes_continues || $no_continues)));
+			return;
+		}
+		if ($use === expression_use::condition) {
+			if ($yes_continues && $value->when_true !== null) $yes->project_result_payload()->prepare_condition($yes);
+			if ($no_continues) $no->project_result_payload()->prepare_condition($no);
+			$value->settle_result(return_behavior::condition_type(), condition_only: true);
 			return;
 		}
 		if ($use->selects_slot()) {
@@ -2676,7 +2711,8 @@ final class Preparation
 	/** Apply the existing scalar and contextual return rules after preparing the alternative. */
 	private function ternary_arm_conversion(ast_expression $arm, ?type_definition $return_type, ?type_definition &$type): int /** uint16 */
 	{
-		if ($return_type !== null && !$arm instanceof ast_throw_expression) return $this->prepared_return_conversion($arm, $return_type);
+		if ($arm->completion() === return_behavior::no_continuation) return value_conversion::identity;
+		if ($return_type !== null) return $this->prepared_return_conversion($arm, $return_type);
 		$this->prepared_selection_result($arm, $type, 'Ternary');
 		return value_conversion::identity;
 	}
@@ -2726,15 +2762,21 @@ final class Preparation
 	{
 		$this->value($branch, $initializing, use: $use);
 		if ($branch->completion() === return_behavior::no_continuation) return;
-		if ($use === expression_use::discard) $result ??= return_behavior::discarded(true);
-		elseif ($use->selects_slot()) $result ??= $branch->type_def();
+		if ($use === expression_use::void_return && $branch->completion() === return_behavior::value) {
+			throw new diagnostic($branch->source(), $branch->byte_start(), 'Void function cannot return a value');
+		}
+		if ($use->allows_void()) $result ??= return_behavior::discarded(true);
+		elseif ($use === expression_use::condition) {
+			$branch->project_result_payload()->prepare_condition($branch);
+			$result ??= return_behavior::condition_type();
+		} elseif ($use->selects_slot()) $result ??= $branch->type_def();
 		else $this->prepared_selection_result($branch, $result, 'Match');
 	}
 
 	/** Join an already prepared arm, including the saved operand of a PHP short ternary. */
 	private function prepared_selection_result(ast_expression $branch, ?type_definition &$result, string $construct): void
 	{
-		if ($branch instanceof ast_throw_expression) return;
+		if ($branch->completion() === return_behavior::no_continuation) return;
 		$type = $branch->type_def();
 		if ($branch instanceof ast_name_expression && $type->result_protocol()?->consumes_payload()) {
 			throw new diagnostic($branch->source(), $branch->byte_start(), 'Use take before selecting a named move-only result');
@@ -3268,7 +3310,7 @@ final class Preparation
 				if ($default->result->completion() !== return_behavior::no_continuation) $storage_join = self::join_storage($storage_join, $this->unavailable);
 			}
 			$this->unavailable = $storage_join;
-			$syntax->settle_result($result ?? return_behavior::discarded(false));
+			$syntax->settle_result($result ?? return_behavior::discarded(false), $use === expression_use::condition && $result !== null);
 			return;
 		}
 		if ($syntax instanceof ast_object_access_expression) {
@@ -3411,7 +3453,7 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_nullsafe_member) {
 			$member = $syntax->operand;
-			$this->value($member, $initializing, use: $use === expression_use::discard ? $use : expression_use::value);
+			$this->value($member, $initializing, use: $use->allows_void() ? $use : expression_use::value);
 			$guarded = $syntax->guarded_member;
 			$kind = $guarded instanceof ast_call_expression ? 'method call' : 'field read';
 			$owner = $guarded->receiver->type_def();
@@ -3801,8 +3843,8 @@ final class Preparation
 					$syntax->settle_key_test();
 					return;
 				}
-			} elseif ($syntax->operator->lazy()) {
-				$this->prepare_lazy_operand($syntax, $initializing);
+			} elseif ($syntax->operator->lazy() || $syntax->operator === binary_operator::coalesce) {
+				$this->prepare_lazy_operand($syntax, $initializing, $syntax->operator === binary_operator::coalesce ? $use : expression_use::condition);
 			} else {
 				$this->value($syntax->right, $initializing, use: $operand_use);
 			}
@@ -3833,13 +3875,31 @@ final class Preparation
 			}
 			// Logical operands already project their result in logical_operand. Membership uses the original slots.
 			$left = $syntax->left->project_result_payload();
-			$right = $syntax->operator === binary_operator::coalesce && $syntax->right instanceof ast_throw_expression
+			$coalesce_use = $syntax->operator === binary_operator::coalesce && ($use === expression_use::discard || $use === expression_use::condition);
+			$right = $coalesce_use || ($syntax->operator === binary_operator::coalesce && $syntax->right->completion() === return_behavior::no_continuation)
 				? null : $syntax->right->project_result_payload();
 			if ($syntax->operator === binary_operator::coalesce) {
 				$entry = $syntax->left;
 				$provider = $entry instanceof ast_index_expression && $syntax->source()->flavor === flavor::php
 					? $entry->receiver->type_def() : null;
-				if ($provider instanceof boxed_type_definition) {
+				$boxed = $provider instanceof boxed_type_definition;
+				$lookup = $provider instanceof coalescing_index_read_type;
+				if ($coalesce_use) {
+					if ($lookup) $entry->coalescing_lookup = $provider;
+					elseif (!$boxed && !prepared_map_lookup::immediate_for($syntax)
+						&& !in_array(Resolved_Value::owner_mode($left), [value_storage_mode::shared, value_storage_mode::unique], true)
+						&& Resolved_Value::implicit_nullable_payload($left) === null) {
+						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a published nullable carrier or a shared class handle');
+					}
+					if ($use === expression_use::condition) {
+						$left->prepare_condition($entry);
+						if ($syntax->right->completion() === return_behavior::value) $syntax->right->project_result_payload()->prepare_condition($syntax->right);
+					}
+					$this->retain_member_place($entry);
+					$syntax->settle_coalescing_use($use === expression_use::condition);
+					return;
+				}
+				if ($boxed) {
 					$fallback = $right === null ? value_conversion::identity
 						: $provider->prepare_scalar_conversion($syntax->right, conversion_context::typed_destination);
 					$syntax->settle_binary($provider, right: $fallback);
@@ -3856,11 +3916,11 @@ final class Preparation
 				}
 				if ($left instanceof carrier_type_definition && ($result = $left->coalescing_result($right, $syntax->right)) !== null) {
 					$this->retain_member_place($entry);
-				} elseif (($provider instanceof coalescing_index_read_type || ($entry instanceof ast_index_expression
+				} elseif (($lookup || ($entry instanceof ast_index_expression
 					&& $entry->collection_call?->runtime_binding() instanceof prepared_map_lookup)) && Resolved_Value::shared_payload($left) !== null
 					&& $right?->scalar_kind() === value_kind::null) {
 					$result = $left->payload->shared;
-				} elseif ($provider instanceof coalescing_index_read_type || prepared_map_lookup::immediate_for($syntax)) {
+				} elseif ($lookup || prepared_map_lookup::immediate_for($syntax)) {
 					if ($right !== null && $right !== $left && !(Resolved_Value::shared_payload($left) !== null
 						&& Resolved_Value::shared_payload($right) !== null && $right->payload === $left->payload && Resolved_Value::allows_absence($left))) {
 						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Indexed coalescing fallback requires the entry value type');
@@ -3871,7 +3931,7 @@ final class Preparation
 				} else {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a published nullable carrier or a shared class handle');
 				}
-				if ($provider instanceof coalescing_index_read_type) $entry->coalescing_lookup = $provider;
+				if ($lookup) $entry->coalescing_lookup = $provider;
 				$syntax->settle_binary($result);
 				return;
 			}
@@ -3984,7 +4044,7 @@ final class Preparation
 			if ($expected !== null && $target->return_type_def() !== $expected) {
 				throw self::unsupported_await($syntax);
 			}
-			if ($target->return_type_def()->return_behavior() === return_behavior::no_value && $destination?->return_behavior() !== return_behavior::no_value && $use !== expression_use::discard) {
+			if ($target->return_type_def()->return_behavior() === return_behavior::no_value && $destination?->return_behavior() !== return_behavior::no_value && !$use->allows_void()) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Void call cannot be used as a value');
 			}
 			$syntax->settle($suspends);
@@ -3992,8 +4052,7 @@ final class Preparation
 		}
 		if ($syntax instanceof ast_call_expression) {
 			$this->call($syntax, $initializing);
-			if ($use !== expression_use::discard && $syntax->completion() === return_behavior::no_continuation) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use a never call as a standalone statement');
-			if ($use !== expression_use::discard && $syntax->completion() === return_behavior::no_value && $destination?->return_behavior() !== return_behavior::no_value) {
+			if (!$use->allows_void() && $syntax->completion() === return_behavior::no_value && $destination?->return_behavior() !== return_behavior::no_value) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Void call cannot be used as a value');
 			}
 			return;
@@ -5222,7 +5281,8 @@ final class Preparation
 			$this->ternary($value, null, $result);
 			return $this->prepared_return_conversion($value, $result);
 		}
-		$this->value($value, destination: $result);
+		$this->value($value, destination: $result, use: $result->return_behavior() === return_behavior::no_value
+			? expression_use::void_return : expression_use::value);
 		$conversion = $this->prepared_return_conversion($value, $result);
 		if ($this->enclosing_lambda === null) {
 			self::prepare_owned_regex_captures($value, $result,
@@ -5234,6 +5294,7 @@ final class Preparation
 	/** Apply the return contract to a settled value without evaluating its syntax again. */
 	private function prepared_return_conversion(ast_expression $value, type_definition $result): int /** uint16 */
 	{
+		if ($value->completion() === return_behavior::no_continuation) return value_conversion::identity;
 		if ($result->return_behavior() === return_behavior::no_value) {
 			if ($value->type_def() !== $result) throw new diagnostic($value->source(), $value->byte_start(), 'Void function cannot return a value');
 			return value_conversion::identity;

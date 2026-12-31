@@ -120,3 +120,44 @@ foreach ([
 reject_use('true ? val() : $missing; return 0;', 'missing');
 reject_use('false && $missing; return 0;', 'missing');
 reject_use('match (1) { 1 => ping(), default => throw 7 }; return 0;', 'exception');
+
+$entry = prepare_use(<<<'SCPP'
+	function stop():never { throw new Exception("stop"); }
+	function quit(bool $flag):int { return $flag ? stop() : throw new Exception("other"); }
+	function either(bool $flag):void { return $flag ? ping() : match (1) { 1 => ping(), default => stop() }; }
+	function stopped():int { for (stop(); false; ) {} }
+	function tested():int { if (stop()) {} }
+	$optional ?int = null;
+	$optional ?? ping();
+	[ val(), val() ];
+	$items vector<int> = [2];
+	for ($items[0] = 2; $items[0], $items[0] > 0; $items[0] -= 1) {}
+	$x = 1;
+	$x ? $x = 0 : $x = 2;
+	$x + $x++;
+	if (true ? "0" : 42) {}
+	if (match (1) { 1 => 42, default => "0" }) {}
+	if ($optional ?? "0") {}
+	return true ? 0 : stop();
+	SCPP);
+[, $fallback, $literal, , $header, , $assignment, $sum, $ternary, $match, $coalesce, $return] = $entry->body()->statements;
+check_use($fallback->value->completion() === return_behavior::no_value
+	&& $fallback->value->right->completion() === return_behavior::no_value, 'Discarded coalescing allows a void fallback');
+check_use($literal->value instanceof ast_collection_expression && count($literal->value->elements) === 2, 'A discarded list is not destructuring');
+check_use($header->initializers[0] instanceof ast_index_assignment && $header->updates[0] instanceof ast_index_compound,
+	'Direct stores in loop actions');
+check_use($assignment->value->when_true instanceof ast_condition_assignment && $sum->value->right instanceof ast_update_expression,
+	'An assignment or update inside an expression stays with its operand');
+$selections = [$ternary->arms[0]->condition, $match->arms[0]->condition, $coalesce->arms[0]->condition];
+foreach ($selections as $selection) check_use($selection->condition_only, 'Selected alternatives supply their own truth conversion');
+check_use(!$return->value->condition_only && $return->value->when_false->completion() === return_behavior::no_continuation,
+	'A never call contributes no value to a returning selection');
+Function_Preparation::reset_body($entry->body());
+foreach ($selections as $selection) check_use(!$selection->condition_only, 'Condition selection survived reset');
+(new Preparation())->prepare($entry->file, $entry->target);
+foreach ($selections as $selection) check_use($selection->condition_only, 'Condition selection missing after reprepare');
+reject_use('function bad():void { return true ? ping() : 1; } return 0;', 'void function cannot return a value');
+reject_use('function bad():void { return match (1) { 1 => ping(), default => 2 }; } return 0;', 'void function cannot return a value');
+reject_use('$x ?int = null; if ($x ?? ping()) {} return 0;', 'void call');
+reject_use('$x ?int = null; $y = $x ?? "0"; return 0;', 'coalescing fallback requires');
+reject_use('function stop():never { throw new Exception("stop"); } for (; stop(), false;) {} return 0;', 'unconditional control transfer');

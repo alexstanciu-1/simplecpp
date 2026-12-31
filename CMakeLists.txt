@@ -1443,6 +1443,14 @@ if(BUILD_TESTING)
     add_test(NAME compiler_expression_path_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/expression_access_paths.py ${case})
   endforeach()
+  foreach(case effects truth owners bounds division)
+    add_test(NAME compiler_discard_${case}_cpp COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/discard_expressions.py ${case})
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_discard_${case}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/discard_expressions.py ${case} --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
   foreach(case writes values edits selection presence branches references managed selection_edits)
     add_test(NAME compiler_composed_${case}_cpp COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/composed_writes.py ${case})

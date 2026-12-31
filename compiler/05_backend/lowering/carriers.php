@@ -1315,7 +1315,7 @@ trait Lowered_Carriers
 			$this->scoped(fn() => $this->write_native_coalesce($result, $source));
 			return $this->function->load($result);
 		}
-		$throws = $source->right instanceof ast_throw_expression;
+		$throws = $source->right->completion() === return_behavior::no_continuation;
 		$same_carrier = !$throws && $source->left->type_def() === $source->right->type_def();
 		if ((!$floating && !Lowered_Declarations::integer($source->type_def()) && !Lowered_Declarations::narrow_integer($source->type_def())
 				&& $source->type_def()->scalar_kind() !== value_kind::boolean && !Physical_Storage::byte_member($source->type_def()))

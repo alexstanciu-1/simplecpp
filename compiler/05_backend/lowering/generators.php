@@ -1268,7 +1268,7 @@ final class lowered_generator
 				&& $s->value->name === 'clear' && !$s->value->arguments && $s->value->member_separator !== token_kind::scope) {
 				$state[] = generator_vector_step::clear_capture;
 			} elseif (($s instanceof ast_call_statement && (self::call_uses_owner($s->value) || $this->uses_frame_operation($s)))
-				|| ($s instanceof ast_discard_statement && self::owner_nullsafe($s->value) && $s->value->operand instanceof ast_call_expression)) {
+				|| $s instanceof ast_discard_statement) {
 				$state[] = $this->computed_operation($s, value_conversion::identity, $capture);
 			} elseif ($s instanceof ast_call_statement && ($s->value->type_def()->return_behavior() === return_behavior::no_value
 				|| Physical_Storage::direct_field_word($s->value->type_def()))) {

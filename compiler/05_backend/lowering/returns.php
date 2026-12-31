@@ -33,6 +33,10 @@ trait Lowered_Returns
 	/** Select the return slot and transfer the result through active cleanup scopes. */
 	private function return_value(ast_return_statement $statement): void
 	{
+		if ($statement->value->completion() === return_behavior::no_continuation) {
+			$this->discard_expression($statement->value);
+			return;
+		}
 		if ($this->function->signature->output === 'element') {
 			if ($this->function->signature->shared?->record?->initializes_owner()) {
 				$out = new scalar_place('out', 'element');
@@ -90,8 +94,8 @@ trait Lowered_Returns
 			$this->function->return_kind = scalar_return::absent;
 			return;
 		}
-		if ($this->function->signature->void && $statement->value instanceof ast_call_expression) {
-			$this->scoped_call_statement($statement->value);
+		if ($this->function->signature->void && $statement->value->completion() === return_behavior::no_value) {
+			$this->discard_expression($statement->value);
 			$this->function->return_kind = scalar_return::absent;
 			return;
 		}

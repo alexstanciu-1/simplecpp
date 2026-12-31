@@ -140,8 +140,7 @@ final class Scalar_Function_Lowering
 				elseif ($source instanceof ast_echo_statement) $this->output($source);
 				elseif ($source::class === ast_assignment_statement::class)
 					$this->write_scalar_local($source, $this->locals[spl_object_id($source->local_def())], $source->local_def()->type_def());
-				elseif ($source instanceof ast_discard_statement && $source->value instanceof ast_nullsafe_member
-					&& $source->value->operand instanceof ast_call_expression) $this->discard_nullsafe_call($source->value);
+				elseif ($source instanceof ast_discard_statement) $this->discard_expression($source->value);
 				elseif (self::string_field_mutation($source)) $this->append_string_field($source);
 				elseif (!$this->control_statement($source)) Scalar_Lowering::unsupported($source);
 				$this->route_return(scalar_return::absent, 0);
@@ -387,8 +386,10 @@ final class Scalar_Function_Lowering
 		if (!isset($this->function->return_kind)) {
 			if (!$fn->is_implicit_entry || !$body->implicit_zero_exit) {
 				$last = $body->statements[array_key_last($body->statements)] ?? null;
+				$tail = $last instanceof ast_return_statement || $last instanceof ast_call_statement || $last instanceof ast_discard_statement
+					? $last->value : null;
 				if (!$this->has_flow && !$last instanceof ast_throw_statement
-					&& !($last instanceof ast_call_statement && $this->published_direct_signature($last->value)?->noreturn)) Scalar_Lowering::unsupported($fn);
+					&& $tail?->completion() !== return_behavior::no_continuation) Scalar_Lowering::unsupported($fn);
 				$this->function->return_kind = scalar_return::unreachable;
 			} else {
 				$this->function->return_kind = scalar_return::proven;
@@ -1084,14 +1085,8 @@ final class Scalar_Function_Lowering
 				$this->write_string_byte($statement);
 			} elseif ($statement instanceof ast_return_statement && $statement->value === null && $this->function->signature->void) {
 				$this->function->return_kind = scalar_return::absent;
-			} elseif ($statement instanceof ast_discard_statement && $statement->value instanceof ast_nullsafe_member
-				&& $statement->value->operand instanceof ast_call_expression) {
-				$this->discard_nullsafe_call($statement->value);
-			} elseif ($statement instanceof ast_discard_statement && $statement->value instanceof prepared_mutation) {
-				$this->scoped(fn() => $this->discard_mutation($statement->value));
-			} elseif ($statement instanceof ast_discard_statement && $statement->value instanceof ast_await_expression) {
-				$operand = $this->awaited_operand($statement->value);
-				$this->scoped(fn() => $this->call($operand));
+			} elseif ($statement instanceof ast_discard_statement) {
+				$this->discard_expression($statement->value);
 			} elseif ($statement instanceof ast_call_statement) {
 				$this->scoped_call_statement($statement->value);
 			} elseif ($statement instanceof ast_return_statement && $statement->value !== null) {

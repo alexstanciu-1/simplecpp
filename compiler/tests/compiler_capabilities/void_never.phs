@@ -18,7 +18,11 @@ function checked_flag(?bool $value): bool {
 }
 
 function require_stop(): int {
-    stop_now();
+    return stop_now();
+}
+
+function select_stop(bool $stop): int {
+    return $stop ? stop_now() : 6;
 }
 
 $trace = 1;
@@ -35,6 +39,14 @@ try {
     $trace *= 2;
 }
 if ($trace !== 24) { return 14; }
+if (select_stop(false) !== 6) { return 16; }
+try {
+    select_stop(true);
+    return 17;
+} catch (Exception $error) {
+    $trace++;
+}
+if ($trace !== 25) { return 18; }
 try {
     require_stop();
     return 15;

@@ -327,8 +327,7 @@ REJECTED_SOURCE = {
     'void_never': [
         ('return step_void($value);', '$bad = step_void($value); return;', 'Void call cannot be used as a value'),
         ('$value += 3;\n    return;', '$value += 3;\n    return null;', 'Void function cannot return a value'),
-        ('function require_stop(): int {\n    stop_now();', 'function require_stop(): int {\n    return stop_now();',
-         'Use a never call as a standalone statement'),
+        ('return stop_now();', 'return;', 'Non-void function requires a value return'),
     ],
     'owned_strings': [
         ('$target .= $target;', '$target .= 1;', 'Unsupported compound operands'),

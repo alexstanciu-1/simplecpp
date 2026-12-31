@@ -169,7 +169,19 @@ trait Lowered_Selection
 	/** Emit the RHS only along the successor that demands it. */
 	private function condition(ast_expression $e, lowered_label $yes, lowered_label $no): void
 	{
-		if ($this->compares_elements($e)) {
+		if ($e->completion() === return_behavior::no_continuation) {
+			$this->discard_expression($e);
+		} elseif ($e instanceof ast_selection_expression && $e->condition_only) {
+			if ($e instanceof ast_ternary_expression && $e->when_true === null) {
+				$fallback = $this->label('fallback');
+				$this->condition($e->condition, $yes, $fallback);
+				$this->function->instructions[] = $fallback;
+				$this->condition($e->when_false, $yes, $no);
+			} else $this->write_conditional($e, fn(ast_expression $arm) => $this->condition($arm, $yes, $no));
+		} elseif ($e instanceof ast_binary_expression && $e->condition_only) {
+			$this->begin_flow();
+			$this->scoped(fn() => $this->coalescing_effects($e, $yes, $no));
+		} elseif ($this->compares_elements($e)) {
 			$this->scoped(function () use ($e, $yes, $no) {
 				if ($e->left->type_def()->promises(Generic_Capabilities::INTEGER)) {
 					$left = $this->value($e->left);
@@ -864,6 +876,11 @@ trait Lowered_Selection
 	/** Each selected arm writes the destination before releasing its temporaries. */
 	private function write_conditional(ast_ternary_expression|ast_match_expression $site, \Closure $write): void
 	{
+		$deliver = $write;
+		$write = function (ast_expression $arm, int $conversion) use ($deliver) {
+			if ($arm->completion() === return_behavior::no_continuation) $this->discard_expression($arm);
+			else $deliver($arm, $conversion);
+		};
 		$this->begin_flow();
 		if ($site instanceof ast_match_expression) {
 			$end = $this->label('selected');
@@ -903,8 +920,8 @@ trait Lowered_Selection
 	/** A throwing arm has no value type and never writes the destination. */
 	private function write_selected_value(scalar_place $place, ast_expression $value): void
 	{
-		if ($value instanceof ast_throw_expression) {
-			$this->throw_selected_expression($value);
+		if ($value->completion() === return_behavior::no_continuation) {
+			$this->discard_expression($value);
 			return;
 		}
 		$this->function->store($place, $this->value($value));

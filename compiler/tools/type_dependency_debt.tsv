@@ -836,7 +836,6 @@
 1	compiler/05_backend/lowering/collections.php	Lowered_Collections::write_native_scalar_vector	hint	vector_type_definition
 1	compiler/05_backend/lowering/collections.php	Lowered_Collections::write_native_scalar_vector	static-call	type_int64::instance
 1	compiler/05_backend/lowering/collections.php	Lowered_Collections::write_native_scalar_vector	static-call	type_void::instance
-1	compiler/05_backend/lowering/control.php	Lowered_Control::loop	static-call	type_void::instance
 1	compiler/05_backend/lowering/control.php	Lowered_Control::update_slot	instanceof	carrier_type_definition
 1	compiler/05_backend/lowering/declarations.php	Lowered_Declarations	hint	buffer_type_definition
 1	compiler/05_backend/lowering/declarations.php	Lowered_Declarations::addressable_word	instanceof	enum_type_definition

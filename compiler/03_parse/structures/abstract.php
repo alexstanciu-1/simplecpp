@@ -390,12 +390,19 @@ interface ast_closure_body
 enum expression_use
 {
 	case discard;
+	case void_return;
 	case value;
 	case condition;
 	case replacement;
 	case update;
 	case readonly_reference;
 	case mutable_reference;
+
+	/** A void return demands no value on every normal path, while discard also accepts values. */
+	public function allows_void(): bool
+	{
+		return $this === self::discard || $this === self::void_return;
+	}
 
 	/** Destination selection checks each normal arm independently of value delivery. */
 	public function selects_destination(): bool

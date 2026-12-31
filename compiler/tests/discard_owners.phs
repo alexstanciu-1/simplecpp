@@ -1,0 +1,28 @@
+class Token {
+    public const int NUMBER=3;
+    public const string TEXT="known string";
+    public const float FRACTION=1.5;
+    public function __construct() { echo "C"; }
+    public function __destruct() { echo "D"; }
+}
+function make():Token { echo "M"; return new Token(); }
+function ping():void { echo "P"; }
+new Token();
+echo "1";
+make()::NUMBER;
+echo "2";
+make()::TEXT;
+echo "3";
+make()::FRACTION;
+echo "4";
+true ? make() : ping();
+echo "5";
+match (1) { 1 => make(), default => ping() };
+echo "6";
+{ $owner=make(); $owner; echo "L"; }
+echo "7";
+try {
+    $guard=make();
+    false ? ping() : throw new Exception("stop");
+} catch (Exception $e) { echo "H"; }
+return 8;

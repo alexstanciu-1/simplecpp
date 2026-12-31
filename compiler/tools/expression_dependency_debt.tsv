@@ -346,11 +346,7 @@
 1	compiler/03_parse/parser.php	Parser::file_call	typed	ast_file_call
 1	compiler/03_parse/parser.php	Parser::file_call_start	context	flavor
 3	compiler/03_parse/parser.php	Parser::file_call_start	context	position
-1	compiler/03_parse/parser.php	Parser::for_actions	construction	ast_call_statement
 1	compiler/03_parse/parser.php	Parser::for_actions	context	flavor
-2	compiler/03_parse/parser.php	Parser::for_actions	context	position
-1	compiler/03_parse/parser.php	Parser::for_actions	dispatch	ast_call_expression
-1	compiler/03_parse/parser.php	Parser::for_actions	dispatch	ast_index_expression
 1	compiler/03_parse/parser.php	Parser::for_actions	dispatch	ast_local_declaration
 1	compiler/03_parse/parser.php	Parser::for_file	typed	ast_file_node
 1	compiler/03_parse/parser.php	Parser::for_loop	construction	ast_for_statement
@@ -2647,7 +2643,6 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepared_return_conversion	dispatch	ast_name_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepared_return_conversion	typed	ast_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepared_selection_result	dispatch	ast_name_expression
-1	compiler/04_analyze/prepare/prepare.php	Preparation::prepared_selection_result	dispatch	ast_throw_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::prepared_selection_result	typed	ast_expression
 2	compiler/04_analyze/prepare/prepare.php	Preparation::project_runtime_call	dispatch	ast_call_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::project_runtime_call	typed	ast_call_expression
@@ -2823,7 +2818,6 @@
 2	compiler/04_analyze/prepare/prepare.php	Preparation::sequence	dispatch	ast_loop_statement
 1	compiler/04_analyze/prepare/prepare.php	Preparation::sequence	dispatch	ast_loop_transfer
 1	compiler/04_analyze/prepare/prepare.php	Preparation::sequence	dispatch	ast_name_expression
-1	compiler/04_analyze/prepare/prepare.php	Preparation::sequence	dispatch	ast_nullsafe_member
 1	compiler/04_analyze/prepare/prepare.php	Preparation::sequence	dispatch	ast_probe_word
 1	compiler/04_analyze/prepare/prepare.php	Preparation::sequence	dispatch	ast_property_compound
 1	compiler/04_analyze/prepare/prepare.php	Preparation::sequence	dispatch	ast_repeating_statement
@@ -2903,7 +2897,6 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::take_guard	typed	ast_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::take_guard	typed	ast_take_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::ternary	typed	ast_ternary_expression
-1	compiler/04_analyze/prepare/prepare.php	Preparation::ternary_arm_conversion	dispatch	ast_throw_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::ternary_arm_conversion	typed	ast_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::track_take_status	dispatch	ast_closure_capture
 1	compiler/04_analyze/prepare/prepare.php	Preparation::track_take_status	dispatch	ast_parameter_declaration
@@ -2985,7 +2978,7 @@
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_take_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_ternary_expression
 4	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_this_expression
-2	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_throw_expression
+1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_throw_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_type_marker
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_unary_expression
 1	compiler/04_analyze/prepare/prepare.php	Preparation::value	dispatch	ast_update_expression
@@ -3514,7 +3507,6 @@
 1	compiler/05_backend/lowering/carriers.php	Lowered_Carriers::carrier_value	typed	ast_expression
 1	compiler/05_backend/lowering/carriers.php	Lowered_Carriers::checked_text_comparison	dispatch	ast_string_expression
 1	compiler/05_backend/lowering/carriers.php	Lowered_Carriers::checked_text_comparison	typed	ast_binary_expression
-1	compiler/05_backend/lowering/carriers.php	Lowered_Carriers::coalesce_scalar	dispatch	ast_throw_expression
 1	compiler/05_backend/lowering/carriers.php	Lowered_Carriers::coalesce_scalar	typed	ast_binary_expression
 1	compiler/05_backend/lowering/carriers.php	Lowered_Carriers::commit_direct_carrier	typed	ast_expression
 1	compiler/05_backend/lowering/carriers.php	Lowered_Carriers::convert_active_value	typed	ast_cast_expression
@@ -3729,7 +3721,6 @@
 1	compiler/05_backend/lowering/control.php	Lowered_Control::control_statement	typed	ast_statement
 1	compiler/05_backend/lowering/control.php	Lowered_Control::if_chain	typed	ast_if_statement
 1	compiler/05_backend/lowering/control.php	Lowered_Control::label	context	depth
-1	compiler/05_backend/lowering/control.php	Lowered_Control::loop	dispatch	ast_call_expression
 1	compiler/05_backend/lowering/control.php	Lowered_Control::loop	dispatch	ast_do_while_statement
 4	compiler/05_backend/lowering/control.php	Lowered_Control::loop	dispatch	ast_for_statement
 2	compiler/05_backend/lowering/control.php	Lowered_Control::loop	dispatch	ast_while_else_statement
@@ -4006,7 +3997,6 @@
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::body	static	ast_assignment_statement
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::body	static	ast_local_declaration
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::body	typed	ast_function_declaration
-1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_call_expression
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_call_statement
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_discard_statement
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_echo_statement
@@ -4014,7 +4004,6 @@
 2	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_foreach_statement
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_index_compound
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_index_update
-1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_nullsafe_member
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_statement
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_throw_statement
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::cursor_operation	dispatch	ast_try_statement
@@ -4028,13 +4017,12 @@
 11	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_append_statement
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_assignment_snapshot
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_assignment_statement
-1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_await_expression
-4	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_call_expression
+3	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_call_expression
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_call_statement
 3	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_collection_expression
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_delay_statement
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_destructure_source
-3	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_discard_statement
+1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_discard_statement
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_echo_statement
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_field_assignment
 2	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_field_expression
@@ -4048,7 +4036,6 @@
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_local_alias
 14	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_local_declaration
 2	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_name_expression
-1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_nullsafe_member
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_payload_enum_declaration
 1	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_probe_word
 3	compiler/05_backend/lowering/function.php	Scalar_Function_Lowering::statements	dispatch	ast_property_compound
@@ -4271,7 +4258,7 @@
 17	compiler/05_backend/lowering/generators.php	lowered_generator::steps	access	local_binding
 1	compiler/05_backend/lowering/generators.php	lowered_generator::steps	context	member_separator
 1	compiler/05_backend/lowering/generators.php	lowered_generator::steps	dispatch	ast_block_statement
-4	compiler/05_backend/lowering/generators.php	lowered_generator::steps	dispatch	ast_call_expression
+3	compiler/05_backend/lowering/generators.php	lowered_generator::steps	dispatch	ast_call_expression
 3	compiler/05_backend/lowering/generators.php	lowered_generator::steps	dispatch	ast_call_statement
 4	compiler/05_backend/lowering/generators.php	lowered_generator::steps	dispatch	ast_cast_expression
 1	compiler/05_backend/lowering/generators.php	lowered_generator::steps	dispatch	ast_continue_statement
@@ -4727,7 +4714,7 @@
 1	compiler/05_backend/lowering/returns.php	Lowered_Returns::return_direct_carrier	typed	ast_expression
 5	compiler/05_backend/lowering/returns.php	Lowered_Returns::return_value	access	local_binding
 2	compiler/05_backend/lowering/returns.php	Lowered_Returns::return_value	context	parent
-2	compiler/05_backend/lowering/returns.php	Lowered_Returns::return_value	dispatch	ast_call_expression
+1	compiler/05_backend/lowering/returns.php	Lowered_Returns::return_value	dispatch	ast_call_expression
 3	compiler/05_backend/lowering/returns.php	Lowered_Returns::return_value	dispatch	ast_collection_expression
 2	compiler/05_backend/lowering/returns.php	Lowered_Returns::return_value	dispatch	ast_function_body
 2	compiler/05_backend/lowering/returns.php	Lowered_Returns::return_value	dispatch	ast_local_declaration
@@ -4841,7 +4828,6 @@
 1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_result_elvis	context	flavor
 1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_result_elvis	dispatch	ast_throw_expression
 1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_result_elvis	typed	ast_ternary_expression
-1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_selected_value	dispatch	ast_throw_expression
 1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_selected_value	typed	ast_expression
 1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_vector_conditional	typed	ast_expression
 1	compiler/05_backend/lowering/selection.php	Lowered_Selection::write_vector_conditional	typed	ast_ternary_expression

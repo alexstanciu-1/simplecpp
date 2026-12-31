@@ -1378,6 +1378,12 @@ enum return_behavior
 	case no_value;
 	case no_continuation;
 
+	/** A condition-only selection joins truth values independently of the arm storage types. */
+	public static function condition_type(): type_definition
+	{
+		return type_registry::boolean();
+	}
+
 	/** The canonical completion of a selection whose alternatives supply only effects. */
 	public static function discarded(bool $continues): type_definition
 	{
