@@ -5,10 +5,18 @@ namespace scpp\compiler;
 
 $model = 'function choose():bool {return true;} function increment(int &$n):void {$n++;}';
 $main = '$x int=1; $y int=2; $saved=(choose() ? $x : $y)++; echo $saved,$x,$y; return 8;';
+// A changed callback result invalidates the unchanged caller that binds the named target.
+$selector = ' function selector(int $n):int {return $n;}';
+$invalid_selector = ' function selector(int $n):void {return;}';
+$recovered_selector = ' function selector(int $n):int {return $n+1;}';
+$caller = 'function probe(callback<int,int> $test):bool {return $test(7) && choose();} '
+	. str_replace('choose()', 'probe(selector(...))', $main);
 $changes = [
-	[$model, $main, null],
-	[str_replace('choose():bool {return true;', 'choose():void {return;', $model), $main, 'Void call'],
-	[$model, $main, null],
+	[$model . $selector, $caller, null],
+	[str_replace('choose():bool {return true;', 'choose():void {return;', $model) . $selector, $caller, 'Void call'],
+	[$model . $selector, $caller, null],
+	[$model . $invalid_selector, $caller, 'Callback target signature mismatch: selector'],
+	[$model . $recovered_selector, $caller, null],
 ];
 foreach (['true ? $x : 3', 'true ? $x : $y++', 'match(1){1=>$x,default=>$y++}'] as $invalid) {
 	$changes[] = [$model, str_replace('choose() ? $x : $y', $invalid, $main), 'Selection requires a writable destination'];
@@ -26,5 +34,5 @@ foreach (['(false ? $u->n : $n)', '(match(1){1=>$u->n,default=>$n})', '(++$u->n)
 	$changes[] = [$model, $owner . $target . ' += replace($u); return 8;', 'may invalidate the selected unique field owner'];
 }
 $changes[] = [$model, $main, null];
-$unchanged_through = 2;
+$unchanged_through = 4;
 require __DIR__ . '/collection_edit_check.php';

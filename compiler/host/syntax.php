@@ -188,6 +188,10 @@ final class Syntax_Inspection
 				if ($update->coalescing_write !== null) $row->field('fallback', self::expression($update->coalescing_write->value));
 				return $row;
 			}
+			if ($update->selected !== null) {
+				return new inspection_writer(['kind' => $kind, 'target' => self::expression($update->selected),
+					'operator' => $update->operator->name, 'span' => self::span($expression)->fields]);
+			}
 			$name_position = $update->postfix ? $update->start : $update->start + 1;
 			return new inspection_writer(['kind' => $kind,
 				'name' => self::name($update, $update->name, $name_position)->fields,

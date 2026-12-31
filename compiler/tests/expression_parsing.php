@@ -120,6 +120,14 @@ check_parsed($conditional['kind'] === 'postfix_update' && $conditional['fallback
 check_parsed($assignment['target'] === 'x' && $assignment['value']['operator'] === 'add'
 	&& $assignment['value']['target']['index']['spelling'] === '3', 'Inspection of composed assignment target');
 
+$file = $frontend->parse(new source_file('selected', 'return f((true ? $x : $y)++, ++($x = 5), $y--);', flavor::php));
+[$branch, $assigned, $local] = Syntax_Inspection::file($file)['statements'][0]['value']['arguments'];
+check_parsed($branch['kind'] === 'postfix_update' && $branch['target']['kind'] === 'ternary'
+	&& $branch['target']['when_false']['name']['text'] === 'y', 'Selected branch update target');
+check_parsed($assigned['kind'] === 'prefix_update' && $assigned['target']['kind'] === 'condition_assignment'
+	&& $assigned['target']['target'] === 'x', 'Continued assignment update target');
+check_parsed($local['name']['text'] === 'y' && !isset($local['target']), 'Plain update keeps its local name');
+
 foreach (['return ++;', 'return $a[0++;', 'f($a[0]++ ++$a[1]);', 'return $x = ;', '1 + ;', 'for (; true; ++$a[1],) {}'] as $source) {
 	try {
 		$frontend->parse(new source_file('malformed', $source, flavor::php));

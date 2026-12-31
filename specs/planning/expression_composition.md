@@ -138,3 +138,30 @@ before the second argument changed its source. Both backends printed
 manifest link inputs. The separate schema, grammar and diagnostic edit test
 passed on the original source in 2.72 seconds in isolation. Concrete E10
 checks passed. The symbolic intersections above remain required in GC14G.
+
+### E11 emitter and recovery gate
+
+A managed vector field with one old element was replaced by two. During
+retirement the old destructor saw count 2 on C++ but 1 on LLVM 2. A read
+of the incoming element also failed on LLVM 2. The dense managed owner
+commit now detaches the old representation in call-local storage, publishes
+the new one, empties the source and only then retires the detached value.
+The copy helper first acquires its private incoming elements. The paired
+reentry case printed `MD2:2:1:9|CD2:2:1:9:2:2` after the existing trace.
+Both source-level move and copy preserved the destructor's replacement.
+In the copy case LLVM 2 acquires into a temporary before committing the field.
+This is evidence for whole-owner replacement, not every range mutation.
+
+Seven focused CTests passed. The fresh local LLVM 2 stage matched six
+reentry, managed, nested, recheck, owner and conversion traces including
+failure status and stderr. opt-18 verified all 22 generated files. The
+short-circuit and exception probe printed SSYD7FDC on both backends.
+Reference LLVM IR verified with an indirect invoke and unwind edges.
+No reference native execution was inferred from that check.
+
+Syntax inspection now reports a continued update's selected expression
+instead of an empty local name. Callback signature edits invalidated
+unchanged callers, recovered after a result-type error and matched fresh
+outputs on both backends. Both dependency checks passed for the ordinary
+and staged profiles. The edit test uses a named callback, since the local
+stage excludes returned owned closures. Proceed to E12.

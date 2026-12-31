@@ -34,4 +34,38 @@ function replace_owner():void {
 }
 echo "|";
 replace_owner();
+
+class Group { public vector<Member> $items; }
+class Member {
+    public int $n=1;
+    public ?Group $parent=null;
+    public function __destruct() {
+        $group=$this->parent;
+        if ($group !== null) {
+            echo "D",count($group->items),":",$group->items[0]->n;
+            $replacement=new Member();
+            $replacement->n=9;
+            $group->items=[$replacement];
+        }
+    }
+}
+function occupied():Group {
+    $group=new Group();
+    $old=new Member();
+    $old->parent=$group;
+    $group->items=[$old];
+    return $group;
+}
+$next=new Member();
+$next->n=2;
+$moved=occupied();
+$source vector<Member> = [$next,$next];
+echo "|M";
+$moved->items=move($source);
+echo ":",count($moved->items),":",$moved->items[0]->n;
+$copied=occupied();
+$input vector<Member> = [$next,$next];
+echo "|C";
+$copied->items=$input;
+echo ":",count($copied->items),":",$copied->items[0]->n,":",count($input),":",$input[0]->n;
 return 8;

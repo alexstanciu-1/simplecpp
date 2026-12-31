@@ -182,6 +182,29 @@ IR;
 		return $name;
 	}
 
+	/** Detach the old owner, publish the incoming one and empty its source before
+	 * a retiring element can observe or replace either owner. Keep scratch local
+	 * to this call so repeated assignments in a loop reuse the same stack space. */
+	private function owner_commit(string $key, string $ops): string
+	{
+		$name = "$ops.commit";
+		if (isset($this->globals[$name])) return $name;
+		$type = $this->buffer_type($key);
+		$bytes = compact_buffer::bytes($key);
+		$this->globals[$name] = <<<IR
+define internal void $name(ptr %dst, ptr %src) {
+  %old = alloca $type, align 8
+  call void @llvm.memcpy.p0.p0.i64(ptr %old, ptr %dst, i64 $bytes, i1 false)
+  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 $bytes, i1 false)
+  call void $ops.init(ptr %src)
+  call void $ops.drop(ptr %old)
+  ret void
+}
+
+IR;
+		return $name;
+	}
+
 	/** Copy a complete owner into separate storage before retiring the old destination. */
 	private function owner_copy(string $key, string $ops): string
 	{
@@ -199,7 +222,7 @@ IR;
 		}
 		$name = "$ops.copy";
 		$type = $this->buffer_type($key);
-		$bytes = compact_buffer::bytes($key);
+		$commit = $this->owner_commit($key, $ops);
 		$this->globals[$name] ??= <<<IR
 define internal i1 $name(ptr %dst, ptr %src) {
   %tmp = alloca $type, align 8
@@ -216,8 +239,7 @@ copy:
   br i1 %ok, label %commit, label %fail
 commit:
   call void $ops.publish(ptr %tmp, i64 %n)
-  call void $ops.drop(ptr %dst)
-  call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %tmp, i64 $bytes, i1 false)
+  call void $commit(ptr %dst, ptr %tmp)
   ret i1 true
 fail:
   call void $ops.drop(ptr %tmp)
