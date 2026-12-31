@@ -1,0 +1,44 @@
+class Values {
+    public const int NUMBER = 3;
+    public const float FRACTION = 3.5;
+    public const string TEXT = "x";
+}
+function make():Values { echo "M"; return new Values(); }
+function fail():Values { echo "F"; throw new Exception("stop"); }
+function later():float { echo "L"; return 1.0; }
+function suffix():string { echo "S"; return "!"; }
+function number(int $value):void { echo $value; }
+function fraction(float $value):void { echo $value; }
+function text(string $value):void { echo $value; }
+function key(int $value):int { echo "K"; return $value; }
+function selected():float { echo "A"; return 3.5; }
+function fallback():float { echo "B"; return 2.5; }
+
+echo make()::NUMBER, make()::NUMBER + 1;
+number(make()::NUMBER);
+$i int = make()::NUMBER;
+echo $i, "|";
+echo make()::FRACTION, make()::FRACTION + later();
+fraction(make()::FRACTION);
+$f float = make()::FRACTION;
+echo $f, "|";
+echo make()::TEXT, make()::TEXT . suffix();
+text(make()::TEXT);
+$s string = make()::TEXT;
+echo $s, "|";
+
+try { fraction(fail()::FRACTION + later()); }
+catch (Exception $first) { echo $first->get_message(); }
+try { text(fail()::TEXT . suffix()); }
+catch (Exception $second) { echo $second->get_message(); }
+echo "|";
+
+echo match (key(1)) {1 => selected(), default => fallback()};
+echo (match (key(2)) {1 => selected(), default => fallback()}) + 1.0;
+echo (int)(match (key(1)) {1 => selected(), default => fallback()});
+fraction(match (key(2)) {1 => selected(), default => fallback()});
+$m float = match (key(1)) {1 => selected(), default => fallback()};
+echo $m, "|";
+number(match (key(1)) {1 => 3, default => 2});
+fraction(key(1) === 1 ? selected() : fallback());
+return 0;

@@ -32,12 +32,12 @@ trait Scalar_Expressions
 		if ($this->guarded_receivers && ($selected = $this->guarded_receivers[spl_object_id($argument)] ?? null) !== null) return $selected;
 		if ($argument instanceof ast_index_expression && ($segment = $argument->receiver->type_def()) instanceof segment_type
 			&& $segment->key === null && ($this->function->signature->caller_vector_segment
-				|| $segment->element instanceof record_type_definition || in_array($segment->element, [type_float64::instance(), type_bool::instance()], true))) {
+				|| $segment->element instanceof record_type_definition || in_array($segment->element->scalar_kind(), [value_kind::floating, value_kind::boolean], true))) {
 			$element = $segment->element;
 			$kind = match (true) {
 				$element instanceof record_type_definition => $this->declarations->layout($element, $this->function)->name,
 				$this->function->signature->caller_vector_segment => compact_buffer::slot($element),
-				$element === type_bool::instance() => 'bool',
+				$element->scalar_kind() === value_kind::boolean => 'bool',
 				default => 'f64',
 			};
 			$slot = $this->function->temporary_place($kind);
@@ -211,9 +211,9 @@ trait Scalar_Expressions
 		}
 		if ($this->function->signature->shared?->record && ($value instanceof ast_field_expression
 			|| ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration))
-			&& in_array($value->type_def(), [type_registry::integer(), type_bool::instance()], true)) {
+			&& ($value->type_def()->signed_word_scalar() || $value->type_def()->scalar_kind() === value_kind::boolean)) {
 			$word = $this->function->place();
-			$this->function->instructions[] = new lowered_element($value->type_def() === type_bool::instance() ? element_action::flag : element_action::word, $word, $this->reference($value));
+			$this->function->instructions[] = new lowered_element($value->type_def()->scalar_kind() === value_kind::boolean ? element_action::flag : element_action::word, $word, $this->reference($value));
 			return $this->function->load($word);
 		}
 		if ($this->compares_elements($value)) return $this->truth_word($value);
@@ -258,7 +258,7 @@ trait Scalar_Expressions
 		if ($value instanceof ast_key_comparison && $value->tests_key()) return $this->boxed_key_comparison($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
 			&& $value->left instanceof ast_index_expression && $value->left->coalescing_lookup !== null
-			&& in_array($value->type_def(), [type_int64::instance(), type_uint8::instance(), type_bool::instance()], true)) return $this->coalesce_hash_word($value);
+			&& ($value->type_def()->signed_word_scalar() || $value->type_def()->scalar_kind() === value_kind::boolean || Physical_Storage::byte_member($value->type_def()))) return $this->coalesce_hash_word($value);
 		if ($value instanceof ast_this_expression && $value->type_def() instanceof enum_type_definition) return $this->function->load($this->reference($value));
 		if ($value instanceof ast_update_expression && $value->update::class === ast_update_statement::class) return $this->update_local($value->update);
 		if ($value instanceof ast_update_expression && $value->update instanceof ast_index_update) {
@@ -267,7 +267,7 @@ trait Scalar_Expressions
 		if ($value instanceof ast_property_write_expression) return $this->numeric_field_write_value($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
 			&& ($this->carrier_name($value->left->type_def()) !== null || self::error_type($value->left->type_def()) === 'result_int64'
-				|| ($value->type_def() === type_bool::instance() && self::native_scalar_result($value->left->type_def())))) return $this->coalesce_scalar($value);
+				|| ($value->type_def()->scalar_kind() === value_kind::boolean && self::native_scalar_result($value->left->type_def())))) return $this->coalesce_scalar($value);
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::logical_xor) {
 			$left = $this->truth_word($value->left);
 			$right = $this->truth_word($value->right);
@@ -282,7 +282,7 @@ trait Scalar_Expressions
 			});
 			return $this->function->load($out);
 		}
-		if ($value instanceof ast_binary_expression && $value->type_def() === type_int64::instance()
+		if ($value instanceof ast_binary_expression && $value->type_def()->signed_word_scalar()
 			&& $value->execution_type() instanceof boxed_type_definition) {
 			$out = $this->function->place();
 			$this->boxed_operation($value, $out);
@@ -290,7 +290,7 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_condition_assignment) {
 			$type = $value->target->type_def();
-			if ($type !== type_int64::instance() && !self::word_scalar($type)) Scalar_Lowering::unsupported($value);
+			if (!$type->signed_word_scalar() && !self::word_scalar($type)) Scalar_Lowering::unsupported($value);
 			$next = $this->word_operand($type, $value->value, $value->conversion);
 			$this->function->store($this->reference($value->target), $next);
 			return $next;
@@ -334,7 +334,7 @@ trait Scalar_Expressions
 			return $this->function->load($out);
 		}
 		if ($value instanceof ast_isset_expression) return $this->observe_isset($value->operand);
-		if (self::extracted_cast($value) && (self::word_scalar($value->type_def()) || $value->type_def() === type_int64::instance())) return $this->converted_carrier_word($value);
+		if (self::extracted_cast($value) && (self::word_scalar($value->type_def()) || $value->type_def()->signed_word_scalar())) return $this->converted_carrier_word($value);
 		if ($this->carrier_name($value->type_def()) !== null) return $this->function->load($this->carrier_operand($value));
 		if ($value instanceof ast_object_access_expression && $value->test) {
 			$result = $this->function->place();
@@ -359,7 +359,7 @@ trait Scalar_Expressions
 			if ($value->suspends !== $this->function->signature->async) Scalar_Lowering::unsupported($value);
 			return $this->call($value->operand);
 		}
-		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof fixed_array_type && $value->type_def() === type_uint8::instance()) {
+		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof fixed_array_type && Physical_Storage::byte_member($value->type_def())) {
 			$result = $this->function->place();
 			$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::byte_load, [$this->fixed_source($value)])));
 			return $this->function->load($result);
@@ -379,13 +379,13 @@ trait Scalar_Expressions
 				&& Lowered_Declarations::scalar_storage($value->operand->type_def()) !== null) {
 				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
 			}
-			if ($value->type_def() === type_bool::instance() && $value->conversion() === value_conversion::unbox_explicit) {
+			if ($value->type_def()->scalar_kind() === value_kind::boolean && $value->conversion() === value_conversion::unbox_explicit) {
 				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
 			}
 			if (in_array($value->conversion() & value_conversion::OPERATION_MASK, [value_conversion::decimal_text, value_conversion::decimal_literal], true))
 				return $this->from_string($value->type_def(), $value->operand, $value->conversion());
 			if (Lowered_Declarations::subword_integer($value->type_def())) return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
-			if ($value->type_def() === type_int64::instance() && self::box_kind($value->operand->type_def()) !== null) return $this->box_to_integer($value->operand);
+			if ($value->type_def()->signed_word_scalar() && self::box_kind($value->operand->type_def()) !== null) return $this->box_to_integer($value->operand);
 		}
 		if ($value instanceof ast_keyword_expression && $value->word === 'null') return 0;
 		if ($value instanceof ast_keyword_expression && in_array($value->word, ['true', 'false'], true)) return (int)($value->word === 'true');
@@ -405,7 +405,7 @@ trait Scalar_Expressions
 			return $this->function->load($place);
 		}
 		if ($value instanceof ast_call_expression && $value->type_def() instanceof record_type_definition) return $this->read_call($value);
-		if ($value instanceof ast_field_expression && self::published_field($value) && in_array($value->type_def(), [type_int64::instance(), type_bool::instance()], true)) {
+		if ($value instanceof ast_field_expression && self::published_field($value) && ($value->type_def()->signed_word_scalar() || $value->type_def()->scalar_kind() === value_kind::boolean)) {
 			$place = $this->function->place();
 			$this->function->instructions[] = $this->native_field($value, $place);
 			return $this->function->load($place);
@@ -415,9 +415,9 @@ trait Scalar_Expressions
 			return $this->function->load($this->reference($value));
 		}
 		if (!Lowered_Declarations::word_value($value->type_def()) && !$value->type_def() instanceof type_uint64
-			&& $value->type_def() !== type_null::instance()) Scalar_Lowering::unsupported($value);
+			&& $value->type_def()->scalar_kind() !== value_kind::null) Scalar_Lowering::unsupported($value);
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof segment_type) {
-			if ($this->function->signature->caller_vector_segment || $value->type_def() === type_bool::instance()) {
+			if ($this->function->signature->caller_vector_segment || $value->type_def()->scalar_kind() === value_kind::boolean) {
 				return $this->function->load($this->reference($value));
 			}
 			return $this->function->define(scalar_opcode::segment_read, [$this->reference($value->receiver), $this->value($value->index)]);
@@ -444,14 +444,20 @@ trait Scalar_Expressions
 			$decl = $value->declaration();
 			if ($decl instanceof ast_global_declaration) return $this->function->load($this->reference($value));
 			if ($decl instanceof ast_enum_case || $decl instanceof ast_constant_declaration) {
-				if ($value instanceof ast_qualified_data) $this->discard_static_qualifier($value->receiver);
-				$key = $decl instanceof ast_enum_case ? 'case:' . $decl->parent->name() . '::' . $decl->short_name : $decl->symbol_key();
+				$key = $this->constant_key($value, $decl);
 				return $this->function->constants[$key] = $this->declarations->constants[$key]->value;
 			}
 			if ($decl instanceof runtime_integer_constant) return $this->function->constants[$decl->symbol_key()] = $decl->value;
 		}
 		if ($value instanceof ast_call_expression) return $this->read_call($value);
 		Scalar_Lowering::unsupported($value);
+	}
+
+	/** Reading a constant still evaluates its written qualifier, even when the stored value is folded. */
+	private function constant_key(ast_name_expression $read, ast_enum_case|ast_constant_declaration $decl): string
+	{
+		if ($read instanceof ast_qualified_data) $this->discard_static_qualifier($read->receiver);
+		return $decl instanceof ast_enum_case ? 'case:' . $decl->parent->name() . '::' . $decl->short_name : $decl->symbol_key();
 	}
 
 	/** Value context observes the selected reference once, immediately after the call. */

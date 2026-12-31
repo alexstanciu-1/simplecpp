@@ -230,7 +230,11 @@ trait Lowered_Selection
 				$left = null;
 				foreach ($e->links as $i => $link) {
 					$next = $i === array_key_last($e->links) ? $yes : $this->label('compare');
-					if ($link->numeric_execution === numeric_execution::predicate) {
+					if ($link->fixed_comparison !== null) {
+						$left = $this->branch_fixed_comparison($link, $next, $no, $left);
+					} elseif ($link->owner_comparison !== null) {
+						$left = $this->branch_owner_comparison($link, $next, $no, $left, $next !== $yes);
+					} elseif ($link->numeric_execution === numeric_execution::predicate) {
 						$left = $this->branch_numeric_comparison($link, $next, $no, $left);
 					} elseif ($link->byte_comparison !== null) {
 						$left ??= $this->materialize_string($link->left, $link->left_conversion);
@@ -334,41 +338,16 @@ trait Lowered_Selection
 					return;
 				}
 				if ($e->fixed_comparison !== null) {
-					foreach ([$e->left, $e->right] as $operand) {
-						if ($operand->type_def() === type_string::instance()) $this->string_operand($operand);
-						else $this->comparison_word($operand, value_projection::comparison_type($operand));
-					}
-					$this->jump($e->fixed_comparison ? $yes : $no);
+					$this->branch_fixed_comparison($e, $yes, $no);
 					return;
 				}
 				if ($e->numeric_execution === numeric_execution::predicate) {
 					$this->branch_numeric_comparison($e, $yes, $no);
 					return;
 				}
-				$comparison = $e->owner_comparison;
-				if ($comparison !== null && $comparison !== owner_comparison::identity) {
-					$first = $comparison === owner_comparison::left_presence;
-					$owner = $first ? $e->left : $e->right;
-					if (!$first) $this->value($e->left);
-					$present = $this->observe_presence($owner);
-					if ($first) $this->value($e->right);
-					$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
-					return;
-				}
-				if (self::error_type($e->left->type_def()) === 'exception' && self::error_type($e->right->type_def()) === 'exception' && in_array($predicate, ['eq', 'ne'], true)) {
-					$left = $this->native_value_slot('exception');
-					$this->function->define(scalar_opcode::error_assign, [$left, $this->error_value($e->left, 'exception')]);
-					$op = $comparison === owner_comparison::identity ? scalar_opcode::error_owner_same : scalar_opcode::error_same;
-					$same = $this->function->define($op, [$left, $this->error_value($e->right, 'exception')]);
-					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
-					return;
-				}
-				if ($comparison === owner_comparison::identity) {
-					if (self::error_type($e->left->type_def()) !== null || self::error_type($e->right->type_def()) !== null) Scalar_Lowering::unsupported($e);
-					$left = $this->owner_snapshot(builtin_drop::shared, $e->left);
-					$right = $this->owner_snapshot(builtin_drop::shared, $e->right);
-					$same = $this->function->define(scalar_opcode::owner_same, [$left, $right]);
-					$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
+				if ($e->owner_comparison !== null || (self::error_type($e->left->type_def()) === 'exception'
+					&& self::error_type($e->right->type_def()) === 'exception' && in_array($predicate, ['eq', 'ne'], true))) {
+					$this->branch_owner_comparison($e, $yes, $no);
 					return;
 				}
 				if ($e->byte_comparison) {
@@ -419,6 +398,66 @@ trait Lowered_Selection
 			} else $branch = new lowered_branch('ne', $this->value($e), 0, $yes, $no);
 			$this->function->instructions[] = $branch;
 		});
+	}
+
+	/** A fixed outcome still evaluates each reached operand. A chain already evaluated the left operand. */
+	private function branch_fixed_comparison(ast_binary_expression $site, lowered_label $yes, lowered_label $no,
+		scalar_place|int|string|null $left = null): scalar_place|int|string
+	{
+		foreach ($left === null ? [$site->left, $site->right] : [$site->right] as $operand) {
+			$right = $operand->type_def()->scalar_kind() === value_kind::string
+				? $this->string_operand($operand) : $this->comparison_word($operand, value_projection::comparison_type($operand));
+		}
+		$this->jump($site->fixed_comparison ? $yes : $no);
+		return $right;
+	}
+
+	/** Preserve the middle snapshot across the success edge, including an identity followed by a None test. */
+	private function branch_owner_comparison(ast_binary_expression $site, lowered_label $yes, lowered_label $no,
+		scalar_place|lowered_optional_record|int|string|null $left = null, bool $retain = false): scalar_place|lowered_optional_record|int|string
+	{
+		$predicate = self::predicate($site->operator);
+		$comparison = $site->owner_comparison;
+		if ($comparison === owner_comparison::left_presence) {
+			$present = $left === null ? $this->observe_presence($site->left)
+				: $this->slot_presence($left, carrier_storage::of($site->left->type_def()));
+			$right = $this->value($site->right);
+			$this->function->instructions[] = new lowered_branch($predicate, $present, 0, $yes, $no);
+			return $right;
+		}
+		if ($comparison === owner_comparison::right_presence) {
+			$left ??= $this->value($site->left);
+			// A later operand can replace the field or local that supplied this view.
+			$type = $site->right->type_def();
+			$right = $retain && carrier_storage::of($type) === carrier_storage::owner && Lowered_Declarations::owner_kind($type) === builtin_drop::shared
+				? new lowered_carrier_operand($site->right, carrier_storage::owner, $this->owner_snapshot(builtin_drop::shared, $site->right))
+				: $this->evaluate_carrier($site->right);
+			$this->function->instructions[] = new lowered_branch($predicate, $this->carrier_success($right), 0, $yes, $no);
+			return $right->slot;
+		}
+		$first = self::error_type($site->left->type_def());
+		$second = self::error_type($site->right->type_def());
+		if ($first === 'exception' && $second === 'exception') {
+			if ($left === null) {
+				$left = $this->native_value_slot('exception');
+				$this->function->define(scalar_opcode::error_assign, [$left, $this->error_value($site->left, 'exception')]);
+			}
+			$op = $comparison === owner_comparison::identity ? scalar_opcode::error_owner_same : scalar_opcode::error_same;
+			$right = $this->error_value($site->right, 'exception');
+			if ($retain) {
+				$snapshot = $this->native_value_slot('exception');
+				$this->function->define(scalar_opcode::error_assign, [$snapshot, $right]);
+				$right = $snapshot;
+			}
+		} else {
+			if ($first !== null || $second !== null) Scalar_Lowering::unsupported($site);
+			$left ??= $this->owner_snapshot(builtin_drop::shared, $site->left);
+			$right = $this->owner_snapshot(builtin_drop::shared, $site->right);
+			$op = scalar_opcode::owner_same;
+		}
+		$same = $this->function->define($op, [$left, $right]);
+		$this->function->instructions[] = new lowered_branch($predicate, $same, 1, $yes, $no);
+		return $right;
 	}
 
 	/** Finish the left promotion before the RHS. A chain reuses the original right word before rounding. */

@@ -831,7 +831,7 @@ final class Type_Resolution
 			}
 			return $sparse ? new sparse_buffer_type_definition($element) : $element->buffer_type($wide, $inline);
 		}
-		if (in_array($family, ['result_or_false', 'result_or_bool'], true) && (Resolved_Value::payload($element)->scalar_kind() === value_kind::boolean)) {
+		if (in_array($family, ['result_or_false', 'result_or_bool'], true) && Resolved_Value::payload($element)?->scalar_kind() === value_kind::boolean) {
 			throw new diagnostic($child->source(), $child->byte_start(), 'Boolean payload overlaps the result sentinel. Use result<bool>');
 		}
 		if ($family === 'result') {

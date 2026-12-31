@@ -198,7 +198,7 @@ trait Lowered_Errors
 		$e = $this->awaited_operand($e);
 		$source = $e->type_def();
 		$requirements ??= $this->requirements;
-		$exact = $requirements?->provides('authored-result-string') && ($source instanceof type_exception || $source === type_null::instance());
+		$exact = $requirements?->provides('authored-result-string') && ($source instanceof type_exception || $source->scalar_kind() === value_kind::null);
 		$derived = $type === 'exception' && (($source instanceof shared_record_type_definition && $this->published_exception($source, $requirements))
 			|| ($e instanceof ast_this_expression && $this->exception_receiver !== null && $requirements?->provides('authored-derived-exception')));
 		if ($type === 'exception' && !$exact && !$derived) $requirements?->require_at('exceptions', $e);
@@ -223,7 +223,7 @@ trait Lowered_Errors
 			return $slot;
 		}
 		$slot = $this->native_value_slot($type);
-		if ($type === 'exception' && $source === type_null::instance()) {
+		if ($type === 'exception' && $source->scalar_kind() === value_kind::null) {
 			$this->value($e);
 			return $slot;
 		}
@@ -261,11 +261,11 @@ trait Lowered_Errors
 			elseif (in_array($type, ['result_mixed', 'result_dynamic'], true) && ($conversion & value_conversion::WRAP)) {
 				$payload = $this->boxed_input($type === 'result_mixed' ? type_mixed::instance() : type_dynamic::instance(), $e, $conversion & ~value_conversion::WRAP);
 				$this->function->define(scalar_opcode::result_success, [$slot, $payload, 1]);
-			} elseif ($type === 'result_string' && $source === type_string::instance() && $conversion === (value_conversion::WRAP | value_conversion::identity)) {
+			} elseif ($type === 'result_string' && $source->scalar_kind() === value_kind::string && $conversion === (value_conversion::WRAP | value_conversion::identity)) {
 				if ($this->authored_text_result()) $this->function->define(scalar_opcode::result_success, [$slot, $this->string_operand($e), (int)!$this->borrowed_string($e)]);
 				else $this->function->define(scalar_opcode::result_success, [$slot, $this->string_operand($e)]);
 			} elseif ($word !== null && ($conversion & value_conversion::WRAP)) $this->function->define(scalar_opcode::result_success, [$slot, $this->word_operand($word->payload(), $e, $conversion & ~value_conversion::WRAP)]);
-			elseif ($type === 'result_int64' && $source === type_int64::instance()) $this->function->define(scalar_opcode::result_success, [$slot, $this->value($e)]);
+			elseif ($type === 'result_int64' && $source->signed_word_scalar()) $this->function->define(scalar_opcode::result_success, [$slot, $this->value($e)]);
 			else Scalar_Lowering::unsupported($e);
 		} elseif ($e instanceof ast_new_expression || ($e instanceof ast_call_expression && ($e->constructed_record() !== null || $e->runtime_binding() === type_registry::exception()->factory))) {
 			$record = $e->type_def() instanceof shared_record_type_definition ? $e->type_def()->payload : null;
@@ -306,7 +306,7 @@ trait Lowered_Errors
 				if ($signature !== null) $this->function->define(scalar_opcode::call, [...$args, $slot], $signature);
 				else $this->initialize_fields($this->function->require_owner($slot, $layout), $record, []);
 			} else {
-				if ($e->arguments && (count($e->arguments) !== 1 || $record !== null || $e->arguments[0]->type_def() !== type_string::instance())) Scalar_Lowering::unsupported($e);
+				if ($e->arguments && (count($e->arguments) !== 1 || $record !== null || $e->arguments[0]->type_def()->scalar_kind() !== value_kind::string)) Scalar_Lowering::unsupported($e);
 				$msg = $e->arguments ? $this->string_operand($e->arguments[0]) : $this->string_literal_slot('Exception');
 				$args = [$slot, $msg, $file, $line];
 				if ($ancestry !== null) $args[] = $ancestry;

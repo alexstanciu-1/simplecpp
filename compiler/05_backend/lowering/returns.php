@@ -59,7 +59,7 @@ trait Lowered_Returns
 			} elseif ($this->function->signature->shared?->record && $statement->value?->type_def() instanceof record_type_definition) {
 				$this->deliver_fields($statement->value, $this->field_places['out']);
 			} elseif ($statement->value && $this->function->signature->shared?->optional) {
-				$present = !$statement->value->type_def() instanceof type_null;
+				$present = $statement->value->type_def()->scalar_kind() !== value_kind::null;
 				$this->function->instructions[] = new collection_word_result($present ? $this->value($statement->value) : 0, $present);
 			} elseif ($statement->value && $this->function->signature->shared?->fixed_result) {
 				$this->function->instructions[] = new collection_word_result($this->value($statement->value));
