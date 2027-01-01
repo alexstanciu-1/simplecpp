@@ -287,6 +287,14 @@ class ast_binary_expression extends ast_expression
 	/** A primitive calculation preserves a selected inline slot when both operands do. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{
+		if ($this->operator->logical()) {
+			if ($this->type_def === null || !$proof->condition($this->left)) return false;
+			// A proven Boolean shortcut excludes the right side. Otherwise it can execute.
+			$left = $this->left->constant();
+			if (($left === false && $this->operator === binary_operator::logical_and)
+				|| ($left === true && $this->operator === binary_operator::logical_or)) return true;
+			return $proof->condition($this->right);
+		}
 		return $this->numeric_execution !== null && $this->left->observe_storage($proof) && $proof->conversion($this->left_conversion)
 			&& $this->right->observe_storage($proof) && $proof->conversion($this->right_conversion);
 	}
@@ -473,7 +481,7 @@ final class ast_unary_expression extends ast_expression
 	/** A primitive unary operation adds no invalidating effect to its operand. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return $proof->conversion($this->conversion) && $this->operand->observe_storage($proof);
+		return $proof->observe($this->operand) && $proof->conversion($this->conversion);
 	}
 
 	/** Only declaration folding supplies a known integer result. */
@@ -619,8 +627,7 @@ final class ast_not_expression extends ast_expression
 
 	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return $this->type_def !== null && $this->operand->type_def()->scalar_kind() !== null
-			&& $this->operand->observe_storage($proof);
+		return $this->type_def !== null && $proof->condition($this->operand);
 	}
 
 	public function settle_not(): void
@@ -666,7 +673,7 @@ final class ast_cast_expression extends ast_expression
 	public function observe_storage(Storage_Stability $proof): bool
 	{
 		return $this->conversion !== null && $this->text_format === null && $this->alternative_conversion === null
-			&& $proof->conversion($this->conversion) && $this->operand->observe_storage($proof);
+			&& $proof->observe($this->operand) && $proof->conversion($this->conversion);
 	}
 
 	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior.

@@ -642,7 +642,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Evaluation may fail but must leave any previously selected inline storage in place. */
 	public function preserves_inline_storage(): bool
 	{
-		return $this->observe_storage(new Storage_Stability(storage_interval::selection));
+		return (new Storage_Stability(storage_interval::selection))->observe($this);
 	}
 
 	/** A receiver projects through its storage without materializing a detached value. */

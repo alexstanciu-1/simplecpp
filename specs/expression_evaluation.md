@@ -151,6 +151,14 @@ scalar. If safety cannot be established, reject the write. Never restore a
 whole snapshot over live sibling fields. The ordinary readonly, visibility,
 conversion and result snapshot rules apply.
 
+For logical expressions, include truth conversion for each reachable operand.
+A known Boolean shortcut can exclude its skipped operand. A direct synchronous
+source helper can preserve a selected destination when its value arguments,
+omitted defaults, conversions, body and cleanup all preserve the storage.
+This guarantee concerns storage lifetime. Observable scalar effects still run
+in source order. Recheck the guarantee when the implementation changes, even
+if the signature is unchanged.
+
 ## Typed hash and boxed keyed writes (2026-11-12)
 
 For a plain keyed store to a typed hash, `mixed` or `dynamic`, native C++ call-argument order applies

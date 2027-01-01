@@ -195,16 +195,16 @@ Case mapping reviewed at `7dbd8616a` and supplemented with focused probes at `15
 | `{vec,map}_ref`, `field_ref` | 3 | Supported for exact scoped scalar references. `references` covers local vector and string-key hash. G10 `shared-scalar-selection` covers both shared paths. `alias`, `later-argument` and `shared-reference-unknown` retain lifetime checks. |
 | `{vec,map}_loop_{set,compound,post,deep,text}` | 10 | Supported. `loop-fields` tests both collections, earlier copies, nested assignment, consumed numeric updates and managed replacement. |
 | `field_loop_{set,compound,post,deep,text}` | 5 | Supported for bounded synchronous bodies on a named shared owner. `field_owner`, `independent-local` and `nested-local` cover representative operations. `field_alias_*` rejects replacement, append and unproved calls. |
-| `{vec,map,field}_loop_ref` | 3 | Restricted. Writable iteration grants field writes without a subfield borrow. `loop-field-borrow` checks a nested vector field. The three exact appendix probes rejected on each backend. |
+| `{vec,map,field}_loop_ref` | 3 | Originally restricted. G17 now supports exact scoped field borrows. See `loop-field-borrow` and `loop-calls` for LLVM 2 evidence. |
 | `rhs_{literal,arith,branch,local,paren,member}`, `proof_{local_member,test,neg,cast,read_index}` | 11 | Supported by operation. `effects`, `shared-read` and `writable_inline_edits.php` exercise scalar reads, arithmetic, casts, negation, both conditional paths and checked reads. |
-| `rhs_fn`, `call` | 2 | Restricted. A helper used as the RHS lacks selection-survival evidence. G10 scoped invocation summaries do not grant it. `ensure_unstable_rhs` checks a constant-returning helper. |
+| `rhs_fn`, `call` | 2 | Originally restricted. G16 now supports proven direct helpers. See `direct-helpers`, `ensure_direct_rhs` and `ensure_unstable_rhs` for success and invalidation controls. |
 | `invalidating`, `readonly` | 2 | Restricted. `writable_inline_edits.php` rejects collection replacement during RHS evaluation and writing through a const reference. |
 | `cb_{inline,local,named}` | 3 | Supported controls. `generic_operations/callbacks.py` compares capture-free callback forms through direct, shared and specialized routes. |
 | `owner`, `temp`, `copy` | 3 | Both backends produced `O:2:0:A`, `V:2:0:A` and `:1:0:A` respectively. |
 | `read`, `arg_{inline,indexed,local,branch}` | 5 | Both backends produced `A:1:0:A` for the field read and `A` for each argument. |
 | `generic`, `saved`, `arg_generic` | 3 | Staged LLVM 2 produced `A:1:0:A`, `A:1:0:A` and `A`. Native C++ rejected all three during descriptor binding, including on the original baseline. |
 | `proof_trap` | 1 | Both produced 0 for 1 divided by 2. This does not exercise a zero divisor. |
-| **Total** | **66** | **47 mapped by operation, seven exact negative controls, nine further paired successes and three backend differences.** |
+| **Total** | **66** | **Historical checkpoint with 47 mapped by operation, seven exact negative controls, nine further paired successes and three backend differences.** |
 
 The 19 exact follow-up comparisons used the appendix sources on staged
 LLVM 2 with numeric support. The resident C++ runner adds its expected
@@ -222,7 +222,10 @@ and value transport. The nested record exceeds the plain-slot guarantee
 in `compiler/types/physical_storage.php`. `Element_Provider::fixed_slot`
 does not supply the mixed managed snapshot either. Qualify copying,
 retirement and descriptor delivery together before widening either gate.
-Keep G5 open for this native transport difference. No silent specialization
-or copy-back workaround was added.
+The [LLVM 2 support decision](../developer_workflow.md#supported-emission-target)
+closes this G5 transport difference and the C++-only nested hash layout gap
+below as obsolete. No silent specialization or copy-back workaround was added.
+The shared preparation and LLVM 2 audit remains open for other provider
+combinations and slots spanning suspension.
 
 Outside the 66, the handoff reports a native C++ outer layout gap for `hash<hash<Item,string>,string>` with inline records, even for declaration alone. The staged provider admitted it. `ensure_nested_row` and `ensure_nested_storage` exercise other layouts. The ordinary non-generic call binding in a shared generic body is also separate from the shared generic returned-key fixture. Keep these questions and the 24 GC15 narrow-reference cases outside the appendix counts.

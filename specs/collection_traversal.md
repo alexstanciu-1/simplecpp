@@ -147,8 +147,15 @@ updates write through the selected slot, including along nested inline fields
 such as `$point->meta->n++`. Ordinary field access, setter visibility, readonly,
 conversion and [update result rules](expression_evaluation.md#assignment-and-update-results)
 apply at the same points as for a local record. Earlier value copies retain
-their contents. Field writes grant no permission to borrow the projected field
-by reference.
+their contents.
+
+A live inline record may receive a direct synchronous method call. Its exact
+inline scalar or text field may also supply a scoped reference argument to a
+direct synchronous source function when the reference representation matches.
+Both forms require a proven callee, stable arguments and defaults, and a
+non-reference result. The binding must still identify the active iteration.
+Neither a capture nor a value copy supplies that identity. Callers observe
+writes in place, including when a later operation throws. No copy-back occurs.
 
 The collection must keep its size, order and storage throughout the loop. Preparation
 rejects append, removal, resize, reserve, reset, replacement and mutable reference
@@ -160,8 +167,8 @@ its declared parameter supports that mode. The borrow lasts through that invocat
 A read-only parameter observes replacement or mutation through a second parameter
 bound to the same slot. Writes remain visible if the helper throws. The same collection protections
 apply during argument evaluation and callback re-entry. Indirect
-calls, methods, local aliases and segment grants cannot borrow
-the selected element. Ordinary indexed writes to existing
+calls, local aliases and segment grants cannot borrow the selected element.
+A method receiver has only the scoped permission described above. Ordinary indexed writes to existing
 vector slots remain visible through the loop binding.
 
 An inferred local PHP closure inside the loop may capture the selected slot with

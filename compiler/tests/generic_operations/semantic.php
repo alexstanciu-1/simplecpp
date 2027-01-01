@@ -176,3 +176,28 @@ foreach ([
 	}
 	throw new \RuntimeException("Expected $reason for $declaration");
 }
+
+$unproven = prepare_operations('function opaque(int $i):int {while ($i > 0) {$i--;} return $i;}');
+foreach ($unproven->file->functions() as $function) {
+	$proof = new Storage_Stability(storage_interval::invocation);
+	if ($proof->observe($function->optional_body()) || $proof->conflict !== storage_effect::unknown
+		|| $proof->effect(storage_effect::suspend) || $proof->conflict !== storage_effect::unknown) {
+		throw new \RuntimeException('Unclassified body must fail without losing the first conflict');
+	}
+}
+
+$helpers = prepare_operations(<<<'PHS'
+function two():int {return 2;}
+function arithmetic(int $n):int {return $n+1;}
+function logical(int $n):int {return ($n>1 && $n<3) ? 5 : 6;}
+function nested():int {return two();}
+function unsupported(int $n):int {while ($n>1) {$n--;} return $n;}
+class Owner {}
+function retire(Owner $owner):int {return 2;}
+PHS);
+foreach ($helpers->file->functions() as $function) {
+	$expected = in_array($function->name(), ['two', 'arithmetic', 'logical'], true);
+	if ($function->optional_body()->preserves_projection !== $expected) {
+		throw new \RuntimeException('Incorrect direct storage guarantee for ' . $function->name());
+	}
+}

@@ -73,6 +73,21 @@ $a=bump($s->rows[once($calls)]);
 $b=bump($s->map[key($calls)]);
 """ + observe
     return [
+        ("composed-helper", shared + """
+function two():int {return 2;}
+function plus(int &$n,int $by):void {$n+=$by;}
+function zero():int {return 0;}
+$rows vector<vector<Row>>=[$s->rows];
+$rows[0][zero()]->n=two();
+$s->rows[0]->add(two());
+plus($s->map["k"]->n,two());
+foreach ($s->rows as &$item) { $item->add(two()); plus($item->n,two()); }
+echo $rows[0][0]->n,":",$alias->rows[0]->n,":",$alias->map["k"]->n;
+return 8;""", b"2:7:3"),
+        ("named-default-hole", shared + """
+function hole(int &$n,Option $option=new Option(),int $by=1):void {$n+=$by;}
+hole($s->rows[0]->n,by:2);
+return 8;""", "while evaluating a default argument"),
         ("method-receivers", model + live, b"3:3:6:7:2:2"),
         ("method-argument", model + argument, "Cannot prove the indexed method receiver survives the call"),
         ("method-alias", alias, "Cannot prove the indexed method receiver survives the call"),

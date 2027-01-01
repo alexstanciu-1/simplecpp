@@ -1794,7 +1794,7 @@
           "Preparation::bind_arguments",
           "context",
           {
-            "parent": 4
+            "parent": 5
           }
         ],
         [
@@ -21872,7 +21872,7 @@
           "dispatch",
           {
             "ast_call_expression": 1,
-            "ast_collection_call": 7,
+            "ast_collection_call": 8,
             "ast_enum_declaration": 1,
             "ast_file_body": 1,
             "ast_file_call": 1,
@@ -23023,7 +23023,7 @@
           {
             "ast_await_expression": 1,
             "ast_binary_expression": 1,
-            "ast_call_expression": 2,
+            "ast_call_expression": 3,
             "ast_collection_call": 2,
             "ast_instance_field": 1,
             "ast_lambda_expression": 1,
@@ -25990,7 +25990,7 @@
           "Readonly_Access::write",
           "access",
           {
-            "local_binding": 2
+            "local_binding": 3
           }
         ],
         [
@@ -37215,7 +37215,7 @@
           "Storage_Stability::payload",
           "access",
           {
-            "reference_origin": 1
+            "local_binding": 1
           }
         ]
       ]
@@ -37384,6 +37384,241 @@
           {
             "ast_invocation_expression": 1,
             "ast_function_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/blocks.php",
+      "category": "producer",
+      "reason": "Follow only inline fields to the direct writable iteration binding. A capture or detached expression cannot supply the active element.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_loop.py",
+      "sites": [
+        [
+          "ast_writable_element::projection",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "ast_writable_element::projection",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "ast_writable_element::projection",
+          "access",
+          {
+            "field_access": 1,
+            "local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "category": "producer",
+      "reason": "Record the exact iteration binding for a checked scoped call so that only its own loop can consume the proof.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_loop.py",
+      "sites": [
+        [
+          "ast_call_expression",
+          "typed",
+          {
+            "ast_writable_element": 1
+          }
+        ],
+        [
+          "ast_call_expression::borrow_iteration",
+          "typed",
+          {
+            "ast_writable_element": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "category": "producer",
+      "reason": "Reject suspension and restrict body validation to resolved direct calls with positional or named operands.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/storage_call_edits.py",
+      "sites": [
+        [
+          "ast_call_expression::observe_storage",
+          "dispatch",
+          {
+            "ast_function_declaration": 1,
+            "ast_named_call": 1
+          }
+        ],
+        [
+          "ast_call_expression::observe_storage",
+          "effects",
+          {
+            "suspending_operands": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/iteration_observation.php",
+      "category": "contract",
+      "reason": "Publish successful loop proof dependencies on the enclosing body so caller replacement retires them.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_loop.py",
+      "sites": [
+        [
+          "Iteration_Observation::protect_field",
+          "typed",
+          {
+            "ast_function_body": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Require a single active element for a projected argument or inline method receiver. A field reference requires a direct free function because a method qualifier can invalidate the collection.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_loop.py",
+      "sites": [
+        [
+          "Preparation::bind_arguments",
+          "dispatch",
+          {
+            "ast_method_owner": 1
+          }
+        ],
+        [
+          "Preparation::bind_arguments",
+          "static",
+          {
+            "ast_writable_element": 2
+          }
+        ],
+        [
+          "Preparation::bind_projection",
+          "static",
+          {
+            "ast_writable_element": 1
+          }
+        ],
+        [
+          "Preparation::call",
+          "static",
+          {
+            "ast_writable_element": 1
+          }
+        ],
+        [
+          "Preparation::prepare_inline_method_receiver",
+          "static",
+          {
+            "ast_writable_element": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/readonly.php",
+      "category": "contract",
+      "reason": "Match the authorized borrow to the exact iteration binding after checking readonly fields and setter access along the path.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_loop.py",
+      "sites": [
+        [
+          "Readonly_Access::write",
+          "typed",
+          {
+            "ast_writable_element": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_stability.php",
+      "category": "contract",
+      "reason": "Only a scoped call on the same live binding can satisfy the writable iteration proof.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_loop.py",
+      "sites": [
+        [
+          "Storage_Stability::iteration_call",
+          "typed",
+          {
+            "ast_writable_element": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_stability.php",
+      "category": "contract",
+      "reason": "Observe prepared operations and truth conversions conservatively. Only a direct name supplies a payload binding without additional receiver evaluation.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projections.py",
+      "sites": [
+        [
+          "Storage_Stability::observe",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_statement": 1,
+            "ast_statement_block": 1
+          }
+        ],
+        [
+          "Storage_Stability::condition",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Storage_Stability::payload",
+          "dispatch",
+          {
+            "ast_name_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_stability.php",
+      "category": "contract",
+      "reason": "Check supplied and omitted operands against the declaration, then publish direct call obligations on the caller for validation after body preparation.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/storage_call_edits.py",
+      "sites": [
+        [
+          "Storage_Stability::defaults",
+          "typed",
+          {
+            "ast_invocation_expression": 1,
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Storage_Stability::direct_call",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Storage_Stability::publish",
+          "typed",
+          {
+            "ast_function_body": 1
           }
         ]
       ]

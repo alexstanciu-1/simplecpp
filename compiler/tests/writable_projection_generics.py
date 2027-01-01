@@ -48,6 +48,16 @@ echo $saved,":",$h[$key]->value,":",$x->value;
 return 8;"""
     specialized = reference.replace("function edit", "#[Specialize]\nfunction edit")
     return [
+        ("shared_logical_store", """
+data struct Slot<T> {public T $n;}
+function choose<T>(vector<Slot<T>> &$a,T $z,T $x,T $y):T where T:Integer {
+    $a[0]->n=($z>1 && $z<3) ? $x : $y;
+    return $a[0]->n;
+}
+$x Slot<int>={n:1};
+$a vector<Slot<int>>=[$x];
+echo choose<int>($a,2,5,6),$a[0]->n,choose<int>($a,1,5,6),$a[0]->n;
+return 8;""", b"5566"),
         ("shared_reference_key", reference, b"9:9:2"),
         ("specialized_reference_key", specialized, b"9:9:2"),
         ("shared_keys", shared, b"2:2:2:2|9:9:7:2"),

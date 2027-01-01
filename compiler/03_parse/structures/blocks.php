@@ -44,7 +44,7 @@ abstract class ast_statement_block extends ast_node
 	public function observe_storage(Storage_Stability $proof): bool
 	{
 		foreach ($this->statements as $statement) {
-			if (!$statement->observe_storage($proof)) return false;
+			if (!$proof->observe($statement)) return false;
 		}
 		return true;
 	}
@@ -119,7 +119,7 @@ final class ast_if_statement extends ast_branch_statement
 	public function observe_storage(Storage_Stability $proof): bool
 	{
 		foreach ($this->arms as $arm) {
-			if ($arm->condition && !$proof->value($arm->condition)) return false;
+			if ($arm->condition && !$proof->condition($arm->condition)) return false;
 			if (!$arm->body->observe_storage($proof)) return false;
 		}
 		return true;
@@ -206,6 +206,16 @@ class ast_produced_binding extends ast_expression implements ast_local_binding, 
 /** A fresh PHP foreach name denoting the current vector slot by index. */
 final class ast_writable_element extends ast_produced_binding
 {
+	/** Only direct inline fields share the active iteration place. Captures cannot extend this borrow. */
+	public static function projection(ast_expression $value): ?self
+	{
+		while ($value instanceof ast_field_expression && $value->field_access === record_access::inline) {
+			$value = $value->receiver;
+		}
+		$binding = $value instanceof ast_name_expression ? $value->local_binding() : null;
+		return $binding instanceof self && Element_Provider::writable_product($binding->type_def()) ? $binding : null;
+	}
+
 	/** A reference capture retains the selected slot's access restrictions. */
 	public static function origin(?ast_local_binding $binding): ?self
 	{

@@ -135,8 +135,8 @@ final class Dependency_Watches
 	/** Edges involving a concrete closure, keyed by the actual calling body. */
 	private ?reference_call_edges $closure_edges = null;
 
-	/** Live borrows indexed by caller. Only the call retains its target binding. @var array<int,list<ast_call_expression>> */
-	private array $projection_calls /** array<int,list<ast_call_expression>> */ = [];
+	/** One check per source call even when several destination leaves depend on it. @var array<int,array<int,ast_call_expression>> */
+	private array $projection_calls /** array<int,array<int,ast_call_expression>> */ = [];
 	/** Launch expressions by declaring body. Resolve named workers through their live call symbols at validation. @var array<int,list<ast_call_expression>> */
 	private array $worker_batches /** array<int,list<ast_call_expression>> */ = [];
 	private bool $workers_checked = false;
@@ -289,11 +289,11 @@ final class Dependency_Watches
 		$this->reference_cycles_checked = true;
 	}
 
-	/** Track a call through shared collection storage until its caller is retired or rebound. */
+	/** Track a storage guarantee until its caller is retired or rebound. */
 	public function projection_call(ast_function_body $caller, ast_call_expression $call): void
 	{
 		if (!$this->targets->offsetExists($caller)) $this->targets[$caller] = new \SplObjectStorage();
-		$this->projection_calls[spl_object_id($caller)][] = $call;
+		$this->projection_calls[spl_object_id($caller)][spl_object_id($call)] = $call;
 	}
 
 	/** Body-only edits can change the guarantee without invalidating the caller's signature watch. */

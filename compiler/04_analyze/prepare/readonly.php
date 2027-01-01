@@ -49,7 +49,8 @@ final class Readonly_Access
 	}
 
 	/** Validate a mutation path; only a direct, approved constructor initialization can bypass its own field. */
-	public static function write(ast_expression $site, bool $payload = false, ?ast_instance_field $initializing = null, bool $field_write = false): void
+	public static function write(ast_expression $site, bool $payload = false, ?ast_instance_field $initializing = null, bool $field_write = false,
+		?ast_writable_element $borrow = null): void
 	{
 		if ($payload && $site->member_type()->mutates_referenced_value()) return;
 		while ($site instanceof ast_field_expression) {
@@ -73,7 +74,7 @@ final class Readonly_Access
 			throw new diagnostic($site->source(), $site->byte_start(), 'Cannot write through a read-only segment');
 		if ($storage instanceof ast_name_expression && ast_writable_element::origin($storage->local_binding()) !== null) {
 			// The iteration protects the slot for an inline field write. Other borrows need their own proof.
-			if ($field_write && $site === $storage) return;
+			if ($site === $storage && ($field_write || $borrow === $storage->local_binding())) return;
 			throw new diagnostic($site->source(), $site->byte_start(), 'This operation cannot borrow a writable foreach element');
 		}
 		if ($site instanceof ast_name_expression) self::require_writable($site, $site->local_binding());

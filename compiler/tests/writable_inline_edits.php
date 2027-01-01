@@ -17,7 +17,9 @@ $changes = [
 	[$managed, 'function replace(Tree $t):int {$r Slot; $t->nodes[0]=$r; return 2;}' . str_replace('n++;', 'n+=replace($t);', $main), $unstable],
 	[$managed, 'function remove(Tree $t):string {$t->nodes=[];return "x";}' . str_replace('n++;', 'name=remove($t);', $main), $unstable],
 	[$managed, '$r Slot; $v vector<Slot>=[$r]; foreach ($v as &$n) {$v[0]->n++;}', 'during writable foreach'],
-	[$managed, 'function key():int {return 0;} $r Slot; $v vector<Slot>=[$r]; $rows vector<vector<Slot>>=[$v]; $rows[0][key()]->n++;',
+	[$managed, 'function key():int {return 0;} $r Slot; $v vector<Slot>=[$r]; $rows vector<vector<Slot>>=[$v]; $rows[0][key()]->n++;', null],
+	[$managed, 'function reset(vector<vector<Slot>> &$rows):int {$rows=[];return 0;} $r Slot; $v vector<Slot>=[$r]; '
+		. '$rows vector<vector<Slot>>=[$v]; $rows[0][reset($rows)]->n++;',
 		'Cannot prove the selected collection element survives the next index'],
 	[str_replace('public vector', 'public private(set) vector', $managed), $main, 'Cannot modify private(set) property nodes'],
 	[$managed, 'function deny(const vector<Slot> &$v):void {$v[0]->n++;}', 'Cannot write through read-only reference'],

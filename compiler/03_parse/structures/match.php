@@ -99,9 +99,9 @@ final class ast_ternary_expression extends ast_selection_expression
 	/** Selection stays lazy. No arm may relocate an already selected place. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return $this->type_def?->scalar_kind() !== null && $this->condition->type_def()->scalar_kind() !== null
-			&& $this->condition->observe_storage($proof) && ($this->when_true?->observe_storage($proof) ?? true)
-			&& $this->when_false->observe_storage($proof) && $proof->conversion($this->true_conversion)
+		return $this->type_def?->has_scalar_storage_effects() && $proof->condition($this->condition)
+			&& ($this->when_true === null || $proof->observe($this->when_true)) && $proof->conversion($this->true_conversion)
+			&& $proof->observe($this->when_false)
 			&& $proof->conversion($this->false_conversion);
 	}
 
@@ -141,11 +141,12 @@ final class ast_match_expression extends ast_selection_expression
 	{
 		if (!$this->type_def || $this->suspends || $this->subject->type_def()->scalar_kind() === null || !$this->subject->observe_storage($proof)
 			|| $this->type_def()->scalar_kind() === null) return false;
+		$conditions = self::is_condition_subject($this->subject);
 		foreach ($this->arms as $arm) {
-			if ($arm->result->type_def() !== $this->type_def() || !$arm->result->observe_storage($proof)) return false;
 			foreach ($arm->labels as $label) {
-				if ($label->type_def()->scalar_kind() === null || !$label->observe_storage($proof)) return false;
+				if ($conditions ? !$proof->condition($label) : !$proof->value($label)) return false;
 			}
+			if ($arm->result->type_def() !== $this->type_def() || !$proof->observe($arm->result)) return false;
 		}
 		return true;
 	}

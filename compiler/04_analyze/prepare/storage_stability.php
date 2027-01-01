@@ -9,15 +9,63 @@ final class Storage_Stability
 	/** PROPERTIES */
 	public private(set) ?storage_effect $conflict = null;
 
+	/** @var ast_call_expression[] Obligations of this proof only, discarded on failure. */
+	private array $calls /** list<ast_call_expression> */ = [];
+
 	/** CONSTRUCTOR */
 	public function __construct(
 		public private(set) storage_interval $interval,
-		private ast_expression|ast_local_binding|null $protected = null
+		private ast_expression|ast_local_binding|null $protected = null,
+		private bool $track_calls = false
 	)
 	{
 	}
 
 	/** METHODS */
+	/** A producer can decline a proof without knowing which hazard applies. Preserve the first known conflict. */
+	public function observe(ast_expression|ast_statement|ast_statement_block $node): bool
+	{
+		return $this->conflict === null && ($node->observe_storage($this) || $this->effect(storage_effect::unknown));
+	}
+
+	/** Defaults include named holes. Their prepared conversion is independent of the argument conversions. */
+	public function defaults(ast_invocation_expression $call, ast_function_declaration $target): bool
+	{
+		if (count($call->arguments) === count($target->parameters)) return true;
+		// Named binding appends omitted slots after the written argument prefix.
+		$supplied = array_slice($call->named->slots ?? array_keys($call->arguments), 0, count($call->arguments));
+		foreach ($target->parameters as $slot => $parameter) {
+			if (in_array($slot, $supplied, true)) continue;
+			$value = $parameter->effective_default();
+			if ($value === null || !$this->value($value) || !$this->conversion($parameter->default_conversion())) return false;
+		}
+		return true;
+	}
+
+	/** The scoped call already has a callee watch and a proof for every other operand. */
+	public function iteration_call(ast_writable_element $element): bool
+	{
+		return $this->interval === storage_interval::iteration && $this->protected === $element;
+	}
+
+	/** Body summaries and speculative queries have no dependency owner. They cannot follow call edges. */
+	public function direct_call(ast_call_expression $call, ast_function_declaration $target): bool
+	{
+		if (!$this->track_calls || !$target->supports_storage_summary()) return $this->effect(storage_effect::unknown);
+		foreach ($call->arguments as $index => $argument) {
+			if (!$this->value($argument) || !$this->conversion($call->conversion($index))) return false;
+		}
+		if (!$this->defaults($call, $target)) return false;
+		$this->calls[] = $call;
+		return true;
+	}
+
+	/** Only committed proofs require coordinator validation after the callee bodies settle. */
+	public function publish(ast_function_body $owner, ?Dependency_Watches $dependencies): void
+	{
+		foreach ($this->calls as $call) $dependencies->projection_call($owner, $call);
+	}
+
 	/** Disjoint ordinary locals cannot denote an enclosing collection or an escaped reference slot. */
 	public function effect(storage_effect $effect, ?ast_local_binding $binding = null): bool
 	{
@@ -26,14 +74,21 @@ final class Storage_Stability
 		if ($effect === storage_effect::write && $binding !== null) {
 			if ($this->interval === storage_interval::invocation && $this->protected === null
 				&& $binding instanceof ast_parameter_declaration && self::plain($binding->type_def())) return true;
-			if ($this->protected === null && $this->interval !== storage_interval::invocation) return false;
 			if ($this->interval === storage_interval::iteration && $this->protected instanceof ast_writable_element
 				&& ($binding === $this->protected || $binding === $this->protected->parent->key)) return true;
-			if ($binding::class === ast_local_declaration::class && $binding !== $this->protected
+			if (($this->protected !== null || $this->interval === storage_interval::invocation)
+				&& $binding::class === ast_local_declaration::class && $binding !== $this->protected
 				&& self::plain($binding->type_def())) return true;
 		}
 		$this->conflict = $effect;
 		return false;
+	}
+
+	/** A settled scalar truth operation reads its operand once. Carrier extraction needs separate evidence. */
+	public function condition(ast_expression $operand): bool
+	{
+		return $operand->checked_result === null && $operand->type_def()->supports_scalar_condition()
+			&& $this->value($operand) && $this->conversion($operand->operand_conversion());
 	}
 
 	/** Conversions participate even when the operand itself was an ordinary read. */
@@ -45,14 +100,15 @@ final class Storage_Stability
 	/** A detached scalar value requires no authored retirement at the end of its scope. */
 	public function value(ast_expression $value): bool
 	{
-		return self::plain($value->type_def()) && $value->observe_storage($this);
+		return self::plain($value->type_def()) ? $this->observe($value) : $this->effect(storage_effect::unknown);
 	}
 
 	/** Only a callee summary may write the inline receiver itself. */
 	public function payload(ast_expression $receiver): bool
 	{
 		if ($this->interval === storage_interval::invocation && $this->protected === null && $receiver instanceof ast_this_expression) return true;
-		$origin = $receiver->reference_origin();
+		if (!$receiver instanceof ast_name_expression) return $this->effect(storage_effect::unknown);
+		$origin = $receiver->local_binding();
 		// The field producer has already proved a scalar leaf and an uninterrupted inline path.
 		if ($this->interval === storage_interval::invocation && $this->protected === null
 			&& $origin instanceof ast_parameter_declaration) return true;

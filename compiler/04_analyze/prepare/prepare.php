@@ -1359,7 +1359,7 @@ final class Preparation
 			}
 			try {
 				$completion = $this->sequence($statement->body->statements, $source, $target, $function);
-				if ($field_loop) Iteration_Observation::protect_field($statement);
+				if ($field_loop) Iteration_Observation::protect_field($statement, $this->owner, $this->dependencies);
 				if ($projected && !$weak_cache && !$suspended
 					&& Iteration_Observation::eligible($statement)) $statement->borrow_read();
 			}
@@ -1630,7 +1630,7 @@ final class Preparation
 			if ($type instanceof class_union_type_definition) $this->watch_union_source($statement->value);
 			$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
 		}
-		if ($statement->target instanceof ast_field_expression) self::require_inline_rhs($statement->target, $statement->value, $statement->conversion());
+		if ($statement->target instanceof ast_field_expression) $this->require_inline_rhs($statement->target, $statement->value, $statement->conversion());
 		$statement->select_replacement($initializing_field?->deferred ? replacement_mode::initialize
 			: replacement_mode::prepare($type, $statement->value, $statement->conversion));
 		if ($statement->target instanceof ast_qualified_data) {
@@ -1639,7 +1639,7 @@ final class Preparation
 			$receiver = $statement->target->record_field_root()->field_access;
 			$proof = new Storage_Stability(storage_interval::store, $statement->target);
 			$retain = $receiver === record_access::checked_shared
-				&& ($before !== $this->suspension_count || !$statement->value->observe_storage($proof)
+				&& ($before !== $this->suspension_count || !$proof->observe($statement->value)
 					|| !$proof->conversion($statement->conversion()));
 			if ($type->scalar_kind() !== null) {
 				$statement->target->select_write_destination($retain || $statement->write_selection === field_write_selection::retain_before_rhs
@@ -2357,9 +2357,11 @@ final class Preparation
 		while ($base instanceof ast_field_expression && $base->field_access === record_access::inline) $base = $base->receiver;
 		if ($base instanceof ast_index_expression) {
 			if (!$this->prepare_inline_slot($base)) return false;
-			if (!$entry->observe_selector(new Storage_Stability(storage_interval::selection, $base))) {
+			$proof = new Storage_Stability(storage_interval::selection, $base, $this->dependencies !== null);
+			if (!$entry->observe_selector($proof)) {
 				throw new diagnostic($entry->source(), $entry->index->byte_start(), 'Cannot prove the selected collection element survives the next index');
 			}
+			$proof->publish($this->owner, $this->dependencies);
 		} elseif ($base instanceof ast_field_expression && in_array($base->field_access,
 			[record_access::checked_shared, record_access::temporary_shared, record_access::scoped_shared], true)) {
 			$this->retain_member_place($source);
@@ -2397,7 +2399,7 @@ final class Preparation
 		} else $this->value($site->value, $initializing, destination: $destination);
 		if ($conditional) $site->prepare_coalescing_assignment($type);
 		else $site->prepare_storage_compound($type, $direct_field || $target instanceof ast_name_expression);
-		if ($direct_field) self::require_inline_rhs($target, $site->value, $site->conversion(), storage_interval::read_modify_write);
+		if ($direct_field) $this->require_inline_rhs($target, $site->value, $site->conversion(), storage_interval::read_modify_write);
 		if ($prepared_field) {
 			$retain = $root->field_access === record_access::checked_shared
 				&& ($root->receiver instanceof ast_index_expression || !$site->simple_compound_rhs());
@@ -3109,7 +3111,7 @@ final class Preparation
 			$operations[$id] = $this->branch_write($outer, $syntax, $leaf, $type, $continued);
 			if ($syntax !== null) {
 				foreach (self::selected_fields($leaf) as $field) {
-					self::require_inline_rhs($field, $syntax->value, $operations[$id]->conversion(),
+					$this->require_inline_rhs($field, $syntax->value, $operations[$id]->conversion(),
 						$syntax->operator === null ? storage_interval::store : storage_interval::read_modify_write);
 				}
 			}
@@ -3299,7 +3301,7 @@ final class Preparation
 			elseif ($operator === binary_operator::coalesce) $write->prepare_coalescing_assignment($type);
 			else $write->prepare_storage_compound($type, direct: true);
 			$conversion = $write->conversion();
-			if ($field !== null) self::require_inline_rhs($field, $value, $conversion,
+			if ($field !== null) $this->require_inline_rhs($field, $value, $conversion,
 				$operator === null ? storage_interval::store : storage_interval::read_modify_write);
 		} else throw new diagnostic($target->source(), $target->byte_start(), 'Assignment requires a writable destination');
 		if ($use !== expression_use::discard && $use !== expression_use::replacement && $use !== expression_use::update
@@ -6008,7 +6010,9 @@ final class Preparation
 								&& Collection_Roles::sparse_traversal_observation($family, $name);
 						} else $observes = $projection ? !$projection->mutates_receiver : ($family && Collection_Roles::source_observation($family, $name));
 						if (!$observes) {
-							Readonly_Access::write($receiver, true);
+							$live = !$call instanceof ast_collection_call && $method->supports_scoped_borrow()
+								&& $method->variadic_slot() === null ? ast_writable_element::projection($receiver) : null;
+							Readonly_Access::write($receiver, true, borrow: $live);
 							if (($projection || $family?->standard_family) && !$call instanceof ast_collection_call && $receiver instanceof ast_name_expression) {
 								$this->require_collection_available($call, $receiver->local_binding());
 							}
@@ -6020,7 +6024,7 @@ final class Preparation
 					if (!$static && $observes && $call instanceof ast_collection_call && Collection_Roles::standard($record, 0)) {
 						$call->settle_observation();
 					}
-					if (!$static && !$observes && $call->receiver_access === record_access::inline && !$call instanceof ast_collection_call) {
+					if (!$static && !$observes && ($live !== null || $call->receiver_access === record_access::inline) && !$call instanceof ast_collection_call) {
 						$this->prepare_inline_method_receiver($call, $method, $receiver);
 					}
 					$call->interface_dispatch = $interface_dispatch;
@@ -6351,7 +6355,8 @@ final class Preparation
 	/** Check the exact projected place for a synchronous call. A value copy cannot become a borrow. */
 	private function bind_projection(ast_expression $argument, type_definition $type, bool $readonly): bool
 	{
-		if (self::projection_root($argument) === null) return false;
+		$live = ast_writable_element::projection($argument);
+		if ($live === null && self::projection_root($argument) === null) return false;
 		$base = $argument;
 		if ($argument instanceof ast_field_expression && $argument->field_access === record_access::inline) {
 			$base = $argument->record_field_root()->receiver;
@@ -6360,7 +6365,7 @@ final class Preparation
 		} elseif (!$argument instanceof ast_index_expression || !Element_Provider::writable_product($type)) return false;
 		if ($argument->type_def() !== $type) return false;
 		if ($base instanceof ast_index_expression && !$this->prepare_inline_slot($base)) return false;
-		if (!$readonly) Readonly_Access::write($argument);
+		if (!$readonly) Readonly_Access::write($argument, borrow: $live);
 		if ($argument instanceof ast_field_expression) {
 			$argument->prepare_call_borrow();
 			$argument->select_access($readonly ? expression_access::readonly_slot : expression_access::mutable_slot);
@@ -6372,14 +6377,13 @@ final class Preparation
 	private function prepare_inline_method_receiver(ast_call_expression $call, ast_function_declaration $method, ast_expression $receiver): void
 	{
 		while ($receiver instanceof ast_field_expression && $receiver->field_access === record_access::inline) $receiver = $receiver->receiver;
-		if (!$receiver instanceof ast_index_expression || !self::checked_indexed_read($receiver)) return;
+		$live = ast_writable_element::projection($receiver);
+		if ($live === null && (!$receiver instanceof ast_index_expression || !self::checked_indexed_read($receiver))) return;
 		$root = self::projection_root($receiver);
-		if ($root === null || !$method->supports_scoped_borrow() || !$this->prepare_inline_slot($receiver)) {
+		if (!$method->supports_scoped_borrow() || ($live === null && ($root === null || !$this->prepare_inline_slot($receiver)))) {
 			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed method receiver requires stable collection storage');
 		}
-		if ($root === record_access::checked_shared) $this->require_projection_call($call);
-		$proof = new Storage_Stability(storage_interval::invocation, $receiver);
-		$this->check_borrow_defaults($call, $method, $proof);
+		$proof = new Storage_Stability(storage_interval::invocation, $receiver, $this->dependencies !== null);
 		foreach ($call->arguments as $index => $argument) {
 			$slot = $call->named->slots[$index] ?? $index;
 			if (!$proof->value($argument) || !$proof->conversion($call->conversion($index))
@@ -6387,6 +6391,10 @@ final class Preparation
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Cannot prove the indexed method receiver survives the call');
 			}
 		}
+		$this->check_borrow_defaults($call, $method, $proof);
+		if ($live !== null || $root === record_access::checked_shared) $this->require_projection_call($call);
+		$proof->publish($this->owner, $this->dependencies);
+		if ($live !== null) $call->borrow_iteration($live);
 	}
 
 	/** Select type arguments before binding values against the concrete callable. */
@@ -7289,22 +7297,32 @@ final class Preparation
 			$call->settle_pack($pack);
 		}
 		foreach ($projected ?? [] as $selected) {
-			$proof = new Storage_Stability(storage_interval::reference, $call->arguments[$selected]);
-			$shared = false;
+			$proof = new Storage_Stability(storage_interval::reference, $call->arguments[$selected], $this->dependencies !== null);
+			$live = ast_writable_element::projection($call->arguments[$selected]);
+			if ($live !== null && (!$call instanceof ast_call_expression || $call->receiver !== null
+				|| $function->parent instanceof ast_method_owner || $call->terminal_argument !== null)) {
+				throw new diagnostic($call->source(), $call->byte_start(), 'Iteration field borrowing requires a direct free function');
+			}
+			$shared = $live !== null;
 			foreach (self::destination_leaves($call->arguments[$selected]) as $leaf) {
+				if ($live === null && ast_writable_element::projection($leaf) !== null) {
+					throw new diagnostic($leaf->source(), $leaf->byte_start(), 'Cannot prove a single writable iteration borrow');
+				}
 				if (self::projection_root($leaf) === record_access::checked_shared) $shared = true;
 			}
-			if ($shared) $this->require_projection_call($call);
-			$this->check_borrow_defaults($call, $function, $proof);
 			foreach ($call->arguments as $index => $argument) {
 				if ($index === $selected) continue;
 				$slot = $call->named->slots[$index] ?? $index;
 				if (($function->parameters[$slot]->mode ?? null) !== passing_mode::value
 					|| ($shared && !Storage_Stability::plain($argument->type_def()))
-					|| ($index > $selected && (!$argument->observe_storage($proof) || !$proof->conversion($conversions[$index])))) {
+					|| (($live !== null || $index > $selected) && (!$proof->observe($argument) || !$proof->conversion($conversions[$index])))) {
 					throw new diagnostic($argument->source(), $argument->byte_start(), 'Cannot prove the projected reference survives the call');
 				}
 			}
+			$this->check_borrow_defaults($call, $function, $proof);
+			if ($shared) $this->require_projection_call($call);
+			$proof->publish($this->owner, $this->dependencies);
+			if ($live !== null) $call->borrow_iteration($live);
 		}
 		// A reference selected earlier must still name a live value when invocation begins.
 		foreach ($borrows ?? [] as $borrow) $this->require_storage_available($borrow, $borrow->reference_origin());
@@ -7401,15 +7419,9 @@ final class Preparation
 	/** Omitted defaults execute after selection too, including holes left by named arguments. */
 	private function check_borrow_defaults(ast_invocation_expression $call, ast_function_declaration $target, Storage_Stability $proof): void
 	{
-		if (count($call->arguments) === count($target->parameters)) return;
-		$supplied = $call->named->slots ?? array_keys($call->arguments);
-		foreach ($target->parameters as $slot => $parameter) {
-			if (in_array($slot, $supplied, true)) continue;
-			$value = $parameter->effective_default();
-			if ($value === null || !$proof->value($value) || !$proof->conversion($parameter->default_conversion())) {
-				throw new diagnostic($call->source(), $call->byte_start(),
-					'Cannot prove the selected element survives the call while evaluating a default argument');
-			}
+		if (!$proof->defaults($call, $target)) {
+			throw new diagnostic($call->source(), $call->byte_start(),
+				'Cannot prove the selected element survives the call while evaluating a default argument');
 		}
 	}
 
@@ -7420,6 +7432,19 @@ final class Preparation
 			throw new diagnostic($call->source(), $call->byte_start(), 'Cannot prove the selected element survives the call');
 		}
 		$this->dependencies->projection_call($this->owner, $call);
+	}
+
+	/** Text construction can fail without moving the collection. */
+	private function require_inline_rhs(ast_field_expression $target, ast_expression $rhs, int $conversion /** uint16 */,
+		storage_interval $interval = storage_interval::store): void
+	{
+		if (!$target->writes_inline_element()) return;
+		$proof = new Storage_Stability($interval, $target, $this->dependencies !== null);
+		if ($proof->observe($rhs) && $proof->conversion($conversion)) {
+			$proof->publish($this->owner, $this->dependencies);
+			return;
+		}
+		throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Cannot prove the selected collection element survives the right-hand side');
 	}
 
 	/** STATIC METHODS */
@@ -7509,16 +7534,6 @@ final class Preparation
 		return self::destination_selection($target) || ($target instanceof ast_call_expression && $target->access->can_replace())
 			|| ($target instanceof prepared_mutation && $target->access->can_replace()
 			&& ($prior = $target->mutation()) instanceof ast_storage_write && $prior->branches !== null);
-	}
-
-	/** Text construction can fail without moving the collection. */
-	private static function require_inline_rhs(ast_field_expression $target, ast_expression $rhs, int $conversion /** uint16 */,
-		storage_interval $interval = storage_interval::store): void
-	{
-		if (!$target->writes_inline_element()) return;
-		$proof = new Storage_Stability($interval, $target);
-		if ($rhs->observe_storage($proof) && $proof->conversion($conversion)) return;
-		throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Cannot prove the selected collection element survives the right-hand side');
 	}
 
 	/** Describe the rejected use without re-evaluating the operand or resolving an unfinished call. */

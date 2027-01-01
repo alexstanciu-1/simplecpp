@@ -63,11 +63,19 @@ $h["a"]=$m;
 ($h[key()]["b"] ??= $x)[2] ??= 7;
 echo $h["a"]["b"][2];
 return 8;""", b"Flong text value with heap storage:saved:K7"),
-        ("ensure_unstable_rhs", """
+        ("ensure_direct_rhs", """
 struct Item {public int $n=2;}
 function replace(): int {return 8;}
 $x Item;
 $h hash<Item,string>=[];
 ($h["k"] ??= $x)->n=replace();
+echo $h["k"]->n;
+return 8;""", b"8"),
+        ("ensure_unstable_rhs", """
+struct Item {public int $n=2;}
+function erase(hash<Item,string> &$items):int { $items->remove("k"); return 8; }
+$x Item;
+$h hash<Item,string>=[];
+($h["k"] ??= $x)->n=erase($h);
 return 8;""", "survives the right-hand side"),
     ]

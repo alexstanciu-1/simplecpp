@@ -57,6 +57,85 @@ $h["k"]->meta->n=$a[0]->n+1;
 $h["k"]->n+=match($z) {2=>3,default=>4};
 echo $a[0]->n,$h["k"]->meta->n,$h["k"]->n,choose(true),choose(false),$a[0]->text;
 return 8;""", b"2-2234423A"),
+        ("logical-stores", model + """
+class Session { public vector<Slot> $rows; }
+function indexOnce():int {echo "I";return 0;}
+$s=new Session();
+$s->rows[]=$x;
+$left=0;
+$right=0;
+$zero=0;
+$a[indexOnce()]->n=(++$left==1 && ++$right==1) ? 3 : 4;
+echo $a[0]->n,$left,$right,"|";
+$a[0]->n=($z<0 && ++$right>0) ? 5 : 6;
+echo $a[0]->n,$right,"|";
+$s->rows[0]->n=($z>0 || 1%$zero>0) ? 7 : 8;
+echo $s->rows[0]->n,"|";
+foreach ($s->rows as &$item) {
+    if ($item->n==7 || ++$right>0) { $item->n++; }
+    $item->meta->n=($item->n<0 || ++$right<0) ? 9 : 2;
+}
+echo $s->rows[0]->n,$s->rows[0]->meta->n,$right;
+return 8;""", b"I311|61|7|822"),
+        ("logical-skipped-invalidation", model + """
+function clearAll(vector<Slot> &$v):bool {$v=[];return true;}
+$a[0]->n=(false && clearAll($a)) ? 1 : 2;
+$a[0]->meta->n=(true || clearAll($a)) ? 3 : 4;
+echo $a[0]->n,$a[0]->meta->n;
+return 8;""", b"23"),
+        ("logical-invalidation", model + """
+function clearAll(vector<Slot> &$v):bool {$v=[];return true;}
+$a[0]->n=($z>0 && clearAll($a)) ? 1 : 2;
+return 8;""", "survives the right-hand side"),
+        ("direct-helpers", model + """
+class Session { public vector<Slot> $rows; }
+function digits(int $first,int $middle=4,int $last=5):int {
+    return 100*$first+10*$middle+$last;
+}
+function step(int $n):int {return $n+1;}
+$s=new Session();
+$s->rows[]=$x;
+$alias=$s;
+$saved=digits($z,last:7);
+$a[0]->n=$saved;
+$h["k"]->n=digits($z,last:7);
+echo $a[0]->n,":",$h["k"]->n,"|";
+$s->rows[0]->n=step($z);
+$saved=step($z);
+$s->rows[0]->meta->n=$saved;
+echo $alias->rows[0]->n,":",$alias->rows[0]->meta->n,"|";
+$i=0;
+$a[0]->n=digits(last:++$i,first:++$i);
+echo $a[0]->n,":",$i,"|";
+$small uint8=6;
+$h["k"]->meta->n=step($small);
+foreach ($s->rows as &$item) { $item->n=step($item->n); }
+echo $h["k"]->meta->n,":",$alias->rows[0]->n;
+return 8;""", b"247:247|3:3|241:2|7:4"),
+        ("direct-argument-invalidation", model + """
+function keepValue(int $n):int {return $n;}
+function clearAll(vector<Slot> &$rows):int {$rows=[];return 3;}
+$a[0]->n=keepValue(clearAll($a));
+return 8;""", "survives the right-hand side"),
+        ("indirect-helper", model + """
+$step=fn(int $n):int => $n+1;
+$a[0]->n=$step($z);
+return 8;""", "survives the right-hand side"),
+        ("nested-helper", model + """
+function step(int $n):int {return $n+1;}
+function twice(int $n):int {return step(step($n));}
+$a[0]->n=twice($z);
+return 8;""", "survives the call"),
+        ("helper-cleanup", model + """
+class Guard {public function __destruct() {echo "D";}}
+function guarded():int {$guard=new Guard();return 5;}
+$h["k"]->n=guarded();
+return 8;""", "survives the call"),
+        ("helper-managed-default", model + """
+class Option {public function __construct() {echo "C";}}
+function selectValue(int $n,Option $option=new Option(),int $extra=1):int {return $n+$extra;}
+$a[0]->n=selectValue($z,extra:3);
+return 8;""", "survives the right-hand side"),
         ("prebinding", """
 struct Item {public int $n=2;}
 $p unique<Item> = new Item();

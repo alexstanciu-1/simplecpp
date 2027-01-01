@@ -60,13 +60,14 @@ final class Iteration_Observation
 	}
 
 	/** Retaining the shared owner keeps its field alive. A different handle can still replace the collection. */
-	public static function protect_field(ast_foreach_statement $loop): void
+	public static function protect_field(ast_foreach_statement $loop, ast_function_body $owner, ?Dependency_Watches $dependencies): void
 	{
-		if (($loop->key && !Storage_Stability::plain($loop->key->type_def()))
-			|| !$loop->body->observe_storage(new Storage_Stability(storage_interval::iteration, $loop->value))) {
+		$proof = new Storage_Stability(storage_interval::iteration, $loop->value, $dependencies !== null);
+		if (($loop->key && !Storage_Stability::plain($loop->key->type_def())) || !$proof->observe($loop->body)) {
 			throw new diagnostic($loop->source(), $loop->byte_start(),
 				'Cannot prove collection field stability during writable foreach');
 		}
+		$proof->publish($owner, $dependencies);
 	}
 
 	/** Called only for a provider with validated element access. Keep admission and key delivery intact. */

@@ -28,6 +28,11 @@ final class ast_call_statement extends ast_statement
 	}
 
 	/** METHODS */
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this->private_delivery === null && $proof->observe($this->value);
+	}
+
 	public function prepare_delivery(?string $projection): void
 	{
 		$this->private_delivery = $projection;
@@ -359,6 +364,9 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	/** @var int[] Prepared fact: approved positional conversions; empty before preparation or after reset. */
 	private array $conversions /** list<uint16> */ = [];
 
+	/** Prepared fact: non-owning identity of the iteration slot whose arguments and scoped call were checked. */
+	private ?ast_writable_element $iteration_borrow = null;
+
 	/** CONSTRUCTOR */
 	/**
 	 * $start/$end: token positions.
@@ -547,6 +555,24 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->conversions = $conversions;
 	}
 
+	public function borrow_iteration(ast_writable_element $element): void
+	{
+		$this->iteration_borrow = $element;
+	}
+
+	/** A settled direct source call can request validation without reading another body's statements. */
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		if ($this->suspending_operands) return $proof->effect(storage_effect::suspend);
+		if ($this->iteration_borrow !== null) return $proof->iteration_call($this->iteration_borrow);
+		if ($this->receiver !== null || $this->terminal_argument !== null || $this->interface_dispatch
+			|| !$this->function_symbol instanceof symbol_entry || ($this::class !== self::class && !$this instanceof ast_named_call)) {
+			return $proof->effect(storage_effect::unknown);
+		}
+		$target = $this->function_symbol->declaration();
+		return $target instanceof ast_function_declaration && $proof->direct_call($this, $target);
+	}
+
 	public function callable_binding(): ?ast_local_binding
 	{
 		return $this->function_symbol instanceof ast_local_binding ? $this->function_symbol : null;
@@ -621,6 +647,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->payload_case = null;
 		$this->ancestor_dispatch = false;
 		$this->receiver_access = null;
+		$this->iteration_borrow = null;
 		$this->interface_dispatch = false;
 		$this->mt_operation = null;
 		$this->caller_vector_segment = $this->runtime_worker_batch = false;
@@ -940,7 +967,9 @@ final class ast_function_body extends ast_statement_block implements dependency_
 			foreach ($function->parameters as $parameter) {
 				if ($parameter->mode !== passing_mode::value) $candidate = true;
 			}
-			if ($candidate) $this->preserves_projection = $this->observe_storage(new Storage_Stability(storage_interval::invocation));
+			if ($candidate || $function->supports_storage_summary()) {
+				$this->preserves_projection = (new Storage_Stability(storage_interval::invocation))->observe($this);
+			}
 		}
 		$this->statement_visits = $statements;
 		$this->expression_visits = $expressions;
@@ -1203,6 +1232,18 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	public function has_virtual_dispatch(): bool
 	{
 		return $this->is_virtual || $this->is_override || $this->is_abstract;
+	}
+
+	/** Eager summaries cover direct value calls whose argument and result cleanup cannot re-enter user code. */
+	public function supports_storage_summary(): bool
+	{
+		if (!$this->supports_scoped_borrow() || $this->has_receiver() || $this->variadic_slot() !== null
+			|| !$this->return_type_ready() || $this->optional_body() === null) return false;
+		foreach ($this->parameters as $parameter) {
+			if ($parameter->mode !== passing_mode::value || !Storage_Stability::plain($parameter->type_def())) return false;
+		}
+		$result = $this->return_type_def();
+		return $result->return_behavior() === return_behavior::no_value || Storage_Stability::plain($result);
 	}
 
 	/** A stable slot can be lent for the duration of this direct call. */
