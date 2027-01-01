@@ -10,6 +10,7 @@ def metadata(root, work):
     installation = work/'nullable_catalog'
     metadata_dir = installation/'compiler/metadata'
     shutil.copytree(root/'compiler/metadata', metadata_dir)
+    shutil.copytree(root/'compiler/host', metadata_dir.parent/'host')
     (installation/'tools').symlink_to(root/'tools', target_is_directory=True)
     target = metadata_dir/'linux-x86_64.json'
     facts = json.loads(target.read_text())
