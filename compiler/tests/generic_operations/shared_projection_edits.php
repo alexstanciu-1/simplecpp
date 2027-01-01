@@ -8,12 +8,12 @@ if ($argc !== 3) throw new \InvalidArgumentException('Expected a work directory 
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 $prelude = 'struct Slot {public int $n=1;} function relay<T>(T $x):T {return $x;} ';
 $identity = 'function id<T>(T $x):T {return $x;}';
-$unsafe = 'function id<T>(T $x):T {return relay<T>($x);}';
+$forward = 'function id<T>(T $x):T {return relay<T>($x);}';
 $main = '$x Slot; $a vector<Slot>=[$x]; $a[0]->n=id<int>(2); echo $a[0]->n; return 8;';
 $changes = [];
 foreach (['', "#[Specialize]\n"] as $policy) {
 	$changes[] = [$prelude . $policy . $identity, $main, null];
-	$changes[] = [$prelude . $policy . $unsafe, $main, 'Cannot prove the selected element survives the call to id()'];
+	$changes[] = [$prelude . $policy . $forward, $main, null];
 	$changes[] = [$prelude . $policy . $identity, $main, null];
 }
 $unchanged_through = array_key_last($changes);

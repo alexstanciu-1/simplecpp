@@ -42,7 +42,7 @@ $family = array_find($file->declaration_nodes, static fn($node) => $node instanc
 $method = $family->methods['count_key']->shared_body;
 $read = $method->body()->statements[3]->body->statements[0]->initializer;
 if (!$read->borrowed || $read->type_def() !== $method->parameters[0]->type_def()
-	|| !str_starts_with($method->generic_failure ?? '', 'element.local_type ')) {
+	|| !str_starts_with($method->generic_failure ?? '', 'element.callback_signature ')) {
 	throw new \RuntimeException('Physical collection changed sparse key preparation');
 }
 

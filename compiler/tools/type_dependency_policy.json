@@ -1481,17 +1481,6 @@
             "file": "compiler/04_analyze/prepare/prepare.php",
             "scope": "Preparation::value",
             "rule": "registry",
-            "reference": "type_registry::boolean",
-            "count": 8,
-            "category": "declaration",
-            "reason": "The expression owner assigns canonical predicate results and integer segment fields. These references construct results after admission.",
-            "contract": "specs/compiler_frontends.md",
-            "fixture": "compiler/tests/conditions.php"
-        },
-        {
-            "file": "compiler/04_analyze/prepare/prepare.php",
-            "scope": "Preparation::value",
-            "rule": "registry",
             "reference": "type_registry::integer",
             "count": 1,
             "category": "declaration",
@@ -21305,135 +21294,6 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/element_contract.php",
-            "category": "physical",
-            "reason": "Trace the prepared generic body to derive descriptor demands, buffer addresses, callback slots and owner lifetime obligations.",
-            "contract": "specs/compiler_entry_v0_2.md",
-            "fixture": "compiler/tests/generic_operations/semantic.py",
-            "sites": [
-                [
-                    "Element_Contract::begin",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 1,
-                        "dense_storage_type": 1
-                    }
-                ],
-                [
-                    "Element_Contract::expression",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 2,
-                        "callback_type_definition": 1,
-                        "record_type_definition": 2
-                    }
-                ],
-                [
-                    "Element_Contract::has_callback",
-                    "instanceof",
-                    {
-                        "callback_type_definition": 1
-                    }
-                ],
-                [
-                    "Element_Contract::observe",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 1,
-                        "record_type_definition": 3
-                    }
-                ],
-                [
-                    "Element_Contract::operation",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 1
-                    }
-                ],
-                [
-                    "Element_Contract::owner_use",
-                    "instanceof",
-                    {
-                        "record_type_definition": 1
-                    }
-                ],
-                [
-                    "Element_Contract::summary",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 1,
-                        "callback_type_definition": 1,
-                        "dense_storage_type": 3,
-                        "sparse_buffer_type_definition": 1
-                    }
-                ]
-            ]
-        },
-        {
-            "file": "compiler/04_analyze/prepare/element_contract.php",
-            "category": "physical",
-            "reason": "Project the selected receiver field or indexed value through its binder and record the precise read and write requirements.",
-            "contract": "specs/compiler_entry_v0_2.md",
-            "fixture": "compiler/tests/generic_operations/methods.py",
-            "sites": [
-                [
-                    "Element_Contract::projected_collection",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 1,
-                        "record_type_definition": 1
-                    }
-                ],
-                [
-                    "Element_Contract::receiver",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 1,
-                        "dense_storage_type": 1
-                    }
-                ],
-                [
-                    "Element_Contract::receiver_name",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 2
-                    }
-                ]
-            ]
-        },
-        {
-            "file": "compiler/04_analyze/prepare/element_contract.php",
-            "category": "declaration",
-            "reason": "Trace the prepared generic body to derive descriptor demands, buffer addresses, callback slots and owner lifetime obligations.",
-            "contract": "specs/compiler_entry_v0_2.md",
-            "fixture": "compiler/tests/generic_operations/semantic.py",
-            "sites": [
-                [
-                    "Element_Contract::reserve_fields",
-                    "hint",
-                    {
-                        "record_type_definition": 1
-                    }
-                ]
-            ]
-        },
-        {
-            "file": "compiler/04_analyze/prepare/element_contract.php",
-            "category": "physical",
-            "reason": "Only reuse receiver scratch slots or forward borrowed inputs after proving their last use and non-overlap.",
-            "contract": "specs/ownership_slice.md",
-            "fixture": "compiler/tests/generic_operations/methods.py",
-            "sites": [
-                [
-                    "Element_Contract::reusable_receiver_places",
-                    "instanceof",
-                    {
-                        "record_type_definition": 1
-                    }
-                ]
-            ]
-        },
-        {
             "file": "compiler/04_analyze/prepare/element_provider.php",
             "category": "physical",
             "reason": "Derive copy, destruction, presence and byte layout operations from the stored product, owner or nullable payload.",
@@ -22404,7 +22264,7 @@
                     }
                 ],
                 [
-                    "Preparation::literal",
+                    "Preparation::prepare_literal",
                     "instanceof",
                     {
                         "boxed_type_definition": 2,
@@ -22417,7 +22277,7 @@
                     }
                 ],
                 [
-                    "Preparation::literal",
+                    "Preparation::prepare_literal",
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_tables": 1,
@@ -23460,23 +23320,21 @@
                     "Preparation::value",
                     "instanceof",
                     {
-                        "boxed_type_definition": 8,
+                        "boxed_type_definition": 3,
                         "callback_type_definition": 2,
-                        "carrier_type_definition": 6,
                         "class_union_type_definition": 1,
                         "enum_type_definition": 2,
                         "fixed_array_type": 1,
                         "generator_type_definition": 3,
-                        "inline_box_type_definition": 2,
+                        "inline_box_type_definition": 1,
                         "nullable_enum_type_definition": 2,
                         "nullable_record_type_definition": 1,
                         "nullable_type_definition": 3,
                         "record_type_definition": 3,
-                        "shared_record_type_definition": 3,
-                        "strong_record_type_definition": 3,
-                        "type_exception": 2,
+                        "shared_record_type_definition": 1,
+                        "type_exception": 1,
                         "type_segment_range": 1,
-                        "unique_record_type_definition": 2,
+                        "unique_record_type_definition": 1,
                         "weak_record_type_definition": 1
                     }
                 ],
@@ -23821,6 +23679,205 @@
                     "instanceof",
                     {
                         "buffer_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "category": "declaration",
+            "reason": "Settle both sides of an operator with their existing flavor, carrier and destination rules before publishing its physical inputs.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_expressions.py",
+            "sites": [
+                [
+                    "Preparation::binary",
+                    "instanceof",
+                    {
+                        "boxed_type_definition": 5,
+                        "carrier_type_definition": 6,
+                        "inline_box_type_definition": 1,
+                        "shared_record_type_definition": 2,
+                        "strong_record_type_definition": 3,
+                        "type_exception": 1,
+                        "unique_record_type_definition": 1
+                    }
+                ],
+                [
+                    "Preparation::binary",
+                    "registry",
+                    {
+                        "type_registry::boolean": 8
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/call_requirements.php",
+            "category": "physical",
+            "reason": "Bind settled arguments, callable borrows and constructor defaults to physical slots in written order.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_calls.py",
+            "sites": [
+                [
+                    "Call_Requirements::invocation",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1,
+                        "callback_type_definition": 1
+                    }
+                ],
+                [
+                    "Call_Requirements::projected_call",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1,
+                        "record_type_definition": 2
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/call_requirements.php",
+            "category": "physical",
+            "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_collections.py",
+            "sites": [
+                [
+                    "Call_Requirements::operation",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "category": "physical",
+            "reason": "Resolve prepared field and index addresses, descriptor snapshots and comparison operands.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_members.py",
+            "sites": [
+                [
+                    "Input_Requirements::owner_use",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Input_Requirements::reserve_fields",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "category": "physical",
+            "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_collections.py",
+            "sites": [
+                [
+                    "Input_Requirements::projected_collection",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1,
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Input_Requirements::receiver_name",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 2
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/scratch_requirements.php",
+            "category": "physical",
+            "reason": "Check the storage and cleanup intervals that permit scratch reuse at each committed operation.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/scratch.php",
+            "sites": [
+                [
+                    "shared_scratch::statement",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/signature_requirements.php",
+            "category": "physical",
+            "reason": "Bind declaration positions and choose a delivery convention using the published frame and result obligations.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_signatures.py",
+            "sites": [
+                [
+                    "Signature_Requirements::begin",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1,
+                        "dense_storage_type": 1
+                    }
+                ],
+                [
+                    "Signature_Requirements::has_callback",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ],
+                [
+                    "Signature_Requirements::receiver",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1,
+                        "dense_storage_type": 1
+                    }
+                ],
+                [
+                    "Signature_Requirements::summary",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1,
+                        "callback_type_definition": 1,
+                        "dense_storage_type": 3,
+                        "sparse_buffer_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/storage_requirements.php",
+            "category": "physical",
+            "reason": "Stage values or retain addresses at the settled write, traversal, handler or return operation.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_pending.py",
+            "sites": [
+                [
+                    "Storage_Requirements::assignment_operation",
+                    "instanceof",
+                    {
+                        "record_type_definition": 2
+                    }
+                ],
+                [
+                    "Storage_Requirements::local_operation",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1,
+                        "record_type_definition": 1
                     }
                 ]
             ]

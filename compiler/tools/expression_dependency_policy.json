@@ -1222,7 +1222,7 @@
           "Preparation::value",
           "dispatch",
           {
-            "ast_index_expression": 16
+            "ast_index_expression": 12
           }
         ]
       ]
@@ -1818,29 +1818,6 @@
       "fixture": "compiler/tests/generic_operations/semantic.php"
     },
     {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "contract",
-      "reason": "Visit the operands of prepared unary and update operations. Record the written parameter for caller storage and private copies.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/integer.py",
-      "sites": [
-        [
-          "Element_Contract::observe",
-          "static",
-          {
-            "ast_update_statement": 1
-          }
-        ],
-        [
-          "Element_Contract::observe",
-          "dispatch",
-          {
-            "ast_parameter_declaration": 8
-          }
-        ]
-      ]
-    },
-    {
       "file": "compiler/04_analyze/prepare/operation_requirements.php",
       "category": "contract",
       "reason": "Preserve checked constant locations and parameter snapshot obligations from prepared operations.",
@@ -1848,33 +1825,10 @@
       "fixture": "compiler/tests/generic_operations/requirements.php",
       "sites": [
         [
-          "operation_requirements::constant_range",
+          "operation_requirements::conversion",
           "typed",
           {
             "ast_expression": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "contract",
-      "reason": "Collect the checked conversion of a return or local initializer and preserve its constant source location until binding.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/ranges.py",
-      "sites": [
-        [
-          "Element_Contract::observe",
-          "dispatch",
-          {
-            "ast_return_statement": 10
-          }
-        ],
-        [
-          "Element_Contract::observe",
-          "static",
-          {
-            "ast_local_declaration": 9
           }
         ]
       ]
@@ -1968,48 +1922,6 @@
           "typed",
           {
             "ast_expression": 2
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "contract",
-      "reason": "Record local and parameter destinations for each prepared alternative before choosing physical providers.",
-      "contract": "specs/expression_evaluation.md",
-      "fixture": "compiler/tests/generic_operations/selection.py",
-      "sites": [
-        [
-          "Element_Contract::observe",
-          "access",
-          {
-            "local_binding": 8
-          }
-        ],
-        [
-          "Element_Contract::observe",
-          "dispatch",
-          {
-            "ast_local_binding": 1,
-            "ast_name_expression": 10,
-            "ast_storage_write": 1,
-            "ast_update_statement": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "contract",
-      "reason": "Collect both operands of lazy coalescing without making the fallback unconditional.",
-      "contract": "specs/expression_evaluation.md",
-      "fixture": "compiler/tests/generic_operations/coalescing.py",
-      "sites": [
-        [
-          "Element_Contract::expression",
-          "dispatch",
-          {
-            "ast_binary_expression": 2
           }
         ]
       ]
@@ -2110,58 +2022,6 @@
           {
             "ast_assignment_statement": 1,
             "ast_update_statement": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "contract",
-      "reason": "Collect read, write and lookup requirements from the prepared collection call or indexed operation. A copied row supplies contiguous storage through its local binding.",
-      "contract": "specs/expression_evaluation.md",
-      "fixture": "compiler/tests/generic_operations/projections.py",
-      "sites": [
-        [
-          "Element_Contract::expression",
-          "access",
-          {
-            "local_binding": 11
-          }
-        ],
-        [
-          "Element_Contract::expression",
-          "dispatch",
-          {
-            "ast_field_expression": 9,
-            "ast_index_expression": 8,
-            "ast_local_declaration": 2,
-            "ast_name_expression": 12
-          }
-        ],
-        [
-          "Element_Contract::observe",
-          "dispatch",
-          {
-            "ast_field_assignment": 1,
-            "ast_field_expression": 3,
-            "ast_index_compound": 3,
-            "ast_index_expression": 3,
-            "ast_index_update": 6
-          }
-        ],
-        [
-          "Element_Contract::projected_member",
-          "dispatch",
-          {
-            "ast_index_expression": 1,
-            "ast_name_expression": 2
-          }
-        ],
-        [
-          "Element_Contract::projected_member",
-          "typed",
-          {
-            "ast_field_expression": 1
           }
         ]
       ]
@@ -2351,22 +2211,6 @@
           "typed",
           {
             "ast_parameter_declaration": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "contract",
-      "reason": "Attach an imported range requirement to the local call site so rebinding preserves source diagnostics.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/range_exports.py",
-      "sites": [
-        [
-          "generic_call_edge::__construct",
-          "typed",
-          {
-            "ast_call_expression": 1
           }
         ]
       ]
@@ -19001,492 +18845,6 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "producer",
-      "reason": "Trace the prepared generic body to derive descriptor demands, buffer addresses, callback slots and owner lifetime obligations.",
-      "contract": "specs/compiler_entry_v0_2.md",
-      "fixture": "compiler/tests/generic_operations/semantic.py",
-      "sites": [
-        [
-          "Element_Contract::begin",
-          "typed",
-          {
-            "ast_function_declaration": 1
-          }
-        ],
-        [
-          "Element_Contract::can_stage_owned_map_row",
-          "typed",
-          {
-            "ast_function_declaration": 1
-          }
-        ],
-        [
-          "Element_Contract::delivery",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::expression",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::has_callback",
-          "typed",
-          {
-            "ast_function_declaration": 1
-          }
-        ],
-        [
-          "Element_Contract::has_destination",
-          "typed",
-          {
-            "ast_function_declaration": 1
-          }
-        ],
-        [
-          "Element_Contract::named_stage_source",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::observe",
-          "typed",
-          {
-            "ast_statement": 1
-          }
-        ],
-        [
-          "Element_Contract::operation",
-          "typed",
-          {
-            "ast_call_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::owner_literal",
-          "typed",
-          {
-            "ast_collection_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::prepare_named_staging",
-          "typed",
-          {
-            "ast_function_declaration": 1
-          }
-        ],
-        [
-          "Element_Contract::projected_input_snapshot",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::storage",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::summary",
-          "typed",
-          {
-            "ast_function_declaration": 1
-          }
-        ],
-        [
-          "generic_call_edge::__construct",
-          "typed",
-          {
-            "ast_function_declaration": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "contract",
-      "reason": "Trace the prepared generic body to derive descriptor demands, buffer addresses, callback slots and owner lifetime obligations.",
-      "contract": "specs/compiler_entry_v0_2.md",
-      "fixture": "compiler/tests/generic_operations/semantic.py",
-      "sites": [
-        [
-          "Element_Contract::can_stage_owned_map_row",
-          "access",
-          {
-            "local_binding": 4
-          }
-        ],
-        [
-          "Element_Contract::can_stage_owned_map_row",
-          "dispatch",
-          {
-            "ast_collection_position": 1,
-            "ast_foreach_statement": 1,
-            "ast_index_assignment": 1,
-            "ast_name_expression": 3,
-            "ast_parameter_declaration": 2
-          }
-        ],
-        [
-          "Element_Contract::expression",
-          "dispatch",
-          {
-            "ast_call_expression": 10,
-            "ast_cast_expression": 1,
-            "ast_collection_position": 1,
-            "ast_function_declaration": 1,
-            "ast_key_hash": 1,
-            "ast_local_binding": 3,
-            "ast_ownership_expression": 2,
-            "ast_parameter_declaration": 6,
-            "ast_probe_word": 1,
-            "ast_this_expression": 5,
-            "ast_writable_element": 1
-          }
-        ],
-        [
-          "Element_Contract::expression",
-          "static",
-          {
-            "ast_probe_word": 1
-          }
-        ],
-        [
-          "Element_Contract::named_stage_source",
-          "access",
-          {
-            "local_binding": 2
-          }
-        ],
-        [
-          "Element_Contract::named_stage_source",
-          "dispatch",
-          {
-            "ast_local_binding": 2
-          }
-        ],
-        [
-          "Element_Contract::named_stage_source",
-          "static",
-          {
-            "ast_call_expression": 1,
-            "ast_name_expression": 2
-          }
-        ],
-        [
-          "Element_Contract::observe",
-          "dispatch",
-          {
-            "ast_append_statement": 4,
-            "ast_call_expression": 5,
-            "ast_call_statement": 5,
-            "ast_collection_expression": 4,
-            "ast_echo_statement": 1,
-            "ast_for_statement": 1,
-            "ast_foreach_statement": 4,
-            "ast_if_statement": 1,
-            "ast_index_assignment": 4,
-            "ast_keyed_collection_expression": 1,
-            "ast_local_declaration": 6,
-            "ast_loop_transfer": 1,
-            "ast_ownership_expression": 1,
-            "ast_struct_default": 1,
-            "ast_this_expression": 1,
-            "ast_throw_statement": 1,
-            "ast_try_statement": 1,
-            "ast_while_statement": 1,
-            "ast_writable_element": 1
-          }
-        ],
-        [
-          "Element_Contract::observe",
-          "static",
-          {
-            "ast_assignment_statement": 5
-          }
-        ],
-        [
-          "Element_Contract::prepare_named_staging",
-          "dispatch",
-          {
-            "ast_return_statement": 1
-          }
-        ],
-        [
-          "Element_Contract::prepare_named_staging",
-          "static",
-          {
-            "ast_local_declaration": 1
-          }
-        ],
-        [
-          "Element_Contract::projected_input_snapshot",
-          "access",
-          {
-            "local_binding": 1
-          }
-        ],
-        [
-          "Element_Contract::projected_input_snapshot",
-          "dispatch",
-          {
-            "ast_field_expression": 1,
-            "ast_name_expression": 1,
-            "ast_parameter_declaration": 1,
-            "ast_this_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::storage",
-          "access",
-          {
-            "local_binding": 4
-          }
-        ],
-        [
-          "Element_Contract::storage",
-          "dispatch",
-          {
-            "ast_call_expression": 2,
-            "ast_local_binding": 2,
-            "ast_name_expression": 2,
-            "ast_parameter_declaration": 1
-          }
-        ],
-        [
-          "Element_Contract::summary",
-          "access",
-          {
-            "reference_origin": 1
-          }
-        ],
-        [
-          "Element_Contract::summary",
-          "context",
-          {
-            "parent": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "contract",
-      "reason": "Project the selected receiver field or indexed value through its binder and record the precise read and write requirements.",
-      "contract": "specs/compiler_entry_v0_2.md",
-      "fixture": "compiler/tests/generic_operations/methods.py",
-      "sites": [
-        [
-          "Element_Contract::index",
-          "access",
-          {
-            "local_binding": 2
-          }
-        ],
-        [
-          "Element_Contract::index",
-          "dispatch",
-          {
-            "ast_field_expression": 1,
-            "ast_name_expression": 1,
-            "ast_parameter_declaration": 1,
-            "ast_produced_binding": 1
-          }
-        ],
-        [
-          "Element_Contract::projected_collection",
-          "access",
-          {
-            "local_binding": 1
-          }
-        ],
-        [
-          "Element_Contract::projected_collection",
-          "dispatch",
-          {
-            "ast_field_expression": 1,
-            "ast_name_expression": 1,
-            "ast_parameter_declaration": 1,
-            "ast_this_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::projected_member",
-          "dispatch",
-          {
-            "ast_this_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::receiver_name",
-          "access",
-          {
-            "local_binding": 2
-          }
-        ],
-        [
-          "Element_Contract::receiver_name",
-          "dispatch",
-          {
-            "ast_local_declaration": 1,
-            "ast_name_expression": 2,
-            "ast_parameter_declaration": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "producer",
-      "reason": "Project the selected receiver field or indexed value through its binder and record the precise read and write requirements.",
-      "contract": "specs/compiler_entry_v0_2.md",
-      "fixture": "compiler/tests/generic_operations/methods.py",
-      "sites": [
-        [
-          "Element_Contract::index",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::projected_collection",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::receiver",
-          "typed",
-          {
-            "ast_function_declaration": 1
-          }
-        ],
-        [
-          "Element_Contract::receiver_name",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "optimization",
-      "reason": "Only reuse receiver scratch slots or forward borrowed inputs after proving their last use and non-overlap.",
-      "contract": "specs/ownership_slice.md",
-      "fixture": "compiler/tests/generic_operations/methods.py",
-      "sites": [
-        [
-          "Element_Contract::readonly_tail_relay",
-          "access",
-          {
-            "local_binding": 1
-          }
-        ],
-        [
-          "Element_Contract::readonly_tail_relay",
-          "context",
-          {
-            "parent": 2
-          }
-        ],
-        [
-          "Element_Contract::readonly_tail_relay",
-          "dispatch",
-          {
-            "ast_call_expression": 1,
-            "ast_function_body": 1,
-            "ast_parameter_declaration": 1
-          }
-        ],
-        [
-          "Element_Contract::readonly_tail_relay",
-          "static",
-          {
-            "ast_name_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::receiver_scratch_field",
-          "dispatch",
-          {
-            "ast_field_expression": 1,
-            "ast_this_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::receiver_test_scratch",
-          "dispatch",
-          {
-            "ast_binary_expression": 1,
-            "ast_keyword_expression": 1,
-            "ast_name_expression": 1,
-            "ast_not_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::reusable_receiver_places",
-          "dispatch",
-          {
-            "ast_if_statement": 1,
-            "ast_return_statement": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "producer",
-      "reason": "Only reuse receiver scratch slots or forward borrowed inputs after proving their last use and non-overlap.",
-      "contract": "specs/ownership_slice.md",
-      "fixture": "compiler/tests/generic_operations/methods.py",
-      "sites": [
-        [
-          "Element_Contract::readonly_tail_relay",
-          "typed",
-          {
-            "ast_return_statement": 1
-          }
-        ],
-        [
-          "Element_Contract::receiver_scratch_field",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::receiver_test_scratch",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::reusable_receiver_places",
-          "typed",
-          {
-            "ast_function_body": 1
-          }
-        ]
-      ]
-    },
-    {
       "file": "compiler/04_analyze/prepare/element_provider.php",
       "category": "contract",
       "reason": "Validate reset of granted storage and all transitively retired fields before selecting publication and release order.",
@@ -21662,6 +21020,21 @@
         ],
         [
           "Preparation::literal",
+          "dispatch",
+          {
+            "ast_keyed_collection_expression": 1
+          }
+        ],
+        [
+          "Preparation::literal",
+          "typed",
+          {
+            "ast_collection_literal": 1,
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_literal",
           "context",
           {
             "flavor": 2,
@@ -21670,7 +21043,7 @@
           }
         ],
         [
-          "Preparation::literal",
+          "Preparation::prepare_literal",
           "dispatch",
           {
             "ast_collection_expression": 2,
@@ -21680,14 +21053,14 @@
           }
         ],
         [
-          "Preparation::literal",
+          "Preparation::prepare_literal",
           "static",
           {
             "ast_collection_expression": 1
           }
         ],
         [
-          "Preparation::literal",
+          "Preparation::prepare_literal",
           "typed",
           {
             "ast_collection_literal": 1,
@@ -23965,7 +23338,7 @@
           "dispatch",
           {
             "ast_block": 1,
-            "ast_closure_capture": 2,
+            "ast_closure_capture": 3,
             "ast_expression": 1,
             "ast_inline_job": 1,
             "ast_local_declaration": 1
@@ -25593,15 +24966,14 @@
           "Preparation::value",
           "construction",
           {
-            "ast_archive_call": 2,
-            "ast_collection_call": 1
+            "ast_archive_call": 2
           }
         ],
         [
           "Preparation::value",
           "context",
           {
-            "flavor": 21,
+            "flavor": 12,
             "parent": 20,
             "position": 1
           }
@@ -25620,7 +24992,6 @@
             "ast_collection_position": 1,
             "ast_comparison_chain": 1,
             "ast_condition_assignment": 4,
-            "ast_continued_comparison": 1,
             "ast_destructure_position": 1,
             "ast_field_assignment": 1,
             "ast_field_expression": 9,
@@ -25631,11 +25002,9 @@
             "ast_interpolation_expression": 2,
             "ast_interpolation_text": 1,
             "ast_isset_expression": 1,
-            "ast_key_comparison": 2,
-            "ast_key_equivalence": 1,
             "ast_key_hash": 1,
             "ast_keyed_collection_expression": 1,
-            "ast_keyword_expression": 4,
+            "ast_keyword_expression": 1,
             "ast_lambda_expression": 1,
             "ast_match_expression": 1,
             "ast_name_expression": 7,
@@ -28964,7 +28333,7 @@
           "dispatch",
           {
             "ast_block": 1,
-            "ast_closure_capture": 1
+            "ast_closure_capture": 2
           }
         ],
         [
@@ -35498,6 +34867,23 @@
     {
       "file": "compiler/05_backend/lowering/field_places.php",
       "category": "producer",
+      "reason": "Resolve the current published declaration of a prepared call before forwarding its result convention.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_signatures.py",
+      "sites": [
+        [
+          "Lowered_Field_Places::forwarded_owner",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_function_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "category": "producer",
       "reason": "Map an actual field, indexed row, receiver or produced local to its physical field slots and forward the bound descriptor identities.",
       "contract": "compiler/docs/value_passing.md",
       "fixture": "compiler/tests/generic_operations/projections.py",
@@ -37581,24 +36967,6 @@
       "fixture": "compiler/tests/generic_operations/shared_locals.py"
     },
     {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "contract",
-      "reason": "Record the location, input and scratch for each prepared member mutation, including selected branches.",
-      "contract": "specs/expression_evaluation.md",
-      "fixture": "compiler/tests/generic_operations/shared_members.py",
-      "sites": [
-        [
-          "Element_Contract::observe",
-          "dispatch",
-          {
-            "ast_property_compound": 1,
-            "ast_property_update": 2,
-            "ast_discard_statement": 1
-          }
-        ]
-      ]
-    },
-    {
       "file": "compiler/05_backend/lowering/elements.php",
       "category": "contract",
       "reason": "Share the checked Integer store with simple assignments to descriptor members.",
@@ -37695,22 +37063,6 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/prepare.php",
-      "category": "contract",
-      "reason": "Track physical dependencies from the settled storage convention of a lexical binding.",
-      "contract": "specs/expression_evaluation.md",
-      "fixture": "compiler/tests/generic_operations/shared_collections.py",
-      "sites": [
-        [
-          "Preparation::resolve_value_name",
-          "dispatch",
-          {
-            "ast_local_binding": 1
-          }
-        ]
-      ]
-    },
-    {
       "file": "compiler/05_backend/lowering/selection.php",
       "category": "contract",
       "reason": "Deliver the selected managed member result through the same replacement and snapshot as the statement.",
@@ -37750,7 +37102,7 @@
     },
     {
       "file": "compiler/03_parse/structures/functions.php",
-      "scope": "ast_call_expression::preserves_projection",
+      "scope": "ast_call_expression::projection_body",
       "rule": "dispatch",
       "reference": "ast_function_declaration",
       "count": 2,
@@ -37758,17 +37110,6 @@
       "reason": "Revalidate live callee effects for an exact scalar binding before preserving a selected place.",
       "contract": "specs/metaprogramming_contract.md",
       "fixture": "compiler/tests/generic_operations/shared_projection_edits.php"
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "scope": "Element_Contract::expression",
-      "rule": "dispatch",
-      "reference": "ast_construction_expression",
-      "count": 1,
-      "category": "contract",
-      "reason": "Collect argument delivery requirements from the resolved direct target and constructor.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_calls.py"
     },
     {
       "file": "compiler/04_analyze/prepare/shared_generics.php",
@@ -37826,54 +37167,10 @@
       "fixture": "compiler/tests/generic_operations/shared_callbacks.py"
     },
     {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "scope": "Element_Contract::expression",
-      "rule": "dispatch",
-      "reference": "ast_lambda_expression",
-      "count": 1,
-      "category": "contract",
-      "reason": "Collect the prepared callable environment and bind closed arguments to ordinary storage.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_callbacks.py"
-    },
-    {
-      "file": "compiler/04_analyze/prepare/prepare.php",
-      "scope": "Preparation::declaration",
-      "rule": "dispatch",
-      "reference": "ast_call_expression",
-      "count": 1,
-      "category": "contract",
-      "reason": "Collect the prepared callable environment and bind closed arguments to ordinary storage.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_callbacks.py"
-    },
-    {
       "file": "compiler/03_parse/structures/blocks.php",
       "scope": "ast_produced_binding::ordinary_storage",
       "rule": "dispatch",
       "reference": "ast_catch_clause",
-      "count": 1,
-      "category": "contract",
-      "reason": "Collect the prepared thrown operand and bind a caught owner to its lexical handler.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_effects.py"
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "scope": "Element_Contract::expression",
-      "rule": "dispatch",
-      "reference": "ast_throw_expression",
-      "count": 1,
-      "category": "contract",
-      "reason": "Collect the prepared thrown operand and bind a caught owner to its lexical handler.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_effects.py"
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "scope": "Element_Contract::observe",
-      "rule": "dispatch",
-      "reference": "ast_rethrow_statement",
       "count": 1,
       "category": "contract",
       "reason": "Collect the prepared thrown operand and bind a caught owner to its lexical handler.",
@@ -37903,28 +37200,6 @@
       "fixture": "compiler/tests/generic_operations/shared_effect_edits.php"
     },
     {
-      "file": "compiler/03_parse/structures/abstract.php",
-      "scope": "prepared_input_collector::delivery",
-      "rule": "typed",
-      "reference": "ast_expression",
-      "count": 1,
-      "category": "contract",
-      "reason": "Collect operand and delivery requirements on the prepared producer, preserving lazy edges.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_expressions.py"
-    },
-    {
-      "file": "compiler/03_parse/structures/abstract.php",
-      "scope": "prepared_input_collector::expression",
-      "rule": "typed",
-      "reference": "ast_expression",
-      "count": 1,
-      "category": "contract",
-      "reason": "Collect operand and delivery requirements on the prepared producer, preserving lazy edges.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_expressions.py"
-    },
-    {
       "file": "compiler/04_analyze/prepare/generics.php",
       "scope": "Generic_Record_Methods::share",
       "rule": "typed",
@@ -37945,6 +37220,1320 @@
       "reason": "Resolve a demanded method declaration and retain its original call site for provider diagnostics.",
       "contract": "specs/metaprogramming_contract.md",
       "fixture": "compiler/tests/generic_operations/shared_call_edits.php"
+    },
+    {
+      "file": "compiler/03_parse/structures/common.php",
+      "category": "producer",
+      "reason": "A resolved constant contributes no parameter address, including text retained on its initializer. Preserve a local slot even when its value folds.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_control.py",
+      "sites": [
+        [
+          "ast_name_expression::inputs_published",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "ast_name_expression::inputs_published",
+          "dispatch",
+          {
+            "ast_constant_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/operation_requirements.php",
+      "category": "producer",
+      "reason": "Retain the selected cast provider and its site for binding and range diagnostics.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_casts.py",
+      "sites": [
+        [
+          "operation_requirements::cast",
+          "typed",
+          {
+            "ast_cast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "producer",
+      "reason": "Settle both sides of an operator with their existing flavor, carrier and destination rules before publishing its physical inputs.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_expressions.py",
+      "sites": [
+        [
+          "Preparation::binary",
+          "construction",
+          {
+            "ast_collection_call": 1
+          }
+        ],
+        [
+          "Preparation::binary",
+          "context",
+          {
+            "flavor": 9
+          }
+        ],
+        [
+          "Preparation::binary",
+          "dispatch",
+          {
+            "ast_continued_comparison": 1,
+            "ast_index_expression": 4,
+            "ast_key_comparison": 2,
+            "ast_key_equivalence": 1,
+            "ast_keyword_expression": 3
+          }
+        ],
+        [
+          "Preparation::binary",
+          "typed",
+          {
+            "ast_binary_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "producer",
+      "reason": "Publish the prepared read or delivery at its original producer, preserving source evaluation order.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_control.py",
+      "sites": [
+        [
+          "Preparation::publish_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "scope": "ast_call_expression::projection_body",
+      "rule": "typed",
+      "reference": "ast_function_body",
+      "count": 1,
+      "category": "contract",
+      "reason": "Validate published invocation obligations against the current body without traversing foreign statements.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/storage_transitive_edits.php"
+    },
+    {
+      "file": "compiler/compiler/dependencies.php",
+      "scope": "Dependency_Watches::preserves_projection",
+      "rule": "typed",
+      "reference": "ast_call_expression",
+      "count": 1,
+      "category": "contract",
+      "reason": "Validate published invocation obligations against the current body without traversing foreign statements.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/storage_transitive_edits.php"
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "scope": "Lowered_Field_Places::ordinary_input_place",
+      "rule": "typed",
+      "reference": "ast_expression",
+      "count": 1,
+      "category": "contract",
+      "reason": "Consume a prepared ordinary input as an exact borrow or independent snapshot in source order.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_parameters.py"
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "scope": "ast_call_expression::projection_body",
+      "rule": "typed",
+      "reference": "ast_function_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Check that an open scalar forwarding edge uses the exact binders guaranteed by its enclosing declaration.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_projection_edits.php"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_stability.php",
+      "scope": "Storage_Stability::scalar_binding",
+      "rule": "typed",
+      "reference": "ast_function_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Check that an open scalar forwarding edge uses the exact binders guaranteed by its enclosing declaration.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_projection_edits.php"
+    },
+    {
+      "file": "compiler/compiler/dependencies.php",
+      "scope": "Dependency_Watches::preserves_projection",
+      "rule": "context",
+      "reference": "parent",
+      "count": 1,
+      "category": "contract",
+      "reason": "Check that an open scalar forwarding edge uses the exact binders guaranteed by its enclosing declaration.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_projection_edits.php"
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "scope": "ast_lambda_expression::inferred_local",
+      "rule": "context",
+      "reference": "parent",
+      "count": 1,
+      "category": "contract",
+      "reason": "Publish lexical capture identity and distinguish the declaring parameter, nested reference destination and independent owner snapshot.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_environments.py"
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "scope": "ast_lambda_expression::inferred_local",
+      "rule": "dispatch",
+      "reference": "ast_local_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Publish lexical capture identity and distinguish the declaring parameter, nested reference destination and independent owner snapshot.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_environments.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "scope": "record_projection::capture_input",
+      "rule": "typed",
+      "reference": "ast_parameter_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Publish lexical capture identity and distinguish the declaring parameter, nested reference destination and independent owner snapshot.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_environments.py"
+    },
+    {
+      "file": "compiler/05_backend/lowering/elements.php",
+      "scope": "Lowered_Elements::destination_provider",
+      "rule": "dispatch",
+      "reference": "ast_closure_capture",
+      "count": 1,
+      "category": "contract",
+      "reason": "Publish lexical capture identity and distinguish the declaring parameter, nested reference destination and independent owner snapshot.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_environments.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/generic_requirements.php",
+      "scope": "Generic_Requirements::source",
+      "rule": "typed",
+      "reference": "ast_function_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Resolve the declared parameter and its source slot when forwarding a borrowed owner or binding a projected call.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "scope": "record_projection::forward_owner",
+      "rule": "typed",
+      "reference": "ast_parameter_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Resolve the declared parameter and its source slot when forwarding a borrowed owner or binding a projected call.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py"
+    },
+    {
+      "file": "compiler/05_backend/lowering/scalar_ir.php",
+      "scope": "scalar_signature::bind_providers",
+      "rule": "typed",
+      "reference": "ast_function_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Resolve the declared parameter and its source slot when forwarding a borrowed owner or binding a projected call.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "category": "contract",
+      "reason": "Bind settled arguments, callable borrows and constructor defaults to physical slots in written order.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_calls.py",
+      "sites": [
+        [
+          "Call_Requirements::invocation",
+          "access",
+          {
+            "local_binding": 2
+          }
+        ],
+        [
+          "Call_Requirements::invocation",
+          "dispatch",
+          {
+            "ast_call_expression": 7,
+            "ast_construction_expression": 1,
+            "ast_index_expression": 1,
+            "ast_local_binding": 1,
+            "ast_local_declaration": 1,
+            "ast_name_expression": 4,
+            "ast_ownership_expression": 1,
+            "ast_parameter_declaration": 3,
+            "ast_writable_element": 1
+          }
+        ],
+        [
+          "Call_Requirements::projected_call",
+          "access",
+          {
+            "local_binding": 6
+          }
+        ],
+        [
+          "Call_Requirements::projected_call",
+          "dispatch",
+          {
+            "ast_call_expression": 3,
+            "ast_field_expression": 2,
+            "ast_function_declaration": 1,
+            "ast_index_expression": 2,
+            "ast_local_declaration": 1,
+            "ast_name_expression": 3,
+            "ast_ownership_expression": 1,
+            "ast_parameter_declaration": 2,
+            "ast_this_expression": 2
+          }
+        ],
+        [
+          "Call_Requirements::storage_input",
+          "access",
+          {
+            "local_binding": 4
+          }
+        ],
+        [
+          "Call_Requirements::storage_input",
+          "dispatch",
+          {
+            "ast_call_expression": 2,
+            "ast_local_binding": 2,
+            "ast_name_expression": 2,
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "category": "producer",
+      "reason": "Bind settled arguments, callable borrows and constructor defaults to physical slots in written order.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_calls.py",
+      "sites": [
+        [
+          "Call_Requirements::invocation",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_collection_literal": 1,
+            "ast_construction_expression": 1
+          }
+        ],
+        [
+          "Call_Requirements::projected_call",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_collection_literal": 1,
+            "ast_construction_expression": 1
+          }
+        ],
+        [
+          "Call_Requirements::storage_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "category": "producer",
+      "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "Call_Requirements::operation",
+          "typed",
+          {
+            "ast_call_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "contract",
+      "reason": "Use selected operation and key roles to reserve comparison, buffer or hashing providers.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_expressions.py",
+      "sites": [
+        [
+          "Input_Requirements::binary",
+          "dispatch",
+          {
+            "ast_continued_comparison": 1,
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::probe_input",
+          "dispatch",
+          {
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::probe_input",
+          "static",
+          {
+            "ast_probe_word": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "producer",
+      "reason": "Use selected operation and key roles to reserve comparison, buffer or hashing providers.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_expressions.py",
+      "sites": [
+        [
+          "Input_Requirements::binary",
+          "typed",
+          {
+            "ast_binary_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::key_input",
+          "typed",
+          {
+            "ast_key_hash": 1
+          }
+        ],
+        [
+          "Input_Requirements::probe_input",
+          "typed",
+          {
+            "ast_probe_word": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "contract",
+      "reason": "Qualify a by-value snapshot or an exact lexical borrow against the capture lifetime.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_environments.py",
+      "sites": [
+        [
+          "Input_Requirements::capture_owner",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Input_Requirements::environment",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "producer",
+      "reason": "Qualify a by-value snapshot or an exact lexical borrow against the capture lifetime.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_environments.py",
+      "sites": [
+        [
+          "Input_Requirements::capture_owner",
+          "typed",
+          {
+            "ast_closure_capture": 1,
+            "ast_lambda_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::environment",
+          "typed",
+          {
+            "ast_lambda_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "producer",
+      "reason": "Resolve prepared field and index addresses, descriptor snapshots and comparison operands.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_members.py",
+      "sites": [
+        [
+          "Input_Requirements::delivery",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::missing_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::owner_literal",
+          "typed",
+          {
+            "ast_collection_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::projected_input_snapshot",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::projected_member",
+          "typed",
+          {
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::read_input",
+          "typed",
+          {
+            "ast_field_expression": 1,
+            "ast_name_expression": 1,
+            "ast_this_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "contract",
+      "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "Input_Requirements::index",
+          "access",
+          {
+            "local_binding": 2
+          }
+        ],
+        [
+          "Input_Requirements::index",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1,
+            "ast_produced_binding": 1
+          }
+        ],
+        [
+          "Input_Requirements::indexed_input",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Input_Requirements::indexed_input",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_name_expression": 2,
+            "ast_parameter_declaration": 1,
+            "ast_this_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::projected_collection",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Input_Requirements::projected_collection",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1,
+            "ast_this_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::receiver_name",
+          "access",
+          {
+            "local_binding": 2
+          }
+        ],
+        [
+          "Input_Requirements::receiver_name",
+          "dispatch",
+          {
+            "ast_local_declaration": 1,
+            "ast_name_expression": 2,
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "producer",
+      "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "Input_Requirements::index",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::indexed_input",
+          "typed",
+          {
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::projected_collection",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::receiver_name",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "contract",
+      "reason": "Resolve prepared field and index addresses, descriptor snapshots and comparison operands.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_members.py",
+      "sites": [
+        [
+          "Input_Requirements::projected_input_snapshot",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Input_Requirements::projected_input_snapshot",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1,
+            "ast_this_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::projected_member",
+          "dispatch",
+          {
+            "ast_index_expression": 1,
+            "ast_name_expression": 2,
+            "ast_this_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::read_input",
+          "access",
+          {
+            "local_binding": 2
+          }
+        ],
+        [
+          "Input_Requirements::read_input",
+          "dispatch",
+          {
+            "ast_field_expression": 4,
+            "ast_index_expression": 1,
+            "ast_local_binding": 2,
+            "ast_name_expression": 2,
+            "ast_this_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Publish the selected physical operation and limit scratch reuse to the declaring body.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_control.py",
+      "sites": [
+        [
+          "Preparation::conditional",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "Preparation::sequence",
+          "context",
+          {
+            "parent": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "producer",
+      "reason": "Publish the selected physical operation and limit scratch reuse to the declaring body.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_control.py",
+      "sites": [
+        [
+          "Preparation::require_operation",
+          "typed",
+          {
+            "ast_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/scratch_requirements.php",
+      "category": "optimization",
+      "reason": "Check the storage and cleanup intervals that permit scratch reuse at each committed operation.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/scratch.php",
+      "sites": [
+        [
+          "shared_scratch::can_stage_owned_map_row",
+          "access",
+          {
+            "local_binding": 4
+          }
+        ],
+        [
+          "shared_scratch::can_stage_owned_map_row",
+          "dispatch",
+          {
+            "ast_collection_position": 1,
+            "ast_index_assignment": 1,
+            "ast_name_expression": 3,
+            "ast_parameter_declaration": 2
+          }
+        ],
+        [
+          "shared_scratch::can_stage_owned_map_row",
+          "typed",
+          {
+            "ast_foreach_statement": 1
+          }
+        ],
+        [
+          "shared_scratch::comparison",
+          "typed",
+          {
+            "ast_binary_expression": 1
+          }
+        ],
+        [
+          "shared_scratch::lazy_test",
+          "typed",
+          {
+            "ast_binary_expression": 1
+          }
+        ],
+        [
+          "shared_scratch::named_stage_source",
+          "access",
+          {
+            "local_binding": 2
+          }
+        ],
+        [
+          "shared_scratch::named_stage_source",
+          "dispatch",
+          {
+            "ast_local_binding": 2
+          }
+        ],
+        [
+          "shared_scratch::named_stage_source",
+          "static",
+          {
+            "ast_call_expression": 1,
+            "ast_name_expression": 2
+          }
+        ],
+        [
+          "shared_scratch::named_stage_source",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "shared_scratch::prepare_named_staging",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "shared_scratch::receiver_scratch_field",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_this_expression": 1
+          }
+        ],
+        [
+          "shared_scratch::receiver_scratch_field",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "shared_scratch::receiver_test",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "shared_scratch::statement",
+          "dispatch",
+          {
+            "ast_foreach_statement": 1,
+            "ast_return_statement": 1
+          }
+        ],
+        [
+          "shared_scratch::statement",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ],
+        [
+          "shared_scratch::statement",
+          "typed",
+          {
+            "ast_statement": 1
+          }
+        ],
+        [
+          "shared_scratch::test_copies",
+          "dispatch",
+          {
+            "ast_keyword_expression": 1,
+            "ast_name_expression": 1,
+            "ast_not_expression": 1
+          }
+        ],
+        [
+          "shared_scratch::test_copies",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/shared_generics.php",
+      "category": "contract",
+      "reason": "Map borrowed owner inputs and symbolic arguments to their declared positions on the resolved call edge.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_owner_edits.php",
+      "sites": [
+        [
+          "generic_call_edge::__construct",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "generic_call_edge::__construct",
+          "dispatch",
+          {
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/shared_generics.php",
+      "category": "producer",
+      "reason": "Map borrowed owner inputs and symbolic arguments to their declared positions on the resolved call edge.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_owner_edits.php",
+      "sites": [
+        [
+          "generic_call_edge::__construct",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "generic_call_edge::settle",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/signature_requirements.php",
+      "category": "producer",
+      "reason": "Bind declaration positions and choose a delivery convention using the published frame and result obligations.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_signatures.py",
+      "sites": [
+        [
+          "Signature_Requirements::begin",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Signature_Requirements::has_callback",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Signature_Requirements::has_destination",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Signature_Requirements::receiver",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Signature_Requirements::scratch_statement",
+          "typed",
+          {
+            "ast_statement": 1
+          }
+        ],
+        [
+          "Signature_Requirements::summary",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/signature_requirements.php",
+      "category": "contract",
+      "reason": "Bind declaration positions and choose a delivery convention using the published frame and result obligations.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_signatures.py",
+      "sites": [
+        [
+          "Signature_Requirements::summary",
+          "access",
+          {
+            "reference_origin": 1
+          }
+        ],
+        [
+          "Signature_Requirements::summary",
+          "context",
+          {
+            "parent": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "category": "contract",
+      "reason": "Stage values or retain addresses at the settled write, traversal, handler or return operation.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_pending.py",
+      "sites": [
+        [
+          "Storage_Requirements::assignment_operation",
+          "dispatch",
+          {
+            "ast_name_expression": 3,
+            "ast_parameter_declaration": 2
+          }
+        ],
+        [
+          "Storage_Requirements::call_operation",
+          "dispatch",
+          {
+            "ast_call_expression": 2
+          }
+        ],
+        [
+          "Storage_Requirements::field_write",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_property_update": 1
+          }
+        ],
+        [
+          "Storage_Requirements::fixed_input",
+          "dispatch",
+          {
+            "ast_local_declaration": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Storage_Requirements::local_operation",
+          "dispatch",
+          {
+            "ast_call_expression": 1,
+            "ast_collection_expression": 3,
+            "ast_index_expression": 1,
+            "ast_keyed_collection_expression": 1,
+            "ast_struct_default": 1
+          }
+        ],
+        [
+          "Storage_Requirements::local_operation",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ],
+        [
+          "Storage_Requirements::readonly_tail_relay",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Storage_Requirements::readonly_tail_relay",
+          "context",
+          {
+            "parent": 2
+          }
+        ],
+        [
+          "Storage_Requirements::readonly_tail_relay",
+          "dispatch",
+          {
+            "ast_call_expression": 1,
+            "ast_function_body": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Storage_Requirements::readonly_tail_relay",
+          "static",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Storage_Requirements::return_operation",
+          "access",
+          {
+            "local_binding": 3
+          }
+        ],
+        [
+          "Storage_Requirements::return_operation",
+          "dispatch",
+          {
+            "ast_call_expression": 2,
+            "ast_collection_expression": 1,
+            "ast_index_expression": 2,
+            "ast_local_declaration": 2,
+            "ast_name_expression": 3,
+            "ast_ownership_expression": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Storage_Requirements::write_operation",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Storage_Requirements::write_operation",
+          "dispatch",
+          {
+            "ast_field_assignment": 1,
+            "ast_field_expression": 1,
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1,
+            "ast_index_update": 1,
+            "ast_local_binding": 1,
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 2,
+            "ast_property_compound": 1,
+            "ast_property_update": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Storage_Requirements::write_operation",
+          "static",
+          {
+            "ast_assignment_statement": 1,
+            "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "category": "producer",
+      "reason": "Stage values or retain addresses at the settled write, traversal, handler or return operation.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_pending.py",
+      "sites": [
+        [
+          "Storage_Requirements::assignment_operation",
+          "typed",
+          {
+            "ast_assignment_statement": 1
+          }
+        ],
+        [
+          "Storage_Requirements::call_operation",
+          "typed",
+          {
+            "ast_call_statement": 1
+          }
+        ],
+        [
+          "Storage_Requirements::field_write",
+          "typed",
+          {
+            "ast_field_assignment": 1,
+            "ast_property_compound": 1,
+            "ast_property_update": 1
+          }
+        ],
+        [
+          "Storage_Requirements::fixed_input",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_local_binding": 1,
+            "ast_node": 1
+          }
+        ],
+        [
+          "Storage_Requirements::flat_storage",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_node": 1
+          }
+        ],
+        [
+          "Storage_Requirements::handler_operation",
+          "typed",
+          {
+            "ast_try_statement": 1
+          }
+        ],
+        [
+          "Storage_Requirements::local_operation",
+          "typed",
+          {
+            "ast_local_declaration": 1
+          }
+        ],
+        [
+          "Storage_Requirements::readonly_tail_relay",
+          "typed",
+          {
+            "ast_return_statement": 1
+          }
+        ],
+        [
+          "Storage_Requirements::relay_local",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Storage_Requirements::return_operation",
+          "typed",
+          {
+            "ast_return_statement": 1
+          }
+        ],
+        [
+          "Storage_Requirements::write_operation",
+          "typed",
+          {
+            "ast_field_assignment": 1,
+            "ast_index_assignment": 1,
+            "ast_storage_write": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "category": "contract",
+      "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "Storage_Requirements::index_write",
+          "access",
+          {
+            "local_binding": 3
+          }
+        ],
+        [
+          "Storage_Requirements::index_write",
+          "dispatch",
+          {
+            "ast_append_statement": 1,
+            "ast_index_assignment": 1,
+            "ast_local_declaration": 1,
+            "ast_name_expression": 2,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Storage_Requirements::indexed_update",
+          "dispatch",
+          {
+            "ast_index_update": 3
+          }
+        ],
+        [
+          "Storage_Requirements::iteration_operation",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Storage_Requirements::iteration_operation",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1,
+            "ast_this_expression": 1,
+            "ast_writable_element": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "category": "producer",
+      "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "Storage_Requirements::index_write",
+          "typed",
+          {
+            "ast_append_statement": 1,
+            "ast_index_assignment": 1
+          }
+        ],
+        [
+          "Storage_Requirements::indexed_update",
+          "typed",
+          {
+            "ast_index_compound": 1,
+            "ast_index_update": 1
+          }
+        ],
+        [
+          "Storage_Requirements::iteration_operation",
+          "typed",
+          {
+            "ast_foreach_statement": 1
+          }
+        ]
+      ]
     }
   ]
 }

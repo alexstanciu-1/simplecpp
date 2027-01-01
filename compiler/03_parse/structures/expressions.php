@@ -104,6 +104,8 @@ enum binary_operator: int
 /** Ordered links. Each interior operand belongs to its preceding link. */
 final class ast_comparison_chain extends ast_expression
 {
+	use published_inputs;
+
 	/** Prepared fact: at least one operand suspends in the enclosing coroutine. */
 	public bool $suspends = false;
 
@@ -112,12 +114,6 @@ final class ast_comparison_chain extends ast_expression
 	{
 		parent::__construct($start, $end);
 		foreach ($links as $link) $link->attach($this);
-	}
-
-	public function collect_inputs(prepared_input_collector $inputs): ?bool
-	{
-		foreach ($this->links as $link) if (!$inputs->expression($link)) return false;
-		return true;
 	}
 
 	public function settle_chain(): void
@@ -238,6 +234,8 @@ enum owner_comparison
 /** Owns operands of e.g. value < limit or ready && valid; inherited type readiness records successful admission. */
 class ast_binary_expression extends ast_expression
 {
+	use published_inputs;
+
 	/** PROPERTIES */
 	/** Native owning left operand; lazy operators test its truthiness or presence before deciding whether to evaluate the RHS. */
 	public private(set) ast_expression $left;
@@ -285,11 +283,6 @@ class ast_binary_expression extends ast_expression
 	}
 
 	/** METHODS */
-	public function collect_inputs(prepared_input_collector $inputs): ?bool
-	{
-		return $inputs->expression($this->left) && $inputs->expression($this->right);
-	}
-
 	public function possible_kinds(): int /** uint16 */
 	{
 		return $this->result_kinds ?: parent::possible_kinds();
@@ -444,11 +437,6 @@ final class ast_key_equivalence extends ast_binary_expression
 /** Its left operand is a non-owning link to the previous comparison's right operand. */
 final class ast_continued_comparison extends ast_binary_expression
 {
-	/** The preceding link already collected the middle operand. */
-	public function collect_inputs(prepared_input_collector $inputs): ?bool
-	{
-		return $inputs->expression($this->right);
-	}
 }
 
 /** Strict indexed comparison whose bare RHS can bind to a declaration or denote a missing key. */
@@ -477,6 +465,8 @@ enum unary_operator: int
 /** Owns the operand of e.g. -count(); inherited readiness stores only the approved result type. */
 final class ast_unary_expression extends ast_expression
 {
+	use published_inputs;
+
 	/** PROPERTIES */
 	public private(set) unary_operator $operator;
 	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
@@ -495,11 +485,6 @@ final class ast_unary_expression extends ast_expression
 	}
 
 	/** METHODS */
-	public function collect_inputs(prepared_input_collector $inputs): ?bool
-	{
-		return $inputs->expression($this->operand);
-	}
-
 	/** A primitive unary operation adds no invalidating effect to its operand. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{
@@ -523,6 +508,8 @@ final class ast_unary_expression extends ast_expression
 /** Runtime word operations consume checked integer inputs. Group offsets count elements. */
 final class ast_probe_word extends ast_expression
 {
+	use published_inputs;
+
 	/** CONSTANTS */
 	/** @var array<string,int> */
 	public const array ARITY = [
@@ -621,6 +608,8 @@ final class ast_probe_word extends ast_expression
 /** Internal HashKey observation. Its only child supplies the canonical key policy. */
 final class ast_key_hash extends ast_expression
 {
+	use published_inputs;
+
 	public function __construct(int $start, int $end, public private(set) ast_expression $operand)
 	{
 		parent::__construct($start, $end);
@@ -636,6 +625,8 @@ final class ast_key_hash extends ast_expression
 /** Logical negation, e.g. !ready(); owns one operand and retains only the inherited bool result fact. */
 final class ast_not_expression extends ast_expression
 {
+	use published_inputs;
+
 	/** Native owning operand; interpreted through its generated condition handler. */
 	public private(set) ast_expression $operand;
 
@@ -645,11 +636,6 @@ final class ast_not_expression extends ast_expression
 		parent::__construct($start, $end);
 		$this->operand = $operand;
 		$operand->attach($this, observe: true);
-	}
-
-	public function collect_inputs(prepared_input_collector $inputs): ?bool
-	{
-		return $inputs->expression($this->operand);
 	}
 
 	public function observe_storage(Storage_Stability $proof): bool
@@ -666,6 +652,8 @@ final class ast_not_expression extends ast_expression
 /** Explicit value conversion, e.g. (byte) count; owns syntax and caches only the approved conversion. */
 final class ast_cast_expression extends ast_expression
 {
+	use published_inputs;
+
 	/** PROPERTIES */
 	/** Native owning written type syntax. */
 	public private(set) ast_type_reference $type_reference;
@@ -744,6 +732,8 @@ final class ast_cast_expression extends ast_expression
 /** Presence query, e.g. isset(value); retains its carrier operand without extracting the payload. */
 final class ast_isset_expression extends ast_expression
 {
+	use published_inputs;
+
 	/** PROPERTIES */
 	/** Native owning queried expression. */
 	public private(set) ast_expression $operand;
@@ -766,11 +756,6 @@ final class ast_isset_expression extends ast_expression
 	}
 
 	/** METHODS */
-	public function collect_inputs(prepared_input_collector $inputs): ?bool
-	{
-		return $this->ordinary_presence || $this->operand->ordinary_storage() ? $inputs->expression($this->operand) : null;
-	}
-
 	public function settle_presence(?ast_index_expression $indexed_entry = null): void
 	{
 		$this->indexed_entry = $indexed_entry;
@@ -795,6 +780,8 @@ interface prepared_mutation
 /** Prefix updates preserve access to the selected destination. Postfix updates only deliver the old value. */
 final class ast_update_expression extends ast_expression implements prepared_mutation
 {
+	use published_inputs;
+
 	public function __construct(public private(set) ast_update_statement $update)
 	{
 		parent::__construct($update->start, $update->end);
@@ -829,6 +816,8 @@ final class ast_update_expression extends ast_expression implements prepared_mut
 /** A numeric field write with an independent value snapshot, e.g. ($point->x += 2). */
 final class ast_property_write_expression extends ast_expression implements prepared_mutation
 {
+	use published_inputs;
+
 	public private(set) ast_property_compound|ast_property_update $write;
 
 	public function __construct(ast_property_compound|ast_property_update $write, int $start /** uint32 */, int $end /** uint32 */)
@@ -858,6 +847,8 @@ final class ast_property_write_expression extends ast_expression implements prep
 /** An assignment used as an expression, e.g. while ((n = read()) >= 0). */
 final class ast_condition_assignment extends ast_expression implements prepared_mutation
 {
+	use published_inputs;
+
 	/** PREP FACTS */
 	/** Prepared fact: statement view over the operands owned by this expression. */
 	public private(set) ast_assignment_statement|ast_field_assignment|ast_index_assignment|null $write = null;

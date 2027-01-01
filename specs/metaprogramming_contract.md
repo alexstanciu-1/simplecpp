@@ -103,6 +103,14 @@ its initializer reads a descriptor-backed argument. Reading an operand
 and delivering an independent snapshot impose different obligations.
 A closed callable environment uses the ordinary capture rules. An open
 environment needs a provider for every captured value and borrow.
+A by-value capture acquires its snapshot when the closure is created. If
+acquisition succeeds, that snapshot has its own cleanup on every exit.
+A borrowed capture keeps the original address and its destination policy,
+including across nested captures. The descriptor for the value alone may
+describe a narrower representation than the caller's writable slot.
+Escaping closures must own their captured data. Any retained provider must
+remain valid independently of the creating frame. Capturing a reference
+does not extend the lifetime of the referenced storage.
 
 A protected return that a finalizer can replace needs independent pending
 storage and cleanup. Reject a shared implementation when its result provider

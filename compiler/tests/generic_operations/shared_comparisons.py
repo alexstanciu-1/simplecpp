@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from writable_projections import verify_ir
 
 
-def definitions(folder, case):
+def definitions(folder, case, *, probe_only=False):
     generated = folder / '.scpp/debug/compiler/generated'
     manifest = json.loads((generated / 'llvm-manifest.json').read_text())
     # Helpers such as id<T> can also be shared. Only count the probe under test.
@@ -24,12 +24,19 @@ def definitions(folder, case):
         symbols.extend(re.findall(r'^define [^@\n]+@([^ (]+)\(', ir, re.M))
     specialized = r'fn_Q_\w+_generic_internal_5_probe_internal_64_[a-f0-9]{64}'
     counts = (symbols.count('fn_g.probe'), sum(bool(re.fullmatch(specialized, s)) for s in symbols))
+    if case.group == 'relay' and symbols.count('fn_g.leaf') != 1:
+        raise AssertionError(f'Expected one shared leaf in {symbols}')
+    if probe_only:
+        others = [s for s in symbols if '_generic_internal_' in s and not re.fullmatch(specialized, s)]
+        if others:
+            raise AssertionError(f'Unexpected specialized definitions {others}')
     expected = (case.shared_count, case.specialized_count)
     if counts != expected:
         raise AssertionError(f'Expected shared/specialized {expected}, got {counts} in {symbols}')
+    return counts
 
 
-def check(folder, sdk, case):
+def check(folder, sdk, case, *, probe_only=False):
     module = dict(name='app', general_api=True)
     if case.extra_module:
         module['dependencies'] = {'runtime': {'modules': [case.extra_module.removeprefix('runtime-')]}}
@@ -40,26 +47,28 @@ def check(folder, sdk, case):
         required = [case.reason]
         if case.reason.startswith(('element.', 'binding.')):
             subject = 'descriptor' if case.reason.startswith('binding.') else 'shared implementation'
-            required = [f'Unavailable {subject} for probe<T=int64>', f'({case.reason} at ']
+            required = [f'Unavailable {subject} for {case.instance}', f'({case.reason} at ']
         matched = any(all(part.encode() in line for part in required) for line in result.stderr.splitlines())
         if result.returncode != 1 or result.stdout or not matched:
             raise AssertionError(f'Expected rejection containing {required!r}, got {result}')
-        return
+        if probe_only and any(folder.rglob('*.ll')):
+            raise AssertionError('Rejected probe emitted LLVM IR')
+        return (0, 0)
     if (result.returncode, result.stdout, result.stderr) != (8, case.output.encode(), b''):
         raise AssertionError(f'Expected output {case.output!r} and exit 8, got {result}')
     verify_ir(folder)
-    definitions(folder, case)
+    return definitions(folder, case, probe_only=probe_only)
 
 
-def main():
+def main(cases=CASES, *, probe_only=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', required=True, type=Path, help='Staged Runtime 2 SDK directory')
-    parser.add_argument('--group', choices=sorted({case.group for case in CASES}))
+    parser.add_argument('--group', choices=sorted({case.group for case in cases}))
     parser.add_argument('--case', help='Exact case name within the selection')
     parser.add_argument('--mode', choices=('ordinary', 'shared', 'explicit'))
     args = parser.parse_args()
     os.environ.update(XDEBUG_MODE='off', SCPP_GENERIC_VISIBILITY='shared')
-    selected = [case for case in CASES
+    selected = [case for case in cases
                 if (args.group is None or case.group == args.group)
                 and (args.case is None or case.name == args.case)
                 and (args.mode is None or case.mode == args.mode)]
@@ -68,7 +77,10 @@ def main():
     for case in selected:
         print(case.group, case.name, case.mode, flush=True)
         with TemporaryDirectory(prefix='shared-comparison-') as tmp:
-            check(Path(tmp), args.sdk.resolve(), case)
+            shared, specialized = check(Path(tmp), args.sdk.resolve(), case, probe_only=probe_only)
+            if probe_only:
+                stage = 'executed' if case.reason is None else f'prepare {case.reason}'
+                print(f'  {stage} shared={shared} specialized={specialized}', flush=True)
     print(f'{len(selected)} LLVM 2 comparison programs passed')
 
 

@@ -126,7 +126,7 @@ trait Element_Collections
 	{
 		if (!Generic_Policy::compact_buffers()) return null;
 		$plan = $this->function->signature->shared;
-		if (!$plan || (!Generic_Capabilities::symbolic($element) && Physical_Storage::binding_position($element, $this->binders) === null)) {
+		if ((!$plan && !$this->function->lexical_projections) || (!Generic_Capabilities::symbolic($element) && Physical_Storage::binding_position($element, $this->binders) === null)) {
 			return 'buffer_' . (Physical_Storage::compact_text_cell($element, $inline) ? 'shared' : compact_buffer::slot($element));
 		}
 		$kind = $inline && Generic_Policy::projected_locals() ? generic_projection::inline_buffer : generic_projection::buffer;
@@ -144,6 +144,8 @@ trait Element_Collections
 	private function slot_stride(type_definition $element): string
 	{
 		$plan = $this->function->signature->shared;
+		if (!$plan && $this->function->lexical_projections) return $this->projection_name($element, generic_projection::stride)
+			?? throw new \LogicException("Unbound lexical stride $element->name");
 		if ($plan->record) return 'stride' . Physical_Storage::binding_position($element, $this->binders);
 		return isset($plan->uses['stride']) && $plan->collection === generic_collection_projection::dense ? 'stride0' : 'd0';
 	}

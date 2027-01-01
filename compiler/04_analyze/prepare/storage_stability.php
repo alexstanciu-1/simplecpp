@@ -10,7 +10,7 @@ final class Storage_Stability
 	public private(set) ?storage_effect $conflict = null;
 
 	/** @var ast_call_expression[] Obligations of this proof only, discarded on failure. */
-	private array $calls /** list<ast_call_expression> */ = [];
+	public private(set) array $calls /** list<ast_call_expression> */ = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(
@@ -49,11 +49,11 @@ final class Storage_Stability
 		return $this->interval === storage_interval::iteration && $this->protected === $element;
 	}
 
-	/** Body summaries and speculative queries have no dependency owner. They cannot follow call edges. */
+	/** Only committed selections and conditional invocation proofs can retain direct call obligations. */
 	public function direct_call(ast_call_expression $call, ast_function_declaration $target, ?generic_call_binding $binding = null): bool
 	{
 		if (!$this->track_calls || !$target->supports_storage_summary($binding !== null)
-			|| ($binding && !self::scalar_binding($binding))) return $this->effect(storage_effect::unknown);
+			|| ($binding && !self::scalar_binding($binding, $this->scalar_family))) return $this->effect(storage_effect::unknown);
 		foreach ($call->arguments as $index => $argument) {
 			if (!$this->value($argument) || !$this->conversion($call->conversion($index))) return false;
 		}
@@ -119,10 +119,10 @@ final class Storage_Stability
 
 	/** STATIC METHODS */
 	/** A family summary assumes scalar cleanup for every binder, including those absent from the result. */
-	public static function scalar_binding(generic_call_binding $binding): bool
+	public static function scalar_binding(generic_call_binding $binding, ?ast_function_declaration $family = null): bool
 	{
 		return $binding->receiver === null
-			&& array_all($binding->generic_arguments, static fn(type_definition $type): bool => $type->has_scalar_storage_effects());
+			&& array_all($binding->generic_arguments, static fn(type_definition $type): bool => self::plain($type, $family));
 	}
 
 	public static function plain(type_definition $type, ?ast_function_declaration $scalar_family = null): bool

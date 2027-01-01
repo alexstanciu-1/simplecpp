@@ -193,6 +193,13 @@ trait ast_parameter_list
 /** A lexical capture bound to its enclosing storage at creation. */
 final class ast_closure_capture extends ast_local_declaration
 {
+	/** PREP FACTS */
+	/** Prepared fact: a lexical slot borrows its declaring function's descriptor. */
+	public private(set) ?physical_binder $provider = null;
+	/** Prepared fact: a copied compact owner keeps the element binding for its lexical operations. */
+	public private(set) ?physical_binder $owner_element = null;
+
+	/** CONSTRUCTOR */
 	public function __construct(string $name, int $start /** uint32 */, ?int $string_offset /** uint32|null */ = null,
 		public private(set) bool $by_reference = false)
 	{
@@ -200,11 +207,31 @@ final class ast_closure_capture extends ast_local_declaration
 			: new ast_interpolation_name($name, $start, $string_offset);
 		parent::__construct($start, $start + 1, $name, null, $read);
 	}
+
+	/** METHODS */
+	public function bind_provider(?physical_binder $provider): void
+	{
+		$this->provider = $provider;
+	}
+
+	public function bind_owner_element(physical_binder $element): void
+	{
+		$this->owner_element = $element;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->provider = null;
+		$this->owner_element = null;
+	}
 }
 
 /** Owns the signature and body while its enclosing function owns incremental preparation. */
 final class ast_lambda_expression extends ast_expression implements statement_return_target, reference_call_node, reference_call_target, reference_call_site
 {
+	use published_inputs;
+
 	use ast_parameter_list;
 
 	/** PROPERTIES */
@@ -257,6 +284,13 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	public function return_type_def(): type_definition
 	{
 		return $this->type_def()->signature->result;
+	}
+
+	/** Inferred declarations preserve the lexical environment at the creation site. */
+	public function inferred_local(): bool
+	{
+		$local = $this->parent;
+		return $local instanceof ast_local_declaration && $local->type_reference === null && $local->initializer === $this;
 	}
 
 	/** Only direct calls of the inferred local may consume this lexical borrow. */
@@ -386,6 +420,11 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	}
 
 	/** METHODS */
+	public function publish_use(operation_requirements $inputs): bool
+	{
+		return $inputs->invocation($this);
+	}
+
 	/** @param list<ast_expression> $arguments */
 	protected function attach_call_operands(?ast_expression $receiver, array $arguments): void
 	{
@@ -574,6 +613,16 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 			|| ($this::class !== self::class && !$this instanceof ast_named_call)) {
 			return $proof->effect(storage_effect::unknown);
 		}
+		$callback = $this->callable_binding()?->type_def();
+		if ($callback instanceof callable_signature_source) {
+			$signature = $callback->invocation_signature();
+			if ($signature->variadic_slot !== null || count($signature->inputs) !== count($this->arguments))
+				return $proof->effect(storage_effect::unknown);
+			foreach ($this->arguments as $index => $argument) {
+				if (!$proof->value($argument) || !$proof->conversion($this->conversion($index))) return false;
+			}
+			return $proof->effect(storage_effect::reenter);
+		}
 		$binding = $this->function_symbol instanceof generic_call_binding ? $this->function_symbol : null;
 		$symbol = $binding?->generic_family ?? $this->function_symbol;
 		$target = $symbol instanceof symbol_entry ? $symbol->declaration() : null;
@@ -581,15 +630,17 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	}
 
 	/** Recheck the live implementation after generic publication and body-only edits. */
-	public function preserves_projection(): bool
+	public function projection_body(?ast_function_declaration $caller = null): ?ast_function_body
 	{
 		$target = $this->implementation();
 		if ($target instanceof generic_call_binding) {
 			$family = $target->generic_family->declaration();
-			return $family instanceof ast_function_declaration && $family->optional_body()?->preserves_scalar_projection
-				&& Storage_Stability::scalar_binding($target);
+			if (!$family instanceof ast_function_declaration || !Storage_Stability::scalar_binding($target, $caller)) return null;
+			$body = $family->optional_body();
+			return $body?->preserves_scalar_projection || $body?->projection_calls ? $body : null;
 		}
-		return $target instanceof ast_function_declaration && $target->optional_body()?->preserves_projection;
+		$body = $target instanceof ast_function_declaration ? $target->optional_body() : null;
+		return $body?->preserves_projection || $body?->projection_calls ? $body : null;
 	}
 
 	public function callable_binding(): ?ast_local_binding
@@ -906,6 +957,8 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public private(set) bool $preserves_projection = false;
 	/** Prepared fact: a value call preserves storage when every generic argument is scalar. */
 	public private(set) bool $preserves_scalar_projection = false;
+	/** Prepared fact: non-owning direct calls required by an otherwise successful invocation proof. @var ast_call_expression[] */
+	public private(set) array $projection_calls /** list<ast_call_expression> */ = [];
 	/** Preparation state: true only after successful whole-body preparation. */
 	private bool $prepared = false;
 	/** Prepared fact: the selected PHP entry reaches its implicit zero exit. */
@@ -983,6 +1036,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	{
 		$this->prepared = false;
 		$this->preserves_projection = $this->preserves_scalar_projection = false;
+		$this->projection_calls = [];
 		$this->queue_change();
 		$this->byte_view_length = null;
 		$this->owns_receiver = false;
@@ -1008,11 +1062,21 @@ final class ast_function_body extends ast_statement_block implements dependency_
 				if ($parameter->mode !== passing_mode::value) $candidate = true;
 			}
 			if ($candidate || $function->supports_storage_summary()) {
-				$this->preserves_projection = (new Storage_Stability(storage_interval::invocation))->observe($this);
+				$proof = new Storage_Stability(storage_interval::invocation, track_calls: !$candidate);
+				if ($proof->observe($this)) {
+					$this->projection_calls = $proof->calls;
+					$this->preserves_projection = !$this->projection_calls;
+				}
 			}
 			if ($function->is_generic_template() && $function->supports_storage_summary(true)) {
-				$this->preserves_scalar_projection = $this->preserves_projection
-					|| (new Storage_Stability(storage_interval::invocation, scalar_family: $function))->observe($this);
+				$this->preserves_scalar_projection = $this->preserves_projection;
+				if (!$this->preserves_projection && !$this->projection_calls) {
+					$proof = new Storage_Stability(storage_interval::invocation, track_calls: true, scalar_family: $function);
+					if ($proof->observe($this)) {
+						$this->projection_calls = $proof->calls;
+						$this->preserves_scalar_projection = !$this->projection_calls;
+					}
+				}
 			}
 		}
 		$this->statement_visits = $statements;
@@ -1567,6 +1631,8 @@ final class ast_return_statement extends ast_statement
 	/** PREP FACTS */
 	/** Prepared fact: entry or function return conversion; null before preparation or for a bare return. */
 	protected ?int $conversion /** uint16|null */ = null;
+	/** Prepared fact: the returned slot outlives this invocation. */
+	private bool $returns_slot = false;
 
 	/** CONSTRUCTOR */
 	/**
@@ -1582,12 +1648,13 @@ final class ast_return_statement extends ast_statement
 	}
 
 	/** METHODS */
-	public function settle_conversion(int $conversion /** uint16 */): void
+	public function settle_conversion(int $conversion /** uint16 */, bool $returns_slot = false): void
 	{
 		if ($this->conversion !== null) {
 			throw new \LogicException('Return conversion already settled');
 		}
 		$this->conversion = $conversion;
+		$this->returns_slot = $returns_slot;
 	}
 
 	public function conversion(): int /** uint16 */
@@ -1598,11 +1665,14 @@ final class ast_return_statement extends ast_statement
 	public function reset_preparation(): void
 	{
 		$this->conversion = null;
+		$this->returns_slot = false;
 	}
 
 	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return !$this->value || ($proof->value($this->value) && $proof->conversion($this->conversion()));
+		if (!$this->value) return true;
+		if (!$proof->value($this->value) || !$proof->conversion($this->conversion())) return false;
+		return !$this->returns_slot || $proof->effect(storage_effect::escape);
 	}
 }
 

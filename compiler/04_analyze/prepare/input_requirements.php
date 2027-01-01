@@ -1,0 +1,368 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/** Bind each use of an already selected value to its physical input or snapshot. */
+trait Input_Requirements
+{
+	public function input(ast_expression $value): bool
+	{
+		++$this->cost;
+		if ($value->inputs_published()) return true;
+		return $value->publish_use($this);
+	}
+
+	/** Observe applied values during ordinary preparation, before their consuming statement. */
+	public function owner_use(type_definition $type): void
+	{
+		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition
+			|| !Physical_Storage::owner_offsets($type) || Physical_Storage::binding_position($type, $this->binders) !== null) return;
+		if (!$this->record && ($this->collection || $this->edges || $this->vector_output)) return;
+		$this->whole = false;
+		$this->record ??= new record_projection();
+		$this->record->temporary($type, $this->binders);
+		$this->record->owner($type, $this->binders);
+	}
+
+	/** A projected collection borrows the same physical storage as a direct parameter. */
+	private function projected_collection(ast_expression $e): bool
+	{
+		if (!$this->record || !$e instanceof ast_field_expression) return false;
+		$type = $e->type_def();
+		if ($e->receiver instanceof ast_this_expression) {
+			if (!$this->record->collection($e->field, $type, $this->binders)) return false;
+		} elseif (!$type instanceof buffer_type_definition || !$e->receiver instanceof ast_name_expression
+			|| !$e->receiver->local_binding() instanceof ast_parameter_declaration
+			|| !$e->receiver->type_def() instanceof record_type_definition) return false;
+		if (!$this->collection) {
+			$this->collection = $type;
+			$this->element = $type instanceof native_index_storage_type ? $type->collection_element() : $type->element_type;
+		}
+		$this->record->read($e->receiver, $e->field);
+		return true;
+	}
+
+	/** Only direct receiver parameters and exact typed slots use the erased convention. */
+	private function receiver_name(ast_expression $e): bool
+	{
+		if ($e instanceof ast_name_expression && $e->local_binding() instanceof ast_local_declaration
+			&& $this->collection instanceof buffer_type_definition && $e->type_def() === $this->collection) return true;
+		if (!$e instanceof ast_name_expression || !$e->local_binding() instanceof ast_parameter_declaration) return $this->projected_collection($e);
+		return $e->type_def() === $this->collection
+			|| ($this->record && ($e->type_def() instanceof native_index_storage_type || $e->type_def() instanceof buffer_type_definition));
+	}
+
+	/** Retain the current iteration key only if the body actually indexes with it. */
+	private function index(ast_expression $e, ?type_definition $receiver = null): bool
+	{
+		$receiver ??= $this->collection;
+		$key = $receiver instanceof native_index_storage_type ? $receiver->collection_key() : null;
+		if ($key === null) return $e->type_def()->signed_word_scalar() && $this->input($e);
+		if ($e->type_def() !== $key) return false;
+		if ($this->record && $e instanceof ast_field_expression) return $this->input($e);
+		if (!$e instanceof ast_name_expression) return false;
+		if ($e->local_binding() instanceof ast_parameter_declaration) return true;
+		if (!$e->local_binding() instanceof ast_produced_binding) return false;
+		$this->key_snapshot = true;
+		return true;
+	}
+
+	/** Owned iteration materializes one descriptor-sized result for an abstract Element. */
+	private function reserve_iteration_result(type_definition $type): bool
+	{
+		$position = Physical_Storage::binding_position($type, $this->binders);
+		if ($position === null || !$this->record->require_type($type, $this->binders)) return false;
+		$this->scratch->reserve();
+		if (Generic_Policy::projected_locals() && $type instanceof generic_parameter_type
+			&& !$type->promises(Generic_Capabilities::INTEGER)) $this->record->snapshot($position);
+		return true;
+	}
+
+	/** Charge a directly projected field copy at descriptor width. Receiver result fields are counted separately. */
+	private function projected_input_snapshot(ast_expression $value, bool $including_receiver = false): bool
+	{
+		if (!Generic_Policy::projected_locals() || !$this->record || !$value instanceof ast_field_expression
+			|| !$value->type_def() instanceof generic_parameter_type
+			|| ($slot = Physical_Storage::binding_position($value->type_def(), $this->binders)) === null) return false;
+		$receiver = $value->receiver;
+		if (!$including_receiver || !$receiver instanceof ast_this_expression) {
+			if (!$receiver instanceof ast_name_expression || !($parameter = $receiver->local_binding()) instanceof ast_parameter_declaration
+				|| !in_array($parameter->mode, [passing_mode::value, passing_mode::readonly_reference], true)) return false;
+		}
+		$this->record->snapshot($slot);
+		return true;
+	}
+
+	/** Bind captures at their declaration so nested lexical scopes can reuse the same identity. */
+	public function capture_provider(type_definition $type): ?physical_binder
+	{
+		$binder = Physical_Storage::symbolic($type, $this->binders);
+		if ($binder && !$this->record && !$this->collection && !$this->vector_output) {
+			$this->record = new record_projection();
+			// Earlier copies and call edges retain their declaration-relative positions.
+			foreach ($this->relay_slots as $slot) $this->record->snapshot($slot);
+			foreach ($this->required as $slot)
+				$this->record->require_type($this->binders[$slot], $this->binders);
+			$this->whole = false;
+		}
+		return $binder;
+	}
+
+	/** Acquire a complete compact owner at capture time. The prepared lexical
+	 * operations independently publish the providers used to read its fields. */
+	private function capture_owner(ast_lambda_expression $lambda, ast_closure_capture $capture): bool
+	{
+		$type = $capture->type_def();
+		if (!$this->record || $capture->by_reference
+			|| !$lambda->inferred_local() || !Generic_Policy::projected_locals()
+			|| !Physical_Storage::owner_offsets($type)) return false;
+		$source = $capture->initializer->local_def();
+		$arguments = $type->source_arguments();
+		if (!$source instanceof ast_parameter_declaration || !$arguments || $arguments->collection_key() !== null) return false;
+		$element = $this->capture_provider($arguments->collection_element());
+		if (!$element?->integer()) return false;
+		if (!$this->record->capture_input($source, $this->binders)) return false;
+		$this->scratch->reserve();
+		$capture->bind_owner_element($element);
+		return true;
+	}
+
+	private function owner_literal(ast_collection_expression $value): bool
+	{
+		if (!$this->record->construct_owner($value->type_def(), $this->binders))
+			return Generic_Routes::decline($value, 'element.owner_literal', __METHOD__, __LINE__);
+		$this->scratch->reserve(count($value->type_def()->declaration->fields));
+		foreach ($value->record_call->initializers as $call) if (!$this->input($call)) return false;
+		return true;
+	}
+
+	/** Projected locals and replacement staging need a separate bounded snapshot for each binder field. */
+	private function reserve_fields(record_type_definition $type): bool
+	{
+		foreach ($type->declaration->fields as $field) {
+			$member = $field->type_def();
+			if (!$this->record->require_type($member, $this->binders)) return false;
+			if ($member instanceof generic_parameter_type) {
+				$slot = Physical_Storage::binding_position($member, $this->binders);
+				if ($slot === null) return false;
+				$this->record->snapshot($slot);
+			}
+			$this->scratch->reserve();
+		}
+		return true;
+	}
+
+	public function delivery(ast_expression $value): bool
+	{
+		$this->record?->field_use($value, $this->binders);
+		return $this->input($value);
+	}
+
+	/** Only reads may use an owned keyed row. A write requires a checked live slot. */
+	private function projected_member(ast_field_expression $field, bool $write = false): bool
+	{
+		$base = $field->receiver;
+		if ($write && $base instanceof ast_this_expression) return $this->record->writable_receiver_field($field, $this->binders);
+		if (!$this->record->require_member($field, $this->binders, $write)) return false;
+		if ($base instanceof ast_name_expression) return $this->input($base);
+		if (!$base instanceof ast_index_expression) return false;
+		$receiver = $base->receiver;
+		$type = $receiver->type_def();
+		if (record_projection::row($type) !== $base->type_def()) return false;
+		$probe = $write ? $base->position_probe : null;
+		if ($probe || (Collection_Roles::mask($type) & Generic_Capabilities::POSITIONAL)) {
+			$projection = $type->collection_projection($receiver->root()->type_availability);
+			if (!$projection || !isset($projection['values']) || !$receiver instanceof ast_name_expression) return false;
+			$this->record->read($receiver, $projection['values']);
+			if ($probe && (!$this->input($probe)
+				|| !$this->record->require_type($base->index->type_def(), $this->binders))) return false;
+			return $this->record->require_buffer($base->type_def(), $this->binders)
+				&& $this->record->require_slot($base->type_def(), $this->binders) && $this->input($base->index);
+		}
+		if ($write && native_index_layout::of($type) === null) return false;
+		if (!$write && native_index_layout::of($type) !== native_index_layout::dense) {
+			$this->scratch->reserve();
+			if (!$this->record->snapshot_value($base->type_def(), $this->binders)) return false;
+		}
+		return $this->input($base);
+	}
+
+	/** A completed binary operation can require presence, equality or snapshots.
+	 * A chained comparison borrows its left operand from the preceding link. */
+	public function binary(ast_binary_expression $value): bool
+	{
+		if ($this->record && $value->operator->lazy()) $this->scratch->lazy_test($value);
+		if ($value->operator === binary_operator::coalesce
+			&& $value->type_def() instanceof generic_parameter_type && $value->left instanceof ast_index_expression
+			&& $value->left->type_def() === $value->type_def() && $value->right->type_def() === $value->type_def()) {
+			if ($this->record && !$this->record->require_presence($value->type_def(), $this->binders))
+				return Generic_Routes::decline($value, 'element.map_presence', __METHOD__, __LINE__);
+			$this->presence = true;
+			if ($lookup = prepared_map_lookup::immediate_for($value)) {
+				return $this->record && $this->input($lookup->probe) && $this->input($lookup->read) && $this->delivery($value->right);
+			}
+			if ($value->left->coalescing_lookup && native_index_layout::of($value->left->receiver->type_def()) === native_index_layout::table)
+				return $this->input($value->left) && $this->delivery($value->right);
+		}
+		if (!$value->numeric_execution && ($type = $value->left->type_def()) instanceof generic_parameter_type
+			&& $type === $value->right->type_def()
+			&& in_array($value->operator, [binary_operator::identical, binary_operator::not_identical, binary_operator::equal, binary_operator::not_equal], true)) {
+			// Integer already supplies a width-aware read. Other values need a comparison provider.
+			$compare = !$type->promises(Generic_Capabilities::INTEGER);
+			if ($this->record) {
+				if (!$this->record->require_type($type, $this->binders, $compare)) return Generic_Routes::decline($value, 'element.comparison_provider', __METHOD__, __LINE__);
+				if ($compare) $this->scratch->comparison($value);
+				if ($compare) foreach ([$value->left, $value->right] as $operand) {
+					if ($this->projected_input_snapshot($operand, including_receiver: true)) $this->scratch->reserve();
+				}
+			} elseif (native_index_layout::of($this->collection) === native_index_layout::table || $type !== $this->element)
+				return Generic_Routes::decline($value, 'element.comparison_binding', __METHOD__, __LINE__);
+			$this->equality = $this->equality || $compare;
+		}
+		return ($value instanceof ast_continued_comparison || $this->input($value->left))
+			&& $this->input($value->right);
+	}
+
+	/** A missing publication is never proof that an operand needs no provider. */
+	public function missing_input(ast_expression $value): false
+	{
+		$context = $value->type_def()->diagnostic_name();
+		Generic_Routes::unavailable($value, Generic_Capabilities::symbolic($value->type_def())
+			? 'element.input_provider' : 'element.unpublished_inputs', __METHOD__, __LINE__, $context);
+		return false;
+	}
+
+	/** Bind the selected runtime primitive to its prepared storage, field and value operands. */
+	public function probe_input(ast_probe_word $value): bool
+	{
+		if (isset(ast_probe_word::SPARSE[$value->op])) {
+			foreach ($value->args as $i => $arg) {
+				$role = $value->role($i);
+				if ($role === 'f') continue;
+				if ($role === 's' || $role === 'p') {
+					if (!$this->projected_collection($arg)) return Generic_Routes::decline($arg, 'element.sparse_collection', __METHOD__, __LINE__);
+				} elseif (!$this->input($arg)) return false;
+			}
+			if (!$this->record->sparse_access($value, $this->binders)) return Generic_Routes::decline($value, 'element.sparse_access', __METHOD__, __LINE__);
+			if (in_array($value->op, ['__runtime_sparse_insert', '__runtime_sparse_replace', '__runtime_sparse_erase',
+				'__runtime_sparse_clear', '__runtime_sparse_reset', '__runtime_sparse_relocate'], true)) $this->record->write_receiver();
+			return $value->op !== '__runtime_sparse_read' || $this->record->require_type($value->type_def(), $this->binders)
+				|| Generic_Routes::decline($value, 'element.sparse_result', __METHOD__, __LINE__);
+		}
+		if (in_array($value->op, ['__runtime_group_masks', '__runtime_weak_alive'], true) && $value->args[0] instanceof ast_field_expression
+			&& !$this->projected_collection($value->args[0])) return Generic_Routes::decline($value, 'element.probe_collection', __METHOD__, __LINE__);
+		if ($value->op === '__runtime_weak_alive'
+			&& !$this->record->require_buffer($value->args[0]->type_def()->element_type, $this->binders))
+			return Generic_Routes::decline($value, 'element.probe_buffer', __METHOD__, __LINE__);
+		foreach ($value->args as $x) if (!$this->input($x)) return false;
+		return true;
+	}
+
+	public function key_input(ast_key_hash $value): bool
+	{
+		return ($this->record && $this->record->require_hash($value->operand->type_def(), $this->binders)
+			|| Generic_Routes::decline($value, 'element.hash_provider', __METHOD__, __LINE__))
+			&& $this->input($value->operand);
+	}
+
+	/** Publish frame-bounded snapshots, borrowed destinations and the providers needed by each closure entry. */
+	public function environment(ast_lambda_expression $value): bool
+	{
+		$this->worker_values = false;
+		if (Generic_Capabilities::symbolic($value->type_def()))
+			return Generic_Routes::decline($value, 'element.callback_signature', __METHOD__, __LINE__);
+		if ($value->type_def()->borrows_receiver)
+			return Generic_Routes::decline($value, 'element.callback_environment', __METHOD__, __LINE__);
+		foreach ($value->captures as $capture) {
+			if (Generic_Capabilities::symbolic($capture->type_def())) {
+				if ($this->capture_owner($value, $capture)) continue;
+				$provider = $capture->provider;
+				// Opaque values require a guarded, frame-bounded descriptor copy.
+				$lexical = $value->inferred_local();
+				if (!$provider || !$this->record || (!$provider->integer() && (!$lexical || $capture->by_reference))
+					|| !$this->record->require_type($provider->parameter, $this->binders))
+					return Generic_Routes::decline($capture, 'element.callback_environment', __METHOD__, __LINE__);
+				if ($capture->by_reference) {
+					$source = $capture->initializer->local_def();
+					if ($source instanceof ast_parameter_declaration && $source->mode !== passing_mode::readonly_reference)
+						$this->write_parameter($source);
+				} else {
+					$this->scratch->reserve();
+					$this->record->snapshot($provider->slot);
+				}
+			}
+			if (!$this->input($capture->initializer)) return false;
+		}
+		return true;
+	}
+
+	public function mutation_input(prepared_mutation $value): bool
+	{
+		$this->count_statement();
+		return $this->write_operation($value->mutation())
+			|| Generic_Routes::decline($value, 'element.destination_provider', __METHOD__, __LINE__);
+	}
+
+	/** A read only requests the projected member. Ordinary storage keeps its settled receiver. */
+	public function read_input(ast_name_expression|ast_field_expression|ast_this_expression $value): bool
+	{
+		if ($value->ordinary_storage()) return !$value instanceof ast_field_expression || $this->input($value->receiver);
+		if ($this->record) {
+			if ($value instanceof ast_field_expression && $value->receiver instanceof ast_index_expression)
+				return $this->projected_member($value);
+			$base = $value instanceof ast_field_expression ? $value->receiver : $value;
+			if (!$base instanceof ast_this_expression && !($base instanceof ast_name_expression && ($binding = $base->local_binding()) instanceof ast_local_binding))
+				return Generic_Routes::decline($value, 'element.record_base', __METHOD__, __LINE__);
+			if ($value instanceof ast_field_expression && isset($binding) && isset($this->row_snapshots[$binding->storage_id()]))
+				return $this->projected_member($value);
+			$this->record->read($base, $base !== $value ? $value->field : null);
+			return true;
+		}
+		if ($value instanceof ast_name_expression) {
+			$type = $value->type_def();
+			$bound = !$type instanceof generic_parameter_type;
+			if (!$bound && ($slot = array_search($type, $this->binders, true)) !== false) {
+				$this->storage($slot);
+				$bound = $this->whole || $type === $this->element;
+			}
+			return $bound && $value->local_binding() instanceof ast_local_binding
+				|| Generic_Routes::decline($value, 'element.name_binding', __METHOD__, __LINE__);
+		}
+		return $this->missing_input($value);
+	}
+
+	/** A projected read needs the selected receiver, key and element storage. */
+	public function indexed_input(ast_index_expression $value): bool
+	{
+		if ($value->ordinary_storage()) return $this->input($value->receiver) && $this->input($value->index);
+		if ($value->collection_call) return $this->invocation($value->collection_call);
+		if ($this->record) {
+			$base = $value->receiver;
+			$receiver = $base->type_def();
+			$layout = native_index_layout::of($receiver);
+			if ($layout === native_index_layout::table) {
+				$key = $value->index;
+				if (!$key->access->can_borrow(true)) {
+					$this->scratch->reserve();
+					if (!$this->record->snapshot_value($key->type_def(), $this->binders)) return false;
+				}
+				if (!$this->record->require_type($receiver->collection_element(), $this->binders))
+					return Generic_Routes::decline($value, 'element.table_key_or_element', __METHOD__, __LINE__);
+				if ($base instanceof ast_field_expression && $base->receiver instanceof ast_this_expression) {
+					if (!$this->projected_collection($base)) return Generic_Routes::decline($base, 'element.table_projection', __METHOD__, __LINE__);
+				} elseif (!$base instanceof ast_name_expression || !$base->local_binding() instanceof ast_parameter_declaration)
+					return Generic_Routes::decline($base, 'element.table_receiver', __METHOD__, __LINE__);
+			} elseif ($layout !== native_index_layout::dense || (!$base instanceof ast_name_expression && !$this->projected_collection($base))
+				|| !$this->record->require_slot($receiver->collection_element(), $this->binders))
+				return Generic_Routes::decline($value, 'element.indexed_slot', __METHOD__, __LINE__);
+			return $this->input($base) && $this->input($value->index);
+		}
+		if ($this->collection) {
+			$this->slot_access = true;
+			return $this->receiver_name($value->receiver) && $this->index($value->index)
+				|| Generic_Routes::decline($value, 'element.indexed_access', __METHOD__, __LINE__);
+		}
+		return $this->missing_input($value);
+	}
+}

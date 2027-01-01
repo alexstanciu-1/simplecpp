@@ -6,7 +6,35 @@ namespace scpp\compiler;
 /** Contextual keyed record invocation is discarded whenever its literal is prepared again. */
 abstract class ast_collection_literal extends ast_expression
 {
+	/** PROPERTIES */
 	public ?ast_data_construction $record_call = null;
+
+	/** PREP FACTS */
+	/** Prepared fact: ordinary construction and all of its ordered inputs were published. */
+	private bool $published = false;
+
+	/** METHODS */
+	public function publish_use(operation_requirements $inputs): bool
+	{
+		return $inputs->invocation($this);
+	}
+
+	public function publish_inputs(): void
+	{
+		$this->published = true;
+	}
+
+	public function inputs_published(): bool
+	{
+		return $this->published;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->published = false;
+		$this->record_call = null;
+	}
 
 	public function settle_record(ast_data_construction $call): void
 	{
@@ -151,6 +179,11 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 	}
 
 	/** METHODS */
+	public function publish_use(operation_requirements $inputs): bool
+	{
+		return $inputs->indexed_input($this);
+	}
+
 	public function ordinary_storage(): bool
 	{
 		return $this->receiver->ordinary_storage();
@@ -182,7 +215,7 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 	/** The checked native operation has no provider call. A bound observer also converts the saved key. */
 	public function observe_selector(Storage_Stability $proof): bool
 	{
-		return $this->index->observe_storage($proof)
+		return $proof->observe($this->index)
 			&& ($this->collection_call === null || $this->collection_call->preserves_selection($proof))
 			&& ($this->position_probe === null || $this->position_probe->preserves_selection($proof));
 	}

@@ -262,7 +262,7 @@ final class Llvm2_Renderer
 	private function result_layout(scalar_signature $s): Llvm2_Return
 	{
 		$layout = $this->records[$s->output] ?? null;
-		$direct = $layout && !$s->record_result && !$s->shared && $s->return_origin === null;
+		$direct = $layout && !$s->record_result && !$s->uses_element_result() && $s->return_origin === null;
 		return Llvm2_Return::layout($s, $direct ? $this->record_type($layout) : null);
 	}
 
@@ -348,8 +348,7 @@ final class Llvm2_Renderer
 		foreach ($fn->scratch_backing as $name => $backing) {
 			$descriptor = $fn->forwarded_storage[$name] ?? null;
 			if (!$record || $descriptor === null || isset($fn->staged_storage[$name])) continue;
-			$slot = $record->providers[$descriptor]->slot ?? null;
-			$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
+			$limit = $fn->scratch_bytes($descriptor);
 			$groups[$backing][$name] = [$limit > Generic_Capabilities::SLOT_BYTES ? $descriptor : null,
 				max(Generic_Capabilities::SLOT_BYTES, $limit)];
 		}
@@ -446,14 +445,12 @@ final class Llvm2_Renderer
 			}
 			if ($place->type === 'element') {
 				$id = $fn->forwarded_storage[$place->name] ?? null;
-				$slot = $id === null ? null : ($record?->providers[$id]->slot ?? null);
-				$limit = $slot === null ? Generic_Capabilities::SLOT_BYTES : $record->local_limit($slot);
-				if (!$record && $id !== null) $limit = $plan?->local_scratch_limit() ?? $limit;
+				$limit = $fn->scratch_bytes($id);
 				$staged = isset($fn->staged_storage[$place->name]);
 				if ($staged && $iteration_limit !== null) $limit = $iteration_limit;
 				$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
 				$reserved += $limit;
-				if ($plan && $reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
+				if (($plan || $fn->lexical_storage) && $reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
 				if ($staged) {
 					$slot = "%$place->name";
 					$text .= "  $slot.width = load i64, ptr %$id, align 8\n"
@@ -1101,6 +1098,10 @@ final class Llvm2_Renderer
 			$task = $this->function->task_frame;
 			if (isset($task?->projections[$step->result->name]) || isset($task?->output_projections[$step->result->name])) return '';
 			return $this->record_projection($step);
+		}
+		if ($step instanceof lowered_capture_descriptor) {
+			return $step->load ? "  %$step->descriptor = load ptr, ptr %{$step->slot->name}\n"
+				: "  store ptr %$step->descriptor, ptr %{$step->slot->name}\n";
 		}
 		if ($step instanceof lowered_method_binding) {
 			$this->imports[$this->identity($step->target)] = $step->target;

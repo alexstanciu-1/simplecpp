@@ -447,24 +447,23 @@ enum receiver_lifetime
 	case locked;
 }
 
-/** An operand may require a read or a delivered value with its own lifetime. */
-interface prepared_input_collector
+/** These producers finish publishing their inputs during ordinary preparation.
+ * Delivery to a particular destination can still require a physical operation. */
+trait published_inputs
 {
-	public function expression(ast_expression $value): bool;
-	public function delivery(ast_expression $value): bool;
+	public function inputs_published(): bool
+	{
+		return true;
+	}
 }
 
 /** Literal producers can prove that evaluating and discarding their value loses no observable work. */
 trait literal_evaluation
 {
+	use published_inputs;
+
 	/** Evaluation may fail but must leave any previously selected inline storage in place. */
 	public function observe_storage(Storage_Stability $proof): bool
-	{
-		return true;
-	}
-
-	/** Literal evaluation has no operand bindings. Copy and cleanup may still have effects. */
-	public function collect_inputs(prepared_input_collector $inputs): ?bool
 	{
 		return true;
 	}
@@ -677,11 +676,10 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return $proof->effect(storage_effect::unknown);
 	}
 
-	/** Report ordinary operands in source order. Null requires a separate physical operation.
-	 * Collection visits every possible edge without evaluating any of them. */
-	public function collect_inputs(prepared_input_collector $inputs): ?bool
+	/** An unclassified producer must still provide a physical binding. */
+	public function inputs_published(): bool
 	{
-		return null;
+		return false;
 	}
 
 	/** A known result alone says nothing about operand effects, failure or retirement. */
@@ -739,6 +737,11 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		$this->type_def = null;
 		$this->constant = null;
 		$this->constant_known = false;
+	}
+
+	public function publish_use(operation_requirements $inputs): bool
+	{
+		return $inputs->missing_input($this);
 	}
 }
 

@@ -148,7 +148,7 @@ trait Lowered_Control
 		scalar_place $slot, type_definition $type, ?ast_local_binding $local = null, ?string $member = null): int|string
 	{
 		if ($local !== null) {
-			$destination = self::destination_provider($local);
+			$destination = $this->destination_provider($local);
 			return $this->integer_mutation($write, $slot, $type, $destination ?? $this->iteration_destination($local), $destination !== null);
 		}
 		if ($this->integer_element($type)) return $this->integer_mutation($write, $slot, $type, null, false, $member);

@@ -29,9 +29,10 @@ final class projection_binding
 
 	/** STATIC METHODS */
 	/** Resolve a prepared obligation without modifying the signature or the declaration. */
-	public static function resolve(shared_generic_plan $plan, physical_projection $reference, type_definition $type,
-		bool $result, bool $forward_buffer = false): self
+	public static function resolve(projection_requirement $demand, bool $forward_buffer = false): self
 	{
+		$reference = $demand->reference;
+		$type = $demand->type;
 		$projection = $reference->kind;
 		if (in_array($projection, [generic_projection::storage, generic_projection::element, generic_projection::delivery, generic_projection::stride], true)
 			&& generic_collection_layout::of($type) === generic_collection_layout::compact) {
@@ -46,14 +47,14 @@ final class projection_binding
 		return match ($projection) {
 			generic_projection::member => self::member($type, $reference->member),
 			generic_projection::hashing => self::provider(descriptor_role::key_hash, generic_call_binding::equality_provider($type)),
-			generic_projection::equality => self::equality($plan, $type),
+			generic_projection::equality => self::equality($demand, $type),
 			generic_projection::presence => self::provider(descriptor_role::presence, Element_Provider::presence($type)),
 			generic_projection::initialize => $type instanceof record_type_definition
-				? self::element($plan, $type, false, descriptor_role::initialize)
+				? self::element($demand, $type, false, descriptor_role::initialize)
 				: self::provider(descriptor_role::initialize, generic_collection_layout::of($type)->value),
 			generic_projection::table => self::table($type),
 			generic_projection::entry => $type->normalized_word_table() ? self::provider(descriptor_role::element, 'i64')
-				: self::element($plan, $type->collection_element(), false),
+				: self::element($demand, $type->collection_element(), false),
 			generic_projection::transfer => ($type instanceof private_value_transfer_type && Lowered_Declarations::owned_text_storage($type))
 				|| Element_Provider::composed_record($type)
 				? self::provider(descriptor_role::buffer, compact_buffer::slot($type)) : new self(null),
@@ -63,13 +64,13 @@ final class projection_binding
 				Physical_Storage::compact_text_cell($type, true) ? 'shared' : compact_buffer::slot($type)),
 			generic_projection::inline_codec => Physical_Storage::compact_text_cell($type, true)
 				? self::provider(descriptor_role::inline_codec, 'text') : new self(null),
-			generic_projection::stride => self::element($plan, $type, false),
+			generic_projection::stride => self::element($demand, $type, false),
 			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
 				&& Resolved_Value::shared_payload($type)?->required === $type ? self::provider(descriptor_role::required, 'shared')
-				: self::element($plan, $type instanceof enum_type_definition ? $type->storage() : $type, $result && !$plan->fixed_result),
+				: self::element($demand, $type instanceof enum_type_definition ? $type->storage() : $type, $demand->result),
 			// Exact closed words already have a complete LLVM lifetime provider.
 			generic_projection::storage => Physical_Storage::direct_field_word($type)
-				? self::element($plan, $type, false) : self::storage($type),
+				? self::element($demand, $type, false) : self::storage($type),
 		};
 	}
 
@@ -97,10 +98,10 @@ final class projection_binding
 		return new self(new lowered_descriptor($role, $slot));
 	}
 
-	private static function equality(shared_generic_plan $plan, type_definition $type): self
+	private static function equality(projection_requirement $demand, type_definition $type): self
 	{
 		$kind = generic_call_binding::equality_provider($type);
-		if ($plan->record?->has_sparse() && $kind === 'word') return self::provider(descriptor_role::key_equal, 'word');
+		if ($demand->sparse_equality && $kind === 'word') return self::provider(descriptor_role::key_equal, 'word');
 		return self::provider(descriptor_role::equality, $kind === 'optional' ? carrier_storage::direct_name($type) : $kind);
 	}
 
@@ -113,7 +114,7 @@ final class projection_binding
 	}
 
 	/** Aggregate slots retain their physical type through the result reload. */
-	private static function element(shared_generic_plan $plan, type_definition $type, bool $result,
+	private static function element(projection_requirement $demand, type_definition $type, bool $result,
 		descriptor_role $role = descriptor_role::element): self
 	{
 		if ($slot = Element_Provider::managed_slot($type)) return self::provider($role, $slot);
@@ -127,8 +128,8 @@ final class projection_binding
 		if ($kind = Scalar_Function_Lowering::collection_slot($type)) return self::provider($role, $kind);
 		if ($owner = Lowered_Declarations::sequence_handle($type)) return self::provider($role, $owner->value);
 		if ($type instanceof record_type_definition && Lowered_Declarations::managed_record($type)) {
-			if ($plan->storage_only || Element_Provider::record_transfer($type)
-				|| ($plan->record?->has_members() && vector_storage_kind::plain_slot($type, true))) {
+			if ($demand->whole_storage || Element_Provider::record_transfer($type)
+				|| ($demand->members && vector_storage_kind::plain_slot($type, true))) {
 				$kind = 'r_' . Lowered_Declarations::symbol($type->declaration->name());
 				return new self(new lowered_descriptor($role, $kind), managed_output: $result, output: $result ? $kind : null);
 			}

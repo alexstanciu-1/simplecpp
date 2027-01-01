@@ -190,7 +190,7 @@ final class structured_unit
 	public function collect_shared(scalar_function $body): void
 	{
 		$this->requirements->body($body);
-		$parameters = $body->shared_calls ? ($body->signature->shared?->projections() ?? []) : [];
+		$parameters = $body->shared_calls ? ($body->signature->shared?->projections() ?? $body->lexical_projections) : [];
 		$layouts_interned = false;
 		foreach ($body->shared_calls as $call) {
 			$this->requirements->shared_call($call, $parameters);

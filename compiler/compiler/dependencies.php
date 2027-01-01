@@ -299,9 +299,10 @@ final class Dependency_Watches
 	/** Body-only edits can change the guarantee without invalidating the caller's signature watch. */
 	public function validate_projection_calls(): void
 	{
+		$verified = [];
 		foreach ($this->projection_calls as $sites) {
 			foreach ($sites as $call) {
-				if (!$call->preserves_projection()) {
+				if (!self::preserves_projection($call, $verified)) {
 					throw new diagnostic($call->source(), $call->byte_start(),
 						'Cannot prove the selected element survives the call to ' . $call->name . '()');
 				}
@@ -505,6 +506,47 @@ final class Dependency_Watches
 			}
 		}
 		return false;
+	}
+
+	/** STATIC METHODS */
+	/** Follow only published obligations reachable from a live selection. An active
+	 * edge is a cycle without a settled guarantee. Rebuild the memo after every edit.
+	 * @param array<int,bool> $verified */
+	private static function preserves_projection(ast_call_expression $call, array &$verified /** array<int,bool> */): bool
+	{
+		$body = $call->projection_body();
+		if (!$body) return false;
+		if (!$body->projection_calls) return true;
+		$stack = [$body];
+		$next = [0];
+		while ($stack) {
+			$depth = count($stack) - 1;
+			$current = $stack[$depth];
+			$id = spl_object_id($current);
+			if (!$next[$depth]) {
+				if (isset($verified[$id])) {
+					if (!$verified[$id]) return false;
+					array_pop($stack);
+					array_pop($next);
+					continue;
+				}
+				$verified[$id] = false;
+			}
+			$edge = $current->projection_calls[$next[$depth]++] ?? null;
+			if (!$edge) {
+				$verified[$id] = true;
+				array_pop($stack);
+				array_pop($next);
+				continue;
+			}
+			$callee = $edge->projection_body($current->parent);
+			if (!$callee) return false;
+			if ($callee->projection_calls) {
+				$stack[] = $callee;
+				$next[] = 0;
+			}
+		}
+		return true;
 	}
 }
 

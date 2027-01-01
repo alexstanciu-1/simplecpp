@@ -347,14 +347,14 @@ final class Runtime_Requirements
 			$this->need('authored-root-result', $signature->name);
 		} elseif ($signature->output === 'result_string' && (!$signature->async || (async_task_binding::cooperative_words() && $signature->direct_task_staging()))
 			&& $signature->return_origin === null
-			&& !$signature->shared && $this->provides('authored-result-string')) {
+			&& !$signature->uses_element_result() && $this->provides('authored-result-string')) {
 			$this->authored_text_result();
 		} elseif (($word = lowered_word_result::tryFrom($signature->output)) !== null
 			&& (!$signature->async || (async_task_binding::cooperative_words() && $signature->direct_task_staging()))
 			&& $signature->return_origin === null
-			&& !$signature->shared && $this->provides($word->service())) {
+			&& !$signature->uses_element_result() && $this->provides($word->service())) {
 			$this->need($word->service());
-		} elseif ($signature->async || $signature->return_origin !== null || $signature->shared
+		} elseif ($signature->async || $signature->return_origin !== null || $signature->uses_element_result()
 			|| !$this->authored_boxed_result($signature->output)) {
 			$this->storage($signature->output, $layouts, $signature->buffers['result'] ?? null);
 		}

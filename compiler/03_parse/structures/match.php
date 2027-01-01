@@ -77,6 +77,8 @@ abstract class ast_selection_expression extends ast_expression
 /** A conditional expression with two alternative results. */
 final class ast_ternary_expression extends ast_selection_expression
 {
+	use published_inputs;
+
 	/** CONSTANTS */
 	/** Between xor and coalescing in the common expression grammar. */
 	public const int PRECEDENCE = 1;
@@ -96,12 +98,6 @@ final class ast_ternary_expression extends ast_selection_expression
 	}
 
 	/** METHODS */
-	public function collect_inputs(prepared_input_collector $inputs): ?bool
-	{
-		return $inputs->expression($this->condition) && (!$this->when_true || $inputs->delivery($this->when_true))
-			&& $inputs->delivery($this->when_false);
-	}
-
 	/** Selection stays lazy. No arm may relocate an already selected place. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{
@@ -122,6 +118,8 @@ final class ast_ternary_expression extends ast_selection_expression
 /** One lazy selection; the syntax inventory owns arms, with no retained label index or prepared tree. */
 final class ast_match_expression extends ast_selection_expression
 {
+	use published_inputs;
+
 	/** PROPERTIES */
 	public private(set) ast_expression $subject;
 	/** @var ast_match_arm[] Owning arms in written order, including erroneous duplicate labels/defaults. */
@@ -142,17 +140,6 @@ final class ast_match_expression extends ast_selection_expression
 	}
 
 	/** METHODS */
-	/** Collect possible labels and delivered results without evaluating an arm. */
-	public function collect_inputs(prepared_input_collector $inputs): ?bool
-	{
-		if (!$inputs->expression($this->subject)) return false;
-		foreach ($this->arms as $arm) {
-			foreach ($arm->labels as $label) if (!$inputs->expression($label)) return false;
-			if (!$inputs->delivery($arm->result)) return false;
-		}
-		return true;
-	}
-
 	/** Only scalar comparisons and effect-proven results can preserve an enclosing slot. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{

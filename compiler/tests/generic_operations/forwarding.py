@@ -141,7 +141,7 @@ function outer<T>(T $x):T { return relay<T>($x); }
 return outer<int>(8);
 """
     error = check(work / 'chain', sdk, chain)
-    assert 'element.local_type' in error, error
+    assert 'element.callback_signature' in error, error
     assert 'outer<T=int64>' in error and 'outer -> relay -> guarded' in error, error
     assert 'main.phs:5:' in error and 'main.phs:2:' in error, error
     print('LLVM 2' if sdk else 'C++', 'recursive, permuted, repeated and independent forwarding passed')

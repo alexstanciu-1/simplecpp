@@ -3,9 +3,49 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** One substituted demand. A writable argument never selects the result representation. */
+final class projection_requirement
+{
+	public function __construct(public private(set) physical_projection $reference,
+		public private(set) type_definition $type, public private(set) bool $result,
+		public private(set) bool $whole_storage, public private(set) bool $members,
+		public private(set) bool $sparse_equality)
+	{
+	}
+}
+
 /** Derive the ordered private signature from the current graph without caching a partial child. */
 final class Generic_Requirements
 {
+	/** Resolve a declaration path or a free collection role against this application. */
+	public static function source(shared_generic_plan $plan, ast_function_declaration|generic_call_binding $header,
+		physical_projection $reference): type_definition
+	{
+		$slot = $reference->slot;
+		if ($plan->record) return record_projection::provider_type($header, $slot, $reference->kind);
+		if ($plan->collection === generic_collection_projection::table) {
+			$table = $header instanceof generic_call_binding ? $header->parameter_type(0) : $header->parameters[0]->type_def();
+			if ($reference->table_input()) return $table;
+			return $slot === 0 ? $table->collection_element() : $table->collection_key();
+		}
+		$binders = record_projection::binders($header);
+		if ($plan->vector_output && $slot === count($binders)) return $header->return_type_def();
+		if (isset($binders[$slot])) return $binders[$slot];
+		$input = array_search($slot, $plan->inputs, true);
+		if ($input === false) throw new \LogicException('Unbound physical parameter');
+		return $header instanceof generic_call_binding ? $header->parameter_type($input) : $header->parameters[$input]->type_def();
+	}
+
+	/** A free table binds its physical value at position zero, independently of declaration order. */
+	public static function bind(shared_generic_plan $plan, physical_projection $reference, type_definition $type): projection_requirement
+	{
+		$result = !$plan->record && $plan->collection === generic_collection_projection::table ? 0 : $plan->result;
+		$delivery = !$plan->fixed_result && $reference->destination === null
+			&& ($reference->slot === $result || $reference->slot === 'result');
+		return new projection_requirement($reference, $type, $delivery, $plan->storage_only,
+			$plan->record?->has_members($reference->slot) ?? false, $plan->record?->has_sparse() ?? false);
+	}
+
 	/** @return array<string,physical_projection> Stable descriptor names in binder order. */
 	public static function ordered(shared_generic_plan $plan): array
 	{

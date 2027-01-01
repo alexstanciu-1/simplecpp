@@ -24,6 +24,7 @@ trait Lowered_Field_Places
 	private array $field_places = [];
 	/** @var array<string,physical_projection> Ordered signature of this body, including parameter overrides. */
 	private array $body_projections = [];
+	private ?record_projection $lexical_storage = null;
 	/** @var array<int|string,type_definition> Canonical parameters and their nested positions. */
 	private array $binders = [];
 	/** @var array<string,ast_function_declaration> Current publication, independent of cached call syntax. */
@@ -38,6 +39,7 @@ trait Lowered_Field_Places
 			$storage = match ($fixed) {
 				null => 'element',
 				'text' => 'string',
+				'ordinary' => $this->ordinary_input_storage($fn->parameters[$source]->type_def()),
 				'closed' => $this->closed_collection_storage($fn->parameters[$source]),
 				default => 'i64',
 			};
@@ -45,6 +47,24 @@ trait Lowered_Field_Places
 			if ($field === null) $this->locals[$id] = $place;
 			else $this->field_places[$id][$field] = $place;
 		}
+	}
+
+	/** Reuse the addressable local layout on both sides of the projected call. */
+	private function ordinary_input_storage(type_definition $type): string
+	{
+		return Lowered_Declarations::addressable_word($type) ?? Lowered_Declarations::scalar_storage($type)
+			?? $this->declarations->layout($type, $this->function, true)->name;
+	}
+
+	/** Preserve an exact borrow or construct an independent caller-owned value before later operands. */
+	private function ordinary_input_place(type_definition $type, passing_mode $mode, ast_expression $value, int $conversion /** uint16 */): scalar_place
+	{
+		if ($mode !== passing_mode::value && $value->access->can_borrow(true)) return $this->reference($value);
+		if ($mode === passing_mode::reference) Scalar_Lowering::unsupported($value);
+		if (Resolved_Value::record_layout($type) === $type) return $this->snapshot_record($type, $value);
+		$place = $this->function->place($this->ordinary_input_storage($type));
+		$this->function->store($place, $this->word_operand($type, $value, $conversion));
+		return $place;
 	}
 
 	/** A closed collection lends its ordinary owner and keeps the caller's lifetime. */
@@ -307,66 +327,73 @@ trait Lowered_Field_Places
 		}, $result);
 	}
 
+	/** Find the published symbolic owner even when this site has a concrete signature bridge. */
+	private function forwarded_owner(ast_call_expression $site): ?ast_function_declaration
+	{
+		$fn = $site->implementation();
+		$origin = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : ($fn->generic_method_origin ?? $fn->generic_origin ?? null);
+		$name = $fn instanceof generic_call_binding ? $fn->name() : $origin?->name();
+		return $name === null ? null : ($this->shared_owners[$name] ?? $origin);
+	}
+
 	/** Rebind the existing prepared call in declaration order after evaluation in written order.
 	 * @param array<string,scalar_place> $out
 	 * @param array<string,scalar_place>|null $receiver
 	 * @param array<int,scalar_place> $saved Previously evaluated operands keyed by source position.
 	 */
 	private function forward_places(ast_call_expression $site, array $out, ?scalar_place $to, ?array $receiver = null,
-		array $saved /** map<uint32,scalar_place> */ = []): void
+		array $saved /** map<uint32,scalar_place> */ = [], ?scalar_signature $ordinary = null): void
 	{
 		$fn = $site->implementation();
-		$name = $fn instanceof generic_call_binding ? $fn->name() : ($fn->generic_method_origin ?? $fn->generic_origin)->name();
-		$owner = $this->shared_owners[$name] ?? $fn->generic_family->declaration();
+		$owner = $this->forwarded_owner($site);
 		$plan = $owner->shared_plan;
-		$types = record_projection::body_binders($fn);
 		$providers = [];
 		foreach ($plan->value_projections() as $reference) {
 			$slot = $reference->slot;
 			$kind = $reference->kind;
 			// A free table numbers its physical value and key independently of declaration order.
 			if (!$reference->table_input()) {
-				$actual = !$plan->record && $fn instanceof generic_call_binding && is_int($slot)
-					? $fn->descriptor_type($plan, $slot) : ($types[$slot] ?? Physical_Storage::fixed_provider($slot));
-				$position = $actual ? Physical_Storage::binding_position($actual, $this->binders) : null;
+				$actual = Generic_Requirements::source($plan, $fn, $reference);
+				$position = Physical_Storage::binding_position($actual, $this->binders);
 				if ($fixed = record_projection::closed_provider($reference, $position, $actual)) {
-					$providers[] = projection_binding::resolve($plan, $reference, $fixed, false)->descriptor;
+					$providers[] = projection_binding::resolve(Generic_Requirements::bind($plan, $reference, $fixed))->descriptor;
 					continue;
 				}
 			}
-			if ($kind === generic_projection::hashing || $kind === generic_projection::equality || $kind === generic_projection::presence || $kind === generic_projection::transfer) {
-				$types[$slot] ??= record_projection::provider_type($fn, $slot, $kind);
-			}
 			if ($kind === generic_projection::member) {
-				$parent = Physical_Storage::binding_position($types[$slot], $this->binders);
+				$parent = Physical_Storage::binding_position($actual, $this->binders);
 				$providers[] = record_projection::member_name($parent, $reference->member);
 			} elseif ($reference->table_input()) {
-				if (!$plan->record) $policy = $this->table_policy($site->arguments[0]);
-				elseif (is_int($slot)) $policy = $this->table_policy($site->arguments[$slot]);
-				else $policy = $this->function->signature->shared->record->tables[$slot];
+				$parameter = $plan->record ? $slot : 0;
+				if (is_int($parameter)) {
+					$written = isset($site->named) ? array_search($parameter, $site->named->slots, true) : $parameter;
+					if ($written === false) throw new \LogicException('Unbound table input');
+					$policy = $this->table_policy($site->arguments[$written]);
+				} else $policy = $this->function->signature->shared->record->tables[$parameter];
 				$providers[] = $kind === generic_projection::table ? $policy : "entry_$policy";
 			} elseif ($kind === generic_projection::initialize) {
-				$providers[] = $types[$slot] === ($this->binders['result'] ?? null) ? 'init' : $this->descriptor_for($types[$slot]);
+				$providers[] = $actual === ($this->binders['result'] ?? null) ? 'init' : $this->descriptor_for($actual);
 			} elseif ($kind === generic_projection::delivery && is_int($slot)) {
-				$providers[] = $this->projection_name($types[$slot], $kind) ?? $this->descriptor_for($types[$slot]);
-			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::presence) $providers[] = $this->projection_name($types[$slot], $kind)
+				$providers[] = $this->projection_name($actual, $kind) ?? $this->descriptor_for($actual);
+			} elseif ($kind === generic_projection::hashing || $kind === generic_projection::presence) $providers[] = $this->projection_name($actual, $kind)
 				?? throw new \LogicException("Unbound $kind->name");
-			elseif ($kind === generic_projection::equality) $providers[] = $this->equality_for($types[$slot]);
-			elseif ($kind === generic_projection::transfer) $providers[] = $this->projection_name($types[$slot], $kind)
+			elseif ($kind === generic_projection::equality) $providers[] = $this->equality_for($actual);
+			elseif ($kind === generic_projection::transfer) $providers[] = $this->projection_name($actual, $kind)
 				?? throw new \LogicException('Unbound private transfer');
 			elseif (($kind === generic_projection::buffer) && $plan->record?->is_sparse($slot)) {
 				$providers[] = 'layout' . $slot;
 			}
 			elseif (in_array($kind, [generic_projection::buffer, generic_projection::inline_buffer], true))
-				$providers[] = $this->buffer_layout(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind),
+				$providers[] = $this->buffer_layout($actual,
 					$kind === generic_projection::inline_buffer);
 			elseif ($kind === generic_projection::inline_codec)
-				$providers[] = $this->buffer_codec(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind));
-			elseif ($kind === generic_projection::stride) $providers[] = $this->slot_stride(is_int($slot) ? $types[$slot] : record_projection::provider_type($fn, $slot, $kind));
-			elseif (!$plan->record && $fn instanceof generic_call_binding) $providers[] = $this->descriptor_for($fn->descriptor_type($plan, $slot));
-			else $providers[] = isset($types[$slot]) ? $this->descriptor_for($types[$slot]) : "d$slot";
+				$providers[] = $this->buffer_codec($actual);
+			elseif ($kind === generic_projection::stride) $providers[] = $this->slot_stride($actual);
+			else $providers[] = $this->descriptor_for($actual);
 		}
-		$ordered = $owners = [];
+		$ordered = $owners = $staged_records = [];
+		$last_effect = $plan->record?->fixed_references
+			? $this->staged_record_boundary($site, null, $owner, $fn instanceof generic_call_binding ? $fn : null) : null;
 		if ($receiver !== null) $ordered['this'] = $receiver;
 		elseif ($site->receiver) $ordered['this'] = $this->field_source($site->receiver);
 		foreach ($site->arguments as $i => $argument) {
@@ -375,8 +402,16 @@ trait Lowered_Field_Places
 				$ordered[$slot] = $saved[$i];
 				continue;
 			}
+			if ($staged_records && $i === $last_effect && $argument->type_def()->cpp_trivial_value())
+				$this->move_staged_arguments($staged_records, $ordered);
 			$parameter = $owner->parameters[$slot];
 			$input = $fn instanceof generic_call_binding ? $fn->parameter_type($slot) : $fn->parameters[$slot]->type_def();
+			if ($plan->record?->ordinary_input($slot)) {
+				$ordered[$slot] = $this->ordinary_input_place($input, $parameter->mode, $argument, $site->conversion($i));
+				if ($parameter->mode === passing_mode::value && $last_effect !== null && $this->observable_staging_copy($input))
+					$staged_records[$slot] = [$input, $ordered[$slot]];
+				continue;
+			}
 			// A closed Integer must agree with the exact-width descriptor passed to the child.
 			if ($parameter->mode === passing_mode::value && Physical_Storage::narrow_integer_input($input)) {
 				$ordered[$slot] = $this->physical_input($input, $argument, $site->conversion($i));
@@ -413,6 +448,7 @@ trait Lowered_Field_Places
 				}
 			}
 		}
+		if ($staged_records) $this->move_staged_arguments($staged_records, $ordered);
 		if ($plan->record) {
 			$ordered['out'] = $out;
 			$inputs = [];
@@ -421,9 +457,11 @@ trait Lowered_Field_Places
 			ksort($ordered);
 			$inputs = array_values($ordered);
 		}
-		$signature = new scalar_signature($plan->name, array_fill(0, count($inputs), 'view'), null, $to === null, output: $to?->type ?? 'i64');
+		$signature = $ordinary ?? new scalar_signature($plan->name, array_fill(0, count($inputs), 'view'), null, $to === null, output: $to?->type ?? 'i64');
 		if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
 		$signature->forward_providers($plan, $providers);
-		$this->function->define(scalar_opcode::call, $inputs, $signature, $to);
+		if ($ordinary && !$signature->indirect_result() && !$signature->string_result() && !$signature->owner_result()) {
+			$this->function->store($to, $this->function->define(scalar_opcode::call, $inputs, $signature));
+		} else $this->function->define(scalar_opcode::call, $inputs, $signature, $to);
 	}
 }

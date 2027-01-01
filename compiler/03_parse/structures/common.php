@@ -126,6 +126,11 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	}
 
 	/** METHODS */
+	public function publish_use(operation_requirements $inputs): bool
+	{
+		return $inputs->read_input($this);
+	}
+
 	/** Snapshot the latest write or initializer; unknown suppresses stale facts after borrowing or through aliases. */
 	public function settle_local(ast_local_binding $local, ?local_scalar_fact $write = null, bool $unknown = false, ?type_definition $view = null): void
 	{
@@ -228,6 +233,14 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 		return $this->access->can_borrow(true) ? $this->local_binding() : null;
 	}
 
+	/** A resolved nonlocal constant has no parameter slot. A folded local may
+	 * still name a projected address and must retain that binding. */
+	public function inputs_published(): bool
+	{
+		if ($this->binding instanceof symbol_entry) return $this->binding->declaration() instanceof ast_constant_declaration;
+		return !$this->local_binding() && $this->constant_known();
+	}
+
 	public function ordinary_storage(): bool
 	{
 		return $this->local_binding()?->ordinary_storage() ?? false;
@@ -304,8 +317,6 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 	/** PREP FACTS */
 	/** Prepared fact: a shared body can give this local ordinary contiguous storage and ordinary cleanup. */
 	public private(set) bool $ordinary_storage = false;
-	/** Prepared fact: a closed result may still evaluate projected operands. */
-	public private(set) bool $collect_initializer = false;
 	/** Prepared fact: canonical local type; null until successful declaration preparation or after reset. */
 	protected ?type_definition $type_def = null;
 	/** Prepared fact: initializer payload; known null is distinguished by constant_known. */
@@ -373,15 +384,14 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 		$this->constant = null;
 		$this->constant_known = false;
 		$this->initialization = null;
-		$this->ordinary_storage = $this->collect_initializer = false;
+		$this->ordinary_storage = false;
 	}
 
 	/** Select only after the initializer, implicit construction and conversion have settled. */
-	public function use_ordinary_storage(bool $collect_initializer): void
+	public function use_ordinary_storage(): void
 	{
 		$this->initialization();
 		$this->ordinary_storage = $this::class === self::class;
-		$this->collect_initializer = $collect_initializer;
 	}
 
 	/** Attach the approved initialization facts after source preparation and conversion checks succeed. */
@@ -502,6 +512,16 @@ abstract class ast_reset_statement extends ast_storage_write
 	{
 		parent::reset_preparation();
 		$this->intent = null;
+	}
+
+	/** Dropping a slot's ownership need not destroy its last referent. */
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		if ($this->intent === reset_intent::release) return $proof->effect(storage_effect::release);
+		if ($this->intent === reset_intent::restore_collection_before_release
+			|| ($this->intent === reset_intent::restore_default && Collection_Roles::mask($this->local_def()->type_def())))
+			return $proof->effect(storage_effect::replace);
+		return $proof->effect(storage_effect::unknown);
 	}
 
 	abstract public function prepare_reset(ast_local_binding $local): void;

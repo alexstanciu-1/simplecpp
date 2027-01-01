@@ -18,11 +18,14 @@ forwarding chain, including repeated actuals and a changed recursive binder.
 A record bridge adapts the selected destination without replaying selectors.
 
 
-For shared bodies, an expression whose only requirements come from its
-operands implements `collect_inputs()` on the existing producer. Use
-`expression()` for a read and `delivery()` for an arm delivering a result.
-Visit each possible edge for preparation. The lowering path keeps the
-source's short-circuit order. A literal has no inputs. Returning null
-leaves a separate physical obligation to be resolved, such as a presence
-provider, a checked binder conversion or storage for a replacement.
-A failed collection must never be treated as an empty obligation.
+For shared bodies, publish operand requirements during ordinary preparation.
+Call `publish_input()` for a settled read and pass `delivery: true` for an arm
+delivering a value. Include every possible edge once. An Elvis condition
+supplies the true result directly, and a comparison chain reuses its middle
+operand. Lowering still evaluates only the selected runtime edges.
+
+Use `published_inputs` only when the producer has discharged all its input
+requirements, including any binding-specific operations. A literal has no
+inputs. A folded local may still require an address. The consumer remains
+responsible for delivery to its destination. Missing evidence retires the
+shared candidate while source checking and storage proofs continue.

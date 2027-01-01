@@ -71,7 +71,7 @@ return 8;"""
     error = check(work / 'operation', sdk, source)
     assert 'main.phs:6:4:' in error and 'main.phs:3:' in error, error
     assert 'Unavailable shared implementation for Wrapper::guarded<A=int64, B=string>' in error, error
-    reason = 'element.local_type'
+    reason = 'element.callback_signature'
     assert reason in error, error
     relay = '    public function read<B>(B $x):B { return $this->guarded<B>($x); }'
     chain = source.replace('    public function guarded', relay + '\n    public function guarded').replace('$b->guarded', '$b->read')

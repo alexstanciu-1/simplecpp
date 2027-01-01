@@ -152,6 +152,8 @@ final class ast_interpolation_expression extends ast_expression implements ast_i
 /** Ordered text and local references that produce one owned string, e.g. "Hello $name". */
 final class ast_interpolated_string extends ast_expression
 {
+	use published_inputs;
+
 	/** @var ast_interpolation_part[] */
 	public private(set) array $parts /** list<ast_interpolation_part> */;
 

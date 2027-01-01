@@ -86,7 +86,7 @@ foreach ([$role, $capturing, $explicit, $role,
 		$resident->run();
 	} catch (scpp\compiler\diagnostic|scpp\compiler\diagnostic_group $error) {
 		if (!in_array($i, [1,4,6], true) || $before !== $contents("$root/routes")) throw $error;
-		if ($i === 1 && !str_contains($error->getMessage(), 'element.local_type')) throw $error;
+		if ($i === 1 && !str_contains($error->getMessage(), 'element.callback_signature')) throw $error;
 		if ($i === 4 && !str_contains($error->getMessage(), 'appendable')) throw $error;
 		continue;
 	}

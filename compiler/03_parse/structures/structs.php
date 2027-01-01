@@ -483,6 +483,11 @@ abstract class ast_construction_expression extends ast_invocation_expression
 	}
 
 	/** METHODS */
+	public function publish_use(operation_requirements $inputs): bool
+	{
+		return $inputs->invocation($this);
+	}
+
 	/** @param list<ast_expression> $arguments */
 	protected function attach_arguments(array $arguments): void
 	{
@@ -697,6 +702,11 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 	}
 
 	/** METHODS */
+	public function publish_use(operation_requirements $inputs): bool
+	{
+		return $inputs->read_input($this);
+	}
+
 	/** Clear field projection and its use-specific facts before re-preparing the expression. */
 	public function reset_preparation(): void
 	{
@@ -826,6 +836,8 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 /** A PHP ?-> guards member access and any consecutive checked indices. */
 final class ast_nullsafe_member extends ast_expression
 {
+	use published_inputs;
+
 	/** PROPERTIES */
 	public private(set) ast_chain_site $operand;
 	/** Prepared enum helper for a guarded case property; null for ordinary member access. */
@@ -1005,6 +1017,11 @@ final class ast_this_expression extends ast_expression
 	{
 		return $proof->interval === storage_interval::invocation && $proof->effect(storage_effect::read);
 	}
+	public function publish_use(operation_requirements $inputs): bool
+	{
+		return $inputs->read_input($this);
+	}
+
 }
 
 /** Constructor-only base initialization; omitted syntax means default base initialization. */

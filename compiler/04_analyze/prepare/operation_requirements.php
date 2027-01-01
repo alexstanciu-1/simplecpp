@@ -5,17 +5,46 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/scratch_requirements.php';
 
-/** Collect physical obligations of prepared operations for one symbolic body.
- * No expression dispatch or capability decisions belong here. Only the settled
+require_once __DIR__ . '/input_requirements.php';
+require_once __DIR__ . '/call_requirements.php';
+require_once __DIR__ . '/storage_requirements.php';
+require_once __DIR__ . '/signature_requirements.php';
+
+/** Collect physical obligations at committed operations. Only the settled
  * range requirements and ordered bindings are published to callers. */
 final class operation_requirements
 {
+	use Input_Requirements, Call_Requirements, Storage_Requirements, Signature_Requirements;
+
 	/** PROPERTIES */
+	private ?native_index_storage_type $vector_output = null;
+	private bool $whole = false;
+	private bool $worker_values = true;
+	/** @var array<int,true> Body-local ordinals whose complete row lives in a descriptor snapshot. */
+	private array $row_snapshots = [];
+	private int $cost = 0;
+	private bool $replacement = false;
+	/** @var array<int,true> Symbolic table types with writes in this body. */
+	private array $entries = [];
+	private bool $insertion = false;
+	private bool $slot_access = false;
+	private bool $buffer_layout = false;
+	private bool $traversal = false;
+	private bool $removal = false;
+	private bool $key_snapshot = false;
+	/** @var array<int,type_definition> Hash iteration keys in this preparation. */
+	private array $iteration_keys = [];
+	private bool $equality = false;
+	private bool $presence = false;
+	private bool $saved_return = false;
+
 	public private(set) shared_scratch $scratch;
 	/** @var list<generic_call_edge> Ordered substitutions at each prepared call. */
 	public private(set) array $edges = [];
 	/** @var list<array{?type_definition,ast_expression}> Null denotes the declaring function's return type. */
 	private array $constants = [];
+	/** @var array<int,array{?type_definition,ast_cast_expression}> First use of each provider. Zero denotes an unsupported transport. */
+	public private(set) array $cast_providers = [];
 	/** @var list<int> Storage operations needing a descriptor. */
 	public private(set) array $required = [];
 	/** @var list<int> Private copies in a plain relay if a child later requires projections. */
@@ -24,12 +53,23 @@ final class operation_requirements
 	public private(set) array $writes = [];
 
 	/** CONSTRUCTOR */
-	public function __construct()
+	/** @param list<type_definition> $binders */
+	private function __construct(private type_definition $element, private array $binders, private ?type_definition $collection, private ?record_projection $record = null)
 	{
 		$this->scratch = new shared_scratch();
 	}
 
 	/** METHODS */
+	public function count_statement(): void
+	{
+		++$this->cost;
+	}
+
+	public function exclude_worker(): void
+	{
+		$this->worker_values = false;
+	}
+
 	public function storage(int $position /** uint32 */): void
 	{
 		$this->required[] = $position;
@@ -52,10 +92,27 @@ final class operation_requirements
 		$this->writes[$parameter->id] = true;
 	}
 
-	/** Only a checked conversion can restrict a binder. Word operands and compound RHS values stay independent. */
-	public function constant_range(ast_expression $value, ?type_definition $target): void
+	/** The selected conversion identifies the descriptor side. Keep the complete
+	 * operation so carrier extraction cannot be mistaken for a plain word cast. */
+	public function cast(ast_cast_expression $cast): void
 	{
-		if (!$value->constant_known()) return;
+		$source = $cast->operand->type_def();
+		$target = $cast->type_def();
+		$this->conversion($cast->operand, $cast->conversion(), $target);
+		if (!Generic_Capabilities::symbolic($source) && !Generic_Capabilities::symbolic($target)) return;
+		$provider = match ($cast->conversion()) {
+			value_conversion::integer_checked, value_conversion::identity => $target,
+			value_conversion::integer_widen => $source,
+			default => null,
+		};
+		$this->cast_providers[$provider ? spl_object_id($provider) : 0] ??= [$provider, $cast];
+	}
+
+	/** Only a checked conversion can restrict a binder. Word operands and compound RHS values stay independent. */
+	public function conversion(ast_expression $value, int $conversion /** uint16 */, ?type_definition $target): void
+	{
+		if ($conversion !== value_conversion::integer_checked || !$value->constant_known()) return;
+		if ($target !== null && !$target instanceof generic_parameter_type) return;
 		$constant = $value->constant();
 		if (is_int($constant) && ($constant < 0 || $constant > type_registry::INTEGER_COMMON_MAX))
 			$this->constants[] = [$target, $value];
@@ -78,6 +135,26 @@ final class operation_requirements
 	}
 
 	/** STATIC METHODS */
+	/** Existing word and fixed descriptor conventions remain available. A closed
+	 * result with independent ordinary storage needs no projected output places. */
+	public static function ordinary_result(type_definition $type, bool $pending = false): bool
+	{
+		if ($type->return_behavior() !== return_behavior::value || Physical_Storage::direct_field_word($type)
+			|| (!$pending && Physical_Storage::binding_position($type, []) !== null) || Collection_Roles::mask($type)) return false;
+		$payload = $type->result_protocol()?->payload_type ?? Resolved_Value::payload($type);
+		return $payload && self::local_storage($payload);
+	}
+
+	/** A complete inline layout or normalized scalar can
+	 * travel as one ordinary address. A symbolic input still needs its binder. */
+	public static function ordinary_parameter(type_definition $type): bool
+	{
+		if (Generic_Capabilities::symbolic($type)) return false;
+		if (Physical_Storage::normalized_word_slot($type)) return true;
+		if (Physical_Storage::binding_position($type, []) !== null) return false;
+		return Resolved_Value::record_layout($type) === $type && !Collection_Roles::mask($type);
+	}
+
 	/** Closed local values use the same storage as in an ordinary function.
 	 * Closed collection owners retain their ordinary initializer calls and lifetime. */
 	public static function local_storage(type_definition $type): bool

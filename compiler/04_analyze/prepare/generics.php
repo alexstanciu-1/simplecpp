@@ -309,23 +309,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		return $type;
 	}
 
-	/** A free table operation observes its receiver. Value projections substitute a binder or composed input. */
-	public function projection_type(shared_generic_plan $plan, physical_projection $reference): type_definition
-	{
-		return $reference->table_input() ? $this->parameter_type(0) : $this->descriptor_type($plan, $reference->slot);
-	}
-
-	/** Translate a symbolic demand back to the exact canonical type supplied by this call. */
-	public function descriptor_type(shared_generic_plan $plan, int $slot): type_definition
-	{
-		if ($plan->vector_output && $slot === count($this->generic_arguments)) return $this->output;
-		if ($plan->collection === generic_collection_projection::table) return $slot === 0 ? $this->parameters[0]->collection_element() : $this->parameters[0]->collection_key();
-		if (isset($this->generic_arguments[$slot])) return $this->generic_arguments[$slot];
-		$input = array_search($slot, $plan->inputs, true);
-		if ($input === false) throw new \LogicException('Unbound physical parameter');
-		return $this->parameters[$input];
-	}
-
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public function supplies(shared_generic_plan $plan): bool
 	{
@@ -367,9 +350,11 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		// A borrowed container can copy its retained storage without exposing any element.
 		if (!self::collection($this->output) && array_any($actuals, static fn($type): bool => !self::addressable($type))) return false;
 		// An intermediate composed binding may have no independent descriptor at the call boundary.
-		foreach ($plan->needs as $slot) {
+		foreach ($plan->value_projections() as $reference) {
+			if ($reference->kind !== generic_projection::storage) continue;
+			$slot = $reference->slot;
 			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
-			$type = $this->descriptor_type($plan, $slot);
+			$type = Generic_Requirements::source($plan, $this, $reference);
 			if (!self::copy_provider($type)) return false;
 		}
 		return true;
@@ -429,8 +414,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			&& array_all($fn->parameters, static fn($p) => $p->effective_default() === null)) {
 			return $binding->bind_application($fn, $symbols, $dependencies);
 		}
-		$collection = Element_Contract::receiver($fn);
-		$reference = Element_Contract::has_destination($fn);
+		$collection = operation_requirements::receiver($fn);
+		$reference = operation_requirements::has_destination($fn);
 		$ordinary = ($collection || ($reference && $fn->return_type_def()->return_behavior() === return_behavior::no_value) || Physical_Storage::direct_field_word($fn->return_type_def()) || in_array($fn->return_type_def(), $binders, true))
 			&& (array_all($arguments, Element_Provider::borrow(...))
 				|| ($collection instanceof buffer_type_definition && Generic_Policy::compact_buffers()
@@ -586,6 +571,8 @@ final class Generic_Functions
 	private array $instances /** array<string,generic_function_instance> */ = [];
 	/** @var array<int,array<string,array{ast_node,?string}>> Live caller edges to interned instances. */
 	private array $demands /** array<int,array<string,array{ast_node,?string}>> */ = [];
+	/** @var array<int,list<string>> Reachable instance keys, including calls resolved through a record bridge. */
+	private array $resolved_instances = [];
 	/** @var array<string,ast_function_declaration> Implementations published by the preceding successful preparation. */
 	private array $published /** array<string,ast_function_declaration> */ = [];
 	/** @var array<string,ast_function_declaration> Live shared algorithm owners. */
@@ -603,9 +590,9 @@ final class Generic_Functions
 	/** Track route changes even when the callable's source signature stays stable. @param array<string,array<string,string>> $routes */
 	public function collect_routes(array &$routes): void
 	{
-		foreach ($this->demands as $id => $keys) {
+		foreach ($this->resolved_instances as $id => $keys) {
 			if (!isset($this->caller_sources[$id])) continue;
-			foreach ($keys as $key => $_) {
+			foreach ($keys as $key) {
 				$function = $this->instances[$key]->function ?? null;
 				if ($plan = $function?->shared_body?->shared_plan)
 					$routes[$this->caller_sources[$id]][$function->symbol_key()] = serialize([$plan->name, $plan->convention()]);
@@ -680,12 +667,16 @@ final class Generic_Functions
 			}
 			if ($binding->publish($plan, $typed_target)) $work?->change_source($this->caller_sources[$id]);
 		}
+		// A deferred binding can select an instance whose shared ABI changes even
+		// when its signature symbol stays stable. Publish only this pass's live calls.
+		if ($keys) $this->resolved_instances[$id] = array_keys($keys);
 		return $keys;
 	}
 
 	public function forget(dependency_watcher $caller): void
 	{
-		unset($this->shared_callers[spl_object_id($caller)], $this->bindings[spl_object_id($caller)], $this->demands[spl_object_id($caller)], $this->caller_sources[spl_object_id($caller)]);
+		$id = spl_object_id($caller);
+		unset($this->resolved_instances[$id], $this->shared_callers[$id], $this->bindings[$id], $this->demands[$id], $this->caller_sources[$id]);
 	}
 
 	/** Materialize a private instance with a canonical native name and concrete parameter bindings. */
@@ -715,6 +706,7 @@ final class Generic_Functions
 	/** Reconcile the current demands with published implementations before lowering any unit. */
 	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work = null, ?Shared_Generics $graph = null): int
 	{
+		$this->resolved_instances = [];
 		$private_bodies = [];
 		foreach ($this->instances as $item) {
 			$body = $item->function?->optional_body();
@@ -816,9 +808,9 @@ final class Generic_Functions
 	public function publish_graph(Shared_Generics $graph, ?preparation_work $work): void
 	{
 		$this->shared = $graph->publish($this->shared, $work);
-		foreach ($this->demands as $id => $keys) {
+		foreach ($this->resolved_instances as $id => $keys) {
 			if (!isset($this->caller_sources[$id])) continue;
-			foreach ($keys as $key => $_) {
+			foreach ($keys as $key) {
 				if ($plan = ($this->instances[$key] ?? null)?->function?->shared_body?->shared_plan)
 					$graph->expose($this->caller_sources[$id], $plan);
 			}

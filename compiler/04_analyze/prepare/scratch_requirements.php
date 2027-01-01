@@ -16,6 +16,15 @@ final class shared_scratch
 
 	/** PROPERTIES */
 	public private(set) int $slots /** uint64 */ = 0;
+	/** Straight-line staging remains possible through identity locals until the return. */
+	private bool $named_locals = true;
+	private ?type_definition $named_result = null;
+	private bool $first_statement = true;
+	public private(set) bool $staged_iteration = false;
+	/** @var array<int,int> Eligible receiver comparison counts keyed by the prepared condition. */
+	private array $tests = [];
+	private int $receiver_copies /** uint64 */ = 0;
+	private ?int $terminal_fields /** uint32 */ = null;
 
 	/** METHODS */
 	public function reserve(int $count /** uint64 */ = 1): void
@@ -24,7 +33,137 @@ final class shared_scratch
 		$this->slots += $count;
 	}
 
+	/** Consume a completed top-level statement without revisiting the body at signature publication.
+	 * @param array<int|string,type_definition> $binders */
+	public function statement(ast_statement $statement, array $binders): void
+	{
+		$this->staged_iteration = $this->first_statement && $statement instanceof ast_foreach_statement
+			&& self::can_stage_owned_map_row($statement, $binders);
+		$this->first_statement = false;
+		if ($statement instanceof ast_return_statement && ($value = $statement->value)) {
+			if ($this->named_locals && $statement->conversion() === value_conversion::identity
+				&& self::named_stage_source($value, $binders)) $this->named_result = $value->type_def();
+			if ($this->receiver_copies && $value->type_def() instanceof record_type_definition
+				&& ($constructor = $value->record_call ?? null) && array_all($constructor->arguments, self::receiver_scratch_field(...)))
+				$this->terminal_fields = count($constructor->arguments);
+		}
+		$this->named_locals = $this->named_locals && $statement::class === ast_local_declaration::class
+			&& self::staged_binder($statement->type_def(), $binders) && $statement->initialization() === value_conversion::identity
+			&& $statement->initializer?->type_def() === $statement->type_def() && self::named_stage_source($statement->initializer, $binders);
+	}
+
+	/** Preparation has already qualified equality on a non-Integer binder. */
+	public function comparison(ast_binary_expression $value): void
+	{
+		if (self::receiver_scratch_field($value->left) && self::receiver_scratch_field($value->right))
+			$this->tests[spl_object_id($value)] = 2;
+	}
+
+	/** Only side-effect-free leaves can share scratch across a short-circuit test. */
+	public function lazy_test(ast_binary_expression $value): void
+	{
+		$left = $this->test_copies($value->left);
+		$right = $this->test_copies($value->right);
+		if ($left !== null && $right !== null) $this->tests[spl_object_id($value)] = $left + $right;
+	}
+
+	private function test_copies(ast_expression $value): ?int
+	{
+		while ($value instanceof ast_not_expression) $value = $value->operand;
+		if ($value instanceof ast_name_expression || $value instanceof ast_keyword_expression) return 0;
+		return $this->tests[spl_object_id($value)] ?? null;
+	}
+
+	public function receiver_test(ast_expression $condition): void
+	{
+		$this->receiver_copies += $this->test_copies($condition) ?? 0;
+	}
+
+	/** Each comparison holds two operands. They retire before the terminal literal acquires its fields. */
+	public function reusable_receiver_places(): int
+	{
+		return $this->terminal_fields === null ? 0 : max(0, $this->receiver_copies - max(0, 2 - $this->terminal_fields));
+	}
+
+	/** Straight-line binder values have one cleanup for each independently reached acquisition.
+	 * @param array<int|string,type_definition> $binders */
+	public function prepare_named_staging(ast_function_declaration $fn, shared_generic_plan $plan, array $binders): void
+	{
+		if ($this->named_result !== $fn->return_type_def() || $plan->scratch_limit === null || !$plan->storage_only
+			|| $plan->collection || $plan->shapes || $plan->writes || $plan->destinations || $plan->uses
+			|| $plan->fixed_result || !self::staged_binder($fn->return_type_def(), $binders)) return;
+		foreach ($fn->parameters as $parameter) {
+			if ($parameter->mode === passing_mode::reference || !self::staged_binder($parameter->type_def(), $binders)) return;
+		}
+		$plan->allow_staged_scratch();
+	}
+
 	/** STATIC METHODS */
+	/** A selected row has two owned results and two identity snapshots inside the sink call.
+	 * @param array<int|string,type_definition> $binders */
+	private static function can_stage_owned_map_row(ast_foreach_statement $loop, array $binders): bool
+	{
+		if ($loop->mode !== iteration_delivery::owned
+			|| $loop->keys_only || $loop->delivery || $loop->destination !== $loop->value
+			|| $loop->conversion !== value_conversion::identity || !$loop->key || !$loop->item_call || !$loop->key_call) return false;
+		$statements = $loop->body->statements;
+		$write = $statements[0] ?? null;
+		if (count($statements) !== 1 || !$write instanceof ast_index_assignment || !($sink = $write->collection_call)
+			|| $sink->type_def()->return_behavior() !== return_behavior::no_value || !$sink->has_direct_signature()
+			|| !($call = $sink->function_def()) instanceof generic_call_binding) return false;
+		$source = $loop->source_value;
+		$target = $sink->receiver;
+		if (!$source instanceof ast_name_expression || !$source->local_binding() instanceof ast_parameter_declaration
+			|| !$target instanceof ast_name_expression || !$target->local_binding() instanceof ast_parameter_declaration
+			|| $target->local_binding()->mode !== passing_mode::reference || $target->type_def() !== $source->type_def()) return false;
+		$roles = Collection_Roles::of($source->type_def());
+		if (!isset($roles['Map'], $roles['IndexInsertable'])) return false;
+		$parameters = $call->generic_family->declaration()->parameters;
+		if (count($parameters) !== 2 || count($sink->arguments) !== 2) return false;
+		foreach ([[$loop->key, $loop->key_call], [$loop->value, $loop->item_call]] as $i => [$binding, $read]) {
+			$operand = $sink->arguments[$i];
+			$type = $binding->type_def();
+			if (!$type instanceof generic_parameter_type || !self::staged_binder($type, $binders) || !$read->has_direct_signature()
+				|| !$read->function_def() instanceof generic_call_binding || $read->type_def() !== $type
+				|| $read->receiver !== $source || count($read->arguments) !== 1 || !$read->arguments[0] instanceof ast_collection_position
+				|| !$operand instanceof ast_name_expression || $operand->local_binding() !== $binding
+				|| $parameters[$i]->mode !== passing_mode::value || $call->parameter_type($i) !== $type
+				|| $sink->conversion($i) !== value_conversion::identity) return false;
+		}
+		return true;
+	}
+
+	/** @param array<int|string,type_definition> $binders */
+	private static function staged_binder(type_definition $type, array $binders): bool
+	{
+		$binder = Physical_Storage::symbolic($type, $binders);
+		return $binder && $binder->element() && !$binder->integer();
+	}
+
+	/** A direct call may construct the slot after evaluating its named operands in source order.
+	 * @param array<int|string,type_definition> $binders */
+	private static function named_stage_source(ast_expression $value, array $binders): bool
+	{
+		if ($value::class === ast_name_expression::class) return $value->local_binding() instanceof ast_local_binding;
+		if ($value::class !== ast_call_expression::class || $value->receiver !== null || !$value->has_direct_signature()
+			|| !($call = $value->function_def()) instanceof generic_call_binding) return false;
+		$parameters = $call->generic_family->declaration()->parameters;
+		if (count($value->arguments) !== count($parameters)) return false;
+		foreach ($value->arguments as $i => $argument) {
+			if ($argument::class !== ast_name_expression::class || !$argument->local_binding() instanceof ast_local_binding
+				|| !self::staged_binder($argument->type_def(), $binders) || $argument->type_def() !== $call->parameter_type($i)
+				|| $parameters[$i]->mode === passing_mode::reference || $value->conversion($i) !== value_conversion::identity) return false;
+		}
+		return true;
+	}
+
+	/** Only direct receiver-field copies participate in the scoped lowering pool. */
+	private static function receiver_scratch_field(ast_expression $value): bool
+	{
+		return $value instanceof ast_field_expression && $value->receiver instanceof ast_this_expression
+			&& $value->type_def() instanceof generic_parameter_type;
+	}
+
 	/** Reserve whole scratch slots for a local owner before its element is bound. */
 	public static function buffer_slots(buffer_type_definition $type): int /** uint32 */
 	{

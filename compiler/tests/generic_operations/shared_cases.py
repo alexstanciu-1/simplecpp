@@ -14,6 +14,7 @@ class Case:
     output: str
     reason: str | None = None
     extra_module: str = ''
+    instance: str = 'probe<T=int64>'
 
     @property
     def shared_count(self):
@@ -37,17 +38,31 @@ class Probe:
     extra_module: str = ''
 
 
-def comparisons(group, prelude, probes, parameters='T $z', main=' echo probe<int>(2);'):
-    # Substitute only within the probe. Its surrounding declarations keep their own binders.
+def comparisons(group, prelude, probes, parameters='T $z', main=None, *, binders=('T',),
+                constraints='T:Integer', type_arguments=('int',), arguments='2', result='int'):
+    """Build matching probes. A custom main supplies its own calls and observations."""
+    bindings = dict(zip(binders, type_arguments, strict=True))
+    call = 'probe<' + ','.join(type_arguments) + '>'
+    names = {'int': 'int64', 'byte': 'uint8'}
+    concrete_names = (f'{key}={names.get(value, value)}' for key, value in bindings.items())
+    instance = 'probe<' + ', '.join(concrete_names) + '>'
+    if main is None:
+        main = f' echo {call}({arguments});'
+    where = f' where {constraints}' if constraints else ''
+
+    def concrete(source):
+        # Replace binder names simultaneously, leaving declarations in the prelude alone.
+        return re.sub(r'\b\w+\b', lambda match: bindings.get(match[0], match[0]), source)
+
     for probe in probes:
         for mode in ('ordinary', 'shared', 'explicit'):
             reason = probe.source_error
             if mode == 'ordinary':
-                signature = 'function probe(' + re.sub(r'\bT\b', 'int', parameters) + '):int'
-                body = re.sub(r'\bT\b', 'int', probe.body)
-                entry = main.replace('probe<int>', 'probe')
+                signature = f'function probe({concrete(parameters)}):{concrete(result)}'
+                body = concrete(probe.body)
+                entry = main.replace(call, 'probe')
             else:
-                signature = f'function probe<T>({parameters}):int where T:Integer'
+                signature = f"function probe<{','.join(binders)}>({parameters}):{result}{where}"
                 body = probe.body
                 entry = main
                 reason = reason or probe.generic_error
@@ -56,7 +71,7 @@ def comparisons(group, prelude, probes, parameters='T $z', main=' echo probe<int
                 else:
                     reason = reason or probe.shared_error
             source = f'{prelude}{signature} {{{body}}} {entry}return 8;'
-            yield Case(group, probe.name, mode, source, probe.output, reason, probe.extra_module)
+            yield Case(group, probe.name, mode, source, probe.output, reason, probe.extra_module, instance)
 
 
 BASIC = 'struct Slot {public int $n=1;} function two():int {return 2;} '

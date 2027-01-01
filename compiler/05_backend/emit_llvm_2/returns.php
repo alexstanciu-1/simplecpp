@@ -94,7 +94,7 @@ final class Llvm2_Return
 	/** Select physical return storage from the prepared signature and optional direct record layout. */
 	public static function layout(scalar_signature $s, ?string $direct_record = null): self
 	{
-		if ($s->shared) return self::direct(true);
+		if ($s->uses_element_result()) return self::direct(true);
 		if ($s->return_origin !== null) return new self('ptr');
 		if (lowered_word_result::tryFrom($s->output) !== null) return self::compact_word();
 		if (isset(lowered_layout::INDIRECT_PAYLOADS[$s->output])) return self::text_result();

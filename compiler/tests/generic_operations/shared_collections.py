@@ -11,6 +11,24 @@ from writable_inline_paths import llvm
 
 SLOT = 'struct Slot {public int $n=1;} '
 CASES = (
+    *comparisons('collections', '''
+        function mark(int $n):int {echo $n; return $n;}
+        data struct Lookup<V,K> where K:HashKey {
+            public int $tag;
+            public function read(int $first,const hash<V,K> &$table,K $key,int $last):V {
+                echo $first,$last;
+                return $table[$key];
+            }
+        }
+    ''', [
+        # The arguments print 21 in written order, then the method prints 12 in parameter order.
+        Probe('named_table', 'return $b->read(last:mark(2),key:$k,table:$a,first:mark(1));', '211242'),
+    ], parameters='Lookup<V,K> $b,const hash<V,K> &$a,K $k', binders=('V', 'K'),
+       constraints='K:HashKey', type_arguments=('int', 'string'), result='V', main='''
+        $b Lookup<int,string>={tag:1};
+        $a hash<int,string>=["key"=>42];
+        echo probe<int,string>($b,$a,"key");
+    '''),
     *comparisons('collections', SLOT, [
         Probe('borrowed_map', '$h["entry"]->n+=4;return $h["entry"]->n;', '5|51'),
     ], parameters='hash<Slot,string> &$h,T $z',

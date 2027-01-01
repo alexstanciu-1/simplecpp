@@ -32,6 +32,11 @@ abstract class ast_tested_loop extends ast_loop_statement
 		$this->attach_tested_body();
 	}
 
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $proof->condition($this->condition) && $proof->observe($this->body);
+	}
+
 	protected function attach_tested_body(): void
 	{
 		$this->attach_children([$this->body, $this->condition]);
@@ -58,6 +63,11 @@ final class ast_while_else_statement extends ast_tested_loop
 		parent::__construct($start, $otherwise->end, $condition, $body);
 	}
 
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return parent::observe_storage($proof) && $proof->observe($this->otherwise);
+	}
+
 	protected function attach_tested_body(): void
 	{
 		$this->attach_children([$this->body, $this->condition, $this->otherwise]);
@@ -67,6 +77,10 @@ final class ast_while_else_statement extends ast_tested_loop
 /** Execute the body before testing: do { echo "once"; } while (false); */
 final class ast_do_while_statement extends ast_tested_loop
 {
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $proof->observe($this->body) && $proof->condition($this->condition);
+	}
 }
 
 /** Each for clause owns its ordered syntax. An empty test list repeats until control leaves the loop. */
@@ -82,6 +96,19 @@ final class ast_for_statement extends ast_loop_statement
 	{
 		parent::__construct($start, $body->end, $body);
 		$this->attach_children([$body, ...$initializers, ...$conditions, ...$updates]);
+	}
+
+	/** Observe discarded tests as values. Only the last test performs a truth conversion. */
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		foreach ($this->initializers as $statement) if (!$proof->observe($statement)) return false;
+		$last = array_key_last($this->conditions);
+		foreach ($this->conditions as $i => $expression) {
+			if (!($i === $last ? $proof->condition($expression) : $proof->value($expression))) return false;
+		}
+		if (!$proof->observe($this->body)) return false;
+		foreach ($this->updates as $update) if (!$proof->observe($update)) return false;
+		return true;
 	}
 }
 
@@ -132,6 +159,8 @@ final class ast_continue_statement extends ast_loop_transfer
 /** Compiler-owned index for traversal, lookup or a deferred append key. */
 final class ast_collection_position extends ast_expression
 {
+	use published_inputs;
+
 	/** @param array<string,string> $append Only an integer-key append needs the provider projection. */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, public private(set) array $append = [],
 		private ?type_definition $saved_type = null, public private(set) ?ast_collection_call $ordinal = null)
@@ -210,6 +239,17 @@ final class ast_foreach_statement extends ast_repeating_statement
 	}
 
 	/** METHODS */
+	/** A nested read keeps the enclosing selection protected throughout delivery and the body. */
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		if ($this->mode !== iteration_delivery::owned || $this->destination !== $this->value
+			|| $this->delivery || $this->keys_only || $this->sparse_next || $this->cache_cursor
+			|| !Storage_Stability::plain($this->value->type_def()) || ($this->key && !Storage_Stability::plain($this->key->type_def()))) return false;
+		return $this->source_value->observe_receiver($proof) && $this->limit_call?->observes_receiver && !$this->limit_call->arguments
+			&& $this->item_call?->preserves_selection($proof) && (!$this->key_call || $this->key_call->preserves_selection($proof))
+			&& $this->conversion !== null && $proof->conversion($this->conversion) && $proof->observe($this->body);
+	}
+
 	/** Reset and publish the prepared calls used by this traversal generation. */
 	public function traversal(?ast_collection_call $limit, ?ast_collection_call $item, ?ast_collection_call $key, ?ast_collection_call $sparse_next = null,
 		?weak_cache_cursor_plan $cache_cursor = null): void

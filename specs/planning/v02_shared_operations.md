@@ -429,7 +429,11 @@ The relay preparation probe measured 0.946 ms median with a 20,647,216-byte
 process peak, compared with 1.253 ms and 20,541,808 bytes at SG01. This
 small local observation cannot establish an end-to-end speedup.
 
-### Remaining boundaries
+### Boundaries at SG12
+
+This section describes the SG12 baseline. See the [retirement
+record](v02_element_contract_retirement.md) for subsequent changes and
+current restrictions.
 
 The [decision inventory](generic_operations_inventory.tsv) records 148
 static decisions and 169 distinct route reasons across 178 site/reason
@@ -440,7 +444,7 @@ that every representation is supported. Refresh review locations with
 The normal check detects changed route counts, missing scopes and stale
 anchors. It cannot find all semantic restrictions by syntax alone.
 
-Element_Contract remains the collector for projected layouts, physical
+At SG12 Element_Contract was the collector for projected layouts, physical
 call conventions, snapshot and scratch requirements. Its remaining
 unclassified expression and statement fallbacks still decline an unsupported
 physical plan. In particular open closure environments, specialized calls

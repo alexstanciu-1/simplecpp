@@ -201,8 +201,11 @@ trait Scalar_Calls
 			foreach ($target->temporary_types as $temporary) $this->declarations->layout($temporary, $this->function);
 			if ($target->receiver || $target->shared_plan?->record) {
 				// A closed collection may be initialized before its receiver has a named place.
-				if ($this->function->signature->shared && !$site->ordinary_receiver()) return null;
-				return $this->declarations->bound_method($target);
+				if ($this->function->signature->shared && !$site->ordinary_receiver()
+					&& !($target->closed() && $target->shared_plan?->ordinary_result !== null)) return null;
+				$signature = $this->declarations->bound_method($target);
+				if ($target->shared_plan?->ordinary_result !== null) $this->result_layouts($signature, $target->return_type_def());
+				return $signature;
 			}
 			$plan = $target->shared_plan ?? $owner->shared_plan ?? $owner->generic_summary;
 			$inputs = $types = [];
@@ -216,17 +219,28 @@ trait Scalar_Calls
 			// A closed call owns its argument snapshots and result, including managed text.
 			if ($this->function->signature->shared && !$target->closed()) {
 				$signature = new scalar_signature($plan->name, $inputs, null, $result->return_behavior() === return_behavior::no_value, output: $plan->fixed_result ? 'i64' : 'element');
-				$by_binder = $this->function->signature->shared->whole || $this->function->signature->shared->callbacks;
+				// Free table slots follow their physical roles. Match each
+				// child operation to the actual type published by the enclosing body.
+				$caller = $this->function->signature->shared;
+				$header = $this->shared_owners[$caller->name];
 				$providers = [];
-				foreach ($plan->value_projections() as $name => $reference) {
-					$projection = $reference->kind;
-					if (($by_binder || $plan->whole) && ($projection === generic_projection::element || $projection === generic_projection::storage)) {
-						$providers[] = $by_binder ? $this->descriptor_for($target->projection_type($plan, $reference)) : 'd0';
-						continue;
+				foreach ($plan->value_projections() as $reference) {
+					$actual = Generic_Requirements::source($plan, $target, $reference);
+					$kind = $reference->kind;
+					foreach ($this->body_projections as $name => $candidate) {
+						if ($candidate->destination !== null || $candidate->kind !== $kind) continue;
+						if (Generic_Requirements::source($caller, $header, $candidate) !== $actual) continue;
+						$providers[] = $name;
+						continue 2;
 					}
-					$providers[] = in_array($projection, [generic_projection::buffer, generic_projection::inline_buffer], true)
-						? $this->buffer_layout($target->projection_type($plan, $reference), $projection === generic_projection::inline_buffer)
-						: ($projection === generic_projection::inline_codec ? $this->buffer_codec($target->projection_type($plan, $reference)) : $name);
+					$slot = Physical_Storage::binding_position($actual, $this->binders);
+					if ($fixed = record_projection::closed_provider($reference, $slot, $actual))
+						$providers[] = projection_binding::resolve(Generic_Requirements::bind($plan, $reference, $fixed))->descriptor;
+					else $providers[] = match ($kind) {
+						generic_projection::element, generic_projection::storage => $this->descriptor_for($actual),
+						generic_projection::buffer, generic_projection::inline_buffer => $this->buffer_layout($actual, $kind === generic_projection::inline_buffer),
+						default => throw new \LogicException("Unbound $kind->name for $actual->name"),
+					};
 				}
 				if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
 				$signature->forward_providers($plan, $providers);
@@ -246,6 +260,13 @@ trait Scalar_Calls
 			return $signature;
 		}
 		return $target instanceof ast_function_declaration ? ($this->signatures[spl_object_id($target)] ?? null) : null;
+	}
+
+	/** Direct aggregate results need their ordinary layout in every calling unit. */
+	private function result_layouts(scalar_signature $signature, type_definition $result): void
+	{
+		if (($record = Resolved_Value::record_layout($result)) === $result) $this->declarations->layout($record, $this->function, true);
+		if (lowered_layout::carrier_layout_name($signature->output)) $this->carrier_layout($signature->output);
 	}
 
 	/** Consume prepared labels and defaults. Unpacking takes a private snapshot at its written position. */
@@ -364,12 +385,23 @@ trait Scalar_Calls
 		}
 		if ($site->runtime_binding()?->receiver_method && $site->receiver?->type_def() instanceof buffer_type_definition) return $this->buffer_operation($site, $destination);
 		if ($this->function->signature->shared?->collection && $site->receiver && $site->runtime_binding()) return $this->collection_operation($site);
-		if ($this->function->signature->shared?->record && $site->has_direct_signature()
-			&& $this->forwards_call($site)
-			&& ($site->type_def()->return_behavior() === return_behavior::no_value || Physical_Storage::direct_field_word($site->type_def()))) {
-			$out = $site->type_def()->return_behavior() === return_behavior::no_value ? null : $this->function->place();
-			$this->scoped(fn() => $this->forward_places($site, [], $out));
-			return $out ? $this->function->load($out) : '';
+		if (($this->function->signature->shared?->record || $this->function->lexical_projections || $this->lexical_storage)
+			&& $site->has_direct_signature() && $this->forwards_call($site)) {
+			if ($site->type_def()->return_behavior() === return_behavior::no_value || Physical_Storage::direct_field_word($site->type_def())) {
+				$out = $site->type_def()->return_behavior() === return_behavior::no_value ? null : $this->function->place();
+				$this->scoped(fn() => $this->forward_places($site, [], $out));
+				return $out ? $this->function->load($out) : '';
+			}
+			$owner = $this->forwarded_owner($site);
+			if ($owner?->shared_plan?->ordinary_result !== null) {
+				$signature = Scalar_Lowering::signature($owner, $this->declarations, projected_inputs: $owner->shared_plan);
+				$this->result_layouts($signature, $site->type_def());
+				if ($destination === null && $signature->record_result) return $this->record_source($site);
+				if ($destination === null && $signature->string_result()) return $this->string_operand($site);
+				$out = $destination ?? $this->function->place($signature->output);
+				$this->scoped(fn() => $this->forward_places($site, [], $out, ordinary: $signature));
+				return $destination === null ? $this->function->load($out) : $out->name;
+			}
 		}
 		if ($site->payload_case !== null) {
 			$slot = $this->payload_enum_value($site->payload_case, $site, $destination);
@@ -547,9 +579,8 @@ trait Scalar_Calls
 			if (!$destination && ($owner = Lowered_Declarations::sequence_handle($site->type_def()))) return $this->owner_snapshot($owner, $site);
 			if ($callee->receiver) {
 				$this->declarations->require_generic_layout($callee->receiver);
-				return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, $callee->generic_family->declaration());
 			}
-			return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, null);
+			return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, $callee->generic_family->declaration(), $callee);
 		}
 		if ($callee instanceof collection_membership_function && $callee->parameters[1] instanceof fixed_array_type) {
 			$result = $this->function->place();
@@ -694,7 +725,7 @@ trait Scalar_Calls
 
 	/** Keep temporary arguments live until the result has been delivered. */
 	private function direct_delivery(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination,
-		?ast_function_declaration $callee): string|scalar_place
+		?ast_function_declaration $callee, ?generic_call_binding $binding = null): string|scalar_place
 	{
 		if ($this->authored_inline_result($signature->output)
 			|| $this->authored_word_result($signature->output)
@@ -725,7 +756,7 @@ trait Scalar_Calls
 		}
 		if ($callee?->has_receiver()) return $this->method_call($site, $signature, $destination);
 		if ($destination === null && !$signature->void && $signature->output === 'i64' && (
-			($signature->c_linkage && $signature->parameter_types) || $this->staged_record_boundary($site, $signature, $callee) !== null
+			($signature->c_linkage && $signature->parameter_types) || $this->staged_record_boundary($site, $signature, $callee, $binding) !== null
 			|| $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
 			$result = $this->function->place($signature->result_slot);
 			$this->scoped(function () use ($result, $site, $signature) {
@@ -952,6 +983,9 @@ trait Scalar_Calls
 				array_push($this->function->instructions, ...$commits);
 				return $destination === null ? $this->function->load($out) : $out->name;
 			}
+			if ($physical->shared->ordinary_result !== null) {
+				return $this->function->define(scalar_opcode::call, $inputs, $physical, $destination);
+			}
 			return $this->deliver_element($physical, $inputs, $destination);
 		}
 		if ($signature->shared !== null) {
@@ -1044,9 +1078,9 @@ trait Scalar_Calls
 	}
 
 	/** Find the final ordered operand when a staged record must move into its parameter. */
-	private function staged_record_boundary(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, ?ast_function_declaration $target, ?generic_call_binding $binding = null): ?int
+	private function staged_record_boundary(ast_call_expression|ast_construction_expression $site, ?scalar_signature $signature, ?ast_function_declaration $target, ?generic_call_binding $binding = null): ?int
 	{
-		if ($target === null || !in_array('snapshot', $signature->inputs, true)) return null;
+		if ($target === null || ($signature && !$signature->projected && !in_array('snapshot', $signature->inputs, true))) return null;
 		$has_record = false;
 		$count = 0;
 		$last = null;
@@ -1173,6 +1207,12 @@ trait Scalar_Calls
 			}
 			if ($operand instanceof ast_field_expression && $operand->call_borrow) {
 				$args[$slot] = $this->collection_place($operand);
+				continue;
+			}
+			if ($signature->projected?->shared->record?->ordinary_input($slot)) {
+				$args[$slot] = $this->ordinary_input_place($parameter_type, $parameter->mode, $operand, $conversion);
+				if ($parameter->mode === passing_mode::value && $last_effect !== null && $this->observable_staging_copy($parameter_type))
+					$staged_records[$slot] = [$parameter_type, $args[$slot]];
 				continue;
 			}
 			if ($target instanceof generic_call_binding) {

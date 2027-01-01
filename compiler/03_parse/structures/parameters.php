@@ -64,7 +64,7 @@ class ast_parameter_declaration extends ast_node implements ast_local_binding
 
 	public function ordinary_storage(): bool
 	{
-		return record_projection::fixed_reference($this) === 'closed';
+		return in_array(record_projection::fixed_reference($this), ['closed', 'ordinary'], true);
 	}
 
 	public function storage_id(): int /** uint32 */

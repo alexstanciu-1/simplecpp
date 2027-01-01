@@ -59,6 +59,15 @@ trait Llvm2_Descriptors
 			}
 			foreach ($arguments as $place) $args[] = 'ptr ' . self::operand($place);
 		}
+		if ($plan->ordinary_result !== null) {
+			$layout = $this->result_layout($s);
+			if ($layout->indirect) {
+				if ($s->record_result && $arguments === null) $out = 'result';
+				if ($out === '') throw new \LogicException('Missing indirect shared result');
+				array_unshift($args, "ptr %$out");
+			}
+			return $layout->type() . ' @fn_' . $this->identity($s) . '(' . implode(', ', $args) . ')';
+		}
 		$args[] = $out === '' ? 'ptr null' : "ptr %$out";
 		return 'i64 @fn_' . $this->identity($s) . '(' . implode(', ', $args) . ')';
 	}

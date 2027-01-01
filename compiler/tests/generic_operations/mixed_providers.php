@@ -22,8 +22,8 @@ $outer = provider_plan('outer', ['d1'=>[1, 'element'], 'read1'=>[1, 'delivery'],
 $inner = provider_plan('inner', ['d0'=>[0, 'element'], 'read0'=>[0, 'delivery'], 'd1'=>[1, 'element'], 'transfer1'=>[1, 'transfer']]);
 $word = new lowered_descriptor(descriptor_role::element, 'i64');
 foreach (['word'=>'i64', 'bool'=>'u8'] as $name => $slot) {
-	$physical = projection_binding::resolve($inner, new physical_projection(0, generic_projection::storage),
-		Physical_Storage::fixed_provider($name), false)->descriptor;
+	$physical = projection_binding::resolve(Generic_Requirements::bind($inner, new physical_projection(0, generic_projection::storage),
+		Physical_Storage::fixed_provider($name)))->descriptor;
 	if ($physical->role !== descriptor_role::element || $physical->slot !== $slot)
 		throw new \RuntimeException("Missing fixed storage provider for $name");
 }
@@ -57,5 +57,35 @@ foreach ([
 	} catch (\LogicException $error) {
 		if ($error->getMessage() !== $reason || $requirements->all()) throw $error;
 	}
+}
+
+// A free table uses value/key order even in a declaration written as <K,V>.
+$key = type_string::instance();
+$value = type_int64::instance();
+$table = library_collection::for_identity('hash<int64,string>');
+$input = new ast_parameter_declaration('rows', null, 0, 0, 1);
+$input->settle_type($table);
+$header = new ast_function_declaration('relay', null, 0, 1, parameters: [$input]);
+$header->set_generic_parameters(['K'=>0, 'V'=>1]);
+$header->bind_generic_arguments([$key, $value]);
+$relay = new shared_generic_plan('relay', [2], 1, false, [], collection: generic_collection_projection::table,
+	key_snapshot: true, entry: true, presence: true);
+foreach ($relay->value_projections() as $reference) {
+	$expected = match ($reference->kind) {
+		generic_projection::table, generic_projection::entry => $table,
+		generic_projection::element, generic_projection::presence => $value,
+		generic_projection::storage => $key,
+	};
+	if (Generic_Requirements::source($relay, $header, $reference) !== $expected)
+		throw new \RuntimeException("Incorrect free table source for {$reference->kind->name}");
+}
+
+$plain = new shared_generic_plan('value', [0], 0, false, []);
+$storage = new shared_generic_plan('value', [0], 0, false, [], storage_only: true);
+if ($plain->convention() === $storage->convention()) throw new \RuntimeException('Storage policy missing from convention');
+foreach ([null, 0, 1] as $position) {
+	$ref = new physical_projection(0, generic_projection::element, $position);
+	$demand = Generic_Requirements::bind($plain, $ref, Physical_Storage::fixed_provider('word'));
+	if ($demand->result !== ($position === null)) throw new \RuntimeException('Destination changed result delivery');
 }
 echo "Mixed shared providers and invalid bindings passed\n";

@@ -102,14 +102,15 @@ final class Scalar_Lowering
 
 	/** Translate a prepared free-function signature, including the returned borrow origin. */
 	public static function signature(ast_function_declaration $fn, Lowered_Declarations $layouts = new Lowered_Declarations(),
-		?generic_call_binding $binding = null): scalar_signature
+		?generic_call_binding $binding = null, ?shared_generic_plan $projected_inputs = null): scalar_signature
 	{
-		$inputs = [];
+		// Closed results reuse the ordinary layout even when the inputs are projected places.
+		$inputs = $projected_inputs ? array_fill(0, count($projected_inputs->inputs), 'view') : [];
 		$parameter_types = $owner_payloads = $callbacks = $native_headers = [];
 		$derived_exception_inputs = $root_exception_inputs = [];
 		$authored_int_pack = false;
 		$defaults = $default_symbols = [];
-		foreach ($fn->parameters as $i => $p) {
+		foreach ($projected_inputs ? [] : $fn->parameters as $i => $p) {
 			$type = $binding?->parameter_type($i) ?? $p->type_def();
 			$integer_input = Lowered_Declarations::integer_word_storage($type);
 			if ($type instanceof generator_type_definition) {
@@ -253,8 +254,8 @@ final class Scalar_Lowering
 				passing_mode::readonly_reference => 'view',
 			};
 		}
-		if ($fn->has_receiver() && $fn->parent instanceof ast_enum_declaration) $inputs[] = 'view';
-		elseif ($fn->has_receiver()) {
+		if (!$projected_inputs && $fn->has_receiver() && $fn->parent instanceof ast_enum_declaration) $inputs[] = 'view';
+		elseif (!$projected_inputs && $fn->has_receiver()) {
 			if ($fn->takes_receiver_control()) {
 				$owner_payloads[count($inputs)] = ($binding?->receiver?->name ?? $fn->parent->name());
 				$parameter_types[count($inputs)] = 'shared';
@@ -384,7 +385,7 @@ final class Scalar_Lowering
 		if ($staged_task_collection && (!$task_slot || !$record_result)) {
 			throw new \LogicException('Expected a managed compact record for a staged collection task result');
 		}
-		$signature = new scalar_signature($fn->is_implicit_entry ? '@entry' : $link_name, $inputs, null, $void, $parameter_types,
+		$signature = new scalar_signature($fn->is_implicit_entry ? '@entry' : ($projected_inputs?->name ?? $link_name), $inputs, null, $void, $parameter_types,
 			$output, $defaults, $fn->variadic_slot(), $owner_payloads, $owner_output === null ? null : ($result_owner?->payload->name ?? $result->name), $fn->is_async, $callbacks, array_unique($native_headers), $record_result, $default_symbols, $sequence_result ? Scalar_Function_Lowering::dense_slot($result) : null, $record_table, $task_carrier,
 			noreturn: $behavior === return_behavior::no_continuation, static_method: $fn->is_static, native_result_storage: $native_value_result ? $result : null, task_slot: $task_slot, buffers: $buffers ?? [], c_linkage: $fn->exported,
 			caller_vector_segment: $caller_segment, root_exception_result: $root_exception_result,

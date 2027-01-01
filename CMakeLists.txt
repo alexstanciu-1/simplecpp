@@ -590,6 +590,8 @@ if(BUILD_TESTING)
   add_test(NAME compiler_physical_resolver COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_resolver.php)
   add_test(NAME compiler_generic_inventory COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/inventory.py)
+  add_test(NAME compiler_element_retirement_inventory COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/retirement_inventory.py)
   add_test(NAME compiler_generic_routes COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/routes.php)
   foreach(group arithmetic predicates updates failures shifts extras)
@@ -639,7 +641,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_generic_semantic_cpp COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.py)
   if(TARGET scpp_runtime2_sdk)
-    foreach(check local member collection call projection effect)
+    foreach(check local member collection call projection effect result cast capture owner pending pending-leak)
       add_test(NAME compiler_shared_${check}_edits_llvm2 COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_edits.py ${check} --sdk ${runtime2_sdk}/current)
     endforeach()
@@ -665,6 +667,43 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/mixed_bindings.py --sdk ${runtime2_sdk}/current)
     add_test(NAME compiler_shared_binding_edits_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/mixed_bindings.py --sdk ${runtime2_sdk}/current --edits)
+    add_test(NAME compiler_shared_control_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_control.py
+      --sdk ${runtime2_sdk}/current --case post_test --mode shared)
+    add_test(NAME compiler_shared_capture_places_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_capture_places.py
+      --sdk ${runtime2_sdk}/current --case reference --mode shared)
+    add_test(NAME compiler_shared_capture_elements_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_capture_elements.py
+      --sdk ${runtime2_sdk}/current --case throw --mode shared)
+    add_test(NAME compiler_shared_environments_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_environments.py
+      --sdk ${runtime2_sdk}/current --case return_value --mode shared)
+    add_test(NAME compiler_shared_parameters_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_parameters.py
+      --sdk ${runtime2_sdk}/current --case managed_staged --mode shared)
+    add_test(NAME compiler_shared_argument_places_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_argument_places.py
+      --sdk ${runtime2_sdk}/current --case alias_int16 --mode shared)
+    add_test(NAME compiler_shared_initializers_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_initializers.py
+      --sdk ${runtime2_sdk}/current --case key_value --mode shared)
+    add_test(NAME compiler_shared_pending_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_pending.py
+      --sdk ${runtime2_sdk}/current --case cancel --mode shared)
+    add_test(NAME compiler_shared_result_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_signatures.py
+      --sdk ${runtime2_sdk}/current --case record --mode shared)
+    add_test(NAME compiler_storage_transitive_edits_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_transitive_calls.py --sdk ${runtime2_sdk}/current --edits)
+    add_test(NAME compiler_storage_nested_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_nested_statements.py --sdk ${runtime2_sdk}/current --case for_field)
+    add_test(NAME compiler_storage_wrapper_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_effect_baseline.py --sdk ${runtime2_sdk}/current --case wrapper)
+    add_test(NAME compiler_storage_hazards COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_hazards.php)
+    add_test(NAME compiler_storage_observers COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_effect_inventory.py)
     add_test(NAME compiler_shared_record_probes_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_comparisons.py
       --sdk ${runtime2_sdk}/current --group g5 --mode shared)
@@ -2122,11 +2161,20 @@ if(BUILD_TESTING)
   option(SCPP_ON_DEMAND_TESTS "Register exhaustive regression matrices" OFF)
   if(SCPP_ON_DEMAND_TESTS)
     if(TARGET scpp_runtime2_sdk)
-      foreach(check shared_locals shared_expressions shared_members shared_collections shared_calls shared_callbacks shared_receivers shared_effects)
+      foreach(check shared_locals shared_expressions shared_members shared_collections shared_calls shared_callbacks shared_receivers shared_effects shared_signatures shared_control shared_casts shared_pending shared_initializers shared_parameters shared_argument_places shared_environments shared_capture_elements shared_capture_places)
         add_test(NAME compiler_${check}_matrix_llvm2 COMMAND ${Python3_EXECUTABLE} -B
           ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/${check}.py --sdk ${runtime2_sdk}/current)
         set_tests_properties(compiler_${check}_matrix_llvm2 PROPERTIES LABELS on_demand)
       endforeach()
+      add_test(NAME compiler_storage_transitive_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_transitive_calls.py --sdk ${runtime2_sdk}/current)
+      set_tests_properties(compiler_storage_transitive_llvm2 PROPERTIES LABELS on_demand)
+      add_test(NAME compiler_storage_nested_matrix_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_nested_statements.py --sdk ${runtime2_sdk}/current)
+      set_tests_properties(compiler_storage_nested_matrix_llvm2 PROPERTIES LABELS on_demand)
+      add_test(NAME compiler_storage_effect_baseline_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_effect_baseline.py --sdk ${runtime2_sdk}/current)
+      set_tests_properties(compiler_storage_effect_baseline_llvm2 PROPERTIES LABELS on_demand)
       add_test(NAME compiler_shared_comparisons_llvm2 COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_comparisons.py
         --sdk ${runtime2_sdk}/current)

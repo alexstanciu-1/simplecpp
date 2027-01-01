@@ -235,6 +235,8 @@ final class ast_writable_element extends ast_produced_binding
 /** A throw exits without producing a value or a storage slot. */
 final class ast_throw_expression extends ast_expression
 {
+	use published_inputs;
+
 	public private(set) ast_expression $operand;
 
 	/** Prepared fact: root view conversion, null until analyzed. */
@@ -334,6 +336,18 @@ final class ast_try_statement extends ast_statement
 		$this->handlers = $handlers;
 		$this->finalizer = $finalizer;
 		$this->attach_children([$body, ...$handlers, $finalizer]);
+	}
+
+	/** METHODS */
+	/** Every protected exit may cross the finalizer, including a loop transfer. */
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		if (!$proof->observe($this->body)) return false;
+		if ($this->suspending_handlers) return $proof->effect(storage_effect::suspend);
+		foreach ($this->handlers as $handler) {
+			if (Resolved_Value::shared_payload($handler->binding->type_def()) !== null || !$proof->observe($handler->body)) return false;
+		}
+		return !$this->finalizer || $proof->observe($this->finalizer);
 	}
 }
 

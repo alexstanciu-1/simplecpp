@@ -500,7 +500,8 @@ final class Scalar_Function_Lowering
 				$this->discard_expression($statement->value);
 				continue;
 			}
-			$projected_local = $this->function->signature->shared && $statement::class === ast_local_declaration::class && !$statement->ordinary_storage;
+			$projected_local = ($this->function->signature->shared || $this->function->lexical_projections)
+				&& $statement::class === ast_local_declaration::class && !$statement->ordinary_storage;
 			if ($projected_local && $this->function->signature->shared?->vector_output
 				&& $statement->type_def() instanceof vector_type_definition) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->function->place('element');

@@ -233,6 +233,20 @@ final readonly class scalar_instruction implements lowered_operation
 	}
 }
 
+/** An owned closure stores the static element descriptor beside the captured bytes. */
+final class lowered_capture_descriptor implements lowered_operation
+{
+	public function __construct(public private(set) scalar_place $slot, public private(set) string $descriptor,
+		public private(set) bool $load)
+	{
+	}
+
+	public function may_throw(): bool
+	{
+		return false;
+	}
+}
+
 /** An enclosing arm that must remain active when writing through an earlier projection. */
 final class lowered_union_selection
 {
@@ -479,17 +493,14 @@ final class scalar_signature
 	{
 		$template = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn->shared_body;
 		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null,
-			$this->void || ($template->return_type_def() instanceof record_type_definition && !$plan->record?->initializes_owner()), output: $this->output, buffers: $this->buffers);
+			$this->void || ($plan->ordinary_result === null && $template->return_type_def() instanceof record_type_definition
+				&& !$plan->record?->initializes_owner()), output: $this->output, buffers: $this->buffers,
+			owner_result_payload: $plan->ordinary_result !== null ? $this->owner_result_payload : null,
+			record_result: $plan->ordinary_result !== null && $this->record_result);
 		$physical->shared = $plan;
 		$receiver = $fn instanceof generic_call_binding ? $fn->receiver : null;
 		$values = $receiver ? compact_buffer::forward_values($receiver) : null;
-		foreach ($plan->projections() as $reference) {
-			$i = $reference->slot;
-			$kind = $reference->kind;
-			$type = record_projection::provider_type($fn, $i, $kind);
-			$forward = $values && $kind === generic_projection::buffer && $type === $values->type_def()->element_type;
-			$physical->bind_projection(projection_binding::resolve($plan, $reference, $type, $i === $plan->result || $i === 'result', $forward));
-		}
+		$physical->bind_providers($plan, $fn, $values?->type_def()->element_type);
 		foreach ($template->parameters as $i => $parameter) {
 			if (!$parameter->type_def() instanceof generic_parameter_type) continue;
 			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $fn->parameters[$i]->type_def();
@@ -528,11 +539,7 @@ final class scalar_signature
 	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
 	{
 		$this->shared = $plan;
-		foreach ($plan->projections() as $reference) {
-			$type = $binding->projection_type($plan, $reference);
-			$result = $reference->slot === ($plan->collection === generic_collection_projection::table ? 0 : $plan->result);
-			$this->bind_projection(projection_binding::resolve($plan, $reference, $type, $result));
-		}
+		$this->bind_providers($plan, $binding);
 		if (!$plan->storage_only) {
 			foreach (array_keys($plan->inputs) as $index) $this->bind_input_member($index, $binding->parameter_type($index));
 		}
@@ -594,6 +601,16 @@ final class scalar_signature
 		}
 	}
 
+	private function bind_providers(shared_generic_plan $plan, ast_function_declaration|generic_call_binding $header,
+		?type_definition $forward_element = null): void
+	{
+		foreach ($plan->projections() as $reference) {
+			$type = Generic_Requirements::source($plan, $header, $reference);
+			$forward = $reference->kind === generic_projection::buffer && $type === $forward_element;
+			$this->bind_projection(projection_binding::resolve(Generic_Requirements::bind($plan, $reference, $type), $forward));
+		}
+	}
+
 	/** Apply only the result facts carried by this projection. Other providers may follow it. */
 	private function bind_projection(projection_binding $binding): void
 	{
@@ -620,6 +637,12 @@ final class scalar_signature
 	public function constructs_native_result(): bool
 	{
 		return !$this->async && $this->native_result_storage instanceof native_module_value && field_lifetime::guarded($this->output);
+	}
+
+	/** Projecting inputs does not by itself change the return convention. */
+	public function uses_element_result(): bool
+	{
+		return $this->shared !== null && $this->shared->ordinary_result === null;
 	}
 
 	/** Select the caller-owned output convention independently of fresh construction. */
@@ -741,12 +764,26 @@ final class scalar_function
 	public int|string|scalar_place $return_value;
 
 	/** CONSTRUCTOR */
-	public function __construct(scalar_signature $signature)
+	/** @param array<string,physical_projection> $lexical_projections */
+	public function __construct(scalar_signature $signature,
+		public private(set) array $lexical_projections /** map<string,physical_projection> */ = [],
+		public private(set) ?record_projection $lexical_storage = null)
 	{
 		$this->signature = $signature;
 	}
 
 	/** METHODS */
+	/** A child receives the same bound on a captured value through its own descriptor name. */
+	public function scratch_bytes(?string $descriptor): int
+	{
+		if ($descriptor === null) return Generic_Capabilities::SLOT_BYTES;
+		$plan = $this->signature->shared;
+		$storage = $plan?->record ?? $this->lexical_storage;
+		if (!$storage) return $plan?->local_scratch_limit() ?? Generic_Capabilities::SLOT_BYTES;
+		$slot = ($this->lexical_projections[$descriptor] ?? $storage->providers[$descriptor] ?? null)?->slot;
+		return $slot === null ? Generic_Capabilities::SLOT_BYTES : $storage->local_limit($slot);
+	}
+
 	public function publish_task_frame(): void
 	{
 		if ($this->task_frame !== null) throw new \LogicException('Task frame was already planned');
@@ -1071,6 +1108,11 @@ final class scalar_function
 					$operation = $step->test_result === null ? 'check.type' : $step->test_result->name . ' = test.type';
 					$text .= "  $operation {$step->owner->name} $step->target\n";
 				}
+				continue;
+			}
+			if ($step instanceof lowered_capture_descriptor) {
+				$text .= $step->load ? "  $step->descriptor = load.descriptor {$step->slot->name}\n"
+					: "  store.descriptor $step->descriptor, {$step->slot->name}\n";
 				continue;
 			}
 			if ($step instanceof lowered_method_binding) {

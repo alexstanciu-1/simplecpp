@@ -44,6 +44,15 @@ final class record_projection
 	public private(set) bool $mutates_receiver = false;
 
 	/** METHODS */
+	/** A parameter index is independent of the number of preceding projected fields. */
+	public function ordinary_input(int $parameter /** uint32 */): bool
+	{
+		foreach ($this->fixed_references as $place => $kind) {
+			if ($kind === 'ordinary' && $this->places[$place][0] === $parameter) return true;
+		}
+		return false;
+	}
+
 	public function storage_slot(string $field): int|string
 	{
 		return $this->vectors[$field];
@@ -108,9 +117,9 @@ final class record_projection
 		return self::member_name($slot, $this->members[$slot][$field][0]);
 	}
 
-	public function has_members(): bool
+	public function has_members(int|string|null $slot = null): bool
 	{
-		return $this->members !== [];
+		return $slot === null ? $this->members !== [] : isset($this->members[$slot]);
 	}
 
 	public function write_receiver(): void
@@ -168,6 +177,46 @@ final class record_projection
 		$slot = Physical_Storage::binding_position($type, $binders);
 		if (!is_int($slot)) return false;
 		$this->providers["present$slot"] = new physical_projection($slot, generic_projection::presence);
+		return true;
+	}
+
+	/** A captured owner is already an applied input. Its descriptor is supplied by
+	 * the caller, even for a concrete declaration without a temporary binding.
+	 * @param array<int|string,type_definition> $binders */
+	public function capture_input(ast_parameter_declaration $input, array &$binders): bool
+	{
+		$type = $input->type_def();
+		$binders["arg$input->id"] = $type;
+		if (!$this->owner($type, $binders) || !$this->snapshot_value($type, $binders)) return false;
+		$this->read_owner($input);
+		return true;
+	}
+
+	/** A single descriptor can serve multiple same-typed captures. Each borrowed
+	 * input still needs its own complete address, independent of the projected fields. */
+	public function borrows_owner(int $input /** uint32 */): bool
+	{
+		$place = array_search([$input, null], $this->places, true);
+		return $place !== false && !isset($this->fixed_references[$place]);
+	}
+
+	/** An input may share its descriptor with another borrowed position. */
+	public function owner_descriptor(int $input /** uint32 */): bool
+	{
+		return physical_projection::name_in($this->providers, "arg$input", generic_projection::element) !== null;
+	}
+
+	/** The child snapshots the owner in its own frame. Keep the original address
+	 * without charging a second local snapshot.
+	 * @param array<int|string,type_definition> $binders */
+	public function forward_owner(ast_parameter_declaration $input, array &$binders, bool $descriptor): bool
+	{
+		if ($descriptor) {
+			$type = $input->type_def();
+			$binders["arg$input->id"] = $type;
+			if (!$this->owner($type, $binders)) return false;
+		}
+		if (!in_array([$input->id, null], $this->places, true)) $this->places[] = [$input->id, null];
 		return true;
 	}
 
@@ -349,12 +398,13 @@ final class record_projection
 	}
 
 	/** @param list<type_definition> $binders @param array<int,true> $entries */
-	public function finish(ast_function_declaration $fn, array $binders, array $entries): bool
+	public function finish(ast_function_declaration $fn, array $binders, array $entries, bool $ordinary_result): bool
 	{
 		foreach ($fn->parameters as $i => $p) {
 			$type = $p->type_def();
 			$fixed = self::fixed_reference($p);
-			if ($fixed === 'closed') {
+			if ($fixed === 'closed' || $fixed === 'ordinary') {
+				if ($p->effective_default() !== null) return false;
 				$this->fixed_references[count($this->places)] = $fixed;
 				$this->places[] = [$i, null];
 				continue;
@@ -374,11 +424,11 @@ final class record_projection
 		}
 		if ($fn->has_receiver() && !$this->fields($fn->parent->definition, 'this', 'this', $binders)) return false;
 		$result = $fn->return_type_def();
-		if ($result instanceof record_type_definition) {
+		if (!$ordinary_result && $result instanceof record_type_definition) {
 			if ($this->initializes_owner()) {
 				if ($result !== $binders['result']) return false;
 			} elseif (!$this->fields($result, 'out', 'out', $binders)) return false;
-		} elseif ($result->return_behavior() !== return_behavior::no_value && !Physical_Storage::direct_field_word($result) && !$this->require_type($result, $binders)) return false;
+		} elseif (!$ordinary_result && $result->return_behavior() !== return_behavior::no_value && !Physical_Storage::direct_field_word($result) && !$this->require_type($result, $binders)) return false;
 		// Share a policy only for identical symbolic types, independent of concrete substitutions.
 		$policies = [];
 		foreach ($this->tables as $source => $_) {
@@ -701,11 +751,12 @@ final class record_projection
 			&& Physical_Storage::describe($type, physical_position::value)?->representation === physical_representation::opaque;
 	}
 
-	/** A closed owner or canonical scalar can borrow the caller slot without a dynamic descriptor. */
+	/** A fixed input uses a caller snapshot or exact borrow independently of the result convention. */
 	public static function fixed_reference(ast_parameter_declaration $parameter): ?string
 	{
-		if ($parameter->mode === passing_mode::value) return null;
 		$type = $parameter->type_def();
+		if (operation_requirements::ordinary_parameter($type)) return 'ordinary';
+		if ($parameter->mode === passing_mode::value) return null;
 		if ((Collection_Roles::mask($type) || native_index_layout::of($type) !== null)
 			&& !Generic_Capabilities::symbolic($type)) return 'closed';
 		if ($parameter->mode !== passing_mode::reference) return null;
@@ -715,7 +766,8 @@ final class record_projection
 	/** Select independently projected places when a single collection receiver cannot describe the inputs. */
 	public static function applies(ast_function_declaration $fn): bool
 	{
-		if ($fn->generic_method_origin || $fn->return_type_def() instanceof record_type_definition) return true;
+		if ($fn->generic_method_origin || $fn->return_type_def() instanceof record_type_definition
+			|| operation_requirements::ordinary_result($fn->return_type_def(), pending: true)) return true;
 		// The single-receiver convention binds the first argument. Other collection places
 		// use the same declaration-ordered projections as parameters of a record method.
 		$first = ($fn->parameters[0] ?? null)?->type_def();
@@ -741,12 +793,13 @@ final class record_projection
 
 	/** Index composed children by their path in the canonical signature. Only demanded slots enter the ABI.
 	 * @return array<int|string,type_definition> */
-	public static function body_binders(ast_function_declaration|generic_call_binding $fn): array
+	public static function body_binders(ast_function_declaration|generic_call_binding $fn, ?self $projection = null, ?string $requested = null): array
 	{
 		$types = self::binders($fn);
 		$header = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn;
 		foreach ($header->parameters as $i => $parameter) {
 			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $parameter->type_def();
+			if ($requested === "arg$i" || isset($projection->fixed_widths["arg$i"])) $types["arg$i"] = $type;
 			self::children($type, "arg$i", $types);
 		}
 		if ($header->has_receiver()) {
@@ -786,7 +839,7 @@ final class record_projection
 	public static function provider_type(ast_function_declaration|generic_call_binding $header, int|string $slot, generic_projection $kind): type_definition
 	{
 		if ($kind === generic_projection::table || $kind === generic_projection::entry) return self::input($header, $slot);
-		$type = Physical_Storage::fixed_provider($slot) ?? (is_int($slot) ? self::binders($header)[$slot] : self::body_binders($header)[$slot]);
+		$type = Physical_Storage::fixed_provider($slot) ?? (is_int($slot) ? self::binders($header)[$slot] : self::body_binders($header, requested: $slot)[$slot]);
 		return $type instanceof sparse_buffer_type_definition ? $type->element_type : $type;
 	}
 }

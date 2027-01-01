@@ -82,9 +82,7 @@ final class Preparation
 	private array $guards /** array<uint32,narrowed_record_view|ast_expression> */ = [];
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
 	private array $guard_reads /** array<uint32,uint32> */ = [];
-	private ?Element_Contract $element_contract = null;
-	/** Monotone within a body. A nested provider request keeps the entire initializer on its prepared route. */
-	private int $projection_uses /** uint32 */ = 0;
+	private ?operation_requirements $requirements = null;
 	private ?string $generic_failure = null;
 	private int $statement_visits /** uint32 */ = 0;
 	private int $expression_visits /** uint32 */ = 0;
@@ -154,7 +152,7 @@ final class Preparation
 		$generic = $syntax->parent->is_symbolic_generic();
 		if ($generic) {
 			require_once __DIR__ . '/shared_generics.php';
-			$this->element_contract = Generic_Routes::attempt(static fn() => Element_Contract::begin($syntax->parent), $this->generic_failure);
+			$this->requirements = Generic_Routes::attempt(static fn() => operation_requirements::begin($syntax->parent), $this->generic_failure);
 		}
 		try {
 			if ($syntax->lexical_root()->type_availability->byte_operations) $this->observation_calls = [];
@@ -172,8 +170,8 @@ final class Preparation
 			if ($this->observation_calls) runtime_byte_operation::verify($syntax, $this->observation_calls);
 			foreach ($this->position_indexes as $index) position_index_type::verify_scope($syntax, $index);
 		} finally {
-			$contract = $this->element_contract;
-			$this->element_contract = null;
+			$contract = $this->requirements;
+			$this->requirements = null;
 			$this->bound_slots = null;
 			$this->position_indexes = [];
 			$this->observation_calls = null;
@@ -242,6 +240,28 @@ final class Preparation
 		}
 	}
 
+	/** Publish a settled input once. A missing provider retires only the shared
+	 * candidate. Source checking and the independent lifetime proofs continue. */
+	private function publish_input(ast_expression $value, bool $output = false, bool $delivery = false): void
+	{
+		if (!$this->requirements) return;
+		if ($output) $this->requirements->exclude_worker();
+		if (!Generic_Routes::attempt(fn() => $delivery ? $this->requirements->delivery($value)
+			: $this->requirements->input($value), $this->generic_failure))
+			$this->requirements = null;
+	}
+
+	/** A missing storage convention retires the shared candidate without interrupting source checks.
+	 * Pass null where the operation has no shared representation. */
+	private function require_operation(ast_statement $statement, string $context, ?\Closure $publish): void
+	{
+		if ($publish && Generic_Routes::attempt($publish, $this->generic_failure)) return;
+		if (!$publish || $this->generic_failure === null)
+			Generic_Routes::attempt(fn() => Generic_Routes::unavailable($statement, 'element.unbound_operation',
+				__METHOD__, __LINE__, $context), $this->generic_failure);
+		$this->requirements = null;
+	}
+
 	/** One traversal per block; completion is transient and never a copied prepared statement tree.
 	 * @param ast_statement[] $syntax
 	 */
@@ -255,6 +275,7 @@ final class Preparation
 		foreach ($syntax as $statement)
 		{
 			$this->statement_visits++;
+			$this->requirements?->count_statement();
 			$this->guard_reads = [];
 			if (($completion & statement_completion::fallthrough) === 0) {
 				throw new diagnostic($statement->source(), $statement->byte_start(),
@@ -297,15 +318,19 @@ final class Preparation
 				$this->value($statement->value, destination: $generator->iteration_value_type());
 				$statement->conversion = $generator->iteration_value_type()->prepare_conversion($statement->value, conversion_context::typed_destination);
 				$this->forget_values();
+				if ($this->requirements) $this->require_operation($statement, 'generator frame', null);
 			}
 			elseif ($statement instanceof ast_base_statement) {
 				$this->base_initialization($statement->value);
+				if ($this->requirements) $this->require_operation($statement, 'base initialization', null);
 			}
 			elseif ($statement instanceof ast_loop_transfer) {
 				$next = $this->transfer($statement, $source, $generator instanceof generator_type_definition);
 			}
 			elseif ($statement instanceof ast_foreach_statement) {
 				$next = $this->foreach_loop($statement, $source, $target, $function);
+				if ($this->requirements)
+					$this->require_operation($statement, 'iteration source and item lifetime', fn() => $this->requirements->iteration_operation($statement));
 			}
 			elseif ($statement instanceof ast_for_statement) {
 				$next = $this->for_loop($statement, $source, $target, $function, $previous);
@@ -319,10 +344,13 @@ final class Preparation
 			}
 			elseif ($statement instanceof ast_throw_statement) {
 				$this->prepare_throw($statement->operation);
+				$this->publish_input($statement->operation);
 				$next = statement_completion::throws;
 			}
 			elseif ($statement instanceof ast_try_statement) {
 				$next = $this->try_statement($statement, $source, $target, $function);
+				if ($this->requirements)
+					$this->require_operation($statement, 'exception cleanup', fn() => $this->requirements->handler_operation($statement));
 			}
 			elseif ($statement instanceof ast_switch_statement) {
 				$next = $this->switch_statement($statement, $source, $target, $function);
@@ -345,6 +373,7 @@ final class Preparation
 			}
 			elseif ($statement instanceof ast_local_alias) {
 				$this->local_alias($statement);
+				if ($this->requirements) $this->require_operation($statement, 'local alias lifetime', null);
 			}
 			elseif ($statement instanceof ast_local_declaration) {
 				$this->declaration($statement);
@@ -353,22 +382,35 @@ final class Preparation
 				if ($generator instanceof generator_type_definition && $statement->type_def() instanceof generator_type_definition) {
 					throw new diagnostic($source, $statement->byte_start(), 'Nested cursor locals are deferred');
 				}
+				if ($this->requirements)
+					$this->require_operation($statement, 'local initialization', fn() => $this->requirements->local_operation($statement));
 			}
 			elseif ($statement instanceof ast_field_unset) {
 				$this->bind_property_write($statement->target);
 				if (Resolved_Value::storage_mode($statement->target->type_def()) !== value_storage_mode::weak) {
 					throw new diagnostic($source, $statement->target->byte_start(), 'Field unset requires a weak instance field');
 				}
+				if ($this->requirements) $this->require_operation($statement, 'weak field release', null);
 			}
-			elseif ($statement instanceof ast_property_compound) $this->prepare_property_compound($statement);
+			elseif ($statement instanceof ast_property_compound) {
+				$this->prepare_property_compound($statement);
+				if ($this->requirements)
+					$this->require_operation($statement, 'field replacement', fn() => $this->requirements->field_write($statement));
+			}
 			elseif ($statement instanceof ast_field_assignment) {
 				$this->prepare_field_assignment($statement);
+				if ($this->requirements)
+					$this->require_operation($statement, 'field assignment', fn() => $this->requirements->field_write($statement));
 			}
 			elseif ($statement instanceof ast_index_compound) {
 				$this->prepare_index_compound($statement);
+				if ($this->requirements)
+					$this->require_operation($statement, 'indexed replacement', fn() => $this->requirements->indexed_update($statement));
 			}
 			elseif ($statement instanceof ast_index_assignment) {
 				$this->prepare_index_assignment($statement);
+				if ($this->requirements)
+					$this->require_operation($statement, 'indexed assignment', fn() => $this->requirements->index_write($statement));
 			}
 			elseif ($statement instanceof ast_append_statement) {
 				$prepared_root = null;
@@ -415,11 +457,15 @@ final class Preparation
 					$this->retain_member_place($statement->receiver);
 					$statement->settle_append($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination), $prepared_root);
 				}
+				if ($this->requirements)
+					$this->require_operation($statement, 'append storage', fn() => $this->requirements->index_write($statement));
 			}
 			elseif ($statement instanceof ast_storage_write) {
 				$this->write($statement);
 				if ($statement::class === ast_assignment_statement::class && $statement->operator === null
 					&& $statement->value->completion() === return_behavior::no_continuation) $next = statement_completion::throws;
+				if ($this->requirements)
+					$this->require_operation($statement, 'writable destination', fn() => $this->requirements->write_operation($statement));
 			}
 			elseif ($statement instanceof ast_echo_statement)
 			{
@@ -430,10 +476,12 @@ final class Preparation
 						$statement->add_text_format(new prepared_text_format(output: text_output_transport::discard));
 						$next = statement_completion::throws;
 					} else $statement->add_text_format($this->prepare_text_format($value, text_use::echo_statement));
+					$this->publish_input($value, output: true);
 				}
 			}
 			elseif ($statement instanceof ast_discard_statement) {
 				$this->value($statement->value, use: expression_use::discard);
+				$this->publish_input($statement->value);
 				if ($statement->value->completion() === return_behavior::no_continuation) $next = statement_completion::throws;
 			}
 			elseif ($statement instanceof ast_delay_statement) {
@@ -441,9 +489,11 @@ final class Preparation
 				++$this->suspension_count;
 				$this->value($statement->value);
 				if ($statement->value->type_def() !== type_registry::integer()) throw new diagnostic($source, $statement->byte_start(), 'Async timer requires int64 milliseconds');
+				if ($this->requirements) $this->require_operation($statement, 'suspension frame', null);
 			}
 			elseif ($statement instanceof ast_take_statement) {
 				$this->value($statement->value);
+				if ($this->requirements) $this->require_operation($statement, 'resumed value', null);
 			}
 			elseif ($statement instanceof ast_call_statement) {
 				$statement->prepare_delivery(null);
@@ -452,6 +502,8 @@ final class Preparation
 				if ($view !== null && !$this->view_call($statement->value, $view, $function->parameters[0])) {
 					throw new diagnostic($source, $statement->byte_start(), 'A callback view consumer permits only direct invocation or forwarding of its parameters');
 				}
+				if ($this->requirements)
+					$this->require_operation($statement, 'discarded call result', fn() => $this->requirements->call_operation($statement));
 			}
 			elseif ($statement instanceof ast_return_statement)
 			{
@@ -463,7 +515,7 @@ final class Preparation
 				if ($function->reference_return_origin !== null) {
 					$origin = $function->parameters[$function->reference_return_origin];
 					$this->reference_return($statement->value, $origin, $statement);
-					$statement->settle_conversion(value_conversion::identity);
+					$statement->settle_conversion(value_conversion::identity, returns_slot: true);
 				}
 				elseif ($target === null) {
 					$return_type = $function->return_type_def();
@@ -475,6 +527,7 @@ final class Preparation
 						throw new diagnostic($source, $statement->byte_start(), 'Void function cannot return a value');
 					} else {
 						$statement->settle_conversion($this->return_conversion($statement->value, $return_type));
+						$this->requirements?->conversion($statement->value, $statement->conversion(), null);
 					}
 				}
 				else
@@ -494,6 +547,9 @@ final class Preparation
 				}
 				$next = $statement->value?->completion() === return_behavior::no_continuation
 					? statement_completion::throws : statement_completion::returns;
+				if ($this->requirements && !$this->enclosing_lambda)
+					$this->require_operation($statement, 'return delivery', fn() => $this->requirements->return_operation($statement));
+				elseif ($statement->value) $this->publish_input($statement->value);
 			}
 			else {
 				throw new \LogicException('Unhandled statement preparation');
@@ -504,9 +560,8 @@ final class Preparation
 			}
 			if ($statement::class === ast_local_declaration::class && $statement->initializer instanceof ast_probe_word
 				&& $statement->initializer->op === '__runtime_sparse_read') $has_projection = true;
-			if ($this->element_contract && !Generic_Routes::attempt(fn() => $this->element_contract->observe($statement), $this->generic_failure))
-				$this->element_contract = null;
 			$completion = ($completion & ~statement_completion::fallthrough) | $next;
+			if ($this->requirements && $statement->parent === $this->owner) $this->requirements->scratch_statement($statement);
 			$previous = $statement;
 		}
 		if ($has_projection) Iteration_Observation::projections($syntax);
@@ -681,6 +736,7 @@ final class Preparation
 		statement_return_target $function): int
 	{
 		$this->value($syntax->subject);
+		$this->publish_input($syntax->subject);
 		$type = $syntax->subject->type_def()->dispatch_label_type();
 		$dispatch = $type->constant_dispatch();
 		if ($dispatch === null) throw new diagnostic($source, $syntax->byte_start(), 'Switch subject requires constant-label dispatch');
@@ -794,12 +850,14 @@ final class Preparation
 			$this->local_frames[] = $bindings;
 			try {
 				$this->payload_match_result($arm->result, $result, $initializing, $destination, $use);
+				$this->publish_input($arm->result, delivery: true);
 			} finally {
 				array_pop($this->local_frames);
 			}
 		}
 		if ($default !== null) {
 			$this->payload_match_result($default->result, $result, $initializing, $destination, $use);
+			$this->publish_input($default->result, delivery: true);
 		} elseif ($remaining) {
 			$missing = array_map(fn(ast_payload_enum_case $case): string => $enum->name() . '::' . $case->name, $remaining);
 			throw new diagnostic($match->source(), $match->byte_start(), 'Non-exhaustive match, missing enum cases: ' . implode(', ', $missing));
@@ -949,6 +1007,8 @@ final class Preparation
 			if ($arm->condition !== null) {
 				$this->guard_reads = [];
 				$this->condition($arm->condition);
+				$this->publish_input($arm->condition);
+				if ($this->requirements && $statement->parent === $this->owner) $this->requirements->scratch->receiver_test($arm->condition);
 				if ($arm->condition->completion() === return_behavior::no_continuation) {
 					$tests_continue = false;
 					$has_else = true;
@@ -1414,11 +1474,13 @@ final class Preparation
 					$this->guard_reads = [];
 					if ($i === $last) $this->condition($test);
 					else $this->value($test, use: expression_use::discard);
+					$this->publish_input($test);
 					if ($test->completion() === return_behavior::no_continuation) $test_continues = false;
 				}
 			} else {
 				$test = $statement->condition;
 				$this->condition($test);
+				$this->publish_input($test);
 				$test_continues = $test->completion() !== return_behavior::no_continuation;
 			}
 			if ($test !== null) {
@@ -1448,6 +1510,7 @@ final class Preparation
 		$this->unavailable = ($body_falls ? $this->unavailable : []) + ($storage_continues ?? []);
 		if ($post_test) {
 			$this->condition($statement->condition);
+			$this->publish_input($statement->condition);
 			$test_continues = $statement->condition->completion() !== return_behavior::no_continuation;
 			if (($body_falls || $storage_continues !== null) && $this->unavailable !== []) {
 				[$false_writes] = self::condition_owner_writes($statement->condition);
@@ -2068,7 +2131,6 @@ final class Preparation
 		}
 		$type = null;
 		$deferred = false;
-		$before = $this->projection_uses;
 		if ($declaration->type_reference !== null) {
 			$type = Type_Resolution::local($declaration->type_reference, $this->symbols, $this->owner, $this->dependencies);
 			if ($type instanceof record_type_definition) $type->require_complete_value($declaration->type_reference);
@@ -2109,10 +2171,11 @@ final class Preparation
 		$conversion = $this->prepare_local_initialization($declaration, $type);
 		if ($declaration->type_reference !== null) self::prepare_owned_regex_captures($declaration->initializer, $type);
 		$declaration->settle_type($type, $type->evaluate_constant($conversion, $declaration->initializer), true, $conversion);
-		if ($this->element_contract && operation_requirements::local_storage($type)
-			&& ($before === $this->projection_uses || !Collection_Roles::mask($type)
-				|| ($declaration->initializer instanceof ast_call_expression && $declaration->initializer->ordinary_dispatch())))
-			$declaration->use_ordinary_storage($before !== $this->projection_uses);
+		$this->requirements?->conversion($declaration->initializer, $conversion, $type);
+		if ($this->requirements && operation_requirements::local_storage($type)) {
+			$declaration->use_ordinary_storage();
+			if ($declaration->ordinary_storage) $this->publish_input($declaration->initializer, delivery: true);
+		}
 		$this->local_frames[count($this->local_frames) - 1][$name] = $declaration;
 		if ($deferred) $this->unavailable[$declaration->storage_id()] = unavailable_storage::uninitialized;
 		if ($declaration->initializer instanceof ast_take_expression) $this->track_take_status($declaration, $declaration->initializer);
@@ -2631,8 +2694,24 @@ final class Preparation
 		} else $this->value($element, $initializing, destination: $destination);
 	}
 
-	/** Resolve a contextual construction target before applying PHP/JS defaults. */
+	/** A fixed owner uses ordinary construction even if its keys or values need descriptors. */
 	private function literal(ast_collection_literal $syntax, ?type_definition $type, ?string $initializing, ?ast_expression $prepared_key = null): void
+	{
+		$this->prepare_literal($syntax, $type, $initializing, $prepared_key);
+		if (!$this->requirements || !operation_requirements::local_storage($syntax->type_def())) return;
+		if ($syntax instanceof ast_keyed_collection_expression) {
+			foreach ($syntax->entries as $entry) {
+				$this->publish_input($entry->key, delivery: true);
+				$this->publish_input($entry->value, delivery: true);
+			}
+		} else {
+			foreach ($syntax->elements as $element) $this->publish_input($element, delivery: true);
+		}
+		if ($this->requirements) $syntax->publish_inputs();
+	}
+
+	/** Resolve a contextual construction target before applying PHP/JS defaults. */
+	private function prepare_literal(ast_collection_literal $syntax, ?type_definition $type, ?string $initializing, ?ast_expression $prepared_key = null): void
 	{
 		$syntax->suspends = false;
 		$syntax->record_call = null;
@@ -2746,6 +2825,7 @@ final class Preparation
 		$type = $operand->type_def();
 		$throw->settle_throw($type instanceof type_exception ? value_conversion::identity
 			: type_registry::exception()->prepare_conversion($operand, conversion_context::typed_destination));
+		$this->publish_input($operand, output: true);
 	}
 
 	/** Prepare each lazy arm with the initialization facts available on its own path. */
@@ -2755,6 +2835,7 @@ final class Preparation
 		// Elvis reuses the truthy operand. A nested selection must keep its value or selected slot.
 		$operand_use = $value->when_true === null && !$use->allows_void() ? $use : expression_use::condition;
 		$this->value($value->condition, $initializing, use: $operand_use);
+		$this->publish_input($value->condition);
 		$condition_type = $value->condition->project_result_payload();
 		if ($value->when_true === null && $value->condition->checked_result?->consumes_payload()) {
 			throw new diagnostic($value->source(), $value->byte_start(), 'Use take before selecting a move-only result payload');
@@ -2770,6 +2851,7 @@ final class Preparation
 		$yes = $value->when_true ?? $value->condition;
 		$no = $value->when_false;
 		if ($value->when_true !== null) $this->prepare_ternary_arm($yes, $initializing, $return_type, $use);
+		if ($value->when_true !== null) $this->publish_input($yes, delivery: true);
 		$yes_storage = $this->unavailable;
 		$yes_ready = $this->take_ready;
 		$yes_status = $this->take_status;
@@ -2777,6 +2859,7 @@ final class Preparation
 		$this->take_status = $status;
 		$this->unavailable = $storage_entry;
 		$this->prepare_ternary_arm($no, $initializing, $return_type, $use);
+		$this->publish_input($no, delivery: true);
 		$yes_continues = $yes->completion() !== return_behavior::no_continuation;
 		$no_continues = $no->completion() !== return_behavior::no_continuation;
 		if ($yes_continues) {
@@ -3389,25 +3472,28 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_update_expression) {
-			if ($this->element_contract) ++$this->projection_uses;
 			$this->write($syntax->update, $initializing, use: $use);
 			if ($use !== expression_use::discard && $syntax->update instanceof ast_index_update && $syntax->update->coalescing_write === null) {
 				$this->require_index_result($syntax->update->target);
 			}
 			$syntax->settle_update();
+			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->mutation_input($syntax), $this->generic_failure))
+				$this->requirements = null;
 			return;
 		}
 		if ($syntax instanceof ast_property_write_expression) {
-			if ($this->element_contract) ++$this->projection_uses;
 			$write = $syntax->write;
 			if ($write instanceof ast_property_compound) $this->prepare_property_compound($write, $initializing, consumes_result: true);
 			else $this->prepare_property_update($write, $initializing, consumes_result: true);
 			$syntax->settle_write();
+			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->mutation_input($syntax), $this->generic_failure))
+				$this->requirements = null;
 			return;
 		}
 		if ($syntax instanceof ast_condition_assignment) {
-			if ($this->element_contract) ++$this->projection_uses;
 			$this->assignment_expression($syntax, $initializing, $use);
+			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->mutation_input($syntax), $this->generic_failure))
+				$this->requirements = null;
 			return;
 		}
 		if ($syntax instanceof ast_ternary_expression) {
@@ -3422,6 +3508,7 @@ final class Preparation
 		if ($syntax instanceof ast_match_expression) {
 			$syntax->suspends = false;
 			$this->value($syntax->subject, $initializing);
+			$this->publish_input($syntax->subject);
 			$subject = $syntax->subject->type_def();
 			if ($subject instanceof record_type_definition && $subject->declaration instanceof ast_payload_enum_declaration) {
 				$this->prepare_payload_match($syntax, $subject->declaration, $initializing, $destination, $use);
@@ -3448,12 +3535,14 @@ final class Preparation
 						throw new diagnostic($label->source(), $label->byte_start(), 'Payload case patterns require a payload enum subject');
 					}
 					$this->value($label, $initializing);
+					$this->publish_input($label);
 					if ($seen !== null) $this->case_label($label, $type, $dispatch, $seen, 'Match');
 					elseif ($label->type_def() !== $type) throw new diagnostic($label->source(), $label->byte_start(), 'Match label type must equal subject type');
 				}
 				// Carry condition effects to the next arm and join selected results separately.
 				$remaining_storage = $this->unavailable;
 				$this->selection_result($arm->result, $result, $initializing, $use);
+				$this->publish_input($arm->result, delivery: true);
 				if ($arm->result->completion() !== return_behavior::no_continuation) $storage_join = self::join_storage($storage_join, $this->unavailable);
 				$this->unavailable = $remaining_storage;
 			}
@@ -3462,6 +3551,7 @@ final class Preparation
 			} else {
 				// Fallback runs after conditions, even when written first. Preserve reference-call invalidation.
 				$this->selection_result($default->result, $result, $initializing, $use);
+				$this->publish_input($default->result, delivery: true);
 				if ($default->result->completion() !== return_behavior::no_continuation) $storage_join = self::join_storage($storage_join, $this->unavailable);
 			}
 			$this->unavailable = $storage_join;
@@ -3520,7 +3610,6 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_this_expression) {
-			if ($this->element_contract) ++$this->projection_uses;
 			if ($this->enclosing_lambda !== null) $this->borrow_receiver($syntax);
 			$record = $this->receiver_owner($syntax);
 			$parent = $syntax->parent;
@@ -3631,6 +3720,7 @@ final class Preparation
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'No optional representation for ' . $kind . ' ' . $payload->name);
 			}
 			$syntax->settle_result($result);
+			$this->publish_input($member);
 			return;
 		}
 		if ($syntax instanceof ast_field_expression) {
@@ -3709,7 +3799,6 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_index_expression) {
-			if ($this->element_contract) ++$this->projection_uses;
 			$continue = $use === expression_use::update && $syntax->receiver instanceof ast_condition_assignment
 				&& $syntax->receiver->operator === binary_operator::coalesce
 				&& ($syntax->parent instanceof ast_index_compound || $syntax->parent instanceof ast_condition_assignment)
@@ -3744,6 +3833,7 @@ final class Preparation
 				}
 				if (!($part instanceof ast_interpolation_text)) {
 					$part->settle_text($this->prepare_text_format($part, text_use::interpolation));
+					$this->publish_input($value);
 				}
 			}
 			$syntax->settle_string($string);
@@ -3760,7 +3850,6 @@ final class Preparation
 			if ($type === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported cast target: ' . $syntax->type_reference->spelling());
 			}
-			if ($this->element_contract && Generic_Capabilities::symbolic($type)) ++$this->projection_uses;
 			$this->require_inline_box_body($type, $syntax);
 			$source = $syntax->operand->project_result_payload();
 			if ($opaque !== null && ($type !== $opaque || $syntax->operand->checked_result?->payload_type !== $opaque
@@ -3771,12 +3860,10 @@ final class Preparation
 				|| $syntax->operand->checked_result->payload_type !== $inline_payload)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), "Cast to $inline_payload->name requires result<$inline_payload->name>");
 			}
+			$schema = $source instanceof native_sequence_reader_type ? $source->collection_element() : $source;
 			if ($type->scalar_kind() === value_kind::string) {
 				$syntax->settle_text_cast($type, $this->prepare_text_format($syntax->operand, text_use::explicit_cast));
-				return;
-			}
-			$schema = $source instanceof native_sequence_reader_type ? $source->collection_element() : $source;
-			if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
+			} elseif ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
 				&& Collection_Roles::standard($source, Generic_Capabilities::POSITIONAL)
 				&& ($list = self::structural_collection($source, $syntax)) !== null && $list->keys === null
 				&& $type->exports_scalar($list->element)) {
@@ -3788,6 +3875,8 @@ final class Preparation
 				$syntax->settle_cast($type, value_conversion::export_record, $lists);
 			} else $syntax->settle_cast($type, $type->prepare_conversion($syntax->operand, conversion_context::explicit_cast),
 				checked_inline_result: $inline_payload !== null);
+			$this->requirements?->cast($syntax);
+			$this->publish_input($syntax->operand, delivery: $type instanceof generic_parameter_type);
 			return;
 		}
 		if ($syntax instanceof ast_unary_expression) {
@@ -3798,6 +3887,7 @@ final class Preparation
 				throw new diagnostic($syntax->source(), $syntax->operand->byte_start(), 'Unsupported unary operand: Python bitwise operators require integer scalars');
 			}
 			$syntax->operand->type_def()->operator_operand($syntax->operand)->prepare_unary($syntax);
+			$this->publish_input($syntax->operand);
 			return;
 		}
 		if ($syntax instanceof ast_isset_expression) {
@@ -3807,15 +3897,18 @@ final class Preparation
 			if ($syntax->success_query) {
 				if ($type->result_protocol() === null) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'is_success requires a result');
 				$syntax->settle_presence();
+				$this->publish_input($syntax->operand);
 				return;
 			}
 			if ($entry instanceof ast_index_expression && self::projected_probe_path($entry)) {
 				$this->prepare_projection($entry);
 				$syntax->settle_presence($entry);
+				$this->publish_input($syntax->operand);
 				return;
 			}
 			if ($entry instanceof ast_index_expression && $entry->collection_call?->name === 'has') {
 				$syntax->settle_presence($entry);
+				$this->publish_input($syntax->operand);
 				return;
 			}
 			$type = $entry->project_result_payload();
@@ -3823,6 +3916,7 @@ final class Preparation
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
 				&& $entry->receiver->type_def() instanceof boxed_type_definition) {
 				$syntax->settle_presence($entry);
+				$this->publish_input($syntax->operand);
 				return;
 			}
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
@@ -3831,6 +3925,7 @@ final class Preparation
 				&& ($provider = $entry->receiver->type_def()) instanceof indexed_presence_type
 				&& $provider->supports_indexed_presence()) {
 				$syntax->settle_presence($entry);
+				$this->publish_input($syntax->operand);
 				return;
 			}
 			if ($syntax->source()->flavor === flavor::php && $entry instanceof ast_index_expression
@@ -3838,6 +3933,7 @@ final class Preparation
 				&& ($provider = $entry->receiver->member_type()) instanceof indexed_presence_type
 				&& $provider instanceof conditional_index_store_type && $provider->supports_indexed_presence()) {
 				$syntax->settle_presence($entry);
+				$this->publish_input($syntax->operand);
 				return;
 			}
 			if ($syntax->source()->flavor === flavor::php && $type->result_protocol() !== null) {
@@ -3851,14 +3947,16 @@ final class Preparation
 				&& $entry->receiver->type_def() instanceof nested_index_storage_type
 				&& ($type instanceof nullable_type_definition || $type instanceof stored_callable_source || Resolved_Value::is_strong_owner($type));
 			$syntax->settle_presence($probe ? $entry : null);
+			$this->publish_input($syntax->operand);
 			return;
 		}
 		if ($syntax instanceof ast_probe_word) {
-			if ($this->element_contract) ++$this->projection_uses;
 			if (!$syntax->lexical_root()->type_availability->buffer_operations)
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Runtime primitive requires trusted buffer access');
 			if (isset(ast_probe_word::SPARSE[$syntax->op])) {
 				$this->sparse_operation($syntax, $initializing);
+				if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->probe_input($syntax), $this->generic_failure))
+					$this->requirements = null;
 				return;
 			}
 			$stride = 0;
@@ -3895,6 +3993,8 @@ final class Preparation
 				}
 			}
 			$syntax->settle_word($stride);
+			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->probe_input($syntax), $this->generic_failure))
+				$this->requirements = null;
 			return;
 		}
 		if ($syntax instanceof ast_key_hash) {
@@ -3905,18 +4005,22 @@ final class Preparation
 			}
 			Iteration_Observation::observe_key($syntax->operand);
 			$syntax->settle_hash();
+			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->key_input($syntax), $this->generic_failure))
+				$this->requirements = null;
 			return;
 		}
 		if ($syntax instanceof ast_not_expression) {
 			$this->value($syntax->operand, $initializing, use: expression_use::condition);
 			$this->logical_operand($syntax->operand);
 			$syntax->settle_not();
+			$this->publish_input($syntax->operand);
 			return;
 		}
 		if ($syntax instanceof ast_comparison_chain) {
 			$syntax->suspends = false;
 			foreach ($syntax->links as $link) {
 				$this->value($link, $initializing);
+				$this->publish_input($link);
 				if ($link->type_def()->scalar_kind() !== value_kind::boolean) {
 					throw new diagnostic($link->source(), $link->byte_start(), 'Comparison chain requires a boolean comparison');
 				}
@@ -3925,232 +4029,12 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_binary_expression) {
-			if ($syntax->operator === binary_operator::coalesce && $use->selects_slot()) {
-				$this->value($syntax->left, $initializing, use: $use);
-				$this->prepare_lazy_operand($syntax, $initializing, $use);
-				$entry = $syntax->left;
-				$left = $entry->type_def();
-				$payload = Resolved_Value::implicit_nullable_payload($left);
-				if ($entry instanceof ast_index_expression && $entry->receiver->member_type() instanceof coalescing_index_read_type) {
-					$entry->coalescing_lookup = $entry->receiver->member_type();
-				} elseif ($entry instanceof ast_index_expression && (Collection_Roles::mask($entry->receiver->member_type()) & Generic_Capabilities::MAP)) {
-					$this->prepare_projection($entry);
-				} elseif ($payload === null && Resolved_Value::shared_payload($left) === null) {
-					throw new diagnostic($entry->source(), $entry->byte_start(), 'Coalescing destination requires a nullable slot or a map entry');
-				}
-				$syntax->settle_binary($use->selects_destination() ? ($payload ?? $left) : $left);
-				return;
-			}
-			$operand_use = $syntax->operator->logical() ? expression_use::condition : expression_use::value;
-			if (!($syntax instanceof ast_continued_comparison)) $this->value($syntax->left, $initializing, use: $operand_use);
-			if ($syntax instanceof ast_key_equivalence) {
-				$this->value($syntax->right, $initializing);
-				$key = $syntax->left->type_def();
-				if (!$key instanceof generic_parameter_type || !$key->has_hash_policy() || $key !== $syntax->right->type_def()) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Key equivalence requires the same HashKey binder');
-				}
-				Iteration_Observation::observe_key($syntax->left, $syntax->right);
-				Iteration_Observation::observe_key($syntax->right, $syntax->left);
-				$syntax->settle_binary(type_registry::boolean(), $key);
-				return;
-			}
-			// A lazy RHS is still checked; any reference-call invalidation conservatively survives the join.
-			if ($syntax instanceof ast_key_comparison) {
-				$this->expression_visits++;
-				if (!$this->resolve_value_name($syntax->right, $initializing, false)) {
-					if (!($syntax->left->receiver->type_def() instanceof boxed_type_definition)) {
-						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Missing-key test requires mixed or dynamic');
-					}
-					$syntax->settle_key_test();
-					return;
-				}
-			} elseif ($syntax->operator->lazy() || $syntax->operator === binary_operator::coalesce) {
-				$this->prepare_lazy_operand($syntax, $initializing, $syntax->operator === binary_operator::coalesce ? $use : expression_use::condition);
-			} else {
-				$this->value($syntax->right, $initializing, use: $operand_use);
-			}
-			if (!$syntax->operator->lazy() && $syntax->operator !== binary_operator::coalesce
-				&& ($syntax->left->completion() === return_behavior::no_continuation || $syntax->right->completion() === return_behavior::no_continuation)) {
-				if ($syntax->left->completion() === return_behavior::no_value || $syntax->right->completion() === return_behavior::no_value) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'An eager binary operand cannot be void');
-				}
-				$syntax->settle_binary(return_behavior::discarded(false));
-				return;
-			}
-			if ($syntax->operator->membership()) {
-				$target = $syntax->right->type_def();
-				$receiver = Type_Resolution::published_collection($target) ?? $target;
-				if (!$receiver instanceof membership_type) throw new diagnostic($syntax->source(), $syntax->right->byte_start(), 'Receiver does not support Python membership');
-				$error = $receiver->membership_error($syntax->left->type_def());
-				if ($error !== null) throw new diagnostic($syntax->source(), $syntax->left->byte_start(), $error);
-				$probe = null;
-				if ($target !== $receiver && $receiver instanceof key_presence_type) {
-					$probe = new ast_collection_call($syntax->start, $syntax->end, 'has', token_kind::member, [$syntax->left], $syntax->right);
-					$probe->attach($syntax);
-					$this->call($probe, $initializing);
-				}
-				$syntax->settle_membership($receiver, $probe);
-				return;
-			}
-			if ($syntax->operator->logical()) {
-				if ($syntax->operator === binary_operator::logical_xor
-					&& ($syntax->left->type_def()->result_protocol() !== null || $syntax->right->type_def()->result_protocol() !== null)) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Logical xor requires an extracted result payload');
-				}
-				$this->logical_operand($syntax->left);
-				$this->logical_operand($syntax->right);
-				$syntax->settle_binary(type_registry::boolean());
-				return;
-			}
-			// Logical operands already project their result in logical_operand. Membership uses the original slots.
-			$left = $syntax->left->project_result_payload();
-			$coalesce_use = $syntax->operator === binary_operator::coalesce && ($use === expression_use::discard || $use === expression_use::condition);
-			$right = $coalesce_use || ($syntax->operator === binary_operator::coalesce && $syntax->right->completion() === return_behavior::no_continuation)
-				? null : $syntax->right->project_result_payload();
-			if ($syntax->operator === binary_operator::coalesce) {
-				$entry = $syntax->left;
-				$provider = $entry instanceof ast_index_expression && $syntax->source()->flavor === flavor::php
-					? $entry->receiver->type_def() : null;
-				$boxed = $provider instanceof boxed_type_definition;
-				$lookup = $provider instanceof coalescing_index_read_type;
-				if ($coalesce_use) {
-					if ($lookup) $entry->coalescing_lookup = $provider;
-					elseif (!$boxed && !prepared_map_lookup::immediate_for($syntax)
-						&& !in_array(Resolved_Value::owner_mode($left), [value_storage_mode::shared, value_storage_mode::unique], true)
-						&& Resolved_Value::implicit_nullable_payload($left) === null) {
-						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a published nullable carrier or a shared class handle');
-					}
-					if ($use === expression_use::condition) {
-						$left->prepare_condition($entry);
-						if ($syntax->right->completion() === return_behavior::value) $syntax->right->project_result_payload()->prepare_condition($syntax->right);
-					}
-					$this->retain_member_place($entry);
-					$syntax->settle_coalescing_use($use === expression_use::condition);
-					return;
-				}
-				if ($boxed) {
-					$fallback = $right === null ? value_conversion::identity
-						: Semantic_Operations::conversion($provider, $syntax->right, conversion_context::typed_destination);
-					$syntax->settle_binary($provider, right: $fallback);
-					return;
-				}
-				if (Resolved_Value::owner_mode($left) === value_storage_mode::unique) {
-					$result = $this->owner_selection($left, $right, $syntax->right, true);
-					$syntax->settle_binary($result, left: $result->prepare_conversion($entry, conversion_context::typed_destination),
-						right: $right === null ? value_conversion::identity : $result->prepare_conversion($syntax->right, conversion_context::typed_destination));
-					return;
-				}
-				if ($syntax->source()->flavor === flavor::php && ($left->result_protocol() !== null || $right?->result_protocol() !== null)) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a nullable payload. Use take for result recovery');
-				}
-				if ($left instanceof carrier_type_definition && ($result = $left->coalescing_result($right, $syntax->right)) !== null) {
-					$this->retain_member_place($entry);
-				} elseif (($lookup || ($entry instanceof ast_index_expression
-					&& $entry->collection_call?->runtime_binding() instanceof prepared_map_lookup)) && Resolved_Value::shared_payload($left) !== null
-					&& $right?->scalar_kind() === value_kind::null) {
-					$result = $left->payload->shared;
-				} elseif ($lookup || prepared_map_lookup::immediate_for($syntax)) {
-					if ($right !== null && $right !== $left && !(Resolved_Value::shared_payload($left) !== null
-						&& Resolved_Value::shared_payload($right) !== null && $right->payload === $left->payload && Resolved_Value::allows_absence($left))) {
-						throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Indexed coalescing fallback requires the entry value type');
-					}
-					$result = $left;
-				} elseif (Resolved_Value::shared_payload($left) !== null && ($right === null || Resolved_Value::shared_payload($right) !== null)) {
-					$result = $this->owner_selection($left, $right, $syntax->right, true);
-				} else {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a published nullable carrier or a shared class handle');
-				}
-				if ($lookup) $entry->coalescing_lookup = $provider;
-				$syntax->settle_binary($result);
-				return;
-			}
-			if (in_array($syntax->operator, [binary_operator::bit_and, binary_operator::bit_xor, binary_operator::bit_or], true)
-				&& $syntax->source()->flavor === flavor::python
-				&& !(type_registry::is_numeric_scalar($left) && type_registry::is_numeric_scalar($right))) {
-				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported binary operands: Python bitwise operators require integer scalars');
-			}
-			// A projected sentinel shorthand requires a payload domain disjoint from booleans.
-			if (($syntax->operator === binary_operator::identical || $syntax->operator === binary_operator::not_identical)
-				&& (($syntax->left->has_projected_sentinel() && $right->scalar_kind() === value_kind::boolean)
-					|| ($syntax->right->has_projected_sentinel() && $left->scalar_kind() === value_kind::boolean))) {
-				$carrier = $syntax->left->checked_result ?? $syntax->right->checked_result;
-				if ($carrier->payload_type instanceof inline_box_type_definition) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported boxed binary operands or operator');
-				}
-				$syntax->settle_binary(type_registry::boolean(), $carrier);
-				return;
-			}
-			// A Python owner identity test accepts any two shared views of an allocation.
-			if (($syntax->operator === binary_operator::identical || $syntax->operator === binary_operator::not_identical)
-				&& $syntax->source()->flavor === flavor::python && !($syntax instanceof ast_key_comparison)
-				&& !($syntax->right instanceof ast_keyword_expression && $syntax->right->word === 'null')) {
-				if (!($left instanceof shared_record_type_definition && $right instanceof shared_record_type_definition)) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Python identity requires two shared handles or a literal None on the right');
-				}
-				$syntax->settle_binary(type_registry::boolean(), $left, owner_comparison: owner_comparison::identity);
-				return;
-			}
-			// A unique operand owns the diagnostic even when paired with a shared handle.
-			if ($left instanceof strong_record_type_definition || $right instanceof strong_record_type_definition) {
-				$owner = $left instanceof strong_record_type_definition && !$right instanceof unique_record_type_definition ? $left : $right;
-				$owner->prepare_binary($syntax);
-				return;
-			}
-			if ($syntax->operator === binary_operator::identical || $syntax->operator === binary_operator::not_identical) {
-				$carrier = $left instanceof carrier_type_definition ? $left : $right;
-				$literal = $carrier === $left ? $syntax->right : $syntax->left;
-				if ($carrier instanceof carrier_type_definition
-					&& $literal instanceof ast_keyword_expression && in_array($literal->word, ['true','false'], true)
-					&& $carrier->sentinel_factory($literal->word) !== null
-					&& $carrier->payload_type instanceof runtime_handle_type && $syntax->source()->flavor !== flavor::php) {
-					$syntax->settle_binary(type_registry::boolean(), $carrier);
-					return;
-				}
-				$carrier = $left->scalar_kind() === value_kind::null ? $right : ($right->scalar_kind() === value_kind::null ? $left : null);
-				if (($carrier instanceof carrier_type_definition && $carrier->accepts_empty())
-					|| ($carrier instanceof type_exception && $carrier->nullable)) {
-					$comparison = Resolved_Value::ordinary_presence($carrier)
-						? ($carrier === $left ? owner_comparison::left_presence : owner_comparison::right_presence)
-						: null;
-					$syntax->settle_binary(type_registry::boolean(), $carrier, owner_comparison: $comparison);
-					return;
-				}
-				if ($syntax->source()->flavor === flavor::python && $syntax->right instanceof ast_keyword_expression && $left->scalar_kind() !== value_kind::null) {
-					throw new diagnostic($syntax->source(), $syntax->left->byte_start(), 'Python None test requires a nullable value, shared handle or None');
-				}
-			}
-			$carrier = $left instanceof carrier_type_definition ? $left : $right;
-			if ($carrier instanceof carrier_type_definition) {
-				$peer = $carrier === $left ? $right : $left;
-				if ($syntax->source()->flavor === flavor::php && $peer->scalar_kind() === value_kind::null
-					&& $carrier->has_error_alternative() && $carrier->payload_type instanceof boxed_type_definition
-					&& in_array($syntax->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
-					$comparison = new prepared_peer_equality(binary_operator::identical, type_registry::boolean(),
-						observation: result_observation::null_payload);
-				} else $comparison = peer_equality_binding($left, $right, $syntax->source()->flavor, $syntax->operator);
-				if ($comparison !== null) {
-					if ($comparison->observation === result_observation::null_payload) {
-						if ($comparison->operator !== binary_operator::identical) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use strict comparison to test for a null result payload');
-					}
-					if (!$comparison->admitted($syntax->source()->flavor)) {
-						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported binary operands or operator');
-					}
-					$syntax->settle_binary(type_registry::boolean(), $carrier, peer_equality: $comparison);
-					return;
-				}
-			}
-			$box = $left instanceof boxed_type_definition ? $left : $right;
-			if ($box instanceof boxed_type_definition) {
-				$box->prepare_binary($syntax);
-				return;
-			}
-			$operand = $left->operator_operand($syntax->left);
-			$right->operator_operand($syntax->right);
-			$operand->prepare_binary($syntax);
+			$this->binary($syntax, $initializing, $use);
+			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->binary($syntax), $this->generic_failure))
+				$this->requirements = null;
 			return;
 		}
 		if ($syntax instanceof ast_lambda_expression) {
-			if ($this->element_contract) ++$this->projection_uses;
 			if ((!$allow_callback && !($destination instanceof stored_callable_source)) || ast_function_declaration::produces_iterator($this->owner->parent)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Lambda requires an inferred local initializer or typed callback argument, or an owned callable destination');
 			}
@@ -4207,6 +4091,234 @@ final class Preparation
 				$syntax->byte_start(), $syntax->byte_end());
 		}
 		throw new \LogicException('Unhandled expression preparation');
+	}
+
+	/** Settle both operands and the selected execution before publishing requirements. */
+	private function binary(ast_binary_expression $syntax, ?string $initializing, expression_use $use): void
+	{
+		if ($syntax->operator === binary_operator::coalesce && $use->selects_slot()) {
+			$this->value($syntax->left, $initializing, use: $use);
+			$this->prepare_lazy_operand($syntax, $initializing, $use);
+			$entry = $syntax->left;
+			$left = $entry->type_def();
+			$payload = Resolved_Value::implicit_nullable_payload($left);
+			if ($entry instanceof ast_index_expression && $entry->receiver->member_type() instanceof coalescing_index_read_type) {
+				$entry->coalescing_lookup = $entry->receiver->member_type();
+			} elseif ($entry instanceof ast_index_expression && (Collection_Roles::mask($entry->receiver->member_type()) & Generic_Capabilities::MAP)) {
+				$this->prepare_projection($entry);
+			} elseif ($payload === null && Resolved_Value::shared_payload($left) === null) {
+				throw new diagnostic($entry->source(), $entry->byte_start(), 'Coalescing destination requires a nullable slot or a map entry');
+			}
+			$syntax->settle_binary($use->selects_destination() ? ($payload ?? $left) : $left);
+			return;
+		}
+		$operand_use = $syntax->operator->logical() ? expression_use::condition : expression_use::value;
+		if (!($syntax instanceof ast_continued_comparison)) $this->value($syntax->left, $initializing, use: $operand_use);
+		if ($syntax instanceof ast_key_equivalence) {
+			$this->value($syntax->right, $initializing);
+			$key = $syntax->left->type_def();
+			if (!$key instanceof generic_parameter_type || !$key->has_hash_policy() || $key !== $syntax->right->type_def()) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Key equivalence requires the same HashKey binder');
+			}
+			Iteration_Observation::observe_key($syntax->left, $syntax->right);
+			Iteration_Observation::observe_key($syntax->right, $syntax->left);
+			$syntax->settle_binary(type_registry::boolean(), $key);
+			return;
+		}
+		// A lazy RHS is still checked; any reference-call invalidation conservatively survives the join.
+		if ($syntax instanceof ast_key_comparison) {
+			$this->expression_visits++;
+			if (!$this->resolve_value_name($syntax->right, $initializing, false)) {
+				if (!($syntax->left->receiver->type_def() instanceof boxed_type_definition)) {
+					throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Missing-key test requires mixed or dynamic');
+				}
+				$syntax->settle_key_test();
+				return;
+			}
+		} elseif ($syntax->operator->lazy() || $syntax->operator === binary_operator::coalesce) {
+			$this->prepare_lazy_operand($syntax, $initializing, $syntax->operator === binary_operator::coalesce ? $use : expression_use::condition);
+		} else {
+			$this->value($syntax->right, $initializing, use: $operand_use);
+		}
+		if (!$syntax->operator->lazy() && $syntax->operator !== binary_operator::coalesce
+			&& ($syntax->left->completion() === return_behavior::no_continuation || $syntax->right->completion() === return_behavior::no_continuation)) {
+			if ($syntax->left->completion() === return_behavior::no_value || $syntax->right->completion() === return_behavior::no_value) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'An eager binary operand cannot be void');
+			}
+			$syntax->settle_binary(return_behavior::discarded(false));
+			return;
+		}
+		if ($syntax->operator->membership()) {
+			$target = $syntax->right->type_def();
+			$receiver = Type_Resolution::published_collection($target) ?? $target;
+			if (!$receiver instanceof membership_type) throw new diagnostic($syntax->source(), $syntax->right->byte_start(), 'Receiver does not support Python membership');
+			$error = $receiver->membership_error($syntax->left->type_def());
+			if ($error !== null) throw new diagnostic($syntax->source(), $syntax->left->byte_start(), $error);
+			$probe = null;
+			if ($target !== $receiver && $receiver instanceof key_presence_type) {
+				$probe = new ast_collection_call($syntax->start, $syntax->end, 'has', token_kind::member, [$syntax->left], $syntax->right);
+				$probe->attach($syntax);
+				$this->call($probe, $initializing);
+			}
+			$syntax->settle_membership($receiver, $probe);
+			return;
+		}
+		if ($syntax->operator->logical()) {
+			if ($syntax->operator === binary_operator::logical_xor
+				&& ($syntax->left->type_def()->result_protocol() !== null || $syntax->right->type_def()->result_protocol() !== null)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Logical xor requires an extracted result payload');
+			}
+			$this->logical_operand($syntax->left);
+			$this->logical_operand($syntax->right);
+			$syntax->settle_binary(type_registry::boolean());
+			return;
+		}
+		// Logical operands already project their result in logical_operand. Membership uses the original slots.
+		$left = $syntax->left->project_result_payload();
+		$coalesce_use = $syntax->operator === binary_operator::coalesce && ($use === expression_use::discard || $use === expression_use::condition);
+		$right = $coalesce_use || ($syntax->operator === binary_operator::coalesce && $syntax->right->completion() === return_behavior::no_continuation)
+			? null : $syntax->right->project_result_payload();
+		if ($syntax->operator === binary_operator::coalesce) {
+			$entry = $syntax->left;
+			$provider = $entry instanceof ast_index_expression && $syntax->source()->flavor === flavor::php
+				? $entry->receiver->type_def() : null;
+			$boxed = $provider instanceof boxed_type_definition;
+			$lookup = $provider instanceof coalescing_index_read_type;
+			if ($coalesce_use) {
+				if ($lookup) $entry->coalescing_lookup = $provider;
+				elseif (!$boxed && !prepared_map_lookup::immediate_for($syntax)
+					&& !in_array(Resolved_Value::owner_mode($left), [value_storage_mode::shared, value_storage_mode::unique], true)
+					&& Resolved_Value::implicit_nullable_payload($left) === null) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a published nullable carrier or a shared class handle');
+				}
+				if ($use === expression_use::condition) {
+					$left->prepare_condition($entry);
+					if ($syntax->right->completion() === return_behavior::value) $syntax->right->project_result_payload()->prepare_condition($syntax->right);
+				}
+				$this->retain_member_place($entry);
+				$syntax->settle_coalescing_use($use === expression_use::condition);
+				return;
+			}
+			if ($boxed) {
+				$fallback = $right === null ? value_conversion::identity
+					: Semantic_Operations::conversion($provider, $syntax->right, conversion_context::typed_destination);
+				$syntax->settle_binary($provider, right: $fallback);
+				return;
+			}
+			if (Resolved_Value::owner_mode($left) === value_storage_mode::unique) {
+				$result = $this->owner_selection($left, $right, $syntax->right, true);
+				$syntax->settle_binary($result, left: $result->prepare_conversion($entry, conversion_context::typed_destination),
+					right: $right === null ? value_conversion::identity : $result->prepare_conversion($syntax->right, conversion_context::typed_destination));
+				return;
+			}
+			if ($syntax->source()->flavor === flavor::php && ($left->result_protocol() !== null || $right?->result_protocol() !== null)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a nullable payload. Use take for result recovery');
+			}
+			if ($left instanceof carrier_type_definition && ($result = $left->coalescing_result($right, $syntax->right)) !== null) {
+				$this->retain_member_place($entry);
+			} elseif (($lookup || ($entry instanceof ast_index_expression
+				&& $entry->collection_call?->runtime_binding() instanceof prepared_map_lookup)) && Resolved_Value::shared_payload($left) !== null
+				&& $right?->scalar_kind() === value_kind::null) {
+				$result = $left->payload->shared;
+			} elseif ($lookup || prepared_map_lookup::immediate_for($syntax)) {
+				if ($right !== null && $right !== $left && !(Resolved_Value::shared_payload($left) !== null
+					&& Resolved_Value::shared_payload($right) !== null && $right->payload === $left->payload && Resolved_Value::allows_absence($left))) {
+					throw new diagnostic($syntax->right->source(), $syntax->right->byte_start(), 'Indexed coalescing fallback requires the entry value type');
+				}
+				$result = $left;
+			} elseif (Resolved_Value::shared_payload($left) !== null && ($right === null || Resolved_Value::shared_payload($right) !== null)) {
+				$result = $this->owner_selection($left, $right, $syntax->right, true);
+			} else {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Coalescing requires a published nullable carrier or a shared class handle');
+			}
+			if ($lookup) $entry->coalescing_lookup = $provider;
+			$syntax->settle_binary($result);
+			return;
+		}
+		if (in_array($syntax->operator, [binary_operator::bit_and, binary_operator::bit_xor, binary_operator::bit_or], true)
+			&& $syntax->source()->flavor === flavor::python
+			&& !(type_registry::is_numeric_scalar($left) && type_registry::is_numeric_scalar($right))) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported binary operands: Python bitwise operators require integer scalars');
+		}
+		// A projected sentinel shorthand requires a payload domain disjoint from booleans.
+		if (($syntax->operator === binary_operator::identical || $syntax->operator === binary_operator::not_identical)
+			&& (($syntax->left->has_projected_sentinel() && $right->scalar_kind() === value_kind::boolean)
+				|| ($syntax->right->has_projected_sentinel() && $left->scalar_kind() === value_kind::boolean))) {
+			$carrier = $syntax->left->checked_result ?? $syntax->right->checked_result;
+			if ($carrier->payload_type instanceof inline_box_type_definition) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported boxed binary operands or operator');
+			}
+			$syntax->settle_binary(type_registry::boolean(), $carrier);
+			return;
+		}
+		// A Python owner identity test accepts any two shared views of an allocation.
+		if (($syntax->operator === binary_operator::identical || $syntax->operator === binary_operator::not_identical)
+			&& $syntax->source()->flavor === flavor::python && !($syntax instanceof ast_key_comparison)
+			&& !($syntax->right instanceof ast_keyword_expression && $syntax->right->word === 'null')) {
+			if (!($left instanceof shared_record_type_definition && $right instanceof shared_record_type_definition)) {
+				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Python identity requires two shared handles or a literal None on the right');
+			}
+			$syntax->settle_binary(type_registry::boolean(), $left, owner_comparison: owner_comparison::identity);
+			return;
+		}
+		// A unique operand owns the diagnostic even when paired with a shared handle.
+		if ($left instanceof strong_record_type_definition || $right instanceof strong_record_type_definition) {
+			$owner = $left instanceof strong_record_type_definition && !$right instanceof unique_record_type_definition ? $left : $right;
+			$owner->prepare_binary($syntax);
+			return;
+		}
+		if ($syntax->operator === binary_operator::identical || $syntax->operator === binary_operator::not_identical) {
+			$carrier = $left instanceof carrier_type_definition ? $left : $right;
+			$literal = $carrier === $left ? $syntax->right : $syntax->left;
+			if ($carrier instanceof carrier_type_definition
+				&& $literal instanceof ast_keyword_expression && in_array($literal->word, ['true','false'], true)
+				&& $carrier->sentinel_factory($literal->word) !== null
+				&& $carrier->payload_type instanceof runtime_handle_type && $syntax->source()->flavor !== flavor::php) {
+				$syntax->settle_binary(type_registry::boolean(), $carrier);
+				return;
+			}
+			$carrier = $left->scalar_kind() === value_kind::null ? $right : ($right->scalar_kind() === value_kind::null ? $left : null);
+			if (($carrier instanceof carrier_type_definition && $carrier->accepts_empty())
+				|| ($carrier instanceof type_exception && $carrier->nullable)) {
+				$comparison = Resolved_Value::ordinary_presence($carrier)
+					? ($carrier === $left ? owner_comparison::left_presence : owner_comparison::right_presence)
+					: null;
+				$syntax->settle_binary(type_registry::boolean(), $carrier, owner_comparison: $comparison);
+				return;
+			}
+			if ($syntax->source()->flavor === flavor::python && $syntax->right instanceof ast_keyword_expression && $left->scalar_kind() !== value_kind::null) {
+				throw new diagnostic($syntax->source(), $syntax->left->byte_start(), 'Python None test requires a nullable value, shared handle or None');
+			}
+		}
+		$carrier = $left instanceof carrier_type_definition ? $left : $right;
+		if ($carrier instanceof carrier_type_definition) {
+			$peer = $carrier === $left ? $right : $left;
+			if ($syntax->source()->flavor === flavor::php && $peer->scalar_kind() === value_kind::null
+				&& $carrier->has_error_alternative() && $carrier->payload_type instanceof boxed_type_definition
+				&& in_array($syntax->operator, [binary_operator::identical, binary_operator::not_identical], true)) {
+				$comparison = new prepared_peer_equality(binary_operator::identical, type_registry::boolean(),
+					observation: result_observation::null_payload);
+			} else $comparison = peer_equality_binding($left, $right, $syntax->source()->flavor, $syntax->operator);
+			if ($comparison !== null) {
+				if ($comparison->observation === result_observation::null_payload) {
+					if ($comparison->operator !== binary_operator::identical) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use strict comparison to test for a null result payload');
+				}
+				if (!$comparison->admitted($syntax->source()->flavor)) {
+					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported binary operands or operator');
+				}
+				$syntax->settle_binary(type_registry::boolean(), $carrier, peer_equality: $comparison);
+				return;
+			}
+		}
+		$box = $left instanceof boxed_type_definition ? $left : $right;
+		if ($box instanceof boxed_type_definition) {
+			$box->prepare_binary($syntax);
+			return;
+		}
+		$operand = $left->operator_operand($syntax->left);
+		$right->operator_operand($syntax->right);
+		$operand->prepare_binary($syntax);
+		return;
 	}
 
 	/** Bind a case name or backing value and watch its declaring enum for edits. */
@@ -4277,7 +4389,6 @@ final class Preparation
 				'Cannot read local during its initialization: ' . $name);
 		}
 		$binding = $syntax->constant_only ? null : $this->find_local($name);
-		if ($this->element_contract && !($binding instanceof ast_local_binding && $binding->ordinary_storage())) ++$this->projection_uses;
 		if ($binding !== null) {
 			$this->require_take_ready($syntax, $binding);
 			$this->require_storage_available($syntax, $binding);
@@ -5582,6 +5693,8 @@ final class Preparation
 			}
 			$conversion = $capture->by_reference ? value_conversion::identity : $this->prepare_local_initialization($capture, $capture_type);
 			$capture->settle_type($capture_type, constant_evaluation::unavailable, true, $conversion);
+			$capture->bind_provider($origin instanceof ast_closure_capture ? $origin->provider
+				: $this->requirements?->capture_provider($capture_type));
 			if ($capture->by_reference) {
 				// Different capture names can borrow the same slot through local aliases.
 				$this->require_collection_available($capture, $origin);
@@ -5605,6 +5718,12 @@ final class Preparation
 		$scope->dependencies = $this->dependencies;
 		$scope->local_frames = [$locals];
 		$scope->enclosing_lambda = $lambda;
+		// A lexical body contributes call edges to its enclosing shared definition.
+		$projected = $this->requirements && array_any($lambda->captures,
+			static fn($capture) => Generic_Capabilities::symbolic($capture->type_def()));
+		if ($projected) {
+			$scope->requirements = $this->requirements;
+		}
 		$scope->regex_box_locals = $result->scalar_kind() === value_kind::string && count($inputs) === 1
 			&& $modes === [] && !$lambda->returns_reference && $variadic === null
 			&& Library_Regex_Callback::row_identity($inputs[0]) === Library_Regex_Callback::BOXED
@@ -5617,6 +5736,7 @@ final class Preparation
 		if ($lambda->body instanceof ast_expression) {
 			if ($origin === null) $conversion = $scope->return_conversion($lambda->body, $result);
 			else $scope->reference_return($lambda->body, $lambda->parameters[$origin], $lambda->body);
+			$scope->publish_input($lambda->body);
 		}
 		if ($scope->borrows_receiver) $this->borrow_receiver($lambda);
 		$signature = new callback_type_definition($result, $inputs, $modes, $origin, $variadic);
@@ -5638,9 +5758,15 @@ final class Preparation
 					'Non-void closure requires a value return');
 			}
 		}
+		if ($projected && !$scope->requirements) {
+			$this->requirements = null;
+			$this->generic_failure ??= $scope->generic_failure;
+		}
 		$this->statement_visits += $scope->statement_visits;
 		$this->expression_visits += $scope->expression_visits;
 		$this->name_lookups += $scope->name_lookups;
+		if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->environment($lambda), $this->generic_failure))
+			$this->requirements = null;
 	}
 
 	/** Only a suspension examines its parent path. Eligibility uses the facts from the ordinary binder. */
@@ -5755,8 +5881,6 @@ final class Preparation
 	/** Resolve only the published signature, then validate and convert arguments in source order. */
 	private function call(ast_call_expression $call, ?string $initializing = null, ?dependency_use $async_use = null): void
 	{
-		// A concrete result does not discharge argument, default or callee obligations.
-		if ($this->element_contract) ++$this->projection_uses;
 		if ($this->observation_calls !== null) $this->observation_calls[] = $call;
 		if ($call instanceof ast_file_call) {
 			$symbol = $this->symbols->entry('file:' . $call->path);
@@ -6469,7 +6593,7 @@ final class Preparation
 		$conversions = $this->bind_arguments($call, $binding ? $template : $target->declaration(), $initializing, $prepared, $binding);
 		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $arguments[0], $from_vector);
 		$call->settle_function($target, $conversions);
-		$this->element_contract?->owner_use($call->type_def());
+		$this->requirements?->owner_use($call->type_def());
 	}
 
 	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */

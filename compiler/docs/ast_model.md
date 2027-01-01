@@ -16,7 +16,14 @@ lowering. A prepared collection scan records its source operand and how each
 visit obtains its value. A local predicate reuses its original environment.
 
 A shared generic body records requirements against declaration binders.
-Forwarding translates them to the caller's binder positions. Concrete byte
+The existing preparation traversal submits settled operands, statement
+storage and scratch needs to `operation_requirements`. Each expression
+either publishes its inputs during selection or supplies `publish_use()`
+when a consumer requests a binding. Missing evidence declines the shared
+plan at its source. Ordinary source checks continue. Signature finalization
+uses the collected facts without walking the body again.
+
+Forwarding translates requirements to the caller's binder positions. Concrete byte
 offsets and backend instructions belong to physical binding and emission.
 Changing a projection invalidates affected callers through the ordinary
 dependency watches even when their syntax is unchanged.

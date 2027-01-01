@@ -298,9 +298,11 @@ trait Lowered_Elements
 		$this->shared_owners = $owners;
 		$plan = $fn->shared_plan ?? $fn->generic_summary;
 		$this->body_projections = $plan->projections();
-		$this->binders = record_projection::body_binders($fn) + ($plan->record?->temporaries ?? []);
+		$this->binders = record_projection::body_binders($fn, $plan->record) + ($plan->record?->temporaries ?? []);
 		foreach ($plan->shapes as $slot => $_) $this->binders[$slot] = $fn->parameters[array_search($slot, $plan->inputs, true)]->type_def();
-		$signature = new scalar_signature($plan->name, array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
+		$signature = $plan->ordinary_result !== null
+			? Scalar_Lowering::signature($fn, $this->declarations, projected_inputs: $plan)
+			: new scalar_signature($plan->name, array_fill(0, count($fn->parameters), 'view'), null, true, output: 'element');
 		$signature->forward_element($plan);
 		return $this->body($fn, signature: $signature);
 	}
@@ -316,7 +318,7 @@ trait Lowered_Elements
 	private function integer_element(type_definition $type): bool
 	{
 		$plan = $this->function->signature->shared;
-		return $plan && ($plan->record || $plan->whole || $type === $this->result_binder())
+		return ($plan ? ($plan->record || $plan->whole || $type === $this->result_binder()) : $this->body_projections !== [])
 			&& Physical_Storage::symbolic($type, $this->binders)?->integer();
 	}
 
@@ -324,7 +326,7 @@ trait Lowered_Elements
 	private function element_descriptor(type_definition $type): string
 	{
 		$plan = $this->function->signature->shared;
-		return $plan->record || $plan->whole || $plan->callbacks ? $this->descriptor_for($type) : 'd0';
+		return !$plan || $plan->record || $plan->whole || $plan->callbacks ? $this->descriptor_for($type) : 'd0';
 	}
 
 	/** Caller-owned inputs stay borrowed until a written by-value parameter needs independent storage. */
@@ -346,9 +348,13 @@ trait Lowered_Elements
 		}
 	}
 
+	/** @var array<int, string> Destination descriptors of lexical reference captures, by binding identity. */
+	private array $capture_destinations = [];
+
 	/** Locals and private copies have canonical storage. A reference keeps the caller's slot. */
-	private static function destination_provider(ast_local_binding $local): ?string
+	private function destination_provider(ast_local_binding $local): ?string
 	{
+		if ($local instanceof ast_closure_capture) return $this->capture_destinations[spl_object_id($local)] ?? null;
 		return $local instanceof ast_parameter_declaration && $local->mode === passing_mode::reference ? "slot$local->id" : null;
 	}
 
@@ -359,7 +365,7 @@ trait Lowered_Elements
 		foreach ($plan->destinations as $index => $_) {
 			$argument = $site->arguments[isset($site->named) ? array_search($index, $site->named->slots, true) : $index];
 			$local = $argument instanceof ast_name_expression ? $argument->local_binding() : null;
-			$source = $local ? self::destination_provider($local) : null;
+			$source = $local ? $this->destination_provider($local) : null;
 			$providers[] = $source ?? $this->iteration_destination($local) ?? $this->element_descriptor($argument->type_def());
 		}
 		return $providers;
@@ -428,7 +434,7 @@ trait Lowered_Elements
 		$type = $local->type_def();
 		$target = $this->locals[spl_object_id($local)];
 		$descriptor = $this->element_descriptor($type);
-		$destination = self::destination_provider($local);
+		$destination = $this->destination_provider($local);
 		$storage = $destination ?? $this->iteration_destination($local);
 		$this->commit_element_steps([$write], $type, $result, function (scalar_place $result) use ($type, $target, $descriptor, $storage, $destination) {
 			$source = $storage ? $this->slot_input($result, $type, $storage) : $result;
@@ -443,7 +449,7 @@ trait Lowered_Elements
 		$local ??= $statement->local_def();
 		$type = $local->type_def();
 		$target = $this->locals[spl_object_id($local)];
-		$destination = self::destination_provider($local);
+		$destination = $this->destination_provider($local);
 		$storage = $destination ?? $this->iteration_destination($local);
 		$provider = $storage ?? $this->element_descriptor($type);
 		$value = $statement->value;
@@ -483,18 +489,18 @@ trait Lowered_Elements
 		$slot = $this->function->place('element');
 		$plan = $this->function->signature->shared;
 		// The admitted callback ABI constructs a trivial scalar. Argument snapshots own their own guards.
-		if ($plan->callbacks && $value instanceof ast_call_expression && !$value->ordinary_dispatch() && $value->callable_binding()) {
+		if ($plan?->callbacks && $value instanceof ast_call_expression && !$value->ordinary_dispatch() && $value->callable_binding()) {
 			$this->element_construct($slot, $value);
 			return $slot;
 		}
-		if ($plan->whole || $plan->callbacks || $plan->vector_output) $descriptor = $this->descriptor_for($value->type_def());
+		if ($plan && ($plan->whole || $plan->callbacks || $plan->vector_output)) $descriptor = $this->descriptor_for($value->type_def());
 		// A vector-to-vector snapshot can stay in its retained representation until delivery.
 		$retained = $vector_slot && $value instanceof ast_index_expression && $value->type_def() === $target
 			&& native_index_layout::of($value->receiver->type_def()) === native_index_layout::dense;
 		if ($retained) {
 			$descriptor = $this->slot_stride($target);
 			$this->collection_access($value, $slot, $descriptor);
-		} elseif ($plan->record) {
+		} elseif (!$plan || $plan->record) {
 			$target ??= $value->type_def();
 			$descriptor = $this->descriptor_for($target);
 			$this->element_construct($slot, $value, $target);
@@ -505,10 +511,10 @@ trait Lowered_Elements
 			$from = $this->reference($value);
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $slot, $from, $descriptor, address_of_source: $from->type === 'i64');
 		}
-		if (($plan->record || $plan->callbacks || $descriptor === 'd0') && $this->integer_element($target ?? $value->type_def())) return $slot;
+		if ((!$plan || $plan->record || $plan->callbacks || $descriptor === 'd0') && $this->integer_element($target ?? $value->type_def())) return $slot;
 		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
 		if (!$retained) $this->function->forwarded_storage[$slot->name] = $descriptor;
-		if ($plan->staged_scratch || $staged_iteration) {
+		if ($plan?->staged_scratch || $staged_iteration) {
 			if (($this->body_projections[$descriptor]->kind ?? null) !== generic_projection::element
 				|| !($value::class === ast_name_expression::class || $value::class === ast_call_expression::class
 				|| ($staged_iteration && $value instanceof ast_collection_call))) {
@@ -518,7 +524,7 @@ trait Lowered_Elements
 		}
 		// Forwarding a private argument is an acquisition, not a new source local.
 		$range = null;
-		if ($forwarding && $plan->record && Physical_Storage::symbolic($target, $this->binders) !== null) {
+		if ($forwarding && $plan?->record && Physical_Storage::symbolic($target, $this->binders) !== null) {
 			$range = $this->projection_name($target, generic_projection::buffer);
 		}
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor, $range), $slot);
@@ -579,7 +585,7 @@ trait Lowered_Elements
 			}
 		} elseif ($this->function->signature->shared?->vector_output && native_index_layout::of($value->type_def()) === native_index_layout::dense) {
 			$this->function->instructions[] = new lowered_owner_construct($to, $this->reference($value));
-		} elseif ($this->function->signature->shared?->record) {
+		} elseif ($this->function->signature->shared?->record || $this->function->lexical_projections) {
 			$this->construct_leaf($to, $value, $target);
 		} elseif ($value instanceof ast_index_expression && $this->function->signature->shared?->collection) {
 			$this->collection_access($value, $to);
@@ -657,7 +663,7 @@ trait Lowered_Elements
 		$local = $site->local_def();
 		$type = $local->type_def();
 		$slot = $this->locals[spl_object_id($local)];
-		$destination = self::destination_provider($local);
+		$destination = $this->destination_provider($local);
 		$storage = $destination ?? $this->iteration_destination($local);
 		$this->integer_mutation($site, $slot, $type, $storage, $destination !== null);
 	}
