@@ -111,7 +111,7 @@ trait Storage_Requirements
 			}
 			if (!$s->type_def()->declaration->is_data || $s->type_def()->declaration->method('__destruct'))
 				return Generic_Routes::decline($s, 'element.record_local', __METHOD__, __LINE__);
-			if (!$this->acquire_row($s->initializer)) return false;
+			if (!$this->acquire_row($s->initializer, local: true)) return false;
 			if ($s->initializer->projection === projected_delivery::whole_row) $this->row_snapshots[$s->storage_id()] = true;
 			return true;
 		}
@@ -386,14 +386,14 @@ trait Storage_Requirements
 	}
 
 	/** Named and discarded row results need the same guarded acquisition. */
-	private function acquire_row(ast_expression $value): bool
+	private function acquire_row(ast_expression $value, bool $local = false): bool
 	{
 		if (record_projection::whole_row($value)) {
 			$this->record->bind_product($value->type_def(), $this->binders);
 			$this->scratch->reserve();
 			return $this->record->snapshot_value($value->type_def(), $this->binders) && $this->input($value);
 		}
-		if (!$this->reserve_fields($value->type_def())) return Generic_Routes::decline($value, 'element.record_fields', __METHOD__, __LINE__);
+		if (!$this->reserve_fields($value->type_def(), $value, $local)) return Generic_Routes::decline($value, 'element.record_fields', __METHOD__, __LINE__);
 		return $this->delivery($value);
 	}
 

@@ -147,8 +147,11 @@ trait Input_Requirements
 	}
 
 	/** Projected locals and replacement staging need a separate bounded snapshot for each binder field. */
-	private function reserve_fields(record_type_definition $type): bool
+	private function reserve_fields(record_type_definition $type, ?ast_expression $copy = null, bool $local = false): bool
 	{
+		// Only direct field copies have a single acquisition immediately followed by a guard.
+		// Construction, selection and pending delivery retain their independent reservations.
+		if ($copy instanceof ast_name_expression && !$this->scratch->new_backing($type, $local)) return true;
 		foreach ($type->declaration->fields as $field) {
 			$member = $field->type_def();
 			// Named locals, argument snapshots and replacement all acquire the same fields.

@@ -427,7 +427,6 @@ final class Llvm2_Renderer
 		}
 		$record = $plan?->record;
 		[$scratch, $reused, $reserved] = $this->reusable_scratch($fn);
-		if ($reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
 		$text .= $scratch;
 		$iteration_limit = null;
 		if ($record?->staged_iteration) {
@@ -450,7 +449,6 @@ final class Llvm2_Renderer
 				if ($staged && $iteration_limit !== null) $limit = $iteration_limit;
 				$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
 				$reserved += $limit;
-				if (($plan || $fn->lexical_storage) && $reserved > Generic_Capabilities::FRAME_BYTES) throw new \RuntimeException("runtime_2 shared scratch exceeds frame budget: {$fn->signature->name}");
 				if ($staged) {
 					$slot = "%$place->name";
 					$text .= "  $slot.width = load i64, ptr %$id, align 8\n"
@@ -503,6 +501,11 @@ final class Llvm2_Renderer
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
 			};
 			$text .= "  %$place->name = alloca $type, align 8\n";
+		}
+		if (($plan || $fn->lexical_storage) && $reserved > Generic_Capabilities::FRAME_BYTES) {
+			throw new \LogicException("Internal shared scratch plan mismatch in {$fn->signature->name}: "
+				. "lowered backing requires $reserved bytes, budget " . Generic_Capabilities::FRAME_BYTES
+				. " bytes after cleanup-region reuse");
 		}
 		$prologue = $text . $this->each_batch_places($fn->instructions);
 		$text = '';

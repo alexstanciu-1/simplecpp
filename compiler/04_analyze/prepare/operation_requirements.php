@@ -102,6 +102,11 @@ final class operation_requirements
 		$target = $cast->type_def();
 		$this->conversion($cast->operand, $cast->conversion(), $target);
 		if (!Generic_Capabilities::symbolic($source) && !Generic_Capabilities::symbolic($target)) return;
+		// Widening a computed Integer first materializes the provider result. Addressable
+		// names and fields already supply the word source to element_word().
+		if ($this->record && $cast->conversion() === value_conversion::integer_widen
+			&& !record_projection::word_address($cast->operand))
+			$this->scratch->reserve();
 		$provider = match ($cast->conversion()) {
 			value_conversion::integer_checked, value_conversion::identity => $target,
 			value_conversion::integer_widen => $source,

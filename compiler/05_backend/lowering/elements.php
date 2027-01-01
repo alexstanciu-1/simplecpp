@@ -722,7 +722,7 @@ trait Lowered_Elements
 
 	private function element_word(ast_expression $value): string
 	{
-		$source = $value instanceof ast_name_expression || $value instanceof ast_field_expression ? $this->reference($value) : $this->element_acquire($value);
+		$source = record_projection::word_address($value) ? $this->reference($value) : $this->element_acquire($value);
 		return $this->element_load($source, $this->element_descriptor($value->type_def()));
 	}
 

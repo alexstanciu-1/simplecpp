@@ -642,7 +642,9 @@ final class Shared_Generics
 			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return Generic_Routes::unavailable($origin, 'plan.temporary_binding', __METHOD__, __LINE__);
 		if ($binding instanceof ast_function_declaration || $binding?->receiver || ($binding && $root->record
 			&& ($root->projected_relay || $root->record->fixed_references || $root->record->temporaries || $root->record->has_members() || Collection_Roles::mask($origin->return_type_def())))) {
-			if (!$root->record?->supplies($binding, $root->uses)) return Generic_Routes::unavailable($origin, 'plan.record_provider', __METHOD__, __LINE__);
+			$context = null;
+			if (!$root->record?->supplies($binding, $root->uses, $context))
+				return Generic_Routes::unavailable($origin, 'plan.record_provider', __METHOD__, __LINE__, $context);
 		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return Generic_Routes::unavailable($origin, 'plan.provider', __METHOD__, __LINE__);
 		$this->plans += $pending;
 		$this->owners += $owners;

@@ -30,7 +30,7 @@ METHOD = re.compile(r'^\s*(?:(?:public|private|protected|static|final|abstract) 
 PROPERTY = re.compile(r'\b(?:private|public private\(set\)) \??\w+ \$(\w+)')
 PRODUCERS = {'operation_requirements', 'Signature_Requirements', 'Storage_Requirements', 'Input_Requirements', 'Call_Requirements', 'shared_scratch'}
 PRODUCER_USE = re.compile(r'\b(?:' + '|'.join(sorted(PRODUCERS)) + r')(?:::\w+)?\b')
-DISPATCH = re.compile(r'(?:\$requirements|->requirements|->scratch)\??->(\w+)\(')
+DISPATCH = re.compile(r'(?:\$requirements|->requirements|\$scratch|->scratch)\??->(\w+)\(')
 STATEMENT = re.compile(r"->require_operation\(\$statement, '([^']+)', (?:null|fn\(\) => \$this->requirements->(\w+)\()")
 HOOK = re.compile(r'(?:element_contract|(?:input|signature|call|storage|operation|scratch)_requirements)\.php|Generic_Routes::(?:attempt|failure)|\b(?:Element_Contract|Element_Provider|Generic_Requirements|record_projection|generic_collection_projection)::\w+|\b(?:prepared_input_collector|Element_Contract|generic_call_edge|shared_generic_plan|projection_requirement)\b')
 BRIDGES = set('shared_plan generic_summary element_contract projection_uses collect_inputs shared_calls shared_imports publish_shared_plan summarize_generic'.split())
@@ -218,7 +218,7 @@ def check():
             seen.add(key)
             counts[row['kind']] += 1
             if (row['disposition'] not in 'remove publish resolve preserve optimize investigate'.split()
-                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-9]|SG3[0-9]|SG4[0-9]|SG5[0-9]|SG6[0-9]|SG7[0-4])', row['phase'])
+                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-9]|SG3[0-9]|SG4[0-9]|SG5[0-9]|SG6[0-9]|SG7[0-9]|SG8[0-3])', row['phase'])
                     or row['status'] not in ('live', 'retired')
                     or not re.fullmatch(r'[1-9]\d*(,[1-9]\d*)*', row['lines'])):
                 errors.append(f'{n}: invalid classification {key}')

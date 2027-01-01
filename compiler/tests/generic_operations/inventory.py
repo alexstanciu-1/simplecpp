@@ -17,6 +17,10 @@ with inventory.open() as stream:
 # Use the declaration for a method-wide decision. Distinguish narrower decisions
 # in the same scope by source text so an unrelated line insertion is harmless.
 anchors = {
+    'scratch.scope': '$scratch?->block_mark()',
+    'scratch.arguments': '$this->scratch->temporary_mark()',
+    'scratch.word': 'record_projection::word_address($cast->operand)',
+    'llvm.scratch_check': 'Internal shared scratch plan mismatch',
     'lowering.owner_replacement': 'isset($this->field_places[$id]) && ($this->locals[$id]->type ?? null)',
     'provider.whole_parameter': 'if ($type->application) $types["row_$i"] = $type;',
     'lowering.owner_argument': '$argument->projection === projected_delivery::owner_argument',

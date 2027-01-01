@@ -24596,6 +24596,38 @@
                     }
                 ]
             ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "When a record layout is already known, cap the snapshot at its aligned width. Recheck the width after substitution.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_frame_delivery.py",
+            "sites": [
+                [
+                    "record_projection::snapshot_value",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/scratch_requirements.php",
+            "category": "physical",
+            "reason": "Account for simultaneous copies by record identity. A local keeps its backing through block cleanup and a temporary through the consuming operation.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_frame_intervals.py",
+            "sites": [
+                [
+                    "shared_scratch::new_backing",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
         }
     ]
 }

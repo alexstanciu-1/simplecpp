@@ -64,6 +64,11 @@ final class Generic_Routes
 			'binding.callback_provider' => 'the callback has no compatible argument or result transport',
 			default => null,
 		};
+		// Resource failures include concrete capacity evidence after the declaration location.
+		if (($code === 'plan.record_provider' || $code === 'element.record_scratch')
+			&& preg_match('/^(.+:\d+:\d+) via (.+)$/sD', $detail, $parts)) {
+			[, $detail, $explanation] = $parts;
+		}
 		$message = "$kind for $name" . ($explanation ? " because $explanation" : '');
 		return new diagnostic($site->source(), $site->byte_start(), "$message ($detail)");
 	}

@@ -33,6 +33,8 @@ final class record_projection
 	private array $owned_slots = [];
 	/** @var array<int|string,int> Copies reserved in this activation only. */
 	private array $snapshots = [];
+	/** @var array<int|string,int> Layouts known even before substitution, checked again at binding. */
+	private array $widths = [];
 	/** @var array<int|string,int> Fixed local widths independent of downstream snapshot limits. */
 	private array $fixed_widths = [];
 	/** @var array<int|string,int> Tightest stride accepted across all forwarding paths. */
@@ -274,6 +276,8 @@ final class record_projection
 	{
 		$slot = Physical_Storage::binding_position($type, $binders);
 		if ($slot === null || !$this->require_type($type, $binders)) return false;
+		if ($type instanceof record_type_definition && ($layout = Physical_Storage::projection_geometry($type)))
+			$this->widths[$slot] = ($layout['size'] + 7) & -8;
 		$this->snapshot($slot);
 		return true;
 	}
@@ -298,7 +302,7 @@ final class record_projection
 		$count = array_sum($dynamic);
 		$fixed = max(0, $places - $count) * Generic_Capabilities::SLOT_BYTES;
 		$limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
-		foreach ($dynamic as $slot => $_) $this->limits[$slot] = $limit;
+		foreach ($dynamic as $slot => $_) $this->limits[$slot] = min($limit, $this->widths[$slot] ?? $limit);
 	}
 
 	/** Concrete equality projections verify the size and alignment of a fixed snapshot in supplies(). */
@@ -661,10 +665,19 @@ final class record_projection
 	}
 
 	/** Check concrete provider availability before publishing any part of the call graph. @param array<string,true> $uses */
-	public function supplies(ast_function_declaration|generic_call_binding $header, array $uses): bool
+	public function supplies(ast_function_declaration|generic_call_binding $header, array $uses, ?string &$context = null): bool
 	{
+		$context = null;
 		foreach ($this->limits as $slot => $limit) {
-			if (!Physical_Storage::fits_snapshot(self::provider_type($header, $slot, generic_projection::element), $limit)) return false;
+			$type = self::provider_type($header, $slot, generic_projection::element);
+			if (Physical_Storage::fits_snapshot($type, $limit, $stride, $oversized)) continue;
+			// A saturated layout proves overflow without providing an exact byte count.
+			if ($oversized || ($stride !== null && $stride > $limit)) {
+				$frame = Generic_Capabilities::FRAME_BYTES;
+				$bytes = $oversized ? "more than $frame" : $stride;
+				$context = "a snapshot of {$type->diagnostic_name()} requires $bytes bytes, exceeding the $limit-byte limit per copy in the $frame-byte shared frame";
+			}
+			return false;
 		}
 		foreach ($this->members as $slot => $fields) {
 			$row = self::provider_type($header, $slot, generic_projection::element);
@@ -754,6 +767,12 @@ final class record_projection
 			generic_projection::equality, generic_projection::hashing, generic_projection::presence => $type,
 			default => null,
 		};
+	}
+
+	/** A projected word read from an existing address needs no private acquisition. */
+	public static function word_address(ast_expression $value): bool
+	{
+		return $value instanceof ast_name_expression || $value instanceof ast_field_expression;
 	}
 
 	/** A complete owner can initialize an inactive slot by acquisition or direct construction. */

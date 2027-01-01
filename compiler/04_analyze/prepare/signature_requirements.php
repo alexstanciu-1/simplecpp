@@ -76,7 +76,11 @@ trait Signature_Requirements
 			if (Generic_Policy::projected_locals() && !$this->record->initializes_owner()) {
 				$places -= $this->scratch->reusable_receiver_places();
 			}
-			if (!shared_scratch::fits($places)) return Generic_Routes::unavailable($fn, 'element.record_scratch', __METHOD__, __LINE__);
+			if (!shared_scratch::fits($places)) {
+				$bytes = $places * shared_scratch::SLOT_BYTES;
+				$context = "$places scratch slots require at least $bytes bytes, exceeding the " . shared_scratch::FRAME_BYTES . '-byte shared frame';
+				return Generic_Routes::unavailable($fn, 'element.record_scratch', __METHOD__, __LINE__, $context);
+			}
 			$this->record->reserve_snapshots($places, $this->scratch->staged_iteration && $fn->return_type_def()->return_behavior() === return_behavior::no_value);
 			$index = array_search($fn->return_type_def(), $this->binders, true);
 			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),

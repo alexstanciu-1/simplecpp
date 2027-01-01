@@ -358,6 +358,8 @@ trait Call_Requirements
 			}
 			$this->call(new generic_call_edge($call, $target, $this->binders, $forward, $roles, $call->receiver instanceof ast_this_expression, $tables));
 		} else return $this->missing_input($value);
+		// Lowering retires private arguments before exposing a word or completing a void call.
+		$mark = $this->scratch->temporary_mark();
 		foreach ($call->arguments as $i => $arg) {
 			$split = false;
 			if ($value instanceof ast_call_expression) {
@@ -424,10 +426,12 @@ trait Call_Requirements
 			if ($call->conversion($i) !== value_conversion::identity) return Generic_Routes::decline($arg, 'element.argument_conversion', __METHOD__, __LINE__);
 			if (!$this->input($arg)) return false;
 			if ($split) {
-				if (!$this->reserve_fields($arg->type_def()))
+				if (!$this->reserve_fields($arg->type_def(), $arg))
 					return Generic_Routes::decline($arg, 'element.owning_argument', __METHOD__, __LINE__);
 			} else $this->scratch->reserve();
 		}
+		if (!$constructor && ($value->type_def()->return_behavior() === return_behavior::no_value
+			|| Physical_Storage::direct_field_word($value->type_def()))) $this->scratch->end_temporaries($mark);
 		// Named construction places defaults after all written operands.
 		if ($constructor && count($call->arguments) < count($call->named->slots)) {
 			$fields = array_values($value->type_def()->declaration->fields);

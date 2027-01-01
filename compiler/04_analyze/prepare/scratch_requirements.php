@@ -18,6 +18,14 @@ final class shared_scratch
 	public private(set) int $slots /** uint64 */ = 0;
 	/** Straight-line staging remains possible through identity locals until the return. */
 	private bool $named_locals = true;
+	/** @var array<int,int> Simultaneous guarded copies of each canonical field layout. */
+	private array $live = [];
+	/** @var array<int,int> Independent backings already charged for that layout. */
+	private array $peak = [];
+	/** @var list<int> */
+	private array $temporaries = [];
+	/** @var list<int> */
+	private array $locals = [];
 	private ?type_definition $named_result = null;
 	private bool $first_statement = true;
 	public private(set) bool $staged_iteration = false;
@@ -31,6 +39,39 @@ final class shared_scratch
 	{
 		if ($count < 0) throw new \InvalidArgumentException('Negative scratch reservation');
 		$this->slots += $count;
+	}
+
+	/** A split copy owns each field until its guard leaves the statement or lexical block.
+	 * Overlapping calls in one expression stay independent, including during acquisition. */
+	public function new_backing(record_type_definition $type, bool $local): bool
+	{
+		$id = spl_object_id($type);
+		if ($local) $this->locals[] = $id;
+		else $this->temporaries[] = $id;
+		$count = $this->live[$id] = ($this->live[$id] ?? 0) + 1;
+		if ($count <= ($this->peak[$id] ?? 0)) return false;
+		$this->peak[$id] = $count;
+		return true;
+	}
+
+	public function block_mark(): int
+	{
+		return count($this->locals);
+	}
+
+	public function temporary_mark(): int
+	{
+		return count($this->temporaries);
+	}
+
+	public function end_temporaries(int $mark): void
+	{
+		while (count($this->temporaries) > $mark) --$this->live[array_pop($this->temporaries)];
+	}
+
+	public function end_block(int $mark): void
+	{
+		while (count($this->locals) > $mark) --$this->live[array_pop($this->locals)];
 	}
 
 	/** Consume a completed top-level statement without revisiting the body at signature publication.

@@ -365,9 +365,13 @@ final class Physical_Storage
 	}
 
 	/** Only a materialized snapshot must fit the shared temporary, never the pointee of a borrow. */
-	public static function fits_snapshot(type_definition $type, int $limit /** uint32 */ = Generic_Capabilities::SLOT_BYTES): bool
+	public static function fits_snapshot(type_definition $type, int $limit /** uint32 */ = Generic_Capabilities::SLOT_BYTES,
+		?int &$stride /** uint32 */ = null, ?bool &$oversized = null): bool
 	{
-		$layout = (new self())->slot($type)?->geometry;
+		$storage = new self();
+		$layout = $storage->slot($type)?->geometry;
+		$stride = $layout?->stride;
+		$oversized = $storage->oversized;
 		return $layout && $layout->fits_shared_storage($limit);
 	}
 

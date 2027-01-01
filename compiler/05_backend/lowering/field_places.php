@@ -328,6 +328,7 @@ trait Lowered_Field_Places
 		$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $from, $d);
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $to);
 		++$this->next_guard;
+		$this->function->allow_scratch_reuse($to);
 		return $to;
 	}
 

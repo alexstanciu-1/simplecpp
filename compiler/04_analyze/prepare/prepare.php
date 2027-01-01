@@ -270,11 +270,14 @@ final class Preparation
 	{
 		$generator = ast_function_declaration::produces_iterator($function) ? $function->return_type_def() : null;
 		$completion = statement_completion::fallthrough;
+		$scratch = $this->requirements?->scratch;
+		$block = $scratch?->block_mark();
 		$has_projection = false;
 		$previous = null;
 		foreach ($syntax as $statement)
 		{
 			$this->statement_visits++;
+			$interval = $scratch?->temporary_mark();
 			$this->requirements?->count_statement();
 			$this->guard_reads = [];
 			if (($completion & statement_completion::fallthrough) === 0) {
@@ -562,8 +565,10 @@ final class Preparation
 				&& $statement->initializer->op === '__runtime_sparse_read') $has_projection = true;
 			$completion = ($completion & ~statement_completion::fallthrough) | $next;
 			if ($this->requirements && $statement->parent === $this->owner) $this->requirements->scratch_statement($statement);
+			$scratch?->end_temporaries($interval);
 			$previous = $statement;
 		}
+		$scratch?->end_block($block);
 		if ($has_projection) Iteration_Observation::projections($syntax);
 		return $completion;
 	}
