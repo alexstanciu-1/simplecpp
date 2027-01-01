@@ -45,7 +45,7 @@ def definitions(text, llvm):
     assert len(descriptors) == len(ACTUALS), descriptors
 
 
-def check(work, sdk, source, expected=None):
+def check(work, sdk, source, expected=None, *, closed_child=None):
     app = work / 'app'
     app.mkdir(parents=True)
     module = dict(name='app', general_api=True, dependencies={'runtime': {'modules': ['numeric']}})
@@ -74,7 +74,12 @@ def check(work, sdk, source, expected=None):
         assert 'error' not in report, report
         measure(generated, work / 'native', expected)
         manifest = json.loads((generated / 'manifest.json').read_text())
-    definitions((generated / manifest['sources'][manifest['entry']]).read_text(), sdk is not None)
+    unit = (generated / manifest['sources'][manifest['entry']]).read_text()
+    if closed_child is None:
+        definitions(unit, sdk is not None)
+    else:
+        typed = re.findall(r'^define [^@\n]+@[^ (]*_generic_internal_5_local_internal_64_', unit, re.M)
+        assert len(typed) == int(closed_child) and '@fn_g.local(' not in unit, typed
 
 
 def verify(work, sdk):
@@ -104,7 +109,10 @@ return 8;"""
 $box Box<int> = {value:1};
 echo $box->caller<int>(2);
 return 8;"""
-    for name, program_text, line in [('edge', edge, 3), ('closed', closed, 3), ('method_edge', method, 4)]:
+    if sdk:
+        check(work / 'closed' / 'used', sdk, closed, b'1', closed_child=True)
+        check(work / 'closed' / 'unused', sdk, closed.split('echo ')[0] + 'return 8;', b'', closed_child=False)
+    for name, program_text, line in [('edge', edge, 3), ('method_edge', method, 4)]:
         for suffix, source in [('used', program_text), ('unused', program_text.split('echo ')[0] + 'return 8;')]:
             error = check(work / name / suffix, sdk, source)
             assert f'main.phs:{line}:' in error, error

@@ -15,7 +15,7 @@ $changes = [
 	[str_replace('+1', '', $model), $main, null],
 	[str_replace('Integer', 'Element', $model), $main, 'Unsupported binary'],
 	[$model, $main, null],
-	[str_replace('return $x+1;', 'echo "trace"; return $x+1;', $model), $main, 'relay -> leaf'],
+	[str_replace('return $x+1;', '$read=fn(int $ignored):T=>$x; return $read(0)+1;', $model), $main, 'relay -> leaf'],
 	[$model, $main, null],
 	[$relay, $main, 'Type arguments require an authored generic function: leaf'],
 	[$model, $main, null],

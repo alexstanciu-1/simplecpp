@@ -16,3 +16,13 @@ For generic calls, preserve the original source site through deferred binding
 and discard it with the caller. Test a missing child operation through a
 forwarding chain, including repeated actuals and a changed recursive binder.
 A record bridge adapts the selected destination without replaying selectors.
+
+
+For shared bodies, an expression whose only requirements come from its
+operands implements `collect_inputs()` on the existing producer. Use
+`expression()` for a read and `delivery()` for an arm delivering a result.
+Visit each possible edge for preparation. The lowering path keeps the
+source's short-circuit order. A literal has no inputs. Returning null
+leaves a separate physical obligation to be resolved, such as a presence
+provider, a checked binder conversion or storage for a replacement.
+A failed collection must never be treated as an empty obligation.

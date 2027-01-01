@@ -10,8 +10,8 @@ $record = 'data struct Cell<A> { public A $value; public function read<B>(B $n):
 $main = '$p Cell<int> = {value:3}; echo keep<int>(7),$p->read<int>(1); return 8;';
 $specialized_function = "#[Specialize]\n" . $function;
 $specialized_record = str_replace('public function', "#[Specialize]\npublic function", $record);
-$noisy = str_replace('return $this->value;', 'echo "read"; return $this->value;', $record);
-$specialized_noisy = str_replace('public function', "#[Specialize]\npublic function", $noisy);
+$capture = str_replace('return $this->value;', '$saved=$this->value; $read=fn(int $ignored):A=>$saved; return $read(0);', $record);
+$specialized_capture = str_replace('public function', "#[Specialize]\npublic function", $capture);
 $changes = [
 	[$function . "\n" . $record, $main, null],
 	[$specialized_function . "\n" . $record, $main, null],
@@ -19,8 +19,8 @@ $changes = [
 	[$specialized_function . "\n" . $record, $main, null],
 	[$specialized_function . "\n" . $specialized_record, $main, null],
 	[$function . "\n" . $specialized_record, $main, null],
-	[$function . "\n" . $noisy, $main, 'Unavailable shared implementation for Cell::read<A=int64, B=int64>'],
-	[$function . "\n" . $specialized_noisy, $main, null],
+	[$function . "\n" . $capture, $main, 'Unavailable shared implementation for Cell::read<A=int64, B=int64>'],
+	[$function . "\n" . $specialized_capture, $main, null],
 	[$function . "\n" . $record, $main, null],
 ];
 $unchanged_through = array_key_last($changes);
@@ -44,7 +44,7 @@ try {
 	foreach ($changes as $edit => [$source, , $error]) {
 		if ($error) continue;
 		$specialized = str_contains($source, $specialized_function);
-		$method = str_contains($source, $specialized_record) || str_contains($source, $specialized_noisy);
+		$method = str_contains($source, $specialized_record) || str_contains($source, $specialized_capture);
 		$base = "$work/fresh-$edit";
 		$data = json_decode(file_get_contents("$base/$manifest"), true, flags: JSON_THROW_ON_ERROR);
 		$checked = [];

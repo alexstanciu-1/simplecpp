@@ -430,6 +430,12 @@ final class Lowering_Publication
 		return Record_Decode_Publication::publish($type, $this->layouts);
 	}
 
+	/** Each body owns its lowering state and shares the generation's settled declarations. */
+	private function worker(?Runtime_Requirements $requirements): Scalar_Function_Lowering
+	{
+		return new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $requirements);
+	}
+
 	/** Materialize a callable definition from the current prepared generation. */
 	private function lower(string $path, string $key): scalar_function
 	{
@@ -437,13 +443,13 @@ final class Lowering_Publication
 		if ($symbol->abstract) throw new \LogicException("Abstract method $key has no body");
 		if (!isset($symbol->body)) {
 			$fn = $this->pending[$path][$key];
-			$symbol->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $this->units[$path]->requirements))
+			$symbol->body = $this->worker($this->units[$path]->requirements)
 				->body($fn, $this->destination_plans[$path][$fn->name()] ?? null,
 					startup_globals: $fn->is_implicit_entry ? $this->startup_globals : []);
 			if (($reader = $this->layouts->private_readers[spl_object_id($fn)] ?? null) !== null) {
 				$companion = new structured_function_symbol($reader);
 				$companion->body = $fn->body()->reads_parameter_without_copy($fn->parameters[0], $fn->parameters[1] ?? null)
-					? (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $this->units[$path]->requirements))->body($fn, signature: $reader)
+					? $this->worker($this->units[$path]->requirements)->body($fn, signature: $reader)
 					: Lowered_Private_Readers::copying_body($reader, $symbol->contract);
 				$this->units[$path]->collect_shared($companion->body);
 				$this->units[$path]->symbols['reader:' . $key] = $companion;
@@ -568,7 +574,7 @@ final class Lowering_Publication
 				$text_result || ($source instanceof ast_statement && !$source instanceof ast_foreach_statement), $parameters, $kind?->value ?? 'i64', owner_result_payload: $payload);
 			$helper = new structured_function_symbol($signature);
 			$requirements = $unit->requirements->provides('scalar-generator') ? $unit->requirements : null;
-			$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $requirements))
+			$helper->body = $this->worker($requirements)
 				->cursor_operation($signature, $source, $conversion, $types, $destination, $condition, $snapshots);
 			$unit->collect_shared($helper->body);
 			$unit->symbols[$name] = $helper;
@@ -595,20 +601,18 @@ final class Lowering_Publication
 		// Reuse a shared body's instructions and service uses in every unit that emits it.
 		$lowered_bodies = [];
 		$body_requirements = [];
-		$session = $this->prepared instanceof prepared_program ? $this->prepared->session : null;
-		$shared_services = $session?->runtime_2 ? $session->services : null;
 		foreach ($units as $unit) {
 			// A resident preparation can discover the same methods in a different edit order.
 			if (count($unit->algorithms) > 1) ksort($unit->algorithms, SORT_STRING);
 			foreach ($unit->algorithms + ($unit->visibility?->plans ?? []) as $name => $plan) {
 				if (!isset($lowered_bodies[$name])) {
-					$requirements = $shared_services === null ? null : new Runtime_Requirements($shared_services);
-					$lowered_bodies[$name] = (new Scalar_Function_Lowering($this->signatures, $this->layouts, shared_requirements: $requirements))
+					$requirements = $unit->requirements->for_body();
+					$lowered_bodies[$name] = $this->worker($requirements)
 						->element_body($this->shared[$name], $this->shared);
-					$body_requirements[$name] = $requirements?->all() ?? [];
+					$body_requirements[$name] = $requirements;
 				}
 				$unit->operations[$name] = $lowered_bodies[$name];
-				foreach ($body_requirements[$name] as $role => $origin) $unit->requirements->need($role, $origin);
+				$unit->requirements->merge($body_requirements[$name]);
 				$unit->collect_shared($unit->operations[$name]);
 				if (isset($unit->algorithms[$name]) && ($bindings = Sparse_Provider_Loop::bindings($plan, $unit->operations[$name]))) {
 					$unit->provider_loops[$name] = $bindings;
@@ -622,7 +626,7 @@ final class Lowering_Publication
 			foreach ($this->initializers[$path] ?? [] as $key => $construction) {
 				$global = $_unit->symbols[$key];
 				$helper = new structured_function_symbol($global->initializer);
-				$helper->body = (new Scalar_Function_Lowering($this->signatures, $this->layouts))->initialize_static($global, $construction);
+				$helper->body = $this->worker($_unit->requirements)->initialize_static($global, $construction);
 				$_unit->collect_shared($helper->body);
 				$_unit->symbols[$global->initializer->name] = $helper;
 			}

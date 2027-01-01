@@ -129,7 +129,10 @@ trait Lowered_Records
 	/** Register the layouts used by this definition or direct call. */
 	private function signature_layouts(ast_function_declaration $fn): void
 	{
-		if (self::record_carrier($result = $fn->return_type_def())) {
+		$projected = $this->function->signature->shared?->record;
+		$result = $fn->return_type_def();
+		$open_result = $projected && Generic_Capabilities::symbolic($result);
+		if (!$open_result && self::record_carrier($result)) {
 			$this->optional_record_result = $this->optional_record_layout($result, $fn);
 		}
 		if (($table = $this->function->signature->record_table) !== null) {
@@ -141,6 +144,8 @@ trait Lowered_Records
 		if ($output === 'ir_segment_range') $this->range_layout();
 		if (lowered_layout::carrier_layout_name($output)) $this->carrier_layout($output);
 		foreach ($fn->parameters as $index => $p) {
+			// Projected fields have independent addresses. Only a closed type has an ordinary layout.
+			if ($projected && Generic_Capabilities::symbolic($p->type_def())) continue;
 			if (($table = lowered_record_table::from($p->type_def())) !== null) {
 				$this->register_record_table($table, $p->type_def());
 			}
@@ -151,6 +156,7 @@ trait Lowered_Records
 				$record = $p->type_def();
 				$destructible = isset($this->declarations->destructors[$record->declaration->name()]);
 				$layout = $this->declarations->layout($record, $this->function, $destructible || Lowered_Declarations::managed_record($record));
+				if ($projected) continue;
 				if ($layout->has_heap_only_subobjects() && $p->mode === passing_mode::value) Scalar_Lowering::unsupported($p);
 				// A borrowed record keeps the caller's lifetime and needs no parameter copy or drop.
 				if ($p->mode !== passing_mode::value || (!$fn->is_async && $this->function->signature->inputs[$index] === 'snapshot')) continue;
@@ -158,11 +164,12 @@ trait Lowered_Records
 				if ($destructible && !$layout->scalar_fields_only($this->function->layouts) && ($fn->is_async || !Lowered_Declarations::word_and_string_fields($record))) Scalar_Lowering::unsupported($p);
 			}
 		}
-		if (($result = $fn->return_type_def()) instanceof record_type_definition) {
+		if (!$open_result && $result instanceof record_type_definition) {
 			$drop = $this->declarations->destructors[$result->declaration->name()] ?? null;
 			$destructible = $drop !== null;
 			if ($fn->is_async && $drop !== null) $this->function->destructors[$drop->record] = $drop;
 			$layout = $this->declarations->layout($result, $this->function, $destructible || Lowered_Declarations::managed_record($result));
+			if ($projected) return;
 			if ($layout->has_heap_only_subobjects() && !$fn->returns_reference) Scalar_Lowering::unsupported($fn);
 			if ($destructible && !$layout->scalar_fields_only($this->function->layouts)
 				&& !Lowered_Declarations::word_and_string_fields($result)) Scalar_Lowering::unsupported($fn);

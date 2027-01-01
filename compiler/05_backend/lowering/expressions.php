@@ -29,10 +29,8 @@ trait Scalar_Expressions
 			|| ($argument instanceof ast_binary_expression && $argument->operator === binary_operator::coalesce))) {
 			return $this->selected_reference($argument);
 		}
-		if ($argument instanceof ast_field_expression && $this->function->signature->shared?->record) {
-			if ($argument->receiver instanceof ast_index_expression) return $this->projected_member_place($argument);
-			$fields = $this->field_source($argument->receiver);
-			return $fields[$argument->field] ?? $this->projected_member_place($argument);
+		if ($argument instanceof ast_field_expression && $this->function->signature->shared?->record && !$argument->ordinary_storage()) {
+			return $this->projected_member_place($argument, $argument->write_selection !== null);
 		}
 		if (($moved = self::moved_source($argument)) !== null)
 			return $this->reference($moved);
@@ -158,10 +156,15 @@ trait Scalar_Expressions
 	}
 
 	/** Use the prepared lifetime policy when a write selects its field. */
-	private function field_write_destination(ast_field_expression|ast_name_expression|ast_call_expression $field): scalar_place
+	private function field_write_destination(ast_field_expression|ast_name_expression|ast_call_expression $field, ?string &$member = null): scalar_place
 	{
-		return $field instanceof ast_field_expression && $field->write_selection === field_write_selection::retain_before_rhs
-			? $this->record_field_place($field, retain_shared: true) : $this->assignable_place($field);
+		if ($field instanceof ast_field_expression) {
+			if ($this->function->signature->shared?->record && !$field->ordinary_storage())
+				return $this->projected_member_place($field, true, $member);
+			if ($field->write_selection === field_write_selection::retain_before_rhs)
+				return $this->record_field_place($field, retain_shared: true);
+		}
+		return $this->assignable_place($field);
 	}
 
 	/** A detached scalar can finish the receiver's temporary lifetime at the read. */
@@ -231,7 +234,7 @@ trait Scalar_Expressions
 			return $value instanceof ast_call_expression && $value->cardinality === collection_cardinality::empty
 				? $this->function->define(scalar_opcode::is_zero, [$size]) : $size;
 		}
-		if ($this->function->signature->shared?->record && ($value instanceof ast_field_expression
+		if ($this->function->signature->shared?->record && (($value instanceof ast_field_expression && !$value->ordinary_storage())
 			|| ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration))
 			&& Physical_Storage::direct_field_word($value->type_def())) {
 			$source = $this->reference($value);
@@ -477,7 +480,8 @@ trait Scalar_Expressions
 	/** Value context observes the selected reference once, immediately after the call. */
 	private function read_call(ast_call_expression $value): int|string
 	{
-		if ($this->function->signature->shared?->callbacks && $value->callable_binding() && $value->type_def()->signed_word_scalar()) {
+		if ($this->function->signature->shared?->callbacks && !$value->ordinary_dispatch()
+			&& $value->callable_binding() && $value->type_def()->signed_word_scalar()) {
 			$slot = $this->function->place();
 			$this->element_construct($slot, $value);
 			return $this->function->load($slot);

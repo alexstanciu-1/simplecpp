@@ -114,6 +114,12 @@ final class ast_comparison_chain extends ast_expression
 		foreach ($links as $link) $link->attach($this);
 	}
 
+	public function collect_inputs(prepared_input_collector $inputs): ?bool
+	{
+		foreach ($this->links as $link) if (!$inputs->expression($link)) return false;
+		return true;
+	}
+
 	public function settle_chain(): void
 	{
 		$this->settle_value(type_registry::boolean(), null);
@@ -279,6 +285,11 @@ class ast_binary_expression extends ast_expression
 	}
 
 	/** METHODS */
+	public function collect_inputs(prepared_input_collector $inputs): ?bool
+	{
+		return $inputs->expression($this->left) && $inputs->expression($this->right);
+	}
+
 	public function possible_kinds(): int /** uint16 */
 	{
 		return $this->result_kinds ?: parent::possible_kinds();
@@ -431,7 +442,13 @@ final class ast_key_equivalence extends ast_binary_expression
 }
 
 /** Its left operand is a non-owning link to the previous comparison's right operand. */
-final class ast_continued_comparison extends ast_binary_expression {
+final class ast_continued_comparison extends ast_binary_expression
+{
+	/** The preceding link already collected the middle operand. */
+	public function collect_inputs(prepared_input_collector $inputs): ?bool
+	{
+		return $inputs->expression($this->right);
+	}
 }
 
 /** Strict indexed comparison whose bare RHS can bind to a declaration or denote a missing key. */
@@ -478,6 +495,11 @@ final class ast_unary_expression extends ast_expression
 	}
 
 	/** METHODS */
+	public function collect_inputs(prepared_input_collector $inputs): ?bool
+	{
+		return $inputs->expression($this->operand);
+	}
+
 	/** A primitive unary operation adds no invalidating effect to its operand. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{
@@ -625,6 +647,11 @@ final class ast_not_expression extends ast_expression
 		$operand->attach($this, observe: true);
 	}
 
+	public function collect_inputs(prepared_input_collector $inputs): ?bool
+	{
+		return $inputs->expression($this->operand);
+	}
+
 	public function observe_storage(Storage_Stability $proof): bool
 	{
 		return $this->type_def !== null && $proof->condition($this->operand);
@@ -739,6 +766,11 @@ final class ast_isset_expression extends ast_expression
 	}
 
 	/** METHODS */
+	public function collect_inputs(prepared_input_collector $inputs): ?bool
+	{
+		return $this->ordinary_presence || $this->operand->ordinary_storage() ? $inputs->expression($this->operand) : null;
+	}
+
 	public function settle_presence(?ast_index_expression $indexed_entry = null): void
 	{
 		$this->indexed_entry = $indexed_entry;
@@ -841,6 +873,11 @@ final class ast_condition_assignment extends ast_expression implements prepared_
 	}
 
 	/** METHODS */
+	public function ordinary_storage(): bool
+	{
+		return $this->target->ordinary_storage();
+	}
+
 	public function mutation(): ast_statement
 	{
 		return $this->write ?? throw new \LogicException('Assignment is not prepared');

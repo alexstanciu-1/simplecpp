@@ -639,9 +639,42 @@ if(BUILD_TESTING)
   add_test(NAME compiler_generic_semantic_cpp COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.py)
   if(TARGET scpp_runtime2_sdk)
+    foreach(check local member collection call projection effect)
+      add_test(NAME compiler_shared_${check}_edits_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_edits.py ${check} --sdk ${runtime2_sdk}/current)
+    endforeach()
+    add_test(NAME compiler_shared_effects_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_effects.py --sdk ${runtime2_sdk}/current --case unwind)
+    add_test(NAME compiler_shared_callbacks_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_callbacks.py --sdk ${runtime2_sdk}/current --case parameter)
+    add_test(NAME compiler_shared_receivers_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_receivers.py --sdk ${runtime2_sdk}/current --case method)
+    add_test(NAME compiler_shared_calls_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_calls.py --sdk ${runtime2_sdk}/current --case order)
+    add_test(NAME compiler_shared_collections_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_collections.py --sdk ${runtime2_sdk}/current --case ensure)
+    add_test(NAME compiler_shared_members_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_members.py --sdk ${runtime2_sdk}/current --case dependent)
+    add_test(NAME compiler_shared_expressions_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_expressions.py --sdk ${runtime2_sdk}/current --case logical)
+    add_test(NAME compiler_shared_locals_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_locals.py --sdk ${runtime2_sdk}/current --case managed)
+    add_test(NAME compiler_shared_worker_environment_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/worker_environment.py --sdk ${runtime2_sdk}/current)
+    add_test(NAME compiler_shared_bindings_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/mixed_bindings.py --sdk ${runtime2_sdk}/current)
+    add_test(NAME compiler_shared_binding_edits_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/mixed_bindings.py --sdk ${runtime2_sdk}/current --edits)
+    add_test(NAME compiler_shared_record_probes_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_comparisons.py
+      --sdk ${runtime2_sdk}/current --group g5 --mode shared)
     add_test(NAME compiler_generic_semantic_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.py --sdk ${runtime2_sdk}/current)
   endif()
+  foreach(check requirements scratch sparse_context mixed_providers environment shared_layouts)
+    add_test(NAME compiler_shared_${check} COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/${check}.php)
+  endforeach()
   add_test(NAME compiler_generic_guarantees COMMAND ${PHP_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/guarantees.php)
   add_test(NAME compiler_generic_element COMMAND ${PHP_EXECUTABLE}
@@ -2088,6 +2121,17 @@ endif()
 if(BUILD_TESTING)
   option(SCPP_ON_DEMAND_TESTS "Register exhaustive regression matrices" OFF)
   if(SCPP_ON_DEMAND_TESTS)
+    if(TARGET scpp_runtime2_sdk)
+      foreach(check shared_locals shared_expressions shared_members shared_collections shared_calls shared_callbacks shared_receivers shared_effects)
+        add_test(NAME compiler_${check}_matrix_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/${check}.py --sdk ${runtime2_sdk}/current)
+        set_tests_properties(compiler_${check}_matrix_llvm2 PROPERTIES LABELS on_demand)
+      endforeach()
+      add_test(NAME compiler_shared_comparisons_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_comparisons.py
+        --sdk ${runtime2_sdk}/current)
+      set_tests_properties(compiler_shared_comparisons_llvm2 PROPERTIES LABELS on_demand)
+    endif()
     # The full nullable collection matrix took 3.18 s and 3.19 s on dev002
     # in isolated runs with -O0 and concurrent C++ and LLVM builds.
     add_test(NAME compiler_lowered_ir_nullable_collection_places COMMAND ${Python3_EXECUTABLE} -B

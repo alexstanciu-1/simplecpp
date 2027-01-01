@@ -9,7 +9,7 @@ final class record_projection
 	/** PROPERTIES */
 	/** @var list<array{int|string,?string}> Parameter, receiver or result and optional member. */
 	public private(set) array $places = [];
-	/** @var array<int,string> Physical inputs that directly alias a mutable fixed scalar slot. */
+	/** @var array<int,string> Physical inputs borrowing a closed owner or fixed scalar place. */
 	public private(set) array $fixed_references = [];
 	/** @var array<string,physical_projection> */
 	public private(set) array $providers = [];
@@ -354,6 +354,11 @@ final class record_projection
 		foreach ($fn->parameters as $i => $p) {
 			$type = $p->type_def();
 			$fixed = self::fixed_reference($p);
+			if ($fixed === 'closed') {
+				$this->fixed_references[count($this->places)] = $fixed;
+				$this->places[] = [$i, null];
+				continue;
+			}
 			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$fixed && !$type instanceof generic_parameter_type
 				&& native_index_layout::of($type) !== native_index_layout::table && !$type instanceof dense_storage_type && !Collection_Roles::mask($type))) return false;
 			if ($type instanceof record_type_definition) {
@@ -423,12 +428,17 @@ final class record_projection
 		return true;
 	}
 
-	/** A shared caller can forward only the providers available in its own convention. */
+	/** Bind closed value operations at this call. Only unresolved demands enter the caller's convention. */
 	public function forwards(shared_generic_plan $child, generic_call_edge $edge): bool
 	{
 		if ($edge->same_receiver && $child->record?->mutates_receiver) $this->write_receiver();
 		foreach ($child->record?->limits ?? [] as $slot => $limit) {
-			if (isset($edge->unbound[$slot]) || !isset($edge->arguments[$slot])) return false;
+			if (isset($edge->unbound[$slot])) {
+				$integer = $edge->integers[$slot] ?? null;
+				if (!$integer || !Physical_Storage::narrow_integer_input($integer) || !Physical_Storage::fits_snapshot($integer, $limit)) return false;
+				continue;
+			}
+			if (!isset($edge->arguments[$slot])) return false;
 			$parent = $edge->arguments[$slot];
 			if ($fixed = Physical_Storage::fixed_provider($parent)) {
 				if (!Physical_Storage::fits_snapshot($fixed, $limit)) return false;
@@ -475,9 +485,17 @@ final class record_projection
 			}
 			if (!in_array($kind, [generic_projection::element, generic_projection::delivery, generic_projection::storage, generic_projection::stride, generic_projection::buffer, generic_projection::inline_buffer, generic_projection::inline_codec, generic_projection::transfer, generic_projection::hashing, generic_projection::presence, generic_projection::equality], true)) return false;
 			if ($child->collection === generic_collection_projection::table && !$child->record) $slot = $edge->inputs[$slot] ?? null;
-			elseif (isset($edge->unbound[$slot])) return false;
-			elseif (is_int($slot) || isset($edge->arguments[$slot])) $slot = $edge->arguments[$slot] ?? null;
+			elseif (isset($edge->unbound[$slot])) {
+				// Call-local integers have no outer position or fixed reference convention.
+				$fixed = self::closed_provider($projection, null, $edge->integers[$slot] ?? null);
+				if (!$fixed || !Element_Provider::projection($fixed)) return false;
+				continue;
+			} elseif (is_int($slot) || isset($edge->arguments[$slot])) $slot = $edge->arguments[$slot] ?? null;
 			if ($slot === null) return false;
+			if ($fixed = self::closed_provider($projection, $slot)) {
+				if (!$this->supplies_projection($fixed, new physical_projection($slot, $kind))) return false;
+				continue;
+			}
 			if ($kind === generic_projection::delivery && is_int($slot)) $this->providers["read$slot"] = new physical_projection($slot, $kind);
 			if ($kind === generic_projection::presence) {
 				$this->providers["present$slot"] = new physical_projection($slot, $kind);
@@ -503,6 +521,8 @@ final class record_projection
 			if ($kind === generic_projection::stride) {
 				if (!isset($this->owned_slots[$slot]) && !in_array($slot, $this->vectors, true)) return false;
 				$this->providers["stride$slot"] = new physical_projection($slot, $kind);
+				// A fixed word still forwards its collection stride even when the element is bound locally.
+				if (($fixed = Physical_Storage::fixed_provider($slot)) && Physical_Storage::direct_field_word($fixed)) continue;
 			}
 			// A helper may be the only operation materializing the value of a borrowed collection.
 			if ($kind === generic_projection::element) $this->providers["d$slot"] = new physical_projection($slot, $kind);
@@ -587,6 +607,23 @@ final class record_projection
 	}
 
 	/** STATIC METHODS */
+	/** A fixed scalar can supply its own value operations. Destinations still describe the
+	 * selected caller storage, and managed argument snapshots need their cleanup provider. */
+	public static function closed_provider(physical_projection $projection, int|string|null $slot, ?type_definition $actual = null): ?type_definition
+	{
+		if ($projection->destination !== null) return null;
+		if ($slot === null && $actual && Physical_Storage::narrow_integer_input($actual))
+			return $projection->kind === generic_projection::element ? $actual : null;
+		if (!is_string($slot)) return null;
+		$type = Physical_Storage::fixed_provider($slot);
+		if (!$type || !Physical_Storage::direct_field_word($type)) return null;
+		return match ($projection->kind) {
+			generic_projection::element, generic_projection::storage, generic_projection::delivery,
+			generic_projection::equality, generic_projection::hashing, generic_projection::presence => $type,
+			default => null,
+		};
+	}
+
 	/** An indexed row uses the collection's canonical element, independently of the key binder. */
 	public static function row(type_definition $collection): ?record_type_definition
 	{
@@ -664,9 +701,13 @@ final class record_projection
 			&& Physical_Storage::describe($type, physical_position::value)?->representation === physical_representation::opaque;
 	}
 
-	/** Only canonical fixed providers have a known slot representation independent of substitution. */
+	/** A closed owner or canonical scalar can borrow the caller slot without a dynamic descriptor. */
 	public static function fixed_reference(ast_parameter_declaration $parameter): ?string
 	{
+		if ($parameter->mode === passing_mode::value) return null;
+		$type = $parameter->type_def();
+		if ((Collection_Roles::mask($type) || native_index_layout::of($type) !== null)
+			&& !Generic_Capabilities::symbolic($type)) return 'closed';
 		if ($parameter->mode !== passing_mode::reference) return null;
 		return Physical_Storage::binding_position($parameter->type_def(), []);
 	}

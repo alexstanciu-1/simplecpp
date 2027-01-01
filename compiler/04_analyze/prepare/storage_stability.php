@@ -16,7 +16,8 @@ final class Storage_Stability
 	public function __construct(
 		public private(set) storage_interval $interval,
 		private ast_expression|ast_local_binding|null $protected = null,
-		private bool $track_calls = false
+		private bool $track_calls = false,
+		private ?ast_function_declaration $scalar_family = null
 	)
 	{
 	}
@@ -49,9 +50,10 @@ final class Storage_Stability
 	}
 
 	/** Body summaries and speculative queries have no dependency owner. They cannot follow call edges. */
-	public function direct_call(ast_call_expression $call, ast_function_declaration $target): bool
+	public function direct_call(ast_call_expression $call, ast_function_declaration $target, ?generic_call_binding $binding = null): bool
 	{
-		if (!$this->track_calls || !$target->supports_storage_summary()) return $this->effect(storage_effect::unknown);
+		if (!$this->track_calls || !$target->supports_storage_summary($binding !== null)
+			|| ($binding && !self::scalar_binding($binding))) return $this->effect(storage_effect::unknown);
 		foreach ($call->arguments as $index => $argument) {
 			if (!$this->value($argument) || !$this->conversion($call->conversion($index))) return false;
 		}
@@ -100,7 +102,7 @@ final class Storage_Stability
 	/** A detached scalar value requires no authored retirement at the end of its scope. */
 	public function value(ast_expression $value): bool
 	{
-		return self::plain($value->type_def()) ? $this->observe($value) : $this->effect(storage_effect::unknown);
+		return self::plain($value->type_def(), $this->scalar_family) ? $this->observe($value) : $this->effect(storage_effect::unknown);
 	}
 
 	/** Only a callee summary may write the inline receiver itself. */
@@ -116,8 +118,15 @@ final class Storage_Stability
 	}
 
 	/** STATIC METHODS */
-	public static function plain(type_definition $type): bool
+	/** A family summary assumes scalar cleanup for every binder, including those absent from the result. */
+	public static function scalar_binding(generic_call_binding $binding): bool
 	{
-		return $type->has_scalar_storage_effects();
+		return $binding->receiver === null
+			&& array_all($binding->generic_arguments, static fn(type_definition $type): bool => $type->has_scalar_storage_effects());
+	}
+
+	public static function plain(type_definition $type, ?ast_function_declaration $scalar_family = null): bool
+	{
+		return $type->has_scalar_storage_effects() || ($scalar_family && in_array($type, $scalar_family->generic_arguments, true));
 	}
 }

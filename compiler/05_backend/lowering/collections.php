@@ -1759,7 +1759,7 @@ trait Lowered_Collections
 		$type = $binding->type_def();
 		$id = spl_object_id($binding);
 		$record = $this->function->signature->shared?->record;
-		if ($record && !$type->signed_word_scalar()) {
+		if ($record && !$call->ordinary_receiver() && !$type->signed_word_scalar()) {
 			$this->locals[$id] = $this->element_acquire($call, staged_iteration: $record->staged_iteration);
 		}
 		elseif ($type->scalar_kind() === value_kind::string) $this->locals[$id] = $this->string_operand($call);
@@ -1901,7 +1901,8 @@ trait Lowered_Collections
 	{
 		$key = spl_object_id($source);
 		if (!$limit) $owner = $this->fixed_source($source);
-		elseif ($this->function->signature->shared?->record) $owner = null;
+		// Projected inputs have separate field addresses. A closed source lends its actual owner.
+		elseif ($this->function->signature->shared?->record && !$source->ordinary_storage()) $owner = null;
 		elseif ($limit->receiver_access === record_access::checked_inline) {
 			// Retain the selected carrier, including call results and shared fields.
 			// Each method rechecks presence before projecting the live payload.

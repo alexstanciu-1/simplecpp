@@ -76,8 +76,9 @@ The implementation gates remain open at plan publication.
 
 ### G01 inventory and observation
 
-The [inventory](generic_operations_inventory.tsv) records 83 static decisions
-and 177 distinct scope, route and reason combinations. The inventory test
+At G01 the [inventory](generic_operations_inventory.tsv) recorded 83 static decisions
+and 177 distinct scope, route and reason combinations. See [SG01](v02_shared_operations.md)
+for the current scope. The inventory test
 checks every emitted reason against a stable scope independently of line
 numbers. Static rows include reference emission, imports and cache handling.
 The scoped observer reports individual planning attempts. An early decline

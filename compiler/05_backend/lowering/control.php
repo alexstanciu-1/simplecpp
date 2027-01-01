@@ -137,17 +137,21 @@ trait Lowered_Control
 	/** Select the field once and keep its receiver alive until the final store. */
 	private function numeric_field_write(ast_property_compound|ast_property_update $site): void
 	{
-		$this->scoped(fn() => $this->apply_slot_mutation($site, $this->field_write_destination($site->target), $site->target->type_def()));
+		$this->scoped(function () use ($site) {
+			$slot = $this->field_write_destination($site->target, $member);
+			$this->apply_slot_mutation($site, $slot, $site->target->type_def(), member: $member);
+		});
 	}
 
 	/** Apply one prepared operation. Only a postfix step delivers the pre-store snapshot. */
 	private function apply_slot_mutation(ast_assignment_statement|ast_field_assignment|ast_update_statement $write,
-		scalar_place $slot, type_definition $type, ?ast_local_binding $local = null): int|string
+		scalar_place $slot, type_definition $type, ?ast_local_binding $local = null, ?string $member = null): int|string
 	{
 		if ($local !== null) {
 			$destination = self::destination_provider($local);
 			return $this->integer_mutation($write, $slot, $type, $destination ?? $this->iteration_destination($local), $destination !== null);
 		}
+		if ($this->integer_element($type)) return $this->integer_mutation($write, $slot, $type, null, false, $member);
 		if ($write instanceof ast_update_statement) return $this->update_slot($write, $slot, $type);
 		$field = $write instanceof ast_field_assignment;
 		$operator = $field ? null : $write->operator;
@@ -262,12 +266,12 @@ trait Lowered_Control
 		}
 		if ($write::class === ast_update_statement::class && !$steps) return $this->update_local($write);
 		$type = $expression->type_def();
-		$apply = function (scalar_place $slot) use ($write, $steps, $type, $after) {
-			$local = $this->integer_element($type) ? $write->local_def() : null;
-			$result = $this->apply_slot_mutation($write, $slot, $type, $local);
+		$apply = function (scalar_place $slot, ?string $member = null) use ($write, $steps, $type, $after) {
+			$local = !isset($write->target) && $this->integer_element($type) ? $write->local_def() : null;
+			$result = $this->apply_slot_mutation($write, $slot, $type, $local, $member);
 			foreach ($steps as $index => $step) {
 				if ($after !== null) $after($index, $result);
-				$result = $this->apply_slot_mutation($step, $slot, $type, $local);
+				$result = $this->apply_slot_mutation($step, $slot, $type, $local, $member);
 			}
 			return $result;
 		};
@@ -281,7 +285,8 @@ trait Lowered_Control
 		}
 		$result = $consume ? $this->function->place($this->carrier_name($type) ?? 'i64') : null;
 		$this->scoped(function () use ($apply, $result, $write) {
-			$value = $apply($this->field_write_destination($write->target));
+			$slot = $this->field_write_destination($write->target, $member);
+			$value = $apply($slot, $member);
 			if ($result !== null) $this->function->store($result, $value);
 		});
 		return $result === null ? 0 : $this->function->load($result);

@@ -384,6 +384,12 @@ final class Physical_Storage
 		return $type->scalar_kind() === value_kind::boolean || type_registry::is_numeric_scalar($type);
 	}
 
+	/** An exact narrow Integer argument can use a call-local slot of its own width. */
+	public static function narrow_integer_input(type_definition $type): bool
+	{
+		return type_registry::is_integer_provider($type) && $type->integer_value_bits() < 63;
+	}
+
 	/** A shared field place can transfer these values directly as a word or a normalized flag. */
 	public static function direct_field_word(type_definition $type): bool
 	{

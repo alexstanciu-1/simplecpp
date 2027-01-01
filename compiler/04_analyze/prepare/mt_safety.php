@@ -85,8 +85,7 @@ final class Mt_Rules
 			}
 			self::reject($node, 'worker cannot access global or static storage');
 		}
-		if ($node instanceof ast_local_declaration && !thread_access::transferable($node->type_def())
-			&& !($node::class === ast_local_declaration::class && $node->type_def()->scalar_kind() === value_kind::string && self::borrowed_vector_text($node->initializer))) {
+		if ($node instanceof ast_local_declaration && !self::worker_local($node)) {
 			self::reject($node, 'worker locals must be scalar; a segment cannot escape');
 		}
 		if ($node instanceof ast_call_expression) {
@@ -130,6 +129,13 @@ final class Mt_Rules
 		$local = $expression->local_binding();
 		return $local !== null && $local::class === ast_local_declaration::class && $local->type_def()->scalar_kind() === value_kind::string
 			&& self::borrowed_vector_text($local->initializer);
+	}
+
+	public static function worker_local(ast_local_declaration $local): bool
+	{
+		return thread_access::transferable($local->type_def())
+			|| ($local::class === ast_local_declaration::class && $local->type_def()->scalar_kind() === value_kind::string
+				&& self::borrowed_vector_text($local->initializer));
 	}
 
 	private static function borrowed_vector_text(ast_expression $expression): bool

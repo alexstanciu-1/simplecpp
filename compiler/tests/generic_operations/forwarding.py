@@ -135,13 +135,14 @@ def verify(work, sdk):
         error = check(work / case, sdk, source)
         assert 'Recursive generic calls cannot change the type argument' in error, error
     chain = """
-function noisy<T>(T $x):T { echo "read"; return $x; }
-function relay<T>(T $x):T { return noisy<T>($x); }
+function guarded<T>(T $x):T { $read=fn(int $ignored):T=>$x; return $read(0); }
+function relay<T>(T $x):T { return guarded<T>($x); }
 function outer<T>(T $x):T { return relay<T>($x); }
 return outer<int>(8);
 """
     error = check(work / 'chain', sdk, chain)
-    assert 'outer<T=int64>' in error and 'outer -> relay -> noisy' in error, error
+    assert 'element.local_type' in error, error
+    assert 'outer<T=int64>' in error and 'outer -> relay -> guarded' in error, error
     assert 'main.phs:5:' in error and 'main.phs:2:' in error, error
     print('LLVM 2' if sdk else 'C++', 'recursive, permuted, repeated and independent forwarding passed')
 

@@ -151,6 +151,11 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 	}
 
 	/** METHODS */
+	public function ordinary_storage(): bool
+	{
+		return $this->receiver->ordinary_storage();
+	}
+
 	/** A dense element lends a slot. A lookup or a checked nullable container delivers a snapshot. */
 	public function receiver_lifetime(): receiver_lifetime
 	{

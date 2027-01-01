@@ -340,6 +340,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public bool $suspending_operands = false;
 	/** Prepared fact: a direct method reprojects its retained receiver after the awaited argument. */
 	public private(set) bool $reproject_suspended_receiver = false;
+	/** Prepared fact: this call can use the normal signature within a shared body. */
+	private bool $ordinary_dispatch = false;
 	/** Prepared fact: earlier reader inputs stable until invocation, indexed in written order. */
 	public private(set) int $stable_reads /** uint32 */ = 0;
 	/** Prepared fact: a generated value-call surface supplies operands to an ordinary library export. */
@@ -489,6 +491,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$result = $this->terminal_argument === null ? $function->return_type_def() : return_behavior::discarded(false);
 		$this->settle_value($result->call_result_type($this), null);
 		$this->function_symbol = $instance ?? $symbol;
+		$this->ordinary_dispatch = $function instanceof generic_call_binding ? $function->closed_specialization()
+			: !$function->has_receiver() && !$function->generic_origin && !$function->generic_method_origin;
 		$this->ancestor_dispatch = $ancestor_dispatch;
 		if (!$ancestor_dispatch && ($function instanceof generic_call_binding ? $function->receiver !== null : $function->has_receiver()) && $this->receiver?->member_type()->receiver_record() !== null) {
 			$this->receiver_access = record_access::select($this->receiver);
@@ -552,6 +556,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	{
 		$this->settle_value($signature->result, null);
 		$this->function_symbol = $parameter;
+		$this->ordinary_dispatch = $parameter instanceof ast_local_declaration && $parameter->ordinary_storage();
 		$this->conversions = $conversions;
 	}
 
@@ -566,11 +571,25 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		if ($this->suspending_operands) return $proof->effect(storage_effect::suspend);
 		if ($this->iteration_borrow !== null) return $proof->iteration_call($this->iteration_borrow);
 		if ($this->receiver !== null || $this->terminal_argument !== null || $this->interface_dispatch
-			|| !$this->function_symbol instanceof symbol_entry || ($this::class !== self::class && !$this instanceof ast_named_call)) {
+			|| ($this::class !== self::class && !$this instanceof ast_named_call)) {
 			return $proof->effect(storage_effect::unknown);
 		}
-		$target = $this->function_symbol->declaration();
-		return $target instanceof ast_function_declaration && $proof->direct_call($this, $target);
+		$binding = $this->function_symbol instanceof generic_call_binding ? $this->function_symbol : null;
+		$symbol = $binding?->generic_family ?? $this->function_symbol;
+		$target = $symbol instanceof symbol_entry ? $symbol->declaration() : null;
+		return $target instanceof ast_function_declaration && $proof->direct_call($this, $target, $binding);
+	}
+
+	/** Recheck the live implementation after generic publication and body-only edits. */
+	public function preserves_projection(): bool
+	{
+		$target = $this->implementation();
+		if ($target instanceof generic_call_binding) {
+			$family = $target->generic_family->declaration();
+			return $family instanceof ast_function_declaration && $family->optional_body()?->preserves_scalar_projection
+				&& Storage_Stability::scalar_binding($target);
+		}
+		return $target instanceof ast_function_declaration && $target->optional_body()?->preserves_projection;
 	}
 
 	public function callable_binding(): ?ast_local_binding
@@ -581,6 +600,17 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public function function_def(): callable_signature
 	{
 		return $this->function_symbol?->direct_signature() ?? throw new \LogicException('Call target is not settled or was removed');
+	}
+
+	public function ordinary_dispatch(): bool
+	{
+		return $this->ordinary_dispatch || ($this->runtime_binding() && (!$this->receiver || $this->ordinary_receiver()) && !Generic_Capabilities::symbolic($this->type_def())
+			&& !array_any($this->runtime_operands(), static fn($arg) => Generic_Capabilities::symbolic($arg->type_def())));
+	}
+
+	public function ordinary_receiver(): bool
+	{
+		return $this->receiver?->ordinary_storage() ?? false;
 	}
 
 	public function receiver_lifetime(): receiver_lifetime
@@ -646,6 +676,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->function_symbol = null;
 		$this->payload_case = null;
 		$this->ancestor_dispatch = false;
+		$this->ordinary_dispatch = false;
 		$this->receiver_access = null;
 		$this->iteration_borrow = null;
 		$this->interface_dispatch = false;
@@ -688,6 +719,13 @@ final class ast_collection_call extends ast_call_expression
 {
 	/** Prepared fact: this synthetic call uses a validated standard observer. */
 	public private(set) bool $observes_receiver = false;
+
+	public function ordinary_receiver(): bool
+	{
+		if ($this->receiver) return parent::ordinary_receiver();
+		$owner = $this->parent;
+		return $owner instanceof ast_collection_literal && !Generic_Capabilities::symbolic($owner->type_def());
+	}
 
 	public function settle_observation(): void
 	{
@@ -866,6 +904,8 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	/** PREP FACTS */
 	/** Prepared fact: a direct invocation only observes or updates scalar payloads without escape or re-entry. */
 	public private(set) bool $preserves_projection = false;
+	/** Prepared fact: a value call preserves storage when every generic argument is scalar. */
+	public private(set) bool $preserves_scalar_projection = false;
 	/** Preparation state: true only after successful whole-body preparation. */
 	private bool $prepared = false;
 	/** Prepared fact: the selected PHP entry reaches its implicit zero exit. */
@@ -942,7 +982,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public function reset_preparation(): void
 	{
 		$this->prepared = false;
-		$this->preserves_projection = false;
+		$this->preserves_projection = $this->preserves_scalar_projection = false;
 		$this->queue_change();
 		$this->byte_view_length = null;
 		$this->owns_receiver = false;
@@ -969,6 +1009,10 @@ final class ast_function_body extends ast_statement_block implements dependency_
 			}
 			if ($candidate || $function->supports_storage_summary()) {
 				$this->preserves_projection = (new Storage_Stability(storage_interval::invocation))->observe($this);
+			}
+			if ($function->is_generic_template() && $function->supports_storage_summary(true)) {
+				$this->preserves_scalar_projection = $this->preserves_projection
+					|| (new Storage_Stability(storage_interval::invocation, scalar_family: $function))->observe($this);
 			}
 		}
 		$this->statement_visits = $statements;
@@ -1235,15 +1279,16 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 	}
 
 	/** Eager summaries cover direct value calls whose argument and result cleanup cannot re-enter user code. */
-	public function supports_storage_summary(): bool
+	public function supports_storage_summary(bool $scalar_arguments = false): bool
 	{
 		if (!$this->supports_scoped_borrow() || $this->has_receiver() || $this->variadic_slot() !== null
 			|| !$this->return_type_ready() || $this->optional_body() === null) return false;
+		$family = $scalar_arguments ? $this : null;
 		foreach ($this->parameters as $parameter) {
-			if ($parameter->mode !== passing_mode::value || !Storage_Stability::plain($parameter->type_def())) return false;
+			if ($parameter->mode !== passing_mode::value || !Storage_Stability::plain($parameter->type_def(), $family)) return false;
 		}
 		$result = $this->return_type_def();
-		return $result->return_behavior() === return_behavior::no_value || Storage_Stability::plain($result);
+		return $result->return_behavior() === return_behavior::no_value || Storage_Stability::plain($result, $family);
 	}
 
 	/** A stable slot can be lent for the duration of this direct call. */

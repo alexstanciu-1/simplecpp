@@ -142,6 +142,7 @@ final class Llvm2_Renderer
 		foreach ($unit->operations as $name => $body) {
 			$defined[$this->identity($body->signature)] = true;
 			$text .= $this->body($body, !isset($unit->algorithms[$name]));
+			$text .= $this->closure_bodies($body, $defined);
 		}
 		foreach ($unit->symbols as $symbol) {
 			if ($symbol instanceof lowered_generator) {

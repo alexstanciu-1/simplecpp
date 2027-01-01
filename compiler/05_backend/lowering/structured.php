@@ -191,11 +191,16 @@ final class structured_unit
 	{
 		$this->requirements->body($body);
 		$parameters = $body->shared_calls ? ($body->signature->shared?->projections() ?? []) : [];
+		$layouts_interned = false;
 		foreach ($body->shared_calls as $call) {
 			$this->requirements->shared_call($call, $parameters);
-			if (!$call->forwarded) {
-				$this->provider_layouts += $body->layouts;
-				foreach ($call->bindings as $binding) if ($binding !== null) $this->descriptor($binding);
+			foreach ($call->bindings as $binding) {
+				if (!$binding || $binding->role === descriptor_role::parameter) continue;
+				if (!$layouts_interned) {
+					$this->provider_layouts += $body->layouts;
+					$layouts_interned = true;
+				}
+				$this->descriptor($binding);
 			}
 			$this->shared_imports[$call->shared->link_name] = [$call->shared->projections(), count($call->inputs)];
 		}

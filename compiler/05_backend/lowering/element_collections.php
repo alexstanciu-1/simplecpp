@@ -126,7 +126,7 @@ trait Element_Collections
 	{
 		if (!Generic_Policy::compact_buffers()) return null;
 		$plan = $this->function->signature->shared;
-		if (!$plan) {
+		if (!$plan || (!Generic_Capabilities::symbolic($element) && Physical_Storage::binding_position($element, $this->binders) === null)) {
 			return 'buffer_' . (Physical_Storage::compact_text_cell($element, $inline) ? 'shared' : compact_buffer::slot($element));
 		}
 		$kind = $inline && Generic_Policy::projected_locals() ? generic_projection::inline_buffer : generic_projection::buffer;
@@ -302,6 +302,8 @@ trait Element_Collections
 	/** A reduced provider publishes independent permissions for physical element slots. */
 	private function require_buffer_element(buffer_type_definition $type, ast_node $site): void
 	{
+		// The concrete descriptor publisher owns the leaf service for an open element.
+		if ($this->function->signature->shared && Generic_Capabilities::symbolic($type->element_type)) return;
 		if ($this->requirements?->provides('dense-element-contracts')) {
 			while ($type->element_type instanceof buffer_type_definition
 				&& compact_buffer::dense_child(compact_buffer::slot($type->element_type)) !== null) {

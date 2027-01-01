@@ -140,7 +140,7 @@ final class Dependency_Watches
 	/** Launch expressions by declaring body. Resolve named workers through their live call symbols at validation. @var array<int,list<ast_call_expression>> */
 	private array $worker_batches /** array<int,list<ast_call_expression>> */ = [];
 	private bool $workers_checked = false;
-	/** @var array<int,true> Live prepared bodies using a weak-object-key operation. */
+	/** @var array<int,ast_function_declaration> Prepared users, including templates awaiting publication. */
 	private array $weak_identity_users = [];
 
 	/** Session-owned demand graph, allocated only by programs that call static methods. */
@@ -301,8 +301,7 @@ final class Dependency_Watches
 	{
 		foreach ($this->projection_calls as $sites) {
 			foreach ($sites as $call) {
-				$target = $call->implementation();
-				if (!$target instanceof ast_function_declaration || !$target->optional_body()?->preserves_projection) {
+				if (!$call->preserves_projection()) {
 					throw new diagnostic($call->source(), $call->byte_start(),
 						'Cannot prove the selected element survives the call to ' . $call->name . '()');
 				}
@@ -360,12 +359,14 @@ final class Dependency_Watches
 
 	public function use_weak_identity(ast_function_body $body): void
 	{
-		if (!$body->parent->is_symbolic_generic()) $this->weak_identity_users[spl_object_id($body)] = true;
+		$this->weak_identity_users[spl_object_id($body)] = $body->parent;
 	}
 
 	public function needs_weak_identity(): bool
 	{
-		return $this->weak_identity_users !== [];
+		// Only demand the provider while the template has a published implementation.
+		return array_any($this->weak_identity_users, static fn(ast_function_declaration $owner): bool =>
+			!$owner->is_symbolic_generic() || $owner->shared_plan !== null);
 	}
 
 	/** Remove all subscriptions and any queued notification before rebuilding or abandoning a watcher. */

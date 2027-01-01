@@ -383,7 +383,7 @@ trait Lowered_Numeric
 	{
 		$op = $binding->primitive;
 		if ($op === scalar_opcode::shift_left || $op === scalar_opcode::shift_right) {
-			($this->requirements ?? $this->shared_requirements)?->need('checked-shifts', $op->name);
+			$this->requirements?->need('checked-shifts', $op->name);
 			// Projected inputs have already been sign- or zero-extended. Arithmetic right shift
 			// preserves both domains because every admitted unsigned value fits signed i64.
 			$value = $this->function->define($op, [$left, $binding->descriptor?->name ?? $binding->bits,
@@ -429,7 +429,7 @@ trait Lowered_Numeric
 			if ($integer_exponent) $right_type = type_registry::integer();
 		}
 		$result = $site instanceof ast_binary_expression ? $site->type_def() : $execution;
-		$requirements = $this->requirements ?? $this->shared_requirements;
+		$requirements = $this->requirements;
 		if ($op === binary_operator::power && $requirements?->provides('checked-power')
 			&& $execution->integer_fits_int64() && $result->integer_fits_int64()
 			&& !$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {

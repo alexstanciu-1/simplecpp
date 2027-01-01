@@ -228,6 +228,11 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 		return $this->access->can_borrow(true) ? $this->local_binding() : null;
 	}
 
+	public function ordinary_storage(): bool
+	{
+		return $this->local_binding()?->ordinary_storage() ?? false;
+	}
+
 	/** Return local storage for this occurrence, following a narrowing guard to its original variable. */
 	public function local_binding(): ?ast_local_binding
 	{
@@ -297,6 +302,10 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 	public private(set) ast_expression $initializer;
 
 	/** PREP FACTS */
+	/** Prepared fact: a shared body can give this local ordinary contiguous storage and ordinary cleanup. */
+	public private(set) bool $ordinary_storage = false;
+	/** Prepared fact: a closed result may still evaluate projected operands. */
+	public private(set) bool $collect_initializer = false;
 	/** Prepared fact: canonical local type; null until successful declaration preparation or after reset. */
 	protected ?type_definition $type_def = null;
 	/** Prepared fact: initializer payload; known null is distinguished by constant_known. */
@@ -334,6 +343,11 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 		return 'var:' . $this->declaration_key();
 	}
 
+	public function ordinary_storage(): bool
+	{
+		return $this->ordinary_storage;
+	}
+
 	public function storage_id(): int /** uint32 */
 	{
 		return $this->id;
@@ -351,6 +365,7 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 		$this->id = $id;
 	}
 
+	/** Restore the written initializer and discard its derived storage and conversion facts. */
 	public function reset_preparation(): void
 	{
 		if (($this->initializer->parent ?? null) instanceof ast_struct_default) $this->initializer = $this->initializer->parent;
@@ -358,6 +373,15 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 		$this->constant = null;
 		$this->constant_known = false;
 		$this->initialization = null;
+		$this->ordinary_storage = $this->collect_initializer = false;
+	}
+
+	/** Select only after the initializer, implicit construction and conversion have settled. */
+	public function use_ordinary_storage(bool $collect_initializer): void
+	{
+		$this->initialization();
+		$this->ordinary_storage = $this::class === self::class;
+		$this->collect_initializer = $collect_initializer;
 	}
 
 	/** Attach the approved initialization facts after source preparation and conversion checks succeed. */

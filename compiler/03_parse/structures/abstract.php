@@ -317,6 +317,7 @@ trait indirect_call_target
 /** Shared mutable body storage contract for local declarations and by-value parameters. */
 interface ast_local_binding extends prepared_call_target, local_scalar_fact, ast_declaration_interface, ast_declaration_site, name_binding {
 	public function storage_id(): int /** uint32 */;
+	public function ordinary_storage(): bool;
 	public function type_def(): type_definition;
 }
 
@@ -446,11 +447,24 @@ enum receiver_lifetime
 	case locked;
 }
 
+/** An operand may require a read or a delivered value with its own lifetime. */
+interface prepared_input_collector
+{
+	public function expression(ast_expression $value): bool;
+	public function delivery(ast_expression $value): bool;
+}
+
 /** Literal producers can prove that evaluating and discarding their value loses no observable work. */
 trait literal_evaluation
 {
 	/** Evaluation may fail but must leave any previously selected inline storage in place. */
 	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return true;
+	}
+
+	/** Literal evaluation has no operand bindings. Copy and cleanup may still have effects. */
+	public function collect_inputs(prepared_input_collector $inputs): ?bool
 	{
 		return true;
 	}
@@ -611,6 +625,12 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return value_conversion::identity | ($this->required_payload === null ? 0 : value_conversion::EXTRACT);
 	}
 
+	/** True only for a place anchored in ordinary local or borrowed parameter storage. */
+	public function ordinary_storage(): bool
+	{
+		return false;
+	}
+
 	/** A scoped interior projection or replacement recipe cannot establish a caller-owned origin. */
 	public function reference_origin(): ?ast_local_binding
 	{
@@ -655,6 +675,13 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	public function observe_storage(Storage_Stability $proof): bool
 	{
 		return $proof->effect(storage_effect::unknown);
+	}
+
+	/** Report ordinary operands in source order. Null requires a separate physical operation.
+	 * Collection visits every possible edge without evaluating any of them. */
+	public function collect_inputs(prepared_input_collector $inputs): ?bool
+	{
+		return null;
 	}
 
 	/** A known result alone says nothing about operand effects, failure or retirement. */

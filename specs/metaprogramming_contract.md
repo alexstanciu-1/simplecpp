@@ -56,9 +56,12 @@ or before the public modifier of a method on a generic data struct. It
 requests a separate physical implementation for each demanded binding.
 The compiler checks the symbolic body even when no caller demands it.
 Duplicate markers, shared exports and installed shared members are invalid.
-A shared caller needs an adapter to invoke a specialized target. Diagnose
-the call when no such adapter is available. The marker is part of the
-declaration contract used by incremental compilation.
+A shared caller may invoke an explicitly specialized free function with a
+fully bound signature using its ordinary calling convention. A symbolic
+argument still needs a physical adapter. Diagnose the call when that
+adapter is unavailable. Follow demand through shared functions and methods
+and remove the implementation when its last reachable call disappears.
+The marker is part of the declaration contract used by incremental compilation.
 
 Both routes preserve the same source permissions, binding identities, call
 order, failure behavior, aliasing and exported ABI. Preparation checks each
@@ -91,6 +94,20 @@ requirements separately for each binder and forward only those needed by the
 operation. The same source operation, including any conversion back to a
 writable destination, must be valid for every admitted substitution. Storage
 geometry and a borrowed address confer no additional permissions.
+
+A prepared operation can have ordinary inputs, projected inputs or both.
+Collect requirements for each possible control-flow edge. At execution
+evaluate only the selected edges, with each selector evaluated once. A
+closed local keeps its ordinary storage, including any cleanup, even when
+its initializer reads a descriptor-backed argument. Reading an operand
+and delivering an independent snapshot impose different obligations.
+A closed callable environment uses the ordinary capture rules. An open
+environment needs a provider for every captured value and borrow.
+
+A protected return that a finalizer can replace needs independent pending
+storage and cleanup. Reject a shared implementation when its result provider
+cannot supply that storage. An active handler across suspension also needs
+a resumable frame. Neither case permits automatic specialization.
 
 Replacement must tolerate aliasing. Acquire the incoming value before
 retiring the old value. Publish the replacement before invoking displaced

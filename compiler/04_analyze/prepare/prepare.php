@@ -83,6 +83,8 @@ final class Preparation
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
 	private array $guard_reads /** array<uint32,uint32> */ = [];
 	private ?Element_Contract $element_contract = null;
+	/** Monotone within a body. A nested provider request keeps the entire initializer on its prepared route. */
+	private int $projection_uses /** uint32 */ = 0;
 	private ?string $generic_failure = null;
 	private int $statement_visits /** uint32 */ = 0;
 	private int $expression_visits /** uint32 */ = 0;
@@ -507,7 +509,7 @@ final class Preparation
 			$completion = ($completion & ~statement_completion::fallthrough) | $next;
 			$previous = $statement;
 		}
-		if ($has_projection && $this->element_contract) Iteration_Observation::projections($syntax);
+		if ($has_projection) Iteration_Observation::projections($syntax);
 		return $completion;
 	}
 
@@ -2066,6 +2068,7 @@ final class Preparation
 		}
 		$type = null;
 		$deferred = false;
+		$before = $this->projection_uses;
 		if ($declaration->type_reference !== null) {
 			$type = Type_Resolution::local($declaration->type_reference, $this->symbols, $this->owner, $this->dependencies);
 			if ($type instanceof record_type_definition) $type->require_complete_value($declaration->type_reference);
@@ -2106,6 +2109,10 @@ final class Preparation
 		$conversion = $this->prepare_local_initialization($declaration, $type);
 		if ($declaration->type_reference !== null) self::prepare_owned_regex_captures($declaration->initializer, $type);
 		$declaration->settle_type($type, $type->evaluate_constant($conversion, $declaration->initializer), true, $conversion);
+		if ($this->element_contract && operation_requirements::local_storage($type)
+			&& ($before === $this->projection_uses || !Collection_Roles::mask($type)
+				|| ($declaration->initializer instanceof ast_call_expression && $declaration->initializer->ordinary_dispatch())))
+			$declaration->use_ordinary_storage($before !== $this->projection_uses);
 		$this->local_frames[count($this->local_frames) - 1][$name] = $declaration;
 		if ($deferred) $this->unavailable[$declaration->storage_id()] = unavailable_storage::uninitialized;
 		if ($declaration->initializer instanceof ast_take_expression) $this->track_take_status($declaration, $declaration->initializer);
@@ -2388,7 +2395,7 @@ final class Preparation
 		$string_append = $operand->uses_string_append($site->operator);
 		$direct_field = $target instanceof ast_field_expression && $target->field_access !== null
 			&& $target->key_write_root === null;
-		$prepared_field = $direct_field && ($conditional || type_registry::is_numeric_scalar($operand) || $operand instanceof boxed_type_definition || $string_append);
+		$prepared_field = $direct_field && ($conditional || type_registry::is_numeric_scalar($operand) || Generic_Capabilities::supports_integer($operand) || $operand instanceof boxed_type_definition || $string_append);
 		$root = $prepared_field ? $target->record_field_root() : null;
 		$simple = $site->value instanceof ast_integer_expression || $site->value instanceof ast_float_expression
 			|| ($string_append && $site->value instanceof ast_string_expression)
@@ -2462,7 +2469,7 @@ final class Preparation
 		if (!$site->target instanceof ast_field_expression || $site->target->key_write_root !== null
 			|| ($site instanceof ast_property_compound && !$site->calculates_value())
 			|| ($operand = $site->target->type_def()->update_operand($site->source()->flavor)) === null
-			|| !type_registry::is_numeric_scalar($operand)) {
+			|| (!type_registry::is_numeric_scalar($operand) && !Generic_Capabilities::supports_integer($operand))) {
 			throw new diagnostic($site->source(), $site->byte_start(), 'Value-producing property updates require a numeric instance field');
 		}
 	}
@@ -3009,7 +3016,8 @@ final class Preparation
 	/** Bind the selected owner, optional field ordinal and exact input types in evaluation order. */
 	private function sparse_operation(ast_probe_word $syntax, ?string $initializing): void
 	{
-		if (!$this->element_contract || !$this->owner->parent->generic_method_origin)
+		$method = $this->owner->parent;
+		if (!$method->generic_method_origin || !$method->is_symbolic_generic())
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Sparse operation requires a shared record projection');
 		$owner = $syntax->args[0];
 		$this->value($owner, $initializing);
@@ -3381,6 +3389,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_update_expression) {
+			if ($this->element_contract) ++$this->projection_uses;
 			$this->write($syntax->update, $initializing, use: $use);
 			if ($use !== expression_use::discard && $syntax->update instanceof ast_index_update && $syntax->update->coalescing_write === null) {
 				$this->require_index_result($syntax->update->target);
@@ -3389,6 +3398,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_property_write_expression) {
+			if ($this->element_contract) ++$this->projection_uses;
 			$write = $syntax->write;
 			if ($write instanceof ast_property_compound) $this->prepare_property_compound($write, $initializing, consumes_result: true);
 			else $this->prepare_property_update($write, $initializing, consumes_result: true);
@@ -3396,6 +3406,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_condition_assignment) {
+			if ($this->element_contract) ++$this->projection_uses;
 			$this->assignment_expression($syntax, $initializing, $use);
 			return;
 		}
@@ -3509,6 +3520,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_this_expression) {
+			if ($this->element_contract) ++$this->projection_uses;
 			if ($this->enclosing_lambda !== null) $this->borrow_receiver($syntax);
 			$record = $this->receiver_owner($syntax);
 			$parent = $syntax->parent;
@@ -3697,6 +3709,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_index_expression) {
+			if ($this->element_contract) ++$this->projection_uses;
 			$continue = $use === expression_use::update && $syntax->receiver instanceof ast_condition_assignment
 				&& $syntax->receiver->operator === binary_operator::coalesce
 				&& ($syntax->parent instanceof ast_index_compound || $syntax->parent instanceof ast_condition_assignment)
@@ -3747,6 +3760,7 @@ final class Preparation
 			if ($type === null) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unsupported cast target: ' . $syntax->type_reference->spelling());
 			}
+			if ($this->element_contract && Generic_Capabilities::symbolic($type)) ++$this->projection_uses;
 			$this->require_inline_box_body($type, $syntax);
 			$source = $syntax->operand->project_result_payload();
 			if ($opaque !== null && ($type !== $opaque || $syntax->operand->checked_result?->payload_type !== $opaque
@@ -3840,6 +3854,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_probe_word) {
+			if ($this->element_contract) ++$this->projection_uses;
 			if (!$syntax->lexical_root()->type_availability->buffer_operations)
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Runtime primitive requires trusted buffer access');
 			if (isset(ast_probe_word::SPARSE[$syntax->op])) {
@@ -4135,6 +4150,7 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_lambda_expression) {
+			if ($this->element_contract) ++$this->projection_uses;
 			if ((!$allow_callback && !($destination instanceof stored_callable_source)) || ast_function_declaration::produces_iterator($this->owner->parent)) {
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Lambda requires an inferred local initializer or typed callback argument, or an owned callable destination');
 			}
@@ -4261,6 +4277,7 @@ final class Preparation
 				'Cannot read local during its initialization: ' . $name);
 		}
 		$binding = $syntax->constant_only ? null : $this->find_local($name);
+		if ($this->element_contract && !($binding instanceof ast_local_binding && $binding->ordinary_storage())) ++$this->projection_uses;
 		if ($binding !== null) {
 			$this->require_take_ready($syntax, $binding);
 			$this->require_storage_available($syntax, $binding);
@@ -5738,6 +5755,8 @@ final class Preparation
 	/** Resolve only the published signature, then validate and convert arguments in source order. */
 	private function call(ast_call_expression $call, ?string $initializing = null, ?dependency_use $async_use = null): void
 	{
+		// A concrete result does not discharge argument, default or callee obligations.
+		if ($this->element_contract) ++$this->projection_uses;
 		if ($this->observation_calls !== null) $this->observation_calls[] = $call;
 		if ($call instanceof ast_file_call) {
 			$symbol = $this->symbols->entry('file:' . $call->path);
@@ -7335,7 +7354,7 @@ final class Preparation
 				throw new diagnostic($call->source(), $call->byte_start(),
 					'Recursive generic method calls cannot change the specialization: ' . $function->generic_method_origin->name());
 			}
-			if ($function->physical_specialization && !$caller->physical_specialization) {
+			if ($function->physical_specialization && !$caller->physical_specialization && !$binding?->closed_specialization()) {
 				throw new diagnostic($call->source(), $call->byte_start(), 'Shared generic call requires a physical adapter for specialized target: ' . $call->name);
 			}
 		}
@@ -7448,7 +7467,7 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
-	/** Classify the enclosing storage without lending a detached value or a reference parameter. */
+	/** Classify the enclosing storage without lending a detached value. */
 	private static function projection_root(ast_expression $receiver): ?record_access
 	{
 		$base = $receiver;
@@ -7460,6 +7479,10 @@ final class Preparation
 		if ($indexed && $base instanceof ast_field_expression && $base->field_access === record_access::checked_shared
 			&& $base->archive_read === null && $base->collection_output === null) return record_access::checked_shared;
 		$binding = $base instanceof ast_name_expression ? $base->local_binding() : null;
+		// A borrowed collection may have another owner. Its indexed slots need the same callee proof as a shared field.
+		if ($indexed && $binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::reference) {
+			return record_access::checked_shared;
+		}
 		return (($binding !== null && $binding::class === ast_local_declaration::class)
 			|| ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::value)) ? record_access::inline : null;
 	}

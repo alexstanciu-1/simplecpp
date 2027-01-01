@@ -710,6 +710,12 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 		$this->call_borrow = false;
 	}
 
+	/** Nested fields of an ordinary local keep their declared layout in a projected body. */
+	public function ordinary_storage(): bool
+	{
+		return $this->receiver->ordinary_storage();
+	}
+
 	/** Reading a scalar field through a checked owner cannot retire the owner. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{

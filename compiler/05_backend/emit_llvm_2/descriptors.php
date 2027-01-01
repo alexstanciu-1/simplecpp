@@ -42,7 +42,7 @@ trait Llvm2_Descriptors
 					$args[] = 'ptr ' . $this->bound_delivery($binding, $s->projected_binding($slot));
 					continue;
 				}
-				if ($s->forwarded) {
+				if ($binding->role === descriptor_role::parameter) {
 					$args[] = "ptr %$binding->name";
 					continue;
 				}

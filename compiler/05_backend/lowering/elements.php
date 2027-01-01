@@ -353,7 +353,7 @@ trait Lowered_Elements
 	}
 
 	/** Forward a live caller slot through an arbitrary parameter permutation.
-	 * @param list<string> $providers @return list<string> */
+	 * @param list<string|lowered_descriptor|null> $providers @return list<string|lowered_descriptor|null> */
 	private function forward_destinations(ast_call_expression $site, shared_generic_plan $plan, array $providers): array
 	{
 		foreach ($plan->destinations as $index => $_) {
@@ -379,17 +379,18 @@ trait Lowered_Elements
 	private function element_mutation_result(scalar_place $result, ast_expression $expression): void
 	{
 		[, $first, $steps] = $this->mutation_chain($expression);
-		if ($first instanceof ast_field_assignment) {
-			$this->projected_member_store($first, $result, $steps);
-			return;
-		}
 		if ($first instanceof ast_index_assignment) {
 			$this->indexed_element_result($first, $steps, $result);
 			return;
 		}
 		$commit = function (?ast_expression $leaf) use ($result, $first, $steps) {
-			$local = $leaf ? $leaf->local_binding() : $first->local_def();
 			$write = $leaf ? $first->branches->operation($leaf) : $first;
+			if ($write instanceof ast_field_assignment) {
+				$tail = $leaf ? array_map(fn($step) => $step->branches?->operation($leaf) ?? $step, $steps) : $steps;
+				$this->projected_member_store($write, $result, $tail);
+				return;
+			}
+			$local = $leaf ? $leaf->local_binding() : $first->local_def();
 			foreach ($steps as $step) {
 				$this->replace_element($write, $local);
 				$write = $step->branches?->operation($leaf) ?? $step;
@@ -482,7 +483,7 @@ trait Lowered_Elements
 		$slot = $this->function->place('element');
 		$plan = $this->function->signature->shared;
 		// The admitted callback ABI constructs a trivial scalar. Argument snapshots own their own guards.
-		if ($plan->callbacks && $value instanceof ast_call_expression && $value->callable_binding()) {
+		if ($plan->callbacks && $value instanceof ast_call_expression && !$value->ordinary_dispatch() && $value->callable_binding()) {
 			$this->element_construct($slot, $value);
 			return $slot;
 		}
@@ -556,7 +557,7 @@ trait Lowered_Elements
 				$this->sparse_slot($value), $this->element_descriptor($value->type_def()));
 			return;
 		}
-		if ($value instanceof ast_call_expression && ($callback = $value->callable_binding())) {
+		if ($value instanceof ast_call_expression && !$value->ordinary_dispatch() && ($callback = $value->callable_binding())) {
 			$this->scoped(function () use ($callback, $value, $to) {
 				$arg = $value->arguments[0];
 				$input = $callback->type_def()->input_mode(0) === passing_mode::value ? $this->element_acquire($arg) : $this->reference($arg);
@@ -662,15 +663,22 @@ trait Lowered_Elements
 	}
 
 	/** Read before the RHS, commit once and preserve the requested prefix or postfix snapshot. */
-	private function integer_mutation(ast_assignment_statement|ast_update_statement $site, scalar_place $slot,
-		type_definition $type, ?string $storage, bool $destination): int|string
+	private function integer_mutation(ast_assignment_statement|ast_field_assignment|ast_update_statement $site, scalar_place $slot,
+		type_definition $type, ?string $storage, bool $destination, ?string $member = null): int|string
 	{
 		$update = $site instanceof ast_update_statement;
-		if ($update || $site->operator) {
+		if ($update || isset($site->operator)) {
 			$old = $this->element_load($slot, $this->element_descriptor($type));
 			$value = $update ? $this->numeric_update($site, $old, $type) : $this->compound_word($site, $type, $old);
 		} else $value = $this->word_operand($type, $site->value, $site->conversion());
-		$this->checked_integer_store($type, $slot, $value, $storage, $destination);
+		if ($member === null) $this->checked_integer_store($type, $slot, $value, $storage, $destination);
+		else {
+			// Check in the binder's width before replacing a possibly normalized row member.
+			$fresh = $this->function->place('element');
+			$this->checked_integer_store($type, $fresh, $value);
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $slot, $fresh,
+				$this->element_descriptor($type), member: $member);
+		}
 		return $update && $site->postfix ? $old : $value;
 	}
 

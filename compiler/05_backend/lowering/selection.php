@@ -781,7 +781,11 @@ trait Lowered_Selection
 				$deliver($this->mutation_word($leaf, $result !== null, [$write, ...$tail], $truth ? $missing : $false, $after));
 				return;
 			}
-			$slot = $this->field_write_destination($leaf);
+			if ($result === null && $write instanceof ast_field_assignment && Physical_Storage::symbolic($type, $this->binders)?->integer() === false) {
+				$this->projected_member_store($write, null, $tail);
+				return;
+			}
+			$slot = $this->field_write_destination($leaf, $member);
 			if ($missing !== null) $this->test_destination($leaf, $slot, $missing, $truth);
 			if ($false !== null) $this->test_destination($leaf, $slot, $false, true);
 			if ($branches->payload($leaf) !== null) {
@@ -795,7 +799,8 @@ trait Lowered_Selection
 			foreach ([$write, ...$tail] as $index => $step) {
 				if ($after !== null && $index > 0) $after($index - 1, $word);
 				if ($result === null && $this->discard_managed_step($slot, $step, $type)) continue;
-				$word = $this->apply_slot_mutation($step, $slot, $type, $this->integer_element($type) ? $leaf->local_binding() : null);
+				$local = $this->integer_element($type) && $leaf instanceof ast_name_expression ? $leaf->local_binding() : null;
+				$word = $this->apply_slot_mutation($step, $slot, $type, $local, $member);
 			}
 			$deliver($word);
 		});

@@ -1825,14 +1825,6 @@
       "fixture": "compiler/tests/generic_operations/integer.py",
       "sites": [
         [
-          "Element_Contract::expression",
-          "dispatch",
-          {
-            "ast_unary_expression": 1,
-            "ast_update_statement": 1
-          }
-        ],
-        [
           "Element_Contract::observe",
           "static",
           {
@@ -1849,19 +1841,28 @@
       ]
     },
     {
+      "file": "compiler/04_analyze/prepare/operation_requirements.php",
+      "category": "contract",
+      "reason": "Preserve checked constant locations and parameter snapshot obligations from prepared operations.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/requirements.php",
+      "sites": [
+        [
+          "operation_requirements::constant_range",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
       "file": "compiler/04_analyze/prepare/element_contract.php",
       "category": "contract",
       "reason": "Collect the checked conversion of a return or local initializer and preserve its constant source location until binding.",
       "contract": "specs/metaprogramming_contract.md",
       "fixture": "compiler/tests/generic_operations/ranges.py",
       "sites": [
-        [
-          "Element_Contract::constant_range",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
         [
           "Element_Contract::observe",
           "dispatch",
@@ -1904,30 +1905,6 @@
           "typed",
           {
             "ast_node": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/element_contract.php",
-      "category": "contract",
-      "reason": "Collect write requirements and both selected deliveries from the existing prepared expression.",
-      "contract": "specs/expression_evaluation.md",
-      "fixture": "compiler/tests/generic_operations/values.py",
-      "sites": [
-        [
-          "Element_Contract::expression",
-          "dispatch",
-          {
-            "ast_ternary_expression": 1,
-            "ast_match_expression": 1
-          }
-        ],
-        [
-          "Element_Contract::expression",
-          "static",
-          {
-            "ast_assignment_statement": 1
           }
         ]
       ]
@@ -2032,7 +2009,7 @@
           "Element_Contract::expression",
           "dispatch",
           {
-            "ast_binary_expression": 7
+            "ast_binary_expression": 2
           }
         ]
       ]
@@ -2155,11 +2132,8 @@
           "Element_Contract::expression",
           "dispatch",
           {
-            "ast_field_assignment": 1,
-            "ast_field_expression": 8,
-            "ast_index_assignment": 1,
-            "ast_index_compound": 1,
-            "ast_index_expression": 7,
+            "ast_field_expression": 9,
+            "ast_index_expression": 8,
             "ast_local_declaration": 2,
             "ast_name_expression": 12
           }
@@ -2169,7 +2143,7 @@
           "dispatch",
           {
             "ast_field_assignment": 1,
-            "ast_field_expression": 2,
+            "ast_field_expression": 3,
             "ast_index_compound": 3,
             "ast_index_expression": 3,
             "ast_index_update": 6
@@ -2281,7 +2255,7 @@
           "Scalar_Expressions::reference",
           "dispatch",
           {
-            "ast_index_expression": 5
+            "ast_index_expression": 4
           }
         ]
       ]
@@ -19011,6 +18985,22 @@
       ]
     },
     {
+      "file": "compiler/04_analyze/prepare/operation_requirements.php",
+      "category": "producer",
+      "reason": "Preserve checked constant locations and parameter snapshot obligations from prepared operations.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/generic_operations/requirements.php",
+      "sites": [
+        [
+          "operation_requirements::write_parameter",
+          "typed",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
       "file": "compiler/04_analyze/prepare/element_contract.php",
       "category": "producer",
       "reason": "Trace the prepared generic body to derive descriptor demands, buffer addresses, callback slots and owner lifetime obligations.",
@@ -19116,13 +19106,6 @@
           }
         ],
         [
-          "Element_Contract::write_parameter",
-          "typed",
-          {
-            "ast_parameter_declaration": 1
-          }
-        ],
-        [
           "generic_call_edge::__construct",
           "typed",
           {
@@ -19160,19 +19143,15 @@
           "Element_Contract::expression",
           "dispatch",
           {
-            "ast_call_expression": 7,
+            "ast_call_expression": 10,
             "ast_cast_expression": 1,
             "ast_collection_position": 1,
             "ast_function_declaration": 1,
-            "ast_integer_expression": 2,
             "ast_key_hash": 1,
-            "ast_keyword_expression": 1,
             "ast_local_binding": 3,
-            "ast_not_expression": 1,
             "ast_ownership_expression": 2,
             "ast_parameter_declaration": 6,
             "ast_probe_word": 1,
-            "ast_string_expression": 1,
             "ast_this_expression": 5,
             "ast_writable_element": 1
           }
@@ -19211,20 +19190,18 @@
           "dispatch",
           {
             "ast_append_statement": 4,
-            "ast_call_expression": 4,
-            "ast_call_statement": 4,
+            "ast_call_expression": 5,
+            "ast_call_statement": 5,
             "ast_collection_expression": 4,
             "ast_echo_statement": 1,
             "ast_for_statement": 1,
-            "ast_foreach_statement": 3,
+            "ast_foreach_statement": 4,
             "ast_if_statement": 1,
             "ast_index_assignment": 4,
             "ast_keyed_collection_expression": 1,
             "ast_local_declaration": 6,
             "ast_loop_transfer": 1,
-            "ast_new_expression": 1,
             "ast_ownership_expression": 1,
-            "ast_string_expression": 1,
             "ast_struct_default": 1,
             "ast_this_expression": 1,
             "ast_throw_statement": 1,
@@ -19275,17 +19252,15 @@
           "Element_Contract::storage",
           "access",
           {
-            "local_binding": 5
+            "local_binding": 4
           }
         ],
         [
           "Element_Contract::storage",
           "dispatch",
           {
-            "ast_call_expression": 1,
-            "ast_integer_expression": 1,
+            "ast_call_expression": 2,
             "ast_local_binding": 2,
-            "ast_local_declaration": 1,
             "ast_name_expression": 2,
             "ast_parameter_declaration": 1
           }
@@ -20171,7 +20146,7 @@
           "Generic_Functions::request",
           "context",
           {
-            "parent": 3
+            "parent": 1
           }
         ],
         [
@@ -21048,13 +21023,6 @@
             "ast_local_declaration": 1,
             "ast_method_owner": 1,
             "ast_name_expression": 1
-          }
-        ],
-        [
-          "Mt_Rules::inspect",
-          "static",
-          {
-            "ast_local_declaration": 1
           }
         ],
         [
@@ -29676,7 +29644,7 @@
           "Scalar_Function_Lowering::statements",
           "static",
           {
-            "ast_local_declaration": 22
+            "ast_local_declaration": 20
           }
         ]
       ]
@@ -30296,14 +30264,6 @@
       "contract": "specs/expression_evaluation.md",
       "fixture": "compiler/tests/lowered_ir_errors.py",
       "sites": [
-        [
-          "Lowered_Errors::write_authored_root_throw",
-          "dispatch",
-          {
-            "ast_new_expression": 1,
-            "ast_string_expression": 1
-          }
-        ],
         [
           "Lowered_Errors::write_authored_root_throw",
           "typed",
@@ -35589,13 +35549,6 @@
           {
             "ast_call_expression": 1
           }
-        ],
-        [
-          "Lowered_Field_Places::projected_member_store",
-          "dispatch",
-          {
-            "ast_this_expression": 1
-          }
         ]
       ]
     },
@@ -37311,7 +37264,7 @@
             "ast_index_expression": 2,
             "ast_field_expression": 2,
             "ast_name_expression": 1,
-            "ast_parameter_declaration": 1
+            "ast_parameter_declaration": 2
           }
         ],
         [
@@ -37360,13 +37313,6 @@
           {
             "ast_function_body": 1,
             "ast_call_expression": 1
-          }
-        ],
-        [
-          "Dependency_Watches::validate_projection_calls",
-          "dispatch",
-          {
-            "ast_function_declaration": 1
           }
         ]
       ]
@@ -37622,6 +37568,383 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/03_parse/structures/common.php",
+      "scope": "ast_name_expression::ordinary_storage",
+      "rule": "access",
+      "reference": "local_binding",
+      "count": 1,
+      "category": "producer",
+      "reason": "Publish closed local storage from the resolved declaration and track dependencies while preparing subsequent initializers.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_locals.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "category": "contract",
+      "reason": "Record the location, input and scratch for each prepared member mutation, including selected branches.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_members.py",
+      "sites": [
+        [
+          "Element_Contract::observe",
+          "dispatch",
+          {
+            "ast_property_compound": 1,
+            "ast_property_update": 2,
+            "ast_discard_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/elements.php",
+      "category": "contract",
+      "reason": "Share the checked Integer store with simple assignments to descriptor members.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_members.py",
+      "sites": [
+        [
+          "Lowered_Elements::integer_mutation",
+          "typed",
+          {
+            "ast_field_assignment": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/selection.php",
+      "category": "contract",
+      "reason": "Only local destinations have a local binding. Field addresses retain their selected member descriptor.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_members.py",
+      "sites": [
+        [
+          "Lowered_Selection::selected_mutation",
+          "dispatch",
+          {
+            "ast_name_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/blocks.php",
+      "category": "contract",
+      "reason": "An iteration binding uses the prepared storage convention of its traversal source.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "ast_produced_binding::ordinary_storage",
+          "context",
+          {
+            "parent": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/blocks.php",
+      "category": "contract",
+      "reason": "An iteration binding uses the prepared storage convention of its traversal source.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "ast_produced_binding::ordinary_storage",
+          "dispatch",
+          {
+            "ast_foreach_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "category": "contract",
+      "reason": "A generated initializer has no receiver expression. Its owning literal supplies the closed layout.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "ast_collection_call::ordinary_receiver",
+          "context",
+          {
+            "parent": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "category": "contract",
+      "reason": "A generated initializer has no receiver expression. Its owning literal supplies the closed layout.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "ast_collection_call::ordinary_receiver",
+          "dispatch",
+          {
+            "ast_collection_literal": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Track physical dependencies from the settled storage convention of a lexical binding.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "Preparation::resolve_value_name",
+          "dispatch",
+          {
+            "ast_local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/selection.php",
+      "category": "contract",
+      "reason": "Deliver the selected managed member result through the same replacement and snapshot as the statement.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_members.py",
+      "sites": [
+        [
+          "Lowered_Selection::selected_mutation",
+          "dispatch",
+          {
+            "ast_field_assignment": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "scope": "Lowered_Field_Places::closed_collection_storage",
+      "rule": "typed",
+      "reference": "ast_parameter_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Bind the ordinary passing mode and layout of an already selected closed collection reference.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py"
+    },
+    {
+      "file": "compiler/compiler/dependencies.php",
+      "scope": "Dependency_Watches::needs_weak_identity",
+      "rule": "typed",
+      "reference": "ast_function_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Publish weak identity operations only for a live concrete or demanded shared body.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py"
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "scope": "ast_call_expression::preserves_projection",
+      "rule": "dispatch",
+      "reference": "ast_function_declaration",
+      "count": 2,
+      "category": "contract",
+      "reason": "Revalidate live callee effects for an exact scalar binding before preserving a selected place.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_projection_edits.php"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "scope": "Element_Contract::expression",
+      "rule": "dispatch",
+      "reference": "ast_construction_expression",
+      "count": 1,
+      "category": "contract",
+      "reason": "Collect argument delivery requirements from the resolved direct target and constructor.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_calls.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/shared_generics.php",
+      "scope": "Shared_Generics::reached",
+      "rule": "typed",
+      "reference": "ast_function_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Track demand for concrete child instances only while their shared caller remains reachable.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_call_edits.php"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_stability.php",
+      "scope": "Storage_Stability::__construct",
+      "rule": "typed",
+      "reference": "ast_function_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Revalidate live callee effects for an exact scalar binding before preserving a selected place.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_projection_edits.php"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_stability.php",
+      "scope": "Storage_Stability::plain",
+      "rule": "typed",
+      "reference": "ast_function_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Revalidate live callee effects for an exact scalar binding before preserving a selected place.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_projection_edits.php"
+    },
+    {
+      "file": "compiler/05_backend/lowering/calls.php",
+      "scope": "Scalar_Calls::forwards_call",
+      "rule": "typed",
+      "reference": "ast_call_expression",
+      "count": 1,
+      "category": "contract",
+      "reason": "Consume the prepared target to distinguish a closed signature from forwarded storage.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_calls.py"
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "scope": "ast_call_expression::settle_callable_call",
+      "rule": "dispatch",
+      "reference": "ast_local_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Collect the prepared callable environment and bind closed arguments to ordinary storage.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_callbacks.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "scope": "Element_Contract::expression",
+      "rule": "dispatch",
+      "reference": "ast_lambda_expression",
+      "count": 1,
+      "category": "contract",
+      "reason": "Collect the prepared callable environment and bind closed arguments to ordinary storage.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_callbacks.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "scope": "Preparation::declaration",
+      "rule": "dispatch",
+      "reference": "ast_call_expression",
+      "count": 1,
+      "category": "contract",
+      "reason": "Collect the prepared callable environment and bind closed arguments to ordinary storage.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_callbacks.py"
+    },
+    {
+      "file": "compiler/03_parse/structures/blocks.php",
+      "scope": "ast_produced_binding::ordinary_storage",
+      "rule": "dispatch",
+      "reference": "ast_catch_clause",
+      "count": 1,
+      "category": "contract",
+      "reason": "Collect the prepared thrown operand and bind a caught owner to its lexical handler.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_effects.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "scope": "Element_Contract::expression",
+      "rule": "dispatch",
+      "reference": "ast_throw_expression",
+      "count": 1,
+      "category": "contract",
+      "reason": "Collect the prepared thrown operand and bind a caught owner to its lexical handler.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_effects.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/element_contract.php",
+      "scope": "Element_Contract::observe",
+      "rule": "dispatch",
+      "reference": "ast_rethrow_statement",
+      "count": 1,
+      "category": "contract",
+      "reason": "Collect the prepared thrown operand and bind a caught owner to its lexical handler.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_effects.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/mt_safety.php",
+      "scope": "Mt_Rules::worker_local",
+      "rule": "static",
+      "reference": "ast_local_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Use one worker-local transfer rule for direct and transitive shared code.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_effect_edits.php"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/mt_safety.php",
+      "scope": "Mt_Rules::worker_local",
+      "rule": "typed",
+      "reference": "ast_local_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Use one worker-local transfer rule for direct and transitive shared code.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_effect_edits.php"
+    },
+    {
+      "file": "compiler/03_parse/structures/abstract.php",
+      "scope": "prepared_input_collector::delivery",
+      "rule": "typed",
+      "reference": "ast_expression",
+      "count": 1,
+      "category": "contract",
+      "reason": "Collect operand and delivery requirements on the prepared producer, preserving lazy edges.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_expressions.py"
+    },
+    {
+      "file": "compiler/03_parse/structures/abstract.php",
+      "scope": "prepared_input_collector::expression",
+      "rule": "typed",
+      "reference": "ast_expression",
+      "count": 1,
+      "category": "contract",
+      "reason": "Collect operand and delivery requirements on the prepared producer, preserving lazy edges.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_expressions.py"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/generics.php",
+      "scope": "Generic_Record_Methods::share",
+      "rule": "typed",
+      "reference": "ast_function_declaration",
+      "count": 1,
+      "category": "contract",
+      "reason": "Resolve a demanded method declaration and retain its original call site for provider diagnostics.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_call_edits.php"
+    },
+    {
+      "file": "compiler/04_analyze/prepare/generics.php",
+      "scope": "Generic_Record_Methods::share",
+      "rule": "typed",
+      "reference": "ast_node",
+      "count": 1,
+      "category": "contract",
+      "reason": "Resolve a demanded method declaration and retain its original call site for provider diagnostics.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_call_edits.php"
     }
   ]
 }

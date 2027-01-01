@@ -35,10 +35,30 @@ trait Lowered_Field_Places
 		foreach ($projection->places as $i => [$source, $field]) {
 			$id = is_int($source) ? spl_object_id($fn->parameters[$source]) : $source;
 			$fixed = $projection->fixed_references[$i] ?? null;
-			$place = new scalar_place("p$i", $fixed === null ? 'element' : ($fixed === 'text' ? 'string' : 'i64'));
+			$storage = match ($fixed) {
+				null => 'element',
+				'text' => 'string',
+				'closed' => $this->closed_collection_storage($fn->parameters[$source]),
+				default => 'i64',
+			};
+			$place = new scalar_place("p$i", $storage);
 			if ($field === null) $this->locals[$id] = $place;
 			else $this->field_places[$id][$field] = $place;
 		}
+	}
+
+	/** A closed collection lends its ordinary owner and keeps the caller's lifetime. */
+	private function closed_collection_storage(ast_parameter_declaration $input): string
+	{
+		$type = $input->type_def();
+		if (native_index_layout::of($type) === native_index_layout::dense) {
+			$kind = self::vector_parameter($type, $input->mode, false);
+			if ($kind === vector_storage_kind::sequence) $this->sequence_type($type);
+			return $kind?->value ?? Scalar_Lowering::unsupported($input);
+		}
+		if (Resolved_Value::record_layout($type) === $type) return $this->declarations->layout($type, $this->function, true)->name;
+		return Lowered_Declarations::collection_borrow($type, $input->mode)[0]
+			?? lowered_record_table::from($type)?->name ?? Scalar_Lowering::unsupported($input);
 	}
 
 	/** Match the prepared position and operation. Multiple writable parameters can share a value binder. */
@@ -137,8 +157,15 @@ trait Lowered_Field_Places
 				$this->function->instructions[] = new collection_leaf('checked_slot', $this->reference($source),
 					key: $this->table_key($base->index), slot: $row, policy: $this->table_policy($source));
 			} else $row = $this->element_acquire($base);
-		} else $row = $this->reference($base);
-		$address = $this->function->temporary_place('element');
+		} else {
+			$fields = $this->field_source($base);
+			if (isset($fields[$field->field])) return $fields[$field->field];
+			$row = $this->reference($base);
+		}
+		// The row offset varies with substitution. Closed leaves keep their ordinary access width.
+		$type = $field->type_def();
+		$storage = $type->signed_word_scalar() ? 'i64' : (Lowered_Declarations::owned_text_storage($type) ?? 'element');
+		$address = $this->function->temporary_place($storage);
 		$slot = Physical_Storage::binding_position($base->type_def(), $this->binders);
 		$member = $this->function->signature->shared->record->member_provider($slot, $field->field);
 		$this->function->instructions[] = new lowered_owner_member($row, $member, $address, $write ? null : $this->descriptor_for($field->type_def()));
@@ -150,10 +177,7 @@ trait Lowered_Field_Places
 	private function projected_member_store(ast_field_assignment $write, ?scalar_place $result = null,
 		array $steps /** list<ast_assignment_statement> */ = []): void
 	{
-		$member = null;
-		$target = $write->target->receiver instanceof ast_this_expression
-			? $this->field_source($write->target->receiver)[$write->target->field]
-			: $this->projected_member_place($write->target, true, $member);
+		$target = $this->projected_member_place($write->target, true, $member);
 		$type = $write->target->type_def();
 		$descriptor = $this->element_descriptor($type);
 		$this->commit_element_steps([$write, ...$steps], $type, $result, function (scalar_place $slot) use ($target, $descriptor, $member) {
@@ -176,12 +200,14 @@ trait Lowered_Field_Places
 			$this->collection_access($value, $to);
 			return;
 		}
-		if ($value instanceof ast_call_expression) {
-			$this->scoped(fn() => $this->forward_places($value, [], $to));
-			return;
-		}
 		$address = true;
-		if ($value instanceof ast_string_expression) $from = $this->materialize_string($value, value_conversion::identity);
+		if ($value instanceof ast_call_expression) {
+			if ($this->forwards_call($value)) {
+				$this->scoped(fn() => $this->forward_places($value, [], $to));
+				return;
+			}
+			$from = $this->physical_input($target, $value, value_conversion::identity);
+		} elseif ($value instanceof ast_string_expression) $from = $this->materialize_string($value, value_conversion::identity);
 		elseif (!$value instanceof ast_field_expression && !$value instanceof ast_name_expression
 			&& ($integer || Physical_Storage::direct_field_word($value->type_def()))) {
 			if ($integer) {
@@ -298,6 +324,16 @@ trait Lowered_Field_Places
 		foreach ($plan->value_projections() as $reference) {
 			$slot = $reference->slot;
 			$kind = $reference->kind;
+			// A free table numbers its physical value and key independently of declaration order.
+			if (!$reference->table_input()) {
+				$actual = !$plan->record && $fn instanceof generic_call_binding && is_int($slot)
+					? $fn->descriptor_type($plan, $slot) : ($types[$slot] ?? Physical_Storage::fixed_provider($slot));
+				$position = $actual ? Physical_Storage::binding_position($actual, $this->binders) : null;
+				if ($fixed = record_projection::closed_provider($reference, $position, $actual)) {
+					$providers[] = projection_binding::resolve($plan, $reference, $fixed, false)->descriptor;
+					continue;
+				}
+			}
 			if ($kind === generic_projection::hashing || $kind === generic_projection::equality || $kind === generic_projection::presence || $kind === generic_projection::transfer) {
 				$types[$slot] ??= record_projection::provider_type($fn, $slot, $kind);
 			}
@@ -339,7 +375,17 @@ trait Lowered_Field_Places
 				$ordered[$slot] = $saved[$i];
 				continue;
 			}
-			if (Physical_Storage::direct_field_word($owner->parameters[$slot]->type_def()) && $owner->parameters[$slot]->mode !== passing_mode::reference) {
+			$parameter = $owner->parameters[$slot];
+			$input = $fn instanceof generic_call_binding ? $fn->parameter_type($slot) : $fn->parameters[$slot]->type_def();
+			// A closed Integer must agree with the exact-width descriptor passed to the child.
+			if ($parameter->mode === passing_mode::value && Physical_Storage::narrow_integer_input($input)) {
+				$ordered[$slot] = $this->physical_input($input, $argument, $site->conversion($i));
+				continue;
+			}
+			// An exact closed word needs neither a descriptor copy nor a cleanup guard.
+			$closed = $parameter->mode === passing_mode::value && $input === $argument->type_def()
+				&& Physical_Storage::direct_field_word($input) && $site->conversion($i) === value_conversion::identity;
+			if ($closed || (Physical_Storage::direct_field_word($parameter->type_def()) && $parameter->mode !== passing_mode::reference)) {
 				// Fixed scalar arguments cross this boundary as normalized words.
 				$ordered[$slot] = $this->function->place();
 				$this->function->store($ordered[$slot], $this->value($argument));

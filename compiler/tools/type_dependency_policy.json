@@ -17417,13 +17417,6 @@
                         "shared_record_type_definition": 1,
                         "type_exception": 1
                     }
-                ],
-                [
-                    "Lowered_Errors::write_authored_root_throw",
-                    "instanceof",
-                    {
-                        "type_exception": 1
-                    }
                 ]
             ]
         },
@@ -21351,13 +21344,6 @@
                     }
                 ],
                 [
-                    "Element_Contract::observe",
-                    "registry",
-                    {
-                        "type_registry::exception": 1
-                    }
-                ],
-                [
                     "Element_Contract::operation",
                     "instanceof",
                     {
@@ -23792,14 +23778,14 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/shared_generics.php",
+            "file": "compiler/04_analyze/prepare/scratch_requirements.php",
             "category": "declaration",
             "reason": "Compute the inline storage budget and descriptor forwarding edges of a shared body.",
             "contract": "specs/compiler_entry_v0_2.md",
             "fixture": "compiler/tests/generic_operations/forwarding.py",
             "sites": [
                 [
-                    "shared_generic_plan::buffer_slots",
+                    "shared_scratch::buffer_slots",
                     "hint",
                     {
                         "buffer_type_definition": 1

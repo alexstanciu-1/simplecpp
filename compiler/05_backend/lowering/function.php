@@ -85,7 +85,7 @@ final class Scalar_Function_Lowering
 	/** CONSTRUCTOR */
 	/** @param array<int,scalar_signature> $signatures @param array<int,int> $file_slots */
 	public function __construct(array $signatures, private readonly Lowered_Declarations $declarations, private readonly array $file_slots = [],
-		private ?Runtime_Requirements $requirements = null, private ?Runtime_Requirements $shared_requirements = null)
+		private ?Runtime_Requirements $requirements = null)
 	{
 		$this->signatures = $signatures;
 	}
@@ -209,7 +209,7 @@ final class Scalar_Function_Lowering
 		if (!$fn->is_implicit_entry && !$fn->returns_reference && (Lowered_Declarations::integer_word_storage($result) !== null
 			|| self::word_scalar($result) || Lowered_Declarations::integer($result) || $result->scalar_kind() === value_kind::null)) $this->word_result = $result;
 		$projection = $this->function->signature->shared?->record;
-		if (!$projection) $this->signature_layouts($fn);
+		$this->signature_layouts($fn);
 		if ($projection) $this->bind_places($fn, $projection);
 		elseif ($fn->has_receiver() && $fn->parent instanceof ast_enum_declaration) $this->receiver = new scalar_place('p' . count($fn->parameters));
 		elseif ($fn->has_receiver()) {
@@ -500,7 +500,8 @@ final class Scalar_Function_Lowering
 				$this->discard_expression($statement->value);
 				continue;
 			}
-			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->vector_output
+			$projected_local = $this->function->signature->shared && $statement::class === ast_local_declaration::class && !$statement->ordinary_storage;
+			if ($projected_local && $this->function->signature->shared?->vector_output
 				&& $statement->type_def() instanceof vector_type_definition) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->function->place('element');
 				$this->function->instructions[] = new lowered_owner_construct($slot);
@@ -508,7 +509,7 @@ final class Scalar_Function_Lowering
 				++$this->next_guard;
 				continue;
 			}
-			if ($statement::class === ast_local_declaration::class && $this->function->signature->shared?->record
+			if ($projected_local && $this->function->signature->shared?->record
 				&& $statement->type_def() instanceof record_type_definition) {
 				$id = spl_object_id($statement);
 				if ($statement->initializer instanceof ast_index_expression && record_projection::row($statement->initializer->receiver->type_def()) === $statement->type_def()) {
@@ -521,7 +522,7 @@ final class Scalar_Function_Lowering
 				} else $this->field_places[$id] = $this->acquire_fields($statement->initializer);
 				continue;
 			}
-			if ($statement::class === ast_local_declaration::class && ($statement->type_def() instanceof generic_parameter_type
+			if ($projected_local && ($statement->type_def() instanceof generic_parameter_type
 				|| ($this->function->signature->shared?->record && record_projection::fixed_snapshot_local($statement))
 				|| ($this->function->signature->shared?->whole && generic_call_binding::collection($statement->type_def())))) {
 				if (($statement->initializer instanceof ast_probe_word) && $statement->initializer->borrowed) {
@@ -544,8 +545,16 @@ final class Scalar_Function_Lowering
 			}
 			if ($statement::class === ast_assignment_statement::class && $this->function->signature->shared?->record
 				&& $statement->local_def()->type_def() instanceof record_type_definition) {
-				$this->replace_fields($this->field_places[spl_object_id($statement->local_def())], $statement->value);
-				continue;
+				// Projected fields, copied rows and ordinary inline records can coexist in one body.
+				$id = spl_object_id($statement->local_def());
+				if (isset($this->field_places[$id])) {
+					$this->replace_fields($this->field_places[$id], $statement->value);
+					continue;
+				}
+				if (($this->locals[$id]->type ?? null) === 'element') {
+					$this->replace_element($statement);
+					continue;
+				}
 			}
 			if ($statement::class === ast_assignment_statement::class && $statement->local_def()->type_def() instanceof generic_parameter_type) {
 				$this->replace_element($statement);
@@ -850,7 +859,7 @@ final class Scalar_Function_Lowering
 			if ($statement instanceof ast_throw_statement) {
 				$operand = $statement->operation->operand;
 				if ($this->write_authored_root_throw($operand)) continue;
-				$requirements = $this->requirements ?? $this->shared_requirements;
+				$requirements = $this->requirements;
 				if (!lowered_throw::literal_root($operand)) {
 					$requirements?->require_at('exceptions', $statement);
 					$this->scoped(fn() => $this->function->define(scalar_opcode::error_throw, [$this->error_value($operand, 'exception')]));

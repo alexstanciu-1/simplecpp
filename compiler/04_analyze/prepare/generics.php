@@ -196,6 +196,18 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	}
 
 	/** METHODS */
+	/** An explicit child with a fully bound free signature can use its ordinary ABI. */
+	public function closed(): bool
+	{
+		return !$this->receiver
+			&& !array_any($this->generic_arguments, Generic_Capabilities::symbolic(...));
+	}
+
+	public function closed_specialization(): bool
+	{
+		return $this->generic_family->declaration()->physical_specialization && $this->closed();
+	}
+
 	public function direct_signature(): callable_signature
 	{
 		return $this->typed_target?->direct_signature() ?? $this;
@@ -582,6 +594,8 @@ final class Generic_Functions
 	private array $caller_sources = [];
 	/** @var array<int,list<array{generic_call_binding,ast_node}>> */
 	private array $bindings = [];
+	/** @var array<int,ast_function_declaration> Explicit closed callees wait for their shared caller to be reachable. */
+	private array $shared_callers = [];
 	/** @var array<string,generic_visibility> Complete optimizer dependencies by consuming source. */
 	public private(set) array $visibility = [];
 
@@ -603,9 +617,10 @@ final class Generic_Functions
 	public function request(ast_function_body $caller, symbol_entry $family, ast_function_declaration $origin,
 		array $arguments /** list<type_definition> */, scope $symbols, Dependency_Watches $dependencies, ast_node $site): symbol_entry|generic_call_binding
 	{
+		$owner = $caller->parent;
 		$binding = Generic_Routes::attempt(static fn() => generic_call_binding::bind($family, $origin, $arguments, $symbols, $dependencies), $reason);
 		if ($origin instanceof library_generic) {
-			if (!$binding || (!$caller->parent->is_symbolic_generic() && !$binding->supplies($origin->shared_plan))) {
+			if (!$binding || ((!$owner->is_symbolic_generic() || $binding->closed()) && !$binding->supplies($origin->shared_plan))) {
 				Generic_Routes::decline($caller, 'import.provider', __METHOD__, __LINE__);
 				throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable descriptor for imported generic ' . $origin->name());
 			}
@@ -614,8 +629,9 @@ final class Generic_Functions
 			return $binding;
 		}
 		if ($binding !== null) {
-			if (!$caller->parent->is_symbolic_generic()) {
+			if (!$owner->is_symbolic_generic() || $binding->closed()) {
 				$id = spl_object_id($caller);
+				if ($owner->is_symbolic_generic()) $this->shared_callers[$id] = $owner;
 				$this->bindings[$id][] = [$binding, $site];
 				$this->caller_sources[$id] = $caller->dependency_source_key();
 			}
@@ -624,7 +640,7 @@ final class Generic_Functions
 		Generic_Routes::record($origin, 'request', $origin->physical_specialization ? 'policy.explicit'
 			: 'binding.unavailable', __METHOD__, __LINE__);
 		$key = $this->intern($family, $origin, $arguments, $symbols, $dependencies);
-		if (!$caller->parent->is_symbolic_generic()) {
+		if (!$owner->is_symbolic_generic()) {
 			$this->demands[spl_object_id($caller)][$key] ??= [$site, $reason];
 			$this->caller_sources[spl_object_id($caller)] = $caller->dependency_source_key();
 		}
@@ -669,7 +685,7 @@ final class Generic_Functions
 
 	public function forget(dependency_watcher $caller): void
 	{
-		unset($this->bindings[spl_object_id($caller)], $this->demands[spl_object_id($caller)], $this->caller_sources[spl_object_id($caller)]);
+		unset($this->shared_callers[spl_object_id($caller)], $this->bindings[spl_object_id($caller)], $this->demands[spl_object_id($caller)], $this->caller_sources[spl_object_id($caller)]);
 	}
 
 	/** Materialize a private instance with a canonical native name and concrete parameter bindings. */
@@ -709,13 +725,30 @@ final class Generic_Functions
 		}
 		$pending = [];
 		foreach ($this->demands + $this->bindings as $caller => $_) {
-			if (!isset($private_bodies[$caller])) {
+			if (!isset($private_bodies[$caller]) && !isset($this->shared_callers[$caller])) {
 				foreach ($this->resolve_calls($caller, $graph, $symbols, $dependencies, $work) as $key => $request) $pending[$key] ??= [[], $request];
 			}
 		}
 		$seen = [];
 		$prepared = 0;
-		while ($pending !== []) {
+		$methods = $dependencies->generic_record_methods();
+		$waiting = $this->shared_callers + ($methods?->shared_callers ?? []);
+		while ($pending !== [] || $waiting) {
+			if (!$pending) {
+				// A closed shared call can reach a caller skipped earlier without queuing a physical body.
+				$before = count($waiting);
+				foreach ($waiting as $caller => $owner) {
+					if (!$graph?->reached($owner)) continue;
+					unset($waiting[$caller]);
+					$methods?->resolve_shared_calls($caller, $graph, $symbols, $dependencies, $work);
+					foreach ($this->resolve_calls($caller, $graph, $symbols, $dependencies, $work) as $key => $request)
+						$pending[$key] ??= [[], $request];
+				}
+				if (!$pending) {
+					if (count($waiting) === $before) break;
+					continue;
+				}
+			}
 			$key = array_key_first($pending);
 			[$ancestors, [$site, $reason]] = $pending[$key];
 			unset($pending[$key]);
@@ -914,6 +947,10 @@ final class Generic_Capabilities
 	/** A symbolic collection contains a binder at any depth. Concrete collection identities remain provider-owned. */
 	public static function symbolic(type_definition $type): bool
 	{
+		if ($type instanceof callable_signature_source) {
+			$signature = $type->invocation_signature();
+			return self::symbolic($signature->result) || array_any($signature->inputs, self::symbolic(...));
+		}
 		if ($application = Resolved_Value::record_layout($type)?->application)
 			return array_any($application->arguments, self::symbolic(...));
 		if ($type instanceof dense_storage_type) return self::symbolic($type->element_type);
@@ -990,7 +1027,7 @@ final class Generic_Capabilities
 	}
 
 	/** Representation alone does not grant arithmetic to transport types or enums. */
-	private static function supports_integer(type_definition $type): bool
+	public static function supports_integer(type_definition $type): bool
 	{
 		if ($type instanceof generic_parameter_type) return $type->promises(self::INTEGER);
 		return type_registry::is_integer_provider($type);
@@ -1076,6 +1113,8 @@ final class Generic_Record_Methods
 	private array $demands /** array<int,array<string,array{ast_node,?string}>> */ = [];
 	/** @var array<int,string> Source for each call that depends on a method convention. */
 	private array $caller_sources = [];
+	/** @var array<int,ast_function_declaration> Closed receiver calls wait for a live symbolic caller. */
+	public private(set) array $shared_callers = [];
 	/** @var array<string,bool> Abstract check roots in the current publication. */
 	private array $templates /** array<string,bool> */ = [];
 
@@ -1085,6 +1124,7 @@ final class Generic_Record_Methods
 	{
 		foreach ($this->demands as $id => $keys) {
 			if (!isset($this->caller_sources[$id])) continue;
+			if (isset($this->shared_callers[$id]) && !$graph->reached($this->shared_callers[$id])) continue;
 			foreach ($keys as $key => $_) {
 				if ($plan = ($this->methods[$key] ?? null)?->binding?->shared_plan)
 					$graph->expose($this->caller_sources[$id], $plan);
@@ -1097,6 +1137,7 @@ final class Generic_Record_Methods
 	{
 		foreach ($this->demands as $id => $keys) {
 			if (!isset($this->caller_sources[$id])) continue;
+			if (isset($this->shared_callers[$id]) && !$this->shared_callers[$id]->shared_plan) continue;
 			foreach ($keys as $key => $_) {
 				if (!isset($this->methods[$key])) continue;
 				$item = $this->methods[$key];
@@ -1120,17 +1161,22 @@ final class Generic_Record_Methods
 		}
 		if (!$item->binding) $this->settle_signature($item, $origin, $symbols, $dependencies);
 		$this->methods[$key] = $item;
+		$owner = $caller instanceof ast_function_body ? $caller->parent : null;
+		$symbolic = $owner?->is_symbolic_generic();
 		if ($caller === null) $this->templates[$key] = true;
-		elseif (!$caller instanceof ast_function_body || !$caller->parent->is_symbolic_generic()) {
-			if ($caller instanceof ast_function_body) $this->caller_sources[spl_object_id($caller)] = $caller->dependency_source_key();
-			$this->demands[spl_object_id($caller)][$key] ??= [$site ?? $origin, $binding_failure ?? null];
+		elseif (!$symbolic || (!$owner->physical_specialization && !Generic_Capabilities::symbolic($record->definition)
+			&& (!$element || !Generic_Capabilities::symbolic($element)))) {
+			$id = spl_object_id($caller);
+			if ($caller instanceof ast_function_body) $this->caller_sources[$id] = $caller->dependency_source_key();
+			if ($symbolic) $this->shared_callers[$id] = $owner;
+			$this->demands[$id][$key] ??= [$site ?? $origin, $binding_failure ?? null];
 		}
 		return $item->binding ?? $item->target;
 	}
 
 	public function forget(dependency_watcher $caller): void
 	{
-		unset($this->demands[spl_object_id($caller)], $this->caller_sources[spl_object_id($caller)]);
+		unset($this->demands[spl_object_id($caller)], $this->caller_sources[spl_object_id($caller)], $this->shared_callers[spl_object_id($caller)]);
 	}
 
 	/** A source edit replaces the private method without changing its callable slot. */
@@ -1192,6 +1238,42 @@ final class Generic_Record_Methods
 		return $prepared;
 	}
 
+	/** Follow the closed member edges of one newly reachable shared body. */
+	public function resolve_shared_calls(int $caller /** uint64 */, Shared_Generics $graph, scope $symbols,
+		Dependency_Watches $dependencies, ?preparation_work $work): void
+	{
+		foreach ($this->demands[$caller] ?? [] as $key => [$site, $failure]) {
+			$item = $this->methods[$key];
+			$family = $item->record->generic_origin;
+			if ($symbols->entry($family->symbol_key())->declaration() !== $family) continue;
+			$origin = $family->method($item->name);
+			$this->share($item, $origin, $site, $failure, $graph, $symbols, $dependencies, $work);
+		}
+	}
+
+	/** Publish one shared method convention for both root and transitive requests. */
+	private function share(generic_record_method $item, ast_function_declaration $origin, ast_node $site, ?string $failure,
+		?Shared_Generics $graph, scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work): void
+	{
+		$binding = $item->binding;
+		$abstract = $origin->shared_body;
+		if (!$origin->physical_specialization && $graph && $binding && $abstract?->generic_summary?->record
+			&& ($plan = Generic_Routes::attempt(static fn() => $graph->demand($abstract, $symbols,
+				$item->record->definition->dependency_source_key(), $binding, $dependencies), $failure))) {
+			if ($binding->publish($plan, null)) $work?->change_source($item->record->definition->dependency_source_key());
+			if ($old = $item->target?->declaration()) {
+				$this->retire($old, $dependencies);
+				$item->target->publish(null);
+			}
+			return;
+		}
+		Generic_Routes::record($origin, 'declined', $reason = !$binding ? 'method.binding'
+			: (!$abstract?->generic_summary?->record ? 'method.summary' : 'method.plan'), __METHOD__, __LINE__);
+		$arguments = $item->record->definition->application->arguments;
+		if ($item->element) $arguments[] = $item->element;
+		throw Generic_Routes::failure($abstract ?? $origin, $site, $arguments, $failure ?? $reason);
+	}
+
 	/** Refresh existing method bodies and publish completed concrete methods. */
 	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work, ?Shared_Generics $graph = null): int /** uint32 */
 	{
@@ -1200,8 +1282,13 @@ final class Generic_Record_Methods
 			$body = $item->target?->declaration()?->optional_body();
 			if ($body !== null) $private_bodies[spl_object_id($body)] = true;
 		}
-		$pending = [];
+		$pending = $deferred = [];
 		foreach ($this->demands as $caller => $keys) {
+			if (isset($this->shared_callers[$caller])) {
+				// Keep canonical signatures for future use without publishing their implementations.
+				$deferred += $keys;
+				continue;
+			}
 			if (isset($private_bodies[$caller])) continue;
 			foreach ($keys as $key => $request) $pending[$key] ??= [[], $request];
 		}
@@ -1218,23 +1305,9 @@ final class Generic_Record_Methods
 			$seen[$key] = true;
 			$origin = $family->method($item->name);
 			$binding = $item->binding;
-			$abstract = $origin->shared_body;
-			if (!$origin->physical_specialization && $graph && $binding && $abstract?->generic_summary?->record
-				&& ($plan = Generic_Routes::attempt(static fn() => $graph->demand($abstract, $symbols,
-					$item->record->definition->dependency_source_key(), $binding, $dependencies), $failure))) {
-				if ($binding->publish($plan, null)) $work?->change_source($item->record->definition->dependency_source_key());
-				if ($old = $item->target?->declaration()) {
-					$this->retire($old, $dependencies);
-					$item->target->publish(null);
-				}
-				continue;
-			}
 			if (!$origin->physical_specialization) {
-				Generic_Routes::record($origin, 'declined', $reason = !$binding ? 'method.binding'
-					: (!$abstract?->generic_summary?->record ? 'method.summary' : 'method.plan'), __METHOD__, __LINE__);
-				$arguments = $item->record->definition->application->arguments;
-				if ($item->element) $arguments[] = $item->element;
-				throw Generic_Routes::failure($abstract ?? $origin, $site, $arguments, $failure ?? $reason);
+				$this->share($item, $origin, $site, $failure, $graph, $symbols, $dependencies, $work);
+				continue;
 			}
 			if ($family->installed) throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable installed member storage: ' . $origin->name());
 			$this->settle_signature($item, $origin, $symbols, $dependencies);
@@ -1259,7 +1332,7 @@ final class Generic_Record_Methods
 				$pending[$callee] ??= [$ancestors, $call];
 			}
 		}
-		foreach (array_diff_key($this->methods, $seen) as $key => $item) {
+		foreach (array_diff_key($this->methods, $seen, $deferred) as $key => $item) {
 			$method = $item->target?->declaration();
 			if ($method) $this->retire($method, $dependencies);
 			if ($item->binding || !$method->is_symbolic_generic()) $work?->change_source($item->record->definition->dependency_source_key());

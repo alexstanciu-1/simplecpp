@@ -169,6 +169,16 @@ trait Scalar_Calls
 		$this->call($site);
 	}
 
+	/** A closed free call has its own argument and result storage even inside a projected caller. */
+	private function forwards_call(ast_call_expression $site): bool
+	{
+		if ($site->ordinary_dispatch() || $site->ordinary_receiver()) return false;
+		$target = $site->implementation();
+		if (!$target instanceof generic_call_binding || !$target->closed()) return true;
+		$plan = $target->shared_plan ?? $target->generic_family->declaration()->shared_plan;
+		return $plan?->record !== null;
+	}
+
 	/** Read the published private signature for a resolved direct source call. */
 	private function published_direct_signature(ast_call_expression $site): ?scalar_signature
 	{
@@ -189,7 +199,11 @@ trait Scalar_Calls
 		if ($target instanceof generic_call_binding) {
 			$owner = $target->generic_family->declaration();
 			foreach ($target->temporary_types as $temporary) $this->declarations->layout($temporary, $this->function);
-			if ($target->receiver || $target->shared_plan?->record) return $this->function->signature->shared ? null : $this->declarations->bound_method($target);
+			if ($target->receiver || $target->shared_plan?->record) {
+				// A closed collection may be initialized before its receiver has a named place.
+				if ($this->function->signature->shared && !$site->ordinary_receiver()) return null;
+				return $this->declarations->bound_method($target);
+			}
 			$plan = $target->shared_plan ?? $owner->shared_plan ?? $owner->generic_summary;
 			$inputs = $types = [];
 			foreach ($target->generic_family->declaration()->parameters as $i => $p) {
@@ -199,7 +213,8 @@ trait Scalar_Calls
 				elseif ($type->scalar_kind() === value_kind::floating && $p->mode !== passing_mode::value) $types[$i] = 'f64';
 			}
 			$result = $target->return_type_def();
-			if ($this->function->signature->shared) {
+			// A closed call owns its argument snapshots and result, including managed text.
+			if ($this->function->signature->shared && !$target->closed()) {
 				$signature = new scalar_signature($plan->name, $inputs, null, $result->return_behavior() === return_behavior::no_value, output: $plan->fixed_result ? 'i64' : 'element');
 				$by_binder = $this->function->signature->shared->whole || $this->function->signature->shared->callbacks;
 				$providers = [];
@@ -350,6 +365,7 @@ trait Scalar_Calls
 		if ($site->runtime_binding()?->receiver_method && $site->receiver?->type_def() instanceof buffer_type_definition) return $this->buffer_operation($site, $destination);
 		if ($this->function->signature->shared?->collection && $site->receiver && $site->runtime_binding()) return $this->collection_operation($site);
 		if ($this->function->signature->shared?->record && $site->has_direct_signature()
+			&& $this->forwards_call($site)
 			&& ($site->type_def()->return_behavior() === return_behavior::no_value || Physical_Storage::direct_field_word($site->type_def()))) {
 			$out = $site->type_def()->return_behavior() === return_behavior::no_value ? null : $this->function->place();
 			$this->scoped(fn() => $this->forward_places($site, [], $out));

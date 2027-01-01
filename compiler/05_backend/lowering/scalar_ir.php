@@ -406,7 +406,7 @@ final class scalar_signature
 	public private(set) array $bindings = [];
 	/** @var array<int,string> Physical callback adapters by input position. */
 	public private(set) array $adapters = [];
-	/** A symbolic caller passes its own private parameters in the callee's projection order. */
+	/** The enclosing symbolic body handles argument delivery. Each provider has its own binding. */
 	public private(set) bool $forwarded = false;
 	public private(set) string $result_slot = 'i64';
 	/** A transparent managed record borrows its sole member's physical provider. */
@@ -498,13 +498,14 @@ final class scalar_signature
 		$this->projected = $physical;
 	}
 
-	/** Ordered arguments may use different positions in the outer declaration. @param list<string> $providers */
+	/** Strings name enclosing parameters. A closed demand uses a concrete descriptor or an absent optional provider.
+	 * @param list<string|lowered_descriptor|null> $providers */
 	public function forward_providers(shared_generic_plan $plan, array $providers): void
 	{
 		$this->shared = $plan;
 		$this->forwarded = true;
-		$this->bindings = array_map(static fn(string $provider): lowered_descriptor =>
-			new lowered_descriptor(descriptor_role::parameter, $provider), $providers);
+		$this->bindings = array_map(static fn(string|lowered_descriptor|null $provider): ?lowered_descriptor =>
+			$provider === null ? null : lowered_descriptor::operand($provider), $providers);
 	}
 
 	public function forward_element(shared_generic_plan $plan): void

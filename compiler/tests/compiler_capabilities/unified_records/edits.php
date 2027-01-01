@@ -75,9 +75,9 @@ PHS;
 file_put_contents("$app/ops.phs", '');
 file_put_contents("$app/main.phs", '$x Choice<int> = {left: 7, right: 12}; $x[]=42; echo $x->read();');
 $resident = $make('routes');
-$noisy = str_replace('return $this', 'echo "reading"; return $this', $role);
-$explicit = str_replace('public function read', '#[Specialize] public function read', $noisy);
-foreach ([$role, $noisy, $explicit, $role,
+$capturing = str_replace('return $this->left;', '$saved=$this->left; $read=fn(int $ignored):T=>$saved; return $read(0);', $role);
+$explicit = str_replace('public function read', '#[Specialize] public function read', $capturing);
+foreach ([$role, $capturing, $explicit, $role,
 	str_replace(' implements Appendable<T>', '', $role), $role, '', $role] as $i => $text) {
 	file_put_contents("$app/records.phs", $text);
 	touch("$app/records.phs", time()+50+$i);
@@ -86,7 +86,7 @@ foreach ([$role, $noisy, $explicit, $role,
 		$resident->run();
 	} catch (scpp\compiler\diagnostic|scpp\compiler\diagnostic_group $error) {
 		if (!in_array($i, [1,4,6], true) || $before !== $contents("$root/routes")) throw $error;
-		if ($i === 1 && !str_contains($error->getMessage(), 'element.statement_form')) throw $error;
+		if ($i === 1 && !str_contains($error->getMessage(), 'element.local_type')) throw $error;
 		if ($i === 4 && !str_contains($error->getMessage(), 'appendable')) throw $error;
 		continue;
 	}

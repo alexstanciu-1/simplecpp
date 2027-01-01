@@ -62,32 +62,32 @@ function {name}():void {{
 def unavailable(work, sdk):
     source = """data struct Wrapper<A> {
     public A $value;
-    public function noisy<B>(B $x):B { echo "read"; return $x; }
+    public function guarded<B>(B $x):B { $read=fn(int $ignored):B=>$x; return $read(0); }
 }
 $b Wrapper<int>={value:7};
-$v=$b->noisy<string>("name");
+$v=$b->guarded<string>("name");
 return 8;"""
     # Report the operation and the original call, including both independent binders.
     error = check(work / 'operation', sdk, source)
     assert 'main.phs:6:4:' in error and 'main.phs:3:' in error, error
-    assert 'Unavailable shared implementation for Wrapper::noisy<A=int64, B=string>' in error, error
-    reason = 'element.output_type' if sdk else 'element.statement_form'
+    assert 'Unavailable shared implementation for Wrapper::guarded<A=int64, B=string>' in error, error
+    reason = 'element.local_type'
     assert reason in error, error
-    relay = '    public function read<B>(B $x):B { return $this->noisy<B>($x); }'
-    chain = source.replace('    public function noisy', relay + '\n    public function noisy').replace('$b->noisy', '$b->read')
+    relay = '    public function read<B>(B $x):B { return $this->guarded<B>($x); }'
+    chain = source.replace('    public function guarded', relay + '\n    public function guarded').replace('$b->guarded', '$b->read')
     error = check(work / 'chain', sdk, chain)
     assert 'main.phs:7:4:' in error and 'Wrapper::read<A=int64, B=string>' in error, error
-    assert 'read -> noisy' in error and reason in error and 'main.phs:4:' in error, error
-    # The unsupported output must not hide a changed recursive binder, even for coincident actuals.
-    recursive = source.replace('):B { echo "read"; return $x;', '):void { echo "read"; $this->noisy<A>($this->value);')
-    recursive = recursive.replace('$v=$b->noisy<string>("name")', '$b->noisy<int>(1)')
+    assert 'read -> guarded' in error and reason in error and 'main.phs:4:' in error, error
+    # An unsupported capture must not hide a changed recursive binder, even for coincident actuals.
+    recursive = source.replace('):B {', '):void {').replace('return $read(0);', '$this->guarded<A>($this->value);')
+    recursive = recursive.replace('$v=$b->guarded<string>("name")', '$b->guarded<int>(1)')
     error = check(work / 'recursion', sdk, recursive)
-    assert 'main.phs:3:' in error and 'Recursive generic method calls cannot change the specialization: Wrapper::noisy' in error, error
+    assert 'main.phs:3:' in error and 'Recursive generic method calls cannot change the specialization: Wrapper::guarded' in error, error
     # The body now shares, but this nullable owner cannot supply its field descriptor.
-    source = source.replace('echo "read"; ', '').replace('string>("name")', '?string>(null)')
+    source = source.replace('$read=fn(int $ignored):B=>$x; return $read(0);', 'return $x;').replace('string>("name")', '?string>(null)')
     error = check(work / 'provider', sdk, source)
     assert 'main.phs:6:4:' in error and 'main.phs:3:' in error, error
-    assert 'Unavailable descriptor for Wrapper::noisy<A=int64, B=nullable<string>>' in error, error
+    assert 'Unavailable descriptor for Wrapper::guarded<A=int64, B=nullable<string>>' in error, error
     assert 'plan.record_provider' in error, error
 
 

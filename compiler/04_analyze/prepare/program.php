@@ -205,13 +205,15 @@ final class Program_Preparation
 					throw new diagnostic($export->source(), $export->byte_start(), 'Unsupported generic export: ' . $export->name());
 				}
 			}
-			$previous_count = ($functions?->count() ?? 0) + ($methods?->count() ?? 0);
-			$prepared = ($functions?->prepare($symbols, $dependencies, $work, $graph) ?? 0)
-				+ ($dependencies->generic_record_methods()?->prepare($symbols, $dependencies, $work, $graph) ?? 0);
+			// Publish method roots into this graph before resolving their closed free calls.
+			// A newly prepared free body can in turn request another method on the next pass.
+			$previous_count = [$functions?->count(), $methods?->count()];
+			$prepared = $methods?->prepare($symbols, $dependencies, $work, $graph) ?? 0;
+			$prepared += $functions?->prepare($symbols, $dependencies, $work, $graph) ?? 0;
 			// Static bodies can request collection methods, and generic bodies can select static targets.
 			$called = $dependencies->called_methods()?->prepare($symbols, $dependencies, $work) ?? 0;
 			$total += $prepared + $called;
-			$current_count = ($dependencies->generic_functions()?->count() ?? 0) + ($dependencies->generic_record_methods()?->count() ?? 0);
+			$current_count = [$dependencies->generic_functions()?->count(), $dependencies->generic_record_methods()?->count()];
 		} while (($called && ($dependencies->generic_record_methods() || $dependencies->generic_functions()))
 			|| ($dependencies->generic_record_methods() !== null && ($prepared !== 0 || $previous_count !== $current_count)));
 		if ($graph) {

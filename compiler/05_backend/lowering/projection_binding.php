@@ -67,7 +67,9 @@ final class projection_binding
 			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
 				&& Resolved_Value::shared_payload($type)?->required === $type ? self::provider(descriptor_role::required, 'shared')
 				: self::element($plan, $type instanceof enum_type_definition ? $type->storage() : $type, $result && !$plan->fixed_result),
-			generic_projection::storage => self::storage($type),
+			// Exact closed words already have a complete LLVM lifetime provider.
+			generic_projection::storage => Physical_Storage::direct_field_word($type)
+				? self::element($plan, $type, false) : self::storage($type),
 		};
 	}
 

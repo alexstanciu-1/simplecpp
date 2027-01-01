@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/generic_requirements.php';
+require_once __DIR__ . '/scratch_requirements.php';
 
 /** Physical demands on a shared receiver. The values preserve published call fingerprints. */
 enum generic_collection_projection: string
@@ -46,11 +47,7 @@ final class integer_range_requirement
 final class shared_generic_plan
 {
 	/** CONSTANTS */
-	/** One fixed slot covers the current normalized word, string and qualified collection transports. */
-	public const int SLOT_BYTES = Generic_Capabilities::SLOT_BYTES;
-	public const int FRAME_BYTES = Generic_Capabilities::FRAME_BYTES;
-	/** A dynamically aligned slot may start up to seven bytes after the preceding value. */
-	public const int ALIGNMENT_PADDING /** uint8 */ = 7;
+	public const int SLOT_BYTES = shared_scratch::SLOT_BYTES;
 
 	/** PROPERTIES */
 	public private(set) string $link_name;
@@ -87,7 +84,7 @@ final class shared_generic_plan
 		public private(set) array $ranges = [], bool $presence = false)
 	{
 		$this->link_name = $name;
-		if ($snapshots) $this->scratch_limit = intdiv(self::FRAME_BYTES, $snapshots);
+		if ($snapshots) $this->scratch_limit = intdiv(shared_scratch::FRAME_BYTES, $snapshots);
 		if ($buffer) $this->uses[$inline_buffer ? 'inline-buffer' : 'buffer'] = true;
 		if ($stride) $this->uses['stride'] = true;
 		if ($entry) $this->uses['entry'] = true;
@@ -125,12 +122,12 @@ final class shared_generic_plan
 	public function local_scratch_limit(): ?int
 	{
 		if (!$this->snapshots || $this->record) return null;
-		return intdiv(self::FRAME_BYTES, $this->snapshots) & ~self::ALIGNMENT_PADDING;
+		return intdiv(shared_scratch::FRAME_BYTES, $this->snapshots) & ~shared_scratch::ALIGNMENT_PADDING;
 	}
 
 	public function descriptor_limit(): ?int
 	{
-		return $this->scratch_limit === null ? null : $this->scratch_limit & ~self::ALIGNMENT_PADDING;
+		return $this->scratch_limit === null ? null : $this->scratch_limit & ~shared_scratch::ALIGNMENT_PADDING;
 	}
 
 	/** Charge each simultaneous inline owner in this frame. Independent staged copies can spill. */
@@ -139,7 +136,7 @@ final class shared_generic_plan
 		if ($this->scratch_limit === null || !$type instanceof buffer_type_definition || !$type->inline) {
 			return true;
 		}
-		return $type->storage_bound() + self::ALIGNMENT_PADDING <= $this->scratch_limit;
+		return $type->storage_bound() + shared_scratch::ALIGNMENT_PADDING <= $this->scratch_limit;
 	}
 
 	public function observe_call(self $child): void
@@ -177,7 +174,7 @@ final class shared_generic_plan
 		if (!$projection->finish($fn, $binders, [])) return false;
 		$count = count($this->relay_slots);
 		foreach ($this->relay_slots as $slot) $projection->snapshot($slot);
-		if (!self::fits($count)) return false;
+		if (!shared_scratch::fits($count)) return false;
 		$projection->reserve_snapshots($count);
 		$this->record = $projection;
 		$this->projected_relay = true;
@@ -229,8 +226,9 @@ final class shared_generic_plan
 	/** Invalidate caller delivery even when an edited composition preserves arity. @return array */
 	public function convention(): array
 	{
-		// Compare the ordered obligations by value across independent preparations.
-		$projections = array_map(static fn(physical_projection $projection): array => $projection->tuple(), $this->projections());
+		// A destination or member can change while its binder and operation stay the same.
+		$projections = array_map(static fn(physical_projection $p): array => [$p->slot, $p->kind, $p->destination, $p->member],
+			$this->projections());
 		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $projections, $this->collection?->value, $this->fixed_result, $this->record?->places, $this->callbacks,
 			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? []),
 			$this->replacement_snapshots, $this->record?->fixed_references];
@@ -283,7 +281,7 @@ final class shared_generic_plan
 	{
 		$before = [$this->worker_values, $this->storage_only, $this->key_snapshot, $this->uses, $this->collection, $this->scratch_limit, $this->replacement_snapshots];
 		if ($callee->scratch_limit !== null) {
-			$this->scratch_limit = min($this->scratch_limit ?? self::FRAME_BYTES, $callee->scratch_limit);
+			$this->scratch_limit = min($this->scratch_limit ?? shared_scratch::FRAME_BYTES, $callee->scratch_limit);
 		}
 		if ($callee->replacement_snapshots !== null && !$this->collection && !$this->record && !$this->shapes
 			&& !$this->whole && !$callee->whole && !$this->callbacks) {
@@ -310,18 +308,10 @@ final class shared_generic_plan
 	}
 
 	/** STATIC METHODS */
-	/** Reserve whole scratch slots for a local owner before its element is bound. */
-	public static function buffer_slots(buffer_type_definition $type): int /** uint32 */
-	{
-		$header = $type->wide ? sequence_header::wide : sequence_header::compact;
-		return intdiv($header->shared_bound($type->inline) + self::SLOT_BYTES - 1, self::SLOT_BYTES);
-	}
-
-	/** Bound fixed slots and the padding required for each dynamically aligned forward. */
+	/** Validate the snapshot count from an installed generic contract. */
 	public static function fits(int $count /** uint64 */, int $padding /** uint8 */ = 0): bool
 	{
-		$stride = (self::SLOT_BYTES + $padding + self::ALIGNMENT_PADDING) & ~self::ALIGNMENT_PADDING;
-		return $count <= intdiv(self::FRAME_BYTES, $stride);
+		return shared_scratch::fits($count, $padding);
 	}
 }
 
@@ -488,8 +478,10 @@ final class Shared_Generics
 					if ($plan->whole || $plan->callbacks) {
 						// Only composed shapes forward storage alone. Ordinary binders supply full Element descriptors.
 						if (($plan->shapes && !$child->storage_only && !$child->destinations) || $child->collection || $child->record) return Generic_Routes::unavailable($origin, 'plan.whole_call', __METHOD__, __LINE__);
-						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) === null) return Generic_Routes::unavailable($origin, 'plan.whole_slot', __METHOD__, __LINE__);
-						if ($plan->propagate($child, $edge)) $changed = true;
+						if (!$edge->closed) {
+							foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) === null) return Generic_Routes::unavailable($origin, 'plan.whole_slot', __METHOD__, __LINE__);
+							if ($plan->propagate($child, $edge)) $changed = true;
+						}
 					}
 					if ($child->whole && !$plan->whole && !$plan->callbacks && !$plan->record) {
 						foreach ($child->needs as $slot) if ($child->forwarded_slot($edge, $slot) !== $plan->result) return Generic_Routes::unavailable($origin, 'plan.result_slot', __METHOD__, __LINE__);
@@ -527,6 +519,12 @@ final class Shared_Generics
 		if ($this->policy !== 'shared' && $binding instanceof generic_call_binding) $this->roots[$source][$root_name] = ($this->roots[$source][$root_name] ?? 0) + 1;
 		Generic_Routes::record($origin, 'shared', $binding === null ? 'plan.export' : 'plan.bound', __METHOD__, __LINE__);
 		return $root;
+	}
+
+	public function reached(ast_function_declaration $owner): bool
+	{
+		$name = $owner->generic_summary?->name;
+		return $name !== null && ($this->owners[$name] ?? null) === $owner;
 	}
 
 	/** Record call sites use the same per-consumer visibility budget as direct binder calls. */

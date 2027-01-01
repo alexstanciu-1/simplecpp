@@ -96,15 +96,16 @@ try {
 catch (diagnostic|diagnostic_group $error) {
 	if (!str_contains($error->getMessage(), 'Unavailable descriptor for imported generic keep')) throw $error;
 }
-$noisy = 'function keep<T>(T $x):T { echo "local"; return $x; } ' . $wide;
+$guarded = 'function keep<T>(T $x):T { try {return $x;} finally {echo "F";} } ' . $wide;
 try {
-	symbolic_client($noisy, null, 'provider.phs');
+	symbolic_client($guarded, null, 'provider.phs');
 	throw new \RuntimeException('An unavailable shared body silently specialized');
 }
 catch (diagnostic|diagnostic_group $error) {
-	if (!str_contains($error->getMessage(), 'Unavailable shared implementation for keep<T=Large>')) throw $error;
+	if (!str_contains($error->getMessage(), 'Unavailable shared implementation for keep<T=Large>')
+		|| !str_contains($error->getMessage(), 'element.pending_result')) throw $error;
 }
-$local = symbolic_client('#[Specialize] ' . $noisy, null);
+$local = symbolic_client('#[Specialize] ' . $guarded, null);
 $family = array_find($local->file->functions(), static fn(ast_function_declaration $fn): bool => $fn->name() === 'keep');
 $instances = $local->file->generic_implementations($family);
 if (count($instances) !== 1 || current($instances)->shared_body !== null) {

@@ -176,6 +176,12 @@ class ast_produced_binding extends ast_expression implements ast_local_binding, 
 		return $this->start;
 	}
 
+	public function ordinary_storage(): bool
+	{
+		$loop = $this->parent;
+		return $loop instanceof ast_catch_clause || ($loop instanceof ast_foreach_statement && $loop->source_value->ordinary_storage());
+	}
+
 	public function storage_id(): int /** uint32 */
 	{
 		return $this->id;

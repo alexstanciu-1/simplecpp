@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+require_once ($argv[1] ?? dirname(__DIR__, 2)) . '/boot.php';
+
+/** Prepare declarations without requiring a concrete call or lowering a body. */
+function prepare_requirements(string $source): scope
+{
+	$publication = new Symbol_Publication();
+	$file = (new Source_Frontend())->collect(new source_file('requirements.phs', $source . ' return 8;', flavor::php),
+		$publication, new type_availability(['runtime-numeric'], true));
+	$files = ['entry'=>$file];
+	$symbols = $publication->publish($files);
+	Program_Preparation::prepare('entry', $files, new entry_target(31), $symbols);
+	return $symbols;
+}
+
+/** Inspect the settled signature available to a caller without selecting concrete providers. */
+function required_plan(scope $symbols, string $name): shared_generic_plan
+{
+	return (new Shared_Generics())->demand($symbols->resolve("func:$name"), $symbols, 'entry', null)
+		?? throw new \RuntimeException("Missing shared plan for $name");
+}
+
+/** A physical decline must not hide a later diagnostic or move its source location. */
+function reject_requirement(string $source, string $site, string $reason): void
+{
+	try {
+		prepare_requirements($source);
+	} catch (diagnostic $error) {
+		if ($error->offset !== strpos($source, $site) || !str_contains($error->getMessage(), $reason)) throw $error;
+		return;
+	}
+	throw new \RuntimeException("Expected $reason at $site");
+}
+
+Generic_Policy::select_projected_locals(true);
+$symbols = prepare_requirements(<<<'PHS'
+function observe<A>(const A &$a):int where A:Element {return 1;}
+function borrow<A,B>(const A &$a,B $b):B where A:Element,B:Element {return $b;}
+function store<T>(T &$a,T $b):T where T:Element {$a=$b;return $a;}
+function saved<T>(T $a,T $b):T where T:Element {$a=$b;$a=$b;return $a;}
+function staged<T>(T $a):T where T:Element {$x=$a;$y=$x;return $y;}
+function relay<T>(T $a,T $b):T where T:Element {$x=saved<T>($a,$b);return $x;}
+PHS);
+
+$observe = required_plan($symbols, 'observe');
+$borrow = required_plan($symbols, 'borrow');
+$providers = array_values(Generic_Requirements::ordered($borrow));
+if ($observe->inputs !== [0] || Generic_Requirements::ordered($observe) || $observe->snapshots
+	|| $borrow->inputs !== [0, 1] || $borrow->result !== 1 || $borrow->snapshots
+	|| count($providers) !== 1 || !$providers[0]->matches(1, generic_projection::element)) {
+	throw new \RuntimeException('A borrowed address acquired a descriptor or displaced the result binder');
+}
+
+$store = required_plan($symbols, 'store');
+$providers = array_values(Generic_Requirements::ordered($store));
+if ($store->writes || $store->destinations !== [0] || $store->snapshots !== 1 || !isset($store->uses['replace'])
+	|| count($providers) !== 2 || !$providers[0]->matches(0, generic_projection::element)
+	|| $providers[1]->destination !== 0 || $providers[1]->tuple() !== [0, generic_projection::element]) {
+	throw new \RuntimeException('Reference replacement lost its destination or independent snapshot');
+}
+
+// Two replacements share one private copy of the value parameter.
+$saved = required_plan($symbols, 'saved');
+if ($saved->writes !== [true] || $saved->destinations || $saved->snapshots !== 3 || $saved->descriptor_limit() !== 680) {
+	throw new \RuntimeException('Repeated by-value writes changed private storage or escaped to the caller');
+}
+
+$staged = required_plan($symbols, 'staged');
+$relay = required_plan($symbols, 'relay');
+if (!$staged->staged_scratch || $staged->snapshots !== 2 || $staged->scratch_limit !== null
+	|| !$relay->staged_scratch || $relay->scratch_limit !== $saved->scratch_limit) {
+	throw new \RuntimeException('Staging must release the local limit and preserve the callee limit');
+}
+
+Generic_Policy::select_projected_locals(false);
+$symbols = prepare_requirements(<<<'PHS'
+function wide<T>(T $a):T where T:Integer {$x T=200;return (T)200;}
+function forward<U>(U $a):U where U:Integer {return wide<U>($a);}
+PHS);
+foreach (['wide', 'forward'] as $name) {
+	$plan = required_plan($symbols, $name);
+	if (array_keys($plan->ranges) !== [0] || array_keys($plan->ranges[0]) !== [200]) {
+		throw new \RuntimeException("Missing or repeated checked constant for $name");
+	}
+	$plan->ranges[0][200]->check(type_registry::resolve('byte'));
+	try {
+		$plan->ranges[0][200]->check(type_registry::resolve('int8'));
+	} catch (diagnostic $error) {
+		if (!str_contains($error->getMessage(), 'Conversion is outside int8 range')) throw $error;
+		continue;
+	}
+	throw new \RuntimeException("Unchecked narrow substitution for $name");
+}
+
+// An open capture has no physical environment. Continue semantic checking even
+// for an unused declaration or when substitution would make the cast legal.
+$bad = 'function bad<T>(T $a):int where T:Integer {$f=fn():T=>$a;return (int)(byte)$a;}';
+foreach ([$bad, $bad . ' echo bad<int>(2);', "#[Specialize]\n" . $bad] as $source) {
+	reject_requirement($source, '$a;}', 'Unsupported explicit conversion from T to uint8');
+}
+reject_requirement('function bad<T>(const T &$a,T $b):T where T:Element {$f=fn():T=>$b;$a=$b;return $a;}',
+	'$a=$b', 'Cannot write through read-only reference');

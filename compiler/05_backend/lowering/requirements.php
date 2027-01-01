@@ -115,6 +115,22 @@ final class Runtime_Requirements
 		$this->uses[$role] ??= $origin;
 	}
 
+	/** Start an independent body with the same service choices and no uses from its first consumer. */
+	public function for_body(): self
+	{
+		return new self($this->available);
+	}
+
+	/** Replay a shared body in this unit. Keep the first origin just as need() does.
+	 * Available services belong to the receiving unit, even when a required role is missing. */
+	public function merge(self $source): void
+	{
+		$this->uses += $source->uses;
+		$this->uses_json_structural = $this->uses_json_structural || $source->uses_json_structural;
+		$this->uses_runtime_form = $this->uses_runtime_form || $source->uses_runtime_form;
+		$this->uses_runtime_query = $this->uses_runtime_query || $source->uses_runtime_query;
+	}
+
 	/** Refuse an unavailable service before requesting dependent storage from a reduced catalog. */
 	public function require_at(string $role, ast_node $site): void
 	{
@@ -160,17 +176,58 @@ final class Runtime_Requirements
 		foreach ($demands as $position => $reference) {
 			$binding = $call->bindings[$position];
 			if ($binding === null) {
-				if (!$call->forwarded && in_array($reference->kind, [generic_projection::inline_codec, generic_projection::transfer], true)) continue;
+				if (in_array($reference->kind, [generic_projection::inline_codec, generic_projection::transfer], true)) continue;
 				throw new \LogicException("Missing $call->name projection $position");
 			}
-			if ($call->forwarded !== ($binding->role === descriptor_role::parameter)) {
-				throw new \LogicException("Invalid $call->name forwarding at $position");
-			}
-			if ($call->forwarded && !isset($parameters[$binding->name])) {
-				throw new \LogicException("Unbound $call->name provider $binding->name at $position");
+			if ($binding->role === descriptor_role::parameter) {
+				$source = $parameters[$binding->name] ?? throw new \LogicException("Unbound $call->name provider $binding->name at $position");
+				$valid = $this->forwarded_projection($reference, $source);
+			} else $valid = $this->concrete_projection($reference->kind, $binding);
+			if (!$valid) throw new \LogicException("Invalid $call->name provider $binding->name at $position");
+			if ($reference->kind === generic_projection::delivery) {
+				$element = $call->projected_binding($reference->slot);
+				if ($binding->role === descriptor_role::parameter) {
+					$valid = $element->role === descriptor_role::parameter
+						&& ($parameters[$element->name] ?? null)?->matches($source->slot, generic_projection::element);
+				} else $valid = $element->role === descriptor_role::element && $element->slot === $binding->slot;
+				if (!$valid) throw new \LogicException("Inconsistent $call->name delivery at $position");
 			}
 		}
 		if ($demands) $this->need('generic-storage');
+	}
+
+	/** Selection translates binder positions. A writable argument can instead name a live iteration slot. */
+	private function forwarded_projection(physical_projection $target, physical_projection $source): bool
+	{
+		if ($source->destination !== null && $target->destination === null) return false;
+		if ($target->kind === $source->kind) return $target->member === $source->member;
+		if ($target->destination !== null) return in_array($source->kind, [generic_projection::stride, generic_projection::entry], true);
+		return match ($target->kind) {
+			generic_projection::storage, generic_projection::delivery, generic_projection::initialize,
+			generic_projection::stride => $source->kind === generic_projection::element,
+			generic_projection::element => $source->kind === generic_projection::storage,
+			default => false,
+		};
+	}
+
+	/** Concrete roles describe the physical ABI selected by projection_binding::resolve(). */
+	private function concrete_projection(generic_projection $kind, lowered_descriptor $binding): bool
+	{
+		$role = $binding->role;
+		return match ($kind) {
+			generic_projection::element, generic_projection::entry, generic_projection::stride => $role === descriptor_role::element,
+			generic_projection::storage => $role === descriptor_role::storage || $role === descriptor_role::element,
+			generic_projection::delivery => $role === descriptor_role::required || $role === descriptor_role::element,
+			generic_projection::member => $role === descriptor_role::member && $binding->member !== null,
+			generic_projection::hashing => $role === descriptor_role::key_hash,
+			generic_projection::equality => $role === descriptor_role::key_equal || $role === descriptor_role::equality,
+			generic_projection::presence => $role === descriptor_role::presence,
+			generic_projection::table => $role === descriptor_role::policy,
+			generic_projection::buffer => $role === descriptor_role::buffer || $role === descriptor_role::forward_buffer,
+			generic_projection::inline_buffer, generic_projection::transfer => $role === descriptor_role::buffer,
+			generic_projection::inline_codec => $role === descriptor_role::inline_codec,
+			generic_projection::initialize => $role === descriptor_role::initialize,
+		};
 	}
 
 	/** Gather requirements even for storage without an explicit read. */
