@@ -144,7 +144,14 @@ final class operation_requirements
 		if ($type->return_behavior() !== return_behavior::value || Physical_Storage::direct_field_word($type)
 			|| (!$pending && Physical_Storage::binding_position($type, []) !== null)) return false;
 		$payload = $type->result_protocol()?->payload_type ?? Resolved_Value::payload($type);
-		return $payload && self::local_storage($payload);
+		return ($payload && self::local_storage($payload)) || self::projected_payload($type) !== null;
+	}
+
+	/** The enclosing carrier has an ordinary layout. Its compact payload retains its own descriptor. */
+	public static function projected_payload(type_definition $type): ?record_type_definition
+	{
+		$payload = $type->result_protocol()?->payload_type ?? Resolved_Value::implicit_nullable_payload($type);
+		return $payload instanceof record_type_definition && Type_Resolution::open_vector_carrier($payload) ? $payload : null;
 	}
 
 	/** A complete inline layout or normalized scalar can
@@ -152,7 +159,8 @@ final class operation_requirements
 	public static function ordinary_parameter(type_definition $type): bool
 	{
 		if (Generic_Capabilities::symbolic($type)) return false;
-		if (Physical_Storage::normalized_word_slot($type)) return true;
+		if ($type instanceof nullable_record_type_definition && nullable_record_type_definition::reserved_owner($type->payload_type)) return true;
+		if (Physical_Storage::normalized_word_slot($type) || self::nullable_word($type)) return true;
 		if (Physical_Storage::binding_position($type, []) !== null) return false;
 		return Resolved_Value::record_layout($type) === $type
 			|| (Resolved_Value::record_owner($type) && Type_Resolution::lexical_value_transport($type));

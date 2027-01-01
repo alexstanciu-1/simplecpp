@@ -48,6 +48,25 @@ if (count($probe->layouts) !== 4 || array_intersect_key($probe->layouts, $word +
 	throw new \RuntimeException('Shared parameters lost a concrete layout or embedded destructor');
 }
 
+// The installed convention must recover the same source mapping across gaps and split inputs.
+$data = (new record_projection())->interface_data();
+$data['places'] = [[1, 'a'], [1, 'b'], [3, null], [4, null]];
+$data['fixed_references'] = [2=>'ordinary'];
+$mapping = record_projection::installed($data);
+if (!$mapping->ordinary_input(3) || !$mapping->borrows_owner(4) || $mapping->borrows_owner(3)
+	|| $mapping->ordinary_input(2) || $mapping->borrows_owner(1) || $mapping->interface_data() !== $data)
+	throw new \RuntimeException('Installed projection confused a source position with a physical place');
+
+// Even a declared projected address must never be treated as an incoming word.
+foreach (['p0', 'p' . count($probe->signature->inputs)] as $incoming) {
+	try {
+		$probe->store(new scalar_place('p0', 'element'), $incoming);
+		throw new \RuntimeException('Expected an invalid projected parameter store to fail before emission');
+	} catch (\LogicException $error) {
+		if ($error->getMessage() !== 'Invalid projected parameter store') throw $error;
+	}
+}
+
 if (isset($argv[2])) {
 	require_once $compiler . '/05_backend/emit_llvm_2/renderer.php';
 	file_put_contents($argv[2], (new Llvm2_Renderer())->render($unit, 'main.phs'));

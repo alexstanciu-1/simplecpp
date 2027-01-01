@@ -32,6 +32,7 @@ final class lowered_optional_record
 trait Lowered_Optional_Records
 {
 	private ?lowered_layout $optional_record_result = null;
+	private ?record_type_definition $projected_payload = null;
 	/** Evaluated operands borrowed within one selected operation. @var scalar_place[] */
 	private array $staged_operands /** array<int,scalar_place> */ = [];
 	/** @var array<int,lowered_optional_record> Local optional storage by prepared declaration identity. */
@@ -66,6 +67,22 @@ trait Lowered_Optional_Records
 		}
 	}
 
+	/** A compact owner has fixed geometry. Only its descriptor can copy or retire the storage. */
+	private function projected_carrier_layout(type_definition $type): lowered_layout
+	{
+		$name = Lowered_Declarations::optional_record_name($type);
+		$payload = $this->projected_payload;
+		$header = 'r_' . Lowered_Declarations::symbol($payload->name);
+		$words = [];
+		for ($i = 0; $i < sequence_header::compact->size(); $i += 8) $words['word' . $i] = 'i64';
+		$this->function->layouts[$header] = new lowered_layout($header, $words);
+		$checked = $type->result_protocol() !== null;
+		$fields = $checked ? ['present'=>'i64', 'payload'=>$header, 'error'=>'exception'] : ['payload'=>$header];
+		return $this->function->layouts[$name] = new lowered_layout($name, $fields, managed_value: true,
+			optional_payload: $payload->name, reserved_owner: $checked ? null : 'nullable_' . $payload->source_arguments()->collection_family(),
+			checked_result_service: $checked ? 'authored-result-record' : null);
+	}
+
 	/** Resolve the concrete payload in both defining and calling units. */
 	private function optional_record_layout(nullable_record_type_definition|aggregate_result_type_definition $optional, ast_node $site): lowered_layout
 	{
@@ -83,6 +100,8 @@ trait Lowered_Optional_Records
 	/** Initialize storage and arm cleanup before a callee can publish a result. */
 	private function optional_record_storage(nullable_record_type_definition|aggregate_result_type_definition $type, ast_node $site): lowered_optional_record
 	{
+		if ($this->projected_payload && $this->projected_payload === operation_requirements::projected_payload($type))
+			return $this->optional_record_parts($this->saved_projected_carrier());
 		return $this->new_optional_record($this->optional_record_layout($type, $site));
 	}
 
@@ -742,7 +761,19 @@ trait Lowered_Optional_Records
 	{
 		$frame = end($this->finalizers);
 		$slot = $frame ? $this->optional_record_parts($frame->saved) : new scalar_place('result', $this->optional_record_result->name);
-		$this->initialize_optional_record($slot, $statement->value, $statement->conversion());
+		$source = $statement->value;
+		if ($this->projected_payload && $source->type_def() === $this->projected_payload) {
+			$parts = $slot instanceof scalar_place ? $this->optional_record_parts($slot) : $slot;
+			// Relocation clears the original headers, so their existing cleanup stays valid
+			// even if a finalizer cancels delivery of the pending result.
+			if ($moved = self::moved_source($source)) $owner = $this->reference($moved);
+			elseif ($source instanceof ast_collection_literal) $owner = $this->fresh_owner($this->projected_payload, $source);
+			else $owner = $this->element_acquire($source);
+			$this->function->instructions[] = new lowered_owner_construct($parts->payload, $owner, $this->projected_payload);
+			if ($parts->present) $this->function->store($parts->present, 1);
+			return;
+		}
+		$this->initialize_optional_record($slot, $source, $statement->conversion());
 	}
 
 	/** Transfer the saved value into an empty slot after successful finalization. */
@@ -750,7 +781,8 @@ trait Lowered_Optional_Records
 	{
 		$outer = end($this->finalizers);
 		$result = $outer ? $outer->saved : new scalar_place('result', $this->optional_record_result->name);
-		$this->copy_optional_record($this->optional_record_parts($result), $this->optional_record_parts($saved), consume: true, fresh: true);
+		if ($this->projected_payload) $this->resume_projected_carrier($saved, $result);
+		else $this->copy_optional_record($this->optional_record_parts($result), $this->optional_record_parts($saved), consume: true, fresh: true);
 	}
 
 	/** Read presence through the representation selected by preparation. */
@@ -954,6 +986,21 @@ trait Lowered_Optional_Records
 		bool $assign_payload = false, bool $fresh = false): void
 	{
 		if ($from === $slot) return;
+		if ($fresh && $this->projected_payload && $slot->storage->type === $this->optional_record_result->name) {
+			if ($consume) {
+				$this->resume_projected_carrier($from->storage, $slot->storage);
+				return;
+			}
+			$this->begin_flow();
+			$this->short_selection($this->optional_record_presence($from), function () use ($slot, $from) {
+				$owner = $this->copy_leaf($from->payload, $this->projected_payload);
+				$this->function->instructions[] = new lowered_owner_construct($slot->payload, $owner, $this->projected_payload);
+				if ($slot->present) $this->function->store($slot->present, 1);
+			}, function () use ($slot, $from) {
+				if ($slot->error) $this->function->define(scalar_opcode::error_assign, [$slot->error, $from->error]);
+			});
+			return;
+		}
 		if ($slot->present === null) {
 			$this->function->define($consume ? scalar_opcode::collection_move_replace : scalar_opcode::error_assign,
 				[$slot->storage, $from->storage]);

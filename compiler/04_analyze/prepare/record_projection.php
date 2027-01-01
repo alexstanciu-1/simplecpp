@@ -9,6 +9,8 @@ final class record_projection
 	/** PROPERTIES */
 	/** @var list<array{int|string,?string}> Parameter, receiver or result and optional member. */
 	public private(set) array $places = [];
+	/** @var array<int|string,array<string,int>> Source and member path to input position. The empty path denotes a whole place. */
+	private array $positions = [];
 	/** @var array<int,string> Physical inputs borrowing a closed owner or fixed scalar place. */
 	public private(set) array $fixed_references = [];
 	/** @var array<string,physical_projection> */
@@ -44,13 +46,22 @@ final class record_projection
 	public private(set) bool $mutates_receiver = false;
 
 	/** METHODS */
-	/** A parameter index is independent of the number of preceding projected fields. */
+	/** Publish the ordered physical inputs and their source lookup together, including installed conventions. */
+	private function add_place(int|string $source, ?string $field, ?string $fixed = null): void
+	{
+		$path = $field ?? '';
+		if (isset($this->positions[$source][$path])) throw new \LogicException('Repeated projected source path');
+		$position = count($this->places);
+		$this->positions[$source][$path] = $position;
+		$this->places[] = [$source, $field];
+		if ($fixed !== null) $this->fixed_references[$position] = $fixed;
+	}
+
+	/** A whole place can be absent even when some of the source's fields are live. */
 	public function ordinary_input(int $parameter /** uint32 */): bool
 	{
-		foreach ($this->fixed_references as $place => $kind) {
-			if ($kind === 'ordinary' && $this->places[$place][0] === $parameter) return true;
-		}
-		return false;
+		$position = $this->positions[$parameter][''] ?? null;
+		return $position !== null && ($this->fixed_references[$position] ?? null) === 'ordinary';
 	}
 
 	public function storage_slot(string $field): int|string
@@ -184,8 +195,9 @@ final class record_projection
 	public function writable_receiver_field(ast_field_expression $field, array $binders /** list<type_definition> */): bool
 	{
 		$slot = Physical_Storage::binding_position($field->type_def(), $binders);
-		if (!is_int($slot) || !$this->require_type($field->type_def(), $binders)) return false;
-		$this->exact[$slot] = true;
+		if (!$this->require_type($field->type_def(), $binders)) return false;
+		if (is_int($slot)) $this->exact[$slot] = true;
+		elseif (!Element_Provider::borrowable_leaf($field->type_def())) return false;
 		$this->read($field->receiver, $field->field);
 		if ($field->receiver instanceof ast_this_expression) $this->write_receiver();
 		return true;
@@ -227,8 +239,8 @@ final class record_projection
 	 * input still needs its own complete address, independent of the projected fields. */
 	public function borrows_owner(int $input /** uint32 */): bool
 	{
-		$place = array_search([$input, null], $this->places, true);
-		return $place !== false && !isset($this->fixed_references[$place]);
+		$place = $this->positions[$input][''] ?? null;
+		return $place !== null && !isset($this->fixed_references[$place]);
 	}
 
 	/** An input may share its descriptor with another borrowed position. */
@@ -247,7 +259,7 @@ final class record_projection
 			$binders["arg$input->id"] = $type;
 			if (!$this->owner($type, $binders)) return false;
 		}
-		if (!in_array([$input->id, null], $this->places, true)) $this->places[] = [$input->id, null];
+		if (!isset($this->positions[$input->id][''])) $this->add_place($input->id, null);
 		return true;
 	}
 
@@ -405,6 +417,7 @@ final class record_projection
 		if (Physical_Storage::binding_position($type, $binders) !== null) return;
 		$key = 'temp' . count($this->temporaries);
 		$this->temporaries[$key] = $binders[$key] = $type;
+		self::children($type, $key, $binders);
 	}
 
 	/** A nested result has a canonical provider path and still uses private storage before publication. */
@@ -441,23 +454,20 @@ final class record_projection
 			$type = $p->type_def();
 			$fixed = self::fixed_reference($p);
 			if ($fixed === 'closed' || $fixed === 'ordinary') {
-				if ($p->effective_default() !== null) return false;
-				$this->fixed_references[count($this->places)] = $fixed;
-				$this->places[] = [$i, null];
+				$this->add_place($i, null, $fixed);
 				continue;
 			}
-			if ($p->effective_default() !== null || ($p->mode === passing_mode::reference && !$fixed && !$type instanceof generic_parameter_type
+			if ($p->mode === passing_mode::reference && !$fixed && !$type instanceof generic_parameter_type
 				&& native_index_layout::of($type) !== native_index_layout::table && !$type instanceof dense_storage_type && !Collection_Roles::mask($type)
-				&& !($type instanceof record_type_definition && $this->split_row($type, $binders)))) return false;
+				&& !($type instanceof record_type_definition && $this->split_row($type, $binders))) return false;
 			if ($type instanceof record_type_definition) {
-				if (isset($this->reads[spl_object_id($p) . '/@owner'])) $this->places[] = [$i, null];
+				if (isset($this->reads[spl_object_id($p) . '/@owner'])) $this->add_place($i, null);
 				if (!$this->fields($type, $i, spl_object_id($p), $binders)) return false;
 			} else {
 				if (native_index_layout::of($type) === native_index_layout::table || $type instanceof dense_storage_type) {
 					if ($p->mode === passing_mode::value || !$this->collection($i, $type, $binders)) return false;
 				} elseif (!$this->require_type($type, $binders)) return false;
-				if ($fixed !== null) $this->fixed_references[count($this->places)] = $fixed;
-				$this->places[] = [$i, null];
+				$this->add_place($i, null, $fixed);
 			}
 		}
 		if ($fn->has_receiver() && !$this->fields($fn->parent->definition, 'this', 'this', $binders)) return false;
@@ -499,7 +509,7 @@ final class record_projection
 					$path = "$name/$child";
 					if (!$storage instanceof buffer_type_definition || !$this->collection("$source/$path", $storage, $binders))
 						return false;
-					$this->places[] = [$source, $path];
+					$this->add_place($source, $path);
 				}
 				continue;
 			}
@@ -512,7 +522,7 @@ final class record_projection
 			if ($source === 'out' && Physical_Storage::owner_offsets($member) && !$this->owner($member, $binders)) return false;
 			if (!$collection && !($source !== 'out' && $member instanceof enum_type_definition)
 				&& !$this->require_type($member, $binders)) return false;
-			$this->places[] = [$source, $name];
+			$this->add_place($source, $name);
 		}
 		return true;
 	}
@@ -527,8 +537,8 @@ final class record_projection
 				if (!$integer || !Physical_Storage::narrow_integer_input($integer) || !Physical_Storage::fits_snapshot($integer, $limit)) return false;
 				continue;
 			}
-			if (!isset($edge->arguments[$slot])) return false;
-			$parent = $edge->arguments[$slot];
+			$parent = $edge->arguments[$slot] ?? (is_string($slot) && Physical_Storage::fixed_provider($slot) ? $slot : null);
+			if ($parent === null) return false;
 			if ($fixed = Physical_Storage::fixed_provider($parent)) {
 				if (!Physical_Storage::fits_snapshot($fixed, $limit)) return false;
 				continue;
@@ -754,8 +764,7 @@ final class record_projection
 	{
 		$p = new self();
 		$p->mutates_receiver = $data['mutates_receiver'];
-		$p->places = $data['places'];
-		$p->fixed_references = $data['fixed_references'] ?? [];
+		foreach ($data['places'] as $i => [$source, $field]) $p->add_place($source, $field, $data['fixed_references'][$i] ?? null);
 		$p->vectors = $data['vectors'];
 		$p->sparse = $data['sparse'] ?? [];
 		$p->members = $data['members'] ?? [];
@@ -803,22 +812,23 @@ final class record_projection
 	}
 
 	/** Select independently projected places when a single collection receiver cannot describe the inputs. */
-	public static function applies(ast_function_declaration $fn): bool
+	public static function applies(ast_function_declaration $fn, ?type_definition $receiver): bool
 	{
 		if ($fn->generic_method_origin || $fn->return_type_def() instanceof record_type_definition
 			|| operation_requirements::ordinary_result($fn->return_type_def(), pending: true)) return true;
-		// The single-receiver convention binds the first argument. Other collection places
-		// use the same declaration-ordered projections as parameters of a record method.
-		$first = ($fn->parameters[0] ?? null)?->type_def();
 		foreach ($fn->parameters as $parameter) {
 			$type = $parameter->type_def();
-			if ($type instanceof record_type_definition || self::row($type) || self::fixed_reference($parameter) !== null) return true;
+			if ($parameter->effective_default() !== null || $type instanceof record_type_definition || self::row($type) || self::fixed_reference($parameter) !== null) return true;
 			// A published Integer binder supplies its address and descriptor. Its HashKey implication alone
 			// does not introduce a projected receiver into the binder-shaped export.
 			if (Generic_Policy::projected_locals() && $type instanceof generic_parameter_type && $type->has_hash_policy()
 				&& !($fn->exported && ($fn->generic_parameters[$type->name] ?? null) === Generic_Capabilities::INTEGER)) return true;
-			if ($type !== $first && $parameter->mode !== passing_mode::value
-				&& (native_index_layout::of($type) === native_index_layout::table || $type instanceof dense_storage_type)) return true;
+			if ($parameter->mode === passing_mode::value) continue;
+			// A dense receiver supplies one binder. A different binder can be needed
+			// solely by a local or result, even if the buffer is the only input.
+			if ($type instanceof dense_storage_type) {
+				if ($type !== $receiver || count($fn->generic_arguments) !== 1) return true;
+			} elseif ($type !== $receiver && native_index_layout::of($type) === native_index_layout::table) return true;
 		}
 		return false;
 	}
@@ -849,6 +859,11 @@ final class record_projection
 				else self::children($storage, "member$i", $types);
 			}
 		}
+		if ($requested === 'result_payload' || operation_requirements::projected_payload($header->return_type_def())) {
+			$carrier = $fn->return_type_def();
+			$types['result_payload'] = $carrier->result_protocol()?->payload_type ?? Resolved_Value::implicit_nullable_payload($carrier);
+			self::children($types['result_payload'], 'result_payload', $types);
+		}
 		if (Collection_Roles::mask($fn->return_type_def()) && !operation_requirements::ordinary_result($header->return_type_def())) {
 			$types['result'] = $fn->return_type_def();
 			self::children($types['result'], 'result', $types);
@@ -863,7 +878,17 @@ final class record_projection
 				if (Physical_Storage::owner_offsets($member)) $types["result_field$i"] = $member;
 			}
 		}
-		return $types + ($fn instanceof generic_call_binding ? $fn->temporary_types : []);
+		$owners = $fn instanceof generic_call_binding ? $fn->temporary_types : ($projection?->temporaries ?? []);
+		return $types + self::owner_bindings($owners);
+	}
+
+	/** Rebuild child paths from the current applications, preserving the original root names.
+	 * @param array<string,record_type_definition> $owners @return array<string,type_definition> */
+	public static function owner_bindings(array $owners): array
+	{
+		$types = $owners;
+		foreach ($owners as $key => $type) self::children($type, $key, $types);
+		return $types;
 	}
 
 	/** Preserve declaration order even when two children have the same concrete type.
@@ -873,7 +898,8 @@ final class record_projection
 		if ($row = self::row($type)) $types[$path . '_0'] = $row;
 		if (!Collection_Roles::mask($type)) return;
 		foreach ($type->application->arguments as $i => $child) {
-			if (!Collection_Roles::mask($child)) continue;
+			// A narrow leaf needs its declared stride even when the enclosing owner is open.
+			if (!Collection_Roles::mask($child) && !Physical_Storage::narrow_integer_input($child)) continue;
 			$key = $path . '_' . $i;
 			$types[$key] = $child;
 			self::children($child, $key, $types);

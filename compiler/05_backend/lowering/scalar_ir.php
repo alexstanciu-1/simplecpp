@@ -492,7 +492,7 @@ final class scalar_signature
 	public function project_fields(shared_generic_plan $plan, ast_function_declaration|generic_call_binding $fn): void
 	{
 		$template = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn->shared_body;
-		$physical = new self($plan->name, array_fill(0, count($plan->inputs), 'view'), null,
+		$physical = new self($plan->name, $plan->input_views(), null,
 			$this->void || ($plan->ordinary_result === null && $template->return_type_def() instanceof record_type_definition
 				&& !$plan->record?->initializes_owner()), output: $this->output, buffers: $this->buffers,
 			owner_result_payload: $plan->ordinary_result !== null ? $this->owner_result_payload : null,
@@ -922,8 +922,13 @@ final class scalar_function
 		return $result;
 	}
 
+	/** A projected parameter is an address. Only an explicit reference may store it directly. */
 	public function store(scalar_place $place, int|string $value): void
 	{
+		if (is_string($value) && str_starts_with($value, 'p') && $this->signature->shared?->record
+			&& preg_match('/^p([0-9]+)$/D', $value, $match)
+			&& (!isset($this->signature->inputs[$match[1]]) || !str_starts_with($place->type, 'ref_')))
+			throw new \LogicException('Invalid projected parameter store');
 		$this->require_active_unions($place->union_selection);
 		$this->instructions[] = new scalar_store($place, $value);
 	}

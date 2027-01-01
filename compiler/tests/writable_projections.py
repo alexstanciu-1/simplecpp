@@ -125,7 +125,8 @@ return 8;""", "survives the right-hand side"),
 function step(int $n):int {return $n+1;}
 function twice(int $n):int {return step(step($n));}
 $a[0]->n=twice($z);
-return 8;""", "survives the call"),
+echo $a[0]->n;
+return 8;""", b"4"),
         ("helper-cleanup", model + """
 class Guard {public function __destruct() {echo "D";}}
 function guarded():int {$guard=new Guard();return 5;}

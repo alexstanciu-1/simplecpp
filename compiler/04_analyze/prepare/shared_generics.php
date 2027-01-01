@@ -102,7 +102,7 @@ final class generic_call_edge
 	 * @param array<int|string,type_definition> $binders */
 	public function settle(array $binders, ?record_projection $child, ast_function_declaration $caller): bool
 	{
-		$types = $this->binding?->temporary_types ?? [];
+		$types = record_projection::owner_bindings($this->binding?->temporary_types ?? []);
 		foreach ($this->owner_inputs as $slot => $input) {
 			if ($child?->owner_descriptor($slot)) $types["arg$slot"] = $caller->parameters[$input]->type_def();
 		}
@@ -216,6 +216,15 @@ final class shared_generic_plan
 	public function observe_call(self $child): void
 	{
 		$this->callees[$child->name] = $child->convention();
+	}
+
+	/** Shared inputs are addresses. Service inputs and result storage are bound separately.
+	 * @return list<string> */
+	public function input_views(): array
+	{
+		if ($this->record && count($this->inputs) !== count($this->record->places))
+			throw new \LogicException('Stale shared input convention');
+		return array_fill(0, count($this->inputs), 'view');
 	}
 
 	/** One cost model for exposing a body and duplicating its operations at a selected call. */

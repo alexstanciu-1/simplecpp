@@ -27,6 +27,10 @@ final class Scalar_Lowering
 	{
 		$source = $p->effective_default();
 		$conversion = $p->default_conversion();
+		if ($source instanceof ast_string_expression && $conversion === value_conversion::identity) {
+			$defaults[$i] = $source->bytes();
+			return;
+		}
 		if ($source instanceof ast_name_expression && ($case = $source->declaration()) instanceof ast_enum_case
 			&& ($conversion & ~value_conversion::WRAP) === value_conversion::identity) {
 			$defaults[$i] = lowered_constant::enum_case($case)->value;
@@ -105,7 +109,7 @@ final class Scalar_Lowering
 		?generic_call_binding $binding = null, ?shared_generic_plan $projected_inputs = null): scalar_signature
 	{
 		// Closed results reuse the ordinary layout even when the inputs are projected places.
-		$inputs = $projected_inputs ? array_fill(0, count($projected_inputs->inputs), 'view') : [];
+		$inputs = $projected_inputs ? $projected_inputs->input_views() : [];
 		$parameter_types = $owner_payloads = $callbacks = $native_headers = [];
 		$derived_exception_inputs = $root_exception_inputs = [];
 		$authored_int_pack = false;
@@ -189,13 +193,12 @@ final class Scalar_Lowering
 				}
 			}
 			$parameter_text = Lowered_Declarations::owned_text_storage($type);
-			if ($default instanceof ast_string_expression && $parameter_text !== null && $p->default_conversion() === value_conversion::identity) {
-				$defaults[$i] = $default->bytes();
-			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_owner) {
+			if ($default !== null && $p->default_conversion() === value_conversion::empty_owner) {
 				$defaults[$i] = null;
 			} elseif ($default !== null && $p->default_conversion() === value_conversion::empty_carrier && $input_storage === carrier_storage::split) {
 				$defaults[$i] = null;
-			} elseif ($default !== null && (($input_storage === carrier_storage::split && ($p->default_conversion() & value_conversion::WRAP))
+			} elseif ($default !== null && (($default instanceof ast_string_expression && $parameter_text !== null)
+				|| ($input_storage === carrier_storage::split && ($p->default_conversion() & value_conversion::WRAP))
 				|| Lowered_Declarations::word_value($type) || $type->scalar_kind() === value_kind::null)) {
 				self::constant_default($p, $i, $defaults, $default_symbols);
 			}

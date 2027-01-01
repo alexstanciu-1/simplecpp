@@ -41,7 +41,7 @@ trait Storage_Requirements
 	}
 
 	/** Reserve the local snapshot and any independently acquired fields before delivering its initializer. */
-	public function local_operation(ast_local_declaration $s): bool
+	public function local_operation(ast_local_declaration $s, ?ast_lambda_expression $worker = null): bool
 	{
 		if ($s::class !== ast_local_declaration::class) return false;
 		if ($s->initializer instanceof ast_lambda_expression && $s->initializer->entry_providers) return true;
@@ -50,6 +50,17 @@ trait Storage_Requirements
 			return true;
 		}
 		$this->owner_use($s->type_def());
+		if ($worker && $this->record && Physical_Storage::owner_offsets($s->type_def())) {
+			$slot = Physical_Storage::binding_position($s->type_def(), $this->binders);
+			if ($slot === null) return false;
+			$slots = record_projection::owner_bindings([$slot=>$s->type_def()]);
+			foreach ($s->type_def()->declaration->fields as $field) {
+				$child = Physical_Storage::binding_position($field->type_def()->element_type, $this->binders);
+				if ($child === null) return false;
+				$slots[$child] = true;
+			}
+			$worker->require_owner_slots(array_fill_keys(array_keys($slots), true));
+		}
 		$this->relay_local($s);
 		if ($s->type_def() instanceof buffer_type_definition
 			&& Generic_Policy::projected_locals() && !$this->record && !$this->whole) {
@@ -187,6 +198,10 @@ trait Storage_Requirements
 			if (!$this->input($selection)) return false;
 			if (isset($s->branches) && !$selection instanceof prepared_mutation) {
 				foreach (Preparation::destination_leaves($selection) as $leaf) {
+					if ($leaf instanceof ast_index_expression) {
+						if (!$this->write_operation($s->branches->operation($leaf))) return false;
+						continue;
+					}
 					if ($leaf instanceof ast_field_expression) {
 						if (!$leaf->ordinary_storage() && !($this->record && $this->projected_member($leaf, write: true))) return false;
 						continue;
@@ -233,12 +248,13 @@ trait Storage_Requirements
 	/** An indexed calculation needs both the selected read and its matching write-back. */
 	public function indexed_update(ast_index_compound|ast_index_update $s): bool
 	{
+		$s = $s->coalescing_write ?? $s;
 		if ($s->target->ordinary_storage())
 			return $this->input($s->target) && (!isset($s->value) || $this->delivery($s->value));
 		if ($s->store_call && $s->target->collection_call && $s->target->type_def() instanceof generic_parameter_type
-			&& $s->target->type_def()->promises(Generic_Capabilities::INTEGER)
-			&& (Collection_Roles::mask($s->target->receiver->type_def()) & Generic_Capabilities::POSITIONAL)) {
-			return $this->input($s->target->collection_call) && $this->input($s->store_call)
+			&& $s->target->type_def()->promises(Generic_Capabilities::INTEGER)) {
+			return (!$s->target->position_probe || $this->input($s->target->position_probe))
+				&& $this->input($s->target->collection_call) && $this->input($s->store_call)
 				&& ($s instanceof ast_index_update || $this->delivery($s->value));
 		}
 		if (!$this->flat_storage($s, $s->target->receiver) || !$this->collection) return false;
@@ -380,7 +396,18 @@ trait Storage_Requirements
 	public function return_operation(ast_return_statement $s, type_definition $destination): bool
 	{
 		// Closed results use ordinary delivery even when their operands need projected inputs.
-		if ($this->record && $s->value && self::ordinary_result($destination)) return $this->delivery($s->value);
+		$payload = $this->record ? self::projected_payload($destination) : null;
+		if ($payload) {
+			if (!$this->record->owner($payload, $this->binders)) return false;
+			$this->scratch->reserve();
+		}
+		// The prepared move already consumed an owned source. Bind its exact carrier payload
+		// without asking for a second copy of the collection.
+		if ($this->record && $destination instanceof carrier_type_definition && $s->value instanceof ast_ownership_expression
+			&& $s->value->transfer === move_postcondition::unavailable && $s->value->type_def() === $destination->payload_type
+			&& Collection_Roles::mask($destination->payload_type)) return $this->delivery($s->value->operand);
+		if ($this->record && $s->value && self::ordinary_result($destination)
+			&& $s->value->type_def() !== $payload) return $this->delivery($s->value);
 		if ($this->readonly_tail_relay($s)) {
 			$this->whole = true;
 			return $this->storage_input($s->value);
@@ -424,8 +451,8 @@ trait Storage_Requirements
 				return $this->delivery($s->value);
 			}
 			return $s->value instanceof ast_name_expression && $s->value->local_binding() instanceof ast_local_declaration
-				&& $s->value->type_def() === $destination && $s->conversion() === value_conversion::identity
-				&& $this->record->construct_owner($destination, $this->binders)
+				&& $s->value->type_def() === ($payload ?? $destination) && ($payload || $s->conversion() === value_conversion::identity)
+				&& $this->record->construct_owner($payload ?? $destination, $this->binders)
 				|| Generic_Routes::decline($s, 'element.owner_return', __METHOD__, __LINE__);
 		}
 		if (!$this->delivery($s->value)) return false;

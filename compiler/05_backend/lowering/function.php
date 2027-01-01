@@ -293,7 +293,8 @@ final class Scalar_Function_Lowering
 				&& !$this->incoming_place($i, $p->type_def())) $this->initialize($p, 'p' . $i);
 		}
 		$parameter_drops = [];
-		foreach ($fn->parameters as $p) {
+		foreach ($fn->parameters as $i => $p) {
+			if ($projection && !$projection->ordinary_input($i)) continue;
 			$type = $p->type_def();
 			if ($p->mode === passing_mode::value && $type instanceof generator_type_definition) {
 				$parameter_drops[] = new lowered_cleanup_local($this->cursor_contract($type), $this->locals[spl_object_id($p)]);
@@ -511,7 +512,7 @@ final class Scalar_Function_Lowering
 				++$this->next_guard;
 				continue;
 			}
-			if ($projected_local && $this->function->signature->shared?->record
+			if ($projected_local && ($this->function->signature->shared?->record || $this->lexical_storage)
 				&& $statement->type_def() instanceof record_type_definition) {
 				$id = spl_object_id($statement);
 				if ($statement->initializer instanceof ast_index_expression && record_projection::row($statement->initializer->receiver->type_def()) === $statement->type_def()) {

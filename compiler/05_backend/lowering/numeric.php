@@ -308,19 +308,20 @@ trait Lowered_Numeric
 	}
 
 	/** Width-preserving updates wrap where compound write-back would check the range. */
-	private function preserve_width(type_definition $type, string $word): string
+	private function preserve_width(type_definition $type, string $word, ?scalar_place &$normalized = null): string
 	{
 		if ($descriptor = $this->integer_projection($type)) {
 			$binding = Physical_Resolver::integer_cast(scalar_opcode::truncate_integer, $type, $descriptor);
-			return $this->restore_element_word($binding->primitive, $descriptor, $word);
+			return $this->restore_element_word($binding->primitive, $descriptor, $word, $normalized);
 		}
 		return Lowered_Declarations::subword_integer($type) ? $this->integer_instruction(scalar_opcode::truncate_integer, $type, $word) : $word;
 	}
 
 	/** Calculate the new value while preserving its integer width or floating representation. */
-	private function numeric_update(ast_update_statement $site, int|string $old, type_definition $type): string
+	private function numeric_update(ast_update_statement $site, int|string $old, type_definition $type, ?scalar_place &$normalized = null): string
 	{
-		if ($type->scalar_kind() !== value_kind::floating) return $this->preserve_width($type, $this->updated_word($site->operator, $old));
+		if ($type->scalar_kind() !== value_kind::floating)
+			return $this->preserve_width($type, $this->updated_word($site->operator, $old), $normalized);
 		$op = $site->operator === update_operator::increment ? binary_operator::add : binary_operator::subtract;
 		return $this->numeric_operation($op, $type,
 			new lowered_runtime_argument('float64_bits', $old), new lowered_runtime_argument('float64_bits', self::float_bits(1.0)));
@@ -400,7 +401,7 @@ trait Lowered_Numeric
 	}
 
 	/** Narrow and re-extend before a surrounding expression observes this result. */
-	private function restore_element_word(element_action $operation, lowered_descriptor $descriptor, string $value): string
+	private function restore_element_word(element_action $operation, lowered_descriptor $descriptor, string $value, ?scalar_place &$slot = null): string
 	{
 		$word = $this->function->place();
 		$this->function->store($word, $value);

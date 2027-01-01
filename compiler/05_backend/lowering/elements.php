@@ -302,7 +302,7 @@ trait Lowered_Elements
 		foreach ($plan->shapes as $slot => $_) $this->binders[$slot] = $fn->parameters[array_search($slot, $plan->inputs, true)]->type_def();
 		$signature = $plan->ordinary_result !== null
 			? Scalar_Lowering::signature($fn, $this->declarations, projected_inputs: $plan)
-			: new scalar_signature($plan->name, array_fill(0, count($plan->record?->places ?? $fn->parameters), 'view'), null, true, output: 'element');
+			: new scalar_signature($plan->name, $plan->input_views(), null, true, output: 'element');
 		$signature->forward_element($plan);
 		return $this->body($fn, signature: $signature);
 	}
@@ -682,15 +682,18 @@ trait Lowered_Elements
 		type_definition $type, ?string $storage, bool $destination, ?string $member = null): int|string
 	{
 		$update = $site instanceof ast_update_statement;
+		$fresh = null;
 		if ($update || isset($site->operator)) {
 			$old = $this->element_load($slot, $this->element_descriptor($type));
-			$value = $update ? $this->numeric_update($site, $old, $type) : $this->compound_word($site, $type, $old);
+			$value = $update ? $this->numeric_update($site, $old, $type, $fresh) : $this->compound_word($site, $type, $old);
 		} else $value = $this->word_operand($type, $site->value, $site->conversion());
 		if ($member === null) $this->checked_integer_store($type, $slot, $value, $storage, $destination);
 		else {
-			// Check in the binder's width before replacing a possibly normalized row member.
-			$fresh = $this->function->place('element');
-			$this->checked_integer_store($type, $fresh, $value);
+			// Increment and decrement already staged the result in the binder's width.
+			if ($fresh === null) {
+				$fresh = $this->function->place('element');
+				$this->checked_integer_store($type, $fresh, $value);
+			}
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $slot, $fresh,
 				$this->element_descriptor($type), member: $member);
 		}

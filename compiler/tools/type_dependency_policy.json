@@ -8,6 +8,168 @@
     "exceptions": [
         {
             "file": "compiler/types/resolution.php",
+            "category": "registration",
+            "reason": "Check the published collection service or a qualified compact source record. Only the checked result family admits a still-symbolic vector payload here.",
+            "contract": "specs/type_use_modifiers.md",
+            "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
+            "sites": [
+                [
+                    "Type_Resolution::collection_result",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Type_Resolution::collection_result",
+                    "name",
+                    {
+                        "result": 1
+                    }
+                ],
+                [
+                    "Type_Resolution::collection_result",
+                    "static-call",
+                    {
+                        "aggregate_result_type_definition::authored_collection_service": 1
+                    }
+                ],
+                [
+                    "Type_Resolution::open_vector_carrier",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/generics.php",
+            "category": "registration",
+            "reason": "Follow symbolic payloads through their carrier. After substitution recheck reserved-owner geometry or checked-result eligibility before rebuilding the concrete wrapper.",
+            "contract": "specs/type_use_modifiers.md",
+            "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
+            "sites": [
+                [
+                    "Generic_Capabilities::symbolic",
+                    "instanceof",
+                    {
+                        "carrier_type_definition": 1
+                    }
+                ],
+                [
+                    "generic_call_binding::substitute",
+                    "instanceof",
+                    {
+                        "carrier_type_definition": 1,
+                        "nullable_record_type_definition": 1
+                    }
+                ],
+                [
+                    "generic_call_binding::substitute",
+                    "static-call",
+                    {
+                        "aggregate_result_type_definition::eligible": 1,
+                        "aggregate_result_type_definition::of": 1,
+                        "nullable_record_type_definition::reserved_owner": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/operation_requirements.php",
+            "category": "physical",
+            "reason": "A closed nullable owner can use its existing reserved state. A symbolic compact vector needs a separate payload descriptor under the ordinary wrapper.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
+            "sites": [
+                [
+                    "operation_requirements::ordinary_parameter",
+                    "instanceof",
+                    {
+                        "nullable_record_type_definition": 1
+                    }
+                ],
+                [
+                    "operation_requirements::ordinary_parameter",
+                    "static-call",
+                    {
+                        "nullable_record_type_definition::reserved_owner": 1
+                    }
+                ],
+                [
+                    "operation_requirements::projected_payload",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "operation_requirements::projected_payload",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/storage_requirements.php",
+            "category": "physical",
+            "reason": "Match a consumed collection to its exact carrier payload before transferring the owned header without another acquisition.",
+            "contract": "specs/carrier_slice.md",
+            "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
+            "sites": [
+                [
+                    "Storage_Requirements::return_operation",
+                    "instanceof",
+                    {
+                        "carrier_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/field_places.php",
+            "category": "physical",
+            "reason": "Bind a closed nullable record parameter and its caller snapshot through the same reserved-owner storage, preserving the absent state.",
+            "contract": "specs/carrier_slice.md",
+            "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
+            "sites": [
+                [
+                    "Lowered_Field_Places::bind_places",
+                    "instanceof",
+                    {
+                        "nullable_record_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowered_Field_Places::ordinary_input_place",
+                    "instanceof",
+                    {
+                        "nullable_record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/optional_records.php",
+            "category": "physical",
+            "reason": "Retain the prepared compact record payload for descriptor-based acquisition, header relocation and cancellation cleanup.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
+            "sites": [
+                [
+                    "Lowered_Optional_Records",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/types/resolution.php",
             "category": "physical",
             "reason": "Check every field of a lexical data record for synchronous transfer and require copy support for a snapshot.",
             "contract": "specs/native_abi.md",
@@ -285,6 +447,24 @@
             "reason": "The built-in return-only provider has no scalar or carrier declaration and requires direct task delivery.",
             "contract": "compiler/types/sdk_roles.json",
             "fixture": "tools/api_generator/tests/cooperative_delivery.py"
+        },
+        {
+            "file": "compiler/generated/types/registry.php",
+            "category": "registration",
+            "reason": "The checked result registry maps the published dynamic payload and the two boxed result identities to their canonical instances.",
+            "contract": "specs/boxed_results.md",
+            "fixture": "runtime_2/qualification/boxed_json/kinds/main.phs",
+            "sites": [
+                [
+                    "type_registry::specialize",
+                    "static-call",
+                    {
+                        "type_dynamic::instance": 1,
+                        "type_result_dynamic::instance": 1,
+                        "type_result_mixed::instance": 1
+                    }
+                ]
+            ]
         },
         {
             "file": "compiler/generated/types/registry.php",
@@ -755,6 +935,29 @@
             "reason": "The generated string accessor returns the registered declaration for this source role.",
             "contract": "tools/api_generator/templates/core/type_registry.php.tpl",
             "fixture": "compiler/tests/publication_grants.py"
+        },
+        {
+            "file": "compiler/generated/types/boxed.php",
+            "category": "registration",
+            "reason": "The inline boxed publication registers mixed and dynamic with the inline storage base selected by its metadata.",
+            "contract": "specs/boxed_slice.md",
+            "fixture": "runtime_2/qualification/boxed_json/kinds/main.phs",
+            "sites": [
+                [
+                    "type_mixed",
+                    "hint",
+                    {
+                        "inline_box_type_definition": 1
+                    }
+                ],
+                [
+                    "type_dynamic",
+                    "hint",
+                    {
+                        "inline_box_type_definition": 1
+                    }
+                ]
+            ]
         },
         {
             "file": "compiler/generated/types/boxed.php",
@@ -7604,6 +7807,43 @@
         {
             "file": "compiler/generated/types/carriers.php",
             "category": "registration",
+            "reason": "Register each requested boxed result on the ordinary result base with the exact canonical payload from the same publication.",
+            "contract": "specs/boxed_results.md",
+            "fixture": "runtime_2/qualification/boxed_json/kinds/main.phs",
+            "sites": [
+                [
+                    "type_result_mixed",
+                    "hint",
+                    {
+                        "result_type_definition": 1
+                    }
+                ],
+                [
+                    "type_result_mixed::__construct",
+                    "static-call",
+                    {
+                        "type_mixed::instance": 1
+                    }
+                ],
+                [
+                    "type_result_dynamic",
+                    "hint",
+                    {
+                        "result_type_definition": 1
+                    }
+                ],
+                [
+                    "type_result_dynamic::__construct",
+                    "static-call",
+                    {
+                        "type_dynamic::instance": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/generated/types/carriers.php",
+            "category": "registration",
             "reason": "Reduced publications gate operand projection by the explicitly published carrier families and checked payload grants.",
             "contract": "specs/carrier_slice.md",
             "fixture": "compiler/tests/carrier_participation.php",
@@ -8208,9 +8448,11 @@
                         "type_nullable_uint32::class": 1,
                         "type_nullable_uint8::class": 1,
                         "type_result_bool_t::class": 1,
+                        "type_result_dynamic::class": 1,
                         "type_result_float64::class": 1,
                         "type_result_int32::class": 1,
                         "type_result_int64::class": 1,
+                        "type_result_mixed::class": 1,
                         "type_result_or_bool_bool_t::class": 1,
                         "type_result_or_bool_float64::class": 1,
                         "type_result_or_bool_int64::class": 1,
@@ -13169,7 +13411,7 @@
                     "instanceof",
                     {
                         "nullable_record_type_definition": 1,
-                        "record_type_definition": 9
+                        "record_type_definition": 8
                     }
                 ]
             ]
@@ -13187,7 +13429,6 @@
                     {
                         "aggregate_result_type_definition::authored_boxed_sentinel": 1,
                         "aggregate_result_type_definition::authored_checked_class": 1,
-                        "aggregate_result_type_definition::authored_collection_service": 1,
                         "aggregate_result_type_definition::authored_inline_record_sentinel": 1,
                         "aggregate_result_type_definition::authored_owner": 1,
                         "aggregate_result_type_definition::authored_unique": 1,
@@ -21758,7 +21999,7 @@
                     {
                         "buffer_type_definition": 1,
                         "callback_type_definition": 2,
-                        "record_type_definition": 1
+                        "record_type_definition": 2
                     }
                 ],
                 [

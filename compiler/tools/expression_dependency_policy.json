@@ -9,6 +9,182 @@
   ],
   "exceptions": [
     {
+      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "category": "contract",
+      "reason": "Request the incoming parameter storage for a borrowed owner, a materialized value row or an argument written through a reference.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_temporary_owners.py",
+      "sites": [
+        [
+          "Call_Requirements::projected_call",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 3
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "category": "producer",
+      "reason": "Publish each independent local owner and its child descriptors on the lexical entry that constructs and retires it.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_temporary_owners.py",
+      "sites": [
+        [
+          "Storage_Requirements::local_operation",
+          "typed",
+          {
+            "ast_lambda_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/calls.php",
+      "category": "producer",
+      "reason": "Read omitted operands from the lexical declaration. A projected Integer default uses the bound entry descriptor and concrete defaults use their declared conversion.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_callable_defaults.py",
+      "sites": [
+        [
+          "Scalar_Calls::arguments",
+          "dispatch",
+          {
+            "ast_lambda_expression": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/scalars.php",
+      "category": "producer",
+      "reason": "Preserve literal bytes for an identity-converted string default so omitted calls construct their own managed text value.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_callable_defaults.py",
+      "sites": [
+        [
+          "Scalar_Lowering::constant_default",
+          "dispatch",
+          {
+            "ast_string_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "category": "contract",
+      "reason": "Require the prepared consumed-source state for a collection moved into a carrier or an Integer moved into its result. Publish the source once.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
+      "sites": [
+        [
+          "Storage_Requirements::return_operation",
+          "dispatch",
+          {
+            "ast_ownership_expression": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/optional_records.php",
+      "category": "producer",
+      "reason": "Construct an authored collection literal in fresh guarded storage before transferring its header to the returned carrier.",
+      "contract": "specs/carrier_slice.md",
+      "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
+      "sites": [
+        [
+          "Lowered_Optional_Records::return_optional_record",
+          "dispatch",
+          {
+            "ast_collection_literal": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/types/resolution.php",
+      "category": "syntax",
+      "reason": "Use the original declared type site to enforce the same collection result permissions during resolution and rebinding.",
+      "contract": "specs/type_use_modifiers.md",
+      "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
+      "sites": [
+        [
+          "Type_Resolution::collection_result",
+          "typed",
+          {
+            "ast_type_reference": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "category": "contract",
+      "reason": "Consume the prepared indexed operation for each selected branch and the inner conditional write for a grouped counter.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_keyed_updates.py",
+      "sites": [
+        [
+          "Storage_Requirements::indexed_update",
+          "access",
+          {
+            "coalescing_write": 1
+          }
+        ],
+        [
+          "Storage_Requirements::write_operation",
+          "dispatch",
+          {
+            "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "category": "contract",
+      "reason": "Construct an omitted argument with its declared conversion and physical input convention.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/generic_operations/shared_input_lifetimes.py",
+      "sites": [
+        [
+          "Lowered_Field_Places::projected_default",
+          "typed",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Infer from the first declared input using the bound argument slots in written order.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/generic_operations/shared_input_lifetimes.py",
+      "sites": [
+        [
+          "Preparation::first_generic_operand",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_expression": 1,
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Preparation::first_generic_operand",
+          "dispatch",
+          {
+            "ast_named_call": 1
+          }
+        ]
+      ]
+    },
+    {
       "file": "compiler/04_analyze/prepare/record_projection.php",
       "category": "contract",
       "reason": "Only a receiver write marks the receiver when selecting an exact field destination for a split row.",
@@ -1681,7 +1857,7 @@
           "Preparation::prepare_index_calculation",
           "access",
           {
-            "local_binding": 2
+            "local_binding": 1
           }
         ],
         [
@@ -1695,7 +1871,7 @@
           "Preparation::prepare_index_calculation",
           "dispatch",
           {
-            "ast_name_expression": 2
+            "ast_name_expression": 1
           }
         ],
         [
@@ -2272,7 +2448,6 @@
           "Lowered_Field_Places::forward_places",
           "dispatch",
           {
-            "ast_local_declaration": 1,
             "ast_name_expression": 3
           }
         ],
@@ -21358,7 +21533,7 @@
             "ast_local_declaration": 1,
             "ast_method_owner": 1,
             "ast_name_expression": 4,
-            "ast_named_call": 7,
+            "ast_named_call": 6,
             "ast_parallel_expression": 1,
             "ast_parameter_declaration": 1,
             "ast_provider_call": 1,
@@ -24000,8 +24175,7 @@
           "Preparation::prepare_index_calculation",
           "dispatch",
           {
-            "ast_field_expression": 1,
-            "ast_local_declaration": 1
+            "ast_field_expression": 1
           }
         ],
         [
@@ -24412,8 +24586,7 @@
           "Preparation::generic_call",
           "dispatch",
           {
-            "ast_named_call": 1,
-            "ast_unpacked_call": 1
+            "ast_named_call": 1
           }
         ],
         [
@@ -28204,8 +28377,7 @@
             "ast_call_expression": 4,
             "ast_collection_position": 1,
             "ast_field_expression": 1,
-            "ast_function_declaration": 6,
-            "ast_lambda_expression": 1,
+            "ast_function_declaration": 7,
             "ast_local_declaration": 1,
             "ast_name_expression": 4,
             "ast_new_expression": 1
@@ -37631,7 +37803,6 @@
             "ast_local_declaration": 1,
             "ast_name_expression": 3,
             "ast_ownership_expression": 1,
-            "ast_parameter_declaration": 2,
             "ast_this_expression": 2
           }
         ],
@@ -38448,7 +38619,6 @@
             "ast_index_expression": 2,
             "ast_local_declaration": 2,
             "ast_name_expression": 3,
-            "ast_ownership_expression": 1,
             "ast_parameter_declaration": 1
           }
         ],

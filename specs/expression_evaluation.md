@@ -261,8 +261,9 @@ conversion and lifetime are established; it is not the general lowering contract
 ## Postfix update of an indexed coalescing assignment
 
 PHP permits `($table[$key] ??= $fallback)++` and the corresponding `--` on
-a writable hash entry of type `int`, including a hash reached through a
-writable indexed path. Evaluate reached keys once and use their saved
+a writable integer counter, including a hash reached through a writable
+parameter or indexed path. Shared Integer bodies use the bound width and
+the same update rules as their concrete callers. Evaluate reached keys once and use their saved
 values for the conditional store and postfix update. An existing counter
 skips the fallback. A missing counter initializes first, then the update
 uses that entry. A missing intermediate entry follows the ordinary checked

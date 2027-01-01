@@ -71,6 +71,15 @@ no additional source permission. An eligible declaration has one algorithm
 and one private convention across callers. Count shared definitions, typed bridges and
 explicitly specialized bodies separately in measurements.
 
+A private signature maps each source input to the whole value or the
+members demanded by the body. An unused borrow can require no physical
+input. Its source argument still participates in evaluation, conversion
+and cleanup. The caller, forwarding bodies and callee use the same mapping,
+including when a body edit changes which members are needed without
+changing the number of inputs. Result storage and service descriptors have
+independent identities. A leading collection parameter alone does not
+establish a method receiver.
+
 Pass required immutable descriptors first in declaration order. A borrowed
 address alone needs no descriptor. A composed descriptor can reference its
 ordered argument descriptors. Lifetime operations receive descriptor context

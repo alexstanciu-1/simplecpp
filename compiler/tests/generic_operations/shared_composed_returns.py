@@ -106,8 +106,7 @@ CASES = (
     '''),
     # An open nullable vector still fails even with explicit specialization.
     *comparisons('signatures', '', [
-        Probe('nullable_open', 'if ($z<1) return null; $a vector<T>=[$z]; return $a;', '2|true',
-              generic_error='Nullable vector element lifetime is outside the compact pilot'),
+        Probe('nullable_open', 'if ($z<1) return null; $a vector<T>=[$z]; return $a;', '2|true'),
     ], result='?vector<T>', main=OPTIONAL_READ),
     *comparisons('signatures', '', [
         Probe('checked_int', '''

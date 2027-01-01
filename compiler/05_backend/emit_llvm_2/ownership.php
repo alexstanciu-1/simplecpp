@@ -673,8 +673,10 @@ IR;
 				$ops = $this->builder_ops($action->receiver->type);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";
 			} elseif ($action->destructor === builtin_drop::nullable_owner) {
-				$ops = $this->nullable_ops($action->receiver->type);
-				$text .= "  call void $ops.drop(ptr %$action->name)\n";
+				$descriptor = $this->function->forwarded_storage[$action->name] ?? null;
+				$ops = $this->nullable_ops($action->receiver->type, $descriptor !== null);
+				$context = $descriptor === null ? '' : ", ptr %$descriptor";
+				$text .= "  call void $ops.drop(ptr %$action->name$context)\n";
 			} elseif ($action->destructor instanceof builtin_drop && isset(type_registry::BOXED_STORAGE[$action->destructor->value])) {
 				$this->inline_box_type($action->destructor->value);
 				if (inline_box_type_definition::has_private_tables()) {

@@ -12,6 +12,7 @@ $header = 'function probe<A,B>(A $a,B $b):int where A:Integer,B:Integer ';
 $direct = $header . '{return (int)$a;}';
 $input = $header . '{$f=fn(B $y):int=>(int)$y;return $f($b);}';
 $output = $header . '{$f=fn(int $x):A=>$a;$a++;return (int)$f(0);}';
+$defaulted = str_replace(['int $x', '$f(0)'], ['int $x=7', '$f()'], $output);
 $both = $header . '{$f=fn(B $y,A $x):A=>$x;return (int)$f($b,$a);}';
 $snapshot = $header . '{$f=function(B $y) use ($a):A {echo (int)$y;return $a;};$a++;return (int)$f($b);}';
 $reference = str_replace('use ($a)', 'use (&$a)', $snapshot);
@@ -20,7 +21,9 @@ $changes = [
 	[$direct, $main, null],
 	[$input, $main, null],
 	[$output, $main, null],
-	[str_replace('int $x', 'int $x=0', $output), $main, 'element.callback_signature'],
+	[$defaulted, $main, null],
+	[str_replace('int $x', 'int ...$x', $output), $main, 'element.callback_signature'],
+	[$defaulted, $main, null],
 	[$output, $main, null],
 	[$both, $main, null],
 	[$snapshot, $main, null],
@@ -62,7 +65,7 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 	if ($called && $source !== $direct) {
 		$expected = match ($source) {
 			$input => ['1'],
-			$output => ['0'],
+			$output, $defaulted => ['0'],
 			default => ['1', '0'],
 		};
 		if (preg_match_all('/call [^@\n]+@fn_Q_lambda_\w+\(([^)]*)\)/', $ir, $calls) !== 1)

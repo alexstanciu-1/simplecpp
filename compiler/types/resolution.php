@@ -482,7 +482,8 @@ final class Type_Resolution
 				if ($syntax->parent instanceof ast_global_declaration) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), "Nullable {$family}s require local or instance storage");
 				}
-				if (!nullable_record_type_definition::supports_reserved_owner($target)) {
+				if (!nullable_record_type_definition::supports_reserved_owner($target)
+					&& !(self::source_collection_result_site($syntax) && self::open_vector_carrier($target))) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), "Nullable $family element lifetime is outside the compact pilot");
 				}
 			}
@@ -884,10 +885,7 @@ final class Type_Resolution
 		if ($authored_unique && !($syntax->parent instanceof ast_local_declaration || $syntax->parent instanceof ast_function_declaration)) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unique result protocols require a direct local or return type');
 		}
-		$authored_collection = aggregate_result_type_definition::authored_collection_service($family, $element) !== null
-			|| ($element instanceof record_type_definition
-				&& $element->source_result_transport($family) === source_result_transport::compact_record
-				&& self::source_collection_result_site($syntax));
+		$authored_collection = self::collection_result($family, $element, $syntax);
 		$authored_boxed_sentinel = aggregate_result_type_definition::authored_boxed_sentinel($family, $element);
 		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
 			&& (type_registry::HAS_AGGREGATE_RESULTS || $authored_record || $authored_owner || $authored_checked_class || $authored_unique || $authored_collection || $authored_boxed_sentinel
@@ -911,6 +909,27 @@ final class Type_Resolution
 			if ($source !== $resolved) $source .= ' (resolved as ' . $resolved . ')';
 		}
 		throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $source);
+	}
+
+	/** Reapply the same publication and source-site checks when binding a symbolic result. */
+	public static function collection_result(string $family, type_definition $payload, ast_type_reference $syntax): bool
+	{
+		if (aggregate_result_type_definition::authored_collection_service($family, $payload) !== null) return true;
+		return $payload instanceof record_type_definition && self::source_collection_result_site($syntax)
+			&& ($payload->source_result_transport($family) === source_result_transport::compact_record
+				|| ($family === 'result' && self::open_vector_carrier($payload)));
+	}
+
+	/** The source vector header is fixed. Recheck element lifetime and transport after substitution. */
+	public static function open_vector_carrier(record_type_definition $payload): bool
+	{
+		$shape = $payload->source_arguments();
+		if (!$shape || $shape->collection_key() !== null || !Generic_Policy::projected_locals()) return false;
+		$element = $shape->collection_element();
+		$fields = $payload->declaration->fields;
+		return Generic_Capabilities::symbolic($element) && count($fields) === 1
+			&& Physical_Storage::compact_header(current($fields)->storage_type(), $element)
+			&& Physical_Storage::owner_offsets($payload) !== null;
 	}
 
 	/** A source-only collection result can name a local or a private synchronous producer's return. */

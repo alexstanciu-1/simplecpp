@@ -473,13 +473,13 @@ def lexical_object_defaults(check, build, helper):
                 return fn(CallableDefaultBase $owner):CallableDefaultBase=>$owner;
             }
         ''', 'escaping_owner_lambda_denied', reject='Unavailable runtime service: closures')
-        build('''
+        check('''
             $n=1;
             $apply=function(int $marker, CallableDefaultBase $owner) use ($n):int {
                 return $n+$marker+$owner->n;
             };
             echo $apply(4,new CallableDefaultObject());
-        ''', 'capturing_owner_inputs_denied', reject='Unavailable in runtime_2: closures')
+        ''', name='capturing_owner_inputs', out='N14O')
     finally:
         helper.write_text(original)
 

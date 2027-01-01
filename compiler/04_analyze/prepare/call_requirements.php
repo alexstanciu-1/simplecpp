@@ -142,13 +142,14 @@ trait Call_Requirements
 			$signature = $type->invocation_signature();
 			foreach ($value->arguments as $i => $argument) {
 				$slot = $value->named->slots[$i] ?? $i;
-				if (isset($entry->entry_providers[$slot])) {
-					if ($value->conversion($i) !== value_conversion::identity || $argument->type_def() !== $signature->inputs[$slot])
+				if ($provider = $entry->entry_providers[$slot] ?? null) {
+					$mode = $signature->input_mode($slot);
+					if ($mode === passing_mode::value && $provider->integer() && $value->conversion($i) === value_conversion::integer_checked) {
+						$this->conversion($argument, $value->conversion($i), $signature->inputs[$slot]);
+					} elseif ($value->conversion($i) !== value_conversion::identity || $argument->type_def() !== $signature->inputs[$slot]) {
 						return Generic_Routes::decline($argument, 'element.callback_argument', __METHOD__, __LINE__);
-					if ($signature->input_mode($slot) === passing_mode::value) {
-						$this->scratch->reserve();
-						$this->record->snapshot($entry->entry_providers[$slot]->slot);
-					} elseif ($signature->input_mode($slot) === passing_mode::reference) {
+					}
+					if ($mode === passing_mode::reference) {
 						if (!$argument instanceof ast_name_expression)
 							return Generic_Routes::decline($argument, 'element.callback_reference', __METHOD__, __LINE__);
 						if (($local = $argument->local_binding()) instanceof ast_parameter_declaration) $this->write_parameter($local);
@@ -156,9 +157,11 @@ trait Call_Requirements
 				}
 				if (!$this->delivery($argument)) return false;
 			}
-			if (isset($entry->entry_providers['result'])) {
+			// Each symbolic value slot owns a snapshot, including omitted arguments.
+			foreach ($entry->entry_providers as $slot => $provider) {
+				if ($slot !== 'result' && $signature->input_mode($slot) !== passing_mode::value) continue;
 				$this->scratch->reserve();
-				$this->record->snapshot($entry->entry_providers['result']->slot);
+				$this->record->snapshot($provider->slot);
 			}
 			return true;
 		}
@@ -210,7 +213,7 @@ trait Call_Requirements
 		if ($forward && $target->return_type_def() !== $this->element && !$target->return_type_def()->signed_word_scalar()
 			&& $target->return_type_def()->return_behavior() !== return_behavior::no_value)
 			return Generic_Routes::decline($value, 'element.forward_result', __METHOD__, __LINE__);
-		if (count($value->arguments) !== count($fn->parameters)) return Generic_Routes::decline($value, 'element.call_arity', __METHOD__, __LINE__);
+		if (!$fn->accepts_argument_count(count($value->arguments))) return Generic_Routes::decline($value, 'element.call_arity', __METHOD__, __LINE__);
 		$forwarded_key = $forward && $this->collection instanceof native_index_storage_type ? $this->collection->collection_key() : null;
 		$direct_integer = !$this->collection && !$this->whole
 			&& count($value->arguments) === 1 && $this->element instanceof generic_parameter_type
@@ -347,9 +350,10 @@ trait Call_Requirements
 				if ($arg->type_def() instanceof record_type_definition && $fn->parameters[$slot]->type_def() instanceof generic_parameter_type) {
 					$local = $arg instanceof ast_name_expression ? $arg->local_binding() : null;
 					$copy = $fn->parameters[$slot]->mode === passing_mode::value;
-					$whole = $local instanceof ast_local_declaration && !$local->ordinary_storage
-						&& (isset($this->row_snapshots[$local->storage_id()]) || Physical_Storage::owner_offsets($arg->type_def())
-							|| ($copy && $this->record->materialize_row($arg->type_def(), $this->binders)));
+					$whole = ($local instanceof ast_local_declaration && !$local->ordinary_storage
+						&& (isset($this->row_snapshots[$local->storage_id()]) || Physical_Storage::owner_offsets($arg->type_def())))
+						|| ($copy && $local && $this->record->materialize_row($arg->type_def(), $this->binders));
+					if ($whole && $local instanceof ast_parameter_declaration) $this->record->read($arg);
 					if (!$whole || !($copy ? $this->record->snapshot_value($arg->type_def(), $this->binders)
 						: $this->record->require_type($arg->type_def(), $this->binders)))
 						return Generic_Routes::decline($arg, 'element.contiguous_argument', __METHOD__, __LINE__);

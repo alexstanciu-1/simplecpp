@@ -257,6 +257,17 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$index = array_search($type, $binders, true);
 			return $index === false ? null : $this->generic_arguments[$index];
 		}
+		if ($type instanceof carrier_type_definition && ($open = operation_requirements::projected_payload($type))) {
+			$payload = $this->substitute($binders, $open, $symbols, $dependencies);
+			if (!$payload instanceof record_type_definition) return null;
+			if ($type instanceof nullable_record_type_definition) {
+				return Type_Resolution::open_vector_carrier($payload) || nullable_record_type_definition::reserved_owner($payload)
+					? $payload->nullable_type() : null;
+			}
+			$syntax = $this->generic_family->declaration()->return_type_reference;
+			return aggregate_result_type_definition::eligible($payload) && Type_Resolution::collection_result($type->family, $payload, $syntax)
+				? aggregate_result_type_definition::of($type->family, $payload) : null;
+		}
 		if ($type instanceof record_type_definition && ($application = $type->application) && $symbols) {
 			$arguments = [];
 			foreach ($application->arguments as $child) {
@@ -410,8 +421,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$binding = new self($family, $arguments);
 		require_once __DIR__ . '/shared_generics.php';
 		if ($symbols && $dependencies && (Collection_Roles::mask($fn->return_type_def())
-			|| array_any($fn->parameters, static fn($p) => record_projection::row($p->type_def()) !== null || record_projection::fixed_reference($p) !== null))
-			&& array_all($fn->parameters, static fn($p) => $p->effective_default() === null)) {
+			|| operation_requirements::projected_payload($fn->return_type_def())
+			|| array_any($fn->parameters, static fn($p) => $p->effective_default() !== null
+				|| record_projection::row($p->type_def()) !== null || record_projection::fixed_reference($p) !== null
+				|| (Resolved_Value::record_layout($p->type_def()) === $p->type_def() && $p->type_def()->application)))) {
 			return $binding->bind_application($fn, $symbols, $dependencies);
 		}
 		$collection = operation_requirements::receiver($fn);
@@ -853,8 +866,8 @@ final class Generic_Functions
 			$abstract[] = $function->generic_arguments[$name] ?? new generic_parameter_type($name, $flags);
 		}
 		foreach ($function->parameters as $input) {
-			if ($input->default_value !== null || $input->type_reference instanceof ast_variadic_type_reference) {
-				throw new diagnostic($input->source(), $input->byte_start(), 'Generic free functions require fixed parameters without defaults');
+			if ($input->type_reference instanceof ast_variadic_type_reference) {
+				throw new diagnostic($input->source(), $input->byte_start(), 'Generic free functions require fixed parameters');
 			}
 		}
 		if ($function->generic_arguments === []) $function->bind_generic_arguments($abstract);
@@ -939,6 +952,7 @@ final class Generic_Capabilities
 	/** A symbolic collection contains a binder at any depth. Concrete collection identities remain provider-owned. */
 	public static function symbolic(type_definition $type): bool
 	{
+		if ($type instanceof carrier_type_definition) return self::symbolic($type->payload_type);
 		if ($type instanceof callable_signature_source) {
 			$signature = $type->invocation_signature();
 			return self::symbolic($signature->result) || array_any($signature->inputs, self::symbolic(...));

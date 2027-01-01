@@ -76,9 +76,9 @@ file_put_contents("$app/ops.phs", '');
 file_put_contents("$app/main.phs", '$x Choice<int> = {left: 7, right: 12}; $x[]=42; echo $x->read();');
 $resident = $make('routes');
 $capturing = str_replace('return $this->left;', '$saved=$this->left; $read=fn(int $ignored):T=>$saved; return $read(0);', $role);
-$defaulted = str_replace('int $ignored', 'int $ignored=0', $capturing);
-$explicit = str_replace('public function read', '#[Specialize] public function read', $defaulted);
-foreach ([$role, $defaulted, $explicit, $capturing,
+$typed = str_replace('$read=fn', '$read function<T(int)> = fn', $capturing);
+$explicit = str_replace('public function read', '#[Specialize] public function read', $typed);
+foreach ([$role, $typed, $explicit, $capturing,
 	str_replace(' implements Appendable<T>', '', $role), $role, '', $role] as $i => $text) {
 	file_put_contents("$app/records.phs", $text);
 	touch("$app/records.phs", time()+50+$i);

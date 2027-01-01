@@ -54,8 +54,11 @@ def check(folder, sdk, case, *, probe_only=False):
         if probe_only and any(folder.rglob('*.ll')):
             raise AssertionError('Rejected probe emitted LLVM IR')
         return (0, 0)
-    if (result.returncode, result.stdout, result.stderr) != (8, case.output.encode(), b''):
-        raise AssertionError(f'Expected output {case.output!r} and exit 8, got {result}')
+    expected = (8, case.output.encode(), b'')
+    if case.runtime_fault is not None:
+        expected = (1, case.output.encode(), (case.runtime_fault + '\n').encode())
+    if (result.returncode, result.stdout, result.stderr) != expected:
+        raise AssertionError(f'Expected exit, stdout and stderr {expected!r}, got {result}')
     verify_ir(folder)
     return definitions(folder, case, probe_only=probe_only)
 
@@ -80,6 +83,8 @@ def main(cases=CASES, *, probe_only=False):
             shared, specialized = check(Path(tmp), args.sdk.resolve(), case, probe_only=probe_only)
             if probe_only:
                 stage = 'executed' if case.reason is None else f'prepare {case.reason}'
+                if case.runtime_fault is not None:
+                    stage = f'runtime {case.runtime_fault}'
                 print(f'  {stage} shared={shared} specialized={specialized}', flush=True)
     print(f'{len(selected)} LLVM 2 comparison programs passed')
 

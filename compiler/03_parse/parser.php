@@ -1448,6 +1448,7 @@ final class Parser
 	/** Parse the common argument list after a function path or member name. */
 	private function call_arguments(int $start /** uint32 */, string $name, ?token_kind $separator, ?ast_expression $receiver, call_qualifier $qualifier = call_qualifier::ordinary): ast_expression
 	{
+		$types = [];
 		if ($this->names->generic_call_follows($this->cursor->position())) {
 			$this->cursor->take(token_kind::less, '<');
 			$types = [$this->named_type()];
@@ -1456,12 +1457,7 @@ final class Parser
 				$types[] = $this->named_type();
 			}
 			$this->cursor->close_type();
-			$args = $this->arguments(allow_labels: false, allow_unpack: false);
-			$call = new ast_call_expression($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
-			$call->set_generic_arguments($types);
-			return $call;
-		}
-		if ($this->cursor->next_is(token_kind::ellipsis)
+		} elseif ($this->cursor->next_is(token_kind::ellipsis)
 			&& ($this->cursor->tokens->tokens[$this->cursor->position() + 2]->kind ?? null) === token_kind::rparen) {
 			$this->cursor->take(token_kind::lparen, '(');
 			$this->cursor->take(token_kind::ellipsis, '...');
@@ -1472,8 +1468,14 @@ final class Parser
 			}
 			return new ast_callable_reference($name, $start, $end);
 		}
-		$args = $this->arguments(allow_labels: true, allow_unpack: true);
-		if ($args->labels !== []) return new ast_named_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $args->labels, $qualifier, $args->unpacked);
+		$args = $this->arguments(allow_labels: true, allow_unpack: $types === []);
+		if ($args->labels !== [] || $types !== []) {
+			$call = $args->labels !== []
+				? new ast_named_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $args->labels, $qualifier, $args->unpacked)
+				: new ast_call_expression($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
+			if ($types !== []) $call->set_generic_arguments($types);
+			return $call;
+		}
 		if ($args->unpacked) return new ast_unpacked_call($start, $this->cursor->position(), $name, $separator, $args->operands, $receiver, $qualifier);
 		if (!$receiver && $this->availability->buffer_operations && $qualifier === call_qualifier::ordinary
 			&& ast_probe_word::accepts($name, count($args->operands))) {

@@ -247,6 +247,8 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** PROPERTIES */
 	/** @var array<int|string,physical_binder> Lexical entry inputs by position and the optional result provider. */
 	public private(set) array $entry_providers = [];
+	/** @var array<int|string,true> Physical slots used by independent local owners in this entry. */
+	public private(set) array $local_owner_slots = [];
 
 	/** Prepared result conversion. */
 	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
@@ -315,6 +317,12 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		return false;
 	}
 
+	/** @param array<int|string,true> $slots */
+	public function require_owner_slots(array $slots): void
+	{
+		$this->local_owner_slots += $slots;
+	}
+
 	/** Entry descriptors are independent of captured values. @param array<int|string,physical_binder> $providers */
 	public function bind_entry(array $providers): void
 	{
@@ -350,6 +358,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	{
 		parent::reset_preparation();
 		$this->entry_providers = [];
+		$this->local_owner_slots = [];
 		$this->borrowed_writes = [];
 		$this->regex_capture_snapshot = false;
 		$this->lexical_capture_call = false;

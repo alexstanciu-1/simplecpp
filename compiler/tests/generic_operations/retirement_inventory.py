@@ -14,10 +14,10 @@ TABLE = PLANNING / 'v02_element_contract_inventory.tsv'
 FIELDS = 'kind file scope item lines status disposition replacement_owner phase verification evidence'.split()
 MODES = set('whole record collection callbacks vector_output fixed_result ordinary_result storage_only table_only projected_relay optional equality key_snapshot staged_scratch'.split())
 PLAN = MODES | set('inputs result worker_values shapes snapshots edges cost writes destinations relay_slots ranges scratch_limit replacement_snapshots needs uses callees'.split())
-INPUT = re.compile(r'\b(ordinary_parameter|ordinary_input|ordinary_input_place|ordinary_input_storage|fixed_references|staged_record_boundary|observable_staging_copy|move_staged_arguments)\b')
+INPUT = re.compile(r'\b(input_views|add_place|ordinary_parameter|ordinary_input|ordinary_input_place|ordinary_input_storage|fixed_references|staged_record_boundary|observable_staging_copy|move_staged_arguments)\b')
 CAPTURE = re.compile(
     r'\b(bind_provider|bind_owner_element|owner_element|bind_owner_slots|owner_slots|bind_row_slots|row_slots|'
-    r'split_row|bind_entry|entry_providers|'
+    r'split_row|bind_entry|entry_providers|local_owner_slots|require_owner_slots|'
     r'reference_slots|argument_destination|lexical_result|element_captures|capture_descriptors|capture_storage|'
     r'retire_capture|owned_value_capture|lexical_owner_slots|inferred_local|capture_provider|capture_owner|capture_input|captured_integer_word|'
     r'capture_destinations|destination_provider(?=\()|scratch_bytes|lexical_storage|lexical_projections|'
@@ -79,6 +79,12 @@ def discover(root=ROOT):
             if '->uses_element_result(' in line:
                 add('result', 'uses_element_result')
             if file.startswith(('03_parse/', '04_analyze/', '05_backend/lowering/')):
+                if owner == 'record_projection':
+                    for item in re.findall(r'(?:\$|->)(places|positions)\b', line):
+                        if '->' + item in line or PROPERTY.search(line):
+                            add('input', item)
+                elif re.search(r'(?:\$projection|\$record|->record)\??->places\b', line):
+                    add('input', 'places')
                 for item in INPUT.findall(line):
                     add('input', item)
             if file.startswith(('03_parse/', '04_analyze/', '05_backend/lowering/', '05_backend/emit_llvm_2/')):

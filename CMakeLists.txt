@@ -641,7 +641,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_generic_semantic_cpp COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.py)
   if(TARGET scpp_runtime2_sdk)
-    foreach(check local member collection call projection effect result cast capture owner delivery callable pending pending-leak)
+    foreach(check local member collection call projection effect result cast capture owner delivery callable input pending pending-leak)
       add_test(NAME compiler_shared_${check}_edits_llvm2 COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_edits.py ${check} --sdk ${runtime2_sdk}/current)
     endforeach()
@@ -691,6 +691,24 @@ if(BUILD_TESTING)
     add_test(NAME compiler_shared_pending_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_pending.py
       --sdk ${runtime2_sdk}/current --case cancel --mode shared)
+    add_test(NAME compiler_shared_callable_defaults_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_callable_defaults.py
+      --sdk ${runtime2_sdk}/current --case omitted --mode shared)
+    add_test(NAME compiler_shared_temporary_owners_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_temporary_owners.py
+      --sdk ${runtime2_sdk}/current --case lexical_literal --mode shared)
+    add_test(NAME compiler_shared_collection_carriers_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_collection_carriers.py
+      --sdk ${runtime2_sdk}/current --case symbolic_nullable --mode shared)
+    add_test(NAME compiler_shared_keyed_updates_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_keyed_updates.py
+      --sdk ${runtime2_sdk}/current --case post_value --mode shared)
+    add_test(NAME compiler_shared_input_lifetimes_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_input_lifetimes.py
+      --sdk ${runtime2_sdk}/current --case write_first --mode shared)
+    add_test(NAME compiler_shared_convention_order_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_convention_order.py
+      --sdk ${runtime2_sdk}/current --case read_first --mode shared)
     add_test(NAME compiler_shared_input_mapping_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_input_mapping.py
       --sdk ${runtime2_sdk}/current --case literal --mode shared)
@@ -2185,7 +2203,7 @@ if(BUILD_TESTING)
   option(SCPP_ON_DEMAND_TESTS "Register exhaustive regression matrices" OFF)
   if(SCPP_ON_DEMAND_TESTS)
     if(TARGET scpp_runtime2_sdk)
-      foreach(check shared_input_mapping shared_owner_returns shared_composed_returns shared_callable_entries shared_owned_captures shared_multi_captures shared_collection_captures shared_locals shared_expressions shared_members shared_collections shared_calls shared_callbacks shared_receivers shared_effects shared_signatures shared_control shared_casts shared_pending shared_initializers shared_parameters shared_argument_places shared_environments shared_capture_elements shared_capture_places)
+      foreach(check shared_callable_defaults shared_temporary_owners shared_collection_carriers shared_keyed_updates shared_input_lifetimes shared_convention_order shared_input_mapping shared_owner_returns shared_composed_returns shared_callable_entries shared_owned_captures shared_multi_captures shared_collection_captures shared_locals shared_expressions shared_members shared_collections shared_calls shared_callbacks shared_receivers shared_effects shared_signatures shared_control shared_casts shared_pending shared_initializers shared_parameters shared_argument_places shared_environments shared_capture_elements shared_capture_places)
         add_test(NAME compiler_${check}_matrix_llvm2 COMMAND ${Python3_EXECUTABLE} -B
           ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/${check}.py --sdk ${runtime2_sdk}/current)
         set_tests_properties(compiler_${check}_matrix_llvm2 PROPERTIES LABELS on_demand)

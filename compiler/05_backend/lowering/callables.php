@@ -311,7 +311,8 @@ trait Lowered_Closures
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true, local_closure: true);
 		$inputs = $contract->inputs;
 		$types = $contract->parameter_types;
-		$rows = $captures = $providers = $destinations = $owner_slots = [];
+		$rows = $captures = $providers = $destinations = [];
+		$owner_slots = $e->local_owner_slots;
 		// Captures, inputs and the result can share a binder. Forward each descriptor once.
 		foreach ($e->entry_providers as $binder) $providers[$this->element_descriptor($binder->parameter)] = $binder;
 		foreach ($e->captures as $capture) {
@@ -426,7 +427,7 @@ trait Lowered_Closures
 		// Rows and compact collections share the enclosing operations for each member slot.
 		if ($owner_slots) foreach ($this->body_projections as $name => $projection) {
 			if (!isset($owner_slots[$projection->slot]) || isset($providers[$name]) || $projection->destination !== null
-				|| $projection->table_input() || $projection->kind === generic_projection::member) continue;
+				|| $projection->table_input()) continue;
 			if (isset($this->binders[$projection->slot])) $worker->binders[$projection->slot] = $this->binders[$projection->slot];
 			$worker->body_projections['p' . count($inputs)] = $projection;
 			$inputs[] = 'view';

@@ -31,11 +31,12 @@ trait Llvm2_Nullable
 	}
 
 	/** The reserved absent state is never passed to a payload operation as a live value. */
-	private function nullable_ops(string $slot): string
+	private function nullable_ops(string $slot, bool $projected = false): string
 	{
-		$name = "@nullable.$slot";
+		$name = $projected ? "@nullable.projected.$slot" : "@nullable.$slot";
 		if (isset($this->globals[$name])) return $name;
 		$record = $this->records[$slot] ?? null;
+		if ($projected && $record?->reserved_owner !== 'nullable_vector') throw new \LogicException('Unqualified projected nullable owner');
 		if ($record?->nullable_inline_element) return $this->nullable_inline_ops($record, $name);
 		$compound = null;
 		$after_drop = '';
@@ -51,14 +52,16 @@ trait Llvm2_Nullable
 				&& in_array($payload->buffer_slot('values'), ['string', 'i64'], true),
 				default => false,
 			};
+			$qualified = $projected
+				? $profile === 'nullable_vector' && $key === null && !$record->nullable_reserved_element
+				: $key !== null && compact_buffer::erased_owner($key) && (!$record->nullable_reserved_element || ($layout['shared_value'] && $element_layout));
 			if ($layout !== Llvm2_Target::facts()['nullable_storage'][$profile]
-				|| $layout['kind'] !== 'reserved_owner' || $layout['offset'] !== 0 || $key === null
-				|| ($record->nullable_reserved_element && (!$layout['shared_value'] || !$element_layout))
-				|| !compact_buffer::erased_owner($key) || $physical->stride !== $layout['size']
+				|| $layout['kind'] !== 'reserved_owner' || $layout['offset'] !== 0 || !$qualified
+				|| $physical->stride !== $layout['size']
 				|| $physical->alignment !== $layout['alignment'] || $layout['counter_bits'] !== 32 || $layout['null'] !== [null, 1, 0]) {
 				throw new \RuntimeException("Incompatible runtime_2 nullable storage $slot");
 			}
-			$type = $this->buffer_type($key);
+			$type = $projected ? $this->record_type($payload) : $this->buffer_type($key);
 			if (count($layout['members']) > 1) {
 				$type = $this->record_type($payload);
 				$compound = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $payload->name));
@@ -66,7 +69,7 @@ trait Llvm2_Nullable
 			$align = $layout['alignment'];
 			$size = $layout['size'];
 			[, $live, $cap] = $layout['null'];
-			$header = sequence_header::owner($key);
+			$header = $projected ? sequence_header::compact : sequence_header::owner($key);
 			$live_at = $header->counter(false);
 			$cap_at = $header->counter(true);
 			$init = <<<IR
@@ -126,7 +129,13 @@ IR;
 IR;
 			}
 		}
-		if ($compound === null) {
+		$context = '';
+		if ($projected) {
+			// A pending return needs only initialization, presence and guarded retirement.
+			$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
+			$context = ', ptr %descriptor';
+			$drop_old = $this->retire(lowered_descriptor::operand('descriptor'), 'old', '%retire.vector');
+		} elseif ($compound === null) {
 			$ops = $this->buffer_ops($key);
 			$copy = $this->owner_copy($key, $ops);
 			$reset_source = "  call void $ops.init(ptr %src)\n";
@@ -140,7 +149,35 @@ IR;
 			// Compound acquisition retires its initialized prefix before returning failure.
 			$rollback = '';
 		}
-		$retire = $drop('%slot') . ($after_drop === '' ? "  call void $name.init(ptr %slot)\n" : '');
+		if ($profile !== null) {
+			if (!$projected) $drop_old = $drop('%old');
+			$retire = <<<IR
+  %old = alloca $type, align $align
+  call void @llvm.memcpy.p0.p0.i64(ptr %old, ptr %slot, i64 $size, i1 false)
+  call void $name.init(ptr %slot)
+$drop_old
+IR;
+		} else {
+			$retire = $drop('%slot') . ($after_drop === '' ? "  call void $name.init(ptr %slot)\n" : '');
+		}
+		$this->globals[$name] = <<<IR
+define internal void $name.init(ptr %slot) {
+{$init}  ret void
+}
+define internal i1 $name.present(ptr %slot) {
+$present
+}
+define internal void $name.drop(ptr %slot$context) {
+  %live = call i1 $name.present(ptr %slot)
+  br i1 %live, label %retire, label %done
+retire:
+{$retire}  br label %done
+done:
+{$after_drop}  ret void
+}
+
+IR;
+		if ($projected) return $name;
 		$move = <<<IR
   call void $name.drop(ptr %dst)
   call void $name.deliver(ptr %dst, ptr %src)
@@ -148,13 +185,6 @@ IR;
 IR;
 		$commit = $take = '';
 		if ($profile !== null) {
-			$drop_old = $drop('%old');
-			$retire = <<<IR
-  %old = alloca $type, align $align
-  call void @llvm.memcpy.p0.p0.i64(ptr %old, ptr %slot, i64 $size, i1 false)
-  call void $name.init(ptr %slot)
-$drop_old
-IR;
 			$take_body = <<<IR
   call void $name.drop(ptr %dst)
   call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 $size, i1 false)
@@ -194,21 +224,7 @@ define internal void $name.take(ptr %dst, ptr %src) {
 IR;
 			$take .= "\n";
 		}
-		$this->globals[$name] = <<<IR
-define internal void $name.init(ptr %slot) {
-{$init}  ret void
-}
-define internal i1 $name.present(ptr %slot) {
-$present
-}
-define internal void $name.drop(ptr %slot) {
-  %live = call i1 $name.present(ptr %slot)
-  br i1 %live, label %retire, label %done
-retire:
-{$retire}  br label %done
-done:
-{$after_drop}  ret void
-}
+		$this->globals[$name] .= <<<IR
 define internal void $name.deliver(ptr %dst, ptr %src) {
   call void @llvm.memcpy.p0.p0.i64(ptr %dst, ptr %src, i64 $size, i1 false)
   call void $name.init(ptr %src)
@@ -364,9 +380,10 @@ IR;
 				return "  call void $ops.drop(ptr $a)\n  $id.tag = getelementptr i8, ptr $a, i64 {$layout['offset']}\n"
 					. "  store i8 $state, ptr $id.tag\n";
 			case scalar_opcode::error_init:
-				return '  call void ' . $this->nullable_ops($slot->type) . ".init(ptr $a)\n";
+				$ops = $this->nullable_ops($slot->type, isset($this->records[$slot->type]->reserved_owner, $this->function->forwarded_storage[$slot->name]));
+				return "  call void $ops.init(ptr $a)\n";
 			case scalar_opcode::result_present:
-				$ops = $this->nullable_ops($slot->type);
+				$ops = $this->nullable_ops($slot->type, isset($this->records[$slot->type]->reserved_owner, $this->function->forwarded_storage[$slot->name]));
 				return "  $id.live = call i1 $ops.present(ptr $a)\n  $id = zext i1 $id.live to i64\n";
 			case scalar_opcode::result_copy_payload:
 				if (!in_array($slot->type, ['nullable_string', 'ir_bool_text'], true)) return null;

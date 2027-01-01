@@ -502,6 +502,9 @@ final class Function_Preparation
 				}
 				$parameter->settle_type($parameter_type);
 				if ($types_only) continue;
+				if ($declaration->generic_parameters && $parameter->effective_default() !== null && Generic_Capabilities::symbolic($parameter_type)) {
+					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Generic parameter defaults require a closed type');
+				}
 				if (($optional || $parameter->effective_default() !== null) && !($parameter->type_reference instanceof ast_variadic_type_reference)) {
 					if ($parameter instanceof ast_field_parameter && $parameter->default_value === null && $field->initializer !== null) {
 						$parameter->settle_default($field->conversion);

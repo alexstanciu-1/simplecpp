@@ -132,7 +132,9 @@ trait Lowered_Records
 		$projected = $this->function->signature->shared?->record;
 		$result = $fn->return_type_def();
 		$open_result = $projected && Generic_Capabilities::symbolic($result);
-		if (!$open_result && self::record_carrier($result)) {
+		if ($projected && ($this->projected_payload = operation_requirements::projected_payload($result))) {
+			$this->optional_record_result = $this->projected_carrier_layout($result);
+		} elseif (!$open_result && self::record_carrier($result)) {
 			$this->optional_record_result = $this->optional_record_layout($result, $fn);
 		}
 		if (($table = $this->function->signature->record_table) !== null) {

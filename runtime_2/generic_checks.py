@@ -797,6 +797,7 @@ def installed_nullable_vector(check, work, leaf, relay, legacy):
 def trailing_binders(check, build, work, helper):
     """Distinguish concrete callees differing only after two equal prefix binders."""
     source = '''
+        #[Specialize]
         function same<A,B,C>(A $a,B $b,C $x,C $y):bool where C:Equatable{return $x===$y;}
         function pick<A,B,C>(A $a,B $b,C $x):C{return $x;}
     '''

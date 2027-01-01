@@ -383,7 +383,7 @@ final class Preparation
 					throw new diagnostic($source, $statement->byte_start(), 'Nested cursor locals are deferred');
 				}
 				if ($this->requirements)
-					$this->require_operation($statement, 'local initialization', fn() => $this->requirements->local_operation($statement));
+					$this->require_operation($statement, 'local initialization', fn() => $this->requirements->local_operation($statement, $this->enclosing_lambda));
 			}
 			elseif ($statement instanceof ast_field_unset) {
 				$this->bind_property_write($statement->target);
@@ -1908,11 +1908,12 @@ final class Preparation
 			if ($receiver instanceof ast_condition_assignment && $receiver->access === expression_access::scoped_element) {
 				$root = $receiver->write->prepared_root ?? $receiver->target->receiver;
 			}
-			if ($root instanceof ast_field_expression && ast_index_expression::collection_storage_root($root) !== null) {
+			if (ast_index_expression::collection_storage_root($root) === null) {
+				throw new diagnostic($source, $root->byte_start(), 'Indexed coalescing assignment requires a writable binding or instance field');
+			}
+			if ($root instanceof ast_field_expression) {
 				if ($root !== $receiver) $this->check_indexed_field_owner($root);
 				$this->retain_member_place($root);
-			} elseif (!($root instanceof ast_name_expression && $root->local_binding() instanceof ast_local_declaration)) {
-				throw new diagnostic($source, $root->byte_start(), 'Indexed coalescing assignment requires a local or writable instance field');
 			}
 			$element = $statement->target->type_def();
 			if (!$statement->store_call) $this->collection_element($statement->value, $element, $initializing);
@@ -2574,7 +2575,10 @@ final class Preparation
 			&& $type->collection_key() !== null && Collection_Transport::matches('counter', 'keys', $type->collection_key());
 		$provider = $write->store_call !== null && $write->target->position_probe !== null && $projection?->keys !== null;
 		$root = $write->prepared_root ?? ast_index_expression::collection_storage_root($receiver);
-		if (!$write->target->type_def()->signed_word_scalar() || (!$native && !$provider)
+		$element = $write->target->type_def();
+		$counter = $element->signed_word_scalar() || ($provider && $element->supports_update($update->operator)
+			&& (Generic_Capabilities::symbolic($element) || Physical_Storage::narrow_integer_input($element)));
+		if (!$counter || (!$native && !$provider)
 			|| ($native && $receiver instanceof ast_index_expression && $write->prepared_root === null)
 			|| $root?->member_borrow !== null || $receiver->member_borrow !== null) {
 			throw new diagnostic($update->source(), $update->byte_start(), 'Writable indexed ??= requires a mutable hash of integer counters');
@@ -5972,7 +5976,7 @@ final class Preparation
 			if ($target instanceof ast_lambda_expression) {
 				$this->dependencies?->closure_call($this->enclosing_lambda ?? $this->owner, $target);
 				if (Generic_Policy::projected_locals() && $call->qualifier === call_qualifier::local
-					&& !$type->has_defaults && $signature->variadic_slot === null && $signature->reference_origin === null
+					&& $signature->variadic_slot === null && $signature->reference_origin === null
 					&& Type_Resolution::lexical_value_transport($signature->result)
 					&& array_all($signature->inputs, Type_Resolution::lexical_value_transport(...))
 					&& Type_Resolution::lexical_capture_transport($target)) {
@@ -6104,8 +6108,8 @@ final class Preparation
 						if (!$static && $call->generic_arguments === [] && $family !== null
 							&& ($template = $family->method($name)) !== null && $template->generic_parameters !== []) {
 							$this->dependencies?->watch($this->symbols->entry($family->symbol_key()), $this->owner);
-							if ($call instanceof ast_named_call || $call instanceof ast_unpacked_call) {
-								throw new diagnostic($call->source(), $call->byte_start(), 'Generic methods require positional arguments: ' . $name);
+							if ($call instanceof ast_unpacked_call) {
+								throw new diagnostic($call->source(), $call->byte_start(), 'Generic methods require fixed arguments: ' . $name);
 							}
 							$inferred = $this->infer_first_generic_argument($call, $template, $initializing);
 						}
@@ -6550,7 +6554,7 @@ final class Preparation
 	/** Select type arguments before binding values against the concrete callable. */
 	private function generic_call(ast_call_expression $call, symbol_entry $family, ast_function_declaration $template, ?string $initializing): void
 	{
-		if (count($call->arguments) !== count($template->parameters) || $call instanceof ast_named_call || $call instanceof ast_unpacked_call) {
+		if ((!$call instanceof ast_named_call && !$template->accepts_argument_count(count($call->arguments))) || ($call->unpacked ?? false)) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Incorrect positional arguments for generic function: ' . $call->name);
 		}
 		$written = $call->generic_arguments;
@@ -6561,7 +6565,7 @@ final class Preparation
 		$prepared = null;
 		$from_vector = $arity === 1 && Generic_Functions::infers_from_vector($template);
 		if ($from_vector) {
-			$prepared = $call->arguments[0];
+			$prepared = self::first_generic_operand($call, $template) ?? throw new \LogicException('Missing required vector operand');
 			$this->value($prepared, $initializing);
 			$element = Generic_Functions::vector_element($prepared->type_def());
 			if ($element === null) throw new diagnostic($prepared->source(), $prepared->byte_start(), 'Generic function requires a typed vector');
@@ -6618,7 +6622,7 @@ final class Preparation
 		?string $initializing): ast_expression
 	{
 		$first = $template->parameters[0] ?? null;
-		$argument = $call->arguments[0] ?? null;
+		$argument = self::first_generic_operand($call, $template);
 		if ($first?->mode !== passing_mode::value || $argument === null
 			|| !Generic_Functions::bare_type($first->type_reference, array_key_first($template->generic_parameters))) {
 			$kind = $call->receiver === null ? 'function' : 'method';
@@ -6639,7 +6643,7 @@ final class Preparation
 		type_definition $element, bool $from_vector = false): void
 	{
 		foreach ($call->arguments as $index => $operand) {
-			$parameter = $signature->parameters[$index] ?? null;
+			$parameter = $signature->parameters[$call->named->slots[$index] ?? $index] ?? null;
 			if (!Generic_Functions::bare_type($parameter?->type_reference, array_key_first($signature->generic_parameters))) continue;
 			if ($operand->type_def() !== $element) {
 				$expected = $from_vector ? 'exact vector element type ' : 'type inferred from the first argument, ';
@@ -7366,7 +7370,8 @@ final class Preparation
 		$slots = null;
 		if (isset($call->named)) {
 			if ($callback) throw new diagnostic($call->source(), $call->byte_start(), 'Typed callback calls require positional arguments');
-			$call->named->bind_slots($call, $function, $variadic);
+			// Inference has already bound the labels to locate its prepared operand.
+			if ($prepared === null) $call->named->bind_slots($call, $function, $variadic);
 			$slots = $call->named->slots;
 		}
 		$accepted = $callback
@@ -7598,6 +7603,15 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** Inference follows the first declared parameter, irrespective of written order. */
+	private static function first_generic_operand(ast_call_expression $call, ast_function_declaration $template): ?ast_expression
+	{
+		if (!$call instanceof ast_named_call) return $call->arguments[0] ?? null;
+		$call->named->bind_slots($call, $template);
+		$index = array_search(0, $call->named->slots, true);
+		return $index === false ? null : ($call->arguments[$index] ?? null);
+	}
+
 	/** Classify the enclosing storage without lending a detached value. */
 	private static function projection_root(ast_expression $receiver): ?record_access
 	{

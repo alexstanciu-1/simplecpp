@@ -135,7 +135,7 @@ def verify(work, sdk):
         error = check(work / case, sdk, source)
         assert 'Recursive generic calls cannot change the type argument' in error, error
     chain = """
-function guarded<T>(T $x):T { $read=fn(int $ignored=0):T=>$x; return $read(0); }
+function guarded<T>(T $x):T { $read=fn(int ...$ignored):T=>$x; return $read(0); }
 function relay<T>(T $x):T { return guarded<T>($x); }
 function outer<T>(T $x):T { return relay<T>($x); }
 return outer<int>(8);

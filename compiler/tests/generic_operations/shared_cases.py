@@ -15,6 +15,7 @@ class Case:
     reason: str | None = None
     extra_module: str = ''
     instance: str = 'probe<T=int64>'
+    runtime_fault: str | None = None
 
     @property
     def shared_count(self):
@@ -27,7 +28,10 @@ class Case:
 
 @dataclass(frozen=True)
 class Probe:
-    """A source error affects all modes. A generic error affects both generic modes."""
+    """Source errors affect all modes. Generic errors affect both generic modes.
+
+    A runtime fault applies to modes that reach execution and still require verified IR.
+    """
 
     name: str
     body: str
@@ -36,6 +40,7 @@ class Probe:
     generic_error: str | None = None
     source_error: str | None = None
     extra_module: str = ''
+    runtime_fault: str | None = None
 
 
 def comparisons(group, prelude, probes, parameters='T $z', main=None, *, binders=('T',),
@@ -71,7 +76,8 @@ def comparisons(group, prelude, probes, parameters='T $z', main=None, *, binders
                 else:
                     reason = reason or probe.shared_error
             source = f'{prelude}{signature} {{{body}}} {entry}return 8;'
-            yield Case(group, probe.name, mode, source, probe.output, reason, probe.extra_module, instance)
+            yield Case(group, probe.name, mode, source, probe.output, reason, probe.extra_module, instance,
+                       runtime_fault=probe.runtime_fault if reason is None else None)
 
 
 BASIC = 'struct Slot {public int $n=1;} function two():int {return 2;} '

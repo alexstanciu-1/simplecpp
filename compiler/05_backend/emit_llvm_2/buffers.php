@@ -428,7 +428,7 @@ IR;
 	{
 		if ($place->buffer !== null) return null;
 		if ($header_only && !$place->inline_slots) return 'null';
-		if (!$name || !isset($this->function->signature->shared?->projections()[$name])) {
+		if (!$name || !($this->function->signature->shared?->projections()[$name] ?? $this->function->lexical_projections[$name] ?? null)) {
 			throw new \RuntimeException("runtime_2 missing physical buffer projection $name");
 		}
 		return "%$name";

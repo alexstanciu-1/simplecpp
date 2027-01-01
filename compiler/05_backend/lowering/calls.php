@@ -1559,6 +1559,11 @@ trait Scalar_Calls
 					throw new diagnostic($site->source(), $site->byte_start(), "Unavailable reference storage conversion from $actual->type to i64");
 				}
 				$ordered[] = $actual;
+			} elseif ($default_source instanceof ast_lambda_expression && isset($default_source->entry_providers[$i])) {
+				$parameter = $default_source->parameters[$i];
+				$ordered[] = $this->element_acquire($parameter->effective_default(), target: $parameter->type_def());
+			} elseif ($signature->projected?->shared->record && $target instanceof ast_function_declaration) {
+				$ordered[] = $this->projected_default($target->parameters[$i], $signature->projected->shared->record, $i);
 			} elseif (($default_source instanceof ast_function_declaration || $default_source instanceof ast_lambda_expression)
 				&& ($default = ($parameter = $default_source->parameters[$i])->effective_default()) instanceof ast_new_expression) {
 				$ordered[] = $this->shared_argument($default, $parameter->default_conversion());

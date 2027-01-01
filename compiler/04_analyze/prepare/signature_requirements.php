@@ -209,38 +209,40 @@ trait Signature_Requirements
 	/** Keep binder identity while the ordinary body is being prepared. */
 	public static function begin(ast_function_declaration $fn): ?self
 	{
-		if (!self::has_callback($fn) && record_projection::applies($fn)) {
+		$collection = self::receiver($fn);
+		$callback = self::has_callback($fn);
+		$result = $fn->return_type_def();
+		if (!$callback && record_projection::applies($fn, $collection)) {
 			$binders = record_projection::body_binders($fn);
 			foreach ($fn->parameters as $parameter) {
 				$type = $parameter->type_def();
 				if ($parameter->mode === passing_mode::value) continue;
-				if (native_index_layout::of($type) === native_index_layout::table) return new self($type->collection_element(), $binders, $type, new record_projection());
+				if (native_index_layout::of($type) === native_index_layout::table && Generic_Capabilities::symbolic($type))
+					return new self($type->collection_element(), $binders, $type, new record_projection());
 				if ($type instanceof dense_storage_type && $type->element_type instanceof generic_parameter_type)
 					return new self($type->element_type, $binders, $type, new record_projection());
 			}
-			return new self($fn->return_type_def(), $binders, null, new record_projection());
+			return new self($result, $binders, null, new record_projection());
 		}
-		$collection = self::receiver($fn);
 		$binders = array_values($fn->generic_arguments);
-		$result = $fn->return_type_def();
 		$layout = native_index_layout::of($collection);
 		// Nested vectors operate on the inner binder. A table instead binds its actual value position.
 		$element = match (true) {
 			$collection instanceof buffer_type_definition => $collection->element_type,
 			$layout === native_index_layout::table => $collection->collection_element(),
-			$collection !== null, $result->signed_word_scalar() && self::has_callback($fn) => $binders[0],
+			$collection !== null, $result->signed_word_scalar() && $callback => $binders[0],
 			count($binders) === 1 && ($result->scalar_kind() === value_kind::boolean || $result->return_behavior() === return_behavior::no_value
 				|| ($result->signed_word_scalar() && $binders[0]->promises(Generic_Capabilities::INTEGER))) => $binders[0],
 			default => $result,
 		};
 		$contract = new self($element, $binders, $collection);
 		if ($layout === native_index_layout::dense && native_index_layout::of($result) === native_index_layout::dense
-			&& in_array($result->collection_element(), $binders, true) && ($result !== $collection || self::has_callback($fn))) {
+			&& in_array($result->collection_element(), $binders, true) && ($result !== $collection || $callback)) {
 			$contract->vector_output = $result;
 			return $contract;
 		}
 		$contract->whole = generic_call_binding::collection($result)
-			|| (!$collection && count($binders) > 1 && self::has_destination($fn) && !self::has_callback($fn))
+			|| (!$collection && count($binders) > 1 && self::has_destination($fn) && !$callback)
 			|| (!$collection && $result->signed_word_scalar() && !$element instanceof generic_parameter_type)
 			|| (!$collection && $result instanceof generic_parameter_type && !$result->promises(Generic_Capabilities::INTEGER)
 				&& array_all($fn->parameters, static fn($p) => $p->type_def() instanceof generic_parameter_type
@@ -262,7 +264,8 @@ trait Signature_Requirements
 		return array_any($fn->parameters, static fn($p) => $p->type_def() instanceof callback_type_definition);
 	}
 
-	/** Qualify a receiver by its declared binders, independently of the concrete application. */
+	/** Only the single-collection convention fixes its borrowed header at input zero.
+	 * Method receivers and independent collection inputs use declaration-ordered places. */
 	public static function receiver(ast_function_declaration $fn): ?type_definition
 	{
 		$first = $fn->parameters[0] ?? null;

@@ -41,6 +41,10 @@ trait Lowered_Field_Places
 				throw new \LogicException('Invalid projected input binding');
 			$id = is_int($source) ? spl_object_id($fn->parameters[$source]) : $source;
 			$fixed = $projection->fixed_references[$i] ?? null;
+			if ($fixed === 'ordinary' && $fn->parameters[$source]->type_def() instanceof nullable_record_type_definition) {
+				$this->bind_optional_record_parameter($fn->parameters[$source], $i);
+				continue;
+			}
 			$storage = match ($fixed) {
 				null => 'element',
 				'text' => 'string',
@@ -57,6 +61,10 @@ trait Lowered_Field_Places
 	/** Reuse the addressable local layout on both sides of the projected call. */
 	private function ordinary_input_storage(type_definition $type): string
 	{
+		if ($layout = $this->carrier_name($type)) {
+			$this->carrier_layout($layout);
+			return $layout;
+		}
 		return Lowered_Declarations::retained_owner($type)?->value ?? Lowered_Declarations::addressable_word($type) ?? Lowered_Declarations::scalar_storage($type)
 			?? $this->declarations->layout($type, $this->function, true)->name;
 	}
@@ -64,13 +72,34 @@ trait Lowered_Field_Places
 	/** Preserve an exact borrow or construct an independent caller-owned value before later operands. */
 	private function ordinary_input_place(type_definition $type, passing_mode $mode, ast_expression $value, int $conversion /** uint16 */): scalar_place
 	{
+		if ($type instanceof nullable_record_type_definition) {
+			return $mode === passing_mode::value
+				? $this->optional_record_argument($type, $value, $conversion)
+				: $this->optional_record_operand($value)->storage;
+		}
 		if ($mode !== passing_mode::value && $value->access->can_borrow(true)) return $this->reference($value);
 		if ($mode === passing_mode::reference) Scalar_Lowering::unsupported($value);
 		if ($owner = Lowered_Declarations::retained_owner($type)) return $this->owner_snapshot($owner, $value, $conversion);
-		if (Resolved_Value::record_layout($type) === $type) return $this->snapshot_record($type, $value);
+		if (Resolved_Value::record_layout($type) === $type) {
+			// A plain value becomes a parameter only on entry. Its callee arms authored destruction.
+			if ($mode !== passing_mode::value || Lowered_Declarations::managed_record($type)) return $this->snapshot_record($type, $value);
+			$place = $this->record_slot($type);
+			$this->initialize_record_value($place, $value, fresh: true);
+			return $place;
+		}
 		$place = $this->function->place($this->ordinary_input_storage($type));
-		$this->function->store($place, $this->word_operand($type, $value, $conversion));
+		if (lowered_layout::direct_carrier($place->type)) $this->write_direct_carrier($place, $value, $conversion);
+		else $this->function->store($place, $this->word_operand($type, $value, $conversion));
 		return $place;
+	}
+
+	/** Materialize an omitted closed input after all written operands in declaration order. */
+	private function projected_default(ast_parameter_declaration $input, record_projection $projection, int $slot /** uint32 */): scalar_place
+	{
+		$default = $input->effective_default() ?? throw new \LogicException('Missing projected parameter default');
+		return $projection->ordinary_input($slot)
+			? $this->ordinary_input_place($input->type_def(), $input->mode, $default, $input->default_conversion())
+			: $this->physical_input($input->type_def(), $default, $input->default_conversion());
 	}
 
 	/** A closed collection lends its ordinary owner and keeps the caller's lifetime. */
@@ -157,6 +186,14 @@ trait Lowered_Field_Places
 		return $this->field_places[$base instanceof ast_this_expression ? 'this' : spl_object_id($base->local_binding())] ?? [];
 	}
 
+	/** Lexical entries give forwarded member offsets their own physical input names. */
+	private function member_input(string $provider): string
+	{
+		if (!$this->lexical_storage) return $provider;
+		$reference = $this->lexical_storage->providers[$provider];
+		return array_search($reference, $this->body_projections, true) ?: throw new \LogicException('Unbound lexical member');
+	}
+
 	/** Form a field address only after the row has been selected or copied. */
 	private function projected_member_place(ast_field_expression $field, bool $write = false, ?string &$member = null): scalar_place
 	{
@@ -193,7 +230,7 @@ trait Lowered_Field_Places
 		$storage = $type->signed_word_scalar() ? 'i64' : (Lowered_Declarations::owned_text_storage($type) ?? 'element');
 		$address = $this->function->temporary_place($storage);
 		$slot = Physical_Storage::binding_position($base->type_def(), $this->binders);
-		$member = ($this->function->signature->shared?->record ?? $this->lexical_storage)->member_provider($slot, $field->field);
+		$member = $this->member_input(($this->function->signature->shared?->record ?? $this->lexical_storage)->member_provider($slot, $field->field));
 		$this->function->instructions[] = new lowered_owner_member($row, $member, $address, $write ? null : $this->descriptor_for($field->type_def()));
 		return $address;
 	}
@@ -317,14 +354,14 @@ trait Lowered_Field_Places
 	{
 		$type = $argument->type_def();
 		$slot = Physical_Storage::binding_position($type, $this->binders);
-		$record = $this->function->signature->shared->record;
+		$record = $this->function->signature->shared?->record ?? $this->lexical_storage;
 		$descriptor = $this->descriptor_for($type);
 		$row = $this->function->place('element');
 		$this->function->forwarded_storage[$row->name] = $descriptor;
 		$source = $this->field_source($argument);
 		$this->scoped(function () use ($row, $slot, $record, $type, $source) {
 			foreach ($type->declaration->fields as $name => $field) {
-				$member = $record->member_provider($slot, $name);
+				$member = $this->member_input($record->member_provider($slot, $name));
 				$address = $this->function->temporary_place('element');
 				$this->function->instructions[] = new lowered_owner_member($row, $member, $address);
 				$target = new scalar_place($address->name, 'element', aggregate: $row);
@@ -396,7 +433,7 @@ trait Lowered_Field_Places
 			}
 			if ($kind === generic_projection::member) {
 				$parent = Physical_Storage::binding_position($actual, $this->binders);
-				$providers[] = record_projection::member_name($parent, $reference->member);
+				$providers[] = $this->member_input(record_projection::member_name($parent, $reference->member));
 			} elseif ($reference->table_input()) {
 				$parameter = $plan->record ? $slot : 0;
 				if (is_int($parameter)) {
@@ -464,7 +501,7 @@ trait Lowered_Field_Places
 			if ($borrow && $argument instanceof ast_name_expression && Collection_Roles::mask($argument->type_def())) {
 				$owners[$slot] = $this->locals[spl_object_id($argument->local_binding())] ?? null;
 			}
-			if ($argument instanceof ast_name_expression && $argument->local_binding() instanceof ast_local_declaration
+			if ($argument instanceof ast_name_expression && $argument->local_binding() !== null
 				&& Resolved_Value::record_layout($argument->type_def()) === $argument->type_def()
 				&& $owner->parameters[$slot]->type_def() instanceof generic_parameter_type) {
 				if (!isset($this->locals[spl_object_id($argument->local_binding())])) $ordered[$slot] = $this->row_argument($argument);
@@ -488,6 +525,11 @@ trait Lowered_Field_Places
 		}
 		if ($staged_records) $this->move_staged_arguments($staged_records, $ordered);
 		if ($plan->record) {
+			if (count($site->arguments) < count($owner->parameters)) {
+				foreach ($owner->parameters as $slot => $parameter) {
+					$ordered[$slot] ??= $this->projected_default($parameter, $plan->record, $slot);
+				}
+			}
 			$ordered['out'] = $out;
 			$inputs = [];
 			foreach ($plan->record->places as [$index, $name]) $inputs[] = $name === null ? ($owners[$index] ?? $ordered[$index]) : $ordered[$index][$name];

@@ -71,6 +71,7 @@ trait Lowered_Handlers
 	private function saved_result(): scalar_place
 	{
 		if ($this->function->signature->shared?->record?->initializes_owner()) return $this->fresh_owner($this->binders['result'], null);
+		if ($this->projected_payload !== null) return $this->saved_projected_carrier();
 		if ($this->optional_record_result !== null) return $this->new_optional_record($this->optional_record_result)->storage;
 		if ($this->function->signature->constructs_native_result()) return $this->guarded_native_slot($this->function->signature->output);
 		if ($this->native_return_storage !== null) return $this->opaque_slot($this->native_return_storage);
@@ -109,6 +110,36 @@ trait Lowered_Handlers
 			++$this->next_guard;
 		}
 		return $slot;
+	}
+
+	/** A pending success owns its compact header until delivery or cancellation. */
+	private function saved_projected_carrier(): scalar_place
+	{
+		$slot = $this->new_optional_record($this->optional_record_result);
+		$descriptor = $this->descriptor_for($this->projected_payload);
+		if ($slot->present === null) {
+			// The ordinary nullable guard must test the sentinel before retiring a vector.
+			$this->function->forwarded_storage[$slot->storage->name] = $descriptor;
+		} else {
+			// The checked carrier already guards its error. Its inactive payload is an empty owner.
+			$this->function->instructions[] = new lowered_owner_construct($slot->payload, owner: $this->projected_payload);
+			$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $slot->payload);
+			++$this->next_guard;
+		}
+		return $slot->storage;
+	}
+
+	/** Transfer the pending owner into a fresh outer frame or the caller's guarded result. */
+	private function resume_projected_carrier(scalar_place $saved, scalar_place $result): void
+	{
+		$from = $this->optional_record_parts($saved);
+		$to = $this->optional_record_parts($result);
+		// The reserved absent state travels with the header. The source becomes an empty vector.
+		$this->function->instructions[] = new lowered_owner_construct($to->payload, $from->payload, $this->projected_payload);
+		if ($from->present === null) return;
+		$this->function->define(scalar_opcode::error_assign, [$to->error, $from->error]);
+		$this->function->store($to->present, $this->function->load($from->present));
+		$this->function->store($from->present, 0);
 	}
 
 	/** A finalizer can suspend or replace a completed return. Native members already have slot cleanup. */

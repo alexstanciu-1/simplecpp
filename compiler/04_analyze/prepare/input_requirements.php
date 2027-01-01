@@ -306,13 +306,20 @@ trait Input_Requirements
 		if (Generic_Capabilities::symbolic($value->type_def())) {
 			$signature = $value->type_def()->invocation_signature();
 			if (!$this->record || !$value->inferred_local() || $signature->reference_origin !== null
-				|| $signature->variadic_slot !== null || $value->type_def()->has_defaults)
+				|| $signature->variadic_slot !== null)
 				return Generic_Routes::decline($value, 'element.callback_signature', __METHOD__, __LINE__);
 			foreach ($signature->inputs + ['result'=>$signature->result] as $index => $type) {
 				if (!Generic_Capabilities::symbolic($type)) continue;
 				$binder = $value->entry_providers[$index] ?? null;
 				if (!$binder?->element() || !$this->record->require_type($type, $this->binders))
 					return Generic_Routes::decline($value, 'element.callback_signature', __METHOD__, __LINE__);
+				// A declared default must fit every binding, even when a call overrides it.
+				if ($index === 'result' || !($default = $value->parameters[$index]->effective_default())) continue;
+				$conversion = $value->parameters[$index]->default_conversion();
+				if (!$binder->integer() || $conversion !== value_conversion::integer_checked
+					|| !$default->constant_known() || !is_int($default->constant()))
+					return Generic_Routes::decline($value, 'element.callback_signature', __METHOD__, __LINE__);
+				$this->conversion($default, $conversion, $type);
 			}
 		}
 		if ($value->type_def()->borrows_receiver)

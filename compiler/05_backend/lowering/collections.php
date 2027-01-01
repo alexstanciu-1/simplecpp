@@ -620,14 +620,26 @@ trait Lowered_Collections
 		$type = $receiver->member_type();
 		$element = $target->type_def();
 		if ($store && $this->integer_element($element) && ($this->function->signature->shared?->record || $this->function->lexical_projections)) {
-			$key = $this->function->place();
-			$this->function->store($key, $this->value($target->index));
-			$read = function () use ($key, $target, $element) {
+			// A later operand can change a borrowed key. Both provider calls must see the
+			// original value in the key parameter's physical representation.
+			$input = $store->implementation();
+			$key_type = $input instanceof generic_call_binding ? $input->parameter_type(0) : $input->parameters[0]->type_def();
+			if (Generic_Capabilities::symbolic($key_type)) $key = $this->element_acquire($target->index, target: $key_type, forwarding: true);
+			elseif ($key_type->scalar_kind() === value_kind::string) $key = $this->materialize_string($target->index, $store->conversion(0));
+			else $key = $this->physical_input($key_type, $target->index, $store->conversion(0));
+			$read = function (?lowered_label $missing = null) use ($key, $target, $element) {
+				if ($missing && $target->position_probe) {
+					$position = $this->function->place();
+					$this->forward_places($target->position_probe, [], $position, saved: [$key]);
+					$this->branch_absent($position, $missing);
+				}
 				$item = $this->function->place('element');
 				$this->forward_places($target->collection_call, [], $item, saved: [$key]);
 				return $this->element_load($item, $this->element_descriptor($element));
 			};
-			$commit = function ($value) use ($key, $store, $element) {
+			$commit = function (int|string $value, bool $check) use ($key, $store, $element, $target, $read) {
+				// A replacement must still find its key after the RHS. Only insertion may create it.
+				if ($check && $target->position_probe) $read();
 				$item = $this->function->place('element');
 				$this->checked_integer_store($element, $item, $value);
 				$this->forward_places($store, [], null, saved: [$key, $item]);
