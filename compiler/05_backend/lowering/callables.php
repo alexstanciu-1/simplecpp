@@ -116,6 +116,8 @@ final class Lowered_Callables
 	/** Read input modes and the reference-result origin before releasing preparation. */
 	public static function signature(callback_type_definition $type, ast_node $site, bool $closure = false, bool $local_closure = false): scalar_signature
 	{
+		$lambda = $site instanceof ast_lambda_expression ? $site : null;
+		$providers = $local_closure ? ($lambda?->entry_providers ?? []) : [];
 		$void = $type->result->return_behavior() === return_behavior::no_value;
 		$string_output = $closure && $type->result->scalar_kind() === value_kind::string;
 		$boxed_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::box_kind($type->result) !== null;
@@ -127,7 +129,7 @@ final class Lowered_Callables
 			? carrier_storage::direct_name($type->result) : null;
 		$native_output = $closure && $type->reference_origin === null && Scalar_Function_Lowering::callback_snapshot($type->result);
 		$collection_reference = $type->reference_origin !== null && self::collection_reference($type->result);
-		if (!$collection_reference && $carrier_output === null && !$void && !$record_output && !$boxed_output && !$string_output && $owner_output === null && !$native_output
+		if (!isset($providers['result']) && !$collection_reference && $carrier_output === null && !$void && !$record_output && !$boxed_output && !$string_output && $owner_output === null && !$native_output
 			&& !Lowered_Declarations::word_value($type->result)) Scalar_Lowering::unsupported($site);
 		$inputs = [];
 		$types = [];
@@ -136,6 +138,12 @@ final class Lowered_Callables
 		$native_headers = $native_output ? $type->result->cpp_headers() : [];
 		$managed_callback = $closure && Type_Resolution::managed_record_callback($type);
 		foreach ($type->inputs as $i => $input) {
+			if (isset($providers[$i])) {
+				// Value arguments arrive in caller snapshots. References use the original slot.
+				$types[$i] = 'element';
+				$inputs[] = 'view';
+				continue;
+			}
 			if ($closure && $input instanceof inline_box_type_definition
 				&& (Type_Resolution::boxed_transform_callback($type) || (Library_Regex_Callback::signature_identity($type) === Library_Regex_Callback::BOXED
 					&& $site->root()->type_availability->allows_scoped_regex_callback($input)))) {
@@ -208,6 +216,7 @@ final class Lowered_Callables
 			};
 		}
 		$output = match (true) {
+			isset($providers['result']) => 'element',
 			$type->reference_origin !== null => $types[$type->reference_origin] ?? 'i64',
 			$carrier_output !== null => $carrier_output,
 			$record_output => 'r_' . Lowered_Declarations::symbol($type->result->declaration->name()),
@@ -218,8 +227,8 @@ final class Lowered_Callables
 			default => 'i64',
 		};
 		$defaults = $symbols = [];
-		if ($site instanceof ast_lambda_expression) {
-			foreach ($site->parameters as $i => $parameter) {
+		if ($lambda) {
+			foreach ($lambda->parameters as $i => $parameter) {
 				if ($parameter->default_value === null || $parameter->default_value instanceof ast_new_expression) continue;
 				if (isset($owners[$i]) && $parameter->default_conversion() === value_conversion::empty_owner) {
 					$defaults[$i] = null;
@@ -239,11 +248,13 @@ final class Lowered_Callables
 	}
 }
 
-/** A local closure selects a body and binds its hidden operands once at creation. */
-final readonly class lowered_closure
+/** A local closure binds its captures once. Mutable input destinations follow them at invocation. */
+final class lowered_closure
 {
-	/** @param list<int|string|scalar_place> $captures */
-	public function __construct(public scalar_signature $entry, public scalar_signature $contract, public array $captures)
+	/** @param list<int|string|scalar_place> $captures
+	 * @param list<int> $reference_slots */
+	public function __construct(public private(set) scalar_signature $entry, public private(set) scalar_signature $contract,
+		public private(set) array $captures, public private(set) array $reference_slots = [])
 	{
 	}
 }
@@ -300,22 +311,28 @@ trait Lowered_Closures
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true, local_closure: true);
 		$inputs = $contract->inputs;
 		$types = $contract->parameter_types;
-		$captures = $providers = $destinations = $owner_providers = [];
-		$has_owner = false;
+		$rows = $captures = $providers = $destinations = $owner_slots = [];
+		// Captures, inputs and the result can share a binder. Forward each descriptor once.
+		foreach ($e->entry_providers as $binder) $providers[$this->element_descriptor($binder->parameter)] = $binder;
 		foreach ($e->captures as $capture) {
 			$type = $capture->type_def();
-			if ($element = $capture->owner_element) {
-				$has_owner = true;
-				// Copy the complete owner now. Its elements are read only at invocation.
-				$types[count($inputs)] = 'element';
-				$inputs[] = 'view';
-				$captures[] = $this->copy_leaf($this->reference($capture->initializer), $type);
-				foreach ($this->body_projections as $name => $projection) {
-					if ($projection->slot !== $element->slot || $projection->destination !== null) continue;
-					if ($projection->kind === generic_projection::element) $providers[$name] = $element;
-					elseif (in_array($projection->kind, [generic_projection::buffer, generic_projection::stride, generic_projection::transfer], true))
-						$owner_providers[$name] = $projection;
+			if ($capture->row_slots) {
+				$fields = $capture->by_reference ? $this->field_source($capture->initializer) : $this->acquire_fields($capture->initializer);
+				foreach ($capture->row_slots as $field => $position) {
+					$owner_slots[$position] = true;
+					$rows[spl_object_id($capture)][$field] = new scalar_place('p' . count($inputs), 'element');
+					$types[count($inputs)] = 'element';
+					$inputs[] = $capture->by_reference ? 'place' : 'view';
+					$captures[] = $fields[$field];
 				}
+				continue;
+			}
+			if ($capture->owner_slots) {
+				$types[count($inputs)] = 'element';
+				$inputs[] = $capture->by_reference ? 'place' : 'view';
+				$slot = $this->reference($capture->initializer);
+				$captures[] = $capture->by_reference ? $slot : $this->copy_leaf($slot, $type);
+				$owner_slots += $capture->owner_slots;
 				continue;
 			}
 			if ($capture->provider) {
@@ -347,7 +364,7 @@ trait Lowered_Closures
 			}
 			// A prepared foreach borrow retains its selected record slot, including through nested reference captures.
 			if (Lowered_Declarations::managed_record($type) || $type instanceof native_index_storage_type
-				|| ($type instanceof record_type_definition && ast_writable_element::origin($capture) !== null)) {
+				|| ($type instanceof record_type_definition && ($e->lexical_capture_call || ast_writable_element::origin($capture) !== null))) {
 				$slot = match (true) {
 					$capture->by_reference => $this->reference($capture->initializer),
 					$type instanceof record_type_definition => $this->snapshot_record($type, $capture->initializer),
@@ -393,11 +410,12 @@ trait Lowered_Closures
 		$pointer_callback_entry = $bound_pointer_callback && !$type->has_capture && !$type->has_defaults;
 		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures')
 			&& !$type->borrows_receiver
-			&& ($has_owner || $providers || $e->direct_collection_call || $e->lexical_capture_call || $e->regex_capture_snapshot
+			&& ($owner_slots || $providers || $e->direct_collection_call || $e->lexical_capture_call || $e->regex_capture_snapshot
 				|| $pointer_callback_entry || self::lexical_owner_slots($e, $contract, $captures));
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		$worker->shared_owners = $this->shared_owners;
-		if ($has_owner || $providers) $worker->lexical_storage = $this->function->signature->shared?->record ?? $this->lexical_storage;
+		$worker->field_places = $rows;
+		if ($owner_slots || $providers) $worker->lexical_storage = $this->function->signature->shared?->record ?? $this->lexical_storage;
 		// Hidden views follow all written captures. Nested entries forward their own names.
 		foreach ($providers as $descriptor => $binder) {
 			$worker->binders[$binder->slot] = $binder->parameter;
@@ -405,7 +423,11 @@ trait Lowered_Closures
 			$inputs[] = 'view';
 			$captures[] = new scalar_place($descriptor);
 		}
-		foreach ($owner_providers as $name => $projection) {
+		// Rows and compact collections share the enclosing operations for each member slot.
+		if ($owner_slots) foreach ($this->body_projections as $name => $projection) {
+			if (!isset($owner_slots[$projection->slot]) || isset($providers[$name]) || $projection->destination !== null
+				|| $projection->table_input() || $projection->kind === generic_projection::member) continue;
+			if (isset($this->binders[$projection->slot])) $worker->binders[$projection->slot] = $this->binders[$projection->slot];
 			$worker->body_projections['p' . count($inputs)] = $projection;
 			$inputs[] = 'view';
 			$captures[] = new scalar_place($name);
@@ -430,6 +452,14 @@ trait Lowered_Closures
 			$inputs[] = 'place';
 			$captures[] = $receiver;
 		}
+		// Different invocations can supply different physical destinations for the same parameter.
+		$reference_slots = [];
+		foreach ($e->parameters as $i => $parameter) {
+			if (!isset($e->entry_providers[$i]) || $parameter->mode !== passing_mode::reference) continue;
+			$reference_slots[] = $i;
+			$worker->capture_destinations[spl_object_id($parameter)] = 'p' . count($inputs);
+			$inputs[] = 'view';
+		}
 		$name = 'Q_lambda_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$entry = new scalar_signature($name, $inputs, $contract->return_origin, $contract->void, $types, $contract->output,
 			variadic: $contract->variadic, owner_payloads: $contract->owner_payloads,
@@ -438,7 +468,7 @@ trait Lowered_Closures
 			authored_int_pack: $contract->authored_int_pack);
 		$this->function->closures[] = $worker->closure_body($e, $entry);
 		$this->function->signatures[$name] = $entry;
-		return new lowered_closure($entry, $contract, $captures);
+		return new lowered_closure($entry, $contract, $captures, $reference_slots);
 	}
 
 	/** Runtime 2 borrows lexical capture slots or receives staged by-value owner inputs.
@@ -449,8 +479,7 @@ trait Lowered_Closures
 		$type = $e->type_def();
 		// Inferred locals can be converted to an owned query without a prior lexical call.
 		if ($contract->inputs === [] && $contract->return_origin === null && $contract->variadic === null
-			&& $type->signature->result->signed_word_scalar() && !$type->has_borrow && !$type->has_defaults
-			&& count($e->captures) === 1 && self::captured_integer_word($e->captures[0]->type_def())) return true;
+			&& $type->signature->result->signed_word_scalar() && self::owned_value_capture($e)) return true;
 		if (!$type->has_capture && $type->signature->matches(callback_type_definition::byte_predicate())) return true;
 		if (!$type->has_capture && (Type_Resolution::process_output_callback($type->signature)
 			|| Type_Resolution::borrowed_collection_callback($type->signature))) return true;
@@ -785,19 +814,26 @@ trait Lowered_Closures
 		return $type->integer_fits_int64() && $type->scalar_kind() === value_kind::integer && type_registry::is_numeric_scalar($type);
 	}
 
-	/** A checked word or shared-value callback may own one scalar snapshot or shared handle. */
-	private function owned_value_capture(ast_lambda_expression $expression): bool
+	/** A word observer can own independent snapshots. Other callback shapes keep their single receiver. */
+	private static function owned_value_capture(ast_lambda_expression $expression): bool
 	{
 		$type = $expression->type_def();
 		$signature = $type->signature;
 		if ($type->borrows_receiver || $type->has_borrow || $type->has_defaults
 			|| $signature->reference_origin !== null || $signature->variadic_slot !== null
-			|| count($expression->captures) !== 1) return false;
+			|| !$expression->captures) return false;
+		if ($signature->inputs === [] && $signature->result->signed_word_scalar()) {
+			foreach ($expression->captures as $binding) {
+				if ($binding->by_reference) return false;
+				if ($binding->provider) continue;
+				$capture = $binding->type_def();
+				if (!self::captured_integer_word($capture) && Resolved_Value::storage_mode($capture) !== value_storage_mode::shared) return false;
+			}
+			return true;
+		}
+		if (count($expression->captures) !== 1) return false;
 		$capture = $expression->captures[0]->type_def();
 		if ($signature->inputs === []) {
-			if ($signature->result->signed_word_scalar()) return self::captured_integer_word($capture)
-				|| ($expression->captures[0]->provider && $this->integer_element($capture))
-				|| Resolved_Value::storage_mode($capture) === value_storage_mode::shared;
 			return Resolved_Value::storage_mode($capture) === value_storage_mode::shared && $signature->result === $capture
 				&& Lowered_Declarations::signature_owner($capture) === builtin_drop::shared;
 		}
@@ -825,8 +861,8 @@ trait Lowered_Closures
 			&& Lowered_Callables::owned_managed_capture($e);
 		$regex_capture = $e->regex_capture_snapshot && $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED);
 		$weak_query = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && $this->owned_weak_query($e);
-		$value_capture = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && $this->owned_value_capture($e);
-		$integer_capture = $value_capture && $e->captures[0]->provider && $this->integer_element($e->captures[0]->type_def());
+		$value_capture = $this->requirements?->provides(Lowered_Callables::SYNCHRONOUS_NAMED) && self::owned_value_capture($e);
+		$element_captures = $descriptors = [];
 		$observer_capture = $observer && count($e->captures) === 1 && !$e->captures[0]->by_reference
 			&& $e->captures[0]->type_def()->scalar_kind() === value_kind::boolean;
 		$runtime_body = $collection_reader || $regex_capture || $word_mapper || $pair_editor || $managed_capture || $weak_query || $value_capture || $observer_capture;
@@ -856,10 +892,13 @@ trait Lowered_Closures
 			if ($capture->by_reference) Scalar_Lowering::unsupported($capture);
 			$field = 'capture_' . $i;
 			$type = $capture->type_def();
-			if ($integer_capture) {
-				// Integer values fit one aligned word. Only the static descriptor may outlive the caller by address.
-				$fields[$field] = 'i64';
-				$fields['descriptor_' . $i] = 'i64';
+			if ($value_capture && $capture->provider) {
+				// The environment owns the payload. Only the immutable operation table is shared.
+				$word = $capture->provider->integer();
+				$fields[$field] = $word ? 'i64' : 'element';
+				$fields['descriptor_' . $i] = $word ? 'i64' : 'descriptor';
+				$descriptors[$field] = $this->element_descriptor($type);
+				if (!$word) $element_captures[$field] = 'descriptor_' . $i;
 				continue;
 			}
 			if ($type instanceof vector_type_definition && ($element = Lowered_Declarations::sequence_handle($type->element_type)) !== null) {
@@ -882,14 +921,15 @@ trait Lowered_Closures
 				default => Scalar_Lowering::unsupported($capture),
 			};
 		}
-		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields, sequence_elements: $sequence_elements, owned_member: (bool)$records);
+		$env = $this->function->layouts[$name . '_env'] = new lowered_layout($name . '_env', $fields, sequence_elements: $sequence_elements, owned_member: (bool)$records, element_captures: $element_captures);
 		$entry = new scalar_signature($name, [...$contract->inputs, 'place'], $contract->return_origin, $contract->void, $contract->parameter_types + [count($contract->inputs) => $env->name], $contract->output, owner_payloads: $contract->owner_payloads, owner_result_payload: $contract->owner_result_payload, native_headers: $contract->native_headers, record_result: $contract->record_result, native_result_storage: $contract->native_result_storage,
 			synchronous_named_callable: $runtime_body);
 		$worker = new self($this->signatures, $this->declarations, requirements: $runtime_body ? $this->requirements : null);
-		if ($integer_capture) {
-			$binder = $e->captures[0]->provider;
+		foreach ($e->captures as $i => $capture) {
+			if (!isset($descriptors['capture_' . $i])) continue;
+			$binder = $capture->provider;
 			$worker->binders[$binder->slot] = $binder->parameter;
-			$worker->body_projections['descriptor_0'] = $binder->projection(generic_projection::element);
+			$worker->body_projections['descriptor_' . $i] = $binder->projection(generic_projection::element);
 		}
 		$this->function->closures[] = $worker->closure_body($e, $entry, $env, $header);
 		$this->function->signatures[$name] = $entry;
@@ -897,19 +937,19 @@ trait Lowered_Closures
 		if ($managed) {
 			$this->register_owned_layout($env);
 			$tmp = $this->function->place('shared');
-			$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, default_layout: $env);
+			$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true, default_layout: $env, capture_descriptors: array_intersect_key($descriptors, $element_captures));
 			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $tmp);
 			++$this->next_guard;
 			$payload = $this->function->require_owner($tmp, $env);
 		} else $payload = $this->function->place($env->name);
 		foreach ($e->captures as $i => $capture) {
 			$field = $this->function->field($payload, 'capture_' . $i);
-			if ($integer_capture) {
-				$descriptor = $this->element_descriptor($capture->type_def());
+			if (isset($descriptors['capture_' . $i])) {
+				$descriptor = $descriptors['capture_' . $i];
 				$source = $lexical === null ? $this->reference($capture->initializer) : $lexical->captures[$i];
 				if (!$source instanceof scalar_place) Scalar_Lowering::unsupported($capture);
-				$this->function->store($field, 0);
-				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $field, $source, $descriptor, word: true);
+				if ($capture->provider->integer()) $this->function->store($field, 0);
+				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $field, $source, $descriptor, word: $capture->provider->integer());
 				$this->function->instructions[] = new lowered_capture_descriptor($this->function->field($payload, 'descriptor_' . $i), $descriptor, false);
 			} elseif ($lexical !== null) {
 				$this->copy_lexical_capture($capture, $field, $lexical->captures[$i], isset($records[$i]), $sequence_elements['capture_' . $i] ?? null);
@@ -1062,6 +1102,7 @@ trait Lowered_Closures
 		$this->function = new scalar_function($entry, $this->body_projections, $this->lexical_storage);
 		if ($this->receiver) $this->declarations->use_layout($this->receiver->type, $this->function);
 		$result_type = $e->type_def()->signature->result;
+		if ($entry->output === 'element') $this->lexical_result = $result_type;
 		if (lowered_layout::carrier_layout_name($entry->output)) $this->carrier_layout($entry->output);
 		if ($entry->return_origin === null && Lowered_Declarations::word_value($result_type)) $this->word_result = $result_type;
 		if ($entry->indirect_result() && self::callback_snapshot($result_type)) $this->native_return_storage = $result_type;
@@ -1086,8 +1127,14 @@ trait Lowered_Closures
 				}
 			}
 		}
+		$extra = 0;
 		foreach (($env === null ? [...$e->parameters, ...$e->captures] : $e->parameters) as $i => $binding) {
-			if ($binding instanceof ast_closure_capture && $binding->owner_element) {
+			if ($binding instanceof ast_closure_capture && $binding->row_slots) {
+				$extra += count($binding->row_slots) - 1;
+				continue;
+			}
+			$i += $extra;
+			if ($binding instanceof ast_closure_capture && $binding->owner_slots) {
 				$slot = $this->locals[spl_object_id($binding)] = new scalar_place("p$i", 'element');
 				$this->field_places[spl_object_id($binding)] = $this->owner_fields($binding->type_def(), $slot);
 			} elseif ($i === $entry->variadic && $entry->inputs[$i] === 'pack') {
@@ -1131,7 +1178,13 @@ trait Lowered_Closures
 	/** Lower an arrow result through the active capture and pack lifetimes. */
 	private function closure_expression(ast_lambda_expression $e, scalar_signature $entry, type_definition $result_type): void
 	{
-		if (lowered_layout::direct_carrier($entry->output)) {
+		if ($entry->output === 'element') {
+			$this->scoped(function () use ($e, $result_type) {
+				$this->element_construct(new scalar_place('out', 'element'), $e->body, $result_type);
+				$this->function->return_kind = scalar_return::absent;
+			});
+			$this->function->return_kind = scalar_return::unreachable;
+		} elseif (lowered_layout::direct_carrier($entry->output)) {
 			$this->scoped(fn() => $this->return_direct_carrier($entry->output, $e->body, $e->conversion));
 			$this->function->return_kind = scalar_return::unreachable;
 		} elseif ($entry->record_result) {

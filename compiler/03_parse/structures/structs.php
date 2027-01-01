@@ -720,10 +720,12 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 		$this->call_borrow = false;
 	}
 
-	/** Nested fields of an ordinary local keep their declared layout in a projected body. */
+	/** A temporary owner keeps its concrete layout. Its prepared access still controls retention. */
 	public function ordinary_storage(): bool
 	{
-		return $this->receiver->ordinary_storage();
+		return $this->receiver->ordinary_storage()
+			|| (in_array($this->field_access, [record_access::temporary_shared, record_access::scoped_shared, record_access::temporary_unique], true)
+				&& !Generic_Capabilities::symbolic($this->receiver->type_def()));
 	}
 
 	/** Reading a scalar field through a checked owner cannot retire the owner. */

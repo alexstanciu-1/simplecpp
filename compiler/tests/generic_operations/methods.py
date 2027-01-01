@@ -62,7 +62,7 @@ function {name}():void {{
 def unavailable(work, sdk):
     source = """data struct Wrapper<A> {
     public A $value;
-    public function guarded<B>(B $x):B { $read=fn(int $ignored):B=>$x; return $read(0); }
+    public function guarded<B>(B $x):B { $read=fn(int $ignored=0):B=>$x; return $read(0); }
 }
 $b Wrapper<int>={value:7};
 $v=$b->guarded<string>("name");
@@ -78,13 +78,13 @@ return 8;"""
     error = check(work / 'chain', sdk, chain)
     assert 'main.phs:7:4:' in error and 'Wrapper::read<A=int64, B=string>' in error, error
     assert 'read -> guarded' in error and reason in error and 'main.phs:4:' in error, error
-    # An unsupported capture must not hide a changed recursive binder, even for coincident actuals.
+    # An unsupported entry default must not hide a changed recursive binder, even for coincident actuals.
     recursive = source.replace('):B {', '):void {').replace('return $read(0);', '$this->guarded<A>($this->value);')
     recursive = recursive.replace('$v=$b->guarded<string>("name")', '$b->guarded<int>(1)')
     error = check(work / 'recursion', sdk, recursive)
     assert 'main.phs:3:' in error and 'Recursive generic method calls cannot change the specialization: Wrapper::guarded' in error, error
     # The body now shares, but this nullable owner cannot supply its field descriptor.
-    source = source.replace('$read=fn(int $ignored):B=>$x; return $read(0);', 'return $x;').replace('string>("name")', '?string>(null)')
+    source = source.replace('$read=fn(int $ignored=0):B=>$x; return $read(0);', 'return $x;').replace('string>("name")', '?string>(null)')
     error = check(work / 'provider', sdk, source)
     assert 'main.phs:6:4:' in error and 'main.phs:3:' in error, error
     assert 'Unavailable descriptor for Wrapper::guarded<A=int64, B=nullable<string>>' in error, error

@@ -17,7 +17,7 @@ trait Input_Requirements
 	public function owner_use(type_definition $type): void
 	{
 		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition
-			|| !Physical_Storage::owner_offsets($type) || Physical_Storage::binding_position($type, $this->binders) !== null) return;
+			|| self::local_storage($type) || !Physical_Storage::owner_offsets($type) || Physical_Storage::binding_position($type, $this->binders) !== null) return;
 		if (!$this->record && ($this->collection || $this->edges || $this->vector_output)) return;
 		$this->whole = false;
 		$this->record ??= new record_projection();
@@ -109,26 +109,31 @@ trait Input_Requirements
 		return $binder;
 	}
 
-	/** Acquire a complete compact owner at capture time. The prepared lexical
-	 * operations independently publish the providers used to read its fields. */
+	/** A lexical borrow uses the original header. A snapshot additionally needs
+	 * a complete owner descriptor and a bounded place in the enclosing frame. */
 	private function capture_owner(ast_lambda_expression $lambda, ast_closure_capture $capture): bool
 	{
 		$type = $capture->type_def();
-		if (!$this->record || $capture->by_reference
-			|| !$lambda->inferred_local() || !Generic_Policy::projected_locals()
+		if (!$this->record || !$lambda->inferred_local() || !Generic_Policy::projected_locals()
 			|| !Physical_Storage::owner_offsets($type)) return false;
 		$source = $capture->initializer->local_def();
-		$arguments = $type->source_arguments();
-		if (!$source instanceof ast_parameter_declaration || !$arguments || $arguments->collection_key() !== null) return false;
-		$element = $this->capture_provider($arguments->collection_element());
-		if (!$element?->integer()) return false;
-		if (!$this->record->capture_input($source, $this->binders)) return false;
-		$this->scratch->reserve();
-		$capture->bind_owner_element($element);
+		$slots = [];
+		foreach ($type->declaration->fields as $field) {
+			$element = $field->type_def()->element_type;
+			$slot = Physical_Storage::binding_position($element, $this->binders);
+			if ($slot === null) return false;
+			$slots[$slot] = true;
+		}
+		if ($source instanceof ast_parameter_declaration) {
+			if (!$this->record->capture_input($source, $this->binders, !$capture->by_reference)) return false;
+		} elseif (!$source || $source::class !== ast_local_declaration::class
+			|| (!$capture->by_reference && !$this->record->snapshot_value($type, $this->binders))) return false;
+		if (!$capture->by_reference) $this->scratch->reserve();
+		$capture->bind_owner_slots($slots);
 		return true;
 	}
 
-	private function owner_literal(ast_collection_expression $value): bool
+	private function owner_literal(ast_collection_literal $value): bool
 	{
 		if (!$this->record->construct_owner($value->type_def(), $this->binders))
 			return Generic_Routes::decline($value, 'element.owner_literal', __METHOD__, __LINE__);
@@ -163,6 +168,10 @@ trait Input_Requirements
 	private function projected_member(ast_field_expression $field, bool $write = false): bool
 	{
 		$base = $field->receiver;
+		if ($write && $base instanceof ast_name_expression && $base->type_def() instanceof record_type_definition
+			&& ($origin = $base->local_def()) && ($origin instanceof ast_parameter_declaration || $origin instanceof ast_closure_capture)
+			&& $this->record->split_row($base->type_def(), $this->binders))
+			return $this->record->writable_receiver_field($field, $this->binders);
 		if ($write && $base instanceof ast_this_expression) return $this->record->writable_receiver_field($field, $this->binders);
 		if (!$this->record->require_member($field, $this->binders, $write)) return false;
 		if ($base instanceof ast_name_expression) return $this->input($base);
@@ -266,21 +275,54 @@ trait Input_Requirements
 			&& $this->input($value->operand);
 	}
 
+	/** Pass the prepared row fields in declaration order. Copy every sibling for a snapshot. */
+	private function capture_row(ast_lambda_expression $lambda, ast_closure_capture $capture): bool
+	{
+		$type = $capture->type_def();
+		if (!$this->record || !$lambda->inferred_local() || !$type instanceof record_type_definition
+			|| !$this->record->split_row($type, $this->binders)) return false;
+		$source = $capture->initializer->local_def();
+		if (!$source instanceof ast_parameter_declaration && (!$source instanceof ast_local_declaration
+			|| isset($this->row_snapshots[$source->storage_id()]))) return false;
+		$slots = [];
+		foreach ($type->declaration->fields as $name => $field) {
+			$member = $field->type_def();
+			$slots[$name] = Physical_Storage::binding_position($member, $this->binders);
+			if (!$this->record->require_type($member, $this->binders)) return false;
+			if (!$capture->by_reference) {
+				$this->record->snapshot($slots[$name]);
+				$this->scratch->reserve();
+			}
+		}
+		$this->record->read($capture->initializer);
+		$capture->bind_row_slots($slots);
+		return true;
+	}
+
 	/** Publish frame-bounded snapshots, borrowed destinations and the providers needed by each closure entry. */
 	public function environment(ast_lambda_expression $value): bool
 	{
 		$this->worker_values = false;
-		if (Generic_Capabilities::symbolic($value->type_def()))
-			return Generic_Routes::decline($value, 'element.callback_signature', __METHOD__, __LINE__);
+		if (Generic_Capabilities::symbolic($value->type_def())) {
+			$signature = $value->type_def()->invocation_signature();
+			if (!$this->record || !$value->inferred_local() || $signature->reference_origin !== null
+				|| $signature->variadic_slot !== null || $value->type_def()->has_defaults)
+				return Generic_Routes::decline($value, 'element.callback_signature', __METHOD__, __LINE__);
+			foreach ($signature->inputs + ['result'=>$signature->result] as $index => $type) {
+				if (!Generic_Capabilities::symbolic($type)) continue;
+				$binder = $value->entry_providers[$index] ?? null;
+				if (!$binder?->element() || !$this->record->require_type($type, $this->binders))
+					return Generic_Routes::decline($value, 'element.callback_signature', __METHOD__, __LINE__);
+			}
+		}
 		if ($value->type_def()->borrows_receiver)
 			return Generic_Routes::decline($value, 'element.callback_environment', __METHOD__, __LINE__);
 		foreach ($value->captures as $capture) {
 			if (Generic_Capabilities::symbolic($capture->type_def())) {
-				if ($this->capture_owner($value, $capture)) continue;
+				if ($this->capture_owner($value, $capture) || $this->capture_row($value, $capture)) continue;
 				$provider = $capture->provider;
-				// Opaque values require a guarded, frame-bounded descriptor copy.
-				$lexical = $value->inferred_local();
-				if (!$provider || !$this->record || (!$provider->integer() && (!$lexical || $capture->by_reference))
+				// An owned environment acquires a snapshot. Only a scoped entry can keep the live slot.
+				if (!$provider || !$this->record || ($capture->by_reference && !$value->inferred_local())
 					|| !$this->record->require_type($provider->parameter, $this->binders))
 					return Generic_Routes::decline($capture, 'element.callback_environment', __METHOD__, __LINE__);
 				if ($capture->by_reference) {

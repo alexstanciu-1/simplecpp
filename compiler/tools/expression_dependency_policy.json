@@ -9,6 +9,140 @@
   ],
   "exceptions": [
     {
+      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "category": "contract",
+      "reason": "Only a receiver write marks the receiver when selecting an exact field destination for a split row.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/generic_operations/shared_environments.py",
+      "sites": [
+        [
+          "record_projection::writable_receiver_field",
+          "dispatch",
+          {
+            "ast_this_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "contract",
+      "reason": "Bind the fields of a lexical row capture to an established parameter or split local. A value capture acquires all siblings.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/generic_operations/shared_environments.py",
+      "sites": [
+        [
+          "Input_Requirements::capture_row",
+          "dispatch",
+          {
+            "ast_local_declaration": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Input_Requirements::capture_row",
+          "typed",
+          {
+            "ast_closure_capture": 1,
+            "ast_lambda_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/elements.php",
+      "category": "producer",
+      "reason": "Resolve an already selected writable argument through the call slot permutation for shared and lexical invocations.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/generic_operations/shared_callable_entries.py",
+      "sites": [
+        [
+          "Lowered_Elements::argument_destination",
+          "typed",
+          {
+            "ast_call_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/operation_requirements.php",
+      "category": "producer",
+      "reason": "A closure parameter belongs to its own call frame. Its index cannot mark the enclosing parameter as written.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/generic_operations/shared_callable_entries.py",
+      "sites": [
+        [
+          "operation_requirements::write_parameter",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "operation_requirements::write_parameter",
+          "dispatch",
+          {
+            "ast_lambda_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "contract",
+      "reason": "Symbolic entries require a value result until the invocation can retain the native reference origin.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/generic_operations/shared_callable_entries.py",
+      "sites": [
+        [
+          "Input_Requirements::environment",
+          "access",
+          {
+            "reference_origin": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "contract",
+      "reason": "An inferred lexical closure can borrow a live local header or take an independent snapshot after verifying all owner slots.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/generic_operations/shared_collection_captures.py",
+      "sites": [
+        [
+          "Input_Requirements::capture_owner",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "scope": "Lowered_Field_Places::row_argument",
+      "rule": "typed",
+      "reference": "ast_expression",
+      "count": 1,
+      "category": "producer",
+      "reason": "Acquire the evaluated fields of a projected value argument into a guarded row before transferring cleanup to the complete row.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/generic_operations/shared_composed_returns.py"
+    },
+    {
+      "file": "compiler/03_parse/structures/structs.php",
+      "scope": "ast_field_expression::ordinary_storage",
+      "rule": "access",
+      "reference": "field_access",
+      "count": 1,
+      "category": "producer",
+      "reason": "A settled temporary owner supplies the concrete field layout while retaining its prepared lifetime.",
+      "contract": "compiler/docs/ast_model.md",
+      "fixture": "compiler/tests/generic_operations/shared_owner_returns.py"
+    },
+    {
       "file": "compiler/04_analyze/prepare/functions.php",
       "scope": "Function_Preparation::expression",
       "rule": "dispatch",
@@ -28333,7 +28467,7 @@
           "dispatch",
           {
             "ast_block": 1,
-            "ast_closure_capture": 2
+            "ast_closure_capture": 3
           }
         ],
         [
@@ -29160,7 +29294,8 @@
           "dispatch",
           {
             "ast_call_expression": 1,
-            "ast_collection_expression": 3,
+            "ast_collection_expression": 1,
+            "ast_collection_literal": 2,
             "ast_function_body": 2,
             "ast_local_declaration": 2,
             "ast_name_expression": 7,
@@ -34650,14 +34785,14 @@
           }
         ],
         [
-          "Lowered_Elements::forward_destinations",
+          "Lowered_Elements::argument_destination",
           "access",
           {
             "local_binding": 1
           }
         ],
         [
-          "Lowered_Elements::forward_destinations",
+          "Lowered_Elements::argument_destination",
           "dispatch",
           {
             "ast_name_expression": 1
@@ -34998,7 +35133,7 @@
           "dispatch",
           {
             "ast_call_expression": 1,
-            "ast_collection_expression": 1
+            "ast_collection_literal": 1
           }
         ],
         [
@@ -36609,8 +36744,8 @@
           "Storage_Stability::payload",
           "dispatch",
           {
-            "ast_this_expression": 1,
-            "ast_parameter_declaration": 1
+            "ast_parameter_declaration": 1,
+            "ast_this_expression": 1
           }
         ]
       ]
@@ -37417,17 +37552,6 @@
       "fixture": "compiler/tests/generic_operations/shared_environments.py"
     },
     {
-      "file": "compiler/05_backend/lowering/elements.php",
-      "scope": "Lowered_Elements::destination_provider",
-      "rule": "dispatch",
-      "reference": "ast_closure_capture",
-      "count": 1,
-      "category": "contract",
-      "reason": "Publish lexical capture identity and distinguish the declaring parameter, nested reference destination and independent owner snapshot.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_environments.py"
-    },
-    {
       "file": "compiler/04_analyze/prepare/generic_requirements.php",
       "scope": "Generic_Requirements::source",
       "rule": "typed",
@@ -37471,21 +37595,21 @@
           "Call_Requirements::invocation",
           "access",
           {
-            "local_binding": 2
+            "local_binding": 3
           }
         ],
         [
           "Call_Requirements::invocation",
           "dispatch",
           {
-            "ast_call_expression": 7,
+            "ast_call_expression": 8,
             "ast_construction_expression": 1,
             "ast_index_expression": 1,
             "ast_local_binding": 1,
-            "ast_local_declaration": 1,
-            "ast_name_expression": 4,
+            "ast_local_declaration": 2,
+            "ast_name_expression": 5,
             "ast_ownership_expression": 1,
-            "ast_parameter_declaration": 3,
+            "ast_parameter_declaration": 4,
             "ast_writable_element": 1
           }
         ],
@@ -37493,7 +37617,7 @@
           "Call_Requirements::projected_call",
           "access",
           {
-            "local_binding": 6
+            "local_binding": 5
           }
         ],
         [
@@ -37503,7 +37627,7 @@
             "ast_call_expression": 3,
             "ast_field_expression": 2,
             "ast_function_declaration": 1,
-            "ast_index_expression": 2,
+            "ast_index_expression": 1,
             "ast_local_declaration": 1,
             "ast_name_expression": 3,
             "ast_ownership_expression": 1,
@@ -37720,7 +37844,7 @@
           "Input_Requirements::owner_literal",
           "typed",
           {
-            "ast_collection_expression": 1
+            "ast_collection_literal": 1
           }
         ],
         [
@@ -37889,8 +38013,10 @@
           "Input_Requirements::projected_member",
           "dispatch",
           {
+            "ast_closure_capture": 1,
             "ast_index_expression": 1,
-            "ast_name_expression": 2,
+            "ast_name_expression": 3,
+            "ast_parameter_declaration": 1,
             "ast_this_expression": 1
           }
         ],
@@ -38261,9 +38387,11 @@
           "dispatch",
           {
             "ast_call_expression": 1,
-            "ast_collection_expression": 3,
+            "ast_collection_expression": 2,
+            "ast_collection_literal": 1,
             "ast_index_expression": 1,
             "ast_keyed_collection_expression": 1,
+            "ast_lambda_expression": 1,
             "ast_struct_default": 1
           }
         ],
@@ -38316,7 +38444,7 @@
           "dispatch",
           {
             "ast_call_expression": 2,
-            "ast_collection_expression": 1,
+            "ast_collection_literal": 1,
             "ast_index_expression": 2,
             "ast_local_declaration": 2,
             "ast_name_expression": 3,

@@ -88,6 +88,8 @@ final class operation_requirements
 	/** A write through a forwarded reference has the same obligation as a local assignment. */
 	public function write_parameter(ast_parameter_declaration $parameter): void
 	{
+		// Lexical parameters belong to the invocation frame, not the enclosing declaration.
+		if ($parameter->parent instanceof ast_lambda_expression) return;
 		if ($parameter->mode === passing_mode::value && !isset($this->writes[$parameter->id])) $this->scratch->reserve();
 		$this->writes[$parameter->id] = true;
 	}
@@ -140,7 +142,7 @@ final class operation_requirements
 	public static function ordinary_result(type_definition $type, bool $pending = false): bool
 	{
 		if ($type->return_behavior() !== return_behavior::value || Physical_Storage::direct_field_word($type)
-			|| (!$pending && Physical_Storage::binding_position($type, []) !== null) || Collection_Roles::mask($type)) return false;
+			|| (!$pending && Physical_Storage::binding_position($type, []) !== null)) return false;
 		$payload = $type->result_protocol()?->payload_type ?? Resolved_Value::payload($type);
 		return $payload && self::local_storage($payload);
 	}
@@ -152,7 +154,8 @@ final class operation_requirements
 		if (Generic_Capabilities::symbolic($type)) return false;
 		if (Physical_Storage::normalized_word_slot($type)) return true;
 		if (Physical_Storage::binding_position($type, []) !== null) return false;
-		return Resolved_Value::record_layout($type) === $type && !Collection_Roles::mask($type);
+		return Resolved_Value::record_layout($type) === $type
+			|| (Resolved_Value::record_owner($type) && Type_Resolution::lexical_value_transport($type));
 	}
 
 	/** Closed local values use the same storage as in an ordinary function.

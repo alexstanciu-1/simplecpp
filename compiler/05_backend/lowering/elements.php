@@ -310,6 +310,7 @@ trait Lowered_Elements
 	/** A shared body with a fixed result or no result can have no result binder. */
 	private function result_binder(): ?type_definition
 	{
+		if ($this->lexical_result) return $this->lexical_result;
 		$slot = $this->function->signature->shared->result;
 		return $slot === null ? null : ($this->binders[$slot] ?? null);
 	}
@@ -354,20 +355,24 @@ trait Lowered_Elements
 	/** Locals and private copies have canonical storage. A reference keeps the caller's slot. */
 	private function destination_provider(ast_local_binding $local): ?string
 	{
-		if ($local instanceof ast_closure_capture) return $this->capture_destinations[spl_object_id($local)] ?? null;
-		return $local instanceof ast_parameter_declaration && $local->mode === passing_mode::reference ? "slot$local->id" : null;
+		if (isset($this->capture_destinations[spl_object_id($local)])) return $this->capture_destinations[spl_object_id($local)];
+		return $local instanceof ast_parameter_declaration && isset($this->function->signature->shared->destinations[$local->id]) ? "slot$local->id" : null;
+	}
+
+	/** Forward the actual write policy without reevaluating a named argument. */
+	private function argument_destination(ast_call_expression $site, int $index /** uint32 */): string
+	{
+		$argument = $site->arguments[isset($site->named) ? array_search($index, $site->named->slots, true) : $index];
+		$local = $argument instanceof ast_name_expression ? $argument->local_binding() : null;
+		$source = $local ? $this->destination_provider($local) : null;
+		return $source ?? $this->iteration_destination($local) ?? $this->element_descriptor($argument->type_def());
 	}
 
 	/** Forward a live caller slot through an arbitrary parameter permutation.
 	 * @param list<string|lowered_descriptor|null> $providers @return list<string|lowered_descriptor|null> */
 	private function forward_destinations(ast_call_expression $site, shared_generic_plan $plan, array $providers): array
 	{
-		foreach ($plan->destinations as $index => $_) {
-			$argument = $site->arguments[isset($site->named) ? array_search($index, $site->named->slots, true) : $index];
-			$local = $argument instanceof ast_name_expression ? $argument->local_binding() : null;
-			$source = $local ? $this->destination_provider($local) : null;
-			$providers[] = $source ?? $this->iteration_destination($local) ?? $this->element_descriptor($argument->type_def());
-		}
+		foreach ($plan->destinations as $index => $_) $providers[] = $this->argument_destination($site, $index);
 		return $providers;
 	}
 
@@ -564,6 +569,10 @@ trait Lowered_Elements
 			return;
 		}
 		if ($value instanceof ast_call_expression && !$value->ordinary_dispatch() && ($callback = $value->callable_binding())) {
+			if (($this->locals[spl_object_id($callback)] ?? null) instanceof lowered_closure) {
+				$this->scoped(fn() => $this->call($value, $to));
+				return;
+			}
 			$this->scoped(function () use ($callback, $value, $to) {
 				$arg = $value->arguments[0];
 				$input = $callback->type_def()->input_mode(0) === passing_mode::value ? $this->element_acquire($arg) : $this->reference($arg);

@@ -548,7 +548,7 @@ final class Preparation
 				$next = $statement->value?->completion() === return_behavior::no_continuation
 					? statement_completion::throws : statement_completion::returns;
 				if ($this->requirements && !$this->enclosing_lambda)
-					$this->require_operation($statement, 'return delivery', fn() => $this->requirements->return_operation($statement));
+					$this->require_operation($statement, 'return delivery', fn() => $this->requirements->return_operation($statement, $function->return_type_def()));
 				elseif ($statement->value) $this->publish_input($statement->value);
 			}
 			else {
@@ -5719,8 +5719,15 @@ final class Preparation
 		$scope->local_frames = [$locals];
 		$scope->enclosing_lambda = $lambda;
 		// A lexical body contributes call edges to its enclosing shared definition.
-		$projected = $this->requirements && array_any($lambda->captures,
-			static fn($capture) => Generic_Capabilities::symbolic($capture->type_def()));
+		$entry = [];
+		if ($this->requirements) {
+			foreach ($inputs + ['result'=>$result] as $index => $type) {
+				if ($provider = $this->requirements->capture_provider($type)) $entry[$index] = $provider;
+			}
+			$lambda->bind_entry($entry);
+		}
+		$projected = $this->requirements && ($entry || array_any($lambda->captures,
+			static fn($capture) => Generic_Capabilities::symbolic($capture->type_def())));
 		if ($projected) {
 			$scope->requirements = $this->requirements;
 		}
@@ -5966,8 +5973,8 @@ final class Preparation
 				$this->dependencies?->closure_call($this->enclosing_lambda ?? $this->owner, $target);
 				if (Generic_Policy::projected_locals() && $call->qualifier === call_qualifier::local
 					&& !$type->has_defaults && $signature->variadic_slot === null && $signature->reference_origin === null
-					&& Type_Resolution::lexical_word_transport($signature->result)
-					&& array_all($signature->inputs, Type_Resolution::lexical_word_transport(...))
+					&& Type_Resolution::lexical_value_transport($signature->result)
+					&& array_all($signature->inputs, Type_Resolution::lexical_value_transport(...))
 					&& Type_Resolution::lexical_capture_transport($target)) {
 					$target->settle_lexical_capture_call();
 				}

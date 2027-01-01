@@ -15,7 +15,13 @@ FIELDS = 'kind file scope item lines status disposition replacement_owner phase 
 MODES = set('whole record collection callbacks vector_output fixed_result ordinary_result storage_only table_only projected_relay optional equality key_snapshot staged_scratch'.split())
 PLAN = MODES | set('inputs result worker_values shapes snapshots edges cost writes destinations relay_slots ranges scratch_limit replacement_snapshots needs uses callees'.split())
 INPUT = re.compile(r'\b(ordinary_parameter|ordinary_input|ordinary_input_place|ordinary_input_storage|fixed_references|staged_record_boundary|observable_staging_copy|move_staged_arguments)\b')
-CAPTURE = re.compile(r'\b(bind_provider|bind_owner_element|owner_element|inferred_local|capture_provider|capture_owner|capture_input|captured_integer_word|capture_destinations|destination_provider(?=\()|scratch_bytes|lexical_storage|lexical_projections|lowered_capture_descriptor)\b')
+CAPTURE = re.compile(
+    r'\b(bind_provider|bind_owner_element|owner_element|bind_owner_slots|owner_slots|bind_row_slots|row_slots|'
+    r'split_row|bind_entry|entry_providers|'
+    r'reference_slots|argument_destination|lexical_result|element_captures|capture_descriptors|capture_storage|'
+    r'retire_capture|owned_value_capture|lexical_owner_slots|inferred_local|capture_provider|capture_owner|capture_input|captured_integer_word|'
+    r'capture_destinations|destination_provider(?=\()|scratch_bytes|lexical_storage|lexical_projections|'
+    r'lowered_capture_descriptor)\b')
 RELAY = re.compile(r'\b(owner_inputs|borrows_owner|owner_descriptor|forward_owner)\b')
 ACCESS = re.compile(r'\??->(\w+)')
 RECEIVER = re.compile(r'(\$?\w+)(?:\[[^]]+\])?$')
@@ -77,11 +83,14 @@ def discover(root=ROOT):
                     add('input', item)
             if file.startswith(('03_parse/', '04_analyze/', '05_backend/lowering/', '05_backend/emit_llvm_2/')):
                 for item in CAPTURE.findall(line):
+                    # Generator owner_slots indexes suspended locals, independent of closure captures.
+                    if item == 'owner_slots' and owner == 'lowered_generator':
+                        continue
                     if not (owner in PRODUCERS and METHOD.match(line)):
                         place = owner if re.match(r'^\s*private [^;]*?\$' + item + r'\b', line) else scope
                         sites['capture', file, place, item].add(number)
                 if (owner == 'ast_closure_capture' and ('$provider' in line or '$this->provider' in line)
-                        or re.search(r'(?:\$capture|\$origin|->captures\[0\])->provider\b', line)):
+                        or re.search(r'(?:\$capture|\$binding|\$origin|->captures\[0\])->provider\b', line)):
                     add('capture', 'provider')
             if owner in ('generic_call_edge', 'shared_generic_plan', 'record_projection'):
                 for item in RELAY.findall(line):
@@ -192,7 +201,7 @@ def check():
             seen.add(key)
             counts[row['kind']] += 1
             if (row['disposition'] not in 'remove publish resolve preserve optimize investigate'.split()
-                    or not re.fullmatch('EC0[2-8]', row['phase'])
+                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-7])', row['phase'])
                     or row['status'] not in ('live', 'retired')
                     or not re.fullmatch(r'[1-9]\d*(,[1-9]\d*)*', row['lines'])):
                 errors.append(f'{n}: invalid classification {key}')

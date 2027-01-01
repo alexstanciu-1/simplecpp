@@ -619,7 +619,7 @@ trait Lowered_Collections
 		$receiver = $target->receiver;
 		$type = $receiver->member_type();
 		$element = $target->type_def();
-		if ($store && $this->integer_element($element) && $this->function->signature->shared->record) {
+		if ($store && $this->integer_element($element) && ($this->function->signature->shared?->record || $this->function->lexical_projections)) {
 			$key = $this->function->place();
 			$this->function->store($key, $this->value($target->index));
 			$read = function () use ($key, $target, $element) {

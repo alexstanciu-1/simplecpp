@@ -23,7 +23,7 @@ $source = <<<'PHS'
 data struct Table<K> where K:HashKey {
     private sparse_buffer<K> $items;
     public function count_key(K $key, int $start):int {
-        $read_key = fn(int $ignored):K => $key;
+        $read_key = fn(int $ignored=0):K => $key;
         $count = 0; $i = $start;
         while ($i > 0) {
             $item = __runtime_sparse_read($this->items, $i - 1);
@@ -36,7 +36,7 @@ data struct Table<K> where K:HashKey {
 return 8;
 PHS;
 
-// The symbolic capture ends physical collection before the loop. Sparse reads still borrow the key.
+// The defaulted symbolic entry ends physical collection before the loop. Sparse reads still borrow the key.
 $file = sparse_context($source);
 $family = array_find($file->declaration_nodes, static fn($node) => $node instanceof ast_generic_record_declaration);
 $method = $family->methods['count_key']->shared_body;

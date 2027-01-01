@@ -95,6 +95,9 @@ final class Llvm2_Return
 	public static function layout(scalar_signature $s, ?string $direct_record = null): self
 	{
 		if ($s->uses_element_result()) return self::direct(true);
+		// A lexical entry has no shared plan. Its caller lends an inactive element
+		// slot as the first argument and arms cleanup only after a zero status.
+		if ($s->output === 'element') return new self(null, true);
 		if ($s->return_origin !== null) return new self('ptr');
 		if (lowered_word_result::tryFrom($s->output) !== null) return self::compact_word();
 		if (isset(lowered_layout::INDIRECT_PAYLOADS[$s->output])) return self::text_result();

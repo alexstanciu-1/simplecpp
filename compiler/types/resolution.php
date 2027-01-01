@@ -405,7 +405,11 @@ final class Type_Resolution
 		if ($lambda->type_def()->borrows_receiver) return false;
 		foreach ($lambda->captures as $capture) {
 			$type = $capture->type_def();
+			if ($lambda->inferred_local() && $type instanceof record_type_definition && $type->declaration->is_data
+				&& Element_Provider::writable_product($type) && ($capture->by_reference || $type->supports_value_copy())
+				&& array_all($type->declaration->fields, static fn($field) => self::lexical_value_transport($field->type_def()))) continue;
 			if ($capture->by_reference) {
+				if ($lambda->inferred_local() && self::authored_value_call_collection($type)) continue;
 				if (!self::lexical_value_transport($type)) return false;
 			} elseif (!$type->supports_value_copy()
 				|| (!self::lexical_value_transport($type) && !self::authored_value_call_collection($type))) return false;
@@ -913,10 +917,12 @@ final class Type_Resolution
 	private static function source_collection_result_site(ast_type_reference $syntax): bool
 	{
 		$owner = $syntax->parent;
-		return $owner instanceof ast_local_declaration
-			|| ($owner instanceof ast_function_declaration && $syntax === $owner->return_type_reference
-				&& !$owner->exported && !$owner->is_async && !$owner->returns_reference && !$owner->generic_parameters
-				&& !$owner->parent instanceof ast_method_owner && $owner->optional_body() !== null);
+		if ($owner instanceof ast_local_declaration) return true;
+		if (!$owner instanceof ast_function_declaration || $syntax !== $owner->return_type_reference) return false;
+		// A generic instance has only a signature here. Its declaration owns the executable body.
+		$producer = $owner->generic_origin ?? $owner;
+		return !$producer->exported && !$producer->is_async && !$producer->returns_reference
+			&& !$producer->parent instanceof ast_method_owner && $producer->optional_body() !== null;
 	}
 
 	private static function collection_origin(symbol_entry $entry, string $family): ast_generic_record_declaration

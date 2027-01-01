@@ -17,11 +17,12 @@ enum owner_opcode: string
 /** Construct an ownership slot. Assignment publishes the new control before releasing the old one. */
 final class lowered_owner_write implements lowered_operation
 {
+	/** @param array<string,string> $capture_descriptors Owned tail fields mapped to incoming descriptor names. */
 	public function __construct(public private(set) scalar_place $slot, public private(set) owner_opcode $op, public private(set) ?scalar_place $source,
 		public private(set) ?lowered_destructor $drop,
 		public private(set) bool $initialize, public private(set) ?scalar_place $initial_value = null,
 		public private(set) ?string $allocated_type = null, public private(set) ?lowered_layout $default_layout = null,
-		public private(set) bool $constructing = false)
+		public private(set) bool $constructing = false, public private(set) array $capture_descriptors = [])
 	{
 	}
 

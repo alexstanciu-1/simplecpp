@@ -140,6 +140,7 @@ final class lowered_layout
 	 * @param ?string $sentinel_result_service Capability for an aggregate using an ordinary alternative word.
 	 * @param ?lowered_slot_layout $scalar_union_slot Prepared whole-slot geometry for the qualified scalar overlay.
 	 * @param ?lowered_slot_layout $cooperative_record_slot Whole-slot geometry of a qualified direct inline task value.
+	 * @param array<string,string> $element_captures Owned tail fields mapped to their descriptor slots.
 	 * @param ?int $tagged_text_empty_case The inactive tag of the prepared single text slot.
 	 */
 	public function __construct(string $name, array $fields, array $slots = [], array $sequence_elements = [],
@@ -153,7 +154,7 @@ final class lowered_layout
 		public private(set) array $root_exception_fields = [], public private(set) ?string $aggregate_transport_service = null,
 		public private(set) ?string $sentinel_result_service = null, public private(set) ?lowered_slot_layout $scalar_union_slot = null,
 		public private(set) ?lowered_slot_layout $cooperative_record_slot = null,
-		public private(set) ?int $tagged_text_empty_case /** int64 */ = null)
+		public private(set) ?int $tagged_text_empty_case /** int64 */ = null, public private(set) array $element_captures = [])
 	{
 		if ($provider) {
 			$physical = $fields;
@@ -353,7 +354,7 @@ final class lowered_layout
 	/** A heap payload with shared handles also needs its fields initialized before publication. */
 	public function needs_owner_initialization(): bool
 	{
-		return $this->has_native_fields() || in_array('shared', $this->fields, true);
+		return $this->element_captures || $this->has_native_fields() || in_array('shared', $this->fields, true);
 	}
 
 	/** Heap fields with language-level cleanup must be destroyed in member order. */
@@ -387,7 +388,7 @@ final class lowered_layout
 	public function release_fields(array $layouts): \Generator
 	{
 		foreach (array_reverse($this->fields, true) as $field => $kind) {
-			if (isset($this->owned_subobjects[$field]) || ($field === self::BASE && $this->owned_base)
+			if (isset($this->element_captures[$field]) || isset($this->owned_subobjects[$field]) || ($field === self::BASE && $this->owned_base)
 				|| ($layouts[$kind]->managed_value ?? false) || $this->native_field($field)
 				|| in_array($kind, ['shared', 'weak'], true)) yield $field => $kind;
 		}

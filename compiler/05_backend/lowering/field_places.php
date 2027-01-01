@@ -25,6 +25,7 @@ trait Lowered_Field_Places
 	/** @var array<string,physical_projection> Ordered signature of this body, including parameter overrides. */
 	private array $body_projections = [];
 	private ?record_projection $lexical_storage = null;
+	private ?type_definition $lexical_result = null;
 	/** @var array<int|string,type_definition> Canonical parameters and their nested positions. */
 	private array $binders = [];
 	/** @var array<string,ast_function_declaration> Current publication, independent of cached call syntax. */
@@ -52,7 +53,7 @@ trait Lowered_Field_Places
 	/** Reuse the addressable local layout on both sides of the projected call. */
 	private function ordinary_input_storage(type_definition $type): string
 	{
-		return Lowered_Declarations::addressable_word($type) ?? Lowered_Declarations::scalar_storage($type)
+		return Lowered_Declarations::retained_owner($type)?->value ?? Lowered_Declarations::addressable_word($type) ?? Lowered_Declarations::scalar_storage($type)
 			?? $this->declarations->layout($type, $this->function, true)->name;
 	}
 
@@ -61,6 +62,7 @@ trait Lowered_Field_Places
 	{
 		if ($mode !== passing_mode::value && $value->access->can_borrow(true)) return $this->reference($value);
 		if ($mode === passing_mode::reference) Scalar_Lowering::unsupported($value);
+		if ($owner = Lowered_Declarations::retained_owner($type)) return $this->owner_snapshot($owner, $value, $conversion);
 		if (Resolved_Value::record_layout($type) === $type) return $this->snapshot_record($type, $value);
 		$place = $this->function->place($this->ordinary_input_storage($type));
 		$this->function->store($place, $this->word_operand($type, $value, $conversion));
@@ -111,7 +113,7 @@ trait Lowered_Field_Places
 		else $this->function->instructions[] = new lowered_owner_construct($slot, owner: $type);
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
 		++$this->next_guard;
-		if ($initializer instanceof ast_collection_expression && $initializer->record_call->initializers) {
+		if ($initializer instanceof ast_collection_literal && $initializer->record_call?->initializers) {
 			$fields = $this->owner_fields($type, $slot);
 			foreach ($initializer->record_call->initializers as $call) {
 				$this->scoped(fn() => $this->forward_places($call, [], null, $fields));
@@ -187,7 +189,7 @@ trait Lowered_Field_Places
 		$storage = $type->signed_word_scalar() ? 'i64' : (Lowered_Declarations::owned_text_storage($type) ?? 'element');
 		$address = $this->function->temporary_place($storage);
 		$slot = Physical_Storage::binding_position($base->type_def(), $this->binders);
-		$member = $this->function->signature->shared->record->member_provider($slot, $field->field);
+		$member = ($this->function->signature->shared?->record ?? $this->lexical_storage)->member_provider($slot, $field->field);
 		$this->function->instructions[] = new lowered_owner_member($row, $member, $address, $write ? null : $this->descriptor_for($field->type_def()));
 		return $address;
 	}
@@ -303,6 +305,34 @@ trait Lowered_Field_Places
 			$this->function->forwarded_storage[$place->name] = $d;
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::commit, $target[$name], $place, $d);
 		}
+	}
+
+	/** Assemble an independent argument from already evaluated field places. Each acquired
+	 * field is guarded until the whole row can take over its cleanup. */
+	private function row_argument(ast_expression $argument): scalar_place
+	{
+		$type = $argument->type_def();
+		$slot = Physical_Storage::binding_position($type, $this->binders);
+		$record = $this->function->signature->shared->record;
+		$descriptor = $this->descriptor_for($type);
+		$row = $this->function->place('element');
+		$this->function->forwarded_storage[$row->name] = $descriptor;
+		$source = $this->field_source($argument);
+		$this->scoped(function () use ($row, $slot, $record, $type, $source) {
+			foreach ($type->declaration->fields as $name => $field) {
+				$member = $record->member_provider($slot, $name);
+				$address = $this->function->temporary_place('element');
+				$this->function->instructions[] = new lowered_owner_member($row, $member, $address);
+				$target = new scalar_place($address->name, 'element', aggregate: $row);
+				$d = $this->descriptor_for($field->type_def());
+				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $target, $source[$name], $d, member: $member);
+				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $target);
+				++$this->next_guard;
+			}
+		}, $row);
+		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $row);
+		++$this->next_guard;
+		return $row;
 	}
 
 	/** Publish all result fields together after successful acquisition. @param array<string,scalar_place> $out */
@@ -431,9 +461,13 @@ trait Lowered_Field_Places
 				$owners[$slot] = $this->locals[spl_object_id($argument->local_binding())] ?? null;
 			}
 			if ($argument instanceof ast_name_expression && $argument->local_binding() instanceof ast_local_declaration
-				&& Resolved_Value::record_layout($argument->type_def()) === $argument->type_def() && isset($this->locals[spl_object_id($argument->local_binding())])
+				&& Resolved_Value::record_layout($argument->type_def()) === $argument->type_def()
 				&& $owner->parameters[$slot]->type_def() instanceof generic_parameter_type) {
-				$ordered[$slot] = $this->reference($argument);
+				if (!isset($this->locals[spl_object_id($argument->local_binding())])) $ordered[$slot] = $this->row_argument($argument);
+				else {
+					$place = $this->reference($argument);
+					$ordered[$slot] = $borrow ? $place : $this->copy_leaf($place, $argument->type_def());
+				}
 				continue;
 			}
 			if ($argument->type_def() instanceof record_type_definition) $ordered[$slot] = $borrow ? $this->field_source($argument) : $this->acquire_fields($argument);

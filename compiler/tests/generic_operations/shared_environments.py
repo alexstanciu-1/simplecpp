@@ -1,6 +1,4 @@
 """Qualify capture snapshots, scoped borrows and escaping environments on Runtime 2."""
-from dataclasses import replace
-
 from shared_cases import Probe, comparisons
 from shared_comparisons import main
 
@@ -16,19 +14,6 @@ function twice(callback_view<void> $f):void {once($f);once($f);}
 ROW = 'data struct Row<T> {public T $value; public string $tag;} '
 ROW_ENTRY = '$r Row<int>={value:2,tag:"managed text beyond inline storage"};echo probe<int>($r),"|",$r->value;'
 ESCAPE = 'Owned callable cannot erase a borrowed environment'
-# Distinguish the shared preparation boundary from unsupported concrete storage.
-SHARED_GAPS = {
-    'vector_reference': 'element.callback_environment',
-    'row_value': 'element.callback_environment',
-    'row_reference': 'element.unbound_operation',
-}
-
-
-def expected(case):
-    if case.name in SHARED_GAPS:
-        reason = SHARED_GAPS[case.name] if case.mode == 'shared' else 'Unavailable in runtime_2: closures'
-        return replace(case, reason=reason)
-    return case
 
 
 def owner_relays():
@@ -70,7 +55,7 @@ def owner_relays():
                                parameters='vector<T> &$a', main='$a vector<int>=[2];echo probe<int>($a),"|",$a[0];')
 
 
-PROGRAMS = (
+CASES = (
     *owner_relays(),
     *comparisons('integer', '', [
         Probe('value', '$f=fn():int=>(int)$z;return $f();', '2'),
@@ -139,20 +124,37 @@ PROGRAMS = (
             return $f();
         ''', '3|3'),
     ], parameters='vector<T> &$a', main='$a vector<int>=[2];echo probe<int>($a),"|",$a[0];'),
+    *comparisons('record', 'data struct Pair<T> {public T $value; public int $n;} ', [
+        Probe('row_fixed', '$f=fn():int=>$r->n;return $f();', '7'),
+    ], parameters='Pair<T> &$r', main='$r Pair<int>={value:2,n:7};echo probe<int>($r);'),
+    *comparisons('record', ROW, [
+        Probe('row_narrow', """
+            $f=function() use (&$r):int {$r->value++;return (int)$r->value;};
+            return $f();
+        """, '3|3'),
+    ], parameters='Row<T> &$r', type_arguments=('byte',),
+       main=ROW_ENTRY.replace('Row<int>', 'Row<byte>').replace('probe<int>', 'probe<byte>')),
     *comparisons('record', ROW, [
         Probe('row_field', '$saved=$r->value;$f=fn():int=>(int)$saved;return $f();', '2|2'),
         Probe('row_word', '$saved=(int)$r->value;$f=fn():int=>$saved;return $f();', '2|2'),
     ], parameters='const Row<T> &$r', main=ROW_ENTRY),
     *comparisons('record', ROW, [
         Probe('row_value', '$f=fn():int=>(int)$r->value;$r->value++;return $f();', '2|3'),
+        Probe('row_text', """
+            $f=function() use ($r):int {echo $r->tag;return (int)$r->value;};
+            return $f();
+        """, 'managed text beyond inline storage2|2'),
+        Probe('row_throw', """
+            $f=function() use (&$r):int {$r->value++;throw new Exception("stop");};
+            try {return $f();} catch(Exception $e){return 9;}
+        """, '9|3'),
+        Probe('row_mixed', '$n=4;$f=fn():int=>$n+(int)$r->value;$n++;$r->value++;return $f();', '6|3'),
         Probe('row_reference', '''
             $f=function() use (&$r):int {$r->value++;return (int)$r->value;};
             return $f();
         ''', '3|3'),
     ], parameters='Row<T> &$r', main=ROW_ENTRY),
 )
-
-CASES = tuple(map(expected, PROGRAMS))
 
 
 if __name__ == '__main__':

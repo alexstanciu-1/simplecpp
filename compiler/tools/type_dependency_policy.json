@@ -7,6 +7,88 @@
     ],
     "exceptions": [
         {
+            "file": "compiler/types/resolution.php",
+            "category": "physical",
+            "reason": "Check every field of a lexical data record for synchronous transfer and require copy support for a snapshot.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/shared_environments.py",
+            "sites": [
+                [
+                    "Type_Resolution::lexical_capture_transport",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "A split data row requires field bindings and a writable layout without inherited storage.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/shared_environments.py",
+            "sites": [
+                [
+                    "record_projection::split_row",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "category": "physical",
+            "reason": "A captured product requires a resolved field layout for each snapshot or live destination.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/shared_environments.py",
+            "sites": [
+                [
+                    "Input_Requirements::capture_row",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Input_Requirements::projected_member",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/ownership.php",
+            "category": "physical",
+            "reason": "Owned Element captures require a fresh shared environment and one descriptor per captured payload.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/shared_owned_captures.py",
+            "sites": [
+                [
+                    "Llvm2_Ownership::acquire",
+                    "name",
+                    {
+                        "shared": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "scope": "record_projection::materialize_row",
+            "rule": "hint",
+            "reference": "record_type_definition",
+            "count": 1,
+            "category": "physical",
+            "reason": "Require a writable data product with a known offset and leaf descriptor for each field of the private argument row.",
+            "contract": "specs/native_abi.md",
+            "fixture": "compiler/tests/generic_operations/shared_composed_returns.py"
+        },
+        {
             "file": "compiler/04_analyze/prepare/record_projection.php",
             "category": "physical",
             "reason": "Qualify the substituted record member geometry and normalization against the declared field ordinal.",
@@ -15988,6 +16070,7 @@
                     {
                         "bool": 1,
                         "callback_view": 2,
+                        "element": 1,
                         "exception": 1,
                         "nullable_string": 5,
                         "segment": 1,
@@ -23497,7 +23580,7 @@
                     "instanceof",
                     {
                         "dense_storage_type": 2,
-                        "record_type_definition": 2
+                        "record_type_definition": 3
                     }
                 ],
                 [

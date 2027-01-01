@@ -1144,10 +1144,16 @@ final class Llvm2_Renderer
 		throw new \RuntimeException('runtime_2 unsupported operation ' . $step::class);
 	}
 
+	/** An owned capture field points into the control's tail. All other fields are inline. */
 	private function record_projection(lowered_projection $step): string
 	{
 		$type = $this->record_type($step->layout);
-		return "  %{$step->result->name} = getelementptr $type, ptr %{$step->base->name}, i32 0, i32 $step->index\n";
+		$place = '%' . $step->result->name;
+		$address = "getelementptr $type, ptr %{$step->base->name}, i32 0, i32 $step->index";
+		if (isset($step->layout->element_captures[$step->field])) {
+			return "  $place.slot = $address\n  $place = load ptr, ptr $place.slot\n";
+		}
+		return "  $place = $address\n";
 	}
 
 	/** Share one ABI between declarations, definitions and calls.

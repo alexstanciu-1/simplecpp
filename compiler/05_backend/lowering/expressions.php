@@ -29,7 +29,7 @@ trait Scalar_Expressions
 			|| ($argument instanceof ast_binary_expression && $argument->operator === binary_operator::coalesce))) {
 			return $this->selected_reference($argument);
 		}
-		if ($argument instanceof ast_field_expression && $this->function->signature->shared?->record && !$argument->ordinary_storage()) {
+		if ($argument instanceof ast_field_expression && ($this->function->signature->shared?->record ?? $this->lexical_storage) && !$argument->ordinary_storage()) {
 			return $this->projected_member_place($argument, $argument->write_selection !== null);
 		}
 		if (($moved = self::moved_source($argument)) !== null)
@@ -159,7 +159,7 @@ trait Scalar_Expressions
 	private function field_write_destination(ast_field_expression|ast_name_expression|ast_call_expression $field, ?string &$member = null): scalar_place
 	{
 		if ($field instanceof ast_field_expression) {
-			if ($this->function->signature->shared?->record && !$field->ordinary_storage())
+			if (($this->function->signature->shared?->record ?? $this->lexical_storage) && !$field->ordinary_storage())
 				return $this->projected_member_place($field, true, $member);
 			if ($field->write_selection === field_write_selection::retain_before_rhs)
 				return $this->record_field_place($field, retain_shared: true);

@@ -201,7 +201,7 @@ trait Scalar_Calls
 			foreach ($target->temporary_types as $temporary) $this->declarations->layout($temporary, $this->function);
 			if ($target->receiver || $target->shared_plan?->record) {
 				// A closed collection may be initialized before its receiver has a named place.
-				if ($this->function->signature->shared && !$site->ordinary_receiver()
+				if (($this->function->signature->shared || $this->function->lexical_projections) && !$site->ordinary_receiver()
 					&& !($target->closed() && $target->shared_plan?->ordinary_result !== null)) return null;
 				$signature = $this->declarations->bound_method($target);
 				if ($target->shared_plan?->ordinary_result !== null) $this->result_layouts($signature, $target->return_type_def());
@@ -473,10 +473,12 @@ trait Scalar_Calls
 			}
 			if ($binding->type_def() instanceof owned_callable_type) return $this->invoke_owned($site, $binding, $destination);
 			if (($closure = $this->locals[spl_object_id($binding)] ?? null) instanceof lowered_closure) {
+				if ($destination === null && $closure->entry->output === 'element') return $this->element_acquire($site);
 				if ($destination === null && $closure->entry->record_result) return $this->record_source($site);
 				if ($destination === null && $closure->entry->string_result()) return $this->string_operand($site);
 				if ($destination === null && $closure->entry->owner_result()) return $this->owner_snapshot(builtin_drop::from($closure->entry->output), $site);
 				$args = [...$this->arguments($site, $closure->contract, false), ...$closure->captures];
+				foreach ($closure->reference_slots as $index) $args[] = new scalar_place($this->argument_destination($site, $index));
 				$result = $this->function->define(scalar_opcode::call, $args, $closure->entry, $destination);
 				return $closure->contract->return_origin !== null ? new scalar_place($result, $closure->entry->output) : $result;
 			}
@@ -739,8 +741,8 @@ trait Scalar_Calls
 		}
 		// Even discarded results own storage. A projection carries its physical delivery on the selected body.
 		$physical = $signature->projected ?? $signature;
-		if ($destination === null && ($physical->managed_output || $physical->element_member !== null)
-			&& !$physical->shared->fixed_result) return $this->record_source($site);
+		if ($destination === null && ($physical->record_result || (($physical->managed_output || $physical->element_member !== null)
+			&& !$physical->shared->fixed_result))) return $this->record_source($site);
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);
 		if ($signature->string_result() && $destination === null) return $this->string_operand($site);
 		if ($destination === null && $signature->shared
@@ -957,7 +959,7 @@ trait Scalar_Calls
 					$target = $site->implementation();
 					$template = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target->shared_body;
 					$type = $template->return_type_def()->declaration->fields[$field]->type_def();
-					$index = Physical_Storage::binding_position($type, record_projection::binders($template));
+					$index = Physical_Storage::binding_position($type, record_projection::body_binders($template, $physical->shared->record));
 					$slot = $this->function->field($out, $field);
 					$commit = $this->function->projected_output($slot, $physical->projected_binding($index));
 					$inputs[] = $commit->source;
@@ -1157,6 +1159,11 @@ trait Scalar_Calls
 			$slot = $site->named->slots[$i] ?? $i;
 			$conversion = $i === $pack_slot ? value_conversion::identity : $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
+			if ($callback && $type === 'element' && $signature->inputs[$slot] === 'view') {
+				$args[$slot] = $callback->input_mode($slot) === passing_mode::value
+					? $this->element_acquire($operand, target: $callback->inputs[$slot]) : $this->reference($operand);
+				continue;
+			}
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			$parameter_type = $rule_readers[$slot]->parameters[0] ?? ($target instanceof library_function
 				? $target->parameters[$slot] : ($binding?->parameter_type($slot) ?? $parameter?->type_def()));

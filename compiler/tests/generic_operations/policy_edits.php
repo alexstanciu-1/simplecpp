@@ -11,7 +11,8 @@ $main = '$p Cell<int> = {value:3}; echo keep<int>(7),$p->read<int>(1); return 8;
 $specialized_function = "#[Specialize]\n" . $function;
 $specialized_record = str_replace('public function', "#[Specialize]\npublic function", $record);
 $capture = str_replace('return $this->value;', '$saved=$this->value; $read=fn(int $ignored):A=>$saved; return $read(0);', $record);
-$specialized_capture = str_replace('public function', "#[Specialize]\npublic function", $capture);
+$defaulted = str_replace('int $ignored', 'int $ignored=0', $capture);
+$specialized_capture = str_replace('public function', "#[Specialize]\npublic function", $defaulted);
 $changes = [
 	[$function . "\n" . $record, $main, null],
 	[$specialized_function . "\n" . $record, $main, null],
@@ -19,7 +20,8 @@ $changes = [
 	[$specialized_function . "\n" . $record, $main, null],
 	[$specialized_function . "\n" . $specialized_record, $main, null],
 	[$function . "\n" . $specialized_record, $main, null],
-	[$function . "\n" . $capture, $main, 'Unavailable shared implementation for Cell::read<A=int64, B=int64>'],
+	[$function . "\n" . $capture, $main, null],
+	[$function . "\n" . $defaulted, $main, 'Unavailable shared implementation for Cell::read<A=int64, B=int64>'],
 	[$function . "\n" . $specialized_capture, $main, null],
 	[$function . "\n" . $record, $main, null],
 ];

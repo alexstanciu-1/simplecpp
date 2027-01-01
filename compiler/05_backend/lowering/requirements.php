@@ -307,6 +307,10 @@ final class Runtime_Requirements
 					$this->need('authored-root-fields', "$layout->name.$field");
 					continue;
 				}
+				if ($kind === 'descriptor' && in_array($field, $layout->element_captures, true)) {
+					$this->need('generic-storage', "$layout->name.$field");
+					continue;
+				}
 				if ($layout->sparse_field($field)) $this->need('sparse-storage', $layout->name);
 				$this->storage($kind, $layouts, $layout->buffer_slot($field), "$layout->name.$field");
 			}

@@ -96,11 +96,13 @@ foreach (['wide', 'forward'] as $name) {
 	throw new \RuntimeException("Unchecked narrow substitution for $name");
 }
 
-// An open capture has no physical environment. Continue semantic checking even
-// for an unused declaration or when substitution would make the cast legal.
-$bad = 'function bad<T>(T $a):int where T:Integer {$f=fn():T=>$a;return (int)(byte)$a;}';
-foreach ([$bad, $bad . ' echo bad<int>(2);', "#[Specialize]\n" . $bad] as $source) {
-	reject_requirement($source, '$a;}', 'Unsupported explicit conversion from T to uint8');
+// A defaulted symbolic entry lacks a shared convention. With or without that
+// decline, later source errors must keep their diagnostic and location.
+foreach (['fn()', 'fn(int $ignored=0)'] as $entry) {
+	$bad = 'function bad<T>(T $a):int where T:Integer {$f=' . $entry . ':T=>$a;return (int)(byte)$a;}';
+	foreach ([$bad, $bad . ' echo bad<int>(2);', "#[Specialize]\n" . $bad] as $source) {
+		reject_requirement($source, '$a;}', 'Unsupported explicit conversion from T to uint8');
+	}
+	reject_requirement('function bad<T>(const T &$a,T $b):T where T:Element {$f=' . $entry . ':T=>$b;$a=$b;return $a;}',
+		'$a=$b', 'Cannot write through read-only reference');
 }
-reject_requirement('function bad<T>(const T &$a,T $b):T where T:Element {$f=fn():T=>$b;$a=$b;return $a;}',
-	'$a=$b', 'Cannot write through read-only reference');

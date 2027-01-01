@@ -137,6 +137,31 @@ trait Call_Requirements
 		if (($value instanceof ast_index_expression || $value instanceof ast_call_expression) && $value->collection_call) {
 			return $this->input($value->collection_call);
 		}
+		if ($value instanceof ast_call_expression && ($binding = $value->callable_binding()) instanceof ast_local_declaration
+			&& ($type = $binding->type_def()) instanceof lexical_callable_source && ($entry = $type->saved_initializer($binding))?->entry_providers) {
+			$signature = $type->invocation_signature();
+			foreach ($value->arguments as $i => $argument) {
+				$slot = $value->named->slots[$i] ?? $i;
+				if (isset($entry->entry_providers[$slot])) {
+					if ($value->conversion($i) !== value_conversion::identity || $argument->type_def() !== $signature->inputs[$slot])
+						return Generic_Routes::decline($argument, 'element.callback_argument', __METHOD__, __LINE__);
+					if ($signature->input_mode($slot) === passing_mode::value) {
+						$this->scratch->reserve();
+						$this->record->snapshot($entry->entry_providers[$slot]->slot);
+					} elseif ($signature->input_mode($slot) === passing_mode::reference) {
+						if (!$argument instanceof ast_name_expression)
+							return Generic_Routes::decline($argument, 'element.callback_reference', __METHOD__, __LINE__);
+						if (($local = $argument->local_binding()) instanceof ast_parameter_declaration) $this->write_parameter($local);
+					}
+				}
+				if (!$this->delivery($argument)) return false;
+			}
+			if (isset($entry->entry_providers['result'])) {
+				$this->scratch->reserve();
+				$this->record->snapshot($entry->entry_providers['result']->slot);
+			}
+			return true;
+		}
 		if ($value instanceof ast_call_expression && ($callback = $value->callable_binding()) instanceof ast_parameter_declaration) {
 			$type = $callback->type_def();
 			if (!$type instanceof callback_type_definition || count($value->arguments) !== 1 || $this->record)
@@ -317,13 +342,20 @@ trait Call_Requirements
 					if (!$arg instanceof ast_name_expression) return Generic_Routes::decline($arg, 'element.borrowed_owner', __METHOD__, __LINE__);
 					if (($input = $arg->local_binding()) instanceof ast_parameter_declaration) $this->record->read_owner($input);
 				}
-				// An opaque binder requires a contiguous value. Field projections supply independent addresses.
-				if ($arg->type_def() instanceof record_type_definition && $fn->parameters[$slot]->type_def() instanceof generic_parameter_type
-					&& !($arg instanceof ast_name_expression && $arg->local_binding() instanceof ast_local_declaration
-						&& $arg->local_binding()->initializer instanceof ast_index_expression && $this->record->require_type($arg->type_def(), $this->binders)))
-					return Generic_Routes::decline($arg, 'element.contiguous_argument', __METHOD__, __LINE__);
+				// A whole local owner and an acquired row have contiguous storage. Independent field places do not.
+				$whole = false;
+				if ($arg->type_def() instanceof record_type_definition && $fn->parameters[$slot]->type_def() instanceof generic_parameter_type) {
+					$local = $arg instanceof ast_name_expression ? $arg->local_binding() : null;
+					$copy = $fn->parameters[$slot]->mode === passing_mode::value;
+					$whole = $local instanceof ast_local_declaration && !$local->ordinary_storage
+						&& (isset($this->row_snapshots[$local->storage_id()]) || Physical_Storage::owner_offsets($arg->type_def())
+							|| ($copy && $this->record->materialize_row($arg->type_def(), $this->binders)));
+					if (!$whole || !($copy ? $this->record->snapshot_value($arg->type_def(), $this->binders)
+						: $this->record->require_type($arg->type_def(), $this->binders)))
+						return Generic_Routes::decline($arg, 'element.contiguous_argument', __METHOD__, __LINE__);
+				}
 				// An owning call needs a whole snapshot. Independent addresses alone cannot supply it.
-				if ($fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof record_type_definition) {
+				if (!$whole && $fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof record_type_definition) {
 					foreach ($arg->type_def()->declaration->fields as $field) {
 						if ($field->type_def() instanceof buffer_type_definition || Collection_Roles::mask($field->type_def()))
 							return Generic_Routes::decline($arg, 'element.owning_argument', __METHOD__, __LINE__);

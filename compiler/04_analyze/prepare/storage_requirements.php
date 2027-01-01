@@ -44,6 +44,7 @@ trait Storage_Requirements
 	public function local_operation(ast_local_declaration $s): bool
 	{
 		if ($s::class !== ast_local_declaration::class) return false;
+		if ($s->initializer instanceof ast_lambda_expression && $s->initializer->entry_providers) return true;
 		if ($s->ordinary_storage) {
 			if (!Mt_Rules::worker_local($s)) $this->worker_values = false;
 			return true;
@@ -83,7 +84,7 @@ trait Storage_Requirements
 		if ($this->record && $s->type_def() instanceof record_type_definition) {
 			if (Collection_Roles::mask($s->type_def())) {
 				$init = $s->initializer;
-				if ($init instanceof ast_collection_expression && $init->record_call) return $this->owner_literal($init);
+				if ($init instanceof ast_collection_literal && $init->record_call) return $this->owner_literal($init);
 				if ($init instanceof ast_call_expression && $init->has_direct_signature()) {
 					$this->scratch->reserve();
 					if (!$this->record->construct_owner($s->type_def(), $this->binders)) return Generic_Routes::decline($s, 'element.local_owner', __METHOD__, __LINE__);
@@ -376,8 +377,10 @@ trait Storage_Requirements
 	}
 
 	/** Deliver into the caller's result, retaining the providers needed for a complete owner or projected copies. */
-	public function return_operation(ast_return_statement $s): bool
+	public function return_operation(ast_return_statement $s, type_definition $destination): bool
 	{
+		// Closed results use ordinary delivery even when their operands need projected inputs.
+		if ($this->record && $s->value && self::ordinary_result($destination)) return $this->delivery($s->value);
 		if ($this->readonly_tail_relay($s)) {
 			$this->whole = true;
 			return $this->storage_input($s->value);
@@ -409,7 +412,7 @@ trait Storage_Requirements
 				&& $this->delivery($s->value->operand);
 		}
 		if ($this->record && Collection_Roles::mask($s->value->type_def())) {
-			if ($s->value instanceof ast_collection_expression && $s->value->record_call) return $this->owner_literal($s->value);
+			if ($s->value instanceof ast_collection_literal && $s->value->record_call) return $this->owner_literal($s->value);
 			if ($s->value instanceof ast_name_expression && ($parameter = $s->value->local_binding()) instanceof ast_parameter_declaration) {
 				$this->record->read_owner($parameter);
 				return $this->record->construct_owner($s->value->type_def(), $this->binders)
@@ -421,7 +424,8 @@ trait Storage_Requirements
 				return $this->delivery($s->value);
 			}
 			return $s->value instanceof ast_name_expression && $s->value->local_binding() instanceof ast_local_declaration
-				&& $this->record->initializes_owner()
+				&& $s->value->type_def() === $destination && $s->conversion() === value_conversion::identity
+				&& $this->record->construct_owner($destination, $this->binders)
 				|| Generic_Routes::decline($s, 'element.owner_return', __METHOD__, __LINE__);
 		}
 		if (!$this->delivery($s->value)) return false;

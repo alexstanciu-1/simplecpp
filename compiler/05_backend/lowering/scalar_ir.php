@@ -648,6 +648,7 @@ final class scalar_signature
 	/** Select the caller-owned output convention independently of fresh construction. */
 	public function indirect_result(): bool
 	{
+		if ($this->shared === null && $this->output === 'element') return true;
 		if ($this->native_result_storage !== null || $this->native_task_carrier || $this->record_table !== null || $this->record_result) return true;
 		if ($this->return_origin !== null) return false;
 		return $this->boxed_result() || isset(lowered_layout::NATIVE_POINTER_FIELDS[$this->output])

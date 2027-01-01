@@ -196,8 +196,10 @@ final class ast_closure_capture extends ast_local_declaration
 	/** PREP FACTS */
 	/** Prepared fact: a lexical slot borrows its declaring function's descriptor. */
 	public private(set) ?physical_binder $provider = null;
-	/** Prepared fact: a copied compact owner keeps the element binding for its lexical operations. */
-	public private(set) ?physical_binder $owner_element = null;
+	/** Prepared fact: projected siblings keep field order and their enclosing binder positions. @var array<string,int|string> */
+	public private(set) array $row_slots = [];
+	/** Prepared fact: a compact owner keeps the distinct member bindings used by its operations. @var array<int|string,true> */
+	public private(set) array $owner_slots = [];
 
 	/** CONSTRUCTOR */
 	public function __construct(string $name, int $start /** uint32 */, ?int $string_offset /** uint32|null */ = null,
@@ -214,16 +216,24 @@ final class ast_closure_capture extends ast_local_declaration
 		$this->provider = $provider;
 	}
 
-	public function bind_owner_element(physical_binder $element): void
+	/** @param array<string,int|string> $slots */
+	public function bind_row_slots(array $slots): void
 	{
-		$this->owner_element = $element;
+		$this->row_slots = $slots;
+	}
+
+	/** @param array<int|string,true> $slots */
+	public function bind_owner_slots(array $slots): void
+	{
+		$this->owner_slots = $slots;
 	}
 
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
 		$this->provider = null;
-		$this->owner_element = null;
+		$this->row_slots = [];
+		$this->owner_slots = [];
 	}
 }
 
@@ -235,6 +245,9 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	use ast_parameter_list;
 
 	/** PROPERTIES */
+	/** @var array<int|string,physical_binder> Lexical entry inputs by position and the optional result provider. */
+	public private(set) array $entry_providers = [];
+
 	/** Prepared result conversion. */
 	public private(set) int $conversion /** uint16 */ = value_conversion::identity;
 
@@ -302,6 +315,12 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		return false;
 	}
 
+	/** Entry descriptors are independent of captured values. @param array<int|string,physical_binder> $providers */
+	public function bind_entry(array $providers): void
+	{
+		$this->entry_providers = $providers;
+	}
+
 	/** Publish the signature, result conversion and effects together. @param int[] $borrowed_writes */
 	public function settle_lambda(lambda_type_definition $type, int $conversion /** uint16 */, array $borrowed_writes /** list<uint32> */): void
 	{
@@ -330,6 +349,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
+		$this->entry_providers = [];
 		$this->borrowed_writes = [];
 		$this->regex_capture_snapshot = false;
 		$this->lexical_capture_call = false;

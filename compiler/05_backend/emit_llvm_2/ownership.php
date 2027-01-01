@@ -35,7 +35,7 @@ trait Llvm2_Ownership
 		if (isset(type_registry::BOXED_STORAGE[$kind])) return $this->inline_box_type($kind);
 		return self::fixed_bytes($kind) ?? self::narrow($kind) ?? match ($kind) {
 			'i64', 'u64', 'f64' => 'i64',
-			'shared', 'weak', 'unique', 'method' => 'ptr',
+			'shared', 'weak', 'unique', 'method', 'element', 'descriptor' => 'ptr',
 			'sequence' => $layout->sparse_field($field) ? self::SPARSE : $this->buffer_type($layout->buffer_slot($field)),
 			'string' => $this->buffer_type($this->text_key()),
 			'text_builder' => $this->buffer_type($this->builder_key()),
@@ -393,7 +393,10 @@ IR;
 		foreach ($layout?->release_fields($this->records) ?? [] as $field => $kind) {
 			$i = $layout->indices[$field];
 			$text .= "  %slot.$i = getelementptr $type, ptr %self, i32 0, i32 $i\n";
-			if ($layout->sparse_field($field)) {
+			if (isset($layout->element_captures[$field])) {
+				$descriptor = $layout->indices[$layout->element_captures[$field]];
+				$text .= $this->retire_capture($type, $i, $descriptor);
+			} elseif ($layout->sparse_field($field)) {
 				$this->sparse_storage();
 				$ctx = $this->sparse_context($layout->buffer_slot($field));
 				$text .= "  call void @sparse.drop({$ctx}ptr %slot.$i)\n";
@@ -453,6 +456,46 @@ IR;
 		return $text;
 	}
 
+	/** A null descriptor marks a capture whose acquisition never completed. */
+	private function retire_capture(string $type, int $index, int $descriptor): string
+	{
+		$id = "capture.$index";
+		return "  %$id.slot = getelementptr $type, ptr %self, i32 0, i32 $descriptor\n"
+			. "  %$id = load ptr, ptr %$id.slot\n  %$id.live = icmp ne ptr %$id, null\n"
+			. "  br i1 %$id.live, label %$id.drop, label %$id.done\n$id.drop:\n"
+			. "  store ptr null, ptr %$id.slot\n  %$id.value = load ptr, ptr %slot.$index\n"
+			. self::callback($id, "%$id", physical_operation::retire)
+			. "  call void %$id.fn(ptr %$id, ptr %$id.value, i64 1)\n  br label %$id.done\n$id.done:\n";
+	}
+
+	/** Append the owned snapshots to the same allocation as the control and environment.
+	 * Descriptor alignments are powers of two no greater than the control alignment.
+	 * @return array{string,string,string} Size calculation, allocation extent and tail bindings.
+	 */
+	private function capture_storage(lowered_owner_write $step, string $id, string $type): array
+	{
+		$this->descriptor_types();
+		$layout = $step->default_layout;
+		$size = "$id.size";
+		$before = $after = '';
+		foreach ($layout->element_captures as $field => $slot) {
+			$descriptor = $step->capture_descriptors[$field];
+			$i = $layout->indices[$field];
+			$part = "$id.capture.$i";
+			$before .= "  $part.width = load i64, ptr %$descriptor\n"
+				. "  $part.slot = getelementptr %physical, ptr %$descriptor, i32 0, i32 1\n"
+				. "  $part.align = load i64, ptr $part.slot\n  $part.mask = sub i64 0, $part.align\n"
+				. "  $part.padding = sub i64 $part.align, 1\n  $part.end = add i64 $size, $part.padding\n"
+				. "  $part.offset = and i64 $part.end, $part.mask\n  $part.size = add i64 $part.offset, $part.width\n"
+				. "  $part.valid = icmp sgt i64 $part.size, $size\n" . $this->guard("$part.valid", 'allocation_failed');
+			$size = "$part.size";
+			$after .= "  $part = getelementptr i8, ptr $id, i64 $part.offset\n"
+				. "  $part.field = getelementptr $type, ptr $id.payload, i32 0, i32 $i\n"
+				. "  store ptr $part, ptr $part.field\n";
+		}
+		return [$before, $size, $after];
+	}
+
 	/** Allocate inactive storage and publish only after allocation succeeds. */
 	private function acquire(lowered_owner_write $step, string $id): string
 	{
@@ -461,6 +504,12 @@ IR;
 		$drop = $step->drop ?? ($layout ? ($this->function->destructors[$layout->name] ?? null) : null);
 		$type = $layout ? $this->record_type($layout) : '{}';
 		$allocate = $this->external('allocate');
+		$tail = '';
+		if ($layout?->element_captures || $step->capture_descriptors) {
+			if ($initial || $step->slot->type !== 'shared' || array_keys($layout?->element_captures ?? []) !== array_keys($step->capture_descriptors)) {
+				throw new \LogicException('Expected one descriptor per owned capture in a fresh shared environment');
+			}
+		}
 		if ($step->slot->exact_owner?->direct) {
 			if ($layout !== $step->slot->exact_owner->layout) throw new \LogicException('Mismatched private unique payload');
 			// Preserve a distinct allocation even for an empty record.
@@ -473,8 +522,11 @@ IR;
 			$finish = $this->final_release($layout, $drop);
 			$descriptor = $this->owner_descriptor($step->allocated_type, $finish);
 			$complete = $step->constructing || ($drop && ($drop->after_constructor || $step->default_layout !== null)) ? 0 : 1;
+			$extent = "$id.size";
+			$measure = '';
+			if ($step->capture_descriptors) [$measure, $extent, $tail] = $this->capture_storage($step, $id, $type);
 			$text = "  $id.end = getelementptr { %control, $type }, ptr null, i32 1\n"
-				. "  $id.size = ptrtoint ptr $id.end to i64\n  $id = call $allocate(i64 $id.size)\n"
+				. "  $id.size = ptrtoint ptr $id.end to i64\n" . $measure . "  $id = call $allocate(i64 $extent)\n"
 				. "  $id.ok = icmp ne ptr $id, null\n" . $this->guard("$id.ok", 'allocation_failed')
 				. "  store %control { i32 1, i32 1, i32 $complete, ptr $descriptor }, ptr $id\n";
 			$payload = "$id.payload";
@@ -486,7 +538,7 @@ IR;
 				$text .= "  $id.value = load $type, ptr %$initial->name\n  store $type $id.value, ptr $payload\n";
 			} else {
 				$text .= "  store $type zeroinitializer, ptr $payload\n";
-				$text .= $this->empty_members($layout, $payload);
+				$text .= $this->empty_members($layout, $payload) . $tail;
 			}
 		}
 		return $text;
