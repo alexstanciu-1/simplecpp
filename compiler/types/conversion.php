@@ -78,6 +78,17 @@ final class value_conversion
 	public const int decimal_literal /** uint16 */ = 30;
 	public const int boxed_nullable_argument /** uint16 */ = 28;
 
+	/** Primitive conversions may trap but cannot execute user code or relocate another place. */
+	public static function preserves_inline_storage(int $operation /** uint16 */): bool
+	{
+		return match ($operation) {
+			self::identity, self::boolean_integer, self::integer_boolean, self::integer_widen, self::integer_proven,
+			self::integer_checked, self::numeric_floating, self::floating_boolean, self::floating_integer_proven,
+			self::floating_integer_checked => true,
+			default => false,
+		};
+	}
+
 	/** Already extended integer words fit signed i64, including the supported unsigned widths. */
 	public static function predicate_inputs(int $left /** uint16 */, int $right /** uint16 */): bool
 	{

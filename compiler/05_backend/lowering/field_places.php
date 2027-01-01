@@ -124,6 +124,18 @@ trait Lowered_Field_Places
 					slot: $row, stride: $this->slot_stride($base->type_def()));
 			} elseif (Collection_Roles::mask($type) & Generic_Capabilities::POSITIONAL) {
 				$row = $this->projected_slot(null, $source, $this->value($base->index), 'buffer_list');
+			} elseif ($write && $base->position_probe) {
+				$position = $this->function->place();
+				$this->scoped(function () use ($base, $position) {
+					$key = $this->element_acquire($base->index, forwarding: true);
+					$this->forward_places($base->position_probe, [], $position, saved: [$key]);
+				});
+				$index = $this->function->define(scalar_opcode::add, [$this->function->load($position), -1]);
+				$row = $this->projected_slot(null, $source, $index, 'buffer_map');
+			} elseif ($write) {
+				$row = $this->function->temporary_place('element');
+				$this->function->instructions[] = new collection_leaf('checked_slot', $this->reference($source),
+					key: $this->table_key($base->index), slot: $row, policy: $this->table_policy($source));
 			} else $row = $this->element_acquire($base);
 		} else $row = $this->reference($base);
 		$address = $this->function->temporary_place('element');

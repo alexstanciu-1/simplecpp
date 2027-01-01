@@ -225,7 +225,7 @@ def inline_vector(work):
     removal = 'function remove_items(vector<Item> &$items):int { clean($items); return 5; }'
     replace = replacement + body.replace('->details->qty = 5;', '->details->qty = replace_item($items);')
     remove = removal + body.replace('->details->qty += 3)', '->details->qty += remove_items($items))')
-    unstable = 'Cannot prove the selected inline vector element survives the right-hand side'
+    unstable = 'Cannot prove the selected collection element survives the right-hand side'
     revisions(work, 'php', {'main': body, 'model': model}, [
         (None, None, b'2:2:9:42:5:890'),
         ('model', readonly, 'Cannot modify readonly property qty'),

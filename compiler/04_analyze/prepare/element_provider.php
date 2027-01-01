@@ -73,6 +73,16 @@ final class Element_Provider
 		return $type->scalar_kind() !== null && Physical_Storage::lifetime($type)?->can_replace();
 	}
 
+	/** An exact scalar borrow must agree with the reference ABI without widening a compact slot. */
+	public static function borrowable_leaf(type_definition $type): bool
+	{
+		if (!self::writable_leaf($type)) return false;
+		$field = Physical_Storage::describe($type, physical_position::field);
+		$value = Physical_Storage::describe($type, physical_position::value);
+		return $field && $value && $field->representation === $value->representation && $field->geometry == $value->geometry
+			&& $field->encoding == $value->encoding && !$field->guard_offset;
+	}
+
 	/** Borrow a live product in place. Managed siblings need no copy or retirement. */
 	public static function writable_product(type_definition $element): bool
 	{

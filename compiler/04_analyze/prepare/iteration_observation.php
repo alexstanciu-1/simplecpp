@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Prove that a prepared value loop observes a stable slot for at most one visit. */
+/** Prove that prepared loop operations preserve the selected collection storage. */
 final class Iteration_Observation
 {
 	/** A trusted HashKey observer consumes an address synchronously. An effectful sibling
@@ -59,6 +59,52 @@ final class Iteration_Observation
 				&& self::pure_word($e->left) && self::pure_word($e->right)));
 	}
 
+	/** Retaining the shared owner keeps its field alive. A different handle can still replace the collection. */
+	public static function protect_field(ast_foreach_statement $loop): void
+	{
+		if (($loop->key && !self::primitive($loop->key->type_def()))
+			|| !self::stable($loop->body, $loop->value)) {
+			throw new diagnostic($loop->source(), $loop->byte_start(),
+				'Cannot prove collection field stability during writable foreach');
+		}
+	}
+
+	/** Scalar and text replacement cannot retire an owner or invoke an authored destructor. */
+	private static function primitive(type_definition $type): bool
+	{
+		return self::plain($type) || ($type->scalar_kind() === value_kind::string);
+	}
+
+	/** Only a chain of inline fields on this iteration may be updated through the retained collection. */
+	private static function element_write(ast_statement $write, ast_writable_element $item): bool
+	{
+		if (($write instanceof ast_field_assignment) || ($write instanceof ast_property_compound)
+			|| ($write instanceof ast_property_update))
+		{
+			$field = $write->target;
+			if (!($field instanceof ast_field_expression) || !self::primitive($field->type_def())) return false;
+			$root = $field->record_field_root();
+			if (($root->field_access !== record_access::inline) || !($root->receiver instanceof ast_name_expression)
+				|| !$root->receiver->refers_to($item)) return false;
+		}
+		else {
+			if ((($write::class !== ast_assignment_statement::class) && ($write::class !== ast_update_statement::class))
+				|| ($write->selected !== null)) return false;
+			$key = $item->parent->key;
+			if (!($key && $write->writes_to($key)) && !($write->writes_to($item) && self::primitive($item->type_def()))) return false;
+		}
+		if ($write instanceof ast_update_statement) return true;
+		return value_conversion::preserves_inline_storage($write->conversion()) && self::stable_value($write->value, $item);
+	}
+
+	/** Keep the same survival proof for a consumed update and a discarded one. */
+	private static function stable_value(ast_expression $value, ast_writable_element $item): bool
+	{
+		if (!self::primitive($value->type_def())) return false;
+		return $value instanceof prepared_mutation
+			? self::element_write($value->mutation(), $item) : $value->preserves_inline_storage();
+	}
+
 	/** Called only for a provider with validated element access. Keep admission and key delivery intact. */
 	public static function eligible(ast_foreach_statement $loop): bool
 	{
@@ -71,18 +117,21 @@ final class Iteration_Observation
 		return self::stable($loop->body, $loop->value);
 	}
 
-	/** No address escapes. Only writes to independent ordinary locals are admitted, even for const sources. */
+	/** A read borrow admits only independent local updates. A writable field loop can also update its own slot. */
 	private static function stable(ast_block $block, ast_produced_binding $item): bool
 	{
 		foreach ($block->statements as $s) {
 			if ($s instanceof ast_break_statement || $s instanceof ast_continue_statement) continue;
 			if ($s instanceof ast_if_statement) {
 				foreach ($s->arms as $arm) {
-					if ($arm->condition && !self::scalar($arm->condition, $item)) return false;
+					if ($arm->condition && !($item instanceof ast_writable_element
+						? self::stable_value($arm->condition, $item) : self::scalar($arm->condition, $item))) return false;
 					if (!self::stable($arm->body, $item)) return false;
 				}
 			} elseif ($s instanceof ast_block_statement) {
 				if (!self::stable($s->body, $item)) return false;
+			} elseif ($item instanceof ast_writable_element) {
+				if (!self::field_statement($s, $item)) return false;
 			} elseif ($s instanceof ast_return_statement) {
 				if ($s->value && !self::scalar($s->value, $item)) return false;
 			} elseif ($s::class === ast_local_declaration::class) {
@@ -98,6 +147,33 @@ final class Iteration_Observation
 			} else return false;
 		}
 		return true;
+	}
+
+	/** No shared owner may be released, escaped or called back into while an interior address is live. */
+	private static function field_statement(ast_statement $s, ast_writable_element $item): bool
+	{
+		if ($s instanceof ast_return_statement) {
+			return !$s->value || (value_conversion::preserves_inline_storage($s->conversion())
+				&& self::stable_value($s->value, $item));
+		}
+		if ($s instanceof ast_throw_statement) {
+			$exception = $s->operation->operand;
+			// A shared descendant can run an authored constructor. Only the direct exception factory is inert.
+			return ($s->operation->conversion === value_conversion::identity) && ($exception instanceof ast_new_expression)
+				&& (Resolved_Value::shared_payload($exception->type_def()) === null)
+				&& (count($exception->arguments) === 1) && self::stable_value($exception->arguments[0], $item);
+		}
+		if ($s instanceof ast_echo_statement) {
+			foreach ($s->values as $i => $value) {
+				if ($s->text_formats[$i]->formatter || !self::stable_value($value, $item)) return false;
+			}
+			return true;
+		}
+		if ($s::class === ast_local_declaration::class) {
+			return self::primitive($s->type_def()) && value_conversion::preserves_inline_storage($s->initialization())
+				&& self::stable_value($s->initializer, $item);
+		}
+		return self::element_write($s, $item);
 	}
 
 	/** A text operand cannot invoke user code or expose ownership. */

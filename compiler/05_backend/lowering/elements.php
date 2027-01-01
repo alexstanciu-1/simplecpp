@@ -526,10 +526,11 @@ trait Lowered_Elements
 	}
 
 	/** Check the live prefix before taking the address for a copy or a prepared loop borrow. */
-	private function checked_buffer_slot(scalar_place $base, int|string $index, type_definition $type, ?string $layout): scalar_place
+	private function checked_buffer_slot(scalar_place $base, int|string $index, type_definition $type, ?string $layout,
+		string $guard = 'buffer_index'): scalar_place
 	{
 		$slot = $this->function->temporary_place('element');
-		$this->function->instructions[] = new collection_leaf('buffer_index', $base, $index, buffer: $layout);
+		$this->function->instructions[] = new collection_leaf($guard, $base, $index, buffer: $layout);
 		$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot,
 			stride: $this->slot_stride($type), buffer: $layout);
 		return $slot;

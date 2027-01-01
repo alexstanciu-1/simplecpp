@@ -1564,6 +1564,14 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/composed_writes.py ${case} --sdk ${runtime2_sdk}/current)
     endif()
   endforeach()
+  foreach(case effects references methods ensure generics loop roots missing)
+    add_test(NAME compiler_projection_${case}_cpp COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_projections.py ${case})
+    if(TARGET scpp_runtime2_sdk)
+      add_test(NAME compiler_projection_${case}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_projections.py ${case} --sdk ${runtime2_sdk}/current)
+    endif()
+  endforeach()
   foreach(case matrix bounds edits)
     add_test(NAME compiler_php_inline_paths_cpp_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_inline_paths.py ${case})

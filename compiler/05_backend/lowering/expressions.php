@@ -130,16 +130,30 @@ trait Scalar_Expressions
 	/** Select only a prepared live element. Keep its shared root through index evaluation and the store. */
 	private function assignable_place(ast_expression $expression, bool $retain_shared = false): scalar_place
 	{
+		if ($expression instanceof ast_condition_assignment && $expression->access === expression_access::scoped_element) {
+			return $this->conditional_entry_selector($expression->write)();
+		}
 		if (!$expression instanceof ast_index_expression || $expression->access !== expression_access::scoped_element) {
 			return $retain_shared ? $this->collection_place($expression) : $this->reference($expression);
 		}
 		$source = $expression->receiver;
 		$container = $this->assignable_place($source, retain_shared: true);
-		$index = $this->value($expression->index);
 		$type = $source->type_def();
-		if (native_index_layout::of($type) !== native_index_layout::dense) return $this->projected_slot($container, $source, $index, 'buffer_list');
-		$slot = $this->function->temporary_place($this->sequence_type($type));
-		$this->sequence_op(sequence_action::select, $type, $container, $slot, $index);
+		$layout = native_index_layout::of($type);
+		$key = $expression->position_probe || $layout === native_index_layout::table
+			? $this->hash_key($expression->index) : $this->value($expression->index);
+		if ($layout === null) return $this->provider_slot($container, $expression, $key);
+		if ($layout === native_index_layout::table && self::record_hash($type)) {
+			return $this->hash_record_slot($container, $key, $expression->type_def());
+		}
+		return $this->nested_slot($type, $container, $key);
+	}
+
+	/** Native record entries own bytes. Bind their checked payload for the duration of this projection. */
+	private function hash_record_slot(scalar_place $table, int|string|scalar_place $key, type_definition $element): scalar_place
+	{
+		$slot = $this->function->temporary_place($this->declarations->layout($element, $this->function)->name);
+		$this->function->instructions[] = new lowered_hash_slot($table, $key, $slot, record_payload: true);
 		return $slot;
 	}
 

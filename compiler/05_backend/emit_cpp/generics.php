@@ -95,7 +95,8 @@ final class Cpp_Generics
 			$op = array_search($s->op, table_provider::OPS, true);
 			$key = $s->key?->name ?? 'nullptr';
 			if ($s->op === 'snapshot') return "    {$s->policy}($op, $base, $index, &$key, &$out, $slot);\n";
-			if ($s->op === 'next' || $s->key?->type === 'i64') $key = "&$key";
+			// Fixed reference parameters are C++ lvalues. Erased key places already carry an address.
+			if ($s->key && ($s->op === 'next' || $s->key->type !== 'element')) $key = "&$key";
 			if ($s->word) {
 				// A word table may deliver eight bytes to an exact-width result. Managed reads stay direct.
 				$word = $s->word->name;

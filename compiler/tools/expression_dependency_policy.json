@@ -589,8 +589,8 @@
           "dispatch",
           {
             "ast_computed_member_read": 1,
-            "ast_field_expression": 1,
-            "ast_index_expression": 1,
+            "ast_field_expression": 2,
+            "ast_index_expression": 2,
             "ast_index_path": 1,
             "ast_storage_root": 1
           }
@@ -2156,12 +2156,12 @@
           "dispatch",
           {
             "ast_field_assignment": 1,
-            "ast_field_expression": 9,
+            "ast_field_expression": 8,
             "ast_index_assignment": 1,
             "ast_index_compound": 1,
             "ast_index_expression": 7,
             "ast_local_declaration": 2,
-            "ast_name_expression": 13
+            "ast_name_expression": 12
           }
         ],
         [
@@ -11333,35 +11333,6 @@
           {
             "ast_expression": 1,
             "ast_storage_root": 1
-          }
-        ],
-        [
-          "ast_field_assignment::selected_record_element",
-          "access",
-          {
-            "local_binding": 1
-          }
-        ],
-        [
-          "ast_field_assignment::selected_record_element",
-          "dispatch",
-          {
-            "ast_field_expression": 1,
-            "ast_name_expression": 1
-          }
-        ],
-        [
-          "ast_field_assignment::selected_record_element",
-          "static",
-          {
-            "ast_writable_element": 1
-          }
-        ],
-        [
-          "ast_field_assignment::selected_record_element",
-          "typed",
-          {
-            "ast_local_binding": 1
           }
         ]
       ]
@@ -21901,7 +21872,7 @@
           "dispatch",
           {
             "ast_call_expression": 1,
-            "ast_collection_call": 5,
+            "ast_collection_call": 6,
             "ast_enum_declaration": 1,
             "ast_file_body": 1,
             "ast_file_call": 1,
@@ -24450,13 +24421,6 @@
       "sites": [
         [
           "Preparation::checked_indexed_read",
-          "context",
-          {
-            "origin": 1
-          }
-        ],
-        [
-          "Preparation::checked_indexed_read",
           "dispatch",
           {
             "ast_collection_call": 1
@@ -24919,10 +24883,10 @@
             "ast_await_expression": 1,
             "ast_call_expression": 1,
             "ast_construction_expression": 1,
-            "ast_field_expression": 4,
+            "ast_field_expression": 5,
             "ast_function_declaration": 1,
             "ast_local_declaration": 1,
-            "ast_name_expression": 8,
+            "ast_name_expression": 9,
             "ast_parameter_declaration": 2,
             "ast_writable_element": 3
           }
@@ -25670,7 +25634,7 @@
           "context",
           {
             "flavor": 21,
-            "parent": 17,
+            "parent": 20,
             "position": 1
           }
         ],
@@ -25687,11 +25651,11 @@
             "ast_collection_expression": 1,
             "ast_collection_position": 1,
             "ast_comparison_chain": 1,
-            "ast_condition_assignment": 1,
+            "ast_condition_assignment": 4,
             "ast_continued_comparison": 1,
             "ast_destructure_position": 1,
             "ast_field_assignment": 1,
-            "ast_field_expression": 8,
+            "ast_field_expression": 9,
             "ast_field_selector": 1,
             "ast_float_expression": 1,
             "ast_integer_expression": 1,
@@ -26026,21 +25990,20 @@
           "Readonly_Access::write",
           "access",
           {
-            "local_binding": 3
+            "local_binding": 2
           }
         ],
         [
           "Readonly_Access::write",
           "context",
           {
-            "parent": 3
+            "parent": 2
           }
         ],
         [
           "Readonly_Access::write",
           "dispatch",
           {
-            "ast_field_assignment": 1,
             "ast_field_expression": 1,
             "ast_file_node": 1,
             "ast_index_expression": 1,
@@ -36876,6 +36839,405 @@
             "ast_function_declaration": 3,
             "ast_integer_expression": 2,
             "ast_string_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "category": "producer",
+      "reason": "Publish the storage of a local key or materialize a key operand for a descriptor operation without changing its evaluation count.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/writable_projection_generics.py",
+      "sites": [
+        [
+          "record_projection::fixed_snapshot_local",
+          "typed",
+          {
+            "ast_local_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/iteration_observation.php",
+      "category": "contract",
+      "reason": "Prove field loop stability by following the retained owner and iteration binding through statement effects. Unproven calls and structural changes cannot keep a borrowed address.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_roots.py",
+      "sites": [
+        [
+          "Iteration_Observation::protect_field",
+          "typed",
+          {
+            "ast_foreach_statement": 1
+          }
+        ],
+        [
+          "Iteration_Observation::element_write",
+          "typed",
+          {
+            "ast_statement": 1,
+            "ast_writable_element": 1
+          }
+        ],
+        [
+          "Iteration_Observation::element_write",
+          "dispatch",
+          {
+            "ast_field_assignment": 1,
+            "ast_property_compound": 1,
+            "ast_property_update": 1,
+            "ast_field_expression": 1,
+            "ast_name_expression": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Iteration_Observation::element_write",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Iteration_Observation::element_write",
+          "static",
+          {
+            "ast_assignment_statement": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Iteration_Observation::element_write",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "Iteration_Observation::stable_value",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_writable_element": 1
+          }
+        ],
+        [
+          "Iteration_Observation::stable",
+          "dispatch",
+          {
+            "ast_writable_element": 2
+          }
+        ],
+        [
+          "Iteration_Observation::field_statement",
+          "typed",
+          {
+            "ast_statement": 1,
+            "ast_writable_element": 1
+          }
+        ],
+        [
+          "Iteration_Observation::field_statement",
+          "dispatch",
+          {
+            "ast_return_statement": 1,
+            "ast_throw_statement": 1,
+            "ast_new_expression": 1,
+            "ast_echo_statement": 1
+          }
+        ],
+        [
+          "Iteration_Observation::field_statement",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/readonly.php",
+      "category": "contract",
+      "reason": "Check field access through the inline chain before allowing a field mutation rooted in an active writable iteration.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_loop.py",
+      "sites": [
+        [
+          "Readonly_Access::write",
+          "access",
+          {
+            "field_access": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Prove field loop stability by following the retained owner and iteration binding through statement effects. Unproven calls and structural changes cannot keep a borrowed address.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_roots.py",
+      "sites": [
+        [
+          "Preparation::foreach_loop",
+          "access",
+          {
+            "field_access": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "producer",
+      "reason": "Forward the destination demand to conditional initialization. Keep the saved selectors for either branch and reselect the checked entry after any fallback.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projection_ensure.py",
+      "sites": [
+        [
+          "Preparation::prepare_index_calculation",
+          "dispatch",
+          {
+            "ast_condition_assignment": 1
+          }
+        ],
+        [
+          "Preparation::prepare_assignable_expression",
+          "dispatch",
+          {
+            "ast_condition_assignment": 1
+          }
+        ],
+        [
+          "Preparation::assignment_expression",
+          "access",
+          {
+            "member_borrow": 1
+          }
+        ],
+        [
+          "Preparation::assignment_expression",
+          "context",
+          {
+            "parent": 2
+          }
+        ],
+        [
+          "Preparation::value",
+          "dispatch",
+          {
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Preparation::conditional_map_row",
+          "typed",
+          {
+            "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Follow inline fields and checked selectors to a local owner for a direct synchronous borrow. A detached result or an escaping call cannot supply a stable argument slot.",
+      "contract": "specs/native_reference_safety.md",
+      "fixture": "compiler/tests/writable_projections.py",
+      "sites": [
+        [
+          "Preparation::bind_projection",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::bind_projection",
+          "dispatch",
+          {
+            "ast_field_expression": 2,
+            "ast_index_expression": 2
+          }
+        ],
+        [
+          "Preparation::bind_projection",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Preparation::owns_projection",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::owns_projection",
+          "dispatch",
+          {
+            "ast_index_expression": 1,
+            "ast_field_expression": 1,
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Preparation::owns_projection",
+          "access",
+          {
+            "field_access": 1,
+            "local_binding": 1
+          }
+        ],
+        [
+          "Preparation::owns_projection",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Identify the source method receiver before any value-read adapter and require a scoped borrow through its arguments and call.",
+      "contract": "specs/instance_methods_v0_2.md",
+      "fixture": "compiler/tests/writable_projection_methods.py",
+      "sites": [
+        [
+          "Preparation::prepare_inline_method_receiver",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_function_declaration": 1,
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_inline_method_receiver",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_inline_method_receiver",
+          "access",
+          {
+            "field_access": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/structs.php",
+      "category": "producer",
+      "reason": "An ordinary inline field adds no user call to the prepared read of its receiver. Archive and provider calls require separate evidence.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projections.py",
+      "sites": [
+        [
+          "ast_field_expression::preserves_inline_storage",
+          "access",
+          {
+            "field_access": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collections.php",
+      "category": "producer",
+      "reason": "Forward the destination demand to conditional initialization. Keep the saved selectors for either branch and reselect the checked entry after any fallback.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projection_ensure.py",
+      "sites": [
+        [
+          "Lowered_Collections::collection_destination",
+          "dispatch",
+          {
+            "ast_condition_assignment": 1
+          }
+        ],
+        [
+          "Lowered_Collections::conditional_entry_selector",
+          "typed",
+          {
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Lowered_Collections::conditional_hash_destination",
+          "typed",
+          {
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Lowered_Collections::conditional_hash_destination",
+          "dispatch",
+          {
+            "ast_condition_assignment": 1
+          }
+        ],
+        [
+          "Lowered_Collections::conditional_hash_store",
+          "typed",
+          {
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Lowered_Collections::conditional_provider_store",
+          "typed",
+          {
+            "ast_index_compound": 1
+          }
+        ],
+        [
+          "Lowered_Collections::indexed_word_destination",
+          "dispatch",
+          {
+            "ast_condition_assignment": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/expressions.php",
+      "category": "producer",
+      "reason": "Forward the destination demand to conditional initialization. Keep the saved selectors for either branch and reselect the checked entry after any fallback.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projection_ensure.py",
+      "sites": [
+        [
+          "Scalar_Expressions::assignable_place",
+          "dispatch",
+          {
+            "ast_condition_assignment": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/element_collections.php",
+      "category": "producer",
+      "reason": "Publish the storage of a local key or materialize a key operand for a descriptor operation without changing its evaluation count.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/writable_projection_generics.py",
+      "sites": [
+        [
+          "Element_Collections::table_key",
+          "typed",
+          {
+            "ast_expression": 1
           }
         ]
       ]

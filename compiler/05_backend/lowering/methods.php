@@ -49,6 +49,7 @@ trait Lowered_Methods
 	private function inline_receiver(ast_expression $receiver): scalar_place
 	{
 		if (isset($this->guarded_receivers[spl_object_id($receiver)])) return $this->guarded_receivers[spl_object_id($receiver)];
+		if ($receiver->access === expression_access::scoped_element) return $this->assignable_place($receiver, retain_shared: true);
 		$receiver = $this->awaited_operand($receiver);
 		if (self::selects_record_value($receiver) || $receiver instanceof prepared_mutation
 			|| $receiver instanceof ast_collection_literal || $receiver->constructs_inline_record()

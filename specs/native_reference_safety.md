@@ -97,6 +97,23 @@ The call selects the field slot when its argument is evaluated in written order,
 
 Set `SCPP_EXPLAIN_FIELD_BORROWS=1` when emitting a caller to report field arguments, their source locations, and the passing decision: a by-value copy or conversion, a shared handle retain, or an explicit borrow with its receiver lifetime. A field accessed through the already-live current receiver needs no additional retain. [Lifetime and recovery regression](../compiler/tests/scoped_field_borrow_native.py)
 
+### Checked inline projections in direct calls
+
+A direct synchronous, nonescaping free function can borrow a compatible
+inline record from checked locally owned collection storage. An inline field
+can also supply exact storage when its field and argument representations
+agree. This includes a record local and a selected collection element.
+A by-value parameter owns its local storage. A reference parameter does
+not by itself establish exclusive control of the collection.
+
+Evaluate arguments in source order. Earlier argument effects finish before
+the borrow. Later evaluations must preserve the slot. Reject a second
+reference that can relocate the collection or a call that could suspend or
+return the borrowed reference. Readonly and setter access still apply.
+A checked value copy, implicit width conversion or delayed copy-back cannot
+supply this guarantee. Iteration borrows follow the separate
+[traversal rules](collection_traversal.md).
+
 ## Constructor collection borrows
 
 A PHP class or struct constructor may declare a required fixed parameter such as

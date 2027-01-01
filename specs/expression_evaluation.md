@@ -123,15 +123,30 @@ store to a shared class field, including a nullable field, or for an admitted
 numeric compound assignment. A compound assignment snapshots the old field
 value before evaluating the RHS and follows the compound update rules below.
 
-## PHP scalar field writes through inline vector elements
+## PHP scalar field writes through inline collection elements
 
-A checked index into a writable vector can select an inline struct for a
-scalar field store, numeric compound, increment or decrement. A chain of
-inline fields projects into the selected element. Check the index once
-before the RHS and write the final field in place. If the compiler cannot
-prove the selected element survives through the store, reject the write.
-The ordinary readonly, visibility, conversion and result snapshot rules
-apply.
+A checked index into writable positional or keyed storage can select an inline
+record for a scalar field store, numeric compound, increment or decrement.
+The provider must expose a checked live slot with the exact element type.
+A value lookup and a replacement operation alone do not establish this.
+Each additional inline field projects into that same record.
+
+Evaluate and check each reached selector once before the right-hand side.
+A missing key or invalid position raises the provider's ordinary error before
+the right-hand side executes. No entry is inserted by a field write. PHP
+`($rows[$key] ??= make_row())->count++` explicitly requests initialization
+on absence. Save the key, skip the fallback on a hit, publish a successful
+fallback and reselect the live slot after fallback effects. An inner write
+never silently recreates an erased intermediate entry.
+
+For an inline place, require evidence that later selectors and the right-hand
+side preserve its storage. A primitive calculation or conversion can fail
+without relocating it. Propagate this evidence through its operands, checked
+reads and lazy selections. A skipped branch is never executed. An operation
+with unknown effects cannot be assumed safe even when its result type is a
+scalar. If safety cannot be established, reject the write. Never restore a
+whole snapshot over live sibling fields. The ordinary readonly, visibility,
+conversion and result snapshot rules apply.
 
 ## Typed hash and boxed keyed writes (2026-11-12)
 

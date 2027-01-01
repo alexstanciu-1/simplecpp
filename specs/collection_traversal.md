@@ -125,14 +125,27 @@ zero iterations. Read-only references and read-only packs are ineligible.
 The element name is fresh and scoped to the loop. Each iteration
 selects one vector index or live hash entry. Changing the optional key variable leaves the selection intact.
 
+A synchronous writable loop may also select a direct vector or hash field of a
+named shared owner, as in `foreach ($session->rows as &$row)`. Check field write
+access and retain that owner once through loop exit. This form requires proof that
+the entire body preserves the selected storage, including operations through
+other handles. Scalar and text writes to the selected slot or its inline fields
+can qualify. Reject unproved helper calls, closure calls, owner replacement and
+structural changes through any alias. These stricter checks apply to field roots
+even where a named collection below permits a call or capture. Break, return
+and exception unwinding release the retained owner after the last slot use.
+
 Reading the element reads the current slot. Assignments and supported compound
 updates replace it immediately. Reads through another name for the collection see
 the completed write, including before a break, return or exception. A by-value
 capture takes the current element value. Shared handles retain object identity.
-For an inline record, plain assignment to an immediate writable field (for example,
-`$point->x = 12;`) updates that field in the selected slot. Earlier value copies retain
-their contents. Field visibility, read-only rules and assignment conversions apply.
-For deeper inline writes or compound field updates, edit a copy and assign it back.
+For an inline record, assignment, compound assignment and prefix or postfix
+updates write through the selected slot, including along nested inline fields
+such as `$point->meta->n++`. Ordinary field access, setter visibility, readonly,
+conversion and [update result rules](expression_evaluation.md#assignment-and-update-results)
+apply at the same points as for a local record. Earlier value copies retain
+their contents. Field writes grant no permission to borrow the projected field
+by reference.
 
 The collection must keep its size, order and storage throughout the loop. Preparation
 rejects append, removal, resize, reserve, reset, replacement and mutable reference

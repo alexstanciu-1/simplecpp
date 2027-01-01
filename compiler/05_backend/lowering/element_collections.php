@@ -19,7 +19,7 @@ final class collection_word_result implements lowered_operation
 /** A single native entry point per physical table keeps key comparison inside the provider. */
 final class table_provider
 {
-	public const array OPS = ['count', 'empty', 'has', 'read', 'put', 'remove', 'limit', 'next', 'snapshot', 'lookup'];
+	public const array OPS = ['count', 'empty', 'has', 'read', 'put', 'remove', 'limit', 'next', 'snapshot', 'lookup', 'checked_slot'];
 
 	public function __construct(public private(set) string $kind, public private(set) ?string $row = null, public private(set) bool $bytes = false)
 	{
@@ -162,6 +162,12 @@ trait Element_Collections
 		return $address;
 	}
 
+	/** A synchronous table lookup can borrow a stable key. Other keys need an owned temporary. */
+	private function table_key(ast_expression $key): scalar_place
+	{
+		return $key->access->can_borrow(true) ? $this->reference($key) : $this->element_acquire($key);
+	}
+
 	/** A key hit selects a snapshot. Missing keys and absent payloads both take the lazy fallback. */
 	private function element_lookup(scalar_place $out, ast_binary_expression $value): void
 	{
@@ -172,7 +178,7 @@ trait Element_Collections
 		else {
 			$hit = $this->function->place();
 			$this->function->instructions[] = new collection_leaf('lookup', $this->reference($entry->receiver),
-				key: $this->reference($entry->index), output: $out, slot: $hit, stride: $this->element_descriptor($entry->type_def()),
+				key: $this->table_key($entry->index), output: $out, slot: $hit, stride: $this->element_descriptor($entry->type_def()),
 				policy: $this->table_policy($entry->receiver), word: $this->function->place());
 			$position = $this->function->load($hit);
 		}
@@ -213,7 +219,7 @@ trait Element_Collections
 			$this->function->instructions[] = new collection_leaf('row', $this->reference($row->receiver), $this->value($row->index), slot: $base);
 		} else $base = $this->reference($e->receiver);
 		if (($policy = $this->table_policy($e->receiver)) !== null) {
-			$this->function->instructions[] = new collection_leaf('read', $base, key: $this->reference($e->index),
+			$this->function->instructions[] = new collection_leaf('read', $base, key: $this->table_key($e->index),
 				output: $out, stride: $this->element_descriptor($e->type_def()), policy: $policy, word: $this->function->place());
 			return;
 		}

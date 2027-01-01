@@ -4102,7 +4102,8 @@
                     "Cpp_Generics::leaf",
                     "name",
                     {
-                        "i64": 2,
+                        "element": 1,
+                        "i64": 1,
                         "sequence": 4
                     }
                 ]
@@ -22976,13 +22977,6 @@
             "contract": "compiler/docs/collection_references.md",
             "fixture": "compiler/tests/prepared_index_roots.php",
             "sites": [
-                [
-                    "Preparation::checked_indexed_read",
-                    "instanceof",
-                    {
-                        "record_type_definition": 1
-                    }
-                ],
                 [
                     "Preparation::destructure_read",
                     "instanceof",

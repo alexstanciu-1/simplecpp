@@ -600,12 +600,13 @@ final class Element_Contract
 					return Generic_Routes::decline($s, 'element.record_local', __METHOD__, __LINE__);
 				if ($s->initializer instanceof ast_index_expression && record_projection::row($s->initializer->receiver->type_def()) === $s->type_def()) {
 					++$this->slots;
-					return $this->record->snapshot_row($s->type_def(), $this->binders) && $this->delivery($s->initializer);
+					return $this->record->snapshot_value($s->type_def(), $this->binders) && $this->delivery($s->initializer);
 				}
 				if (!$this->reserve_fields($s->type_def())) return Generic_Routes::decline($s, 'element.record_fields', __METHOD__, __LINE__);
 				return $this->expression($s->initializer);
 			}
-			if ($this->record && $s->type_def() instanceof generic_parameter_type) {
+			if ($this->record && ($s->type_def() instanceof generic_parameter_type
+				|| record_projection::fixed_snapshot_local($s))) {
 				$slot = Physical_Storage::binding_position($s->type_def(), $this->binders);
 				if ($slot === null) return Generic_Routes::decline($s, 'element.local_binding', __METHOD__, __LINE__);
 				$this->record->snapshot($slot);
@@ -723,7 +724,7 @@ final class Element_Contract
 		return $this->expression($value);
 	}
 
-	/** A dense provider lends its checked row. Keyed access delivers an owned row. */
+	/** Only reads may use an owned keyed row. A write requires a checked live slot. */
 	private function projected_member(ast_field_expression $field, bool $write = false): bool
 	{
 		$base = $field->receiver;
@@ -734,16 +735,20 @@ final class Element_Contract
 		$receiver = $base->receiver;
 		$type = $receiver->type_def();
 		if (record_projection::row($type) !== $base->type_def()) return false;
-		if (Collection_Roles::mask($type) & Generic_Capabilities::POSITIONAL) {
+		$probe = $write ? $base->position_probe : null;
+		if ($probe || (Collection_Roles::mask($type) & Generic_Capabilities::POSITIONAL)) {
 			$projection = $type->collection_projection($receiver->root()->type_availability);
 			if (!$projection || !isset($projection['values']) || !$receiver instanceof ast_name_expression) return false;
 			$this->record->read($receiver, $projection['values']);
+			if ($probe && (!$this->expression($probe)
+				|| !$this->record->require_type($base->index->type_def(), $this->binders))) return false;
 			return $this->record->require_buffer($base->type_def(), $this->binders)
 				&& $this->record->require_slot($base->type_def(), $this->binders) && $this->expression($base->index);
 		}
-		if (native_index_layout::of($type) !== native_index_layout::dense) {
+		if ($write && native_index_layout::of($type) === null) return false;
+		if (!$write && native_index_layout::of($type) !== native_index_layout::dense) {
 			++$this->slots;
-			if (!$this->record->snapshot_row($base->type_def(), $this->binders)) return false;
+			if (!$this->record->snapshot_value($base->type_def(), $this->binders)) return false;
 		}
 		return $this->expression($base);
 	}
@@ -909,8 +914,12 @@ final class Element_Contract
 				$receiver = $base->type_def();
 				$layout = native_index_layout::of($receiver);
 				if ($layout === native_index_layout::table) {
-					if ((!$value->index instanceof ast_name_expression && !$value->index instanceof ast_field_expression)
-						|| !$this->record->require_type($receiver->collection_element(), $this->binders))
+					$key = $value->index;
+					if (!$key->access->can_borrow(true)) {
+						++$this->slots;
+						if (!$this->record->snapshot_value($key->type_def(), $this->binders)) return false;
+					}
+					if (!$this->record->require_type($receiver->collection_element(), $this->binders))
 						return Generic_Routes::decline($value, 'element.table_key_or_element', __METHOD__, __LINE__);
 					if ($base instanceof ast_field_expression && $base->receiver instanceof ast_this_expression) {
 						if (!$this->projected_collection($base)) return Generic_Routes::decline($base, 'element.table_projection', __METHOD__, __LINE__);

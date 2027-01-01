@@ -383,7 +383,9 @@ trait Scalar_Cpp_Function
 			}
 			if ($step instanceof lowered_hash_slot) {
 				// A prefix probe only needs the slot check before evaluating the next key.
-				$text .= "    [[maybe_unused]] auto& {$step->slot->name} = {$step->table->name}.checked_slot({$this->value($step->key)});\n";
+				$selected = "{$step->table->name}.checked_slot({$this->value($step->key)})";
+				if ($step->record_payload && !isset($this->record_tables[$step->table->type])) $selected = "*reinterpret_cast<{$step->slot->type}*>($selected.data)";
+				$text .= "    [[maybe_unused]] auto& {$step->slot->name} = $selected;\n";
 				continue;
 			}
 			if ($step instanceof lowered_hash_binding) {

@@ -237,7 +237,7 @@ enum lowered_optional_word_table: string
 /** Short-lived reference to an existing value, selected after operand effects. */
 final readonly class lowered_hash_slot implements lowered_operation
 {
-	public function __construct(public scalar_place $table, public int|string|scalar_place $key, public scalar_place $slot)
+	public function __construct(public scalar_place $table, public int|string|scalar_place $key, public scalar_place $slot, public bool $record_payload = false)
 	{
 	}
 

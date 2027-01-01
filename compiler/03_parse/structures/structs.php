@@ -710,6 +710,13 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 		$this->call_borrow = false;
 	}
 
+	/** An ordinary inline member reads its receiver without a callback or owner replacement. */
+	public function preserves_inline_storage(): bool
+	{
+		return $this->field_access === record_access::inline && $this->archive_read === null && $this->collection_output === null
+			&& $this->receiver->preserves_inline_storage();
+	}
+
 	/** Use the written declaration when available, including generic arguments. */
 	public function diagnostic_field(): string
 	{
@@ -878,14 +885,6 @@ final class ast_field_assignment extends ast_statement
 	public function select_write_destination(field_write_selection $selection): void
 	{
 		$this->write_selection = $selection;
-	}
-
-	/** A plain assignment to an immediate field of an inline writable-loop element. */
-	public function selected_record_element(): ?ast_local_binding
-	{
-		$receiver = $this->target instanceof ast_field_expression ? $this->target->receiver : null;
-		$binding = $receiver instanceof ast_name_expression ? $receiver->local_binding() : null;
-		return ast_writable_element::origin($binding) !== null && Resolved_Value::record_layout($binding->type_def()) === $binding->type_def() ? $binding : null;
 	}
 }
 

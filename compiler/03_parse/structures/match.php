@@ -77,19 +77,32 @@ abstract class ast_selection_expression extends ast_expression
 /** A conditional expression with two alternative results. */
 final class ast_ternary_expression extends ast_selection_expression
 {
+	/** CONSTANTS */
 	/** Between xor and coalescing in the common expression grammar. */
 	public const int PRECEDENCE = 1;
 
+	/** PREP FACTS */
 	/** Prepared fact: conversion from the selected true arm or saved Elvis operand to the result type. */
 	public int $true_conversion /** uint16 */ = value_conversion::identity;
 	/** Prepared fact: conversion from the selected false arm to the result type. */
 	public int $false_conversion /** uint16 */ = value_conversion::identity;
 
+	/** CONSTRUCTOR */
 	public function __construct(public private(set) ast_expression $condition, public private(set) ?ast_expression $when_true,
 		public private(set) ast_expression $when_false, int $start /** uint32 */, int $end /** uint32 */)
 	{
 		parent::__construct($start, $end);
 		$this->attach_children([$condition, $when_true, $when_false]);
+	}
+
+	/** METHODS */
+	/** Selection stays lazy. No arm may relocate an already selected place. */
+	public function preserves_inline_storage(): bool
+	{
+		return $this->type_def?->scalar_kind() !== null && $this->condition->type_def()->scalar_kind() !== null
+			&& $this->condition->preserves_inline_storage() && ($this->when_true?->preserves_inline_storage() ?? true)
+			&& $this->when_false->preserves_inline_storage() && value_conversion::preserves_inline_storage($this->true_conversion)
+			&& value_conversion::preserves_inline_storage($this->false_conversion);
 	}
 
 	public function reset_preparation(): void
@@ -103,13 +116,16 @@ final class ast_ternary_expression extends ast_selection_expression
 /** One lazy selection; the syntax inventory owns arms, with no retained label index or prepared tree. */
 final class ast_match_expression extends ast_selection_expression
 {
+	/** PROPERTIES */
 	public private(set) ast_expression $subject;
 	/** @var ast_match_arm[] Owning arms in written order, including erroneous duplicate labels/defaults. */
 	public private(set) array $arms /** list<ast_match_arm> */;
 
+	/** PREP FACTS */
 	/** Prepared fact: an operand suspends in the enclosing coroutine. */
 	public bool $suspends = false;
 
+	/** CONSTRUCTOR */
 	/** @param ast_match_arm[] $arms */
 	public function __construct(ast_expression $subject, array $arms /** list<ast_match_arm> */, int $start /** uint32 */, int $end /** uint32 */)
 	{
@@ -119,6 +135,22 @@ final class ast_match_expression extends ast_selection_expression
 		$this->attach_children([$subject, ...$arms]);
 	}
 
+	/** METHODS */
+	/** Only scalar comparisons and effect-proven results can preserve an enclosing slot. */
+	public function preserves_inline_storage(): bool
+	{
+		if (!$this->type_def || $this->suspends || $this->subject->type_def()->scalar_kind() === null || !$this->subject->preserves_inline_storage()
+			|| $this->type_def()->scalar_kind() === null) return false;
+		foreach ($this->arms as $arm) {
+			if ($arm->result->type_def() !== $this->type_def() || !$arm->result->preserves_inline_storage()) return false;
+			foreach ($arm->labels as $label) {
+				if ($label->type_def()->scalar_kind() === null || !$label->preserves_inline_storage()) return false;
+			}
+		}
+		return true;
+	}
+
+	/** STATIC METHODS */
 	/** Literal true selects ordered conditions; do not infer this mode from mutable value facts. */
 	public static function is_condition_subject(ast_expression $subject): bool
 	{

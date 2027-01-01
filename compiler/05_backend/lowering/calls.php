@@ -1151,6 +1151,10 @@ trait Scalar_Calls
 				continue;
 			}
 			// A later argument may rebind the owner. Select and retain before choosing the call convention.
+			if ($operand->access === expression_access::scoped_element) {
+				$args[$slot] = $this->assignable_place($operand, retain_shared: true);
+				continue;
+			}
 			if ($operand instanceof ast_field_expression && $operand->call_borrow) {
 				$args[$slot] = $this->collection_place($operand);
 				continue;

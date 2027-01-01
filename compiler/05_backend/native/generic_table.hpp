@@ -3,7 +3,7 @@
 
 // Private table_provider::OPS order. Keys and values retain their published native representation.
 namespace scpp_generic {
-enum operation { count, empty, has, read, put, remove, limit, next, snapshot, lookup };
+enum operation { count, empty, has, read, put, remove, limit, next, snapshot, lookup, checked_slot };
 
 template<class Table, class Key = decltype(Table::keyed_entry::key),
          class Value = decltype(Table::keyed_entry::value), bool application = false, class StoredKey = Key,
@@ -23,6 +23,10 @@ inline void* table_operation(int64_t op, const void* raw, int64_t index,
     case count: *word = t.size(); break;
     case empty: *word = t.size() == 0; break;
     case has: *word = t.has(key()); break;
+    case checked_slot:
+        if constexpr (application && bytes) return t.checked_slot(key()).data;
+        else if constexpr (application && __is_same(Value, StoredValue)) return &t.checked_slot(key());
+        else __builtin_trap();
     case read:
         if constexpr (tagged) __builtin_memcpy(output, &t.at(key()), sizeof(Value));
         else if constexpr (bytes) __builtin_memcpy(output, t.at(key()).data, sizeof(Value));

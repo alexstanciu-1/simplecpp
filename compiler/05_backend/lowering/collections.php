@@ -36,6 +36,9 @@ trait Lowered_Collections
 	/** Save the owner and selectors in source order. Rebuild interior addresses only at the point of use. */
 	private function collection_destination(ast_expression $receiver, bool $proved_present = false): \Closure
 	{
+		if ($receiver instanceof ast_condition_assignment && $receiver->access === expression_access::scoped_element) {
+			return $this->conditional_entry_selector($receiver->write);
+		}
 		[$receiver, $path] = $this->collection_path($receiver);
 		$root = $receiver->member_borrow && $receiver->type_def() instanceof nullable_record_type_definition
 			? $this->optional_collection_receiver($receiver)
@@ -228,7 +231,7 @@ trait Lowered_Collections
 		$buffer = $field->type_def();
 		if (!$owner) {
 			return $this->checked_buffer_slot($this->field_source($source)[$field->short_name], $index,
-				$buffer->element_type, $this->buffer_layout($buffer->element_type, $buffer->inline > 0));
+				$buffer->element_type, $this->buffer_layout($buffer->element_type, $buffer->inline > 0), $guard);
 		}
 		$values = $this->function->field($owner, $field->short_name);
 		$kind = $this->sequence_type($buffer);
@@ -383,35 +386,116 @@ trait Lowered_Collections
 		return $out;
 	}
 
+	/** Preserve the selectors across a possible insertion and recheck the slot after fallback cleanup. */
+	private function conditional_entry_selector(ast_index_compound $write): \Closure
+	{
+		$this->begin_flow();
+		$entry = $write->target;
+		if ($write->store_call !== null) {
+			$select = $this->collection_destination($entry->receiver);
+			$key = $this->hash_key($entry->index);
+			$this->conditional_provider_store($write, $select, $key);
+			return fn() => $this->provider_slot($select(), $entry, $key);
+		}
+		$select = $this->conditional_hash_destination($write);
+		$key = $this->hash_key($entry->index);
+		$this->conditional_hash_store($write, $select, $key);
+		$type = $entry->receiver->type_def();
+		return self::record_hash($type) !== null
+			? fn() => $this->hash_record_slot($select(), $key, $entry->type_def())
+			: fn() => $this->nested_slot($type, $select(), $key);
+	}
+
+	/** Only the root is stable across a fallback. Save the parent selectors, never a copied row. */
+	private function conditional_hash_destination(ast_index_compound $write): \Closure
+	{
+		$receiver = $write->target->receiver;
+		if ($receiver instanceof ast_condition_assignment && $receiver->access === expression_access::scoped_element) {
+			return $this->conditional_entry_selector($receiver->write);
+		}
+		if ($write->prepared_root !== null) return $this->nested_collection_selector($receiver, $write->prepared_root);
+		$table = $this->collection_place($receiver);
+		return static fn() => $table;
+	}
+
+	/** Stage the fallback only on a miss. The source may itself modify this table. */
+	private function conditional_hash_store(ast_index_compound $site, \Closure $select, int|string|scalar_place $key): void
+	{
+		$type = $site->target->receiver->member_type();
+		$table = $select();
+		$owner = self::owner_hash_kind($type) !== null;
+		$optional = self::optional_hash_entry($type);
+		if ($owner) {
+			$selected = $this->empty_shared_slot();
+			$this->function->define(scalar_opcode::hash_probe, [$table, $key, $selected]);
+			$present = $this->function->define(scalar_opcode::owner_present, [$selected]);
+		} else $present = $this->function->define($optional ? scalar_opcode::hash_has_value : scalar_opcode::hash_has, [$table, $key]);
+		$write = $this->label('absent');
+		$done = $this->label('present');
+		$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $write);
+		$this->function->instructions[] = $write;
+		$this->scoped(function () use ($site, $select, $key, $type, $owner, $optional) {
+			$element = $site->target->type_def();
+			if (self::string_hash($type)) {
+				$text = $this->string_operand($site->value, $site->conversion());
+				$this->set_text_entry($type, $select(), $key, $text);
+				return;
+			}
+			if ($owner) $value = $this->shared_argument($site->value, $site->conversion());
+			elseif ($optional) $value = $this->optional_hash_value($element, $site->value, $site->conversion());
+			elseif (self::string_hash($element)) {
+				$value = $this->opaque_slot($element);
+				$this->write_native_value($value, $element, $site->value, $site->conversion());
+			} elseif (native_index_layout::of($element) === native_index_layout::table) {
+				$value = $this->hash_snapshot($element, self::table_drop($element) ?? Scalar_Lowering::unsupported($site), $site->value);
+			} elseif (self::record_hash($type) !== null) $value = $this->stage_hash_record($site->value);
+			else $value = $this->word_operand($element, $site->value, $site->conversion());
+			$this->function->define(scalar_opcode::hash_set, [$select(), $key, $value]);
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $done;
+	}
+
+	/** A projected element address is valid only until the provider is called again. */
+	private function conditional_provider_store(ast_index_compound $site, \Closure $select, int|string|scalar_place $key): void
+	{
+		$entry = $site->target;
+		$type = $entry->type_def();
+		$owner = $select();
+		$store = $site->store_call;
+		$signature = $this->published_direct_signature($store);
+		$write = $this->label('absent');
+		$done = $this->label('present');
+		$this->scoped(function () use ($owner, $entry, $key, $write, $done, $type) {
+			$slot = $this->provider_slot($owner, $entry, $key, $write);
+			if (Resolved_Value::allows_absence($type)) {
+				$present = $this->slot_presence(self::record_carrier($type) ? $this->optional_record_parts($slot) : $slot, carrier_storage::of($type));
+				$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $write);
+			} else $this->jump($done);
+		});
+		$this->function->instructions[] = $write;
+		$this->scoped(function () use ($store, $signature, $key, $select) {
+			$args = $this->arguments($store, $signature, true, saved: [$key]);
+			$this->emit_bound_call($store, $signature, null, $select(), null, null, $args);
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $done;
+	}
+
 	/** Read an owned snapshot before effects, then use the provider's checked replacement operation. */
 	private function provider_update(ast_index_update|ast_index_compound $site): void
 	{
 		$entry = $site->target;
 		$select = $this->collection_destination($entry->receiver);
 		$key = $this->hash_key($entry->index);
+		if ($site->operator === binary_operator::coalesce) {
+			$this->conditional_provider_store($site, $select, $key);
+			return;
+		}
 		$owner = $select();
 		$store = $site->store_call;
 		$signature = $this->published_direct_signature($store);
 		$type = $entry->type_def();
-		if ($site->operator === binary_operator::coalesce) {
-			$write = $this->label('absent');
-			$done = $this->label('present');
-			$this->scoped(function () use ($owner, $entry, $key, $write, $done, $type) {
-				$slot = $this->provider_slot($owner, $entry, $key, $write);
-				if (Resolved_Value::allows_absence($type)) {
-					$present = $this->slot_presence(self::record_carrier($type) ? $this->optional_record_parts($slot) : $slot, carrier_storage::of($type));
-					$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $write);
-				} else $this->jump($done);
-			});
-			$this->function->instructions[] = $write;
-			$this->scoped(function () use ($store, $signature, $key, $select) {
-				$args = $this->arguments($store, $signature, true, saved: [$key]);
-				$this->emit_bound_call($store, $signature, null, $select(), null, null, $args);
-			});
-			$this->jump($done);
-			$this->function->instructions[] = $done;
-			return;
-		}
 		$read = $entry->collection_call;
 		$input = $this->published_direct_signature($read);
 		if ($kind = self::box_kind($type)) {
@@ -592,7 +676,9 @@ trait Lowered_Collections
 		}
 		$hash = native_index_layout::of($type) === native_index_layout::table;
 		if ($receiver->member_borrow !== null) $select = $this->nullable_index_selector($receiver, true);
-		elseif ($root !== null) $select = $this->nested_collection_selector($receiver, $root);
+		elseif ($receiver instanceof ast_condition_assignment && $receiver->access === expression_access::scoped_element) {
+			$select = $this->conditional_entry_selector($receiver->write);
+		} elseif ($root !== null) $select = $this->nested_collection_selector($receiver, $root);
 		else {
 			$table = vector_storage_kind::of($type) === vector_storage_kind::integers
 				? $this->pack($receiver) : $this->collection_place($receiver);
@@ -1079,8 +1165,9 @@ trait Lowered_Collections
 			$this->sequence_op(sequence_action::select, $type, $table, $slot, $key);
 			return $slot;
 		}
-		$storage = lowered_hash_storage::from($table->type);
-		$element = $storage->native_optional_value() ?? $storage->entry_lifetime()->value;
+		$storage = lowered_hash_storage::tryFrom($table->type);
+		$element = $storage?->native_optional_value() ?? $storage?->entry_lifetime()?->value
+			?? self::table_drop($type->collection_element())?->value ?? throw new \LogicException('Missing nested table storage');
 		$slot = $this->function->temporary_place($element);
 		$this->function->instructions[] = new lowered_hash_slot($table, $key, $slot);
 		return $slot;
@@ -1185,25 +1272,20 @@ trait Lowered_Collections
 	private function nested_coalesce_store(ast_index_compound $site, native_index_storage_type $leaf,
 		int|string|scalar_place $key, \Closure $select): void
 	{
-		$dense = native_index_layout::of($leaf) === native_index_layout::dense;
-		$table = $select();
-		if ($dense) {
-			$element = $this->function->temporary_place('shared');
-			$this->sequence_op(sequence_action::select, $leaf, $table, $element, $key);
-			$present = $this->function->define(scalar_opcode::owner_present, [$element]);
-		} else $present = $this->function->define(scalar_opcode::hash_has, [$table, $key]);
+		if (native_index_layout::of($leaf) === native_index_layout::table) {
+			$this->conditional_hash_store($site, $select, $key);
+			return;
+		}
+		$element = $this->function->temporary_place('shared');
+		$this->sequence_op(sequence_action::select, $leaf, $select(), $element, $key);
+		$present = $this->function->define(scalar_opcode::owner_present, [$element]);
 		$write = $this->label('absent');
 		$done = $this->label('present');
 		$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $write);
 		$this->function->instructions[] = $write;
-		$this->scoped(function () use ($site, $leaf, $key, $select, $dense) {
-			if ($dense) {
-				$owner = $this->shared_argument($site->value, $site->conversion());
-				$this->sequence_op(sequence_action::set, $leaf, $select(), $owner, $key);
-			} else {
-				$value = $this->word_operand($leaf->collection_element(), $site->value, $site->conversion());
-				$this->function->define(scalar_opcode::hash_set, [$select(), $key, $value]);
-			}
+		$this->scoped(function () use ($site, $leaf, $key, $select) {
+			$owner = $this->shared_argument($site->value, $site->conversion());
+			$this->sequence_op(sequence_action::set, $leaf, $select(), $owner, $key);
 		});
 		$this->jump($done);
 		$this->function->instructions[] = $done;
@@ -1251,46 +1333,19 @@ trait Lowered_Collections
 			$this->function->instructions[] = $done;
 			return;
 		}
-		if ($coalesce && self::owner_hash_kind($type) !== null) {
-			$table = $this->collection_place($target->receiver);
-			$key = $this->hash_key($target->index);
-			$selected = $this->empty_shared_slot();
-			$this->function->define(scalar_opcode::hash_probe, [$table, $key, $selected]);
-			$write = $this->label('absent');
-			$done = $this->label('present');
-			$this->function->instructions[] = new lowered_branch('ne', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $done, $write);
-			$this->function->instructions[] = $write;
-			$this->scoped(function () use ($site, $table, $key) {
-				$value = $this->shared_argument($site->value, $site->conversion());
-				$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
-			});
-			$this->function->instructions[] = $done;
-			return;
-		}
-		$optional_entry = $coalesce && self::optional_hash_entry($type);
-		if ($coalesce && ($optional_entry || self::native_integer_hash($type) !== null)) {
-			$table = $this->collection_place($target->receiver);
+		if ($coalesce && $layout === native_index_layout::table && (self::optional_hash_entry($type)
+			|| self::owner_hash_kind($type) !== null || self::native_integer_hash($type) !== null || self::string_hash($type)
+			|| native_index_layout::of($target->type_def()) === native_index_layout::table
+			|| (self::record_hash($type) !== null && $target->type_def()->receiver_record() === $target->type_def()))) {
+			$this->begin_flow();
+			$select = $this->conditional_hash_destination($site);
 			$key = $this->hash_key($target->index);
 			if (self::published_optional_collection($type)) {
 				$current = $this->native_value_slot('nullable_string');
-				$this->published_optional_lookup($target, $table, $key, $current);
+				$this->published_optional_lookup($target, $select(), $key, $current);
 				$this->write_absent_carrier($current,
-					fn() => $this->set_published_hash($type, $table, $key, $site->value, $site->conversion()));
-				return;
-			}
-			$write = $this->label('absent');
-			$done = $this->label('present');
-			$probe = $optional_entry ? scalar_opcode::hash_has_value : scalar_opcode::hash_has;
-			$this->function->instructions[] = new lowered_branch('ne', $this->function->define($probe, [$table, $key]), 0, $done, $write);
-			$this->function->instructions[] = $write;
-			$this->scoped(function () use ($type, $site, $table, $key, $optional_entry) {
-				$value = $optional_entry
-					? $this->optional_hash_value($type->collection_element(), $site->value, $site->conversion())
-					: $this->word_operand($type->collection_element(), $site->value, $site->conversion());
-				$this->function->define(scalar_opcode::hash_set, [$table, $key, $value]);
-			});
-			$this->jump($done);
-			$this->function->instructions[] = $done;
+					fn() => $this->set_published_hash($type, $select(), $key, $site->value, $site->conversion()));
+			} else $this->conditional_hash_store($site, $select, $key);
 			return;
 		}
 		if (self::string_hash($type) && $site instanceof ast_index_compound) {

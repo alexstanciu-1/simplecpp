@@ -708,7 +708,7 @@ trait Lowered_Selection
 		$address = null;
 		$prefix = $source->access === expression_access::readonly_slot ? 'ref_const_' : 'ref_';
 		$this->visit_destination($source, function (ast_expression $leaf, ?lowered_label $missing, bool $truth, ?lowered_label $false) use (&$address, $prefix) {
-			$slot = $this->reference($leaf);
+			$slot = $this->assignable_place($leaf);
 			if ($missing !== null) $this->test_destination($leaf, $slot, $missing, $truth);
 			if ($false !== null) $this->test_destination($leaf, $slot, $false, true);
 			$address ??= $this->function->place($prefix . $slot->type);

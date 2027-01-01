@@ -469,6 +469,12 @@ final class ast_unary_expression extends ast_expression
 	}
 
 	/** METHODS */
+	/** A primitive unary operation adds no invalidating effect to its operand. */
+	public function preserves_inline_storage(): bool
+	{
+		return value_conversion::preserves_inline_storage($this->conversion) && $this->operand->preserves_inline_storage();
+	}
+
 	/** Only declaration folding supplies a known integer result. */
 	public function settle_unary(type_definition $type, ?int $folded /** ?int64 */ = null): void
 	{
@@ -610,6 +616,12 @@ final class ast_not_expression extends ast_expression
 		$operand->attach($this, observe: true);
 	}
 
+	public function preserves_inline_storage(): bool
+	{
+		return $this->type_def !== null && $this->operand->type_def()->scalar_kind() !== null
+			&& $this->operand->preserves_inline_storage();
+	}
+
 	public function settle_not(): void
 	{
 		$this->settle_value(type_registry::boolean(), null);
@@ -649,6 +661,13 @@ final class ast_cast_expression extends ast_expression
 	}
 
 	/** METHODS */
+	/** Formatting may invoke authored code. Require the exact prepared conversion. */
+	public function preserves_inline_storage(): bool
+	{
+		return $this->conversion !== null && $this->text_format === null && $this->alternative_conversion === null
+			&& value_conversion::preserves_inline_storage($this->conversion) && $this->operand->preserves_inline_storage();
+	}
+
 	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior.
 	 * @param array<string,structural_collection> $lists */
 	public function settle_cast(type_definition $type, int $conversion /** uint16 */,
@@ -809,11 +828,12 @@ final class ast_condition_assignment extends ast_expression implements prepared_
 		return $this->write ?? throw new \LogicException('Assignment is not prepared');
 	}
 
-	public function settle_assignment(ast_assignment_statement|ast_field_assignment|ast_index_assignment $write, int $conversion /** uint16 */): void
+	public function settle_assignment(ast_assignment_statement|ast_field_assignment|ast_index_assignment $write, int $conversion /** uint16 */,
+		expression_access $access = expression_access::replaceable): void
 	{
 		$type = ($write instanceof ast_assignment_statement ? $write->branches?->type : null) ?? $this->target->type_def();
 		$this->settle_value($type, null);
-		if ($type->return_behavior() === return_behavior::value) $this->select_access(expression_access::replaceable);
+		if ($type->return_behavior() === return_behavior::value) $this->select_access($access);
 		$this->write = $write;
 		$this->conversion = $conversion;
 	}

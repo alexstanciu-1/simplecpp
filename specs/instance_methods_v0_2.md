@@ -236,8 +236,13 @@ not global immutability of shared objects.
 
 The bounded lifetime admission supports retained shared receivers, current `$this`,
 and stable inline whole storage (including eligible aliases/reference parameters).
-Unique receivers, un-locked weak receivers, inline temporaries and projected inline
-receivers reject during preparation pending lifetime integration. Explicitly locking
+A checked inline element of a locally owned collection may supply a mutable
+receiver to a synchronous nonescaping method. Evaluate the selectors once
+and borrow the selected storage through argument evaluation and the call.
+This requires proof that arguments preserve the collection and cannot pass
+a relocating alias to the method. A value-read adapter cannot substitute a
+private copy. Unique receivers, unlocked weak receivers and other unproved
+interior lifetimes remain outside this bounded admission. Explicitly locking
 a weak handle produces an ordinary shared receiver; an expired lock still fails the
 normal presence check. These are implementation gates, not permanent prohibitions on
 those storage families. Never substitute a raw pointer or unchecked C++ reference to

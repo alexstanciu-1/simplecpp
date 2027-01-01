@@ -415,6 +415,7 @@ extern "C" void* scpp_hash_callable_current(callable_hash* table, const int64_t*
 extern "C" int64_t scpp_hash_record_select(record_hash* table, int64_t* pos, int64_t limit, int64_t* key) {
     return table->select(*pos, limit, key);
 }
+extern "C" void* scpp_hash_record_slot(record_hash* table, int64_t key) { return table->checked_slot(key).data; }
 extern "C" void* scpp_hash_record_current(record_hash* table, const int64_t* pos) { return table->current(*pos).data; }
 
 extern "C" int64_t scpp_hash_vector_select(vector_hash* table, int64_t* pos, int64_t limit, int64_t* key) {
@@ -471,6 +472,7 @@ extern "C" void scpp_hash_record_string_require_absent(const string_record_hash*
 extern "C" int64_t scpp_hash_record_string_select(string_record_hash* table, int64_t* pos, int64_t limit, scpp::string* key) {
     return table->select(*pos, limit, key);
 }
+extern "C" void* scpp_hash_record_string_slot(string_record_hash* table, const scpp::string* key) { return table->checked_slot(*key).data; }
 extern "C" void* scpp_hash_record_string_current(string_record_hash* table, const int64_t* pos) { return table->current(*pos).data; }
 extern "C" void scpp_hash_record_string_reserve(string_record_hash* table, int64_t count) { table->reserve(count); }
 extern "C" void scpp_hash_record_string_take(string_record_hash* dst, string_record_hash* src) noexcept { dst->take(*src); }

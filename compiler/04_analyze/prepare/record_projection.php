@@ -176,9 +176,9 @@ final class record_projection
 		$this->reads[spl_object_id($input) . '/@owner'] = true;
 	}
 
-	/** A keyed lookup owns a complete row, independent of the selected leaf.
+	/** An owned key or row needs its own descriptor and storage budget.
 	 * @param array<int|string,type_definition> $binders */
-	public function snapshot_row(type_definition $type, array $binders): bool
+	public function snapshot_value(type_definition $type, array $binders): bool
 	{
 		$slot = Physical_Storage::binding_position($type, $binders);
 		if ($slot === null || !$this->require_type($type, $binders)) return false;
@@ -654,6 +654,14 @@ final class record_projection
 			}
 		}
 		return $p;
+	}
+
+	/** An opaque fixed provider owns its local copy. Direct words use their ordinary scalar path. */
+	public static function fixed_snapshot_local(ast_local_declaration $local): bool
+	{
+		$type = $local->type_def();
+		return $local->initialization() === value_conversion::identity && Physical_Storage::binding_position($type, []) !== null
+			&& Physical_Storage::describe($type, physical_position::value)?->representation === physical_representation::opaque;
 	}
 
 	/** Only canonical fixed providers have a known slot representation independent of substitution. */

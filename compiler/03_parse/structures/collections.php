@@ -133,6 +133,8 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 	/** PREP FACTS */
 	/** Prepared fact: provider for the direct indexed operand of PHP ??; selects an owned hit/miss snapshot. */
 	public ?coalescing_index_read_type $coalescing_lookup = null;
+	/** Prepared fact: checked lookup without an authored access or retirement effect. */
+	public private(set) bool $stable_read = false;
 	/** Prepared fact: saved Map key to current ordinal for scoped storage access. */
 	public private(set) ?ast_collection_call $position_probe = null;
 	/** Prepared fact: checked byte read, or null for a different indexed operation. */
@@ -162,9 +164,20 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 		$this->position_probe = $probe;
 	}
 
+	public function settle_stable_read(): void
+	{
+		$this->stable_read = true;
+	}
+
+	public function preserves_inline_storage(): bool
+	{
+		return $this->stable_read && $this->receiver->preserves_inline_storage() && $this->index->preserves_inline_storage();
+	}
+
 	/** Retire indexed access and writable element facts before preparing this expression again. */
 	public function reset_preparation(): void
 	{
+		$this->stable_read = false;
 		$this->position_probe = null;
 		$this->collection_call = null;
 		parent::reset_preparation();

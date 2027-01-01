@@ -97,7 +97,7 @@ with TemporaryDirectory(prefix='scpp-selected-record-field-') as work:
         ('record', record.replace('public int $x', 'private int $x'), 'Cannot access private field'),
         ('record', None, None),
         ('record', record, visible),
-        ('main', field_writes.replace('$point->x=nextValue();', '$point->x+=1;'), 'Assign a whole writable foreach element'),
+        ('main', field_writes.replace('$point->x=nextValue();', '$point->x+=1;'), b'1,2,2;1,2,2'),
         ('main', field_writes, visible),
     ])
 
@@ -130,11 +130,11 @@ return 8;
 with TemporaryDirectory(prefix='scpp-selected-element-capture-') as work:
     trace = b'5:15;121220'
     edits = [(None, None, trace)]
-    for operation in ['$point->x+=2;', '$point->x++;']:
+    for operation, expected in [('$point->x+=2;', b'5:15;3320'), ('$point->x++;', b'5:15;2220')]:
         for outside in [False, True]:
-            invalid = (capture_loop.replace('$f();$copy=', operation+'$copy=') if outside else
-                       capture_loop.replace('$point->x=12;', operation))
-            edits.append(('main', invalid, 'Assign a whole writable foreach element'))
+            updated = (capture_loop.replace('$f();$copy=', operation+'$copy=') if outside else
+                      capture_loop.replace('$point->x=12;', operation))
+            edits.append(('main', updated, expected))
     for call in ['bump($n);$snap', '{bump($n);}']:
         edits.append(('main', capture_loop.replace(call, call.replace('bump($n)', 'refValue($n)')), 'cannot bind a reference parameter'))
     for replacement, error in [

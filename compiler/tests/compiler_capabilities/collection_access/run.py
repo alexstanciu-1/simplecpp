@@ -138,7 +138,7 @@ def exercise(client, groups, symbols, sanitized, host_exception):
                           'function change(vector<Row> &$xs):int {' + operation + 'return 3;} '
                           '$row Row; $xs vector<Row>=[$row]; $xs[0]->value' + update + 'change($xs);')
                 client.build('indexed-owner-' + key, source,
-                             error='Cannot prove the selected inline vector element survives the right-hand side')
+                             error='Cannot prove the selected collection element survives the right-hand side')
             client.build('indexed-owner-readonly', 'class Row {public readonly int $value=1;} '
                          '$xs vector<Row>=[new Row()]; $xs[0]->value+=3;', error='Cannot modify readonly property value')
         if group == 'borrows':

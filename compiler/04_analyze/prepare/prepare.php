@@ -1176,14 +1176,21 @@ final class Preparation
 		$projected = (bool) ($roles & Generic_Capabilities::ELEMENT_ACCESS);
 		$suspended = $function->is_async || ast_function_declaration::produces_iterator($function);
 		$collection = null;
+		$field_loop = false;
 		if ($statement->value instanceof ast_writable_element) {
-			$collection = $statement->source_value instanceof ast_name_expression ? $statement->source_value->local_binding() : null;
+			$input = $statement->source_value;
+			$field_loop = ($input instanceof ast_field_expression) && ($input->field_access === record_access::checked_shared)
+				&& ($input->receiver instanceof ast_name_expression) && ($input->collection_output === null)
+				&& self::checked_collection($source_type, $projected);
+			$root = $field_loop ? $input->receiver : $input;
+			$collection = $root instanceof ast_name_expression ? $root->local_binding() : null;
 			if (!($collection instanceof ast_local_declaration || $collection instanceof ast_parameter_declaration)
 				|| ast_writable_element::origin($collection) !== null || (!($source_type instanceof writable_iteration_type)
 					&& !($roles & Generic_Capabilities::WRITABLE_ITERATION)) || $suspended) {
 				throw new diagnostic($source, $statement->byte_start(), 'Writable foreach requires a named local or parameter of vector or hash type in a synchronous body');
 			}
-			Readonly_Access::require_writable($statement->source_value, $collection);
+			if ($field_loop) Readonly_Access::write($input);
+			else Readonly_Access::require_writable($input, $collection);
 			$this->require_collection_available($statement, $collection);
 		}
 		$segment = $source_type instanceof segment_type && $source_type->key !== null;
@@ -1352,6 +1359,7 @@ final class Preparation
 			}
 			try {
 				$completion = $this->sequence($statement->body->statements, $source, $target, $function);
+				if ($field_loop) Iteration_Observation::protect_field($statement);
 				if ($projected && !$weak_cache && !$suspended
 					&& Iteration_Observation::eligible($statement)) $statement->borrow_read();
 			}
@@ -1827,6 +1835,9 @@ final class Preparation
 		if ($statement->operator === binary_operator::coalesce && $source->flavor === flavor::php
 			&& ($collection instanceof conditional_index_store_type || $statement->store_call)) {
 			$root = $prepared_root ?? $receiver;
+			if ($receiver instanceof ast_condition_assignment && $receiver->access === expression_access::scoped_element) {
+				$root = $receiver->write->prepared_root ?? $receiver->target->receiver;
+			}
 			if ($root instanceof ast_field_expression && ast_index_expression::collection_storage_root($root) !== null) {
 				if ($root !== $receiver) $this->check_indexed_field_owner($root);
 				$this->retain_member_place($root);
@@ -2257,7 +2268,7 @@ final class Preparation
 			return null;
 		}
 		$field = $assignment !== null ? $this->constructor_initialization?->assignment($root, $this->loop !== null) : null;
-		Readonly_Access::write($root, $payload, $field);
+		Readonly_Access::write($root, $payload, $field, field_write: $assignment !== null || $mutation !== null);
 		if ($payload && $this->check_indexed_field_owner($root)) return $field;
 		if (!$payload && !$conditional_field && ($assignment !== null || $mutation !== null)
 			&& $this->prepare_assignable_expression($root, $before !== $this->suspension_count)) {
@@ -2298,6 +2309,9 @@ final class Preparation
 	{
 		$root = $target->record_field_root();
 		$expression = $root->receiver;
+		if ($expression instanceof ast_condition_assignment && $expression->access === expression_access::scoped_element) {
+			$expression = $expression->target;
+		}
 		if ($root->field_access !== record_access::inline || !$expression instanceof ast_index_expression
 			|| !$this->prepare_inline_slot($expression)) return false;
 		$type = $target->type_def();
@@ -2308,7 +2322,7 @@ final class Preparation
 			throw new diagnostic($target->source(), $target->byte_start(), 'Unsupported destination for an inline element field write');
 		}
 		if ($suspends) {
-			throw new diagnostic($expression->source(), $expression->byte_start(), 'Inline vector write index cannot suspend');
+			throw new diagnostic($expression->source(), $expression->byte_start(), 'A scoped element selector cannot suspend');
 		}
 		return true;
 	}
@@ -2319,15 +2333,16 @@ final class Preparation
 		$element = $entry->type_def();
 		$source = $entry->receiver;
 		$type = $source->type_def();
-		if (native_index_layout::of($type) === native_index_layout::dense) {
+		if (native_index_layout::of($type) !== null) {
 			if (!$type instanceof nested_index_storage_type || $type->write_type() !== $element) return false;
 		} else {
 			$projection = self::structural_collection($type, $entry);
-			if (!$projection || $projection->keys !== null || $projection->element !== $element) return false;
+			if (!$projection || $projection->element !== $element) return false;
 			$required = Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::REPLACE;
 			if ((Collection_Roles::mask($type) & $required) !== $required) {
 				throw new diagnostic($entry->source(), $entry->byte_start(), 'Indexed field write requires scoped element access and replacement');
 			}
+			if ($projection->keys !== null) $this->prepare_projection($entry);
 		}
 		if (native_index_layout::of($element) !== native_index_layout::dense && !Element_Provider::writable_product($element)) {
 			throw new diagnostic($entry->source(), $entry->byte_start(), 'Indexed field write requires an addressable inline struct with stable lifetime');
@@ -2338,7 +2353,7 @@ final class Preparation
 		if ($base instanceof ast_index_expression) {
 			if (!$this->prepare_inline_slot($base)) return false;
 			if (!$entry->index->preserves_inline_storage()) {
-				throw new diagnostic($entry->source(), $entry->index->byte_start(), 'Cannot prove the selected inline vector element survives the next index');
+				throw new diagnostic($entry->source(), $entry->index->byte_start(), 'Cannot prove the selected collection element survives the next index');
 			}
 		} elseif ($base instanceof ast_field_expression && in_array($base->field_access,
 			[record_access::checked_shared, record_access::temporary_shared, record_access::scoped_shared], true)) {
@@ -2346,11 +2361,11 @@ final class Preparation
 		} elseif (!$base instanceof ast_this_expression) {
 			$binding = $base instanceof ast_name_expression ? $base->local_binding() : null;
 			if (!$binding instanceof ast_local_declaration && !$binding instanceof ast_parameter_declaration) {
-				throw new diagnostic($source->source(), $source->byte_start(), 'Inline vector write requires writable collection storage');
+				throw new diagnostic($source->source(), $source->byte_start(), 'Element projection requires writable collection storage');
 			}
 			$this->require_collection_available($base, $binding);
 		}
-		$entry->select_access(expression_access::scoped_element);
+		if ($entry->access === expression_access::detached) $entry->select_access(expression_access::scoped_element);
 		return true;
 	}
 
@@ -3225,6 +3240,13 @@ final class Preparation
 				}
 				$conversion = $write->collection_call?->conversion(1) ?? $write->conversion();
 			}
+			if ($use->selects_destination() && $operator === binary_operator::coalesce && $target->receiver->member_borrow === null
+				&& (native_index_layout::of($target->receiver->type_def()) === native_index_layout::table || $target->position_probe !== null)
+				&& (($syntax->parent instanceof ast_field_expression && Element_Provider::writable_product($target->type_def()))
+					|| ($syntax->parent instanceof ast_index_expression && self::conditional_map_row($target)))) {
+				$syntax->settle_assignment($write, $conversion, expression_access::scoped_element);
+				return;
+			}
 			if ($use !== expression_use::discard) $this->require_index_result($target, $operator);
 		} elseif ($target::class === ast_name_expression::class && !$target->constant_only
 			&& !str_contains($target->name, '\\') && !str_contains($target->name, '::')) {
@@ -3588,7 +3610,9 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_field_expression) {
-			$this->value($syntax->receiver, $initializing);
+			$continue = $use->selects_destination() && ($syntax->receiver instanceof ast_field_expression
+				|| ($syntax->receiver instanceof ast_condition_assignment && $syntax->receiver->operator === binary_operator::coalesce));
+			$this->value($syntax->receiver, $initializing, use: $continue ? $use : expression_use::value);
 			if ($syntax->is_dynamic_key() && $syntax->source()->flavor !== flavor::python) {
 				$syntax->settle_field($syntax->receiver->type_def());
 				return;
@@ -3661,11 +3685,17 @@ final class Preparation
 			return;
 		}
 		if ($syntax instanceof ast_index_expression) {
-			$this->value($syntax->receiver, $initializing);
+			$continue = $use === expression_use::update && $syntax->receiver instanceof ast_condition_assignment
+				&& $syntax->receiver->operator === binary_operator::coalesce
+				&& ($syntax->parent instanceof ast_index_compound || $syntax->parent instanceof ast_condition_assignment)
+				&& $syntax->parent->operator === binary_operator::coalesce;
+			$this->value($syntax->receiver, $initializing, use: $continue ? $use : expression_use::value);
 			$owner = self::indexed_field($syntax->receiver)?->record_field_root();
 			if ($owner?->field_access === record_access::checked_unique && !$this->stable_operand($syntax->index)) {
 				$this->with_unique_borrow($owner->receiver, $syntax, fn() => $this->prepare_index_read($syntax, $initializing, $use));
 			} else $this->prepare_index_read($syntax, $initializing, $use);
+			if (self::checked_indexed_read($syntax) && ($syntax->type_def()->scalar_kind() !== null
+				|| Element_Provider::writable_product($syntax->type_def()))) $syntax->settle_stable_read();
 			return;
 		}
 		if ($syntax instanceof ast_interpolated_string) {
@@ -4309,22 +4339,25 @@ final class Preparation
 	}
 
 	/**
-	 * Bind exact stable storage. Only a writable reference can invalidate the caller’s value facts.
+	 * Bind exact stable storage. Report an interior borrow that needs protection through the call.
 	 * @param int[] $writes Local storage IDs invalidated by the call.
 	 */
 	private function bind_reference(ast_expression $argument, type_definition $type, array &$writes /** list<uint32> */, bool $readonly = false,
-		?ast_function_declaration $target = null, string $label = '', bool $scoped = false): void
+		?ast_function_declaration $target = null, string $label = '', bool $scoped = false): bool
 	{
 		if (self::destination_selection($argument)) {
 			if ($argument->completion() !== return_behavior::value) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference selection requires a normally completing storage alternative');
 			}
+			$projected = false;
 			foreach (self::destination_leaves($argument) as $leaf) {
-				$this->bind_reference($leaf, $type, $writes, $readonly, $target, $label, $scoped);
+				$projected = $this->bind_reference($leaf, $type, $writes, $readonly, $target, $label, $scoped) || $projected;
 			}
 			$argument->select_access($readonly ? expression_access::readonly_slot : expression_access::mutable_slot);
-			return;
+			return $projected;
 		}
+		if ($target && !$target->has_receiver() && $target->supports_scoped_borrow() && $target->variadic_slot() === null
+			&& $this->bind_projection($argument, $type, $readonly)) return true;
 		$storage = $argument instanceof ast_name_expression ? $argument->declaration() : $argument->reference_origin();
 		if (!$readonly && ($storage instanceof ast_constant_declaration || $storage instanceof runtime_integer_constant)) {
 			throw new diagnostic($argument->source(), $argument->byte_start(), $label . 'Constant cannot bind a mutable reference');
@@ -4344,7 +4377,7 @@ final class Preparation
 					if (!$readonly) Readonly_Access::write($argument);
 					$argument->select_access($readonly ? expression_access::readonly_slot : expression_access::mutable_slot);
 					$argument->prepare_call_borrow();
-					return;
+					return false;
 				}
 			}
 			throw new diagnostic($argument->source(), $argument->byte_start(),
@@ -4366,6 +4399,7 @@ final class Preparation
 		if ($argument->access === expression_access::detached && $argument->reference_origin() === $storage) {
 			$argument->select_access($readonly ? expression_access::readonly_slot : expression_access::mutable_slot);
 		}
+		return false;
 	}
 
 	/** Match canonical publications first, then project the chosen contract to the installed owners. */
@@ -5973,6 +6007,9 @@ final class Preparation
 					}
 					$this->source_call($call, $symbol, $method, $initializing,
 						called: $static && !$static_interface ? $record->declaration : null, inferred: $inferred, binding: $binding);
+					if (!$static && !$observes && $call->receiver_access === record_access::inline && !$call instanceof ast_collection_call) {
+						$this->prepare_inline_method_receiver($call, $method, $receiver);
+					}
 					$call->interface_dispatch = $interface_dispatch;
 					return;
 				}
@@ -6296,6 +6333,43 @@ final class Preparation
 			return;
 		}
 		$this->source_call($call, $symbol, $function, $initializing, async_use: $async_use);
+	}
+
+	/** Check the exact projected place for a synchronous call. A value copy cannot become a borrow. */
+	private function bind_projection(ast_expression $argument, type_definition $type, bool $readonly): bool
+	{
+		if (!self::owns_projection($argument)) return false;
+		$base = $argument;
+		if ($argument instanceof ast_field_expression && $argument->field_access === record_access::inline) {
+			$base = $argument->record_field_root()->receiver;
+			$field = Readonly_Access::field($argument);
+			if ($field->storage_type() !== $type || $field->type_def() !== $type || !Element_Provider::borrowable_leaf($type)) return false;
+		} elseif (!$argument instanceof ast_index_expression || !Element_Provider::writable_product($type)) return false;
+		if ($argument->type_def() !== $type) return false;
+		if ($base instanceof ast_index_expression && !$this->prepare_inline_slot($base)) return false;
+		if (!$readonly) Readonly_Access::write($argument);
+		if ($argument instanceof ast_field_expression) {
+			$argument->prepare_call_borrow();
+			$argument->select_access($readonly ? expression_access::readonly_slot : expression_access::mutable_slot);
+		}
+		return true;
+	}
+
+	/** Borrow a checked element only when the method cannot reach and relocate its enclosing collection. */
+	private function prepare_inline_method_receiver(ast_call_expression $call, ast_function_declaration $method, ast_expression $receiver): void
+	{
+		while ($receiver instanceof ast_field_expression && $receiver->field_access === record_access::inline) $receiver = $receiver->receiver;
+		if (!$receiver instanceof ast_index_expression || !self::checked_indexed_read($receiver)) return;
+		if (!self::owns_projection($receiver) || !$method->supports_scoped_borrow() || !$this->prepare_inline_slot($receiver)) {
+			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed method receiver requires a stable, locally owned element');
+		}
+		foreach ($call->arguments as $index => $argument) {
+			$slot = $call->named->slots[$index] ?? $index;
+			if (!$argument->preserves_inline_storage() || $argument->type_def()->scalar_kind() === null
+				|| ($method->parameters[$slot]->mode ?? null) !== passing_mode::value) {
+				throw new diagnostic($argument->source(), $argument->byte_start(), 'Cannot prove the indexed method receiver survives the call');
+			}
+		}
 	}
 
 	/** Select type arguments before binding values against the concrete callable. */
@@ -7178,8 +7252,8 @@ final class Preparation
 				foreach (self::destination_leaves($argument) as $leaf) {
 					if ($leaf->reference_origin() !== null) $borrows[] = $leaf;
 				}
-				$this->bind_reference($argument, $type, $writes, $mode === passing_mode::readonly_reference,
-					$function instanceof ast_function_declaration ? $function : null);
+				if ($this->bind_reference($argument, $type, $writes, $mode === passing_mode::readonly_reference,
+					$function instanceof ast_function_declaration ? $function : null)) $projected[] = $index;
 				$conversions[] = value_conversion::identity;
 			}
 			else {
@@ -7196,6 +7270,16 @@ final class Preparation
 				$pack->settle_collection($vector, array_slice($conversions, $variadic));
 			}
 			$call->settle_pack($pack);
+		}
+		foreach ($projected ?? [] as $selected) {
+			foreach ($call->arguments as $index => $argument) {
+				if ($index === $selected) continue;
+				$slot = $call->named->slots[$index] ?? $index;
+				if (($function->parameters[$slot]->mode ?? null) !== passing_mode::value
+					|| ($index > $selected && !$argument->preserves_inline_storage())) {
+					throw new diagnostic($argument->source(), $argument->byte_start(), 'Cannot prove the projected reference survives the call');
+				}
+			}
 		}
 		// A reference selected earlier must still name a live value when invocation begins.
 		foreach ($borrows ?? [] as $borrow) $this->require_storage_available($borrow, $borrow->reference_origin());
@@ -7290,6 +7374,31 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** A scoped interior borrow cannot outlive or alias a relocatable enclosing owner. */
+	private static function owns_projection(ast_expression $receiver): bool
+	{
+		$base = $receiver;
+		while ($base instanceof ast_index_expression || ($base instanceof ast_field_expression && $base->field_access === record_access::inline)) {
+			$base = $base->receiver;
+		}
+		$binding = $base instanceof ast_name_expression ? $base->local_binding() : null;
+		return ($binding !== null && $binding::class === ast_local_declaration::class)
+			|| ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::value);
+	}
+
+	/** A continued conditional insertion must be able to reselect the stored row after either fallback. */
+	private static function conditional_map_row(ast_index_expression $target): bool
+	{
+		$row = $target->type_def();
+		if ($target->position_probe !== null) {
+			$required = Generic_Capabilities::MAP | Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::INSERT;
+			return (Collection_Roles::mask($row) & $required) === $required;
+		}
+		return $target->receiver->type_def() instanceof nested_index_storage_type
+			&& $row instanceof nested_index_storage_type && $row instanceof conditional_index_store_type
+			&& $row instanceof inserting_index_store_type && native_index_layout::of($row) === native_index_layout::table;
+	}
+
 	/** Return the field whose receiver must stay live while a chain of keys is evaluated. */
 	private static function indexed_field(ast_expression $receiver): ?ast_field_expression
 	{
@@ -7353,7 +7462,7 @@ final class Preparation
 	private static function require_inline_rhs(ast_field_expression $target, ast_expression $rhs): void
 	{
 		if (!$target->writes_inline_element() || $rhs->preserves_inline_storage()) return;
-		throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Cannot prove the selected inline vector element survives the right-hand side');
+		throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Cannot prove the selected collection element survives the right-hand side');
 	}
 
 	/** Describe the rejected use without re-evaluating the operand or resolving an unfinished call. */
@@ -7960,10 +8069,13 @@ final class Preparation
 	/** Both native and standard providers supply a checked, by-value indexed read. */
 	private static function checked_indexed_read(ast_index_expression $read): bool
 	{
-		$type = $read->receiver->type_def();
-		return $type instanceof readonly_index_lookup_type
-			|| ($read->collection_call instanceof ast_collection_call && $type instanceof record_type_definition
-				&& $type->application?->origin->standard_family !== null);
+		return self::checked_collection($read->receiver->type_def(), $read->collection_call instanceof ast_collection_call);
+	}
+
+	/** A projected operation must belong to the bound standard provider. */
+	private static function checked_collection(type_definition $type, bool $projected): bool
+	{
+		return ($type instanceof readonly_index_lookup_type) || ($projected && Collection_Roles::standard($type, 0));
 	}
 
 	/** Only a continuous path of scoped storage providers can be reselected after a key effect. */
