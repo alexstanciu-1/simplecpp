@@ -35,9 +35,12 @@ a missing row and reselect it with its saved key after fallback effects.
 
 ## Sequence and exit gates
 
-Paths start at compiler/ unless qualified. Run each gate locally on C++ and
-the refreshed Runtime 2 LLVM 2 SDK before advancing. Record disagreements
-and distinguish missing capability, missing proof and real lifetime hazards.
+Paths start at compiler/ unless qualified. For work after `af4a3f7fd`, follow
+the [LLVM 2 support decision](../developer_workflow.md#supported-emission-target).
+Run focused checks against a refreshed Runtime 2 SDK and verify generated IR.
+Earlier comparisons with the legacy C++ emitter document the original G6–G12
+qualification. C++ emission differences no longer block consolidation.
+Distinguish missing capability, missing proof and real lifetime hazards.
 
 1. **G6 inventory.** Review 03_parse/structures, 04_analyze/prepare, types,
    05_backend/{lowering,emit_cpp,emit_llvm_2}. Account for each storage

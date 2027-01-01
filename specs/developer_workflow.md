@@ -4,6 +4,16 @@ Doc Status: normative
 
 The public Linux command is `scpp`. Its contract is independent of the host implementation. The compiler's existing inspection and explicit toolchain commands remain available to developers of the compiler. Package management and source-level debugging are separate work.
 
+## Supported emission target
+
+LLVM 2 with Runtime 2 is the only supported emission target for v0.2.
+The legacy C++ emitter is unsupported. New compiler work has no C++ emission
+or parity requirement. Qualify generated code on LLVM 2 and verify the emitted
+IR. Existing C++ emission results remain historical evidence.
+
+This decision leaves the Simple C++ `cpp` source flavor, native runtime code
+and C ABI interoperability in scope.
+
 ## Selection
 
 Help and version work without a project or a working SDK. A project is an ordinary module.json. An omitted path searches the current directory and then its ancestors, stopping at the first manifest. An explicit project path names a directory or module.json. The installed compiler selects its own standard SDK generation and matching layout facts. A project cannot override that decision. Use the same verified SDK, dependency loader, preparation, independent LLVM and native publication as a standard internal build. Missing or incompatible components fail with a diagnostic. Never retry with another provider or backend.
