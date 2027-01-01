@@ -515,7 +515,7 @@ final class Scalar_Function_Lowering
 			if ($projected_local && ($this->function->signature->shared?->record || $this->lexical_storage)
 				&& $statement->type_def() instanceof record_type_definition) {
 				$id = spl_object_id($statement);
-				if ($statement->initializer instanceof ast_index_expression && record_projection::row($statement->initializer->receiver->type_def()) === $statement->type_def()) {
+				if (record_projection::whole_row($statement->initializer)) {
 					$this->locals[$id] = $this->element_acquire($statement->initializer);
 					continue;
 				}
@@ -555,7 +555,16 @@ final class Scalar_Function_Lowering
 					continue;
 				}
 				if (($this->locals[$id]->type ?? null) === 'element') {
-					$this->replace_element($statement);
+					if (record_projection::whole_row($statement->value)) $this->replace_element($statement);
+					else {
+						// Keep the old row live through all fallible field acquisitions.
+						$type = $statement->local_def()->type_def();
+						$descriptor = $this->descriptor_for($type);
+						$fresh = $this->function->place('element');
+						$this->function->forwarded_storage[$fresh->name] = $descriptor;
+						$this->scoped(fn() => $this->deliver_fields($statement->value, $this->row_fields($fresh, $type)));
+						$this->function->instructions[] = lowered_element::transfer(physical_operation::commit, $this->locals[$id], $fresh, $descriptor);
+					}
 					continue;
 				}
 			}

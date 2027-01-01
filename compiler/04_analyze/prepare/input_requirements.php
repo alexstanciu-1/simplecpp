@@ -158,9 +158,33 @@ trait Input_Requirements
 		return true;
 	}
 
+	/** A whole value consumed as separate fields needs each member offset exactly once. */
+	private function row_delivery(ast_expression $value): bool
+	{
+		if (!$this->record || !$value->type_def() instanceof record_type_definition) return true;
+		$local = $value instanceof ast_name_expression ? $value->local_binding() : null;
+		if ($local instanceof ast_local_declaration && isset($this->row_snapshots[$local->storage_id()]))
+			return $this->record->materialize_row($value->type_def(), $this->binders);
+		if (!record_projection::whole_row($value)) return true;
+		$this->scratch->reserve();
+		return $this->record->snapshot_value($value->type_def(), $this->binders)
+			&& $this->record->materialize_row($value->type_def(), $this->binders);
+	}
+
+	/** Publish the representation consumed by a value destination, including each lazy arm. */
 	public function delivery(ast_expression $value): bool
 	{
 		$this->record?->field_use($value, $this->binders);
+		if (!$this->row_delivery($value)) return false;
+		$type = $value->type_def();
+		if ($this->record && Collection_Roles::mask($type) && !self::local_storage($type)) {
+			if ($value instanceof ast_collection_literal && $value->record_call) return $this->owner_literal($value);
+			// Each lazy producer has its own acquisition site, even when only one arm executes.
+			if ($value instanceof ast_name_expression) {
+				if (($binding = $value->local_binding()) instanceof ast_parameter_declaration) $this->record->read_owner($binding);
+				$this->scratch->reserve();
+			}
+		}
 		return $this->input($value);
 	}
 
@@ -311,7 +335,11 @@ trait Input_Requirements
 			foreach ($signature->inputs + ['result'=>$signature->result] as $index => $type) {
 				if (!Generic_Capabilities::symbolic($type)) continue;
 				$binder = $value->entry_providers[$index] ?? null;
-				if (!$binder?->element() || !$this->record->require_type($type, $this->binders))
+				// A readonly input borrows its slot. A value input needs an independent snapshot.
+				$input = $index !== 'result'
+					&& ($signature->input_mode($index) === passing_mode::readonly_reference
+						|| ($signature->input_mode($index) === passing_mode::value && $type->supports_value_copy()));
+				if (!$binder || (!$binder->element() && !$input) || !$this->record->require_type($type, $this->binders))
 					return Generic_Routes::decline($value, 'element.callback_signature', __METHOD__, __LINE__);
 				// A declared default must fit every binding, even when a call overrides it.
 				if ($index === 'result' || !($default = $value->parameters[$index]->effective_default())) continue;

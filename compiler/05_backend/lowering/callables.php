@@ -424,10 +424,11 @@ trait Lowered_Closures
 			$inputs[] = 'view';
 			$captures[] = new scalar_place($descriptor);
 		}
-		// Rows and compact collections share the enclosing operations for each member slot.
-		if ($owner_slots) foreach ($this->body_projections as $name => $projection) {
-			if (!isset($owner_slots[$projection->slot]) || isset($providers[$name]) || $projection->destination !== null
-				|| $projection->table_input()) continue;
+		// Forward equality separately from the value descriptor, including for borrowed inputs.
+		if ($owner_slots || $providers) foreach ($this->body_projections as $name => $projection) {
+			$equality = $projection->kind === generic_projection::equality && isset($worker->binders[$projection->slot]);
+			if ((!$equality && !isset($owner_slots[$projection->slot])) || isset($providers[$name])
+				|| $projection->destination !== null || $projection->table_input()) continue;
 			if (isset($this->binders[$projection->slot])) $worker->binders[$projection->slot] = $this->binders[$projection->slot];
 			$worker->body_projections['p' . count($inputs)] = $projection;
 			$inputs[] = 'view';

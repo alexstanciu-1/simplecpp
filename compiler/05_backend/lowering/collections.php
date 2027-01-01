@@ -486,6 +486,12 @@ trait Lowered_Collections
 	private function provider_update(ast_index_update|ast_index_compound $site): void
 	{
 		$entry = $site->target;
+		$type = $entry->type_def();
+		$kind = self::box_kind($type);
+		if ($site->operator !== binary_operator::coalesce && !$kind && !($site instanceof ast_index_compound && $site->string_append)) {
+			$this->indexed_write_value($site, [], false, $entry);
+			return;
+		}
 		$select = $this->collection_destination($entry->receiver);
 		$key = $this->hash_key($entry->index);
 		if ($site->operator === binary_operator::coalesce) {
@@ -495,23 +501,19 @@ trait Lowered_Collections
 		$owner = $select();
 		$store = $site->store_call;
 		$signature = $this->published_direct_signature($store);
-		$type = $entry->type_def();
 		$read = $entry->collection_call;
 		$input = $this->published_direct_signature($read);
-		if ($kind = self::box_kind($type)) {
+		if ($kind) {
 			$item = $this->empty_box($kind);
 			$this->emit_bound_call($read, $input, $item, $owner, null, null, [$key]);
 			if ($site instanceof ast_index_compound) $item = $this->box_compound_result($site, $kind, $item);
 			else $this->box_step($site, $type, $item);
-		} elseif ($site instanceof ast_index_compound && $site->string_append) {
+		} else {
 			$item = $this->function->place('string');
 			$this->function->instructions[] = new lowered_string_result($item);
 			$this->emit_bound_call($read, $input, $item, $owner, null, null, [$key]);
 			$this->guard_native_slot($item);
 			$this->append_operand($item, $site->value, $site->conversion());
-		} else {
-			$old = $this->emit_bound_call($read, $input, null, $owner, null, null, [$key]);
-			$item = $this->indexed_integer_result($site, $old, $type);
 		}
 		$this->emit_bound_call($store, $signature, null, $select(), null, null, [$key, $item]);
 	}
@@ -1368,8 +1370,7 @@ trait Lowered_Collections
 		if (($site instanceof ast_index_update || $site->calculates_value()) && Lowered_Declarations::subword_integer($element)
 			&& (($layout === native_index_layout::dense && self::sequence_word_kind($element) !== null)
 				|| ($layout === native_index_layout::table && self::word_hash_storage($type) !== null))) {
-			[$read, $commit] = $this->indexed_word_destination($target, null, $site->prepared_root);
-			$commit($this->indexed_integer_result($site, $read(), $element), $site instanceof ast_index_compound);
+			$this->indexed_write_value($site, [], false, $target);
 			return;
 		}
 		$hash = self::native_integer_hash($type);
@@ -1377,27 +1378,21 @@ trait Lowered_Collections
 		if ($hash === builtin_drop::hash_byte || ($hash === null && !in_array($vector, [vector_storage_kind::integers, vector_storage_kind::strings], true))) {
 			Scalar_Lowering::unsupported($site);
 		}
-		$table = $this->collection_place($target->receiver);
-		$key = $hash !== null ? $this->hash_key($target->index) : $this->value($target->index);
-		// A coalescing update still checks the index, but every valid scalar slot is present.
-		if ($vector === vector_storage_kind::strings) {
-			if (!$coalesce && (!$site instanceof ast_index_compound || !$site->string_append || $site->conversion() !== value_conversion::identity)) {
-				Scalar_Lowering::unsupported($site);
-			}
-			$item = $this->function->place('string');
-			$this->function->define(scalar_opcode::vector_read_string, [$table, $key, $item]);
-			$this->guard_native_slot($item);
-			if ($coalesce) return;
-			$this->append_operand($item, $site->value, $site->conversion());
-		} else {
-			$read = $hash !== null ? scalar_opcode::hash_at : scalar_opcode::vector_at;
-			$old = $this->function->define($read, [$table, $key]);
-			if ($coalesce && $hash === null) return;
-			$item = $this->indexed_integer_result($site, $old, $element);
-			// Hash set inserts a missing key. Mutation must reject removal by the RHS.
-			if ($hash !== null && $site instanceof ast_index_compound) $this->function->define($read, [$table, $key]);
+		if ($vector !== vector_storage_kind::strings) {
+			$this->indexed_write_value($site, [], false, $target);
+			return;
 		}
-		$this->function->define($hash !== null ? scalar_opcode::hash_set : scalar_opcode::vector_set, [$table, $key, $item]);
+		if (!$coalesce && (!$site instanceof ast_index_compound || !$site->string_append || $site->conversion() !== value_conversion::identity)) {
+			Scalar_Lowering::unsupported($site);
+		}
+		$table = $this->collection_place($target->receiver);
+		$key = $this->value($target->index);
+		$item = $this->function->place('string');
+		$this->function->define(scalar_opcode::vector_read_string, [$table, $key, $item]);
+		$this->guard_native_slot($item);
+		if ($coalesce) return;
+		$this->append_operand($item, $site->value, $site->conversion());
+		$this->function->define(scalar_opcode::vector_set, [$table, $key, $item]);
 	}
 
 	/** Apply the scalar operation in scratch storage, independent of the selected collection place. */

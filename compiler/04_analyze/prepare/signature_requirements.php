@@ -255,6 +255,12 @@ trait Signature_Requirements
 			}
 			return $contract;
 		}
+		// A compact copy worker cannot relay independent comparison providers.
+		// Integer comparisons already use the binder's width-aware read.
+		$compact = $element instanceof generic_parameter_type && $element->supports_value_copy()
+			&& (!$element->promises(Generic_Capabilities::EQUALITY) || $element->promises(Generic_Capabilities::INTEGER));
+		if (!$collection && !$callback && Generic_Policy::projected_locals() && !$compact)
+			return new self($result, $binders, null, new record_projection());
 		return $collection || $element instanceof generic_parameter_type ? $contract
 			: Generic_Routes::unavailable($fn, 'element.no_element', __METHOD__, __LINE__);
 	}

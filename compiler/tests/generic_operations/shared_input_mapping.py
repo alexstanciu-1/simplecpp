@@ -30,8 +30,43 @@ def vectors():
                                'vector<int>', '$r[0]', reverse=reverse)
 
 
+def fixed_results():
+    # Keep the same caller and result while changing where the vector is constructed.
+    for name, body, expected in (
+        ('direct_literal', 'return [7];', '7'),
+        ('direct_scalar', 'return [(int)$z];', '2'),
+        ('lexical', '$f=fn(T $x):int=>(int)$x;return [$f($z)];', '2'),
+        ('lexical_borrow', '$f=fn(const T &$x):int=>(int)$x;return [$f($z)];', '2'),
+    ):
+        yield from mapping(name, body, expected, 'vector<int>', '$r[0]')
+
+    yield from mapping('fixed_helper', 'return fixed((int)$z);', '2', 'vector<int>', '$r[0]',
+                       prelude='function fixed(int $n):vector<int> {return [$n];} ')
+
+    # The leaf reverses the inputs. Its unused collection contributes no physical place.
+    yield from comparisons('relay', """
+        function leaf<U>(U $x,vector<U> &$a):vector<int> where U:Integer {return [(int)$x];}
+    """, [
+        Probe('relay', 'return leaf<T>($z,$v);', '2|1'),
+    ], parameters='vector<T> &$v,T $z', result='vector<int>',
+       main='$v vector<int>=[1];$r=probe<int>($v,2);echo $r[0],"|",$v[0];')
+
+    # A and B have different storage. The scalar must retain B's width and position
+    # whether the intervening collection contributes zero places or one.
+    yield from comparisons('mapping', '', [
+        Probe('unrelated', 'return [(int)$z];', '2|1'),
+        Probe('unrelated_read', 'return [(int)$v[0]+(int)$z];', '3|1'),
+    ], parameters='A $unused,vector<B> &$v,B $z', result='vector<int>',
+       binders=('A', 'B'), type_arguments=('string', 'byte'), constraints='B:Integer', main="""
+        $v vector<byte>=[1];
+        $r=probe<string,byte>("unrelated string beyond inline storage",$v,2);
+        echo $r[0],"|",(int)$v[0];
+    """)
+
+
 CASES = (
     *vectors(),
+    *fixed_results(),
     *mapping('word', 'return 7;', '7'),
     *mapping('wordboth', 'return (int)$v[0]+(int)$z;', '3'),
     *mapping('hash', '$h hash<int,string>=["k"=>7];return $h;', '7', 'hash<int,string>', '$r["k"]'),

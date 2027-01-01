@@ -688,9 +688,12 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 			&& !array_any($this->runtime_operands(), static fn($arg) => Generic_Capabilities::symbolic($arg->type_def())));
 	}
 
+	/** A concrete receiver can still invoke a method with open argument providers. */
 	public function ordinary_receiver(): bool
 	{
-		return $this->receiver?->ordinary_storage() ?? false;
+		if (!$this->receiver?->ordinary_storage()) return false;
+		$target = $this->has_direct_signature() ? $this->function_def() : null;
+		return !$target instanceof generic_call_binding || !array_any($target->generic_arguments, Generic_Capabilities::symbolic(...));
 	}
 
 	public function receiver_lifetime(): receiver_lifetime

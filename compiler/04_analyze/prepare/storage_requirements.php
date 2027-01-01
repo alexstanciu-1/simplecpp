@@ -96,7 +96,7 @@ trait Storage_Requirements
 			if (Collection_Roles::mask($s->type_def())) {
 				$init = $s->initializer;
 				if ($init instanceof ast_collection_literal && $init->record_call) return $this->owner_literal($init);
-				if ($init instanceof ast_call_expression && $init->has_direct_signature()) {
+				if (record_projection::owner_source($init)) {
 					$this->scratch->reserve();
 					if (!$this->record->construct_owner($s->type_def(), $this->binders)) return Generic_Routes::decline($s, 'element.local_owner', __METHOD__, __LINE__);
 					return $this->delivery($init);
@@ -110,13 +110,13 @@ trait Storage_Requirements
 			}
 			if (!$s->type_def()->declaration->is_data || $s->type_def()->declaration->method('__destruct'))
 				return Generic_Routes::decline($s, 'element.record_local', __METHOD__, __LINE__);
-			if ($s->initializer instanceof ast_index_expression && record_projection::row($s->initializer->receiver->type_def()) === $s->type_def()) {
+			if (record_projection::whole_row($s->initializer)) {
 				$this->scratch->reserve();
 				$this->row_snapshots[$s->storage_id()] = true;
-				return $this->record->snapshot_value($s->type_def(), $this->binders) && $this->delivery($s->initializer);
+				return $this->record->snapshot_value($s->type_def(), $this->binders) && $this->input($s->initializer);
 			}
 			if (!$this->reserve_fields($s->type_def())) return Generic_Routes::decline($s, 'element.record_fields', __METHOD__, __LINE__);
-			return $this->input($s->initializer);
+			return $this->delivery($s->initializer);
 		}
 		if ($this->record && ($s->type_def() instanceof generic_parameter_type
 			|| record_projection::fixed_snapshot_local($s))) {
@@ -167,6 +167,10 @@ trait Storage_Requirements
 				$this->record->snapshot($slot);
 			}
 			if ($type instanceof record_type_definition) {
+				if (isset($this->row_snapshots[$local->storage_id()]) && !record_projection::whole_row($s->value)) {
+					if (!$this->record->materialize_row($type, $this->binders)) return false;
+					$this->scratch->reserve();
+				}
 				if (!$this->reserve_fields($type)) return Generic_Routes::decline($s, 'element.assignment_fields', __METHOD__, __LINE__);
 			} else $this->scratch->reserve();
 			return $this->delivery($s->value);
@@ -440,20 +444,12 @@ trait Storage_Requirements
 		}
 		if ($this->record && Collection_Roles::mask($s->value->type_def())) {
 			if ($s->value instanceof ast_collection_literal && $s->value->record_call) return $this->owner_literal($s->value);
-			if ($s->value instanceof ast_name_expression && ($parameter = $s->value->local_binding()) instanceof ast_parameter_declaration) {
-				$this->record->read_owner($parameter);
-				return $this->record->construct_owner($s->value->type_def(), $this->binders)
-					|| Generic_Routes::decline($s, 'element.return_owner', __METHOD__, __LINE__);
-			}
-			if ($s->value instanceof ast_call_expression && $s->value->has_direct_signature()) {
-				if (!$this->record->construct_owner($s->value->type_def(), $this->binders))
-					return Generic_Routes::decline($s, 'element.return_owner', __METHOD__, __LINE__);
-				return $this->delivery($s->value);
-			}
-			return $s->value instanceof ast_name_expression && $s->value->local_binding() instanceof ast_local_declaration
-				&& $s->value->type_def() === ($payload ?? $destination) && ($payload || $s->conversion() === value_conversion::identity)
-				&& $this->record->construct_owner($payload ?? $destination, $this->binders)
-				|| Generic_Routes::decline($s, 'element.owner_return', __METHOD__, __LINE__);
+			if (!record_projection::owner_source($s->value) || $s->value->type_def() !== ($payload ?? $destination)
+				|| (!$payload && $s->conversion() !== value_conversion::identity))
+				return Generic_Routes::decline($s, 'element.owner_return', __METHOD__, __LINE__);
+			if (!$this->record->construct_owner($s->value->type_def(), $this->binders))
+				return Generic_Routes::decline($s, 'element.return_owner', __METHOD__, __LINE__);
+			return $this->delivery($s->value);
 		}
 		if (!$this->delivery($s->value)) return false;
 		// The constructor already reserved a place per argument. Charge the projected copies at their actual convention.

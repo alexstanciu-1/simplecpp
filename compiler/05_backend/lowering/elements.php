@@ -555,6 +555,11 @@ trait Lowered_Elements
 			$this->write_conditional($value, fn(ast_expression $arm) => $this->element_construct($to, $arm, $target));
 			return;
 		}
+		if ($value instanceof ast_collection_literal && $value->record_call && Collection_Roles::mask($value->type_def())) {
+			$source = $this->fresh_owner($value->type_def(), $value);
+			$this->function->instructions[] = new lowered_owner_construct($to, $source, $value->type_def());
+			return;
+		}
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce && $value->left instanceof ast_index_expression) {
 			$this->element_lookup($to, $value);
 			return;
@@ -632,7 +637,7 @@ trait Lowered_Elements
 	/** The enclosing method can use arithmetic and equality on different binders. */
 	private function compares_elements(ast_expression $e): bool
 	{
-		return $this->function->signature->shared && $e instanceof ast_binary_expression
+		return ($this->function->signature->shared || $this->lexical_storage) && $e instanceof ast_binary_expression
 			&& in_array(self::predicate($e->operator), ['eq', 'ne'], true)
 			&& Physical_Storage::symbolic($e->left->type_def(), $this->binders) !== null;
 	}
@@ -659,7 +664,7 @@ trait Lowered_Elements
 		$this->scoped(function () use ($site, $result) {
 			$left = $this->comparison_input($site->left);
 			$right = $this->comparison_input($site->right);
-			$provider = $this->function->signature->shared->record ? $this->equality_for($site->left->type_def()) : 'eq';
+			$provider = ($this->function->signature->shared?->record ?? $this->lexical_storage) ? $this->equality_for($site->left->type_def()) : 'eq';
 			$this->function->instructions[] = new element_comparison($left, $right, $result, $provider);
 		});
 		$word = $this->function->load($result);

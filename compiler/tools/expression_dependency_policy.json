@@ -89,22 +89,6 @@
       ]
     },
     {
-      "file": "compiler/05_backend/lowering/optional_records.php",
-      "category": "producer",
-      "reason": "Construct an authored collection literal in fresh guarded storage before transferring its header to the returned carrier.",
-      "contract": "specs/carrier_slice.md",
-      "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
-      "sites": [
-        [
-          "Lowered_Optional_Records::return_optional_record",
-          "dispatch",
-          {
-            "ast_collection_literal": 1
-          }
-        ]
-      ]
-    },
-    {
       "file": "compiler/types/resolution.php",
       "category": "syntax",
       "reason": "Use the original declared type site to enforce the same collection result permissions during resolution and rebinding.",
@@ -1031,7 +1015,7 @@
           "Lowered_Collections::indexed_mutation",
           "dispatch",
           {
-            "ast_index_compound": 5
+            "ast_index_compound": 3
           }
         ],
         [
@@ -2477,7 +2461,7 @@
     {
       "file": "compiler/05_backend/lowering/function.php",
       "category": "producer",
-      "reason": "Preserve contiguous row locals and route indexed updates through the common mutation path.",
+      "reason": "Route indexed updates through mutation lowering and retain indexed append receivers and text vector initializers.",
       "contract": "specs/expression_evaluation.md",
       "fixture": "compiler/tests/generic_operations/dense.py",
       "sites": [
@@ -2485,7 +2469,7 @@
           "Scalar_Function_Lowering::statements",
           "dispatch",
           {
-            "ast_index_expression": 3,
+            "ast_index_expression": 2,
             "ast_index_update": 5
           }
         ]
@@ -29465,14 +29449,11 @@
           "Lowered_Returns::return_value",
           "dispatch",
           {
-            "ast_call_expression": 1,
             "ast_collection_expression": 1,
             "ast_collection_literal": 2,
             "ast_function_body": 2,
-            "ast_local_declaration": 2,
             "ast_name_expression": 7,
-            "ast_ownership_expression": 1,
-            "ast_parameter_declaration": 1
+            "ast_ownership_expression": 1
           }
         ],
         [
@@ -35204,13 +35185,6 @@
         ],
         [
           "Lowered_Field_Places::field_source",
-          "access",
-          {
-            "local_binding": 1
-          }
-        ],
-        [
-          "Lowered_Field_Places::field_source",
           "dispatch",
           {
             "ast_call_expression": 2,
@@ -35294,17 +35268,9 @@
           }
         ],
         [
-          "Lowered_Field_Places::deliver_fields",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
           "Lowered_Field_Places::fresh_owner",
           "dispatch",
           {
-            "ast_call_expression": 1,
             "ast_collection_literal": 1
           }
         ],
@@ -38557,10 +38523,8 @@
           "Storage_Requirements::local_operation",
           "dispatch",
           {
-            "ast_call_expression": 1,
             "ast_collection_expression": 2,
             "ast_collection_literal": 1,
-            "ast_index_expression": 1,
             "ast_keyed_collection_expression": 1,
             "ast_lambda_expression": 1,
             "ast_struct_default": 1
@@ -38607,19 +38571,18 @@
           "Storage_Requirements::return_operation",
           "access",
           {
-            "local_binding": 3
+            "local_binding": 1
           }
         ],
         [
           "Storage_Requirements::return_operation",
           "dispatch",
           {
-            "ast_call_expression": 2,
+            "ast_call_expression": 1,
             "ast_collection_literal": 1,
             "ast_index_expression": 2,
-            "ast_local_declaration": 2,
-            "ast_name_expression": 3,
-            "ast_parameter_declaration": 1
+            "ast_local_declaration": 1,
+            "ast_name_expression": 1
           }
         ],
         [
@@ -38829,6 +38792,253 @@
           "typed",
           {
             "ast_foreach_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "producer",
+      "reason": "Reuse a named row snapshot or reserve one acquisition for an inline whole row before publishing member offsets.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+      "sites": [
+        [
+          "Input_Requirements::row_delivery",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Input_Requirements::row_delivery",
+          "dispatch",
+          {
+            "ast_local_declaration": 1,
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::row_delivery",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "category": "contract",
+      "reason": "A canonical indexed data row or a direct result declared as a binder occupies one descriptor slot. A projected record result receives separate field destinations.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+      "sites": [
+        [
+          "record_projection::whole_row",
+          "dispatch",
+          {
+            "ast_call_expression": 1,
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "record_projection::whole_row",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "category": "producer",
+      "reason": "Use member offsets for an acquired whole element or its named snapshot. Split local fields keep their own places.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+      "sites": [
+        [
+          "Lowered_Field_Places::field_source",
+          "access",
+          {
+            "local_binding": 2
+          }
+        ],
+        [
+          "Lowered_Field_Places::field_source",
+          "dispatch",
+          {
+            "ast_local_declaration": 1,
+            "ast_name_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "category": "producer",
+      "reason": "Allocate common field destinations for a selection and activate cleanup after the chosen producer succeeds.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+      "sites": [
+        [
+          "Lowered_Field_Places::acquire_fields",
+          "dispatch",
+          {
+            "ast_selection_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "category": "producer",
+      "reason": "Evaluate the condition once and deliver every field from the chosen arm to the same destinations.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+      "sites": [
+        [
+          "Lowered_Field_Places::deliver_fields",
+          "dispatch",
+          {
+            "ast_selection_expression": 1
+          }
+        ],
+        [
+          "Lowered_Field_Places::deliver_fields",
+          "typed",
+          {
+            "ast_expression": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "category": "producer",
+      "reason": "Resolve a named snapshot to its contiguous storage before applying the prepared member offset.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+      "sites": [
+        [
+          "Lowered_Field_Places::projected_member_place",
+          "dispatch",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Lowered_Field_Places::projected_member_place",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "producer",
+      "reason": "Publish the owner literal initializers or reserve the named owner acquisition at each lazy arm. Read incoming parameters through their prepared slots.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_selected_delivery.py",
+      "sites": [
+        [
+          "Input_Requirements::delivery",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Input_Requirements::delivery",
+          "dispatch",
+          {
+            "ast_collection_literal": 1,
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "category": "contract",
+      "reason": "Share the owner delivery convention for selected expressions, direct calls and bound names across local initialization and return.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_selected_delivery.py",
+      "sites": [
+        [
+          "record_projection::owner_source",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "record_projection::owner_source",
+          "dispatch",
+          {
+            "ast_selection_expression": 1,
+            "ast_call_expression": 1,
+            "ast_name_expression": 1,
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "record_projection::owner_source",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/elements.php",
+      "category": "producer",
+      "reason": "Stage the chosen owner literal under cleanup before relocating its initialized headers to the inactive destination.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_selected_delivery.py",
+      "sites": [
+        [
+          "Lowered_Elements::element_construct",
+          "dispatch",
+          {
+            "ast_collection_literal": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/optional_records.php",
+      "category": "producer",
+      "reason": "Build the authored literal in guarded storage before publishing the nullable or checked payload, including a selected arm.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_selected_delivery.py",
+      "sites": [
+        [
+          "Lowered_Optional_Records::initialize_optional_record",
+          "dispatch",
+          {
+            "ast_collection_literal": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/returns.php",
+      "category": "producer",
+      "reason": "Only a local declaration can transfer its owned storage at a terminal return. Other owner sources construct the output and protected returns preserve the original.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_selected_delivery.py",
+      "sites": [
+        [
+          "Lowered_Returns::return_value",
+          "dispatch",
+          {
+            "ast_local_declaration": 3
           }
         ]
       ]

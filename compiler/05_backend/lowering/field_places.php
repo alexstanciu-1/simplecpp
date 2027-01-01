@@ -142,7 +142,7 @@ trait Lowered_Field_Places
 		$slot = $this->function->place('element');
 		$d = $this->descriptor_for($type);
 		$this->function->forwarded_storage[$slot->name] = $d;
-		if ($initializer instanceof ast_call_expression) $this->construct_leaf($slot, $initializer);
+		if (record_projection::owner_source($initializer)) $this->element_construct($slot, $initializer, $type);
 		else $this->function->instructions[] = new lowered_owner_construct($slot, owner: $type);
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
 		++$this->next_guard;
@@ -168,9 +168,28 @@ trait Lowered_Field_Places
 		return $fields;
 	}
 
+	/** Address the members of an already selected contiguous row. @return array<string,scalar_place> */
+	private function row_fields(scalar_place $row, record_type_definition $type): array
+	{
+		$record = $this->function->signature->shared?->record ?? $this->lexical_storage;
+		$slot = Physical_Storage::binding_position($type, $this->binders);
+		$fields = [];
+		foreach ($type->declaration->fields as $name => $field) {
+			$member = $this->member_input($record->member_provider($slot, $name));
+			$address = $fields[$name] = $this->function->temporary_place('element');
+			$this->function->instructions[] = new lowered_owner_member($row, $member, $address, $this->descriptor_for($field->type_def()));
+		}
+		return $fields;
+	}
+
 	/** @return array<string,scalar_place> */
 	private function field_source(ast_expression $base): array
 	{
+		$local = $base instanceof ast_name_expression ? $base->local_binding() : null;
+		$row = $local instanceof ast_local_declaration ? ($this->locals[spl_object_id($local)] ?? null) : null;
+		if (record_projection::whole_row($base)) $row = $this->element_acquire($base);
+		if ($row && $row->type === 'element' && !Collection_Roles::mask($base->type_def()))
+			return $this->row_fields($row, $base->type_def());
 		if (($base instanceof ast_index_expression && $base->collection_call)
 			|| ($base instanceof ast_call_expression && Collection_Roles::mask($base->type_def())))
 			return $this->owner_fields($base->type_def(), $this->element_acquire($base));
@@ -221,9 +240,12 @@ trait Lowered_Field_Places
 					key: $this->table_key($base->index), slot: $row, policy: $this->table_policy($source));
 			} else $row = $this->element_acquire($base);
 		} else {
-			$fields = $this->field_source($base);
-			if (isset($fields[$field->field])) return $fields[$field->field];
-			$row = $this->reference($base);
+			$row = $base instanceof ast_name_expression && ($local = $base->local_binding()) ? ($this->locals[spl_object_id($local)] ?? null) : null;
+			if (!$row) {
+				$fields = $this->field_source($base);
+				if (isset($fields[$field->field])) return $fields[$field->field];
+				$row = $this->reference($base);
+			}
 		}
 		// The row offset varies with substitution. Closed leaves keep their ordinary access width.
 		$type = $field->type_def();
@@ -305,11 +327,12 @@ trait Lowered_Field_Places
 	/** Acquire in written order and bind each successful acquisition to its canonical field. @return array<string,scalar_place> */
 	private function acquire_fields(ast_expression $source, bool $scoped_result = false): array
 	{
+		if (record_projection::whole_row($source)) return $this->field_source($source);
 		$fields = $source->type_def()->declaration->fields;
 		$result = [];
-		if ($source instanceof ast_call_expression) {
+		if ($source instanceof ast_selection_expression || $source instanceof ast_call_expression) {
 			foreach ($fields as $name => $field) $result[$name] = $this->function->place('element');
-			$this->scoped(fn() => $this->forward_places($source, $result, null));
+			$this->scoped(fn() => $this->deliver_fields($source, $result));
 			foreach ($fields as $name => $field) {
 				$d = $this->descriptor_for($field->type_def());
 				$this->function->forwarded_storage[$result[$name]->name] = $d;
@@ -379,7 +402,11 @@ trait Lowered_Field_Places
 	/** Publish all result fields together after successful acquisition. @param array<string,scalar_place> $out */
 	private function deliver_fields(ast_expression $value, array $out): void
 	{
-		if ($value instanceof ast_call_expression) {
+		if ($value instanceof ast_selection_expression) {
+			$this->write_conditional($value, fn(ast_expression $arm) => $this->deliver_fields($arm, $out));
+			return;
+		}
+		if ($value instanceof ast_call_expression && !record_projection::whole_row($value)) {
 			$this->forward_places($value, $out, null);
 			return;
 		}
@@ -418,6 +445,8 @@ trait Lowered_Field_Places
 		$fn = $site->implementation();
 		$owner = $this->forwarded_owner($site);
 		$plan = $owner->shared_plan;
+		if ($to === null && $plan->result !== null && $owner->return_type_def() instanceof generic_parameter_type)
+			throw new \LogicException('Missing shared value destination');
 		$providers = [];
 		foreach ($plan->value_projections() as $reference) {
 			$slot = $reference->slot;
@@ -500,6 +529,10 @@ trait Lowered_Field_Places
 			$borrow = $owner->parameters[$slot]->mode !== passing_mode::value;
 			if ($borrow && $argument instanceof ast_name_expression && Collection_Roles::mask($argument->type_def())) {
 				$owners[$slot] = $this->locals[spl_object_id($argument->local_binding())] ?? null;
+			}
+			if (!$borrow && $parameter->type_def() instanceof generic_parameter_type && record_projection::whole_row($argument)) {
+				$ordered[$slot] = $this->element_acquire($argument);
+				continue;
 			}
 			if ($argument instanceof ast_name_expression && $argument->local_binding() !== null
 				&& Resolved_Value::record_layout($argument->type_def()) === $argument->type_def()

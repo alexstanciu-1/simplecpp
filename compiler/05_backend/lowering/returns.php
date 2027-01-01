@@ -46,8 +46,9 @@ trait Lowered_Returns
 					$source = $value instanceof ast_collection_literal
 						? $this->fresh_owner($value->type_def(), $value) : $this->element_acquire($value);
 					$this->function->instructions[] = new lowered_owner_construct($frame->saved, $source, $value->type_def());
-				} elseif ($value instanceof ast_call_expression || ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration)) {
-					$this->construct_leaf($out, $value);
+				} elseif (record_projection::owner_source($value)
+					&& !($value instanceof ast_name_expression && $value->local_binding() instanceof ast_local_declaration)) {
+					$this->element_construct($out, $value);
 				} else {
 					$source = $value instanceof ast_collection_literal
 						? $this->fresh_owner($value->type_def(), $value) : $this->locals[spl_object_id($value->local_binding())];

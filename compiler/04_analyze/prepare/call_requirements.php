@@ -128,7 +128,7 @@ trait Call_Requirements
 			foreach ($arguments as $argument) if (!$this->delivery($argument)) return false;
 			return true;
 		}
-		if ($value instanceof ast_call_expression && $value->receiver?->ordinary_storage()) {
+		if ($value instanceof ast_call_expression && $value->receiver && $value->ordinary_receiver()) {
 			$this->worker_values = false;
 			if (!$this->input($value->receiver)) return false;
 			foreach ($value->arguments as $argument) if (!$this->delivery($argument)) return false;
@@ -327,6 +327,7 @@ trait Call_Requirements
 			$this->call(new generic_call_edge($call, $target, $this->binders, $forward, $roles, $call->receiver instanceof ast_this_expression, $tables));
 		} else return $this->missing_input($value);
 		foreach ($call->arguments as $i => $arg) {
+			$split = false;
 			if ($value instanceof ast_call_expression) {
 				$this->record->field_use($arg, $this->binders);
 				$fn = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target;
@@ -352,14 +353,17 @@ trait Call_Requirements
 					$copy = $fn->parameters[$slot]->mode === passing_mode::value;
 					$whole = ($local instanceof ast_local_declaration && !$local->ordinary_storage
 						&& (isset($this->row_snapshots[$local->storage_id()]) || Physical_Storage::owner_offsets($arg->type_def())))
+						|| ($copy && record_projection::whole_row($arg))
 						|| ($copy && $local && $this->record->materialize_row($arg->type_def(), $this->binders));
 					if ($whole && $local instanceof ast_parameter_declaration) $this->record->read($arg);
 					if (!$whole || !($copy ? $this->record->snapshot_value($arg->type_def(), $this->binders)
 						: $this->record->require_type($arg->type_def(), $this->binders)))
 						return Generic_Routes::decline($arg, 'element.contiguous_argument', __METHOD__, __LINE__);
 				}
+				if (!$whole && !$this->row_delivery($arg)) return false;
 				// An owning call needs a whole snapshot. Independent addresses alone cannot supply it.
 				if (!$whole && $fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof record_type_definition) {
+					$split = !record_projection::whole_row($arg);
 					foreach ($arg->type_def()->declaration->fields as $field) {
 						if ($field->type_def() instanceof buffer_type_definition || Collection_Roles::mask($field->type_def()))
 							return Generic_Routes::decline($arg, 'element.owning_argument', __METHOD__, __LINE__);
@@ -376,7 +380,9 @@ trait Call_Requirements
 			}
 			if ($call->conversion($i) !== value_conversion::identity) return Generic_Routes::decline($arg, 'element.argument_conversion', __METHOD__, __LINE__);
 			if (!$this->input($arg)) return false;
-			$this->scratch->reserve();
+			if ($split) {
+				if (!$this->reserve_fields($arg->type_def())) return false;
+			} else $this->scratch->reserve();
 		}
 		// Named construction places defaults after all written operands.
 		if ($constructor && count($call->arguments) < count($call->named->slots)) {

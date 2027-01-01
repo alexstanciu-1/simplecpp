@@ -723,6 +723,27 @@ final class record_projection
 		};
 	}
 
+	/** A complete owner can initialize an inactive slot by acquisition or direct construction. */
+	public static function owner_source(?ast_expression $value): bool
+	{
+		return $value instanceof ast_selection_expression
+			|| ($value instanceof ast_call_expression && $value->has_direct_signature())
+			|| ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_local_binding);
+	}
+
+	/** A result declared as a binder occupies one descriptor slot even when bound to a row. */
+	public static function whole_row(ast_expression $source): bool
+	{
+		$type = $source->type_def();
+		if (!$type instanceof record_type_definition || !$type->application || !$type->declaration->is_data
+			|| Collection_Roles::mask($type)) return false;
+		if ($source instanceof ast_index_expression) return self::row($source->receiver->type_def()) === $type;
+		if (!$source instanceof ast_call_expression || !$source->has_direct_signature()) return false;
+		$target = $source->function_def();
+		$origin = $target instanceof generic_call_binding ? $target->generic_family->declaration() : ($target->generic_origin ?? null);
+		return $origin?->return_type_def() instanceof generic_parameter_type;
+	}
+
 	/** An indexed row uses the collection's canonical element, independently of the key binder. */
 	public static function row(type_definition $collection): ?record_type_definition
 	{

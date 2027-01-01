@@ -24205,6 +24205,70 @@
                     }
                 ]
             ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "category": "physical",
+            "reason": "Reuse a named row snapshot or reserve one acquisition for an inline whole row before publishing member offsets.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+            "sites": [
+                [
+                    "Input_Requirements::row_delivery",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "A canonical indexed data row or a direct result declared as a binder occupies one descriptor slot. A projected record result receives separate field destinations.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+            "sites": [
+                [
+                    "record_projection::whole_row",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/field_places.php",
+            "category": "physical",
+            "reason": "Use member offsets for an acquired whole element or its named snapshot. Split local fields keep their own places.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+            "sites": [
+                [
+                    "Lowered_Field_Places::field_source",
+                    "name",
+                    {
+                        "element": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/field_places.php",
+            "category": "physical",
+            "reason": "Resolve the shared or lexical member offsets on a contiguous row before reading or constructing its fields.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+            "sites": [
+                [
+                    "Lowered_Field_Places::row_fields",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
         }
     ]
 }

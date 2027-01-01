@@ -58,6 +58,17 @@ trait Lowered_Optional_Records
 	private function initialize_optional_record(lowered_optional_record|scalar_place $slot, ast_expression $source, int $conversion /** uint16 */): void
 	{
 		$source = $this->awaited_operand($source);
+		if ($this->projected_payload && $source->type_def() === $this->projected_payload) {
+			$parts = $slot instanceof scalar_place ? $this->optional_record_parts($slot) : $slot;
+			// Relocation clears the original headers, so their existing cleanup stays valid
+			// even if a finalizer cancels delivery of the pending result.
+			if ($moved = self::moved_source($source)) $owner = $this->reference($moved);
+			elseif ($source instanceof ast_collection_literal) $owner = $this->fresh_owner($this->projected_payload, $source);
+			else $owner = $this->element_acquire($source);
+			$this->function->instructions[] = new lowered_owner_construct($parts->payload, $owner, $this->projected_payload);
+			if ($parts->present) $this->function->store($parts->present, 1);
+			return;
+		}
 		if ($source->checked_result === null && $source instanceof ast_call_expression && self::record_carrier($source->type_def())
 			&& $conversion === value_conversion::identity) {
 			if ($slot instanceof scalar_place) $this->call_optional_record($source, $slot);
@@ -762,17 +773,6 @@ trait Lowered_Optional_Records
 		$frame = end($this->finalizers);
 		$slot = $frame ? $this->optional_record_parts($frame->saved) : new scalar_place('result', $this->optional_record_result->name);
 		$source = $statement->value;
-		if ($this->projected_payload && $source->type_def() === $this->projected_payload) {
-			$parts = $slot instanceof scalar_place ? $this->optional_record_parts($slot) : $slot;
-			// Relocation clears the original headers, so their existing cleanup stays valid
-			// even if a finalizer cancels delivery of the pending result.
-			if ($moved = self::moved_source($source)) $owner = $this->reference($moved);
-			elseif ($source instanceof ast_collection_literal) $owner = $this->fresh_owner($this->projected_payload, $source);
-			else $owner = $this->element_acquire($source);
-			$this->function->instructions[] = new lowered_owner_construct($parts->payload, $owner, $this->projected_payload);
-			if ($parts->present) $this->function->store($parts->present, 1);
-			return;
-		}
 		$this->initialize_optional_record($slot, $source, $statement->conversion());
 	}
 
@@ -864,7 +864,9 @@ trait Lowered_Optional_Records
 				if ($source instanceof ast_ternary_expression && $source->when_true === null && self::record_carrier($source->condition->type_def())) {
 					$this->write_inline_record_elvis($slot, $source);
 				} else {
-					$this->write_conditional($source, fn(ast_expression $arm, int $convert) => $this->write_optional_record($slot, $arm, $convert, $fresh));
+					$this->write_conditional($source, fn(ast_expression $arm, int $convert) => $fresh
+						? $this->initialize_optional_record($slot, $arm, $convert)
+						: $this->write_optional_record($slot, $arm, $convert));
 				}
 				return;
 			}
