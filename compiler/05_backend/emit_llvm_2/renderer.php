@@ -1192,15 +1192,20 @@ final class Llvm2_Renderer
 					throw new \LogicException('Mismatched cursor input plan');
 				}
 			}
-			if (isset($s->callbacks[$i]) && $value instanceof scalar_place && $value->type === 'function') {
-				$entry = $this->function->signatures[$value->name];
-				$this->imports[$this->identity($entry)] = $entry;
-				$operand = $this->function_address($entry);
-			} else $operand = $value === null ? "%p$i" : self::operand($value);
+			$operand = $value === null ? "%p$i" : $this->argument_operand($value);
 			$args[] = $transport . ' ' . $operand;
 		}
 		$target ??= $this->function_address($s);
 		return "$type $target(" . implode(', ', $args) . ')';
+	}
+
+	/** A named callback carries its published code address in either calling convention. */
+	private function argument_operand(int|string|scalar_place $value): string
+	{
+		if (!$value instanceof scalar_place || $value->type !== 'function') return self::operand($value);
+		$entry = $this->function->signatures[$value->name];
+		$this->imports[$this->identity($entry)] = $entry;
+		return $this->function_address($entry);
 	}
 
 	private function function_address(scalar_signature $s): string

@@ -47,7 +47,7 @@ final class Lowered_Callables
 					|| ($single_word_reader && Type_Resolution::authored_readonly_callback_collection($input)))) continue;
 			if ($owned && $single_word_reader && $mode === passing_mode::readonly_reference
 				&& Lowered_Declarations::scalar_value_record($input)) continue;
-			if ($mode !== passing_mode::value || !self::synchronous_value($input, $collections)) return false;
+			if ($mode !== passing_mode::value || (!self::synchronous_value($input, $collections) && !Physical_Storage::byte_member($input))) return false;
 		}
 		return $type->result->return_behavior() === return_behavior::no_value || self::synchronous_value($type->result, $collections)
 			|| ($type->result instanceof stored_callable_source && !$owned)

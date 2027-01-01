@@ -167,7 +167,7 @@ trait Call_Requirements
 		}
 		if ($value instanceof ast_call_expression && ($callback = $value->callable_binding()) instanceof ast_parameter_declaration) {
 			$type = $callback->type_def();
-			if (!$type instanceof callback_type_definition || count($value->arguments) !== 1 || $this->record)
+			if (!$type instanceof callback_type_definition || count($value->arguments) !== 1)
 				return Generic_Routes::decline($value, 'element.callback_shape', __METHOD__, __LINE__);
 			$arg = $value->arguments[0];
 			if ($arg->type_def() !== $type->inputs[0] || $value->conversion(0) !== value_conversion::identity)
@@ -175,7 +175,9 @@ trait Call_Requirements
 			if ($type->input_mode(0) === passing_mode::value) {
 				$slot = array_search($arg->type_def(), $this->binders, true);
 				if ($slot === false) return Generic_Routes::decline($arg, 'element.callback_binding', __METHOD__, __LINE__);
-				$this->storage($slot);
+				if ($this->record) {
+					if (!$this->record->snapshot_value($arg->type_def(), $this->binders)) return false;
+				} else $this->storage($slot);
 				$this->scratch->reserve();
 				if (!$arg instanceof ast_name_expression) return $this->delivery($arg);
 			}
@@ -334,6 +336,13 @@ trait Call_Requirements
 				$slot = $call->named->slots[$i] ?? $i;
 				if (record_projection::fixed_reference($fn->parameters[$slot]) === 'ordinary') {
 					if (!$this->delivery($arg)) return false;
+					continue;
+				}
+				// An open adapter is already bound by the caller. Only forward an exact input frame.
+				if ($fn->parameters[$slot]->type_def() instanceof callback_type_definition) {
+					if (!$arg instanceof ast_name_expression || !$arg->local_binding() instanceof ast_parameter_declaration
+						|| !Generic_Capabilities::symbolic($arg->type_def()) || $call->conversion($i) !== value_conversion::identity)
+						return Generic_Routes::decline($arg, 'element.callback_argument', __METHOD__, __LINE__);
 					continue;
 				}
 				if ($fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof generic_parameter_type) {

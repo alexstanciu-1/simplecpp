@@ -3738,13 +3738,6 @@
                     {
                         "inline_box_type_definition::has_private_tables": 1
                     }
-                ],
-                [
-                    "Llvm2_Renderer::signature",
-                    "name",
-                    {
-                        "function": 1
-                    }
                 ]
             ]
         },
@@ -22596,7 +22589,6 @@
                         "callback_type_definition": 1,
                         "fixed_array_type": 1,
                         "inline_box_type_definition": 1,
-                        "nullable_record_type_definition": 1,
                         "nullable_type_definition": 1
                     }
                 ],
@@ -24264,6 +24256,198 @@
                 [
                     "Lowered_Field_Places::row_fields",
                     "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/generics.php",
+            "category": "physical",
+            "reason": "Validate the substituted unary callback provider before publishing an application with a symbolic callback parameter.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+            "sites": [
+                [
+                    "generic_call_binding::bind_application",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "A projected adapter needs an exact symbolic input and writes a scalar result independent of the enclosing output.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+            "sites": [
+                [
+                    "record_projection::finish",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "A closed callback passed by value uses an ordinary code address. A symbolic callback still needs an adapter.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+            "sites": [
+                [
+                    "record_projection::fixed_reference",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/signature_requirements.php",
+            "category": "physical",
+            "reason": "Keep a compact callback when it shares the enclosing result and needs no independent fixed inputs or unsupported binder copies.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+            "sites": [
+                [
+                    "Signature_Requirements::compact_callbacks",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/renderer.php",
+            "category": "physical",
+            "reason": "Import the named entry and use its code address in ordinary and projected calls.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+            "sites": [
+                [
+                    "Llvm2_Renderer::argument_operand",
+                    "name",
+                    {
+                        "function": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/field_places.php",
+            "category": "physical",
+            "reason": "Resolve a closed callback argument to its prepared entry using the signature of the formal input.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+            "sites": [
+                [
+                    "Lowered_Field_Places::ordinary_input_place",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/field_places.php",
+            "category": "physical",
+            "reason": "Bind an incoming code address as a callback slot independently of retained environment owners.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+            "sites": [
+                [
+                    "Lowered_Field_Places::ordinary_input_storage",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/scalar_ir.php",
+            "category": "physical",
+            "reason": "Derive address or scalar transport and Boolean result width from the concrete callback signature at its physical position.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+            "sites": [
+                [
+                    "scalar_signature::callback_adapter",
+                    "hint",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/call_requirements.php",
+            "category": "physical",
+            "reason": "Forward an open adapter only from a named symbolic callback parameter with an identity conversion.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+            "sites": [
+                [
+                    "Call_Requirements::projected_call",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/field_places.php",
+            "category": "physical",
+            "reason": "Pass the existing adapter frame by address after fixed callback and owner arguments have selected their ordinary representation.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+            "sites": [
+                [
+                    "Lowered_Field_Places::forward_places",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "category": "declaration",
+            "reason": "Resolve a unique applied standard collection payload before preparing literal entries. The outer conversion still constructs the nullable or checked result.",
+            "contract": "specs/carrier_slice.md",
+            "fixture": "compiler/tests/generic_operations/shared_contextual_literals.py",
+            "sites": [
+                [
+                    "Preparation::prepare_literal",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/storage_requirements.php",
+            "category": "physical",
+            "reason": "A discarded applied data row requires a guarded destination even when no fields are subsequently read. Collection owners and authored destructors retain their own paths.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+            "sites": [
+                [
+                    "Storage_Requirements::call_operation",
+                    "instanceof",
                     {
                         "record_type_definition": 1
                     }

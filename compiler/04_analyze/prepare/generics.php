@@ -392,6 +392,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		foreach ($fn->parameters as $parameter) {
 			$type = $this->substitute($binders, $parameter->type_def(), $symbols, $dependencies);
 			if (!$type) return Generic_Routes::unavailable($parameter, 'binding.parameter_substitution', __METHOD__, __LINE__);
+			if ($type instanceof callback_type_definition && Generic_Capabilities::symbolic($parameter->type_def()) && !self::callback_provider($type))
+				return Generic_Routes::unavailable($parameter, 'binding.callback_provider', __METHOD__, __LINE__);
 			$this->parameters[] = $type;
 		}
 		$result = $this->substitute($binders, $fn->return_type_def(), $symbols, $dependencies);
@@ -483,7 +485,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	}
 
 	/** One synchronous input, with an addressable borrow or a private value snapshot. */
-	private static function callback_provider(callback_type_definition $type): bool
+	public static function callback_provider(callback_type_definition $type): bool
 	{
 		if ($type->reference_origin !== null || $type->variadic_slot !== null || count($type->inputs) !== 1
 			|| (!Physical_Storage::direct_field_word($type->result) && !Physical_Storage::byte_member($type->result)

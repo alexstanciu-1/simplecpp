@@ -457,6 +457,13 @@ final class record_projection
 				$this->add_place($i, null, $fixed);
 				continue;
 			}
+			if ($type instanceof callback_type_definition) {
+				// The adapter carries one exact symbolic input and writes a scalar result.
+				if ($p->mode !== passing_mode::value || !generic_call_binding::callback_provider($type)
+					|| !$type->inputs[0] instanceof generic_parameter_type || !$type->result->signed_word_scalar()) return false;
+				$this->add_place($i, null, 'adapter');
+				continue;
+			}
 			if ($p->mode === passing_mode::reference && !$fixed && !$type instanceof generic_parameter_type
 				&& native_index_layout::of($type) !== native_index_layout::table && !$type instanceof dense_storage_type && !Collection_Roles::mask($type)
 				&& !($type instanceof record_type_definition && $this->split_row($type, $binders))) return false;
@@ -726,9 +733,11 @@ final class record_projection
 	/** A complete owner can initialize an inactive slot by acquisition or direct construction. */
 	public static function owner_source(?ast_expression $value): bool
 	{
-		return $value instanceof ast_selection_expression
-			|| ($value instanceof ast_call_expression && $value->has_direct_signature())
-			|| ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_local_binding);
+		$local = $value instanceof ast_name_expression ? $value->local_binding() : null;
+		if (!$local instanceof ast_local_binding && !$value instanceof ast_selection_expression
+			&& !($value instanceof ast_call_expression && $value->has_direct_signature())) return false;
+		$value->publish_projection($local instanceof ast_local_declaration ? projected_delivery::local_owner : projected_delivery::owner);
+		return true;
 	}
 
 	/** A result declared as a binder occupies one descriptor slot even when bound to a row. */
@@ -737,11 +746,18 @@ final class record_projection
 		$type = $source->type_def();
 		if (!$type instanceof record_type_definition || !$type->application || !$type->declaration->is_data
 			|| Collection_Roles::mask($type)) return false;
-		if ($source instanceof ast_index_expression) return self::row($source->receiver->type_def()) === $type;
+		if ($source->projection !== null) return $source->projection === projected_delivery::whole_row;
+		if ($source instanceof ast_index_expression) {
+			if (self::row($source->receiver->type_def()) !== $type) return false;
+			$source->publish_projection(projected_delivery::whole_row);
+			return true;
+		}
 		if (!$source instanceof ast_call_expression || !$source->has_direct_signature()) return false;
 		$target = $source->function_def();
 		$origin = $target instanceof generic_call_binding ? $target->generic_family->declaration() : ($target->generic_origin ?? null);
-		return $origin?->return_type_def() instanceof generic_parameter_type;
+		$whole = $origin?->return_type_def() instanceof generic_parameter_type;
+		$source->publish_projection($whole ? projected_delivery::whole_row : projected_delivery::split_row);
+		return $whole;
 	}
 
 	/** An indexed row uses the collection's canonical element, independently of the key binder. */
@@ -825,6 +841,8 @@ final class record_projection
 	{
 		$type = $parameter->type_def();
 		if (operation_requirements::ordinary_parameter($type)) return 'ordinary';
+		if ($parameter->mode === passing_mode::value && $type instanceof callback_type_definition
+			&& !Generic_Capabilities::symbolic($type)) return 'ordinary';
 		if ($parameter->mode === passing_mode::value) return null;
 		if ((Collection_Roles::mask($type) || native_index_layout::of($type) !== null)
 			&& !Generic_Capabilities::symbolic($type)) return 'closed';

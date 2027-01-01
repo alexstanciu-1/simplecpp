@@ -61,6 +61,7 @@ trait Lowered_Field_Places
 	/** Reuse the addressable local layout on both sides of the projected call. */
 	private function ordinary_input_storage(type_definition $type): string
 	{
+		if ($type instanceof callback_type_definition) return 'callback';
 		if ($layout = $this->carrier_name($type)) {
 			$this->carrier_layout($layout);
 			return $layout;
@@ -72,6 +73,7 @@ trait Lowered_Field_Places
 	/** Preserve an exact borrow or construct an independent caller-owned value before later operands. */
 	private function ordinary_input_place(type_definition $type, passing_mode $mode, ast_expression $value, int $conversion /** uint16 */): scalar_place
 	{
+		if ($type instanceof callback_type_definition) return $this->callback_operand($value, Lowered_Callables::signature($type, $value));
 		if ($type instanceof nullable_record_type_definition) {
 			return $mode === passing_mode::value
 				? $this->optional_record_argument($type, $value, $conversion)
@@ -142,7 +144,7 @@ trait Lowered_Field_Places
 		$slot = $this->function->place('element');
 		$d = $this->descriptor_for($type);
 		$this->function->forwarded_storage[$slot->name] = $d;
-		if (record_projection::owner_source($initializer)) $this->element_construct($slot, $initializer, $type);
+		if ($initializer?->projection === projected_delivery::owner || $initializer?->projection === projected_delivery::local_owner) $this->element_construct($slot, $initializer, $type);
 		else $this->function->instructions[] = new lowered_owner_construct($slot, owner: $type);
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
 		++$this->next_guard;
@@ -187,7 +189,7 @@ trait Lowered_Field_Places
 	{
 		$local = $base instanceof ast_name_expression ? $base->local_binding() : null;
 		$row = $local instanceof ast_local_declaration ? ($this->locals[spl_object_id($local)] ?? null) : null;
-		if (record_projection::whole_row($base)) $row = $this->element_acquire($base);
+		if ($base->projection === projected_delivery::whole_row) $row = $this->element_acquire($base);
 		if ($row && $row->type === 'element' && !Collection_Roles::mask($base->type_def()))
 			return $this->row_fields($row, $base->type_def());
 		if (($base instanceof ast_index_expression && $base->collection_call)
@@ -327,7 +329,7 @@ trait Lowered_Field_Places
 	/** Acquire in written order and bind each successful acquisition to its canonical field. @return array<string,scalar_place> */
 	private function acquire_fields(ast_expression $source, bool $scoped_result = false): array
 	{
-		if (record_projection::whole_row($source)) return $this->field_source($source);
+		if ($source->projection === projected_delivery::whole_row) return $this->field_source($source);
 		$fields = $source->type_def()->declaration->fields;
 		$result = [];
 		if ($source instanceof ast_selection_expression || $source instanceof ast_call_expression) {
@@ -406,7 +408,7 @@ trait Lowered_Field_Places
 			$this->write_conditional($value, fn(ast_expression $arm) => $this->deliver_fields($arm, $out));
 			return;
 		}
-		if ($value instanceof ast_call_expression && !record_projection::whole_row($value)) {
+		if ($value instanceof ast_call_expression && $value->projection !== projected_delivery::whole_row) {
 			$this->forward_places($value, $out, null);
 			return;
 		}
@@ -512,6 +514,10 @@ trait Lowered_Field_Places
 					$staged_records[$slot] = [$input, $ordered[$slot]];
 				continue;
 			}
+			if ($parameter->type_def() instanceof callback_type_definition) {
+				$ordered[$slot] = $this->reference($argument);
+				continue;
+			}
 			// A closed Integer must agree with the exact-width descriptor passed to the child.
 			if ($parameter->mode === passing_mode::value && Physical_Storage::narrow_integer_input($input)) {
 				$ordered[$slot] = $this->physical_input($input, $argument, $site->conversion($i));
@@ -530,7 +536,7 @@ trait Lowered_Field_Places
 			if ($borrow && $argument instanceof ast_name_expression && Collection_Roles::mask($argument->type_def())) {
 				$owners[$slot] = $this->locals[spl_object_id($argument->local_binding())] ?? null;
 			}
-			if (!$borrow && $parameter->type_def() instanceof generic_parameter_type && record_projection::whole_row($argument)) {
+			if (!$borrow && $parameter->type_def() instanceof generic_parameter_type && $argument->projection === projected_delivery::whole_row) {
 				$ordered[$slot] = $this->element_acquire($argument);
 				continue;
 			}

@@ -64,6 +64,11 @@ trait Scalar_Calls
 	/** Release caller-owned argument snapshots as soon as the discarded call completes. */
 	private function scoped_call_statement(ast_call_expression $site): void
 	{
+		if ($site->projection === projected_delivery::whole_row || $site->projection === projected_delivery::split_row) {
+			$this->scoped(fn() => $site->projection === projected_delivery::whole_row
+				? $this->element_acquire($site) : $this->acquire_fields($site));
+			return;
+		}
 		if ($site->terminal_argument !== null) {
 			$this->scoped(fn() => $this->arguments($site, $this->published_direct_signature($site), false));
 			return;
@@ -467,6 +472,12 @@ trait Scalar_Calls
 		}
 		if (($producer = $site->blocking_producer()) !== null) return $this->call($producer, $destination);
 		if (($binding = $site->callable_binding()) !== null) {
+			if ($this->function->signature->shared && !$site->ordinary_dispatch()
+				&& $binding instanceof ast_parameter_declaration && $site->type_def()->signed_word_scalar()) {
+				$slot = $destination ?? $this->function->place();
+				$this->element_construct($slot, $site);
+				return $destination === null ? $this->function->load($slot) : $slot->name;
+			}
 			if ($binding->type_def() instanceof callback_view_type) {
 				$this->function->instructions[] = new lowered_view_invoke($this->locals[spl_object_id($binding)]);
 				return '';
@@ -741,6 +752,9 @@ trait Scalar_Calls
 		}
 		// Even discarded results own storage. A projection carries its physical delivery on the selected body.
 		$physical = $signature->projected ?? $signature;
+		// Split commits exchange each member with an initialized destination, even for discard.
+		if ($destination === null && $physical->void && !$signature->void && Lowered_Declarations::managed_record($site->type_def()))
+			return $this->record_source($site);
 		if ($destination === null && ($physical->record_result || (($physical->managed_output || $physical->element_member !== null)
 			&& !$physical->shared->fixed_result))) return $this->record_source($site);
 		if ($destination === null && $signature->boxed_result()) return $this->box_operand($site);

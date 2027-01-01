@@ -110,13 +110,9 @@ trait Storage_Requirements
 			}
 			if (!$s->type_def()->declaration->is_data || $s->type_def()->declaration->method('__destruct'))
 				return Generic_Routes::decline($s, 'element.record_local', __METHOD__, __LINE__);
-			if (record_projection::whole_row($s->initializer)) {
-				$this->scratch->reserve();
-				$this->row_snapshots[$s->storage_id()] = true;
-				return $this->record->snapshot_value($s->type_def(), $this->binders) && $this->input($s->initializer);
-			}
-			if (!$this->reserve_fields($s->type_def())) return Generic_Routes::decline($s, 'element.record_fields', __METHOD__, __LINE__);
-			return $this->delivery($s->initializer);
+			if (!$this->acquire_row($s->initializer)) return false;
+			if ($s->initializer->projection === projected_delivery::whole_row) $this->row_snapshots[$s->storage_id()] = true;
+			return true;
 		}
 		if ($this->record && ($s->type_def() instanceof generic_parameter_type
 			|| record_projection::fixed_snapshot_local($s))) {
@@ -377,17 +373,34 @@ trait Storage_Requirements
 			|| Generic_Routes::decline($s, 'element.protected_owner', __METHOD__, __LINE__);
 	}
 
+	/** Named and discarded row results need the same guarded acquisition. */
+	private function acquire_row(ast_expression $value): bool
+	{
+		if (record_projection::whole_row($value)) {
+			$this->scratch->reserve();
+			return $this->record->snapshot_value($value->type_def(), $this->binders) && $this->input($value);
+		}
+		if (!$this->reserve_fields($value->type_def())) return Generic_Routes::decline($value, 'element.record_fields', __METHOD__, __LINE__);
+		return $this->delivery($value);
+	}
+
 	/** A discarded call still requires its operands and any storage used by its result. */
 	public function call_operation(ast_call_statement $s): bool
 	{
 		if ($s->value instanceof ast_call_expression
-			&& ($s->value->ordinary_dispatch() || $s->value->ordinary_receiver())) return $this->input($s->value);
+			&& ($s->value->ordinary_dispatch() || $s->value->ordinary_receiver()
+				|| ($s->value->callable_binding() instanceof ast_parameter_declaration && $s->value->type_def()->signed_word_scalar())))
+			return $this->input($s->value);
 		if ($this->whole) {
 			if ($s->value->type_def()->return_behavior() !== return_behavior::no_value
 				&& !Physical_Storage::direct_field_word($s->value->type_def()))
 				return Generic_Routes::decline($s, 'element.whole_call', __METHOD__, __LINE__);
 			return $this->storage_input($s->value);
 		}
+		$type = $s->value->type_def();
+		if ($this->record && $s->value->has_direct_signature() && $type instanceof record_type_definition
+			&& $type->application && $type->declaration->is_data && !$type->declaration->method('__destruct')
+			&& !Collection_Roles::mask($type)) return $this->acquire_row($s->value);
 		if ($s->value->has_direct_signature() && ($s->value->type_def()->return_behavior() === return_behavior::no_value
 			|| ($this->record && Physical_Storage::direct_field_word($s->value->type_def()))))
 			return $this->input($s->value);

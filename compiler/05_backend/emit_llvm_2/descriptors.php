@@ -57,7 +57,7 @@ trait Llvm2_Descriptors
 				}
 				$args[] = 'ptr ' . $this->physical_descriptor($binding, $plan->descriptor_limit());
 			}
-			foreach ($arguments as $place) $args[] = 'ptr ' . self::operand($place);
+			foreach ($arguments as $place) $args[] = 'ptr ' . $this->argument_operand($place);
 		}
 		if ($plan->ordinary_result !== null) {
 			$layout = $this->result_layout($s);

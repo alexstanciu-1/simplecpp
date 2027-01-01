@@ -212,7 +212,7 @@ trait Signature_Requirements
 		$collection = self::receiver($fn);
 		$callback = self::has_callback($fn);
 		$result = $fn->return_type_def();
-		if (!$callback && record_projection::applies($fn, $collection)) {
+		if ($callback ? !self::compact_callbacks($fn, $collection) : record_projection::applies($fn, $collection)) {
 			$binders = record_projection::body_binders($fn);
 			foreach ($fn->parameters as $parameter) {
 				$type = $parameter->type_def();
@@ -265,9 +265,24 @@ trait Signature_Requirements
 			: Generic_Routes::unavailable($fn, 'element.no_element', __METHOD__, __LINE__);
 	}
 
+	/** A compact adapter shares its result convention with the body and cannot carry independent fixed places. */
+	private static function compact_callbacks(ast_function_declaration $fn, ?type_definition $collection): bool
+	{
+		foreach ($fn->parameters as $parameter) {
+			$type = $parameter->type_def();
+			if ($type instanceof callback_type_definition) {
+				if ($type->result !== $fn->return_type_def() || record_projection::fixed_reference($parameter)) return false;
+			} elseif ($type !== $collection && !$type instanceof generic_parameter_type
+				&& !Physical_Storage::direct_field_word($type)) return false;
+			elseif ($type instanceof generic_parameter_type && !$type->supports_value_copy()) return false;
+		}
+		return true;
+	}
+
 	private static function has_callback(ast_function_declaration $fn): bool
 	{
-		return array_any($fn->parameters, static fn($p) => $p->type_def() instanceof callback_type_definition);
+		return array_any($fn->parameters, static fn($p) => $p->type_def() instanceof callback_type_definition
+			&& !record_projection::fixed_reference($p));
 	}
 
 	/** Only the single-collection convention fixes its borrowed header at input zero.

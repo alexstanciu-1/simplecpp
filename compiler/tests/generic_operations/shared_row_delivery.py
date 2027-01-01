@@ -122,7 +122,83 @@ def row_sources():
     """)
 
 
-CASES = (*indexed(), *selected(), *row_sources())
+def row_effects():
+    parameters = 'bool $z,vector<Row<T>> &$rows'
+    failure = ROW + """
+        function bad():int {echo "I";throw new Exception("stop");}
+        function fail():string {echo "F";throw new Exception("stop");}
+    """
+    # The first call avoids the failing arm and provides the old destination.
+    # Failure in the second call must preserve both that value and the source.
+    observed = f'stop|2|{TEXT}|8|second'
+    yield from comparisons('throw', failure, [
+        Probe('named_throw', '$a=$rows[0];return $z?$a:$rows[bad()];', 'I' + observed),
+        Probe('named_local_throw', '$a=$rows[0];$b Row<T>=$z?$a:$rows[bad()];return $b;', 'I' + observed),
+        Probe('replace_throw', '$a=$rows[0];if(!$z)$a={value:(T)9,tag:fail()};return $a;', 'F' + observed),
+        Probe('catch_partial', """
+            $a=$rows[0];
+            try {if(!$z)$a={value:(T)9,tag:fail()};}
+            catch(Exception $e){echo $e->get_message();}
+            return $a;
+        """, 'F' + observed),
+    ], parameters=parameters, result='Row<T>', main=ROWS + """
+        $x=probe<int>(true,$rows);
+        try {$x=probe<int>(false,$rows);} catch(Exception $e){echo $e->get_message();}
+        echo "|",$x->value,"|",$x->tag,"|",$rows[1]->value,"|",$rows[1]->tag;
+    """)
+
+    # Count the decision and the selected index independently of the two field reads.
+    helpers = ROW + """
+        function test(bool $z):bool {echo "S";return $z;}
+        function at(int $i):int {echo "I",$i;return $i;}
+    """
+    select = 'test($z)?$rows[at(0)]:$rows[at(1)]'
+    match = 'match(true){test($z)=>$rows[at(0)],default=>$rows[at(1)]}'
+    observed = f'SI0SI1|2|{TEXT}|8|second'
+    yield from comparisons('lazy', helpers, [
+        Probe('indexed_select', f'return {select};', observed),
+        Probe('indexed_match', f'return {match};', observed),
+        Probe('saved_match', f'$a Row<T>={match};return $a;', observed),
+    ], parameters=parameters, result='Row<T>', main=ROWS + """
+        $x=probe<int>(true,$rows);$y=probe<int>(false,$rows);
+        echo "|",$x->value,"|",$x->tag,"|",$y->value,"|",$y->tag;
+    """)
+    # Discard the result, while retaining the selector's effect and the call boundary.
+    entry = ROWS + 'echo probe<int>(true,$rows),"|",probe<int>(false,$rows),"|",$rows[0]->tag;'
+    yield from comparisons('discard', helpers + """
+        function read<U>(Row<U> $x):int where U:Integer {echo "R",(int)$x->value;return 0;}
+    """, [
+        Probe('discard_argument', f'read<T>({select});return 7;', 'SI0R27|SI1R87|' + TEXT),
+        Probe('discard_saved', f'$a Row<T>={select};read<T>($a);return 7;', 'SI0R27|SI1R87|' + TEXT),
+    ], parameters=parameters, main=entry)
+    yield from comparisons('discard', helpers + """
+        function id<X>(X $x):X where X:Element {echo "C";return $x;}
+    """, [
+        Probe('discard_row', 'id<Row<T>>($rows[at((int)$z)]);return 7;', 'I1C7|I0C7|' + TEXT),
+        Probe('discard_named', '$a=$rows[at((int)$z)];id<Row<T>>($a);return 7;', 'I1C7|I0C7|' + TEXT),
+    ], parameters=parameters, main=entry)
+    yield from comparisons('discard', helpers + """
+        function pass<U>(Row<U> $x):Row<U> where U:Integer {echo "C";return $x;}
+    """, [
+        Probe('discard_split', f'pass<T>({select});return 7;', 'SI0C7|SI1C7|' + TEXT),
+    ], parameters=parameters, main=entry)
+
+    # The outer caller can be ordinary. The relay group requires one shared leaf.
+    # A failed call must leave no live result, and the next call needs initialized
+    # storage before its managed field can be exchanged and retired.
+    yield from comparisons('relay', ROW + """
+        function leaf<U>(Row<U> $x,bool $ok=true):Row<U> where U:Integer {
+            echo "C";if(!$ok)throw new Exception("stop");return $x;
+        }
+    """, [
+        Probe('discard_split_throw', """
+            try {leaf<T>($rows[0],false);}catch(Exception $e){echo $e->get_message();}
+            leaf<T>($rows[1]);return 7;
+        """, 'CstopC7|' + TEXT),
+    ], parameters='vector<Row<T>> &$rows', main=ROWS + 'echo probe<int>($rows),"|",$rows[0]->tag;')
+
+
+CASES = (*indexed(), *selected(), *row_sources(), *row_effects())
 
 
 def check_identity(folder):
@@ -155,6 +231,6 @@ if __name__ == '__main__':
         print(case.group, case.name, case.mode, flush=True)
         with TemporaryDirectory(prefix='shared-row-') as tmp:
             check(Path(tmp), args.sdk.resolve(), case, probe_only=True)
-            if case.group in ('id', 'relay_id'):
+            if case.group in ('id', 'relay_id') or case.name in ('discard_row', 'discard_named'):
                 check_identity(Path(tmp))
     print(f'{len(cases)} LLVM 2 row delivery programs passed')

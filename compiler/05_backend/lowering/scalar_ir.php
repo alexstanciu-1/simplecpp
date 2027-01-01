@@ -506,6 +506,12 @@ final class scalar_signature
 			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $fn->parameters[$i]->type_def();
 			$physical->bind_input_member($i, $type);
 		}
+		foreach ($plan->record->fixed_references as $position => $kind) {
+			if ($kind !== 'adapter') continue;
+			[$source] = $plan->record->places[$position];
+			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($source) : $fn->parameters[$source]->type_def();
+			$physical->adapters[$position] = self::callback_adapter($type);
+		}
 		$this->projected = $physical;
 	}
 
@@ -543,12 +549,7 @@ final class scalar_signature
 		if (!$plan->storage_only) {
 			foreach (array_keys($plan->inputs) as $index) $this->bind_input_member($index, $binding->parameter_type($index));
 		}
-		foreach ($plan->callbacks as $index => $borrow) {
-			$input = $binding->parameter_type($index)->inputs[0];
-			$transport = $borrow || Lowered_Declarations::shared_slot($input) ? 'address'
-				: (Scalar_Function_Lowering::vector_word($input) ?? 'i64');
-			$this->adapters[$index] = $transport . (Scalar_Function_Lowering::vector_word($binding->parameter_type($index)->result) === 'u8' ? '_flag' : '');
-		}
+		foreach ($plan->callbacks as $index => $_) $this->adapters[$index] = self::callback_adapter($binding->parameter_type($index));
 		if ($plan->callbacks || $plan->vector_output) $this->result_slot = Scalar_Function_Lowering::vector_word($binding->return_type_def()) === 'u8' ? 'u8' : 'i64';
 		if ($plan->fixed_result) $this->result_slot = 'i64';
 	}
@@ -707,6 +708,16 @@ final class scalar_signature
 			$parameters[] = $prefix . 'p' . $i;
 		}
 		return $parameters;
+	}
+
+	/** STATIC METHODS */
+	/** Adapt only the concrete input and output of this callback, independent of the enclosing result. */
+	private static function callback_adapter(callback_type_definition $type): string
+	{
+		$input = $type->inputs[0];
+		$transport = $type->input_mode(0) !== passing_mode::value || Lowered_Declarations::shared_slot($input)
+			? 'address' : (Physical_Storage::byte_member($input) ? 'u8' : (Scalar_Function_Lowering::vector_word($input) ?? 'i64'));
+		return $transport . (Scalar_Function_Lowering::vector_word($type->result) === 'u8' ? '_flag' : '');
 	}
 
 }

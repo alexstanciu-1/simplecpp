@@ -159,6 +159,7 @@ final class operation_requirements
 	public static function ordinary_parameter(type_definition $type): bool
 	{
 		if (Generic_Capabilities::symbolic($type)) return false;
+		if ($type instanceof stored_callable_source) return true;
 		if ($type instanceof nullable_record_type_definition && nullable_record_type_definition::reserved_owner($type->payload_type)) return true;
 		if (Physical_Storage::normalized_word_slot($type) || self::nullable_word($type)) return true;
 		if (Physical_Storage::binding_position($type, []) !== null) return false;

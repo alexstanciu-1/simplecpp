@@ -3,12 +3,47 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-if ($argc !== 3 && !($argc === 4 && $argv[3] === 'delivery'))
-	throw new \InvalidArgumentException('Expected a work directory, a Runtime 2 SDK and optionally delivery');
-$check_delivery = $argc === 4;
+if ($argc !== 3 && !($argc === 4 && in_array($argv[3], ['delivery', 'callable'], true)))
+	throw new \InvalidArgumentException('Expected a work directory, a Runtime 2 SDK and optionally delivery or callable');
+$check_delivery = ($argv[3] ?? null) === 'delivery';
+$check_callable = ($argv[3] ?? null) === 'callable';
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 
-if (!$check_delivery) {
+if ($check_callable) {
+	// Both calls stay in the unchanged entry file. The concrete result of pick
+	// stays Row<int> while its declaration changes the destination convention.
+	$main = <<<'PHS'
+	function relay<T>(vector<Row<T>> &$rows):Row<T> where T:Integer {
+		return pick<T,Row<T>>($rows[0],$rows[1]);
+	}
+	echo probe<int,int>(3,inc(...),4,4);
+	$a Row<int>={value:2,tag:"managed sibling beyond inline capacity"};
+	$b Row<int>={value:8,tag:"other"};$rows vector<Row<int>>=[$a,$b];
+	$row=relay<int>($rows);echo $row->value,$row->tag;return 8;
+	PHS;
+	$header = 'function inc(int $n):int {return $n+1;} '
+		. 'data struct Row<X> {public X $value;public string $tag;} '
+		. 'function probe<A,C>(A $p,function<int(int)> $f,C $x,C $y):bool where C:Equatable ';
+	$unused = $header . '{return $x===$y;} ';
+	$used = $header . '{return $f(2)>0 && $x===$y;} ';
+	$reordered = str_replace('probe<A,C>', 'probe<C,A>', $used);
+	$pick = 'function pick<A,B>(Row<A> $x,B $y):';
+	$whole = $pick . 'B where B:Element {return $y;}';
+	$split = $pick . 'Row<A> where B:Element {return $x;}';
+	$changes = [
+		[$unused . $whole, $main, null],
+		[$used . $whole, $main, null],
+		[str_replace('$f(2)', '$f()', $used) . $whole, $main, 'Argument count mismatch for function: f'],
+		[$used . $whole, $main, null],
+		[$reordered . $whole, $main, null],
+		[str_replace(' where C:Equatable', '', $reordered) . $whole, $main, 'Unsupported binary operands'],
+		[$reordered . $whole, $main, null],
+		[$reordered . $split, $main, null],
+		[$reordered . $whole, $main, null],
+		[$unused . $whole, $main, null],
+	];
+	$unchanged_through = array_key_last($changes);
+} elseif (!$check_delivery) {
 	// The caller always supplies the same record and trailing input. Only the body
 	// determines which of the two identically typed field addresses are needed.
 	$pair = 'data struct Pair<T> {public T $left; public T $right;} ';
@@ -101,7 +136,25 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 		|| str_contains($ir, '_generic_internal_5_probe_')) {
 		throw new \RuntimeException("Unexpected shared input publication at edit $edit");
 	}
-	if ($check_delivery) {
+	if ($check_callable) {
+		// The callable stays at input one. The split result uses relay's two
+		// field addresses, leaving the trailing whole-result slot inactive.
+		$ordinal = str_starts_with($source, $reordered) ? 0 : 1;
+		$invoked = !str_starts_with($source, $unused);
+		$one_slot = str_ends_with($source, $whole);
+		if (!str_contains($definitions[1][0], "ptr %eq$ordinal,")
+			|| substr_count($definitions[1][0], 'ptr %p') !== 4
+			|| substr_count($calls[1][0], 'ptr ') !== substr_count($definitions[1][0], 'ptr ')
+			|| !preg_match('/^define [^@\n]+@fn_g\.probe\([^)]*\) \{(.*?)^\}/ms', $ir, $body)
+			|| str_contains($body[1], 'load ptr, ptr %p1') !== $invoked
+			|| preg_match_all('/^define [^@\n]+@fn_g\.relay\(/m', $ir) !== 1
+			|| preg_match_all('/^define [^@\n]+@fn_g\.pick\(([^)]*)\)/m', $ir, $picks) !== 1
+			|| preg_match_all('/call i64 @fn_g\.pick\(([^)]*)\)/', $caller, $sites) !== 1
+			|| substr_count($picks[1][0], 'ptr %p') !== ($one_slot ? 1 : 5)
+			|| substr_count($sites[1][0], 'ptr ') !== substr_count($picks[1][0], 'ptr ')
+			|| !preg_match($one_slot ? '/, ptr %[-.\w]+$/' : '/, ptr %p1, ptr %p2, ptr null$/', $sites[1][0]))
+			throw new \RuntimeException("Unexpected callable input or row destination at edit $edit");
+	} elseif ($check_delivery) {
 		$equality = str_starts_with($source, $equal) ? ['1'] : ['0'];
 		preg_match_all('/ptr %eq(\d+)/', $definitions[1][0], $providers);
 		if ($providers[1] !== $equality) throw new \RuntimeException("Wrong equality provider at edit $edit");
@@ -112,6 +165,8 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 			|| preg_match_all('/^define [^@\n]+@fn_g\.selected\(ptr %result,/m', $ir) !== 1
 			|| preg_match_all('/call i64 @fn_g\.selected\(ptr %[-.\w]+,/', $caller) !== 1)
 			throw new \RuntimeException("Unexpected delivery definitions or destination at edit $edit");
+	}
+	if ($check_delivery || $check_callable) {
 		$hash = hash('sha256', $ir);
 		$versions[$source] ??= $hash;
 		if ($versions[$source] !== $hash) throw new \RuntimeException("Delivery changed after recovery at edit $edit");
@@ -142,5 +197,5 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 	}
 }
 if (count(array_unique($versions)) !== count($versions)) throw new \RuntimeException('A delivery edit had no effect');
-$sequence = $check_delivery ? 'input delivery' : 'input';
+$sequence = $argc === 4 ? 'input ' . $argv[3] : 'input';
 echo count($changes), " shared $sequence edits matched fresh compilation, ", count($verified), " distinct LLVM units verified\n";

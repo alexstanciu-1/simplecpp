@@ -417,6 +417,15 @@ enum expression_use
 	}
 }
 
+/** Result representation for an occurrence whose storage depends on a projected signature. */
+enum projected_delivery
+{
+	case whole_row;
+	case split_row;
+	case owner;
+	case local_owner;
+}
+
 /** Storage evidence for a prepared occurrence. Borrow checks still validate type, lifetime and escape. */
 enum expression_access
 {
@@ -485,6 +494,9 @@ trait literal_evaluation
  */
 abstract class ast_expression extends ast_node implements ast_closure_body
 {
+	/** Prepared fact: the acquisition convention is independent of writable access. */
+	public private(set) ?projected_delivery $projection = null;
+
 	/** Prepared fact: access is independent of the type and constant value of a read. */
 	public private(set) expression_access $access = expression_access::detached;
 
@@ -642,6 +654,14 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return $this->type_def()->return_behavior();
 	}
 
+	/** A second consumer must agree with the producer's representation. */
+	public function publish_projection(projected_delivery $delivery): void
+	{
+		if ($this->projection !== null && $this->projection !== $delivery)
+			throw new \LogicException('Conflicting projected delivery');
+		$this->projection = $delivery;
+	}
+
 	/** Publish access only after preparation proves that the selected storage supports it. */
 	public function select_access(expression_access $access): void
 	{
@@ -727,6 +747,7 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Clear operand-use and value facts before preparing this expression again. */
 	public function reset_preparation(): void
 	{
+		$this->projection = null;
 		$this->access = expression_access::detached;
 		$this->member_borrow = null;
 		$this->retain_member_borrow = false;

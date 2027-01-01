@@ -58,12 +58,9 @@ def payloads(kind, wrapper):
         """, 'leaf<T>($z)', 'leaf<T>((T)8)'),
     ):
         name = f'{kind}_{form}'
-        # A checked destination cannot directly initialize a collection literal in any mode.
-        error = ('Destination has no published collection initialization capability'
-                 if name == 'checked_inline' else None)
         yield from comparisons(group, CHOOSE + helper, [
-            Probe(name + '_branch', f'if ({TEST}) return {left};return {right};', 'S2|S8|2|8', source_error=error),
-            Probe(name, f'return {TEST}?{left}:{right};', 'S2|S8|2|8', source_error=error),
+            Probe(name + '_branch', f'if ({TEST}) return {left};return {right};', 'S2|S8|2|8'),
+            Probe(name, f'return {TEST}?{left}:{right};', 'S2|S8|2|8'),
         ], result=wrapper.format('T'), main=READ)
 
     build = '$a vector<T>=[$x];$b vector<T>=[$y];return choose($n)?$a:$b;'

@@ -480,12 +480,6 @@ trait Scalar_Expressions
 	/** Value context observes the selected reference once, immediately after the call. */
 	private function read_call(ast_call_expression $value): int|string
 	{
-		if ($this->function->signature->shared?->callbacks && !$value->ordinary_dispatch()
-			&& $value->callable_binding() && $value->type_def()->signed_word_scalar()) {
-			$slot = $this->function->place();
-			$this->element_construct($slot, $value);
-			return $this->function->load($slot);
-		}
 		$result = $this->call($value);
 		return $result instanceof scalar_place ? $this->function->load($result) : $result;
 	}

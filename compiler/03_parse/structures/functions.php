@@ -620,11 +620,11 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	}
 
 	/** @param int[] $conversions */
-	public function settle_callable_call(?ast_local_binding $parameter, callback_type_definition $signature, array $conversions /** list<uint16> */): void
+	public function settle_callable_call(?ast_local_binding $parameter, callback_type_definition $signature, array $conversions /** list<uint16> */, bool $ordinary = false): void
 	{
 		$this->settle_value($signature->result, null);
 		$this->function_symbol = $parameter;
-		$this->ordinary_dispatch = $parameter instanceof ast_local_declaration && $parameter->ordinary_storage();
+		$this->ordinary_dispatch = $ordinary || ($parameter instanceof ast_local_declaration && $parameter->ordinary_storage());
 		$this->conversions = $conversions;
 	}
 

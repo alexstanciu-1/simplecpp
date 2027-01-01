@@ -11,15 +11,15 @@
     {
       "file": "compiler/04_analyze/prepare/call_requirements.php",
       "category": "contract",
-      "reason": "Request the incoming parameter storage for a borrowed owner, a materialized value row or an argument written through a reference.",
+      "reason": "Request incoming parameter storage for a borrowed owner, a materialized value row or a reference write. Forward an open adapter only from a named parameter with identity conversion.",
       "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_temporary_owners.py",
+      "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
       "sites": [
         [
           "Call_Requirements::projected_call",
           "dispatch",
           {
-            "ast_parameter_declaration": 3
+            "ast_parameter_declaration": 4
           }
         ]
       ]
@@ -29435,7 +29435,7 @@
           "Lowered_Returns::return_value",
           "access",
           {
-            "local_binding": 5
+            "local_binding": 4
           }
         ],
         [
@@ -29452,7 +29452,7 @@
             "ast_collection_expression": 1,
             "ast_collection_literal": 2,
             "ast_function_body": 2,
-            "ast_name_expression": 7,
+            "ast_name_expression": 6,
             "ast_ownership_expression": 1
           }
         ],
@@ -37725,7 +37725,7 @@
     {
       "file": "compiler/04_analyze/prepare/call_requirements.php",
       "category": "contract",
-      "reason": "Bind settled arguments, callable borrows and constructor defaults to physical slots in written order.",
+      "reason": "Bind settled arguments, callable borrows and constructor defaults to physical slots in written order. Forward an open callback only from its existing named parameter.",
       "contract": "specs/metaprogramming_contract.md",
       "fixture": "compiler/tests/generic_operations/shared_calls.py",
       "sites": [
@@ -37755,7 +37755,7 @@
           "Call_Requirements::projected_call",
           "access",
           {
-            "local_binding": 5
+            "local_binding": 6
           }
         ],
         [
@@ -37767,7 +37767,7 @@
             "ast_function_declaration": 1,
             "ast_index_expression": 1,
             "ast_local_declaration": 1,
-            "ast_name_expression": 3,
+            "ast_name_expression": 4,
             "ast_ownership_expression": 1,
             "ast_this_expression": 2
           }
@@ -39030,15 +39030,95 @@
     {
       "file": "compiler/05_backend/lowering/returns.php",
       "category": "producer",
-      "reason": "Only a local declaration can transfer its owned storage at a terminal return. Other owner sources construct the output and protected returns preserve the original.",
+      "reason": "A terminal sequence return can transfer storage owned by the selected local. Borrowed slots retain their original lifetime.",
       "contract": "specs/expression_evaluation.md",
-      "fixture": "compiler/tests/generic_operations/shared_selected_delivery.py",
+      "fixture": "compiler/tests/generic_operations/shared_owner_returns.py",
       "sites": [
         [
           "Lowered_Returns::return_value",
           "dispatch",
           {
-            "ast_local_declaration": 3
+            "ast_local_declaration": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/signature_requirements.php",
+      "category": "contract",
+      "reason": "Keep a compact callback when it shares the enclosing result and needs no independent fixed inputs or unsupported binder copies.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+      "sites": [
+        [
+          "Signature_Requirements::compact_callbacks",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/calls.php",
+      "category": "producer",
+      "reason": "An adapted parameter writes a signed word into the supplied slot. Stored callable owners and local closures retain ordinary invocation.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+      "sites": [
+        [
+          "Scalar_Calls::call_value",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "category": "producer",
+      "reason": "A discarded adapted callback still invokes the prepared parameter and requires its input snapshots and cleanup.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+      "sites": [
+        [
+          "Storage_Requirements::call_operation",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "category": "contract",
+      "reason": "Publish a distinct local owner when an unprotected terminal return can relocate its headers. Other prepared sources construct the destination.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_selected_delivery.py",
+      "sites": [
+        [
+          "record_projection::owner_source",
+          "dispatch",
+          {
+            "ast_local_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "category": "producer",
+      "reason": "Named and discarded data rows acquire one guarded whole value or independent field snapshots according to the prepared result convention.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_row_delivery.py",
+      "sites": [
+        [
+          "Storage_Requirements::acquire_row",
+          "typed",
+          {
+            "ast_expression": 1
           }
         ]
       ]

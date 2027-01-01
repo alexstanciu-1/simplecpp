@@ -17,7 +17,7 @@ PLAN = MODES | set('inputs result worker_values shapes snapshots edges cost writ
 INPUT = re.compile(r'\b(input_views|add_place|ordinary_parameter|ordinary_input|ordinary_input_place|ordinary_input_storage|fixed_references|staged_record_boundary|observable_staging_copy|move_staged_arguments)\b')
 CAPTURE = re.compile(
     r'\b(bind_provider|bind_owner_element|owner_element|bind_owner_slots|owner_slots|bind_row_slots|row_slots|'
-    r'split_row|bind_entry|entry_providers|local_owner_slots|require_owner_slots|'
+    r'split_row(?=\()|bind_entry|entry_providers|local_owner_slots|require_owner_slots|'
     r'reference_slots|argument_destination|lexical_result|element_captures|capture_descriptors|capture_storage|'
     r'retire_capture|owned_value_capture|lexical_owner_slots|inferred_local|capture_provider|capture_owner|capture_input|captured_integer_word|'
     r'capture_destinations|destination_provider(?=\()|scratch_bytes|lexical_storage|lexical_projections|'
@@ -85,6 +85,13 @@ def discover(root=ROOT):
                             add('input', item)
                 elif re.search(r'(?:\$projection|\$record|->record)\??->places\b', line):
                     add('input', 'places')
+                # Each occurrence carries the prepared result convention until the next edit.
+                if owner == 'projected_delivery' and (case := re.match(r'\s*case (\w+);', line)):
+                    add('delivery', case[1])
+                for item in re.findall(r'\bprojected_delivery::(\w+)', line):
+                    add('delivery', item)
+                if owner == 'ast_expression' and line.lstrip().startswith('$this->projection = '):
+                    add('delivery', 'projection')
                 for item in INPUT.findall(line):
                     add('input', item)
             if file.startswith(('03_parse/', '04_analyze/', '05_backend/lowering/', '05_backend/emit_llvm_2/')):
@@ -207,7 +214,7 @@ def check():
             seen.add(key)
             counts[row['kind']] += 1
             if (row['disposition'] not in 'remove publish resolve preserve optimize investigate'.split()
-                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-9]|SG3[0-9]|SG4[0-2])', row['phase'])
+                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-9]|SG3[0-9]|SG4[0-9]|SG50)', row['phase'])
                     or row['status'] not in ('live', 'retired')
                     or not re.fullmatch(r'[1-9]\d*(,[1-9]\d*)*', row['lines'])):
                 errors.append(f'{n}: invalid classification {key}')

@@ -515,7 +515,7 @@ final class Scalar_Function_Lowering
 			if ($projected_local && ($this->function->signature->shared?->record || $this->lexical_storage)
 				&& $statement->type_def() instanceof record_type_definition) {
 				$id = spl_object_id($statement);
-				if (record_projection::whole_row($statement->initializer)) {
+				if ($statement->initializer->projection === projected_delivery::whole_row) {
 					$this->locals[$id] = $this->element_acquire($statement->initializer);
 					continue;
 				}
@@ -555,7 +555,7 @@ final class Scalar_Function_Lowering
 					continue;
 				}
 				if (($this->locals[$id]->type ?? null) === 'element') {
-					if (record_projection::whole_row($statement->value)) $this->replace_element($statement);
+					if ($statement->value->projection === projected_delivery::whole_row) $this->replace_element($statement);
 					else {
 						// Keep the old row live through all fallible field acquisitions.
 						$type = $statement->local_def()->type_def();

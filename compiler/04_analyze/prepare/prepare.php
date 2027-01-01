@@ -2719,9 +2719,11 @@ final class Preparation
 	{
 		$syntax->suspends = false;
 		$syntax->record_call = null;
-		if ($type instanceof nullable_type_definition && ($type->payload_type instanceof indexed_collection_type
-			|| ($type instanceof nullable_record_type_definition && $type->payload_type->application?->origin->standard_family !== null))) {
-			$type = $type->payload_type;
+		// Construct the unique collection payload first. The enclosing conversion still owns presence or success.
+		$payload = $type?->result_protocol()?->payload_type ?? ($type instanceof nullable_type_definition ? $type->payload_type : null);
+		if ($payload instanceof indexed_collection_type || $payload instanceof keyed_initializer_type
+			|| ($payload instanceof record_type_definition && $payload->application?->origin->standard_family !== null)) {
+			$type = $payload;
 		}
 		$record = Resolved_Value::declared_record($type);
 		if ($record?->application?->origin->standard_family !== null) {
@@ -5972,7 +5974,8 @@ final class Preparation
 			if ($class !== null) $this->ambiguous_construction($call);
 			$this->name_lookups++;
 			$target = $type instanceof lambda_type_definition ? $binding->initializer : $signature;
-			$call->settle_callable_call($binding, $signature, $this->bind_arguments($call, $target, $initializing));
+			$call->settle_callable_call($binding, $signature, $this->bind_arguments($call, $target, $initializing),
+				ordinary: $this->requirements && $binding->ordinary_storage());
 			if ($target instanceof ast_lambda_expression) {
 				$this->dependencies?->closure_call($this->enclosing_lambda ?? $this->owner, $target);
 				if (Generic_Policy::projected_locals() && $call->qualifier === call_qualifier::local
