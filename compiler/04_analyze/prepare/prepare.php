@@ -1626,11 +1626,11 @@ final class Preparation
 				$this->with_unique_borrow($root->receiver, $statement,
 					fn() => $this->value($statement->value, $initializing, destination: $type));
 			} else $this->value($statement->value, $initializing, destination: $type);
-			if ($statement->target instanceof ast_field_expression) self::require_inline_rhs($statement->target, $statement->value);
 			if ($before !== $this->suspension_count && $statement->target instanceof ast_field_expression) $this->retain_member_place($statement->target->receiver);
 			if ($type instanceof class_union_type_definition) $this->watch_union_source($statement->value);
 			$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
 		}
+		if ($statement->target instanceof ast_field_expression) self::require_inline_rhs($statement->target, $statement->value, $statement->conversion());
 		$statement->select_replacement($initializing_field?->deferred ? replacement_mode::initialize
 			: replacement_mode::prepare($type, $statement->value, $statement->conversion));
 		if ($statement->target instanceof ast_qualified_data) {
@@ -2352,7 +2352,7 @@ final class Preparation
 		while ($base instanceof ast_field_expression && $base->field_access === record_access::inline) $base = $base->receiver;
 		if ($base instanceof ast_index_expression) {
 			if (!$this->prepare_inline_slot($base)) return false;
-			if (!$entry->index->preserves_inline_storage()) {
+			if (!$entry->index->observe_storage(new Storage_Stability(storage_interval::selection, $base))) {
 				throw new diagnostic($entry->source(), $entry->index->byte_start(), 'Cannot prove the selected collection element survives the next index');
 			}
 		} elseif ($base instanceof ast_field_expression && in_array($base->field_access,
@@ -2390,9 +2390,9 @@ final class Preparation
 		if ($root?->field_access === record_access::checked_unique && !$simple) {
 			$this->with_unique_borrow($root->receiver, $site, fn() => $this->value($site->value, $initializing, destination: $destination));
 		} else $this->value($site->value, $initializing, destination: $destination);
-		if ($direct_field) self::require_inline_rhs($target, $site->value);
 		if ($conditional) $site->prepare_coalescing_assignment($type);
 		else $site->prepare_storage_compound($type, $direct_field || $target instanceof ast_name_expression);
+		if ($direct_field) self::require_inline_rhs($target, $site->value, $site->conversion(), storage_interval::read_modify_write);
 		if ($prepared_field) {
 			$retain = $root->field_access === record_access::checked_shared
 				&& ($root->receiver instanceof ast_index_expression || !$site->simple_compound_rhs());
@@ -3094,7 +3094,6 @@ final class Preparation
 			}
 			$prepare();
 			foreach (self::selected_fields($selection) as $field) {
-				self::require_inline_rhs($field, $syntax->value);
 				if ($field->record_field_root()->field_access === record_access::checked_shared) {
 					$field->select_write_destination(field_write_selection::retain_before_rhs);
 				}
@@ -3103,6 +3102,12 @@ final class Preparation
 		foreach ($leaves as $id => $leaf) {
 			$type = $types[$id];
 			$operations[$id] = $this->branch_write($outer, $syntax, $leaf, $type, $continued);
+			if ($syntax !== null) {
+				foreach (self::selected_fields($leaf) as $field) {
+					self::require_inline_rhs($field, $syntax->value, $operations[$id]->conversion(),
+						$syntax->operator === null ? storage_interval::store : storage_interval::read_modify_write);
+				}
+			}
 			if ($consumed && $result !== $type) {
 				if ($type->integer_is_signed() && !$result->integer_is_signed()) {
 					throw new diagnostic($leaf->source(), $leaf->byte_start(), 'Selected write results require a common value type');
@@ -3147,7 +3152,6 @@ final class Preparation
 				mutation: $assignment ? null : $write, prepared: true);
 			$leaf->select_write_destination($leaf->record_field_root()->field_access === record_access::checked_shared
 				? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);
-			if ($syntax !== null) self::require_inline_rhs($leaf, $syntax->value);
 		} else {
 			if (!$leaf->access->can_replace() || (!$continued && $local === null && !$leaf instanceof prepared_mutation)) {
 				throw new diagnostic($leaf->source(), $leaf->byte_start(), 'Selection requires a writable destination');
@@ -3284,13 +3288,14 @@ final class Preparation
 				$this->with_unique_borrow($root->receiver, $write, fn() => $this->value($value, $initializing, destination: $destination));
 			} else $this->value($value, $initializing, destination: $destination);
 			if ($root !== null) {
-				self::require_inline_rhs($field, $value);
 				if ($root->field_access === record_access::checked_shared) $field->select_write_destination(field_write_selection::retain_before_rhs);
 			}
 			if ($operator === null) $write->settle_selected($type, $type->prepare_conversion($value, conversion_context::assignment));
 			elseif ($operator === binary_operator::coalesce) $write->prepare_coalescing_assignment($type);
 			else $write->prepare_storage_compound($type, direct: true);
 			$conversion = $write->conversion();
+			if ($field !== null) self::require_inline_rhs($field, $value, $conversion,
+				$operator === null ? storage_interval::store : storage_interval::read_modify_write);
 		} else throw new diagnostic($target->source(), $target->byte_start(), 'Assignment requires a writable destination');
 		if ($use !== expression_use::discard && $use !== expression_use::replacement && $use !== expression_use::update
 			&& !$target->type_def()->supports_value_copy()) {
@@ -7459,9 +7464,12 @@ final class Preparation
 	}
 
 	/** Text construction can fail without moving the collection. */
-	private static function require_inline_rhs(ast_field_expression $target, ast_expression $rhs): void
+	private static function require_inline_rhs(ast_field_expression $target, ast_expression $rhs, int $conversion /** uint16 */,
+		storage_interval $interval = storage_interval::store): void
 	{
-		if (!$target->writes_inline_element() || $rhs->preserves_inline_storage()) return;
+		if (!$target->writes_inline_element()) return;
+		$proof = new Storage_Stability($interval, $target);
+		if ($rhs->observe_storage($proof) && $proof->conversion($conversion)) return;
 		throw new diagnostic($rhs->source(), $rhs->byte_start(), 'Cannot prove the selected collection element survives the right-hand side');
 	}
 

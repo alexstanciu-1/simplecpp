@@ -104,3 +104,13 @@ transfers and suspension are established before enabling writable body admission
 All G6 observations matched on both publications. Inline matrix, bounds and
 edit checks, generic semantic checks including conflict isolation, both strict
 dependency scans and compiler style passed locally.
+
+### G8
+
+All three shared-read reproducers now store 2 on C++ and freshly staged
+LLVM 2. A paired regression also checks the saved offset, conditional cast,
+keyed compound and untouched managed sibling. Effects, roots, missing,
+ensure and generic groups passed, including invalidating RHS controls.
+Rechecked effects, ensure and inline matrix, bounds and edits after moving
+the branch proof behind conversion selection. The handoff loop and method
+rejections are still present at this gate.

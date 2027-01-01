@@ -37286,6 +37286,23 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/03_parse/structures/structs.php",
+      "category": "producer",
+      "reason": "An ordinary inline field adds no user call to the prepared read of its receiver. Archive and provider calls require separate evidence.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projections.py",
+      "sites": [
+        [
+          "ast_field_expression::observe_receiver",
+          "access",
+          {
+            "key_write_root": 1,
+            "field_access": 2
+          }
+        ]
+      ]
     }
   ]
 }

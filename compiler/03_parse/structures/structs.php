@@ -710,11 +710,21 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 		$this->call_borrow = false;
 	}
 
-	/** An ordinary inline member reads its receiver without a callback or owner replacement. */
+	/** Reading a scalar field through a checked owner cannot retire the owner. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return $this->field_access === record_access::inline && $this->archive_read === null && $this->collection_output === null
-			&& $this->receiver->observe_storage($proof);
+		return ($this->field_access === record_access::inline || $this->type_def?->scalar_kind() !== null)
+			&& $this->observe_receiver($proof);
+	}
+
+	/** Projecting through ordinary fields does not copy an enclosing record or collection. */
+	public function observe_receiver(Storage_Stability $proof): bool
+	{
+		if ($this->archive_read !== null || $this->collection_output !== null || $this->key_write_root !== null
+			|| ($this->field_access !== record_access::inline && $this->field_access !== record_access::checked_shared)) {
+			return $proof->effect(storage_effect::unknown);
+		}
+		return $this->receiver->observe_receiver($proof) && $proof->effect(storage_effect::read);
 	}
 
 	/** Use the written declaration when available, including generic arguments. */

@@ -24,6 +24,21 @@ $h["k"]=$x;
 $z=2;
 """
     return [
+        ("shared-read", model + """
+class Session { public vector<Slot> $rows; public hash<Slot,string> $map; public int $offset=2; }
+$s=new Session();
+$s->rows[]=$x;
+$s->map["k"]=$x;
+$a[0]->n=$s->offset;
+echo $a[0]->n;
+$s->rows[0]->n=$s->rows[0]->n+1;
+echo $s->rows[0]->n;
+$s->rows[0]->n=$s->offset;
+$copy=$s->offset;
+$s->map["k"]->meta->n=$copy;
+$s->map["k"]->meta->n+=($z>0 ? (int)$s->offset : -$s->offset);
+echo $s->rows[0]->n,$s->map["k"]->meta->n,$s->map["k"]->text;
+return 8;""", b"2224A"),
         ("effects", model + """
 function choose(bool $flag):int {
     $x Slot;

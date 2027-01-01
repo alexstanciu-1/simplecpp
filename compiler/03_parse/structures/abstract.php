@@ -645,6 +645,12 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return $this->observe_storage(new Storage_Stability(storage_interval::selection));
 	}
 
+	/** A receiver projects through its storage without materializing a detached value. */
+	public function observe_receiver(Storage_Stability $proof): bool
+	{
+		return $this->observe_storage($proof);
+	}
+
 	/** Unclassified operations cannot preserve a live interior borrow. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{
