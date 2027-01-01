@@ -8,7 +8,8 @@ from tempfile import TemporaryDirectory
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('fixture', choices=('local', 'member', 'collection', 'call', 'projection', 'effect', 'result',
-                                        'cast', 'capture', 'owner', 'delivery', 'frame', 'callable', 'input', 'input-delivery',
+                                        'cast', 'capture', 'owner', 'delivery', 'frame', 'frame-scale', 'frame-width',
+                                        'callable', 'input', 'input-delivery',
                                         'input-callable', 'input-carrier', 'input-owner', 'input-fields', 'pending', 'pending-leak'))
 parser.add_argument('--sdk', required=True, type=Path)
 args = parser.parse_args()

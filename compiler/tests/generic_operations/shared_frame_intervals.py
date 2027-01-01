@@ -133,14 +133,14 @@ def verify_capacity(folder, sdk, case):
     error = diagnostic(folder, sdk, case.source)
     # Both the concrete call and the original declaration must identify the failed binding.
     if case.reason == 'plan.record_provider':
-        expected = (r'Unavailable descriptor for probe<T=int64> because a snapshot of buffer<int64,128,32> '
-                    r'requires 1032 bytes, exceeding the (\d+)-byte limit per copy in the 2048-byte shared frame')
+        expected = (r'Unavailable descriptor for probe<T=int64> because 2 reserved snapshots plus 48 fixed bytes '
+                    r'require 2112 bytes, exceeding the 2048-byte shared frame')
     else:
         expected = (r'Unavailable shared implementation for probe<T=int64> because 86 scratch slots '
                     r'require at least 2064 bytes, exceeding the 2048-byte shared frame')
     location = r'.*main\.phs:\d+:\d+'
     match = re.fullmatch(location + ': ' + expected + r' \(' + re.escape(case.reason) + ' at ' + location + r'\)\n', error)
-    if not match or (match.groups() and not 0 < int(match[1]) < 1032) or any(folder.rglob('*.ll')):
+    if not match or any(folder.rglob('*.ll')):
         raise AssertionError(f'Expected a source-located capacity failure before emission, got {error}')
 
 

@@ -315,6 +315,7 @@ final class shared_generic_plan
 		return [$this->scratch_limit, $this->staged_scratch, $this->inputs, $this->result, $this->shapes, $this->needs, $projections, $this->collection?->value, $this->fixed_result, $this->record?->places, $this->callbacks,
 			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? []),
 			$this->replacement_snapshots, $this->record?->fixed_references,
+			...($this->record?->frames ? ['frames'=>$this->record->frames] : []),
 			...($this->ordinary_result === null ? [] : ['ordinary_result'=>$this->ordinary_result]),
 			...($this->storage_only ? ['storage_only'=>true] : []),
 			...($this->record?->has_members() ? ['members'=>true] : []),
@@ -601,9 +602,9 @@ final class Shared_Generics
 					if ($child->record?->temporaries && (!$plan->record
 						|| array_diff_key($child->record->temporaries, $edge->arguments))) return Generic_Routes::unavailable($origin, 'plan.temporary_forwarding', __METHOD__, __LINE__);
 					if ($plan->record) {
-						$before = $plan->record->demand_count();
+						$before = [$plan->record->demand_count(), count($plan->record->frames)];
 						if (!$plan->record->forwards($child, $edge)) return Generic_Routes::unavailable($origin, 'plan.record_forwarding', __METHOD__, __LINE__);
-						if ($plan->record->demand_count() !== $before) $changed = true;
+						if ([$plan->record->demand_count(), count($plan->record->frames)] !== $before) $changed = true;
 					}
 					if ($plan->whole || $plan->callbacks) {
 						// Only composed shapes forward storage alone. Ordinary binders supply full Element descriptors.
@@ -641,7 +642,7 @@ final class Shared_Generics
 		if ($root->record?->temporaries && (!$binding instanceof generic_call_binding || !$dependencies
 			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return Generic_Routes::unavailable($origin, 'plan.temporary_binding', __METHOD__, __LINE__);
 		if ($binding instanceof ast_function_declaration || $binding?->receiver || ($binding && $root->record
-			&& ($root->projected_relay || $root->record->fixed_references || $root->record->temporaries || $root->record->has_members() || Collection_Roles::mask($origin->return_type_def())))) {
+			&& ($root->record->frames || $root->projected_relay || $root->record->fixed_references || $root->record->temporaries || $root->record->has_members() || Collection_Roles::mask($origin->return_type_def())))) {
 			$context = null;
 			if (!$root->record?->supplies($binding, $root->uses, $context))
 				return Generic_Routes::unavailable($origin, 'plan.record_provider', __METHOD__, __LINE__, $context);

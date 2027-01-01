@@ -43,9 +43,10 @@ final class shared_scratch
 
 	/** A split copy owns each field until its guard leaves the statement or lexical block.
 	 * Overlapping calls in one expression stay independent, including during acquisition. */
-	public function new_backing(record_type_definition $type, bool $local): bool
+	public function new_backing(?record_type_definition $type, bool $local, bool $whole = false): bool
 	{
-		$id = spl_object_id($type);
+		// Zero denotes a normalized word. Whole and split storage cannot alias.
+		$id = $type === null ? 0 : ($whole ? -1 : 1) * spl_object_id($type);
 		if ($local) $this->locals[] = $id;
 		else $this->temporaries[] = $id;
 		$count = $this->live[$id] = ($this->live[$id] ?? 0) + 1;

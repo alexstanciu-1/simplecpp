@@ -340,8 +340,9 @@ final class Llvm2_Renderer
 	}
 
 	/** Reserve each qualified backing at the widest member's physical size.
+	 * @param array<int|string,int> $remaining
 	 * @return array{string,array<string,true>,int} */
-	private function reusable_scratch(scalar_function $fn): array
+	private function reusable_scratch(scalar_function $fn, array &$remaining): array
 	{
 		$groups = [];
 		$record = $fn->signature->shared?->record;
@@ -350,7 +351,7 @@ final class Llvm2_Renderer
 			if (!$record || $descriptor === null || isset($fn->staged_storage[$name])) continue;
 			$limit = $fn->scratch_bytes($descriptor);
 			$groups[$backing][$name] = [$limit > Generic_Capabilities::SLOT_BYTES ? $descriptor : null,
-				max(Generic_Capabilities::SLOT_BYTES, $limit)];
+				max(Generic_Capabilities::SLOT_BYTES, $limit), $descriptor];
 		}
 		$text = '';
 		$reused = [];
@@ -376,7 +377,11 @@ final class Llvm2_Renderer
 				$text .= "  %$name = getelementptr i8, ptr $base, i64 0\n";
 				$reused[$name] = true;
 			}
-			$reserved += max(array_column($members, 1));
+			$charges = [];
+			foreach ($members as [, $limit, $descriptor]) {
+				$charges[$descriptor ?? ''] ??= self::backing_charge($record, $remaining, $descriptor, $limit);
+			}
+			$reserved += max($charges);
 		}
 		return [$text, $reused, $reserved];
 	}
@@ -426,7 +431,8 @@ final class Llvm2_Renderer
 			$text .= "  %$name = getelementptr $type, ptr @r2.$name, i64 0\n";
 		}
 		$record = $plan?->record;
-		[$scratch, $reused, $reserved] = $this->reusable_scratch($fn);
+		$remaining = $record?->joint ?? [];
+		[$scratch, $reused, $reserved] = $this->reusable_scratch($fn, $remaining);
 		$text .= $scratch;
 		$iteration_limit = null;
 		if ($record?->staged_iteration) {
@@ -448,7 +454,7 @@ final class Llvm2_Renderer
 				$staged = isset($fn->staged_storage[$place->name]);
 				if ($staged && $iteration_limit !== null) $limit = $iteration_limit;
 				$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
-				$reserved += $limit;
+				$reserved += self::backing_charge($record, $remaining, $id, $limit);
 				if ($staged) {
 					$slot = "%$place->name";
 					$text .= "  $slot.width = load i64, ptr %$id, align 8\n"
@@ -502,6 +508,10 @@ final class Llvm2_Renderer
 			};
 			$text .= "  %$place->name = alloca $type, align 8\n";
 		}
+		// A normalized Integer can use a fixed place instead of a descriptor.
+		// Only consumed multiplicities draw on the binding's joint allowance.
+		if ($record && $remaining !== $record->joint)
+			$reserved += $record->joint_bytes - array_sum($remaining) * Generic_Capabilities::SLOT_BYTES;
 		if (($plan || $fn->lexical_storage) && $reserved > Generic_Capabilities::FRAME_BYTES) {
 			throw new \LogicException("Internal shared scratch plan mismatch in {$fn->signature->name}: "
 				. "lowered backing requires $reserved bytes, budget " . Generic_Capabilities::FRAME_BYTES
@@ -1217,6 +1227,19 @@ final class Llvm2_Renderer
 	}
 
 	/** STATIC METHODS */
+	/** Debit a descriptor at most once per backing. The joint portion is already
+	 * bounded for every binding. Any excess occurrence pays its full independent limit.
+	 * @param array<int|string,int> $remaining */
+	private static function backing_charge(?record_projection $record, array &$remaining, ?string $descriptor, int $limit): int
+	{
+		if ($remaining && $descriptor !== null && ($provider = $record->providers[$descriptor] ?? null)
+			&& ($remaining[$provider->slot] ?? 0) > 0) {
+			--$remaining[$provider->slot];
+			return 0;
+		}
+		return $limit;
+	}
+
 	/** Narrow integers occupy their declared width only in memory. */
 	private static function narrow(string $slot): ?string
 	{

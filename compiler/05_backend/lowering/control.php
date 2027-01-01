@@ -73,6 +73,7 @@ trait Lowered_Control
 	private function scoped(\Closure $body, ?scalar_place $published_record = null): void
 	{
 		$aliases = $this->aliases;
+		$rows = $this->function->row_mark();
 		$outer = $this->function->region;
 		$region = $this->function->region = new lowered_region();
 		$this->function->instructions[] = $region;
@@ -88,6 +89,7 @@ trait Lowered_Control
 		array_pop($this->regions);
 		$this->function->instructions[] = $published_record === null || $guards === $this->next_guard
 			? lowered_scope::leave : new lowered_scope_publish_record($published_record);
+		$this->function->end_rows($rows);
 		$this->function->region = $outer;
 		$this->aliases = $aliases;
 	}

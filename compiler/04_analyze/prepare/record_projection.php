@@ -33,8 +33,17 @@ final class record_projection
 	private array $owned_slots = [];
 	/** @var array<int|string,int> Copies reserved in this activation only. */
 	private array $snapshots = [];
+	/** @var array<int|string,int> Reservations paired with actual row or field backing.
+	 * Other snapshots can describe a provider shared with lexical or staged operations. */
+	private array $backings = [];
 	/** @var array<int|string,int> Layouts known even before substitution, checked again at binding. */
 	private array $widths = [];
+	/** @var array<int|string,int> Local backing multiplicities checked as one frame at binding. */
+	public private(set) array $joint = [];
+	/** Portion of the local activation checked by the joint binding proof. */
+	public private(set) int $joint_bytes = 0;
+	/** @var list<array{int,array<int|string,int>}> Independent frame obligations, including callees. */
+	public private(set) array $frames = [];
 	/** @var array<int|string,int> Fixed local widths independent of downstream snapshot limits. */
 	private array $fixed_widths = [];
 	/** @var array<int|string,int> Tightest stride accepted across all forwarding paths. */
@@ -287,6 +296,15 @@ final class record_projection
 		$this->snapshots[$slot] = ($this->snapshots[$slot] ?? 0) + 1;
 	}
 
+	/** Count a physical destination separately from a descriptor-only demand.
+	 * @param array<int|string,type_definition> $binders */
+	public function backing(type_definition $type, array $binders): void
+	{
+		$slot = Physical_Storage::binding_position($type, $binders);
+		if ($slot !== null && isset($this->snapshots[$slot]))
+			$this->backings[$slot] = ($this->backings[$slot] ?? 0) + 1;
+	}
+
 	/** Divide the remaining frame budget between independent copies. A child has its own frame. */
 	public function reserve_snapshots(int $places /** uint32 */, bool $staged_iteration = false): void
 	{
@@ -302,7 +320,30 @@ final class record_projection
 		$count = array_sum($dynamic);
 		$fixed = max(0, $places - $count) * Generic_Capabilities::SLOT_BYTES;
 		$limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
-		foreach ($dynamic as $slot => $_) $this->limits[$slot] = min($limit, $this->widths[$slot] ?? $limit);
+		// Independent descriptor maxima need not occur at the same binding. Keep the
+		// sum as a requirement instead of partitioning it into equal per-slot quotas.
+		$paired = array_intersect_assoc($dynamic, $this->backings);
+		$copies = array_sum($paired);
+		if ($copies > 1 && (array_diff_key($paired, $this->widths) || max($this->widths) > $limit)) {
+			// Preserve the independent allowance of any operation without an exact backing count.
+			$fixed += ($count - $copies) * $limit;
+			$this->joint = $paired;
+			$this->joint_bytes = Generic_Capabilities::FRAME_BYTES - $fixed;
+			$this->frame($fixed, $paired);
+		}
+		foreach ($dynamic as $slot => $_) {
+			$bound = isset($this->joint[$slot]) ? Generic_Capabilities::FRAME_BYTES : $limit;
+			$this->limits[$slot] = min($bound, $this->widths[$slot] ?? $bound);
+		}
+	}
+
+	/** Repeated edges and recursive relays must converge on the same obligations.
+	 * @param array<int|string,int> $copies */
+	private function frame(int $fixed, array $copies): void
+	{
+		ksort($copies, SORT_STRING);
+		$frame = [$fixed, $copies];
+		if (!in_array($frame, $this->frames, true)) $this->frames[] = $frame;
 	}
 
 	/** Concrete equality projections verify the size and alignment of a fixed snapshot in supplies(). */
@@ -577,6 +618,19 @@ final class record_projection
 			}
 			$this->limits[$parent] = min($this->limits[$parent] ?? $limit, $limit);
 		}
+		foreach ($child->record?->frames ?? [] as [$fixed, $copies]) {
+			$mapped = [];
+			foreach ($copies as $slot => $count) {
+				$parent = $edge->arguments[$slot] ?? $slot;
+				$type = $edge->integers[$slot] ?? Physical_Storage::fixed_provider($parent);
+				if ($type) {
+					if (!Physical_Storage::fits_snapshot($type, Generic_Capabilities::FRAME_BYTES, $stride)) return false;
+					$fixed += $count * self::charge($stride);
+				} else $mapped[$parent] = ($mapped[$parent] ?? 0) + $count;
+			}
+			if ($fixed > Generic_Capabilities::FRAME_BYTES) return false;
+			if ($mapped) $this->frame($fixed, $mapped);
+		}
 		foreach ($child->record?->members ?? [] as $slot => $fields) {
 			$row = $edge->arguments[$slot] ?? null;
 			if (!is_string($row) || isset($edge->unbound[$slot])) return false;
@@ -668,9 +722,13 @@ final class record_projection
 	public function supplies(ast_function_declaration|generic_call_binding $header, array $uses, ?string &$context = null): bool
 	{
 		$context = null;
+		$widths = [];
 		foreach ($this->limits as $slot => $limit) {
 			$type = self::provider_type($header, $slot, generic_projection::element);
-			if (Physical_Storage::fits_snapshot($type, $limit, $stride, $oversized)) continue;
+			if (Physical_Storage::fits_snapshot($type, $limit, $stride, $oversized)) {
+				$widths[$slot] = self::charge($stride);
+				continue;
+			}
 			// A saturated layout proves overflow without providing an exact byte count.
 			if ($oversized || ($stride !== null && $stride > $limit)) {
 				$frame = Generic_Capabilities::FRAME_BYTES;
@@ -678,6 +736,15 @@ final class record_projection
 				$context = "a snapshot of {$type->diagnostic_name()} requires $bytes bytes, exceeding the $limit-byte limit per copy in the $frame-byte shared frame";
 			}
 			return false;
+		}
+		foreach ($this->frames as [$fixed, $copies]) {
+			$total = $fixed;
+			foreach ($copies as $slot => $count) $total += $count * $widths[$slot];
+			$frame = Generic_Capabilities::FRAME_BYTES;
+			if ($total > $frame) {
+				$context = array_sum($copies) . " reserved snapshots plus $fixed fixed bytes require $total bytes, exceeding the $frame-byte shared frame";
+				return false;
+			}
 		}
 		foreach ($this->members as $slot => $fields) {
 			$row = self::provider_type($header, $slot, generic_projection::element);
@@ -751,6 +818,12 @@ final class record_projection
 	}
 
 	/** STATIC METHODS */
+	/** LLVM aligns every backing independently and normalizes small places. */
+	private static function charge(int $stride): int
+	{
+		return max(Generic_Capabilities::SLOT_BYTES, physical_geometry::align($stride, 8));
+	}
+
 	/** A fixed scalar can supply its own value operations. Destinations still describe the
 	 * selected caller storage, and managed argument snapshots need their cleanup provider. */
 	public static function closed_provider(physical_projection $projection, int|string|null $slot, ?type_definition $actual = null): ?type_definition

@@ -105,7 +105,7 @@ final class operation_requirements
 		// Widening a computed Integer first materializes the provider result. Addressable
 		// names and fields already supply the word source to element_word().
 		if ($this->record && $cast->conversion() === value_conversion::integer_widen
-			&& !record_projection::word_address($cast->operand))
+			&& !record_projection::word_address($cast->operand) && $this->scratch->new_backing(null, false))
 			$this->scratch->reserve();
 		$provider = match ($cast->conversion()) {
 			value_conversion::integer_checked, value_conversion::identity => $target,

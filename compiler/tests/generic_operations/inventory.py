@@ -17,6 +17,14 @@ with inventory.open() as stream:
 # Use the declaration for a method-wide decision. Distinguish narrower decisions
 # in the same scope by source text so an unrelated line insertion is harmless.
 anchors = {
+    'scratch.replacement': '$this->reserve_row($type)',
+    'scratch.replace_whole': '$this->function->begin_row($temp, $descriptor)',
+    'scratch.replace_fields': '$this->function->begin_row($fresh, $descriptor)',
+    'scratch.row_scope': '$this->function->row_mark()',
+    'scratch.cleanup': '$function->scratch_backing +=',
+    'scratch.forward': 'foreach ($child->record?->frames',
+    'scratch.binding': 'foreach ($this->frames as',
+    'llvm.joint': '$record->joint_bytes',
     'scratch.scope': '$scratch?->block_mark()',
     'scratch.arguments': '$this->scratch->temporary_mark()',
     'scratch.word': 'record_projection::word_address($cast->operand)',

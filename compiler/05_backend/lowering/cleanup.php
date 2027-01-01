@@ -493,7 +493,7 @@ final class Cleanup_Planner
 	{
 		$this->scoped_scratch = $function->scoped_scratch;
 		$function->instructions = $this->body($function->instructions);
-		$function->scratch_backing = $this->scratch_backing;
+		$function->scratch_backing += $this->scratch_backing;
 		if ($this->live === null || $function->return_kind === scalar_return::unreachable) return;
 		$exit = new lowered_exit($function->return_kind, $function->return_value ?? 0);
 		$function->instructions[] = $this->body([$exit])[0];

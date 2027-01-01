@@ -742,6 +742,14 @@ final class scalar_function
 	public private(set) array $scoped_scratch = [];
 	/** @var array<string,string> Element slots assigned reusable backing by the cleanup planner. */
 	public array $scratch_backing = [];
+	/** @var list<scalar_place> Trivial storage returned only after widening to an independent word. */
+	private array $free_words = [];
+	/** @var array<string,list<string>> Independent row backing names per descriptor. */
+	private array $row_pool = [];
+	/** @var array<string,int> Occupied prefix, including inactive construction destinations. */
+	private array $row_depth = [];
+	/** @var list<string> Acquisitions in lexical order. */
+	private array $row_stack = [];
 	/** @var array<string,string> Inactive projected outputs sized and aligned by their applied record layout. */
 	public private(set) array $projected_storage = [];
 	/** @var list<lowered_element|lowered_slot_input|lowered_buffer_range|append_window|collection_leaf|integer_quotient|element_comparison|scalar_instruction|scalar_load|scalar_store|lowered_projection|lowered_region|lowered_scope|lowered_label|lowered_jump|lowered_branch|lowered_exit> */
@@ -785,6 +793,36 @@ final class scalar_function
 	}
 
 	/** METHODS */
+	public function row_mark(): int
+	{
+		return count($this->row_stack);
+	}
+
+	/** Reserve before lowering the first member. The cleanup guard is armed only on success. */
+	public function begin_row(scalar_place $place, string $descriptor): void
+	{
+		if (!$this->signature->shared?->record) return;
+		$depth = $this->row_depth[$descriptor] ?? 0;
+		$this->scratch_backing[$place->name] = $this->row_pool[$descriptor][$depth] ??= $place->name;
+		$this->row_depth[$descriptor] = $depth + 1;
+		$this->row_stack[] = $descriptor;
+	}
+
+	public function end_rows(int $mark): void
+	{
+		while (count($this->row_stack) > $mark) --$this->row_depth[array_pop($this->row_stack)];
+	}
+
+	public function take_word_storage(): scalar_place
+	{
+		return array_pop($this->free_words) ?? $this->place('element');
+	}
+
+	public function release_word_storage(scalar_place $place): void
+	{
+		$this->free_words[] = $place;
+	}
+
 	/** A child receives the same bound on a captured value through its own descriptor name. */
 	public function scratch_bytes(?string $descriptor): int
 	{

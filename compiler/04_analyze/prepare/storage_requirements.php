@@ -176,8 +176,7 @@ trait Storage_Requirements
 			}
 			if ($type instanceof record_type_definition) {
 				if (isset($this->row_snapshots[$local->storage_id()]) && !record_projection::whole_row($s->value)) {
-					if (!$this->record->materialize_row($type, $this->binders)) return false;
-					$this->scratch->reserve();
+					if (!$this->record->materialize_row($type, $this->binders) || !$this->reserve_row($type)) return false;
 				}
 				if (!$this->reserve_fields($type)) return Generic_Routes::decline($s, 'element.assignment_fields', __METHOD__, __LINE__);
 			} else $this->scratch->reserve();
@@ -390,8 +389,7 @@ trait Storage_Requirements
 	{
 		if (record_projection::whole_row($value)) {
 			$this->record->bind_product($value->type_def(), $this->binders);
-			$this->scratch->reserve();
-			return $this->record->snapshot_value($value->type_def(), $this->binders) && $this->input($value);
+			return $this->reserve_row($value->type_def(), $local) && $this->input($value);
 		}
 		if (!$this->reserve_fields($value->type_def(), $value, $local)) return Generic_Routes::decline($value, 'element.record_fields', __METHOD__, __LINE__);
 		return $this->delivery($value);

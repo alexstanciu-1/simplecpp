@@ -475,6 +475,7 @@ trait Lowered_Elements
 			&& $value instanceof ast_field_expression && $value->receiver instanceof ast_this_expression;
 		$this->scoped(function () use ($value, $type, $target, $provider, $storage, $destination, $temp, $descriptor, $receiver_copy) {
 			$this->function->forwarded_storage[$temp->name] = $descriptor;
+			if ($value->projection === projected_delivery::whole_row) $this->function->begin_row($temp, $descriptor);
 			$this->element_construct($temp, $value, $type);
 			if ($receiver_copy) {
 				// Transfer the checked copy into the local before leaving this scope.
@@ -489,9 +490,10 @@ trait Lowered_Elements
 
 	/** Arm managed cleanup only after acquisition succeeds. */
 	private function element_acquire(ast_expression $value, string $descriptor = 'd0', ?type_definition $target = null,
-		bool $vector_slot = false, ?scalar_place &$staged_word = null, bool $forwarding = false, bool $staged_iteration = false): scalar_place
+		bool $vector_slot = false, ?scalar_place &$staged_word = null, bool $forwarding = false, bool $staged_iteration = false,
+		?scalar_place $slot = null): scalar_place
 	{
-		$slot = $this->function->place('element');
+		$slot ??= $this->function->place('element');
 		$plan = $this->function->signature->shared;
 		// The admitted callback ABI constructs a trivial scalar. Argument snapshots own their own guards.
 		if ($plan?->callbacks && $value instanceof ast_call_expression && !$value->ordinary_dispatch() && $value->callable_binding()) {
@@ -508,6 +510,7 @@ trait Lowered_Elements
 		} elseif (!$plan || $plan->record) {
 			$target ??= $value->type_def();
 			$descriptor = $this->descriptor_for($target);
+			if ($value->projection === projected_delivery::whole_row) $this->function->begin_row($slot, $descriptor);
 			$this->element_construct($slot, $value, $target);
 		} elseif ($plan->whole || $plan->callbacks || $descriptor === 'd0') {
 			$target ??= $plan->callbacks ? $value->type_def() : $this->result_binder();
@@ -720,10 +723,16 @@ trait Lowered_Elements
 		return $update && $site->postfix ? $old : $value;
 	}
 
+	/** A trivial operand remains reserved through nested construction and the consuming load. */
 	private function element_word(ast_expression $value): string
 	{
-		$source = record_projection::word_address($value) ? $this->reference($value) : $this->element_acquire($value);
-		return $this->element_load($source, $this->element_descriptor($value->type_def()));
+		$address = record_projection::word_address($value);
+		$temporary = !$address && $this->function->signature->shared?->record && $this->integer_element($value->type_def())
+			? $this->function->take_word_storage() : null;
+		$source = $address ? $this->reference($value) : $this->element_acquire($value, slot: $temporary);
+		$word = $this->element_load($source, $this->element_descriptor($value->type_def()));
+		if ($temporary) $this->function->release_word_storage($temporary);
+		return $word;
 	}
 
 	private function element_load(scalar_place $source, lowered_descriptor|string $descriptor): string

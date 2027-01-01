@@ -387,6 +387,7 @@ trait Lowered_Field_Places
 		$descriptor = $this->descriptor_for($type);
 		$row = $this->function->place('element');
 		$this->function->forwarded_storage[$row->name] = $descriptor;
+		$this->function->begin_row($row, $descriptor);
 		$this->construct_row($row, $argument);
 		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $row);
 		++$this->next_guard;

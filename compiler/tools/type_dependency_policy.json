@@ -24616,12 +24616,28 @@
         {
             "file": "compiler/04_analyze/prepare/scratch_requirements.php",
             "category": "physical",
-            "reason": "Account for simultaneous copies by record identity. A local keeps its backing through block cleanup and a temporary through the consuming operation.",
+            "reason": "Keep whole and split copies of each record type independent. Normalized words occupy separate storage until the consuming load.",
             "contract": "specs/metaprogramming_contract.md",
             "fixture": "compiler/tests/generic_operations/shared_frame_intervals.py",
             "sites": [
                 [
                     "shared_scratch::new_backing",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "category": "physical",
+            "reason": "Reserve a whole record destination before acquiring its inputs. Simultaneous copies of the same layout require distinct backing until cleanup.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_frame_scaling.py",
+            "sites": [
+                [
+                    "Input_Requirements::reserve_row",
                     "hint",
                     {
                         "record_type_definition": 1

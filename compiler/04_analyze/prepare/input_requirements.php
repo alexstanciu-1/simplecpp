@@ -164,8 +164,19 @@ trait Input_Requirements
 				if ($slot === null) return false;
 				$this->record->snapshot($slot);
 			}
+			$this->record->backing($member, $this->binders);
 			$this->scratch->reserve();
 		}
+		return true;
+	}
+
+	/** A result destination is already busy while its arguments are being built. */
+	private function reserve_row(record_type_definition $type, bool $local = false): bool
+	{
+		if (!$this->scratch->new_backing($type, $local, whole: true)) return true;
+		$this->scratch->reserve();
+		if (!$this->record->snapshot_value($type, $this->binders)) return false;
+		$this->record->backing($type, $this->binders);
 		return true;
 	}
 
@@ -178,8 +189,7 @@ trait Input_Requirements
 			return $this->record->materialize_row($value->type_def(), $this->binders);
 		if (!record_projection::whole_row($value)) return true;
 		$this->record->bind_product($value->type_def(), $this->binders);
-		$this->scratch->reserve();
-		return $this->record->snapshot_value($value->type_def(), $this->binders)
+		return $this->reserve_row($value->type_def())
 			&& $this->record->materialize_row($value->type_def(), $this->binders);
 	}
 

@@ -361,7 +361,7 @@ trait Call_Requirements
 		// Lowering retires private arguments before exposing a word or completing a void call.
 		$mark = $this->scratch->temporary_mark();
 		foreach ($call->arguments as $i => $arg) {
-			$split = false;
+			$split = $row = false;
 			if ($value instanceof ast_call_expression) {
 				$this->record->field_use($arg, $this->binders);
 				$fn = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target;
@@ -400,7 +400,8 @@ trait Call_Requirements
 					if ($whole && !$local && $arg->projection !== projected_delivery::whole_row)
 						$arg->publish_projection(projected_delivery::split_row);
 					if ($whole && $local instanceof ast_parameter_declaration) $this->record->read($arg);
-					if (!$whole || !($copy ? $this->record->snapshot_value($arg->type_def(), $this->binders)
+					$row = $copy;
+					if (!$whole || !($copy ? $this->reserve_row($arg->type_def())
 						: $this->record->require_type($arg->type_def(), $this->binders)))
 						return Generic_Routes::decline($arg, 'element.contiguous_argument', __METHOD__, __LINE__);
 				}
@@ -425,6 +426,8 @@ trait Call_Requirements
 			}
 			if ($call->conversion($i) !== value_conversion::identity) return Generic_Routes::decline($arg, 'element.argument_conversion', __METHOD__, __LINE__);
 			if (!$this->input($arg)) return false;
+			// A whole producer delivered as fields already owns its result place.
+			if ($row || $arg->projection === projected_delivery::whole_row) continue;
 			if ($split) {
 				if (!$this->reserve_fields($arg->type_def(), $arg))
 					return Generic_Routes::decline($arg, 'element.owning_argument', __METHOD__, __LINE__);
