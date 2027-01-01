@@ -23,7 +23,10 @@ final class Storage_Stability
 	{
 		if ($this->conflict !== null) return false;
 		if ($effect === storage_effect::read) return true;
-		if ($effect === storage_effect::write && $binding !== null && $this->protected !== null) {
+		if ($effect === storage_effect::write && $binding !== null) {
+			if ($this->interval === storage_interval::invocation && $this->protected === null
+				&& $binding instanceof ast_parameter_declaration && self::plain($binding->type_def())) return true;
+			if ($this->protected === null && $this->interval !== storage_interval::invocation) return false;
 			if ($this->interval === storage_interval::iteration && $this->protected instanceof ast_writable_element
 				&& ($binding === $this->protected || $binding === $this->protected->parent->key)) return true;
 			if ($binding::class === ast_local_declaration::class && $binding !== $this->protected
@@ -45,10 +48,14 @@ final class Storage_Stability
 		return self::plain($value->type_def()) && $value->observe_storage($this);
 	}
 
-	/** The slot and its visible key are writable for this iteration only. */
+	/** Only a callee summary may write the inline receiver itself. */
 	public function payload(ast_expression $receiver): bool
 	{
+		if ($this->interval === storage_interval::invocation && $this->protected === null && $receiver instanceof ast_this_expression) return true;
 		$origin = $receiver->reference_origin();
+		// The field producer has already proved a scalar leaf and an uninterrupted inline path.
+		if ($this->interval === storage_interval::invocation && $this->protected === null
+			&& $origin instanceof ast_parameter_declaration) return true;
 		return $origin !== null && $this->effect(storage_effect::write, $origin);
 	}
 

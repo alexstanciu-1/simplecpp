@@ -237,7 +237,11 @@ not global immutability of shared objects.
 The bounded lifetime admission supports retained shared receivers, current `$this`,
 and stable inline whole storage (including eligible aliases/reference parameters).
 A checked inline element of a locally owned collection may supply a mutable
-receiver to a synchronous nonescaping method. Evaluate the selectors once
+receiver to a synchronous nonescaping method. A checked shared owner's
+collection field also qualifies when the direct implementation proves that
+execution preserves the enclosing storage. Scalar updates within the selected
+record qualify. An unknown nested call, escape or suspension prevents this
+proof. Retaining the owner alone cannot prevent collection relocation. Evaluate the selectors once
 and borrow the selected storage through argument evaluation and the call.
 This requires proof that arguments preserve the collection and cannot pass
 a relocating alias to the method. A value-read adapter cannot substitute a

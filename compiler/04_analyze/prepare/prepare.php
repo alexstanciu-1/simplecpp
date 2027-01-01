@@ -6343,7 +6343,7 @@ final class Preparation
 	/** Check the exact projected place for a synchronous call. A value copy cannot become a borrow. */
 	private function bind_projection(ast_expression $argument, type_definition $type, bool $readonly): bool
 	{
-		if (!self::owns_projection($argument)) return false;
+		if (self::projection_root($argument) === null) return false;
 		$base = $argument;
 		if ($argument instanceof ast_field_expression && $argument->field_access === record_access::inline) {
 			$base = $argument->record_field_root()->receiver;
@@ -6365,12 +6365,15 @@ final class Preparation
 	{
 		while ($receiver instanceof ast_field_expression && $receiver->field_access === record_access::inline) $receiver = $receiver->receiver;
 		if (!$receiver instanceof ast_index_expression || !self::checked_indexed_read($receiver)) return;
-		if (!self::owns_projection($receiver) || !$method->supports_scoped_borrow() || !$this->prepare_inline_slot($receiver)) {
-			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed method receiver requires a stable, locally owned element');
+		$root = self::projection_root($receiver);
+		if ($root === null || !$method->supports_scoped_borrow() || !$this->prepare_inline_slot($receiver)) {
+			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Indexed method receiver requires stable collection storage');
 		}
+		if ($root === record_access::checked_shared) $this->require_projection_call($call);
+		$proof = new Storage_Stability(storage_interval::invocation, $receiver);
 		foreach ($call->arguments as $index => $argument) {
 			$slot = $call->named->slots[$index] ?? $index;
-			if (!$argument->preserves_inline_storage() || $argument->type_def()->scalar_kind() === null
+			if (!$proof->value($argument) || !$proof->conversion($call->conversion($index))
 				|| ($method->parameters[$slot]->mode ?? null) !== passing_mode::value) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Cannot prove the indexed method receiver survives the call');
 			}
@@ -7277,11 +7280,18 @@ final class Preparation
 			$call->settle_pack($pack);
 		}
 		foreach ($projected ?? [] as $selected) {
+			$proof = new Storage_Stability(storage_interval::reference, $call->arguments[$selected]);
+			$shared = false;
+			foreach (self::destination_leaves($call->arguments[$selected]) as $leaf) {
+				if (self::projection_root($leaf) === record_access::checked_shared) $shared = true;
+			}
+			if ($shared) $this->require_projection_call($call);
 			foreach ($call->arguments as $index => $argument) {
 				if ($index === $selected) continue;
 				$slot = $call->named->slots[$index] ?? $index;
 				if (($function->parameters[$slot]->mode ?? null) !== passing_mode::value
-					|| ($index > $selected && !$argument->preserves_inline_storage())) {
+					|| ($shared && !Storage_Stability::plain($argument->type_def()))
+					|| ($index > $selected && (!$argument->observe_storage($proof) || !$proof->conversion($conversions[$index])))) {
 					throw new diagnostic($argument->source(), $argument->byte_start(), 'Cannot prove the projected reference survives the call');
 				}
 			}
@@ -7378,17 +7388,30 @@ final class Preparation
 		}
 	}
 
+	/** A shared root also requires a proof from the current callee implementation. */
+	private function require_projection_call(ast_invocation_expression $call): void
+	{
+		if (!$this->dependencies || !$call instanceof ast_call_expression) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Cannot prove the selected element survives the call');
+		}
+		$this->dependencies->projection_call($this->owner, $call);
+	}
+
 	/** STATIC METHODS */
-	/** A scoped interior borrow cannot outlive or alias a relocatable enclosing owner. */
-	private static function owns_projection(ast_expression $receiver): bool
+	/** Classify the enclosing storage without lending a detached value or a reference parameter. */
+	private static function projection_root(ast_expression $receiver): ?record_access
 	{
 		$base = $receiver;
+		$indexed = false;
 		while ($base instanceof ast_index_expression || ($base instanceof ast_field_expression && $base->field_access === record_access::inline)) {
+			if ($base instanceof ast_index_expression) $indexed = true;
 			$base = $base->receiver;
 		}
+		if ($indexed && $base instanceof ast_field_expression && $base->field_access === record_access::checked_shared
+			&& $base->archive_read === null && $base->collection_output === null) return record_access::checked_shared;
 		$binding = $base instanceof ast_name_expression ? $base->local_binding() : null;
-		return ($binding !== null && $binding::class === ast_local_declaration::class)
-			|| ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::value);
+		return (($binding !== null && $binding::class === ast_local_declaration::class)
+			|| ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::value)) ? record_access::inline : null;
 	}
 
 	/** A continued conditional insertion must be able to reselect the stored row after either fallback. */

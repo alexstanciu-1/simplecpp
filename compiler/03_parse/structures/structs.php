@@ -994,6 +994,11 @@ final class ast_this_expression extends ast_expression
 	{
 		$this->settle_value($record, null);
 	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $proof->interval === storage_interval::invocation && $proof->effect(storage_effect::read);
+	}
 }
 
 /** Constructor-only base initialization; omitted syntax means default base initialization. */

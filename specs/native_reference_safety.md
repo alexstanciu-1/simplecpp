@@ -106,6 +106,13 @@ agree. This includes a record local and a selected collection element.
 A by-value parameter owns its local storage. A reference parameter does
 not by itself establish exclusive control of the collection.
 
+For a checked collection field on a shared owner, require a direct,
+nonescaping implementation that preserves the enclosing storage throughout
+the borrow. The proof covers scalar writes through the selected parameter
+and inline fields. Check all possible selected destinations. A callback,
+unknown nested call, releasing an application owner or suspending cannot
+supply this guarantee. Recheck the guarantee after body-only edits.
+
 Evaluate arguments in source order. Earlier argument effects finish before
 the borrow. Later evaluations must preserve the slot. Reject a second
 reference that can relocate the collection or a call that could suspend or

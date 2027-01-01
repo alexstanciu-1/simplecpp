@@ -1572,6 +1572,12 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_projections.py ${case} --sdk ${runtime2_sdk}/current)
     endif()
   endforeach()
+  add_test(NAME compiler_projection_call_edits_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_call_edits.py)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_projection_call_edits_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_call_edits.py --sdk ${runtime2_sdk}/current)
+  endif()
   foreach(case matrix bounds edits)
     add_test(NAME compiler_php_inline_paths_cpp_${case} COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_inline_paths.py ${case})

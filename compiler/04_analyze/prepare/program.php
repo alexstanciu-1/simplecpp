@@ -111,6 +111,7 @@ final class Program_Preparation
 		}
 		if ($weak_provider !== null && !$session->weak_identity_active) unset($files[$weak_provider->key]);
 		$dependencies->validate_reference_calls();
+		$dependencies->validate_projection_calls();
 		$dependencies->validate_workers();
 		Receiver_Ownership::settle($files, $dependencies);
 		foreach ($files as $file) {

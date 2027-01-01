@@ -812,6 +812,8 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public ?ast_local_declaration $byte_view_length = null;
 
 	/** PREP FACTS */
+	/** Prepared fact: a direct invocation only observes or updates scalar payloads without escape or re-entry. */
+	public private(set) bool $preserves_projection = false;
 	/** Preparation state: true only after successful whole-body preparation. */
 	private bool $prepared = false;
 	/** Prepared fact: the selected PHP entry reaches its implicit zero exit. */
@@ -888,6 +890,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public function reset_preparation(): void
 	{
 		$this->prepared = false;
+		$this->preserves_projection = false;
 		$this->queue_change();
 		$this->byte_view_length = null;
 		$this->owns_receiver = false;
@@ -904,6 +907,15 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	{
 		if ($this->prepared) {
 			throw new \LogicException('Function body is already prepared');
+		}
+		// Publish only this body's evidence. The coordinator checks callers after every callee has settled.
+		$function = $this->parent;
+		if ($target === null && $function->supports_scoped_borrow()) {
+			$candidate = $function->has_receiver();
+			foreach ($function->parameters as $parameter) {
+				if ($parameter->mode !== passing_mode::value) $candidate = true;
+			}
+			if ($candidate) $this->preserves_projection = $this->observe_storage(new Storage_Stability(storage_interval::invocation));
 		}
 		$this->statement_visits = $statements;
 		$this->expression_visits = $expressions;

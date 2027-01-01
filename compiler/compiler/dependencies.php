@@ -135,6 +135,8 @@ final class Dependency_Watches
 	/** Edges involving a concrete closure, keyed by the actual calling body. */
 	private ?reference_call_edges $closure_edges = null;
 
+	/** Live borrows indexed by caller. Only the call retains its target binding. @var array<int,list<ast_call_expression>> */
+	private array $projection_calls /** array<int,list<ast_call_expression>> */ = [];
 	/** Launch expressions by declaring body. Resolve named workers through their live call symbols at validation. @var array<int,list<ast_call_expression>> */
 	private array $worker_batches /** array<int,list<ast_call_expression>> */ = [];
 	private bool $workers_checked = false;
@@ -287,6 +289,27 @@ final class Dependency_Watches
 		$this->reference_cycles_checked = true;
 	}
 
+	/** Track a call through shared collection storage until its caller is retired or rebound. */
+	public function projection_call(ast_function_body $caller, ast_call_expression $call): void
+	{
+		if (!$this->targets->offsetExists($caller)) $this->targets[$caller] = new \SplObjectStorage();
+		$this->projection_calls[spl_object_id($caller)][] = $call;
+	}
+
+	/** Body-only edits can change the guarantee without invalidating the caller's signature watch. */
+	public function validate_projection_calls(): void
+	{
+		foreach ($this->projection_calls as $sites) {
+			foreach ($sites as $call) {
+				$target = $call->implementation();
+				if (!$target instanceof ast_function_declaration || !$target->optional_body()?->preserves_projection) {
+					throw new diagnostic($call->source(), $call->byte_start(),
+						'Cannot prove the selected element survives the call to ' . $call->name . '()');
+				}
+			}
+		}
+	}
+
 	/** The launch belongs to this prepared body until replacement or retirement. */
 	public function worker_batch(ast_function_body $caller, ast_call_expression $batch): void
 	{
@@ -356,7 +379,7 @@ final class Dependency_Watches
 				if ($site instanceof ast_lambda_expression) unset($this->closure_edges->callers[$site]);
 			}
 		}
-		unset($this->reference_callers[$id], $this->callable_sites[$id], $this->owning_receivers[$id], $this->inline_classes[$id],
+		unset($this->projection_calls[$id], $this->reference_callers[$id], $this->callable_sites[$id], $this->owning_receivers[$id], $this->inline_classes[$id],
 			$this->weak_identity_users[$id]);
 		if ($this->worker_batches !== []) {
 			unset($this->worker_batches[$id]);

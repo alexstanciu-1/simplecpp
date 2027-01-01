@@ -124,3 +124,16 @@ on both backends (20 cases each), including 3:2 before owner destruction,
 nested accumulation, continue, keyed access, alias append and replacement,
 setter restrictions, callbacks and exceptional exits. Both strict dependency
 scans, generic semantic checks and PHP style passed.
+
+### G10
+
+Publish a bounded summary from the prepared callee. Check live projected
+calls after implementation settlement on initial and incremental preparation.
+Keep local ownership as an independent proof. A direct, checked shared field
+can now supply the scoped receiver, record or exact scalar reference.
+All eight G6 comparisons execute on both backends. Methods, references and
+roots passed, including keyed and positional selectors, readonly and mutable
+scalar references, both conditional destinations, unknown bodies and remaining
+argument rejection. Both callee edit sequences failed and recovered identically
+to fresh compilation with the unchanged caller retained on both publications.
+Nested calls remain conservative. The summary does not follow a call graph.

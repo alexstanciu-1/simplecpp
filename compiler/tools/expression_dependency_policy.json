@@ -36986,38 +36986,6 @@
           {
             "field_access": 1
           }
-        ],
-        [
-          "Preparation::owns_projection",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Preparation::owns_projection",
-          "dispatch",
-          {
-            "ast_index_expression": 1,
-            "ast_field_expression": 1,
-            "ast_name_expression": 1,
-            "ast_parameter_declaration": 1
-          }
-        ],
-        [
-          "Preparation::owns_projection",
-          "access",
-          {
-            "field_access": 1,
-            "local_binding": 1
-          }
-        ],
-        [
-          "Preparation::owns_projection",
-          "static",
-          {
-            "ast_local_declaration": 1
-          }
         ]
       ]
     },
@@ -37280,6 +37248,125 @@
           "dispatch",
           {
             "ast_new_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_stability.php",
+      "category": "contract",
+      "reason": "Compare a protected occurrence or binding with the exact writable iteration value, its visible key and independent local storage. A reference alias cannot claim disjointness.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projections.py",
+      "sites": [
+        [
+          "Storage_Stability::effect",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Storage_Stability::payload",
+          "dispatch",
+          {
+            "ast_this_expression": 1,
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Classify the enclosing projection once. Register a live call against its caller and recheck the resolved body guarantee after implementation publication, including body-only edits.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projection_methods.py",
+      "sites": [
+        [
+          "Preparation::require_projection_call",
+          "typed",
+          {
+            "ast_invocation_expression": 1
+          }
+        ],
+        [
+          "Preparation::require_projection_call",
+          "dispatch",
+          {
+            "ast_call_expression": 1
+          }
+        ],
+        [
+          "Preparation::projection_root",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::projection_root",
+          "dispatch",
+          {
+            "ast_index_expression": 2,
+            "ast_field_expression": 2,
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Preparation::projection_root",
+          "access",
+          {
+            "field_access": 2,
+            "local_binding": 1
+          }
+        ],
+        [
+          "Preparation::projection_root",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "category": "contract",
+      "reason": "Classify the enclosing projection once. Register a live call against its caller and recheck the resolved body guarantee after implementation publication, including body-only edits.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projection_methods.py",
+      "sites": [
+        [
+          "ast_function_body::settle_preparation",
+          "context",
+          {
+            "parent": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/compiler/dependencies.php",
+      "category": "contract",
+      "reason": "Classify the enclosing projection once. Register a live call against its caller and recheck the resolved body guarantee after implementation publication, including body-only edits.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projection_methods.py",
+      "sites": [
+        [
+          "Dependency_Watches::projection_call",
+          "typed",
+          {
+            "ast_function_body": 1,
+            "ast_call_expression": 1
+          }
+        ],
+        [
+          "Dependency_Watches::validate_projection_calls",
+          "dispatch",
+          {
+            "ast_function_declaration": 1
           }
         ]
       ]
