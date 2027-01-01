@@ -24031,7 +24031,6 @@
                     "Call_Requirements::projected_call",
                     "instanceof",
                     {
-                        "buffer_type_definition": 1,
                         "record_type_definition": 2
                     }
                 ]
@@ -24480,6 +24479,54 @@
                 [
                     "Lowered_Optional_Records::projected_carrier_layout",
                     "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/call_requirements.php",
+            "category": "physical",
+            "reason": "Use a copyable record layout to select an ordinary snapshot or a projected owner provider.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_owner_arguments.py",
+            "sites": [
+                [
+                    "Call_Requirements::owner_argument",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "category": "physical",
+            "reason": "A buffer member requires a copyable owner provider for local, replacement and call snapshots.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_owned_record_arguments.py",
+            "sites": [
+                [
+                    "Input_Requirements::reserve_fields",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "Use the declared record field order to identify compact owner descriptors within a split argument.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_owned_record_arguments.py",
+            "sites": [
+                [
+                    "record_projection::body_binders",
+                    "instanceof",
                     {
                         "record_type_definition": 1
                     }

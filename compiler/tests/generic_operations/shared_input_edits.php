@@ -3,14 +3,46 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-if ($argc !== 3 && !($argc === 4 && in_array($argv[3], ['delivery', 'callable', 'carrier'], true)))
-	throw new \InvalidArgumentException('Expected a work directory, a Runtime 2 SDK and optionally delivery, callable or carrier');
+if ($argc !== 3 && !($argc === 4 && in_array($argv[3], ['delivery', 'callable', 'carrier', 'owner'], true)))
+	throw new \InvalidArgumentException('Expected a work directory, a Runtime 2 SDK and optionally delivery, callable, carrier or owner');
 $check_delivery = ($argv[3] ?? null) === 'delivery';
 $check_callable = ($argv[3] ?? null) === 'callable';
 $check_carrier = ($argv[3] ?? null) === 'carrier';
+$check_owner = ($argv[3] ?? null) === 'owner';
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 
-if ($check_carrier) {
+if ($check_owner) {
+	// Keep the caller and its use after the call unchanged. Only the helper
+	// decides whether to observe a borrowed address or a private value.
+	$main = <<<'PHS'
+	function probe<T>(T $z):int where T:Integer {
+		$a vector<T>=[$z];$n=first<T>($a);return $n*10+(int)$a[0];
+	}
+	echo probe<int>(2);return 8;
+	PHS;
+	$owned = 'function first<U>(vector<U> $a):int where U:Integer ';
+	$borrowed = str_replace('vector<U> $a', 'const vector<U> &$a', $owned);
+	$writable = str_replace('vector<U> $a', 'vector<U> &$a', $owned);
+	$size = '{return count($a);}';
+	$read = '{return (int)$a[0];}';
+	$update = '{$a[0]++;return (int)$a[0];}';
+	$unused = '{return 2;}';
+	$changes = [
+		[$borrowed . $size, $main, null],
+		[$borrowed . $read, $main, null],
+		[$owned . $read, $main, null],
+		[$owned . $update, $main, null],
+		[$borrowed . $update, $main, 'Cannot write through read-only reference: a'],
+		[$owned . $update, $main, null],
+		[$writable . $update, $main, null],
+		[$owned . $unused, $main, null],
+		[$owned . $size, $main, null],
+		[$owned . $read, $main, null],
+		[$borrowed . $read, $main, null],
+		[$borrowed . $size, $main, null],
+	];
+	$unchanged_through = array_key_last($changes);
+} elseif ($check_carrier) {
 	// Keep the caller fixed while changing which fields supply a local
 	// collection payload. A same-arity swap must rebind the actual address.
 	$main = '$r Pair<int>={left:2,right:7};echo probe<int>($r,3);return 8;';
@@ -164,7 +196,47 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 		|| str_contains($ir, '_generic_internal_5_probe_')) {
 		throw new \RuntimeException("Unexpected shared input publication at edit $edit");
 	}
-	if ($check_callable) {
+	if ($check_owner) {
+		if (preg_match_all('/^define i64 @fn_g\.first\(([^)]*)\)/m', $ir, $helpers) !== 1
+			|| str_contains($ir, '_generic_internal_5_first_')
+			|| !preg_match('/^define i64 @fn_g\.probe\([^)]*\) \{(.*?)^\}/ms', $caller, $body)
+			|| preg_match_all('/call i64 @fn_g\.first\(([^)]*)\)/', $body[1], $sites) !== 1)
+			throw new \RuntimeException("Unexpected helper publication at edit $edit");
+		preg_match_all('/ptr (%[-.\w]+)/', $helpers[1][0], $formal);
+		preg_match_all('/ptr (%[-.\w]+)/', $sites[1][0], $actual);
+		$expected = match (true) {
+			str_ends_with($source, $unused) => ['%out'],
+			str_ends_with($source, $size) => ['%p0', '%out'],
+			str_ends_with($source, $read) => ['%d0', '%layout0', '%stride0', '%p0', '%out'],
+			str_ends_with($source, $update) => ['%d0', '%layout0', '%stride0', '%transfer0', '%p0', '%out'],
+		};
+		if ($formal[1] !== $expected || count($expected) !== count($actual[1]))
+			throw new \RuntimeException("Mismatched helper arguments at edit $edit");
+		// A borrowed helper receives the original vector's buffer field. An
+		// owning helper receives the matching field of a guarded snapshot.
+		$copy = str_starts_with($source, $owned);
+		if (!preg_match('/call void @llvm\.memset\.p0\.i64\(ptr (%\w+), i8 0,/', $body[1], $local))
+			throw new \RuntimeException("Missing local owner at edit $edit");
+		$origin = $local[1];
+		$acquisitions = preg_match_all("/call i1 %[-.\\w]+\\(ptr %dtemp0, ptr (%\\w+), ptr $origin, i64 1\\)/", $body[1], $snapshots);
+		if ($acquisitions !== (int)$copy) throw new \RuntimeException("Wrong owner copy count at edit $edit");
+		if ($copy) {
+			$origin = $snapshots[1][0];
+			// A successful snapshot is retired on either outgoing call edge,
+			// including when the helper needs no physical input.
+			$after = strstr($body[1], $sites[0][0]);
+			if ($origin === $local[1] || substr_count($after, "ptr %dtemp0, ptr $origin, i64 1)") !== 2)
+				throw new \RuntimeException("Missing guarded owner snapshot at edit $edit");
+		}
+		foreach ($formal[1] as $i => $name) {
+			$operand = $actual[1][$i];
+			if ($name === '%out') continue;
+			if ($name !== '%p0') {
+				if ($name !== $operand) throw new \RuntimeException("Wrong helper provider $name at edit $edit");
+			} elseif (!preg_match("/^  $operand = getelementptr i8, ptr $origin, i64 0$/m", $body[1]))
+				throw new \RuntimeException("Wrong helper owner at edit $edit");
+		}
+	} elseif ($check_callable) {
 		// The callable stays at input one. The split result uses relay's two
 		// field addresses, leaving the trailing whole-result slot inactive.
 		$ordinal = str_starts_with($source, $reordered) ? 0 : 1;
@@ -194,7 +266,7 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 			|| preg_match_all('/call i64 @fn_g\.selected\(ptr %[-.\w]+,/', $caller) !== 1)
 			throw new \RuntimeException("Unexpected delivery definitions or destination at edit $edit");
 	}
-	if ($check_delivery || $check_callable || $check_carrier) {
+	if ($check_delivery || $check_callable || $check_carrier || $check_owner) {
 		$hash = hash('sha256', $ir);
 		$versions[$source] ??= $hash;
 		if ($versions[$source] !== $hash) throw new \RuntimeException("Delivery changed after recovery at edit $edit");

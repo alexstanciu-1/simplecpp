@@ -400,6 +400,11 @@ final class record_projection
 	 * @param array<int|string,type_definition> $binders */
 	public function owner(type_definition $type, array $binders): bool
 	{
+		if (Physical_Storage::compact_header($type) && $type->supports_value_copy()) {
+			if (!$this->require_type($type, $binders)) return false;
+			$this->fixed_widths[Physical_Storage::binding_position($type, $binders)] = Physical_Storage::owner($type);
+			return true;
+		}
 		if (!Physical_Storage::owner_offsets($type, $width) || !$this->require_type($type, $binders)) return false;
 		$this->fixed_widths[Physical_Storage::binding_position($type, $binders)] = $width;
 		foreach ($type->declaration->fields as $field) {
@@ -420,10 +425,11 @@ final class record_projection
 		self::children($type, $key, $binders);
 	}
 
-	/** A nested result has a canonical provider path and still uses private storage before publication. */
+	/** An owner can use a signature field descriptor for private storage without borrowing its address. */
 	private function private_owner(int|string|null $slot): bool
 	{
-		return isset($this->temporaries[$slot]) || (is_string($slot) && str_starts_with($slot, 'result_'));
+		return isset($this->temporaries[$slot]) || (is_string($slot)
+			&& (str_starts_with($slot, 'result_') || str_starts_with($slot, 'field_')));
 	}
 
 	/** The concrete caller supplies the same physical constructor for empty and transferred storage.
@@ -508,16 +514,17 @@ final class record_projection
 		foreach ($record->fields as $name => $field) {
 			if ($source !== 'out' && !isset($this->reads["$id/"]) && !isset($this->reads["$id/$name"])) continue;
 			$member = $field->type_def();
-			// A nested collection contributes its independent buffer places. The
-			// receiver owns their lifetime, including through sibling calls.
+			// Preserve a compact owner address across calls. Its header places are derived locally.
 			if ($source !== 'out' && Collection_Roles::mask($member)) {
+				$compact = is_int($source) && Physical_Storage::owner_offsets($member);
 				foreach ($member->declaration->fields as $child => $part) {
 					$storage = $part->type_def();
 					$path = "$name/$child";
 					if (!$storage instanceof buffer_type_definition || !$this->collection("$source/$path", $storage, $binders))
 						return false;
-					$this->add_place($source, $path);
+					if (!$compact) $this->add_place($source, $path);
 				}
+				if ($compact) $this->add_place($source, $name);
 				continue;
 			}
 			// A borrowed receiver passes its collection header directly, including to a sibling method.
@@ -695,6 +702,8 @@ final class record_projection
 	private function supplies_projection(type_definition $type, physical_projection $projection): bool
 	{
 		$slot = $projection->slot;
+		if ($projection->kind === generic_projection::element && Physical_Storage::compact_header($type))
+			return $type->supports_value_copy() && Element_Provider::range($type->element_type);
 		if (isset($this->members[$slot]) && ($projection->kind === generic_projection::stride || $projection->kind === generic_projection::element)
 			&& vector_storage_kind::plain_slot($type, true)) return true;
 		return match ($projection->kind) {
@@ -725,6 +734,7 @@ final class record_projection
 		if (!$type || !Physical_Storage::direct_field_word($type)) return null;
 		return match ($projection->kind) {
 			generic_projection::element, generic_projection::storage, generic_projection::delivery,
+			generic_projection::buffer, generic_projection::stride,
 			generic_projection::equality, generic_projection::hashing, generic_projection::presence => $type,
 			default => null,
 		};
@@ -891,6 +901,13 @@ final class record_projection
 			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $parameter->type_def();
 			if ($requested === "arg$i" || isset($projection->fixed_widths["arg$i"])) $types["arg$i"] = $type;
 			self::children($type, "arg$i", $types);
+			if ($type instanceof record_type_definition && $type->declaration->is_data && !Collection_Roles::mask($type)) {
+				foreach (array_values($type->declaration->fields) as $ordinal => $field) {
+					$member = $field->type_def();
+					if (Physical_Storage::compact_header($member) || Physical_Storage::owner_offsets($member))
+						$types["field_{$i}_$ordinal"] = $member;
+				}
+			}
 		}
 		if ($header->has_receiver()) {
 			$record = $fn instanceof generic_call_binding ? $fn->receiver->declaration : $fn->parent;

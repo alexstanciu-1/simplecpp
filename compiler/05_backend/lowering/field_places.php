@@ -201,7 +201,10 @@ trait Lowered_Field_Places
 		if ($base instanceof ast_field_expression) {
 			$fields = [];
 			$prefix = $base->field . '/';
-			foreach ($this->field_source($base->receiver) as $name => $place) {
+			$parent = $this->field_source($base->receiver);
+			if (isset($parent[$base->field]) && Physical_Storage::owner_offsets($base->type_def()))
+				return $this->owner_fields($base->type_def(), $parent[$base->field]);
+			foreach ($parent as $name => $place) {
 				if (str_starts_with($name, $prefix)) $fields[substr($name, strlen($prefix))] = $place;
 			}
 			return $fields;
@@ -535,6 +538,20 @@ trait Lowered_Field_Places
 				continue;
 			}
 			$borrow = $owner->parameters[$slot]->mode !== passing_mode::value;
+			if ($argument->projection === projected_delivery::owner_argument) {
+				$copy = $argument instanceof ast_collection_literal ? $this->fresh_owner($input, $argument)
+					: $this->element_acquire($argument, target: $input);
+				$owners[$slot] = $copy;
+				$ordered[$slot] = $this->owner_fields($input, $copy);
+				continue;
+			}
+			if ($argument->projection === projected_delivery::fixed_argument) {
+				$copy = $owners[$slot] = $this->snapshot_record($input, $argument);
+				$ordered[$slot] = [];
+				foreach ($input->declaration->fields as $name => $field)
+					$ordered[$slot][$name] = $this->function->field($copy, $name);
+				continue;
+			}
 			if ($borrow && $argument instanceof ast_name_expression && Collection_Roles::mask($argument->type_def())) {
 				$owners[$slot] = $this->locals[spl_object_id($argument->local_binding())] ?? null;
 			}

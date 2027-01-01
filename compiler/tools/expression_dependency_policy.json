@@ -39217,6 +39217,38 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "category": "producer",
+      "reason": "Publish delivery on the source argument and reserve a snapshot only for a symbolic owner.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_owner_arguments.py",
+      "sites": [
+        [
+          "Call_Requirements::owner_argument",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "category": "contract",
+      "reason": "Build a literal directly in its prepared private owner. Other expressions acquire an independent copy before projecting fields.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/generic_operations/shared_owner_arguments.py",
+      "sites": [
+        [
+          "Lowered_Field_Places::forward_places",
+          "dispatch",
+          {
+            "ast_collection_literal": 1
+          }
+        ]
+      ]
     }
   ]
 }

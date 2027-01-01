@@ -424,6 +424,8 @@ enum projected_delivery
 	case split_row;
 	case owner;
 	case local_owner;
+	case owner_argument;
+	case fixed_argument;
 }
 
 /** Storage evidence for a prepared occurrence. Borrow checks still validate type, lifetime and escape. */

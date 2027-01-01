@@ -24,6 +24,15 @@ trait Call_Requirements
 			|| !($call = $value->function_def()) instanceof generic_call_binding) return Generic_Routes::decline($value, 'element.storage_value', __METHOD__, __LINE__);
 		$parameters = $call->generic_family->declaration()->parameters;
 		if (count($value->arguments) !== count($parameters)) return Generic_Routes::decline($value, 'element.storage_arity', __METHOD__, __LINE__);
+		// An open owner needs a complete acquisition even when the result is a fixed word.
+		foreach ($value->arguments as $i => $argument) {
+			$j = $value->named->slots[$i] ?? $i;
+			if ($parameters[$j]->mode !== passing_mode::value || !Physical_Storage::owner_offsets($argument->type_def())) continue;
+			if (!$this->collection && !$this->vector_output && !self::local_storage($argument->type_def()))
+				$this->require_projection();
+			$this->owner_use($argument->type_def());
+			if ($this->record) return $this->projected_call($value);
+		}
 		$inputs = [];
 		foreach ($value->arguments as $i => $argument) {
 			$j = $value->named->slots[$i] ?? $i;
@@ -51,6 +60,21 @@ trait Call_Requirements
 		ksort($inputs);
 		$this->call(new generic_call_edge($value, $call, $this->binders, false, $inputs));
 		return true;
+	}
+
+	/** A private owner supplies both the complete address and any demanded header fields. */
+	private function owner_argument(ast_expression $arg, record_type_definition $type): bool
+	{
+		if (!$type->supports_value_copy()) return false;
+		if (self::local_storage($type)) {
+			$arg->publish_projection(projected_delivery::fixed_argument);
+			return $this->delivery($arg);
+		}
+		$this->owner_use($type);
+		if (!$this->record->owner($type, $this->binders)) return false;
+		$arg->publish_projection(projected_delivery::owner_argument);
+		$this->scratch->reserve();
+		return $this->delivery($arg);
 	}
 
 	/** Restrict physical operations to prepared collection members and exact value transfers. */
@@ -377,11 +401,12 @@ trait Call_Requirements
 				if (!$whole && !$this->row_delivery($arg)) return false;
 				// An owning call needs a whole snapshot. Independent addresses alone cannot supply it.
 				if (!$whole && $fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof record_type_definition) {
-					$split = !record_projection::whole_row($arg);
-					foreach ($arg->type_def()->declaration->fields as $field) {
-						if ($field->type_def() instanceof buffer_type_definition || Collection_Roles::mask($field->type_def()))
+					if (Physical_Storage::owner_offsets($arg->type_def())) {
+						if ($call->conversion($i) !== value_conversion::identity || !$this->owner_argument($arg, $arg->type_def()))
 							return Generic_Routes::decline($arg, 'element.owning_argument', __METHOD__, __LINE__);
+						continue;
 					}
+					$split = !record_projection::whole_row($arg);
 				}
 				if ($fn->parameters[$slot]->mode === passing_mode::reference && $arg instanceof ast_field_expression
 					&& $arg->receiver instanceof ast_this_expression) $this->record->write_receiver();
@@ -395,7 +420,8 @@ trait Call_Requirements
 			if ($call->conversion($i) !== value_conversion::identity) return Generic_Routes::decline($arg, 'element.argument_conversion', __METHOD__, __LINE__);
 			if (!$this->input($arg)) return false;
 			if ($split) {
-				if (!$this->reserve_fields($arg->type_def())) return false;
+				if (!$this->reserve_fields($arg->type_def()))
+					return Generic_Routes::decline($arg, 'element.owning_argument', __METHOD__, __LINE__);
 			} else $this->scratch->reserve();
 		}
 		// Named construction places defaults after all written operands.

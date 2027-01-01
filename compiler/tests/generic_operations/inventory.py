@@ -17,6 +17,8 @@ with inventory.open() as stream:
 # Use the declaration for a method-wide decision. Distinguish narrower decisions
 # in the same scope by source text so an unrelated line insertion is harmless.
 anchors = {
+    'lowering.owner_argument': '$argument->projection === projected_delivery::owner_argument',
+    'lowering.fixed_argument': '$argument->projection === projected_delivery::fixed_argument',
     'summary.carrier_local': 'self::projected_payload($s->type_def())',
     'summary.carrier_replacement': 'self::projected_payload($type)',
     'lowering.carrier_replacement': 'isset($this->projected_payloads[$slot->storage->type])',

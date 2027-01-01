@@ -149,7 +149,11 @@ trait Input_Requirements
 	{
 		foreach ($type->declaration->fields as $field) {
 			$member = $field->type_def();
-			if (!$this->record->require_type($member, $this->binders)) return false;
+			// Named locals, argument snapshots and replacement all acquire the same fields.
+			if ($member instanceof buffer_type_definition || Collection_Roles::mask($member)) {
+				$this->owner_use($member);
+				if (!$member->supports_value_copy() || !$this->record->owner($member, $this->binders)) return false;
+			} elseif (!$this->record->require_type($member, $this->binders)) return false;
 			if ($member instanceof generic_parameter_type) {
 				$slot = Physical_Storage::binding_position($member, $this->binders);
 				if ($slot === null) return false;
