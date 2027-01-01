@@ -135,8 +135,10 @@ trait Input_Requirements
 		return true;
 	}
 
+	/** Publish the owner even when this arm precedes its consuming declaration or call. */
 	private function owner_literal(ast_collection_literal $value): bool
 	{
+		$this->owner_use($value->type_def());
 		if (!$this->record->construct_owner($value->type_def(), $this->binders))
 			return Generic_Routes::decline($value, 'element.owner_literal', __METHOD__, __LINE__);
 		$this->scratch->reserve(count($value->type_def()->declaration->fields));
@@ -172,9 +174,24 @@ trait Input_Requirements
 		if ($local instanceof ast_local_declaration && isset($this->row_snapshots[$local->storage_id()]))
 			return $this->record->materialize_row($value->type_def(), $this->binders);
 		if (!record_projection::whole_row($value)) return true;
+		$this->record->bind_product($value->type_def(), $this->binders);
 		$this->scratch->reserve();
 		return $this->record->snapshot_value($value->type_def(), $this->binders)
 			&& $this->record->materialize_row($value->type_def(), $this->binders);
+	}
+
+	/** A collection value needs one complete owner. Its source decides how to acquire it.
+	 * The result convention alone can require an extra constructor provider. */
+	private function acquire_owner(ast_expression $value, type_definition $type, bool $result = false, bool $argument = false): bool
+	{
+		if ($value->type_def() !== $type && ($argument || self::projected_payload($value->type_def()) !== $type)) return false;
+		if (!$this->record->owner($type, $this->binders)) return false;
+		if ($argument) $value->publish_projection(projected_delivery::owner_argument);
+		if ($value instanceof ast_collection_literal && $value->record_call) return $this->owner_literal($value);
+		if (!$argument && !record_projection::owner_source($value)) return false;
+		if ($result && !$this->record->construct_owner($type, $this->binders)) return false;
+		if (!$result) $this->scratch->reserve();
+		return $this->delivery($value);
 	}
 
 	/** Publish the representation consumed by a value destination, including each lazy arm. */

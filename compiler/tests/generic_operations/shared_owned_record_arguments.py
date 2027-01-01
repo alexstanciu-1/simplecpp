@@ -12,7 +12,7 @@ STORED = '1|2|' + FILENAME
 
 
 def relay(name, fields, init, body, result, observe, stored, *, element='int', constraint='Integer',
-          helper='', call='$r=leaf<T>($a);'):
+          helper='', call='$r=leaf<T>($a);', shared_error=None):
     # Observe the intermediate caller as well. A copy made only by main would mask a forwarded alias.
     source = f'''
         data struct CompilationUnit<X> {{{fields}}}
@@ -21,7 +21,7 @@ def relay(name, fields, init, body, result, observe, stored, *, element='int', c
     '''
     yield from comparisons('relay', source, [
         Probe(name, call + f'echo $r,"|",{observe},"|";return 7;',
-              f'{result}|{stored}|7|{stored}'),
+              f'{result}|{stored}|7|{stored}', shared_error=shared_error),
     ], parameters='CompilationUnit<T> $a', constraints='T:' + constraint, type_arguments=(element,),
        main=init + f'echo probe<{element}>($a),"|",{observe};')
 
@@ -60,6 +60,36 @@ def nested_calls():
     """)
 
 
+def buffers():
+    start = '$v->grow_to(1);$v->construct_next(2);'
+    grow = '$unit->nodes->grow_to(2);$unit->nodes->construct_next((U)4);'
+    count = '$a->nodes->initialized_count()'
+    for name, args in (
+        ('buffer', ''), ('inline', ',2'), ('wide', ',0,64'), ('wide_inline', ',2,64'), ('spill', ',1,64'),
+    ):
+        yield from relay(name, f'public buffer<X{args}> $nodes;',
+                         f'$v buffer<int{args}>;' + start + '$a CompilationUnit<int>={nodes:$v};',
+                         grow + 'return $unit->nodes->initialized_count();', '2', count, '1')
+
+    yield from relay('inline_text', 'public buffer<X,2,64> $nodes;',
+                     f'$v buffer<string,2,64>;$v->construct_next("{FILENAME}");'
+                     '$a CompilationUnit<string>={nodes:$v};',
+                     '$unit->nodes->construct_next($unit->nodes->read_initialized(0));'
+                     'return $unit->nodes->initialized_count();', '2', count, '1',
+                     element='string', constraint='Element')
+
+    # Two equal field types share a descriptor but reserve independent snapshots.
+    # With one trailing tag byte each, 127 int64s fit exactly twice in 2048 bytes.
+    for name, extent, error in (
+        ('inline_limit', 127, None),
+        ('inline_over', 128, 'plan.record_provider'),
+    ):
+        yield from relay(name, f'public buffer<X,{extent}> $other;public buffer<X,{extent}> $nodes;',
+                         f'$v buffer<int,{extent}>;' + start + '$a CompilationUnit<int>={other:$v,nodes:$v};',
+                         grow + 'return $unit->nodes->initialized_count()+$unit->other->initialized_count();',
+                         '3', count, '1', shared_error=error)
+
+
 def programs():
     # Direct entry distinguishes a bad record parameter from a failed onward call.
     yield from comparisons('direct', 'data struct CompilationUnit<X> {' + FIELDS + '} ', [
@@ -90,9 +120,7 @@ def programs():
                      '(int)$a->nodes["key"]', '2')
 
     buffer = '$v buffer<int>;$v->grow_to(1);$v->construct_next(2);'
-    yield from relay('buffer', 'public buffer<X> $nodes;', buffer + '$a CompilationUnit<int>={nodes:$v};',
-                     '$unit->nodes->grow_to(2);$unit->nodes->construct_next((U)4);'
-                     'return $unit->nodes->initialized_count();', '2', '$a->nodes->initialized_count()', '1')
+    yield from buffers()
     yield from relay('buffer_vector', 'public buffer<X> $nodes;public vector<X> $items;',
                      buffer + '$w vector<int>=[8,9];$a CompilationUnit<int>={nodes:$v,items:$w};',
                      'return $unit->nodes->initialized_count()+count($unit->items);', '3',

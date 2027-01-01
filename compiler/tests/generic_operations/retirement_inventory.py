@@ -14,7 +14,7 @@ TABLE = PLANNING / 'v02_element_contract_inventory.tsv'
 FIELDS = 'kind file scope item lines status disposition replacement_owner phase verification evidence'.split()
 MODES = set('whole record collection callbacks vector_output fixed_result ordinary_result storage_only table_only projected_relay optional equality key_snapshot staged_scratch'.split())
 PLAN = MODES | set('inputs result worker_values shapes snapshots edges cost writes destinations relay_slots ranges scratch_limit replacement_snapshots needs uses callees'.split())
-INPUT = re.compile(r'\b(input_views|add_place|ordinary_parameter|ordinary_input|ordinary_input_place|ordinary_input_storage|fixed_references|staged_record_boundary|observable_staging_copy|move_staged_arguments)\b')
+INPUT = re.compile(r'\b(input_views|add_place|bind_product|acquire_owner|ordinary_parameter|ordinary_input|ordinary_input_place|ordinary_input_storage|fixed_references|staged_record_boundary|observable_staging_copy|move_staged_arguments)\b')
 CAPTURE = re.compile(
     r'\b(bind_provider|bind_owner_element|owner_element|bind_owner_slots|owner_slots|bind_row_slots|row_slots|'
     r'split_row(?=\()|bind_entry|entry_providers|local_owner_slots|require_owner_slots|'
@@ -218,7 +218,7 @@ def check():
             seen.add(key)
             counts[row['kind']] += 1
             if (row['disposition'] not in 'remove publish resolve preserve optimize investigate'.split()
-                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-9]|SG3[0-9]|SG4[0-9]|SG5[0-9]|SG6[0-6])', row['phase'])
+                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-9]|SG3[0-9]|SG4[0-9]|SG5[0-9]|SG6[0-9]|SG7[0-4])', row['phase'])
                     or row['status'] not in ('live', 'retired')
                     or not re.fullmatch(r'[1-9]\d*(,[1-9]\d*)*', row['lines'])):
                 errors.append(f'{n}: invalid classification {key}')

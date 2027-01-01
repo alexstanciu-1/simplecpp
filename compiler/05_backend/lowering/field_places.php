@@ -383,11 +383,33 @@ trait Lowered_Field_Places
 	private function row_argument(ast_expression $argument): scalar_place
 	{
 		$type = $argument->type_def();
-		$slot = Physical_Storage::binding_position($type, $this->binders);
-		$record = $this->function->signature->shared?->record ?? $this->lexical_storage;
 		$descriptor = $this->descriptor_for($type);
 		$row = $this->function->place('element');
 		$this->function->forwarded_storage[$row->name] = $descriptor;
+		$this->construct_row($row, $argument);
+		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $row);
+		++$this->next_guard;
+		return $row;
+	}
+
+	/** Select once and acquire directly into the same guarded aggregate on every live arm. */
+	private function construct_row(scalar_place $row, ast_expression $argument): void
+	{
+		if ($argument instanceof ast_selection_expression) {
+			$this->write_conditional($argument, fn(ast_expression $arm) => $this->construct_row($row, $arm));
+			return;
+		}
+		$type = $argument->type_def();
+		if ($argument->projection === projected_delivery::whole_row) {
+			$this->element_construct($row, $argument, $type);
+			return;
+		}
+		if ($argument->projection === projected_delivery::split_row) {
+			$this->deliver_fields($argument, $this->row_fields($row, $type));
+			return;
+		}
+		$slot = Physical_Storage::binding_position($type, $this->binders);
+		$record = $this->function->signature->shared?->record ?? $this->lexical_storage;
 		$source = $this->field_source($argument);
 		$this->scoped(function () use ($row, $slot, $record, $type, $source) {
 			foreach ($type->declaration->fields as $name => $field) {
@@ -401,9 +423,6 @@ trait Lowered_Field_Places
 				++$this->next_guard;
 			}
 		}, $row);
-		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $row);
-		++$this->next_guard;
-		return $row;
 	}
 
 	/** Publish all result fields together after successful acquisition. @param array<string,scalar_place> $out */
@@ -554,6 +573,10 @@ trait Lowered_Field_Places
 			}
 			if ($borrow && $argument instanceof ast_name_expression && Collection_Roles::mask($argument->type_def())) {
 				$owners[$slot] = $this->locals[spl_object_id($argument->local_binding())] ?? null;
+			}
+			if (!$borrow && $parameter->type_def() instanceof generic_parameter_type && $argument->projection === projected_delivery::split_row) {
+				$ordered[$slot] = $this->row_argument($argument);
+				continue;
 			}
 			if (!$borrow && $parameter->type_def() instanceof generic_parameter_type && $argument->projection === projected_delivery::whole_row) {
 				$ordered[$slot] = $this->element_acquire($argument);

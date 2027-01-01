@@ -3,15 +3,38 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-if ($argc !== 3 && !($argc === 4 && in_array($argv[3], ['delivery', 'callable', 'carrier', 'owner'], true)))
-	throw new \InvalidArgumentException('Expected a work directory, a Runtime 2 SDK and optionally delivery, callable, carrier or owner');
+if ($argc !== 3 && !($argc === 4 && in_array($argv[3], ['delivery', 'callable', 'carrier', 'owner', 'fields'], true)))
+	throw new \InvalidArgumentException('Expected a work directory, a Runtime 2 SDK and optionally delivery, callable, carrier, owner or fields');
 $check_delivery = ($argv[3] ?? null) === 'delivery';
 $check_callable = ($argv[3] ?? null) === 'callable';
 $check_carrier = ($argv[3] ?? null) === 'carrier';
 $check_owner = ($argv[3] ?? null) === 'owner';
+$check_fields = ($argv[3] ?? null) === 'fields';
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 
-if ($check_owner) {
+if ($check_fields) {
+	// Change the owner ordinal without editing the caller or changing the field types.
+	$main = <<<'PHS'
+	function probe<T>(Unit<T> $a):int where T:Integer {return leaf<T>($a);}
+	$v vector<int>=[2];$a Unit<int>={filename:"A",nodes:$v};echo probe<int>($a);return 8;
+	PHS;
+	$original = 'data struct Unit<X> {public string $filename;public vector<X> $nodes;} ';
+	$reversed = 'data struct Unit<X> {public vector<X> $nodes;public string $filename;} ';
+	$leaf = 'function leaf<U>(Unit<U> $a):int where U:Integer ';
+	$size = '{return count($a->nodes);}';
+	$grow = '{echo $a->filename;$a->nodes[]=(U)3;return count($a->nodes);}';
+	$changes = [
+		[$original . $leaf . $size, $main, null],
+		[$original . $leaf . $grow, $main, null],
+		[$reversed . $leaf . $grow, $main, null],
+		[$reversed . $leaf . $size, $main, null],
+		[$reversed . $leaf . '{return $bad;}', $main, 'bad'],
+		[$reversed . $leaf . $grow, $main, null],
+		[$original . $leaf . $grow, $main, null],
+		[$original . $leaf . $size, $main, null],
+	];
+	$unchanged_through = array_key_last($changes);
+} elseif ($check_owner) {
 	// Keep the caller and its use after the call unchanged. Only the helper
 	// decides whether to observe a borrowed address or a private value.
 	$main = <<<'PHS'
@@ -196,7 +219,29 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 		|| str_contains($ir, '_generic_internal_5_probe_')) {
 		throw new \RuntimeException("Unexpected shared input publication at edit $edit");
 	}
-	if ($check_owner) {
+	if ($check_fields) {
+		$ordinal = (int)str_starts_with($source, $original);
+		$both = str_ends_with($source, $grow);
+		if (preg_match_all('/^define i64 @fn_g\.leaf\(([^)]*)\)/m', $ir, $helpers) !== 1
+			|| str_contains($ir, '_generic_internal_4_leaf_')
+			|| !preg_match('/^define i64 @fn_g\.probe\([^)]*\) \{(.*?)^\}/ms', $caller, $body)
+			|| preg_match_all('/call i64 @fn_g\.leaf\(([^)]*)\)/', $body[1], $sites) !== 1
+			|| substr_count($helpers[1][0], 'ptr %p') !== ($both ? 2 : 1)
+			|| substr_count($helpers[1][0], 'ptr ') !== substr_count($sites[1][0], 'ptr ')
+			|| substr_count($definitions[1][0], 'ptr ') !== substr_count($calls[1][0], 'ptr '))
+			throw new \RuntimeException("Wrong owner field publication at edit $edit");
+		// Follow each private snapshot back to its input, then into the leaf.
+		$places = [];
+		foreach ([0, 1] as $i) {
+			$provider = $i === $ordinal ? "dfield_0_$ordinal" : 'dtext';
+			if (!preg_match("/call i1 %[-.\\w]+\\(ptr %$provider, ptr (%[-.\\w]+), ptr %p$i, i64 1\\)/", $body[1], $copy))
+				throw new \RuntimeException("Wrong provider for field $i at edit $edit");
+			$places[] = $copy[1];
+		}
+		$inputs = $both ? implode(', ptr ', $places) : $places[$ordinal];
+		if ($places[0] === $places[1] || !preg_match('/(?:^|, )ptr ' . preg_quote($inputs, '/') . ', ptr %[-.\w]+$/', $sites[1][0]))
+			throw new \RuntimeException("Wrong forwarded owner field at edit $edit");
+	} elseif ($check_owner) {
 		if (preg_match_all('/^define i64 @fn_g\.first\(([^)]*)\)/m', $ir, $helpers) !== 1
 			|| str_contains($ir, '_generic_internal_5_first_')
 			|| !preg_match('/^define i64 @fn_g\.probe\([^)]*\) \{(.*?)^\}/ms', $caller, $body)
@@ -266,7 +311,7 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 			|| preg_match_all('/call i64 @fn_g\.selected\(ptr %[-.\w]+,/', $caller) !== 1)
 			throw new \RuntimeException("Unexpected delivery definitions or destination at edit $edit");
 	}
-	if ($check_delivery || $check_callable || $check_carrier || $check_owner) {
+	if ($check_delivery || $check_callable || $check_carrier || $check_owner || $check_fields) {
 		$hash = hash('sha256', $ir);
 		$versions[$source] ??= $hash;
 		if ($versions[$source] !== $hash) throw new \RuntimeException("Delivery changed after recovery at edit $edit");

@@ -869,10 +869,10 @@ final class Preparation
 	private function payload_match_result(ast_expression $branch, ?type_definition &$result, ?string $initializing, ?type_definition $destination, expression_use $use): void
 	{
 		if ($use->allows_void() || $use === expression_use::condition || $use->selects_slot()) {
-			$this->selection_result($branch, $result, $initializing, $use);
+			$this->selection_result($branch, $result, $initializing, $use, $destination);
 			return;
 		}
-		$this->value($branch, $initializing, use: $use);
+		$this->value($branch, $initializing, destination: self::arm_context($branch, $destination), use: $use);
 		if ($branch->completion() === return_behavior::no_continuation) return;
 		$type = $branch->type_def();
 		$selected = Resolved_Value::shared_payload($result);
@@ -2719,12 +2719,7 @@ final class Preparation
 	{
 		$syntax->suspends = false;
 		$syntax->record_call = null;
-		// Construct the unique collection payload first. The enclosing conversion still owns presence or success.
-		$payload = $type?->result_protocol()?->payload_type ?? ($type instanceof nullable_type_definition ? $type->payload_type : null);
-		if ($payload instanceof indexed_collection_type || $payload instanceof keyed_initializer_type
-			|| ($payload instanceof record_type_definition && $payload->application?->origin->standard_family !== null)) {
-			$type = $payload;
-		}
+		$type = self::literal_context($type) ?? $type;
 		$record = Resolved_Value::declared_record($type);
 		if ($record?->application?->origin->standard_family !== null) {
 			$element = $record->application->arguments[0];
@@ -2836,7 +2831,7 @@ final class Preparation
 
 	/** Prepare each lazy arm with the initialization facts available on its own path. */
 	private function ternary(ast_ternary_expression $value, ?string $initializing, ?type_definition $return_type = null,
-		expression_use $use = expression_use::value): void
+		expression_use $use = expression_use::value, ?type_definition $destination = null): void
 	{
 		// Elvis reuses the truthy operand. A nested selection must keep its value or selected slot.
 		$operand_use = $value->when_true === null && !$use->allows_void() ? $use : expression_use::condition;
@@ -2856,7 +2851,7 @@ final class Preparation
 		$this->condition_paths($value->condition, $otherwise, $storage_entry);
 		$yes = $value->when_true ?? $value->condition;
 		$no = $value->when_false;
-		if ($value->when_true !== null) $this->prepare_ternary_arm($yes, $initializing, $return_type, $use);
+		if ($value->when_true !== null) $this->prepare_ternary_arm($yes, $initializing, $return_type, $use, $destination);
 		if ($value->when_true !== null) $this->publish_input($yes, delivery: true);
 		$yes_storage = $this->unavailable;
 		$yes_ready = $this->take_ready;
@@ -2864,7 +2859,7 @@ final class Preparation
 		$this->take_ready = $otherwise;
 		$this->take_status = $status;
 		$this->unavailable = $storage_entry;
-		$this->prepare_ternary_arm($no, $initializing, $return_type, $use);
+		$this->prepare_ternary_arm($no, $initializing, $return_type, $use, $destination);
 		$this->publish_input($no, delivery: true);
 		$yes_continues = $yes->completion() !== return_behavior::no_continuation;
 		$no_continues = $no->completion() !== return_behavior::no_continuation;
@@ -2908,12 +2903,13 @@ final class Preparation
 	}
 
 	/** Preserve the PHP return context for nested alternatives while preparing each operand once. */
-	private function prepare_ternary_arm(ast_expression $arm, ?string $initializing, ?type_definition $return_type, expression_use $use): void
+	private function prepare_ternary_arm(ast_expression $arm, ?string $initializing, ?type_definition $return_type,
+		expression_use $use, ?type_definition $destination): void
 	{
 		if ($return_type !== null && $arm instanceof ast_ternary_expression) {
 			++$this->expression_visits;
 			$this->ternary($arm, $initializing, $return_type);
-		} else $this->value($arm, $initializing, destination: $return_type, use: $use);
+		} else $this->value($arm, $initializing, destination: $return_type ?? self::arm_context($arm, $destination), use: $use);
 	}
 
 	/** Apply the existing scalar and contextual return rules after preparing the alternative. */
@@ -2966,9 +2962,10 @@ final class Preparation
 	}
 
 	/** Check one lazy arm without retaining a second result-type or branch-fact structure. */
-	private function selection_result(ast_expression $branch, ?type_definition &$result, ?string $initializing, expression_use $use): void
+	private function selection_result(ast_expression $branch, ?type_definition &$result, ?string $initializing,
+		expression_use $use, ?type_definition $destination): void
 	{
-		$this->value($branch, $initializing, use: $use);
+		$this->value($branch, $initializing, destination: self::arm_context($branch, $destination), use: $use);
 		if ($branch->completion() === return_behavior::no_continuation) return;
 		if ($use === expression_use::void_return && $branch->completion() === return_behavior::value) {
 			throw new diagnostic($branch->source(), $branch->byte_start(), 'Void function cannot return a value');
@@ -3508,7 +3505,7 @@ final class Preparation
 					|| ($destination instanceof nullable_record_type_definition
 						&& nullable_record_type_definition::reserved_owner($destination->payload_type) !== null)
 					|| Type_Resolution::published_collection($destination->payload_type) instanceof native_sequence_type);
-			$this->ternary($syntax, $initializing, $collection_context ? $destination : null, $use);
+			$this->ternary($syntax, $initializing, $collection_context ? $destination : null, $use, $destination);
 			return;
 		}
 		if ($syntax instanceof ast_match_expression) {
@@ -3547,7 +3544,7 @@ final class Preparation
 				}
 				// Carry condition effects to the next arm and join selected results separately.
 				$remaining_storage = $this->unavailable;
-				$this->selection_result($arm->result, $result, $initializing, $use);
+				$this->selection_result($arm->result, $result, $initializing, $use, $destination);
 				$this->publish_input($arm->result, delivery: true);
 				if ($arm->result->completion() !== return_behavior::no_continuation) $storage_join = self::join_storage($storage_join, $this->unavailable);
 				$this->unavailable = $remaining_storage;
@@ -3556,7 +3553,7 @@ final class Preparation
 				$this->require_exhaustive_enum_match($syntax, $seen);
 			} else {
 				// Fallback runs after conditions, even when written first. Preserve reference-call invalidation.
-				$this->selection_result($default->result, $result, $initializing, $use);
+				$this->selection_result($default->result, $result, $initializing, $use, $destination);
 				$this->publish_input($default->result, delivery: true);
 				if ($default->result->completion() !== return_behavior::no_continuation) $storage_join = self::join_storage($storage_join, $this->unavailable);
 			}
@@ -7606,6 +7603,22 @@ final class Preparation
 	}
 
 	/** STATIC METHODS */
+	/** A carrier supplies its unique collection payload. The enclosing conversion owns presence or success. */
+	private static function literal_context(?type_definition $destination): ?type_definition
+	{
+		$type = $destination?->result_protocol()?->payload_type
+			?? ($destination instanceof nullable_type_definition ? $destination->payload_type : $destination);
+		return $type instanceof indexed_collection_type || $type instanceof keyed_initializer_type
+			|| ($type instanceof record_type_definition && $type->application?->origin->standard_family !== null) ? $type : null;
+	}
+
+	/** Contextualize only literal construction through nested selections. Other arms still join by identity. */
+	private static function arm_context(ast_expression $arm, ?type_definition $destination): ?type_definition
+	{
+		if (!$destination || !($arm instanceof ast_collection_literal || $arm instanceof ast_selection_expression)) return null;
+		return self::literal_context($destination);
+	}
+
 	/** Inference follows the first declared parameter, irrespective of written order. */
 	private static function first_generic_operand(ast_call_expression $call, ast_function_declaration $template): ?ast_expression
 	{

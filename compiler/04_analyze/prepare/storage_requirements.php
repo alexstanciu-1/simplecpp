@@ -101,15 +101,10 @@ trait Storage_Requirements
 		if ($this->record && $s->type_def() instanceof record_type_definition) {
 			if (Collection_Roles::mask($s->type_def())) {
 				$init = $s->initializer;
-				if ($init instanceof ast_collection_literal && $init->record_call) return $this->owner_literal($init);
-				if (record_projection::owner_source($init)) {
-					$this->scratch->reserve();
-					if (!$this->record->construct_owner($s->type_def(), $this->binders)) return Generic_Routes::decline($s, 'element.local_owner', __METHOD__, __LINE__);
-					return $this->delivery($init);
-				}
 				if (!(($init instanceof ast_struct_default && !$init->deferred)
 					|| ($init instanceof ast_keyed_collection_expression && !$init->entries)))
-					return Generic_Routes::decline($s, 'element.owner_initializer', __METHOD__, __LINE__);
+					return $this->acquire_owner($init, $s->type_def())
+						|| Generic_Routes::decline($s, 'element.owner_initializer', __METHOD__, __LINE__);
 				$this->scratch->reserve(count($s->type_def()->declaration->fields));
 				return $this->record->construct_owner($s->type_def(), $this->binders)
 					|| Generic_Routes::decline($s, 'element.local_owner', __METHOD__, __LINE__);
@@ -164,7 +159,12 @@ trait Storage_Requirements
 		$fixed = $this->fixed_input($local, $s->value, $s);
 		if ($fixed !== null) return $fixed;
 		if ($this->record && !$s->operator) {
-			if (Collection_Roles::mask($type)) return Generic_Routes::decline($s, 'element.collection_assignment', __METHOD__, __LINE__);
+			if (Collection_Roles::mask($type)) {
+				// Replace only a complete local owner. Parameter places may be independent borrows.
+				return ($local instanceof ast_local_declaration && !$local->ordinary_storage
+					&& $s->conversion() === value_conversion::identity && $this->acquire_owner($s->value, $type))
+					|| Generic_Routes::decline($s, 'element.collection_assignment', __METHOD__, __LINE__);
+			}
 			if ($s->conversion() !== value_conversion::identity || ($local instanceof ast_parameter_declaration && !$type instanceof generic_parameter_type))
 				return Generic_Routes::decline($s, 'element.record_conversion', __METHOD__, __LINE__);
 			if (!$type instanceof record_type_definition && !$type instanceof generic_parameter_type)
@@ -376,10 +376,10 @@ trait Storage_Requirements
 		if (!$s->finalizer) return true;
 		if ($s->protected_completion & statement_completion::returns) $this->saved_return = true;
 		if (!$this->record) return true;
-		if ($s->protected_completion & statement_completion::returns) {
-			if ($this->record->temporaries && !isset($this->binders['result'])) return Generic_Routes::decline($s, 'element.protected_return', __METHOD__, __LINE__);
-			if (isset($this->binders['result'])) $this->scratch->reserve(2);
-		}
+		// Signature finalization validates the pending result itself. Independent local
+		// owners already have cleanup scopes and never determine the result protocol.
+		if (($s->protected_completion & statement_completion::returns) && isset($this->binders['result']))
+			$this->scratch->reserve(2);
 		return !isset($this->binders['result']) || (Generic_Policy::projected_locals()
 			&& (!($s->protected_completion & statement_completion::returns) || $this->record->initializes_owner()))
 			|| Generic_Routes::decline($s, 'element.protected_owner', __METHOD__, __LINE__);
@@ -389,6 +389,7 @@ trait Storage_Requirements
 	private function acquire_row(ast_expression $value): bool
 	{
 		if (record_projection::whole_row($value)) {
+			$this->record->bind_product($value->type_def(), $this->binders);
 			$this->scratch->reserve();
 			return $this->record->snapshot_value($value->type_def(), $this->binders) && $this->input($value);
 		}
@@ -472,13 +473,11 @@ trait Storage_Requirements
 				&& $this->delivery($s->value->operand);
 		}
 		if ($this->record && Collection_Roles::mask($s->value->type_def())) {
-			if ($s->value instanceof ast_collection_literal && $s->value->record_call) return $this->owner_literal($s->value);
-			if (!record_projection::owner_source($s->value) || $s->value->type_def() !== ($payload ?? $destination)
+			if ($s->value->type_def() !== ($payload ?? $destination)
 				|| (!$payload && $s->conversion() !== value_conversion::identity))
 				return Generic_Routes::decline($s, 'element.owner_return', __METHOD__, __LINE__);
-			if (!$this->record->construct_owner($s->value->type_def(), $this->binders))
-				return Generic_Routes::decline($s, 'element.return_owner', __METHOD__, __LINE__);
-			return $this->delivery($s->value);
+			return $this->acquire_owner($s->value, $s->value->type_def(), result: true)
+				|| Generic_Routes::decline($s, 'element.return_owner', __METHOD__, __LINE__);
 		}
 		if (!$this->delivery($s->value)) return false;
 		// The constructor already reserved a place per argument. Charge the projected copies at their actual convention.

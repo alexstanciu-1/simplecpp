@@ -22572,8 +22572,7 @@
                         "buffer_type_definition": 1,
                         "callback_type_definition": 1,
                         "fixed_array_type": 1,
-                        "inline_box_type_definition": 1,
-                        "nullable_type_definition": 1
+                        "inline_box_type_definition": 1
                     }
                 ],
                 [
@@ -24406,22 +24405,6 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
-            "category": "declaration",
-            "reason": "Resolve a unique applied standard collection payload before preparing literal entries. The outer conversion still constructs the nullable or checked result.",
-            "contract": "specs/carrier_slice.md",
-            "fixture": "compiler/tests/generic_operations/shared_contextual_literals.py",
-            "sites": [
-                [
-                    "Preparation::prepare_literal",
-                    "instanceof",
-                    {
-                        "record_type_definition": 1
-                    }
-                ]
-            ]
-        },
-        {
             "file": "compiler/04_analyze/prepare/storage_requirements.php",
             "category": "physical",
             "reason": "A discarded applied data row requires a guarded destination even when no fields are subsequently read. Collection owners and authored destructors retain their own paths.",
@@ -24526,6 +24509,87 @@
             "sites": [
                 [
                     "record_projection::body_binders",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "category": "declaration",
+            "reason": "Resolve the unique collection payload of a nullable or checked destination before literal preparation. Presence and success remain enclosing conversions.",
+            "contract": "specs/expression_evaluation.md",
+            "fixture": "compiler/tests/generic_operations/shared_context_delivery.py",
+            "sites": [
+                [
+                    "Preparation::literal_context",
+                    "instanceof",
+                    {
+                        "nullable_type_definition": 1,
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "Charge an inline buffer snapshot against its concrete stride. Other copyable buffers use their fixed header width.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_owned_record_arguments.py",
+            "sites": [
+                [
+                    "record_projection::owner",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "Require compact geometry or the published width or inline bound, plus value copying and a range provider for buffer elements.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_owned_record_arguments.py",
+            "sites": [
+                [
+                    "record_projection::supplies_projection",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "Keep wide and inline buffer members addressable by the parameter and field ordinal of the declared row.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_owned_record_arguments.py",
+            "sites": [
+                [
+                    "record_projection::body_binders",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "category": "physical",
+            "reason": "Only an applied data record with a proven writable product can acquire a temporary whole-value descriptor outside the signature. Collections use owner bindings.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_value_delivery.py",
+            "sites": [
+                [
+                    "record_projection::bind_product",
                     "instanceof",
                     {
                         "record_type_definition": 1

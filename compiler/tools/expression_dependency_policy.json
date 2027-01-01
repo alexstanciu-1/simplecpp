@@ -21330,7 +21330,7 @@
           "context",
           {
             "flavor": 2,
-            "origin": 2,
+            "origin": 1,
             "parent": 3
           }
         ],
@@ -38516,7 +38516,6 @@
           "dispatch",
           {
             "ast_collection_expression": 2,
-            "ast_collection_literal": 1,
             "ast_keyed_collection_expression": 1,
             "ast_lambda_expression": 1,
             "ast_struct_default": 1
@@ -38571,7 +38570,6 @@
           "dispatch",
           {
             "ast_call_expression": 1,
-            "ast_collection_literal": 1,
             "ast_index_expression": 2,
             "ast_local_declaration": 1,
             "ast_name_expression": 1
@@ -38974,8 +38972,7 @@
           {
             "ast_selection_expression": 1,
             "ast_call_expression": 1,
-            "ast_name_expression": 1,
-            "ast_local_binding": 1
+            "ast_name_expression": 1
           }
         ],
         [
@@ -39173,15 +39170,15 @@
     {
       "file": "compiler/04_analyze/prepare/storage_requirements.php",
       "category": "producer",
-      "reason": "Reserve staging and detached owner storage for replacement of a nullable local after source checks have established writability.",
+      "reason": "Whole replacement requires a complete projected local. Stage a nullable carrier or a collection owner before committing so a throwing source preserves the old value.",
       "contract": "specs/carrier_slice.md",
-      "fixture": "compiler/tests/generic_operations/shared_carrier_locals.py",
+      "fixture": "compiler/tests/generic_operations/shared_value_delivery.py",
       "sites": [
         [
           "Storage_Requirements::assignment_operation",
           "dispatch",
           {
-            "ast_local_declaration": 1
+            "ast_local_declaration": 2
           }
         ]
       ]
@@ -39246,6 +39243,108 @@
           "dispatch",
           {
             "ast_collection_literal": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "producer",
+      "reason": "Construct authored literals in their own owner. Other sources use the same prepared acquisition and scratch rules across calls, locals, assignments and returns.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_value_delivery.py",
+      "sites": [
+        [
+          "Input_Requirements::acquire_owner",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Input_Requirements::acquire_owner",
+          "dispatch",
+          {
+            "ast_collection_literal": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "producer",
+      "reason": "Propagate a collection destination through a nested lazy selection only to contextual literals. Other values keep their independently prepared types.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_context_delivery.py",
+      "sites": [
+        [
+          "Preparation::arm_context",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation::arm_context",
+          "dispatch",
+          {
+            "ast_collection_literal": 1,
+            "ast_selection_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "producer",
+      "reason": "Recognize an applied standard collection by its declaration origin before preparing entries in a selected arm.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_context_delivery.py",
+      "sites": [
+        [
+          "Preparation::literal_context",
+          "context",
+          {
+            "origin": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "category": "producer",
+      "reason": "A by-value Element argument can materialize a selected row when its fields have a complete layout. References still require an existing contiguous place.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_value_delivery.py",
+      "sites": [
+        [
+          "Call_Requirements::projected_call",
+          "dispatch",
+          {
+            "ast_selection_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/field_places.php",
+      "category": "contract",
+      "reason": "Route the selected arm into one guarded row, using its prepared whole or split delivery. The unselected arm must remain unevaluated.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/generic_operations/shared_value_delivery.py",
+      "sites": [
+        [
+          "Lowered_Field_Places::construct_row",
+          "typed",
+          {
+            "ast_expression": 2
+          }
+        ],
+        [
+          "Lowered_Field_Places::construct_row",
+          "dispatch",
+          {
+            "ast_selection_expression": 1
           }
         ]
       ]

@@ -400,7 +400,9 @@ final class record_projection
 	 * @param array<int|string,type_definition> $binders */
 	public function owner(type_definition $type, array $binders): bool
 	{
-		if (Physical_Storage::compact_header($type) && $type->supports_value_copy()) {
+		if ($type instanceof buffer_type_definition && $type->supports_value_copy()) {
+			// Inline storage depends on the concrete element stride. Charge each copy to the shared frame.
+			if ($type->inline) return $this->snapshot_value($type, $binders);
 			if (!$this->require_type($type, $binders)) return false;
 			$this->fixed_widths[Physical_Storage::binding_position($type, $binders)] = Physical_Storage::owner($type);
 			return true;
@@ -413,6 +415,16 @@ final class record_projection
 			$this->owned_slots[$slot] = true;
 		}
 		return true;
+	}
+
+	/** A locally constructed data product can cross a whole Element boundary
+	 * even when its application has no position in the enclosing signature.
+	 * @param array<int|string,type_definition> $binders */
+	public function bind_product(type_definition $type, array &$binders): void
+	{
+		if ($type instanceof record_type_definition && $type->application && $type->declaration->is_data
+			&& !Collection_Roles::mask($type) && Element_Provider::writable_product($type))
+			$this->temporary($type, $binders);
 	}
 
 	/** Register an applied owner independently of the function result.
@@ -436,7 +448,8 @@ final class record_projection
 	 * @param array<int|string,type_definition> $binders */
 	public function construct_owner(type_definition $type, array $binders): bool
 	{
-		$slot = Physical_Storage::binding_position($type, $binders);
+		// The output can share a type with an earlier field but still needs its own constructor.
+		$slot = ($binders['result'] ?? null) === $type ? 'result' : Physical_Storage::binding_position($type, $binders);
 		if ($slot !== 'result' && !$this->private_owner($slot)) return false;
 		if (!$this->owner($type, $binders)) return false;
 		if ($slot !== 'result') return true;
@@ -486,8 +499,9 @@ final class record_projection
 		if ($fn->has_receiver() && !$this->fields($fn->parent->definition, 'this', 'this', $binders)) return false;
 		$result = $fn->return_type_def();
 		if (!$ordinary_result && $result instanceof record_type_definition) {
-			if ($this->initializes_owner()) {
-				if ($result !== $binders['result']) return false;
+			// A caller needs the declared result convention even when every path throws.
+			if (($binders['result'] ?? null) === $result) {
+				if (!$this->construct_owner($result, $binders)) return false;
 			} elseif (!$this->fields($result, 'out', 'out', $binders)) return false;
 		} elseif (!$ordinary_result && $result->return_behavior() !== return_behavior::no_value && !Physical_Storage::direct_field_word($result) && !$this->require_type($result, $binders)) return false;
 		// Share a policy only for identical symbolic types, independent of concrete substitutions.
@@ -702,7 +716,9 @@ final class record_projection
 	private function supplies_projection(type_definition $type, physical_projection $projection): bool
 	{
 		$slot = $projection->slot;
-		if ($projection->kind === generic_projection::element && Physical_Storage::compact_header($type))
+		if ($projection->kind === generic_projection::element && $type instanceof buffer_type_definition
+			&& (Physical_Storage::compact_header($type) || (is_string($slot)
+				&& ($type->inline ? isset($this->limits[$slot]) : isset($this->fixed_widths[$slot])))))
 			return $type->supports_value_copy() && Element_Provider::range($type->element_type);
 		if (isset($this->members[$slot]) && ($projection->kind === generic_projection::stride || $projection->kind === generic_projection::element)
 			&& vector_storage_kind::plain_slot($type, true)) return true;
@@ -746,7 +762,7 @@ final class record_projection
 		$local = $value instanceof ast_name_expression ? $value->local_binding() : null;
 		$fallback = $value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
 			&& operation_requirements::projected_payload($value->left->type_def()) === $value->type_def();
-		if (!$fallback && !$local instanceof ast_local_binding && !$value instanceof ast_selection_expression
+		if (!$fallback && $value?->value_delivery() !== value_delivery::copy && !$value instanceof ast_selection_expression
 			&& !($value instanceof ast_call_expression && $value->has_direct_signature())) return false;
 		$value->publish_projection($local instanceof ast_local_declaration ? projected_delivery::local_owner : projected_delivery::owner);
 		return true;
@@ -902,9 +918,11 @@ final class record_projection
 			if ($requested === "arg$i" || isset($projection->fixed_widths["arg$i"])) $types["arg$i"] = $type;
 			self::children($type, "arg$i", $types);
 			if ($type instanceof record_type_definition && $type->declaration->is_data && !Collection_Roles::mask($type)) {
+				// A split input can also supply a whole Element. Only demanded projections enter the ABI.
+				if ($type->application) $types["row_$i"] = $type;
 				foreach (array_values($type->declaration->fields) as $ordinal => $field) {
 					$member = $field->type_def();
-					if (Physical_Storage::compact_header($member) || Physical_Storage::owner_offsets($member))
+					if ($member instanceof buffer_type_definition || Physical_Storage::owner_offsets($member))
 						$types["field_{$i}_$ordinal"] = $member;
 				}
 			}

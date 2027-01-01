@@ -241,7 +241,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$types = [];
 		foreach ($record->temporaries as $key => $type) {
 			$bound = $this->substitute($binders, $type, $symbols, $dependencies);
-			if (!$bound instanceof record_type_definition || !Physical_Storage::owner_offsets($bound)) return false;
+			if (!$bound instanceof record_type_definition) return false;
+			if (Collection_Roles::mask($type) ? !Physical_Storage::owner_offsets($bound)
+				: !Element_Provider::writable_product($bound)) return false;
 			$types[$key] = $bound;
 		}
 		$this->temporary_types = $types;

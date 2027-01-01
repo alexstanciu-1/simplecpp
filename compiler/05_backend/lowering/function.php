@@ -554,6 +554,11 @@ final class Scalar_Function_Lowering
 				&& $statement->local_def()->type_def() instanceof record_type_definition) {
 				// Projected fields, copied rows and ordinary inline records can coexist in one body.
 				$id = spl_object_id($statement->local_def());
+				if (isset($this->field_places[$id]) && ($this->locals[$id]->type ?? null) === 'element') {
+					// The field addresses refer into this owner and stay stable through the commit.
+					$this->replace_element($statement);
+					continue;
+				}
 				if (isset($this->field_places[$id])) {
 					$this->replace_fields($this->field_places[$id], $statement->value);
 					continue;

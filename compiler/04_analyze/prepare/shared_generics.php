@@ -287,7 +287,7 @@ final class shared_generic_plan
 			if (!$this->record && !$this->project_relay($fn, $binders)) return false;
 			foreach ($edge->binding->temporary_types as $type) {
 				$this->record->temporary($type, $binders);
-				if (!$this->record->owner($type, $binders)) return false;
+				if (Collection_Roles::mask($type) && !$this->record->owner($type, $binders)) return false;
 			}
 		}
 		if ($locals) foreach ($this->edges as $edge) if (($edge->binding || $edge->owner_inputs) && !$edge->settle($binders, $plans[$edge->target]->record, $fn)) return false;

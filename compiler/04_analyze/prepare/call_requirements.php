@@ -71,10 +71,7 @@ trait Call_Requirements
 			return $this->delivery($arg);
 		}
 		$this->owner_use($type);
-		if (!$this->record->owner($type, $this->binders)) return false;
-		$arg->publish_projection(projected_delivery::owner_argument);
-		$this->scratch->reserve();
-		return $this->delivery($arg);
+		return $this->acquire_owner($arg, $type, argument: true);
 	}
 
 	/** Restrict physical operations to prepared collection members and exact value transfers. */
@@ -355,6 +352,10 @@ trait Call_Requirements
 				$roles = [Physical_Storage::binding_position($container->collection_element(), $this->binders),
 					Physical_Storage::binding_position($container->collection_key(), $this->binders)];
 			}
+			// Bind applications before the edge freezes its source-to-provider map.
+			if ($target instanceof generic_call_binding) {
+				foreach ($target->generic_arguments as $actual) $this->record->bind_product($actual, $this->binders);
+			}
 			$this->call(new generic_call_edge($call, $target, $this->binders, $forward, $roles, $call->receiver instanceof ast_this_expression, $tables));
 		} else return $this->missing_input($value);
 		foreach ($call->arguments as $i => $arg) {
@@ -392,7 +393,10 @@ trait Call_Requirements
 					$whole = ($local instanceof ast_local_declaration && !$local->ordinary_storage
 						&& (isset($this->row_snapshots[$local->storage_id()]) || Physical_Storage::owner_offsets($arg->type_def())))
 						|| ($copy && record_projection::whole_row($arg))
-						|| ($copy && $local && $this->record->materialize_row($arg->type_def(), $this->binders));
+						|| ($copy && ($local || $arg instanceof ast_selection_expression || $arg->projection === projected_delivery::split_row)
+							&& $this->record->materialize_row($arg->type_def(), $this->binders));
+					if ($whole && !$local && $arg->projection !== projected_delivery::whole_row)
+						$arg->publish_projection(projected_delivery::split_row);
 					if ($whole && $local instanceof ast_parameter_declaration) $this->record->read($arg);
 					if (!$whole || !($copy ? $this->record->snapshot_value($arg->type_def(), $this->binders)
 						: $this->record->require_type($arg->type_def(), $this->binders)))
