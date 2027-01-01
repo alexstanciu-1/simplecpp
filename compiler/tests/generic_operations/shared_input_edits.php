@@ -3,13 +3,41 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-if ($argc !== 3 && !($argc === 4 && in_array($argv[3], ['delivery', 'callable'], true)))
-	throw new \InvalidArgumentException('Expected a work directory, a Runtime 2 SDK and optionally delivery or callable');
+if ($argc !== 3 && !($argc === 4 && in_array($argv[3], ['delivery', 'callable', 'carrier'], true)))
+	throw new \InvalidArgumentException('Expected a work directory, a Runtime 2 SDK and optionally delivery, callable or carrier');
 $check_delivery = ($argv[3] ?? null) === 'delivery';
 $check_callable = ($argv[3] ?? null) === 'callable';
+$check_carrier = ($argv[3] ?? null) === 'carrier';
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 
-if ($check_callable) {
+if ($check_carrier) {
+	// Keep the caller fixed while changing which fields supply a local
+	// collection payload. A same-arity swap must rebind the actual address.
+	$main = '$r Pair<int>={left:2,right:7};echo probe<int>($r,3);return 8;';
+	$header = 'data struct Pair<T> {public T $left; public T $right;} '
+		. 'function probe<T>(const Pair<T> &$r,int $pad):int where T:Integer ';
+	$none = $header . '{return $pad;}';
+	$fixed = $header . '{$a result<vector<int>>=[$pad];$v vector<int>=$a;return $v[0];}';
+	$left = $header . '{$a result<vector<T>>=[$r->left];$v vector<T>=$a;return (int)$v[0];}';
+	$right = str_replace('->left', '->right', $left);
+	$both = str_replace('[$r->right]', '[$r->left,$r->right]', $right);
+	$nullable = str_replace('result<vector<T>>', '?vector<T>', $right);
+	$invalid = str_replace('$v vector<T>', '$a=[$r->left];$v vector<T>', $right);
+	$changes = [
+		[$none, $main, null],
+		[$fixed, $main, null],
+		[$left, $main, null],
+		[$right, $main, null],
+		[$invalid, $main, 'A result local can only be initialized once'],
+		[$right, $main, null],
+		[$nullable, $main, null],
+		[$both, $main, null],
+		[$left, $main, null],
+		[$fixed, $main, null],
+		[$none, $main, null],
+	];
+	$unchanged_through = array_key_last($changes);
+} elseif ($check_callable) {
 	// Both calls stay in the unchanged entry file. The concrete result of pick
 	// stays Row<int> while its declaration changes the destination convention.
 	$main = <<<'PHS'
@@ -166,23 +194,36 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 			|| preg_match_all('/call i64 @fn_g\.selected\(ptr %[-.\w]+,/', $caller) !== 1)
 			throw new \RuntimeException("Unexpected delivery definitions or destination at edit $edit");
 	}
-	if ($check_delivery || $check_callable) {
+	if ($check_delivery || $check_callable || $check_carrier) {
 		$hash = hash('sha256', $ir);
 		$versions[$source] ??= $hash;
 		if ($versions[$source] !== $hash) throw new \RuntimeException("Delivery changed after recovery at edit $edit");
-		continue;
+		if (!$check_carrier) continue;
 	}
 	if (!$called) continue;
 	$scalar = $defaults[$source] ?? 3;
-	$fields = match (isset($defaults[$source]) ? $right : $source) {
+	$shape = $check_carrier ? match ($source) {
+		$fixed => $none,
+		$nullable => $right,
+		default => $source,
+	} : (isset($defaults[$source]) ? $right : $source);
+	$fields = match ($shape) {
 		$none => [],
 		$left => [0],
 		$right => [1],
 		$both => [0, 1],
 	};
 	$parameters = $definitions[1][0];
+	if ($check_carrier) {
+		// Closed locals need no projected providers. A symbolic vector also
+		// needs its own owner descriptor independently of the scalar result.
+		$expected = $fields ? ['d0', 'dtemp0', 'layout0', 'stride0', 'transfer0'] : [];
+		preg_match_all('/ptr %(\w+)/', explode('ptr %p0', $parameters, 2)[0], $providers);
+		if ($providers[1] !== $expected || substr_count($parameters, 'ptr ') !== substr_count($calls[1][0], 'ptr '))
+			throw new \RuntimeException("Incorrect carrier providers at edit $edit: $parameters");
+	}
 	if (substr_count($parameters, 'ptr %p') !== count($fields) + 1
-		|| substr_count($parameters, 'ptr %d') !== (int)(bool)$fields)
+		|| (!$check_carrier && substr_count($parameters, 'ptr %d') !== (int)(bool)$fields))
 		throw new \RuntimeException("Incorrect input demand at edit $edit: $parameters");
 
 	// The descriptor, when present, is a global. All data operands and the result are local addresses.

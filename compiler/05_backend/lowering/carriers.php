@@ -1197,6 +1197,12 @@ trait Lowered_Carriers
 		$slot = $operand->slot;
 		if ($slot instanceof lowered_optional_record) {
 			$type = $operand->source->type_def();
+			if ($payload = $this->projected_payloads[$slot->storage->type] ?? null) {
+				// Even a fresh take destination holds a guarded empty owner until success.
+				$this->function->instructions[] = lowered_element::transfer(physical_operation::replace,
+					$out, $slot->payload, $this->descriptor_for($payload));
+				return;
+			}
 			if ($type->payload_type instanceof record_type_definition) {
 				// A direct checked call owns a fresh carrier. Transfer its payload before retiring the carrier.
 				if (Generic_Policy::projected_locals() && $type->result_protocol()?->has_error_alternative() && $operand->source instanceof ast_call_expression

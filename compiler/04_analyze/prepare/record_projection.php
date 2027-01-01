@@ -734,7 +734,9 @@ final class record_projection
 	public static function owner_source(?ast_expression $value): bool
 	{
 		$local = $value instanceof ast_name_expression ? $value->local_binding() : null;
-		if (!$local instanceof ast_local_binding && !$value instanceof ast_selection_expression
+		$fallback = $value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
+			&& operation_requirements::projected_payload($value->left->type_def()) === $value->type_def();
+		if (!$fallback && !$local instanceof ast_local_binding && !$value instanceof ast_selection_expression
 			&& !($value instanceof ast_call_expression && $value->has_direct_signature())) return false;
 		$value->publish_projection($local instanceof ast_local_declaration ? projected_delivery::local_owner : projected_delivery::owner);
 		return true;

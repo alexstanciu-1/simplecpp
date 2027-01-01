@@ -71,7 +71,7 @@ trait Lowered_Handlers
 	private function saved_result(): scalar_place
 	{
 		if ($this->function->signature->shared?->record?->initializes_owner()) return $this->fresh_owner($this->binders['result'], null);
-		if ($this->projected_payload !== null) return $this->saved_projected_carrier();
+		if ($this->optional_record_result && isset($this->projected_payloads[$this->optional_record_result->name])) return $this->saved_projected_carrier($this->optional_record_result);
 		if ($this->optional_record_result !== null) return $this->new_optional_record($this->optional_record_result)->storage;
 		if ($this->function->signature->constructs_native_result()) return $this->guarded_native_slot($this->function->signature->output);
 		if ($this->native_return_storage !== null) return $this->opaque_slot($this->native_return_storage);
@@ -113,16 +113,17 @@ trait Lowered_Handlers
 	}
 
 	/** A pending success owns its compact header until delivery or cancellation. */
-	private function saved_projected_carrier(): scalar_place
+	private function saved_projected_carrier(lowered_layout $layout): scalar_place
 	{
-		$slot = $this->new_optional_record($this->optional_record_result);
-		$descriptor = $this->descriptor_for($this->projected_payload);
+		$slot = $this->new_optional_record($layout);
+		$payload = $this->projected_payloads[$layout->name];
+		$descriptor = $this->descriptor_for($payload);
 		if ($slot->present === null) {
 			// The ordinary nullable guard must test the sentinel before retiring a vector.
 			$this->function->forwarded_storage[$slot->storage->name] = $descriptor;
 		} else {
 			// The checked carrier already guards its error. Its inactive payload is an empty owner.
-			$this->function->instructions[] = new lowered_owner_construct($slot->payload, owner: $this->projected_payload);
+			$this->function->instructions[] = new lowered_owner_construct($slot->payload, owner: $payload);
 			$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $slot->payload);
 			++$this->next_guard;
 		}
@@ -135,7 +136,7 @@ trait Lowered_Handlers
 		$from = $this->optional_record_parts($saved);
 		$to = $this->optional_record_parts($result);
 		// The reserved absent state travels with the header. The source becomes an empty vector.
-		$this->function->instructions[] = new lowered_owner_construct($to->payload, $from->payload, $this->projected_payload);
+		$this->function->instructions[] = new lowered_owner_construct($to->payload, $from->payload, $this->projected_payloads[$saved->type]);
 		if ($from->present === null) return;
 		$this->function->define(scalar_opcode::error_assign, [$to->error, $from->error]);
 		$this->function->store($to->present, $this->function->load($from->present));

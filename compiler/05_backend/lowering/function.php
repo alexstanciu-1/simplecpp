@@ -447,6 +447,10 @@ final class Scalar_Function_Lowering
 		foreach ($block->scope->declarations as $binding) {
 			if (!$binding instanceof ast_produced_binding || !$binding->parent instanceof ast_take_expression) continue;
 			if ($binding->type_def() === type_registry::exception()) $slot = $this->native_value_slot('exception');
+			elseif ($binding->type_def() === operation_requirements::projected_payload($binding->parent->input->type_def())) {
+				$slot = $this->fresh_owner($binding->type_def(), null);
+				$this->field_places[spl_object_id($binding)] = $this->owner_fields($binding->type_def(), $slot);
+			}
 			elseif (self::native_handle($binding->type_def())) $slot = $this->opaque_slot($binding->type_def());
 			elseif (($split = $this->carrier_name($binding->type_def())) !== null) {
 				$this->carrier_layout($split);
@@ -736,6 +740,9 @@ final class Scalar_Function_Lowering
 					&& !$this->function->signature->shared && Generic_Policy::compact_buffers()
 					&& ($reader = $this->runtime_binding($statement->value, $statement->value->type_def()))) {
 					$this->fresh_append($statement, $reader);
+				} elseif (operation_requirements::projected_payload($call->receiver->type_def())) {
+					// The guarded payload has descriptor-backed fields instead of a concrete receiver layout.
+					$this->scoped_call_statement($call);
 				} elseif (($call->receiver instanceof ast_index_expression || $call->receiver->member_borrow !== null)
 					&& (Collection_Roles::mask($call->receiver->member_type()) & Generic_Capabilities::ELEMENT_ACCESS)) {
 					$present = $statement instanceof ast_append_statement && $statement->receiver_present;

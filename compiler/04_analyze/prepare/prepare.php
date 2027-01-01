@@ -493,7 +493,7 @@ final class Preparation
 			}
 			elseif ($statement instanceof ast_take_statement) {
 				$this->value($statement->value);
-				if ($this->requirements) $this->require_operation($statement, 'resumed value', null);
+				$this->publish_input($statement->value);
 			}
 			elseif ($statement instanceof ast_call_statement) {
 				$statement->prepare_delivery(null);

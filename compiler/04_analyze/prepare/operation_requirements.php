@@ -172,6 +172,10 @@ final class operation_requirements
 	public static function local_storage(type_definition $type): bool
 	{
 		if (Generic_Capabilities::symbolic($type)) return false;
+		if ($type instanceof carrier_type_definition) {
+			$payload = $type->result_protocol()?->payload_type ?? Resolved_Value::payload($type);
+			if ($payload && self::local_storage($payload)) return true;
+		}
 		return $type->scalar_kind() !== null || Resolved_Value::record_layout($type) !== null
 			|| $type instanceof application_collection_type || $type instanceof callable_signature_source;
 	}

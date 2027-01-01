@@ -187,6 +187,8 @@ trait Lowered_Field_Places
 	/** @return array<string,scalar_place> */
 	private function field_source(ast_expression $base): array
 	{
+		if ($payload = operation_requirements::projected_payload($base->checked_result ?? $base->type_def()))
+			return $this->owner_fields($payload, $this->checked_record_payload($base));
 		$local = $base instanceof ast_name_expression ? $base->local_binding() : null;
 		$row = $local instanceof ast_local_declaration ? ($this->locals[spl_object_id($local)] ?? null) : null;
 		if ($base->projection === projected_delivery::whole_row) $row = $this->element_acquire($base);

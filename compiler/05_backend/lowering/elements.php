@@ -551,6 +551,11 @@ trait Lowered_Elements
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
+		if (($payload = operation_requirements::projected_payload($value->checked_result ?? $value->type_def())) && $target === $payload) {
+			$from = $this->checked_record_payload($value);
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $from, $this->descriptor_for($payload));
+			return;
+		}
 		if ($value instanceof ast_selection_expression) {
 			$this->write_conditional($value, fn(ast_expression $arm) => $this->element_construct($to, $arm, $target));
 			return;
@@ -558,6 +563,16 @@ trait Lowered_Elements
 		if ($value instanceof ast_collection_literal && $value->record_call && Collection_Roles::mask($value->type_def())) {
 			$source = $this->fresh_owner($value->type_def(), $value);
 			$this->function->instructions[] = new lowered_owner_construct($to, $source, $value->type_def());
+			return;
+		}
+		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce
+			&& ($payload = operation_requirements::projected_payload($value->left->type_def())) && $payload === $target) {
+			$this->begin_flow();
+			$operand = $this->evaluate_carrier($value->left);
+			$this->short_selection($this->carrier_success($operand), function () use ($to, $operand, $payload) {
+				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire,
+					$to, $operand->slot->payload, $this->descriptor_for($payload));
+			}, fn() => $this->element_construct($to, $value->right, $target));
 			return;
 		}
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::coalesce && $value->left instanceof ast_index_expression) {

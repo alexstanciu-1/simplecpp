@@ -179,7 +179,8 @@ class ast_produced_binding extends ast_expression implements ast_local_binding, 
 	public function ordinary_storage(): bool
 	{
 		$loop = $this->parent;
-		return $loop instanceof ast_catch_clause || ($loop instanceof ast_foreach_statement && $loop->source_value->ordinary_storage());
+		return ($loop instanceof ast_take_expression && !Generic_Capabilities::symbolic($this->type_def()))
+			|| $loop instanceof ast_catch_clause || ($loop instanceof ast_foreach_statement && $loop->source_value->ordinary_storage());
 	}
 
 	public function storage_id(): int /** uint32 */
@@ -362,6 +363,12 @@ final class ast_take_expression extends ast_expression
 	{
 		parent::__construct($start, $input->end);
 		$this->attach_children([$input, ...$outputs]);
+	}
+
+	/** A successful take writes its output slots. Failed observation leaves the previous payload intact. */
+	public function publish_use(operation_requirements $inputs): bool
+	{
+		return $inputs->take_input($this);
 	}
 
 	public function settle_take(): void

@@ -41,13 +41,14 @@ trait Lowered_Returns
 			if ($this->function->signature->shared?->record?->initializes_owner()) {
 				$out = new scalar_place('out', 'element');
 				$value = $statement->value;
+				$target = $this->binders['result'];
 				if ($frame = end($this->finalizers)) {
 					// The finalizer can still observe the original local or cancel this return.
 					$source = $value instanceof ast_collection_literal
-						? $this->fresh_owner($value->type_def(), $value) : $this->element_acquire($value);
-					$this->function->instructions[] = new lowered_owner_construct($frame->saved, $source, $value->type_def());
+						? $this->fresh_owner($value->type_def(), $value) : $this->element_acquire($value, target: $target);
+					$this->function->instructions[] = new lowered_owner_construct($frame->saved, $source, $target);
 				} elseif ($value->projection === projected_delivery::owner) {
-					$this->element_construct($out, $value);
+					$this->element_construct($out, $value, $target);
 				} else {
 					$source = $value instanceof ast_collection_literal
 						? $this->fresh_owner($value->type_def(), $value) : $this->locals[spl_object_id($value->local_binding())];

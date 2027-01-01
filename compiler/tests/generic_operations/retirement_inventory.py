@@ -92,6 +92,10 @@ def discover(root=ROOT):
                     add('delivery', item)
                 if owner == 'ast_expression' and line.lstrip().startswith('$this->projection = '):
                     add('delivery', 'projection')
+                if owner in PRODUCERS and 'self::projected_payload(' in line:
+                    add('carrier', 'projected_payload')
+                if '->projected_payloads[' in line or 'private array $projected_payloads ' in line:
+                    add('carrier', 'projected_payloads')
                 for item in INPUT.findall(line):
                     add('input', item)
             if file.startswith(('03_parse/', '04_analyze/', '05_backend/lowering/', '05_backend/emit_llvm_2/')):
@@ -214,7 +218,7 @@ def check():
             seen.add(key)
             counts[row['kind']] += 1
             if (row['disposition'] not in 'remove publish resolve preserve optimize investigate'.split()
-                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-9]|SG3[0-9]|SG4[0-9]|SG50)', row['phase'])
+                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-9]|SG3[0-9]|SG4[0-9]|SG5[0-8])', row['phase'])
                     or row['status'] not in ('live', 'retired')
                     or not re.fullmatch(r'[1-9]\d*(,[1-9]\d*)*', row['lines'])):
                 errors.append(f'{n}: invalid classification {key}')

@@ -128,7 +128,12 @@ trait Call_Requirements
 			foreach ($arguments as $argument) if (!$this->delivery($argument)) return false;
 			return true;
 		}
-		if ($value instanceof ast_call_expression && $value->receiver && $value->ordinary_receiver()) {
+		// Closed runtime observers may read a temporary. The receiver still publishes its own dependencies.
+		if ($value instanceof ast_call_expression && $value->receiver && ($value->ordinary_receiver()
+			|| $value->runtime_binding() instanceof result_error_function
+			|| ($value->runtime_binding() && !$value->runtime_binding()->is_reference(0)
+				&& $value->receiver->type_def() instanceof native_field_value
+				&& !Generic_Capabilities::symbolic($value->receiver->type_def()) && self::local_storage($value->type_def())))) {
 			$this->worker_values = false;
 			if (!$this->input($value->receiver)) return false;
 			foreach ($value->arguments as $argument) if (!$this->delivery($argument)) return false;

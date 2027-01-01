@@ -19,8 +19,7 @@ trait Input_Requirements
 		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition
 			|| self::local_storage($type) || !Physical_Storage::owner_offsets($type) || Physical_Storage::binding_position($type, $this->binders) !== null) return;
 		if (!$this->record && ($this->collection || $this->edges || $this->vector_output)) return;
-		$this->whole = false;
-		$this->record ??= new record_projection();
+		$this->require_projection();
 		$this->record->temporary($type, $this->binders);
 		$this->record->owner($type, $this->binders);
 	}
@@ -98,15 +97,18 @@ trait Input_Requirements
 	public function capture_provider(type_definition $type): ?physical_binder
 	{
 		$binder = Physical_Storage::symbolic($type, $this->binders);
-		if ($binder && !$this->record && !$this->collection && !$this->vector_output) {
-			$this->record = new record_projection();
-			// Earlier copies and call edges retain their declaration-relative positions.
-			foreach ($this->relay_slots as $slot) $this->record->snapshot($slot);
-			foreach ($this->required as $slot)
-				$this->record->require_type($this->binders[$slot], $this->binders);
-			$this->whole = false;
-		}
+		if ($binder && !$this->collection && !$this->vector_output) $this->require_projection();
 		return $binder;
+	}
+
+	/** Preserve already published binder demands when a later local or capture needs a descriptor. */
+	private function require_projection(): void
+	{
+		if ($this->record) return;
+		$this->record = new record_projection();
+		foreach ($this->relay_slots as $slot) $this->record->snapshot($slot);
+		foreach ($this->required as $slot) $this->record->require_type($this->binders[$slot], $this->binders);
+		$this->whole = false;
 	}
 
 	/** A lexical borrow uses the original header. A snapshot additionally needs
@@ -255,6 +257,18 @@ trait Input_Requirements
 		}
 		return ($value instanceof ast_continued_comparison || $this->input($value->left))
 			&& $this->input($value->right);
+	}
+
+	/** Source preparation has validated output identity, mutability and consumption. */
+	public function take_input(ast_take_expression $take): bool
+	{
+		$type = $take->input->type_def();
+		if ($payload = self::projected_payload($type)) {
+			$this->owner_use($payload);
+			if (!$this->record || !$this->record->owner($payload, $this->binders)) return false;
+			if ($take->outputs[0] instanceof ast_produced_binding) $this->scratch->reserve();
+		} elseif (!self::local_storage($type)) return $this->missing_input($take);
+		return $this->input($take->input);
 	}
 
 	/** A missing publication is never proof that an operand needs no provider. */

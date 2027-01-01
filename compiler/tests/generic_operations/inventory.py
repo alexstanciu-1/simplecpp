@@ -17,6 +17,11 @@ with inventory.open() as stream:
 # Use the declaration for a method-wide decision. Distinguish narrower decisions
 # in the same scope by source text so an unrelated line insertion is harmless.
 anchors = {
+    'summary.carrier_local': 'self::projected_payload($s->type_def())',
+    'summary.carrier_replacement': 'self::projected_payload($type)',
+    'lowering.carrier_replacement': 'isset($this->projected_payloads[$slot->storage->type])',
+    'lowering.carrier_read': 'operation_requirements::projected_payload($value->checked_result',
+    'lowering.take_payload': '$this->projected_payloads[$slot->storage->type]',
     'call.adapter': 'Shared generic call requires a physical adapter',
     'semantic.worker': 'shared_plan?->worker_values',
     'summary.relay': 'readonly_tail_relay($s)',

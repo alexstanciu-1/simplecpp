@@ -49,6 +49,12 @@ trait Storage_Requirements
 			if (!Mt_Rules::worker_local($s)) $this->worker_values = false;
 			return true;
 		}
+		if ($payload = self::projected_payload($s->type_def())) {
+			$this->owner_use($payload);
+			if (!$this->record || !$this->record->owner($payload, $this->binders)) return false;
+			$this->scratch->reserve();
+			return $this->delivery($s->initializer);
+		}
 		$this->owner_use($s->type_def());
 		if ($worker && $this->record && Physical_Storage::owner_offsets($s->type_def())) {
 			$slot = Physical_Storage::binding_position($s->type_def(), $this->binders);
@@ -134,6 +140,12 @@ trait Storage_Requirements
 	{
 		$local = $s->local_def();
 		$type = $local->type_def();
+		if ($local instanceof ast_local_declaration && $type instanceof nullable_type_definition && self::projected_payload($type)) {
+			// Stage the next carrier and retain the detached owner until publication succeeds.
+			if (!$this->record || ($s->operator && $s->operator !== binary_operator::coalesce)) return false;
+			$this->scratch->reserve(2);
+			return $this->delivery($s->value);
+		}
 		if (!$s->value instanceof ast_name_expression) $this->relay_local($local);
 		if ($local instanceof ast_parameter_declaration && $type instanceof generic_parameter_type) {
 			if (!$type->promises(Generic_Capabilities::ELEMENT)) return Generic_Routes::decline($s, 'element.write_capability', __METHOD__, __LINE__);
@@ -417,6 +429,10 @@ trait Storage_Requirements
 		if ($payload) {
 			if (!$this->record->owner($payload, $this->binders)) return false;
 			$this->scratch->reserve();
+		}
+		if ($this->record && $s->value && self::projected_payload($s->value->type_def()) === $destination) {
+			$s->value->publish_projection(projected_delivery::owner);
+			return $this->record->construct_owner($destination, $this->binders) && $this->delivery($s->value);
 		}
 		// The prepared move already consumed an owned source. Bind its exact carrier payload
 		// without asking for a second copy of the collection.

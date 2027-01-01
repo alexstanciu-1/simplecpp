@@ -153,22 +153,6 @@
             ]
         },
         {
-            "file": "compiler/05_backend/lowering/optional_records.php",
-            "category": "physical",
-            "reason": "Retain the prepared compact record payload for descriptor-based acquisition, header relocation and cancellation cleanup.",
-            "contract": "specs/metaprogramming_contract.md",
-            "fixture": "compiler/tests/generic_operations/shared_collection_carriers.py",
-            "sites": [
-                [
-                    "Lowered_Optional_Records",
-                    "hint",
-                    {
-                        "record_type_definition": 1
-                    }
-                ]
-            ]
-        },
-        {
             "file": "compiler/types/resolution.php",
             "category": "physical",
             "reason": "Check every field of a lexical data record for synchronous transfer and require copy support for a snapshot.",
@@ -24448,6 +24432,54 @@
                 [
                     "Storage_Requirements::call_operation",
                     "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/operation_requirements.php",
+            "category": "physical",
+            "reason": "A closed carrier with a self-contained payload uses ordinary local storage independently of the function result.",
+            "contract": "specs/carrier_slice.md",
+            "fixture": "compiler/tests/generic_operations/shared_carrier_locals.py",
+            "sites": [
+                [
+                    "operation_requirements::local_storage",
+                    "instanceof",
+                    {
+                        "carrier_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/storage_requirements.php",
+            "category": "physical",
+            "reason": "Only nullable projected locals admit replacement or coalescing assignment. Checked results retain their single initialization rule.",
+            "contract": "specs/carrier_slice.md",
+            "fixture": "compiler/tests/generic_operations/shared_carrier_locals.py",
+            "sites": [
+                [
+                    "Storage_Requirements::assignment_operation",
+                    "instanceof",
+                    {
+                        "nullable_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/optional_records.php",
+            "category": "physical",
+            "reason": "Bind each full carrier layout to its exact compact record payload for initialization, extraction and cleanup.",
+            "contract": "specs/carrier_slice.md",
+            "fixture": "compiler/tests/generic_operations/shared_carrier_locals.py",
+            "sites": [
+                [
+                    "Lowered_Optional_Records::projected_carrier_layout",
+                    "hint",
                     {
                         "record_type_definition": 1
                     }

@@ -2384,7 +2384,6 @@
           "Lowered_Elements::element_construct",
           "dispatch",
           {
-            "ast_binary_expression": 1,
             "ast_index_expression": 2
           }
         ],
@@ -29105,13 +29104,6 @@
         ],
         [
           "Scalar_Function_Lowering::block_statements",
-          "context",
-          {
-            "parent": 3
-          }
-        ],
-        [
-          "Scalar_Function_Lowering::block_statements",
           "dispatch",
           {
             "ast_produced_binding": 1,
@@ -39119,6 +39111,109 @@
           "typed",
           {
             "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/blocks.php",
+      "category": "contract",
+      "reason": "A successful take of a closed payload binds ordinary storage. Symbolic payloads require the selected descriptor.",
+      "contract": "specs/carrier_slice.md",
+      "fixture": "compiler/tests/generic_operations/shared_carrier_locals.py",
+      "sites": [
+        [
+          "ast_produced_binding::ordinary_storage",
+          "dispatch",
+          {
+            "ast_take_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "category": "producer",
+      "reason": "Publish the take operand once and reserve a guarded owner only for a newly produced symbolic destination.",
+      "contract": "specs/carrier_slice.md",
+      "fixture": "compiler/tests/generic_operations/shared_carrier_locals.py",
+      "sites": [
+        [
+          "Input_Requirements::take_input",
+          "dispatch",
+          {
+            "ast_produced_binding": 1
+          }
+        ],
+        [
+          "Input_Requirements::take_input",
+          "typed",
+          {
+            "ast_take_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "category": "contract",
+      "reason": "A coalescing expression can deliver an owner when the projected left payload exactly matches its result. The fallback stays lazy.",
+      "contract": "specs/carrier_slice.md",
+      "fixture": "compiler/tests/generic_operations/shared_carrier_locals.py",
+      "sites": [
+        [
+          "record_projection::owner_source",
+          "dispatch",
+          {
+            "ast_binary_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "category": "producer",
+      "reason": "Reserve staging and detached owner storage for replacement of a nullable local after source checks have established writability.",
+      "contract": "specs/carrier_slice.md",
+      "fixture": "compiler/tests/generic_operations/shared_carrier_locals.py",
+      "sites": [
+        [
+          "Storage_Requirements::assignment_operation",
+          "dispatch",
+          {
+            "ast_local_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/elements.php",
+      "category": "producer",
+      "reason": "Select the coalescing producer for an indexed lookup or a projected carrier. Copy the present payload or evaluate the fallback once.",
+      "contract": "specs/carrier_slice.md",
+      "fixture": "compiler/tests/generic_operations/shared_carrier_locals.py",
+      "sites": [
+        [
+          "Lowered_Elements::element_construct",
+          "dispatch",
+          {
+            "ast_binary_expression": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/function.php",
+      "category": "contract",
+      "reason": "Use the producing take and its source type to allocate the correct guarded output for a projected payload, ordinary record or owner.",
+      "contract": "specs/carrier_slice.md",
+      "fixture": "compiler/tests/generic_operations/shared_carrier_locals.py",
+      "sites": [
+        [
+          "Scalar_Function_Lowering::block_statements",
+          "context",
+          {
+            "parent": 4
           }
         ]
       ]

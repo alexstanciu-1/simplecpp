@@ -32,7 +32,9 @@ final class lowered_optional_record
 trait Lowered_Optional_Records
 {
 	private ?lowered_layout $optional_record_result = null;
-	private ?record_type_definition $projected_payload = null;
+	/** Compact payloads by full carrier layout, independent of the function result.
+	 * @var array<string,record_type_definition> */
+	private array $projected_payloads = [];
 	/** Evaluated operands borrowed within one selected operation. @var scalar_place[] */
 	private array $staged_operands /** array<int,scalar_place> */ = [];
 	/** @var array<int,lowered_optional_record> Local optional storage by prepared declaration identity. */
@@ -58,14 +60,16 @@ trait Lowered_Optional_Records
 	private function initialize_optional_record(lowered_optional_record|scalar_place $slot, ast_expression $source, int $conversion /** uint16 */): void
 	{
 		$source = $this->awaited_operand($source);
-		if ($this->projected_payload && $source->type_def() === $this->projected_payload) {
+		$storage = $slot instanceof scalar_place ? $slot : $slot->storage;
+		$payload = $this->projected_payloads[$storage->type] ?? null;
+		if ($payload && $source->type_def() === $payload) {
 			$parts = $slot instanceof scalar_place ? $this->optional_record_parts($slot) : $slot;
 			// Relocation clears the original headers, so their existing cleanup stays valid
 			// even if a finalizer cancels delivery of the pending result.
 			if ($moved = self::moved_source($source)) $owner = $this->reference($moved);
-			elseif ($source instanceof ast_collection_literal) $owner = $this->fresh_owner($this->projected_payload, $source);
+			elseif ($source instanceof ast_collection_literal) $owner = $this->fresh_owner($payload, $source);
 			else $owner = $this->element_acquire($source);
-			$this->function->instructions[] = new lowered_owner_construct($parts->payload, $owner, $this->projected_payload);
+			$this->function->instructions[] = new lowered_owner_construct($parts->payload, $owner, $payload);
 			if ($parts->present) $this->function->store($parts->present, 1);
 			return;
 		}
@@ -79,10 +83,11 @@ trait Lowered_Optional_Records
 	}
 
 	/** A compact owner has fixed geometry. Only its descriptor can copy or retire the storage. */
-	private function projected_carrier_layout(type_definition $type): lowered_layout
+	private function projected_carrier_layout(type_definition $type, record_type_definition $payload): lowered_layout
 	{
 		$name = Lowered_Declarations::optional_record_name($type);
-		$payload = $this->projected_payload;
+		if (isset($this->projected_payloads[$name])) return $this->function->layouts[$name];
+		$this->projected_payloads[$name] = $payload;
 		$header = 'r_' . Lowered_Declarations::symbol($payload->name);
 		$words = [];
 		for ($i = 0; $i < sequence_header::compact->size(); $i += 8) $words['word' . $i] = 'i64';
@@ -111,8 +116,8 @@ trait Lowered_Optional_Records
 	/** Initialize storage and arm cleanup before a callee can publish a result. */
 	private function optional_record_storage(nullable_record_type_definition|aggregate_result_type_definition $type, ast_node $site): lowered_optional_record
 	{
-		if ($this->projected_payload && $this->projected_payload === operation_requirements::projected_payload($type))
-			return $this->optional_record_parts($this->saved_projected_carrier());
+		if ($payload = operation_requirements::projected_payload($type))
+			return $this->optional_record_parts($this->saved_projected_carrier($this->projected_carrier_layout($type, $payload)));
 		return $this->new_optional_record($this->optional_record_layout($type, $site));
 	}
 
@@ -781,7 +786,7 @@ trait Lowered_Optional_Records
 	{
 		$outer = end($this->finalizers);
 		$result = $outer ? $outer->saved : new scalar_place('result', $this->optional_record_result->name);
-		if ($this->projected_payload) $this->resume_projected_carrier($saved, $result);
+		if (isset($this->projected_payloads[$saved->type])) $this->resume_projected_carrier($saved, $result);
 		else $this->copy_optional_record($this->optional_record_parts($result), $this->optional_record_parts($saved), consume: true, fresh: true);
 	}
 
@@ -855,6 +860,16 @@ trait Lowered_Optional_Records
 	{
 		$source = $this->awaited_operand($source);
 		$this->scoped(function () use ($slot, $source, $conversion, $fresh) {
+			if (!$fresh && isset($this->projected_payloads[$slot->storage->type])) {
+				// Finish the fallible construction first. Both relocations are disjoint and nonthrowing.
+				$layout = $this->function->layouts[$slot->storage->type];
+				$next = $this->saved_projected_carrier($layout);
+				$this->initialize_optional_record($next, $source, $conversion);
+				$old = $this->saved_projected_carrier($layout);
+				$this->resume_projected_carrier($slot->storage, $old);
+				$this->resume_projected_carrier($next, $slot->storage);
+				return;
+			}
 			if ($source->completion() === return_behavior::no_continuation) {
 				$this->write_selected_value($slot->storage, $source);
 				return;
@@ -988,15 +1003,15 @@ trait Lowered_Optional_Records
 		bool $assign_payload = false, bool $fresh = false): void
 	{
 		if ($from === $slot) return;
-		if ($fresh && $this->projected_payload && $slot->storage->type === $this->optional_record_result->name) {
+		if ($fresh && ($payload = $this->projected_payloads[$slot->storage->type] ?? null)) {
 			if ($consume) {
 				$this->resume_projected_carrier($from->storage, $slot->storage);
 				return;
 			}
 			$this->begin_flow();
-			$this->short_selection($this->optional_record_presence($from), function () use ($slot, $from) {
-				$owner = $this->copy_leaf($from->payload, $this->projected_payload);
-				$this->function->instructions[] = new lowered_owner_construct($slot->payload, $owner, $this->projected_payload);
+			$this->short_selection($this->optional_record_presence($from), function () use ($slot, $from, $payload) {
+				$owner = $this->copy_leaf($from->payload, $payload);
+				$this->function->instructions[] = new lowered_owner_construct($slot->payload, $owner, $payload);
 				if ($slot->present) $this->function->store($slot->present, 1);
 			}, function () use ($slot, $from) {
 				if ($slot->error) $this->function->define(scalar_opcode::error_assign, [$slot->error, $from->error]);
