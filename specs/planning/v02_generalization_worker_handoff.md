@@ -40,15 +40,21 @@ have explicit outcomes. The baseline appendix is an observation tool.
   escaping reference. The 24 narrow-reference cases in
   [GC15](general_operations.md#gc15--qualification-on-dev002) remain separate.
 
+### G6–G12 follow-up
+
+See [storage effects and qualification](v02_storage_effects.md) for the
+subsequent checked reads, writable iteration and scoped call changes. The
+local checkpoint below predates these changes.
+
 ### Boundaries and remaining work
 
 The handoff cases `invalidating` and `readonly` remain negative. The
 `rhs_fn` and `call` examples still require a saved value until a trustworthy
 call effect is available. The `*_loop_ref` cases require a separate proof
-for borrowing a subfield of a live iteration binding. Holding a reference
-to an element of a shared owner's field for a whole call needs stronger
-alias evidence than a simple field store. Retain the diagnostic in these
-cases. The field loop proof presently covers direct named shared owners
+for borrowing a subfield of a live iteration binding. Checked fields of shared owners can now supply
+a scoped receiver or reference when remaining operands, omitted defaults
+and a direct callee summary prove the borrow. A retained owner alone
+cannot grant this. The field loop proof presently covers direct named shared owners
 and bodies with bounded effects. Unknown helpers and closures remain
 unsupported even when an author knows they will be harmless.
 

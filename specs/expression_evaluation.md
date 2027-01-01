@@ -142,7 +142,10 @@ never silently recreates an erased intermediate entry.
 For an inline place, require evidence that later selectors and the right-hand
 side preserve its storage. A primitive calculation or conversion can fail
 without relocating it. Propagate this evidence through its operands, checked
-reads and lazy selections. A skipped branch is never executed. An operation
+reads and lazy selections. Reading an ordinary scalar field through a checked
+shared owner, or projecting through its collection to read the selected field,
+can preserve the selection. Account for key and destination conversions,
+provider operations and cleanup. A skipped branch is never executed. An operation
 with unknown effects cannot be assumed safe even when its result type is a
 scalar. If safety cannot be established, reject the write. Never restore a
 whole snapshot over live sibling fields. The ordinary readonly, visibility,

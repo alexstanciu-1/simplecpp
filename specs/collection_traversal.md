@@ -130,7 +130,10 @@ named shared owner, as in `foreach ($session->rows as &$row)`. Check field write
 access and retain that owner once through loop exit. This form requires proof that
 the entire body preserves the selected storage, including operations through
 other handles. Scalar and text writes to the selected slot or its inline fields
-can qualify. Reject unproved helper calls, closure calls, owner replacement and
+can qualify. Independent scalar locals may accumulate values from the loop,
+including inside conditional branches. Check their conversions and cleanup
+under the same rule as the element mutation.
+Reject unproved helper calls, closure calls, owner replacement and
 structural changes through any alias. These stricter checks apply to field roots
 even where a named collection below permits a call or capture. Break, return
 and exception unwinding release the retained owner after the last slot use.

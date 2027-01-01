@@ -151,3 +151,73 @@ extra native field checks initially lacked libscpp_llvm_support.a and passed
 after building that local target. Five nested field checks passed across
 PHP, C++, JS, ownership and last-owner paths. Both strict dependency checks
 and style passed. See the [disposition](v02_storage_effects_inventory.md#g11-disposition).
+
+### G12 differential qualification
+
+The final local C++ selection passed all 13 CTest groups. The equivalent
+13 groups passed directly against the refreshed staged LLVM 2 SDK. These
+include 47 projection cases in eight groups per backend, two storage
+comparisons, method and reference edit histories, and the inline-path
+matrix, bounds and edit groups. The staged projection harness verifies
+generated LLVM units with opt-18. Strict type and expression dependency
+checks passed against both publications. The style check passed across
+694 PHP files. No full suite, remote run or full 66-program rerun.
+
+The [projection fixture](../../compiler/tests/writable_projections.py)
+and its sibling groups cover reads, calls, references, ensure, generics,
+loops, roots and missing keys. [Storage comparisons](../../compiler/tests/storage_effects.py)
+also check the owner and saved-value traces, copy isolation, conditional
+argument delivery and a single evaluated string key. [Body edits](../../compiler/tests/storage_call_edits.py)
+compare diagnostics and output products with fresh preparation, protect the
+last successful publication, check unchanged caller identity and verify
+no pending work after repair.
+
+The handoff's 22 probes (16 executions and six restrictions), 14 comparisons
+and five method/missing-key checks are historical observations from the
+reviewer. Individual program manifests were not supplied for those three
+sets. The paired eight local/field programs, selector counters, caller edits,
+alias rereads and missing-key checks exercise the described differences.
+Do not add those reported counts to the current fixture count.
+
+### Original 66 observations
+
+Case mapping reviewed at `7dbd8616a` and supplemented with focused probes at `15cd1b466`. Each brace expands to one case per alternative. Counts refer to distinct appendix programs. Fixture names identify comparable operations in `compiler/tests/`. They do not establish a fresh run of the appendix. The original 33 executions and 33 rejections belong to the merge baseline.
+
+| Appendix cases | Count | Current disposition and focused evidence |
+|---|---:|---|
+| `{vec,field}_{set,compound,post,deep,text}` | 10 | Supported. `writable_inline_paths.py` matrix exercises local and retained field vectors, managed siblings, nested updates and stored results. `inline_vector_field_write.phs` checks nested assignment and selector counts. |
+| `map_{set,compound,post,deep,text}` | 5 | Supported with an existing checked slot. `effects`, `shared-read`, `ensure_managed_record`, `ensure_record` and `shared_managed` cover related keyed operations. Some use string keys or explicit insertion. `missing-int` and `missing-string` require failure without insertion. |
+| `{vec,map}_ref`, `field_ref` | 3 | Supported for exact scoped scalar references. `references` covers local vector and string-key hash. G10 `shared-scalar-selection` covers both shared paths. `alias`, `later-argument` and `shared-reference-unknown` retain lifetime checks. |
+| `{vec,map}_loop_{set,compound,post,deep,text}` | 10 | Supported. `loop-fields` tests both collections, earlier copies, nested assignment, consumed numeric updates and managed replacement. |
+| `field_loop_{set,compound,post,deep,text}` | 5 | Supported for bounded synchronous bodies on a named shared owner. `field_owner`, `independent-local` and `nested-local` cover representative operations. `field_alias_*` rejects replacement, append and unproved calls. |
+| `{vec,map,field}_loop_ref` | 3 | Restricted. Writable iteration grants field writes without a subfield borrow. `loop-field-borrow` checks a nested vector field. The three exact appendix probes rejected on each backend. |
+| `rhs_{literal,arith,branch,local,paren,member}`, `proof_{local_member,test,neg,cast,read_index}` | 11 | Supported by operation. `effects`, `shared-read` and `writable_inline_edits.php` exercise scalar reads, arithmetic, casts, negation, both conditional paths and checked reads. |
+| `rhs_fn`, `call` | 2 | Restricted. A helper used as the RHS lacks selection-survival evidence. G10 scoped invocation summaries do not grant it. `ensure_unstable_rhs` checks a constant-returning helper. |
+| `invalidating`, `readonly` | 2 | Restricted. `writable_inline_edits.php` rejects collection replacement during RHS evaluation and writing through a const reference. |
+| `cb_{inline,local,named}` | 3 | Supported controls. `generic_operations/callbacks.py` compares capture-free callback forms through direct, shared and specialized routes. |
+| `owner`, `temp`, `copy` | 3 | Both backends produced `O:2:0:A`, `V:2:0:A` and `:1:0:A` respectively. |
+| `read`, `arg_{inline,indexed,local,branch}` | 5 | Both backends produced `A:1:0:A` for the field read and `A` for each argument. |
+| `generic`, `saved`, `arg_generic` | 3 | Staged LLVM 2 produced `A:1:0:A`, `A:1:0:A` and `A`. Native C++ rejected all three during descriptor binding, including on the original baseline. |
+| `proof_trap` | 1 | Both produced 0 for 1 divided by 2. This does not exercise a zero divisor. |
+| **Total** | **66** | **47 mapped by operation, seven exact negative controls, nine further paired successes and three backend differences.** |
+
+The 19 exact follow-up comparisons used the appendix sources on staged
+LLVM 2 with numeric support. The resident C++ runner adds its expected
+exit code 8. The 47 operation mappings are not 47 additional executions.
+
+### Separate native transport follow-up
+
+Reproduce with the appendix's `get<Slot>` and the mixed `Slot` containing
+integer, string and nested `Meta`. An ordinary `read` passes. Both direct
+and saved generic results fail at `plan.provider` in the native publication.
+Confirmed on `3fe6ee53f` as well as this branch, including a separate
+current check using the numeric manifest. `generic_call_binding::supplies`
+in `compiler/04_analyze/prepare/generics.php` requires dense-vector transfer
+and value transport. The nested record exceeds the plain-slot guarantee
+in `compiler/types/physical_storage.php`. `Element_Provider::fixed_slot`
+does not supply the mixed managed snapshot either. Qualify copying,
+retirement and descriptor delivery together before widening either gate.
+Keep G5 open for this native transport difference. No silent specialization
+or copy-back workaround was added.
+
+Outside the 66, the handoff reports a native C++ outer layout gap for `hash<hash<Item,string>,string>` with inline records, even for declaration alone. The staged provider admitted it. `ensure_nested_row` and `ensure_nested_storage` exercise other layouts. The ordinary non-generic call binding in a shared generic body is also separate from the shared generic returned-key fixture. Keep these questions and the 24 GC15 narrow-reference cases outside the appendix counts.

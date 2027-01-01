@@ -1572,6 +1572,12 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/writable_projections.py ${case} --sdk ${runtime2_sdk}/current)
     endif()
   endforeach()
+  add_test(NAME compiler_storage_effects_cpp COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_effects.py)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_storage_effects_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_effects.py --sdk ${runtime2_sdk}/current)
+  endif()
   add_test(NAME compiler_projection_call_edits_cpp COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_call_edits.py)
   if(TARGET scpp_runtime2_sdk)
