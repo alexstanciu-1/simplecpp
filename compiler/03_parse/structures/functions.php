@@ -659,6 +659,31 @@ final class ast_job_repetition extends ast_call_expression
 /** Prepared view of an operation on a statically conforming receiver. */
 final class ast_collection_call extends ast_call_expression
 {
+	/** Prepared fact: this synthetic call uses a validated standard observer. */
+	public private(set) bool $observes_receiver = false;
+
+	public function settle_observation(): void
+	{
+		$this->observes_receiver = true;
+	}
+
+	/** The caller already proved the selector expression. Include its bound conversion once. */
+	public function preserves_selection(Storage_Stability $proof): bool
+	{
+		$plan = $this->runtime_binding();
+		if ($plan instanceof prepared_map_lookup) {
+			return $plan->erase_expired === null && $plan->probe->preserves_selection($proof)
+				&& $plan->read->preserves_selection($proof);
+		}
+		return $this->observes_receiver && count($this->arguments) === 1 && $proof->conversion($this->conversion(0));
+	}
+
+	public function reset_preparation(): void
+	{
+		$this->observes_receiver = false;
+		parent::reset_preparation();
+	}
+
 	/** Original syntax retains ownership of both receiver and arguments. @param list<ast_expression> $arguments */
 	protected function attach_call_operands(?ast_expression $receiver, array $arguments): void
 	{

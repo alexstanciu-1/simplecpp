@@ -1753,6 +1753,12 @@ abstract class type_definition
 		return null;
 	}
 
+	/** Scalar copy, update and retirement cannot re-enter application code. */
+	public function has_scalar_storage_effects(): bool
+	{
+		return in_array($this->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean, value_kind::string], true);
+	}
+
 	/** Integer value bits excluding the sign bit. Null means this type has no integer representation. */
 	public function integer_value_bits(): ?int /** ?uint8 */
 	{

@@ -1637,13 +1637,18 @@ final class Preparation
 			$statement->select_write_destination(field_write_selection::before_rhs);
 		} elseif ($statement->target instanceof ast_field_expression && $statement->target->field_access !== null) {
 			$receiver = $statement->target->record_field_root()->field_access;
+			$proof = new Storage_Stability(storage_interval::store, $statement->target);
 			$retain = $receiver === record_access::checked_shared
-				&& ($before !== $this->suspension_count || !$statement->value->preserves_inline_storage());
+				&& ($before !== $this->suspension_count || !$statement->value->observe_storage($proof)
+					|| !$proof->conversion($statement->conversion()));
 			if ($type->scalar_kind() !== null) {
 				$statement->target->select_write_destination($retain || $statement->write_selection === field_write_selection::retain_before_rhs
 					? field_write_selection::retain_before_rhs : field_write_selection::before_rhs);
-			} elseif ($retain && $statement->write_selection === field_write_selection::after_rhs) {
-				$statement->select_write_destination(field_write_selection::retain_before_rhs);
+			} elseif ($statement->write_selection === field_write_selection::after_rhs) {
+				if ($retain) $statement->select_write_destination(field_write_selection::retain_before_rhs);
+				elseif ($receiver === record_access::inline || $receiver === record_access::checked_inline) {
+					$statement->select_write_destination(field_write_selection::before_rhs);
+				}
 			}
 		}
 		if ($initializing_field !== null) $this->constructor_initialization->states[$initializing_field->short_name] = 1;
@@ -2352,7 +2357,7 @@ final class Preparation
 		while ($base instanceof ast_field_expression && $base->field_access === record_access::inline) $base = $base->receiver;
 		if ($base instanceof ast_index_expression) {
 			if (!$this->prepare_inline_slot($base)) return false;
-			if (!$entry->index->observe_storage(new Storage_Stability(storage_interval::selection, $base))) {
+			if (!$entry->observe_selector(new Storage_Stability(storage_interval::selection, $base))) {
 				throw new diagnostic($entry->source(), $entry->index->byte_start(), 'Cannot prove the selected collection element survives the next index');
 			}
 		} elseif ($base instanceof ast_field_expression && in_array($base->field_access,
@@ -3699,7 +3704,7 @@ final class Preparation
 			if ($owner?->field_access === record_access::checked_unique && !$this->stable_operand($syntax->index)) {
 				$this->with_unique_borrow($owner->receiver, $syntax, fn() => $this->prepare_index_read($syntax, $initializing, $use));
 			} else $this->prepare_index_read($syntax, $initializing, $use);
-			if (self::checked_indexed_read($syntax) && ($syntax->type_def()->scalar_kind() !== null
+			if (self::checked_indexed_read($syntax) && ($syntax->type_def()->has_scalar_storage_effects()
 				|| Element_Provider::writable_product($syntax->type_def()))) $syntax->settle_stable_read();
 			return;
 		}
@@ -6012,6 +6017,9 @@ final class Preparation
 					}
 					$this->source_call($call, $symbol, $method, $initializing,
 						called: $static && !$static_interface ? $record->declaration : null, inferred: $inferred, binding: $binding);
+					if (!$static && $observes && $call instanceof ast_collection_call && Collection_Roles::standard($record, 0)) {
+						$call->settle_observation();
+					}
 					if (!$static && !$observes && $call->receiver_access === record_access::inline && !$call instanceof ast_collection_call) {
 						$this->prepare_inline_method_receiver($call, $method, $receiver);
 					}
@@ -6371,6 +6379,7 @@ final class Preparation
 		}
 		if ($root === record_access::checked_shared) $this->require_projection_call($call);
 		$proof = new Storage_Stability(storage_interval::invocation, $receiver);
+		$this->check_borrow_defaults($call, $method, $proof);
 		foreach ($call->arguments as $index => $argument) {
 			$slot = $call->named->slots[$index] ?? $index;
 			if (!$proof->value($argument) || !$proof->conversion($call->conversion($index))
@@ -7286,6 +7295,7 @@ final class Preparation
 				if (self::projection_root($leaf) === record_access::checked_shared) $shared = true;
 			}
 			if ($shared) $this->require_projection_call($call);
+			$this->check_borrow_defaults($call, $function, $proof);
 			foreach ($call->arguments as $index => $argument) {
 				if ($index === $selected) continue;
 				$slot = $call->named->slots[$index] ?? $index;
@@ -7385,6 +7395,21 @@ final class Preparation
 	{
 		if (!$value->type_def()->signed_word_scalar()) {
 			throw new diagnostic($value->source(), $value->byte_start(), $message);
+		}
+	}
+
+	/** Omitted defaults execute after selection too, including holes left by named arguments. */
+	private function check_borrow_defaults(ast_invocation_expression $call, ast_function_declaration $target, Storage_Stability $proof): void
+	{
+		if (count($call->arguments) === count($target->parameters)) return;
+		$supplied = $call->named->slots ?? array_keys($call->arguments);
+		foreach ($target->parameters as $slot => $parameter) {
+			if (in_array($slot, $supplied, true)) continue;
+			$value = $parameter->effective_default();
+			if ($value === null || !$proof->value($value) || !$proof->conversion($parameter->default_conversion())) {
+				throw new diagnostic($call->source(), $call->byte_start(),
+					'Cannot prove the selected element survives the call while evaluating a default argument');
+			}
 		}
 	}
 

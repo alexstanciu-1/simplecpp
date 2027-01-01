@@ -29,6 +29,12 @@ final class generic_parameter_type extends type_definition
 		return ($this->flags & $flag) === $flag;
 	}
 
+	/** An Integer binder supplies scalar operations even when its physical word is unknown. */
+	public function has_scalar_storage_effects(): bool
+	{
+		return $this->promises(Generic_Capabilities::INTEGER);
+	}
+
 	public function has_hash_policy(): bool
 	{
 		return $this->promises(Generic_Capabilities::HASH_KEY);

@@ -65,6 +65,10 @@ function check_integer_body(ast_function_declaration $function, type_definition 
 		throw new \RuntimeException("Incorrect $type->name destination or cast conversion");
 	}
 	// The same proof consumes symbolic, substituted and ordinary operands. Failure stops this query only.
+	$trial = new Storage_Stability(storage_interval::store, $word_local);
+	if (!$trial->value($same->initializer) || !$trial->effect(storage_effect::write, $same)) {
+		throw new \RuntimeException('Integer guarantee lost for ' . $function->short_name);
+	}
 	$proof = new Storage_Stability(storage_interval::store, $same);
 	if (!$same->initializer->observe_storage($proof) || !$proof->conversion($checked)
 		|| !$proof->effect(storage_effect::write, $word_local) || $proof->effect(storage_effect::write, $same)
@@ -74,7 +78,7 @@ function check_integer_body(ast_function_declaration $function, type_definition 
 	foreach ([storage_effect::replace, storage_effect::structural_change, storage_effect::release, storage_effect::reenter,
 		storage_effect::escape, storage_effect::suspend, storage_effect::unknown] as $hazard) {
 		$guard = new Storage_Stability(storage_interval::reference, $a);
-		if ($guard->effect($hazard, $b) || $guard->conflict !== $hazard) {
+		if ($guard->effect($hazard, $b) || $guard->conflict !== $hazard || $guard->conversion($id)) {
 			throw new \RuntimeException('Lost borrow conflict ' . $hazard->name);
 		}
 	}

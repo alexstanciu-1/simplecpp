@@ -137,3 +137,17 @@ scalar references, both conditional destinations, unknown bodies and remaining
 argument rejection. Both callee edit sequences failed and recovered identically
 to fresh compilation with the unchanged caller retained on both publications.
 Nested calls remain conservative. The summary does not follow a call graph.
+
+### G11
+
+Resolved the review findings on omitted constructor defaults, symbolic
+Integer locals, key and position conversion, and the remaining lowering
+override for a field destination. The five focused groups ran 35 cases per
+backend. Inline matrix, bounds and edits passed. Generic projection checks
+reported 10 shared bodies and 20 explicit specializations on each backend
+with no implicit instances. Provider composition, hybrid publication including
+forwarded observer mutation, descriptor and semantic checks passed. The two
+extra native field checks initially lacked libscpp_llvm_support.a and passed
+after building that local target. Five nested field checks passed across
+PHP, C++, JS, ownership and last-owner paths. Both strict dependency checks
+and style passed. See the [disposition](v02_storage_effects_inventory.md#g11-disposition).

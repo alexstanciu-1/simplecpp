@@ -19310,8 +19310,7 @@
                         "hash_type_definition": 1,
                         "nullable_record_type_definition": 1,
                         "published_collection_optional": 1,
-                        "record_handle_definition": 1,
-                        "record_type_definition": 3,
+                        "record_type_definition": 2,
                         "type_exception": 1,
                         "type_vector_bool_t": 1
                     }

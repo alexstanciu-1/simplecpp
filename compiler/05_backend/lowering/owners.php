@@ -279,12 +279,6 @@ trait Lowered_Owners
 			$scalar => $this->word_operand($type, $statement->value, $statement->conversion),
 			default => $this->value($statement->value),
 		};
-		$base = $target;
-		while ($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_type_definition) $base = $base->receiver;
-		if ($selection === field_write_selection::after_rhs
-			&& !($base instanceof ast_field_expression && $base->receiver->type_def() instanceof record_handle_definition)) {
-			$selection = field_write_selection::before_rhs;
-		}
 		$this->with_field_write_destination($target, $selection, function (\Closure $destination) use ($rhs) {
 			$value = $rhs();
 			$this->function->store($destination(), $value);

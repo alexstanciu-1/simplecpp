@@ -713,7 +713,7 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 	/** Reading a scalar field through a checked owner cannot retire the owner. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return ($this->field_access === record_access::inline || $this->type_def?->scalar_kind() !== null)
+		return ($this->field_access === record_access::inline || $this->type_def?->has_scalar_storage_effects())
 			&& $this->observe_receiver($proof);
 	}
 

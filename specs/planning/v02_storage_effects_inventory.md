@@ -81,3 +81,37 @@ Paths below are relative to `compiler/05_backend/`. Unprefixed PHP files are in 
 | G10 | `methods.php` `with_present_receiver`, `inline_receiver`, `method_call`; `calls.php` `bound_call`, `emit_bound_call`, `arguments`; `selection.php` `selected_reference`; `runtime_calls.php` `runtime_call` | **Prepared decisions with separate physical consumers.** Scoped elements and field `call_borrow` take distinct branches before generic delivery. The selected reference projects only the chosen leaf. Native ABI, collection and borrowed-slot adapters have separate argument paths. Compare named argument order, a skipped nullsafe suffix, exact field width, a relocating later argument and a throwing call. A stable value read alone cannot justify a mutable reference. |
 | G11 | `emit_cpp/function.php` `steps`; `emit_cpp/sequences.php` `sequence_instruction`; `emit_cpp/generics.php` `leaf`; `emit_cpp/folding.php` `fold` | **Physical implementation and optional folding.** Audit typed versus erased record payload references, fixed versus address-valued keys, checked selection and loop bindings. Compare with folding disabled for side-effect count and order. |
 | G11 | `emit_llvm_2/renderer.php` `operation`, `record_projection`, `reusable_scratch`; `emit_llvm_2/buffers.php` `leaf`, `ordinary_buffer_leaf`, `sequence` | **Physical implementation and optional scratch reuse.** Verify descriptor offset, stride, list versus map failure and cleanup before reuse. LLVM 2 has no direct handlers named `lowered_hash_slot`, `lowered_hash_binding` or `lowered_vector_binding` in this tree. Trace the actual published provider IR before claiming parity. Handlers in `emit_llvm/function.php` establish only the other renderer's coverage. |
+
+## G11 disposition
+
+* **Moved to producers.** The field and index observations, checked key
+  conversion and bound observer status, storage conversion and mutation
+  observation replace the recursive Boolean overrides and writable statement
+  classifiers. The compatibility entry point remains for early unique-owner
+  guarding and semantic probes. The direct store order is selected in
+  preparation. Lowering no longer walks record classes to override it.
+* **Kept as different requirements.** Early guards, permissions, receiver
+  retention, scoped call checks, lookup presence, last-use transfer, native
+  width, value copying, cleanup, source ordering and worker safety are separate
+  obligations. The read-only loop fast path and stable reader, binary and
+  snapshot optimizations may decline when they lack evidence. The legacy
+  stable_cpp_operand helper has no active lower_cpp_store call in this backend.
+* **Call boundary.** Checked shared projections require an observed callee
+  body. A summary cannot authorize a different caller's omitted arguments.
+  Prove each unsupplied default and conversion separately. The direct caller
+  retains its site, the callee publishes its summary and the coordinator
+  rechecks live sites after implementation settlement. Unknown calls, escape,
+  lifetime-changing cleanup and suspension do not gain permission.
+* **Capabilities.** A symbolic Integer supplies scalar effects through its
+  constraint. Element alone does not. A standard role or profile identifies
+  a checked observer and its bound key conversion. A nonmutating method on an
+  arbitrary authored type alone cannot establish that guarantee. Direct and
+  forwarded mutations of an observed hybrid capacity operation are negative
+  controls. Installed role checks, SDK position validation and sparse traversal
+  checks stay at their publication boundaries.
+* **Representations.** Lowering normalizes position and guards the live
+  collection leaf. LLVM 2 uses checked buffer slots or sequence selection
+  with geometry and descriptor stride. C++ generic leaves use the descriptor
+  stride. Physical offsets, layout and scratch reuse stay in those backends.
+  Native hash IR and staged collection IR need not use the same opcode.
+  No implicit specialization was seen in the paired generic projection test.

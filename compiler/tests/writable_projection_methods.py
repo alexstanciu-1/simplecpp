@@ -42,10 +42,13 @@ $v[0]->clearNodes($v);
 return 8;
 """
     shared = """
+class Option { public function __construct() { echo "C"; } }
 struct Row {
     public int $n=1;
     public function bump():int { $this->n++; return $this->n; }
     public function add(int $amount):void { $this->n+=$amount; }
+    public function extra(int $step=1):void { $this->n+=$step; }
+    public function withDefault(Option $option=new Option()):void { $this->n++; }
     public function indirect():void { helper(); $this->n++; }
 }
 class Session { public vector<Row> $rows; public hash<Row,string> $map; }
@@ -87,6 +90,17 @@ echo $alias->rows[0]->n,$alias->map["k"]->n;
 choose(false,$s);
 echo $alias->rows[0]->n,$alias->map["k"]->n;
 return 8;""", b"12122"),
+        ("scalar-default", shared + """
+$s->rows[0]->extra();
+echo $s->rows[0]->n;
+return 8;""", b"2"),
+        ("constructor-default", shared + """
+$s->rows[0]->withDefault();
+return 8;""", "while evaluating a default argument"),
+        ("reference-default", shared + """
+function withDefault(Row &$row,Option $option=new Option()):void { $row->n++; }
+withDefault($s->map["k"]);
+return 8;""", "while evaluating a default argument"),
         ("shared-method-unknown", shared + """
 $s->rows[0]->indirect();
 return 8;""", "survives the call"),

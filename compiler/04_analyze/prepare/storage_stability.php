@@ -39,7 +39,7 @@ final class Storage_Stability
 	/** Conversions participate even when the operand itself was an ordinary read. */
 	public function conversion(int $operation /** uint16 */): bool
 	{
-		return value_conversion::preserves_inline_storage($operation) || $this->effect(storage_effect::unknown);
+		return $this->conflict === null && (value_conversion::preserves_inline_storage($operation) || $this->effect(storage_effect::unknown));
 	}
 
 	/** A detached scalar value requires no authored retirement at the end of its scope. */
@@ -62,6 +62,6 @@ final class Storage_Stability
 	/** STATIC METHODS */
 	public static function plain(type_definition $type): bool
 	{
-		return in_array($type->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean, value_kind::string], true);
+		return $type->has_scalar_storage_effects();
 	}
 }

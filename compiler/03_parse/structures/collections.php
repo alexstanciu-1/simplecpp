@@ -171,7 +171,15 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 
 	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return $this->stable_read && $this->receiver->observe_receiver($proof) && $this->index->observe_storage($proof);
+		return $this->stable_read && $this->receiver->observe_receiver($proof) && $this->observe_selector($proof);
+	}
+
+	/** The checked native operation has no provider call. A bound observer also converts the saved key. */
+	public function observe_selector(Storage_Stability $proof): bool
+	{
+		return $this->index->observe_storage($proof)
+			&& ($this->collection_call === null || $this->collection_call->preserves_selection($proof))
+			&& ($this->position_probe === null || $this->position_probe->preserves_selection($proof));
 	}
 
 	/** Retire indexed access and writable element facts before preparing this expression again. */

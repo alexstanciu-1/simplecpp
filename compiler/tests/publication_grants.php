@@ -108,6 +108,13 @@ foreach (['int', null, 'string', 'int'] as $reserve) {
 	if ($reserve === null) hybrid_grant($source, null, 'return $v->capacity();');
 }
 
+// A published read operation must preserve its receiver even when it forwards the mutation.
+foreach (['$this->items->clear()', '$this->clear()'] as $mutation) {
+	$changed = str_replace('return $this->items->capacity();', $mutation . '; return 0;', $source, $matches);
+	if ($matches !== 1) throw new \RuntimeException('Expected one vector capacity observer');
+	check_grant(fn() => hybrid_grant($changed, 'int', 'return $v->capacity();'), 'read-only collection operation');
+}
+
 // A private source publication masks the default metadata grant for the same spelling.
 foreach ([true, false, true] as $owned) {
 	check_grant(fn() => hybrid_grant($source, 'int', '$calls vector<function<int()>>; return 0;', $owned),
