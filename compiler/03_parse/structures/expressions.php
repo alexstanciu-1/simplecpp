@@ -780,6 +780,11 @@ final class ast_update_expression extends ast_expression implements prepared_mut
 		parent::reset_preparation();
 		$this->update->reset_preparation();
 	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this->type_def !== null && Storage_Stability::plain($this->type_def) && $this->mutation()->observe_storage($proof);
+	}
 }
 
 /** A numeric field write with an independent value snapshot, e.g. ($point->x += 2). */
@@ -803,6 +808,11 @@ final class ast_property_write_expression extends ast_expression implements prep
 	{
 		$this->settle_value($this->write->target->type_def(), null);
 		if ($this->write->continues_destination()) $this->select_access(expression_access::replaceable);
+	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this->type_def !== null && Storage_Stability::plain($this->type_def) && $this->mutation()->observe_storage($proof);
 	}
 }
 
@@ -844,5 +854,10 @@ final class ast_condition_assignment extends ast_expression implements prepared_
 		parent::reset_preparation();
 		$this->write = null;
 		$this->conversion = null;
+	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this->type_def !== null && Storage_Stability::plain($this->type_def) && $this->mutation()->observe_storage($proof);
 	}
 }

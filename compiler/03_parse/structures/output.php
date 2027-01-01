@@ -48,12 +48,15 @@ final class prepared_text_format
  */
 final class ast_echo_statement extends ast_statement
 {
+	/** PROPERTIES */
 	/** Native owning syntax children, in output order. @var ast_expression[] */
 	public private(set) array $values /** list<ast_expression> */;
 
+	/** PREP FACTS */
 	/** Prepared fact: formatting plans in operand order, empty before preparation. @var prepared_text_format[] */
 	public private(set) array $text_formats /** list<prepared_text_format> */ = [];
 
+	/** CONSTRUCTOR */
 	/**
 	 * @param ast_expression[] $values
 	 * $start: token position.
@@ -67,6 +70,7 @@ final class ast_echo_statement extends ast_statement
 		$this->attach_children($values);
 	}
 
+	/** METHODS */
 	public function add_text_format(prepared_text_format $format): void
 	{
 		$this->text_formats[] = $format;
@@ -75,5 +79,13 @@ final class ast_echo_statement extends ast_statement
 	public function reset_preparation(): void
 	{
 		$this->text_formats = [];
+	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		foreach ($this->values as $i => $value) {
+			if ($this->text_formats[$i]->formatter || !$proof->value($value)) return false;
+		}
+		return true;
 	}
 }

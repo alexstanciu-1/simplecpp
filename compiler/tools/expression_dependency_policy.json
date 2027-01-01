@@ -36872,88 +36872,6 @@
           {
             "ast_foreach_statement": 1
           }
-        ],
-        [
-          "Iteration_Observation::element_write",
-          "typed",
-          {
-            "ast_statement": 1,
-            "ast_writable_element": 1
-          }
-        ],
-        [
-          "Iteration_Observation::element_write",
-          "dispatch",
-          {
-            "ast_field_assignment": 1,
-            "ast_property_compound": 1,
-            "ast_property_update": 1,
-            "ast_field_expression": 1,
-            "ast_name_expression": 1,
-            "ast_update_statement": 1
-          }
-        ],
-        [
-          "Iteration_Observation::element_write",
-          "access",
-          {
-            "field_access": 1
-          }
-        ],
-        [
-          "Iteration_Observation::element_write",
-          "static",
-          {
-            "ast_assignment_statement": 1,
-            "ast_update_statement": 1
-          }
-        ],
-        [
-          "Iteration_Observation::element_write",
-          "context",
-          {
-            "parent": 1
-          }
-        ],
-        [
-          "Iteration_Observation::stable_value",
-          "typed",
-          {
-            "ast_expression": 1,
-            "ast_writable_element": 1
-          }
-        ],
-        [
-          "Iteration_Observation::stable",
-          "dispatch",
-          {
-            "ast_writable_element": 2
-          }
-        ],
-        [
-          "Iteration_Observation::field_statement",
-          "typed",
-          {
-            "ast_statement": 1,
-            "ast_writable_element": 1
-          }
-        ],
-        [
-          "Iteration_Observation::field_statement",
-          "dispatch",
-          {
-            "ast_return_statement": 1,
-            "ast_throw_statement": 1,
-            "ast_new_expression": 1,
-            "ast_echo_statement": 1
-          }
-        ],
-        [
-          "Iteration_Observation::field_statement",
-          "static",
-          {
-            "ast_local_declaration": 1
-          }
         ]
       ]
     },
@@ -37300,6 +37218,68 @@
           {
             "key_write_root": 1,
             "field_access": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_stability.php",
+      "category": "contract",
+      "reason": "Compare a protected occurrence or binding with the exact writable iteration value, its visible key and independent local storage. A reference alias cannot claim disjointness.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projections.py",
+      "sites": [
+        [
+          "Storage_Stability::value",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Storage_Stability::payload",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Storage_Stability::payload",
+          "access",
+          {
+            "reference_origin": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/structs.php",
+      "category": "contract",
+      "reason": "Prove field loop stability by following the retained owner and iteration binding through statement effects. Unproven calls and structural changes cannot keep a borrowed address.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_roots.py",
+      "sites": [
+        [
+          "ast_field_expression::observe_write",
+          "access",
+          {
+            "field_access": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/blocks.php",
+      "category": "contract",
+      "reason": "Prove field loop stability by following the retained owner and iteration binding through statement effects. Unproven calls and structural changes cannot keep a borrowed address.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_roots.py",
+      "sites": [
+        [
+          "ast_throw_statement::observe_storage",
+          "dispatch",
+          {
+            "ast_new_expression": 1
           }
         ]
       ]

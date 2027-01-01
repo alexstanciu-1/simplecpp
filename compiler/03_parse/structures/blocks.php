@@ -115,6 +115,15 @@ final class ast_if_arm extends ast_branch_arm
 /** The ordered branches of an if statement. */
 final class ast_if_statement extends ast_branch_statement
 {
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		foreach ($this->arms as $arm) {
+			if ($arm->condition && !$proof->value($arm->condition)) return false;
+			if (!$arm->body->observe_storage($proof)) return false;
+		}
+		return true;
+	}
 }
 
 /** A case or default label and its statement body. */
@@ -245,6 +254,15 @@ final class ast_throw_statement extends ast_statement
 		parent::__construct($operation->start, $end);
 		$this->operation = $operation;
 		$operation->attach($this, observe: true);
+	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		$exception = $this->operation->operand;
+		// Only the direct exception factory is inert. Descendants can have authored constructors.
+		return $this->operation->conversion === value_conversion::identity && $exception instanceof ast_new_expression
+			&& Resolved_Value::shared_payload($exception->type_def()) === null
+			&& count($exception->arguments) === 1 && $proof->value($exception->arguments[0]);
 	}
 }
 

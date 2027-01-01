@@ -6,8 +6,10 @@ namespace scpp\compiler;
 /** One transient proof per protected selection. Never retain facts across preparation revisions. */
 final class Storage_Stability
 {
+	/** PROPERTIES */
 	public private(set) ?storage_effect $conflict = null;
 
+	/** CONSTRUCTOR */
 	public function __construct(
 		public private(set) storage_interval $interval,
 		private ast_expression|ast_local_binding|null $protected = null
@@ -15,6 +17,7 @@ final class Storage_Stability
 	{
 	}
 
+	/** METHODS */
 	/** Disjoint ordinary locals cannot denote an enclosing collection or an escaped reference slot. */
 	public function effect(storage_effect $effect, ?ast_local_binding $binding = null): bool
 	{
@@ -24,7 +27,7 @@ final class Storage_Stability
 			if ($this->interval === storage_interval::iteration && $this->protected instanceof ast_writable_element
 				&& ($binding === $this->protected || $binding === $this->protected->parent->key)) return true;
 			if ($binding::class === ast_local_declaration::class && $binding !== $this->protected
-				&& $binding->type_def()->scalar_kind() !== null) return true;
+				&& self::plain($binding->type_def())) return true;
 		}
 		$this->conflict = $effect;
 		return false;
@@ -34,5 +37,24 @@ final class Storage_Stability
 	public function conversion(int $operation /** uint16 */): bool
 	{
 		return value_conversion::preserves_inline_storage($operation) || $this->effect(storage_effect::unknown);
+	}
+
+	/** A detached scalar value requires no authored retirement at the end of its scope. */
+	public function value(ast_expression $value): bool
+	{
+		return self::plain($value->type_def()) && $value->observe_storage($this);
+	}
+
+	/** The slot and its visible key are writable for this iteration only. */
+	public function payload(ast_expression $receiver): bool
+	{
+		$origin = $receiver->reference_origin();
+		return $origin !== null && $this->effect(storage_effect::write, $origin);
+	}
+
+	/** STATIC METHODS */
+	public static function plain(type_definition $type): bool
+	{
+		return in_array($type->scalar_kind(), [value_kind::integer, value_kind::floating, value_kind::boolean, value_kind::string], true);
 	}
 }

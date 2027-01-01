@@ -727,6 +727,14 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 		return $this->receiver->observe_receiver($proof) && $proof->effect(storage_effect::read);
 	}
 
+	/** A field mutation stays inside the selected payload only through inline projections. */
+	public function observe_write(Storage_Stability $proof): bool
+	{
+		$root = $this->record_field_root();
+		return Storage_Stability::plain($this->type_def()) && $root->field_access === record_access::inline
+			&& $proof->payload($root->receiver);
+	}
+
 	/** Use the written declaration when available, including generic arguments. */
 	public function diagnostic_field(): string
 	{
@@ -895,6 +903,11 @@ final class ast_field_assignment extends ast_statement
 	public function select_write_destination(field_write_selection $selection): void
 	{
 		$this->write_selection = $selection;
+	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this->target->observe_write($proof) && $proof->value($this->value) && $proof->conversion($this->conversion());
 	}
 }
 

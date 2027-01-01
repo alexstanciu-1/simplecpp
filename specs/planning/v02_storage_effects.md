@@ -114,3 +114,13 @@ ensure and generic groups passed, including invalidating RHS controls.
 Rechecked effects, ensure and inline matrix, bounds and edits after moving
 the branch proof behind conversion selection. The handoff loop and method
 rejections are still present at this gate.
+
+### G9
+
+Writable field loops now observe statements and consumed mutations through
+the same proof. Removed the three writable statement and value classifiers.
+Read-only optimization remains separate. Roots, loop and effects passed
+on both backends (20 cases each), including 3:2 before owner destruction,
+nested accumulation, continue, keyed access, alias append and replacement,
+setter restrictions, callbacks and exceptional exits. Both strict dependency
+scans, generic semantic checks and PHP style passed.

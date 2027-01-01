@@ -1476,6 +1476,11 @@ final class ast_return_statement extends ast_statement
 	{
 		$this->conversion = null;
 	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return !$this->value || ($proof->value($this->value) && $proof->conversion($this->conversion()));
+	}
 }
 
 /** A provider selects the concrete function during preparation. Host expressions own its arguments. */

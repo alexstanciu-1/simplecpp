@@ -320,6 +320,11 @@ final class ast_append_statement extends ast_statement
 		$this->conversion = null;
 		$this->prepared_root = null;
 	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $proof->effect(storage_effect::structural_change);
+	}
 }
 
 /** Keyed store, e.g. values["count"] = 8; owns syntax and retains the approved value conversion. */

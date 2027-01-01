@@ -45,6 +45,19 @@ return 8;"""
     protected = model.replace('public vector', 'public private(set) vector')
     access = '$s=new Session();' + loop('$item->n=9;')
     return [
+        ("independent-local", base + """
+$z=2;
+foreach ($s->rows as &$it) { $z+=$it->n; $it->n++; }
+echo $z,":",$alias->rows[0]->n;
+return 8;""", b"3:2D"),
+        ("nested-local", base + """
+$z=0;
+foreach ($s->rows as &$it) {
+    $old=$it->n;
+    if ($old>0) { $z+=$old; $it->n+=$z; continue; }
+}
+echo $z,":",$s->rows[0]->n;
+return 8;""", b"1:2D"),
         ("field_owner", base + live, b"12:retained value:2|5:5|7D"),
         ("field_hash", keyed, b"12:retained value:2|5:5|7D"),
         ("field_readonly", readonly + access, "Cannot modify readonly property"),

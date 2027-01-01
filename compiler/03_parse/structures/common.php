@@ -420,6 +420,11 @@ class ast_local_declaration extends ast_statement implements ast_local_binding
 		return $this->type_reference->start;
 	}
 
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this::class === self::class && Storage_Stability::plain($this->type_def())
+			&& $proof->value($this->initializer) && $proof->conversion($this->initialization());
+	}
 }
 
 /** Statement-scoped original RHS, inaccessible by a source identifier. */
@@ -738,6 +743,19 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 		$this->left_conversion = value_conversion::identity;
 		$this->write_back = value_conversion::identity;
 	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this->binding !== null && $this->selected === null && $this->branches === null
+			&& Storage_Stability::plain($this->binding->type_def())
+			&& $proof->effect(storage_effect::write, $this->binding) && $this->observe_calculation($proof);
+	}
+
+	protected function observe_calculation(Storage_Stability $proof): bool
+	{
+		return $proof->conversion($this->left_conversion) && $proof->value($this->value)
+			&& $proof->conversion($this->conversion()) && $proof->conversion($this->write_back);
+	}
 }
 
 /** Property compound, e.g. $p->x += 1; the target retains the selected field or static property. */
@@ -760,6 +778,11 @@ final class ast_property_compound extends ast_assignment_statement
 	public function continues_destination(): bool
 	{
 		return true;
+	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this->target->observe_write($proof) && $this->observe_calculation($proof);
 	}
 }
 
@@ -801,6 +824,13 @@ class ast_update_statement extends ast_storage_write
 	{
 		return !$this->postfix;
 	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this->binding !== null && $this->selected === null && $this->branches === null
+			&& Storage_Stability::plain($this->binding->type_def())
+			&& $proof->effect(storage_effect::write, $this->binding);
+	}
 }
 
 /** A discarded numeric update with a writable property target, e.g. ++$p->x. */
@@ -815,5 +845,10 @@ final class ast_property_update extends ast_update_statement
 		$this->target = $target;
 		if ($selection !== null) $this->attach($selection, observe: true);
 		else $target->attach($this, observe: true);
+	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this->target->observe_write($proof);
 	}
 }

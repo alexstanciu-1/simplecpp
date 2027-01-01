@@ -762,6 +762,11 @@ abstract class ast_storage_root extends ast_index_path
 	{
 		return receiver_lifetime::slot;
 	}
+
+	public function observe_write(Storage_Stability $proof): bool
+	{
+		return $proof->effect(storage_effect::unknown);
+	}
 }
 
 /** Integer or string literal supplying an enum backing value or a destructuring key. */
