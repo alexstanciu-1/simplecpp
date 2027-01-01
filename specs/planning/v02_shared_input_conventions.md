@@ -255,3 +255,39 @@ The two-slot variant works. Explicitly specializing the outer merge
 cannot supply the missing inner provider. Keep the 4,120-byte control
 and the 136-byte shared rollback checks in runtime_2/hash_checks.py.
 Any support for larger rows needs a separate staging and cleanup proof.
+
+## Supplemental standalone qualification
+
+The standalone sanitizer run is separate from the green SG34 matrices.
+It reached 389 instrumented executables before a missing host dependency
+prevented the nullable catalog fixture from invoking its publisher.
+After staging compiler/host with the copied metadata, all three catalog
+tests passed locally and on dev002. The nullable text group passed 19
+ordinary and four transformed sanitizer executions. The resumed run
+reached shared_root_throw. Its injected allocation failure must cover
+both the defining module and the caller's available_externally copy.
+With both copies covered, the ordinary and injected sanitizer checks
+passed and preserved the old value.
+
+The next standalone group, collection_names, stopped at the following
+pre-existing name collision in shared method preparation. Reproduced
+on 542096bb6 and 39513cd7d in a two-source app with general_api enabled.
+
+```php
+// helper.phs
+data struct RuntimeVector<T> {
+    public T $item;
+    public function size():int {return 77;}
+}
+// main.phs
+$p RuntimeVector<int>;
+$v vector<int> = [31];
+echo $p->size(), "|", $v[0];
+```
+
+The expected output is 77|31. Generic_Record_Methods::share reports
+method.summary for size. Changing the application type to Counter or
+the method to probe, or explicitly specializing the method, gives
+77|31. Preserve the original test. Investigate method identity and
+summary publication with compatibility names separately. The rest of
+the standalone suite has no green result from this run.

@@ -1019,7 +1019,8 @@ def shared_root_throw(case, verify_ir, work, module):
             return start+separator+body.replace('%owner = call ptr @malloc(i64 %size)',
                                                  '%owner = inttoptr i64 0 to ptr',1)
 
-        verify_ir('shared_root_throw',1,'the old value stays independently owned',FAILURE,fail_root_acquisition)
+        # Both the defining unit and the caller can execute a copy of the shared body.
+        verify_ir('shared_root_throw',1,'the old value stays independently owned',FAILURE,fail_root_acquisition,provider=None)
     finally:
         module['sources']=previous_sources
         helper.unlink()
