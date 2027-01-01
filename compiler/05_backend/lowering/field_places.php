@@ -34,7 +34,11 @@ trait Lowered_Field_Places
 	/** Attach the private signature to ordinary local and field bindings. */
 	private function bind_places(ast_function_declaration $fn, record_projection $projection): void
 	{
+		$inputs = $this->function->signature->inputs;
+		if (count($inputs) !== count($projection->places)) throw new \LogicException('Projected signature and place counts disagree');
 		foreach ($projection->places as $i => [$source, $field]) {
+			if (($inputs[$i] ?? null) !== 'view' || (is_int($source) && !isset($fn->parameters[$source])))
+				throw new \LogicException('Invalid projected input binding');
 			$id = is_int($source) ? spl_object_id($fn->parameters[$source]) : $source;
 			$fixed = $projection->fixed_references[$i] ?? null;
 			$storage = match ($fixed) {

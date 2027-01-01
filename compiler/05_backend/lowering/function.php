@@ -221,8 +221,7 @@ final class Scalar_Function_Lowering
 				$this->receiver = $this->function->require_owner($this->exception_receiver, $layout);
 			} else $this->receiver = new scalar_place('p' . $index, $layout->name);
 		}
-		foreach ($fn->parameters as $i => $p) {
-			if ($projection) continue;
+		if (!$projection) foreach ($fn->parameters as $i => $p) {
 			if (isset($this->function->signature->buffers[$i]) && !$this->function->signature->shared) {
 				$place = new scalar_place("p$i", 'sequence');
 				$place->bind_buffer($this->function->signature->buffers[$i]);
@@ -286,7 +285,9 @@ final class Scalar_Function_Lowering
 				|| (!Lowered_Declarations::integer($type) && !$type instanceof record_type_definition)) Scalar_Lowering::unsupported($statement);
 			if (!$type instanceof record_type_definition) $this->locals[spl_object_id($statement->local_def())] ??= $this->function->place();
 		}
-		foreach ($fn->parameters as $i => $p) {
+		// Projected inputs already designate the caller's places. Source ordinals can differ
+		// from physical ordinals when a parameter contributes zero or several fields.
+		if (!$projection) foreach ($fn->parameters as $i => $p) {
 			if ($p->type_def() instanceof generator_type_definition) continue;
 			if ($p->mode === passing_mode::value && !isset($this->function->signature->callbacks[$i])
 				&& !$this->incoming_place($i, $p->type_def())) $this->initialize($p, 'p' . $i);

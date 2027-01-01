@@ -45,6 +45,16 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 	if ($error) continue;
 	$directory = "$work/fresh-$edit";
 	$manifest = json_decode(file_get_contents("$directory/llvm-manifest.json"), true, flags: JSON_THROW_ON_ERROR);
+	// The entry and its sibling share a module prefix, even when dependencies use the same filenames.
+	$caller_unit = $manifest['entry'] ?? null;
+	if (!is_string($caller_unit) || basename($caller_unit) !== 'main.phs')
+		throw new \RuntimeException("Missing main.phs entry identity at edit $edit");
+	$module = dirname($caller_unit);
+	$producer_unit = $module === '.' ? 'types.phs' : "$module/types.phs";
+	$units = [$caller_unit, $producer_unit];
+	foreach ($units as $unit) {
+		if (!isset($manifest['sources'][$unit])) throw new \RuntimeException("Missing source identity $unit at edit $edit");
+	}
 	$ir = '';
 	foreach ($manifest['sources'] as $path) {
 		$text = file_get_contents("$directory/$path");
@@ -65,7 +75,7 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 	}
 	if ($source !== $slot && $source !== $managed) continue;
 	$kind = $source === $slot ? 'plain' : 'managed';
-	foreach (['main.phs', 'types.phs'] as $unit) {
+	foreach ($units as $unit) {
 		$text = file_get_contents("$directory/" . $manifest['sources'][$unit]);
 		if (!preg_match('/^%r_Slot = type (.+)$/m', $text, $match))
 			throw new \RuntimeException("Missing Slot layout in $unit at edit $edit");

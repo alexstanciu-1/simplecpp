@@ -201,7 +201,7 @@ def check():
             seen.add(key)
             counts[row['kind']] += 1
             if (row['disposition'] not in 'remove publish resolve preserve optimize investigate'.split()
-                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-7])', row['phase'])
+                    or not re.fullmatch('(?:EC0[2-8]|SG2[1-9]|SG3[0-4])', row['phase'])
                     or row['status'] not in ('live', 'retired')
                     or not re.fullmatch(r'[1-9]\d*(,[1-9]\d*)*', row['lines'])):
                 errors.append(f'{n}: invalid classification {key}')
