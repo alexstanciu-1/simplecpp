@@ -157,6 +157,8 @@ rejection paths; do not invent widths or annotate ordinary locals mechanically.
   LLVM 2 consumes settled facts. Keep source-language validation in preparation.
   Follow the [supported emission target](../specs/developer_workflow.md#supported-emission-target)
   for implementation and verification. The legacy C++ emitter is unsupported.
+  Use [Runtime 2](../specs/developer_workflow.md#supported-runtime) exclusively.
+  Both `runtime/` and `runtime_next/` are obsolete. Do not use either as a fallback.
 - Reject statically invalid combinations in shared analysis as that stage is
   implemented. Retain runtime checks for valid operations with value-dependent
   failures. Successful parsing alone is not semantic validity.

@@ -37,7 +37,9 @@ a missing row and reselect it with its saved key after fallback effects.
 
 Paths start at compiler/ unless qualified. For work after `af4a3f7fd`, follow
 the [LLVM 2 support decision](../developer_workflow.md#supported-emission-target).
-Run focused checks against a refreshed Runtime 2 SDK and verify generated IR.
+Run focused checks against a refreshed [Runtime 2 SDK](../developer_workflow.md#supported-runtime)
+and verify generated IR. Exclude the obsolete `runtime/` and `runtime_next/`
+implementations from qualification.
 Earlier comparisons with the legacy C++ emitter document the original G6–G12
 qualification. C++ emission differences no longer block consolidation.
 Distinguish missing capability, missing proof and real lifetime hazards.

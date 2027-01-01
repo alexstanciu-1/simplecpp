@@ -11,8 +11,15 @@ The legacy C++ emitter is unsupported. New compiler work has no C++ emission
 or parity requirement. Qualify generated code on LLVM 2 and verify the emitted
 IR. Existing C++ emission results remain historical evidence.
 
-This decision leaves the Simple C++ `cpp` source flavor, native runtime code
-and C ABI interoperability in scope.
+The Simple C++ `cpp` source flavor and C ABI interoperability remain supported.
+
+## Supported runtime
+
+Runtime 2 (`runtime_2/`) is the only supported runtime for v0.2.
+The `runtime/` and `runtime_next/` implementations are obsolete. Do not select
+either as a fallback. New work requires no feature development, maintenance
+or parity testing for either obsolete runtime. Qualify runtime behavior
+against the Runtime 2 SDK.
 
 ## Selection
 
