@@ -64,6 +64,20 @@ function check_integer_body(ast_function_declaration $function, type_definition 
 		|| $wide->initializer->type_def() !== $word || $result->conversion() !== $id) {
 		throw new \RuntimeException("Incorrect $type->name destination or cast conversion");
 	}
+	// The same proof consumes symbolic, substituted and ordinary operands. Failure stops this query only.
+	$proof = new Storage_Stability(storage_interval::store, $same);
+	if (!$same->initializer->observe_storage($proof) || !$proof->conversion($checked)
+		|| !$proof->effect(storage_effect::write, $word_local) || $proof->effect(storage_effect::write, $same)
+		|| $proof->conflict !== storage_effect::write || $proof->effect(storage_effect::read)) {
+		throw new \RuntimeException('Incorrect overlap proof for ' . $function->short_name);
+	}
+	foreach ([storage_effect::replace, storage_effect::structural_change, storage_effect::release, storage_effect::reenter,
+		storage_effect::escape, storage_effect::suspend, storage_effect::unknown] as $hazard) {
+		$guard = new Storage_Stability(storage_interval::reference, $a);
+		if ($guard->effect($hazard, $b) || $guard->conflict !== $hazard) {
+			throw new \RuntimeException('Lost borrow conflict ' . $hazard->name);
+		}
+	}
 	$copy = check_write($effect->initializer->right, $a);
 	if ($copy->replacement !== replacement_mode::copy || !$copy->value->refers_to($b) || !$effect->initializer->left->refers_to($a)) {
 		throw new \RuntimeException('Nested assignment lost its original reads');

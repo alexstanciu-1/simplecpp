@@ -450,7 +450,7 @@ enum receiver_lifetime
 trait literal_evaluation
 {
 	/** Evaluation may fail but must leave any previously selected inline storage in place. */
-	public function preserves_inline_storage(): bool
+	public function observe_storage(Storage_Stability $proof): bool
 	{
 		return true;
 	}
@@ -642,7 +642,13 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 	/** Evaluation may fail but must leave any previously selected inline storage in place. */
 	public function preserves_inline_storage(): bool
 	{
-		return false;
+		return $this->observe_storage(new Storage_Stability(storage_interval::selection));
+	}
+
+	/** Unclassified operations cannot preserve a live interior borrow. */
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $proof->effect(storage_effect::unknown);
 	}
 
 	/** A known result alone says nothing about operand effects, failure or retirement. */
@@ -816,6 +822,11 @@ interface ast_member_site extends ast_chain_site
  * These are two ordered statements in the implicit entry function body.
  */
 abstract class ast_statement extends ast_node {
+	/** Unclassified operations cannot preserve a live interior borrow. */
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $proof->effect(storage_effect::unknown);
+	}
 }
 
 /** Shared established-storage write owner; e.g. x = 1, x += 2 or x++; syntax children remain on concrete nodes. */

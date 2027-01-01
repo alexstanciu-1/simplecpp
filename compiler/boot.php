@@ -103,6 +103,8 @@ require_once __DIR__ . '/04_analyze/prepare/mt_traversal.php';
 require_once __DIR__ . '/04_analyze/prepare/bound_slots.php';
 require_once __DIR__ . '/04_analyze/prepare/mt_safety.php';
 require_once __DIR__ . '/04_analyze/prepare/transfer.php';
+require_once __DIR__ . '/04_analyze/prepare/storage_effects.php';
+require_once __DIR__ . '/04_analyze/prepare/storage_stability.php';
 require_once __DIR__ . '/04_analyze/prepare/iteration_observation.php';
 require_once __DIR__ . '/04_analyze/prepare/destination.php';
 require_once __DIR__ . '/04_analyze/prepare/byte_view.php';

@@ -285,9 +285,10 @@ class ast_binary_expression extends ast_expression
 	}
 
 	/** A primitive calculation preserves a selected inline slot when both operands do. */
-	public function preserves_inline_storage(): bool
+	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return $this->numeric_execution !== null && $this->left->preserves_inline_storage() && $this->right->preserves_inline_storage();
+		return $this->numeric_execution !== null && $this->left->observe_storage($proof) && $proof->conversion($this->left_conversion)
+			&& $this->right->observe_storage($proof) && $proof->conversion($this->right_conversion);
 	}
 
 	public function settle_membership(type_definition $receiver, ?ast_collection_call $probe): void
@@ -470,9 +471,9 @@ final class ast_unary_expression extends ast_expression
 
 	/** METHODS */
 	/** A primitive unary operation adds no invalidating effect to its operand. */
-	public function preserves_inline_storage(): bool
+	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return value_conversion::preserves_inline_storage($this->conversion) && $this->operand->preserves_inline_storage();
+		return $proof->conversion($this->conversion) && $this->operand->observe_storage($proof);
 	}
 
 	/** Only declaration folding supplies a known integer result. */
@@ -616,10 +617,10 @@ final class ast_not_expression extends ast_expression
 		$operand->attach($this, observe: true);
 	}
 
-	public function preserves_inline_storage(): bool
+	public function observe_storage(Storage_Stability $proof): bool
 	{
 		return $this->type_def !== null && $this->operand->type_def()->scalar_kind() !== null
-			&& $this->operand->preserves_inline_storage();
+			&& $this->operand->observe_storage($proof);
 	}
 
 	public function settle_not(): void
@@ -662,10 +663,10 @@ final class ast_cast_expression extends ast_expression
 
 	/** METHODS */
 	/** Formatting may invoke authored code. Require the exact prepared conversion. */
-	public function preserves_inline_storage(): bool
+	public function observe_storage(Storage_Stability $proof): bool
 	{
 		return $this->conversion !== null && $this->text_format === null && $this->alternative_conversion === null
-			&& value_conversion::preserves_inline_storage($this->conversion) && $this->operand->preserves_inline_storage();
+			&& $proof->conversion($this->conversion) && $this->operand->observe_storage($proof);
 	}
 
 	/** Keep converted scalar facts on this occurrence; the generated destination owns conversion behavior.

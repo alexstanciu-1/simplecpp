@@ -169,9 +169,9 @@ class ast_index_expression extends ast_index_path implements ast_chain_site
 		$this->stable_read = true;
 	}
 
-	public function preserves_inline_storage(): bool
+	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return $this->stable_read && $this->receiver->preserves_inline_storage() && $this->index->preserves_inline_storage();
+		return $this->stable_read && $this->receiver->observe_storage($proof) && $this->index->observe_storage($proof);
 	}
 
 	/** Retire indexed access and writable element facts before preparing this expression again. */

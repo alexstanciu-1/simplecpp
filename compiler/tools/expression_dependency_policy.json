@@ -318,7 +318,7 @@
       "fixture": "compiler/tests/php_reference_binding.php",
       "sites": [
         [
-          "ast_name_expression::preserves_inline_storage",
+          "ast_name_expression::observe_storage",
           "access",
           {
             "reference_origin": 1
@@ -37144,7 +37144,7 @@
       "fixture": "compiler/tests/writable_projections.py",
       "sites": [
         [
-          "ast_field_expression::preserves_inline_storage",
+          "ast_field_expression::observe_storage",
           "access",
           {
             "field_access": 1
@@ -37238,6 +37238,51 @@
           "typed",
           {
             "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_stability.php",
+      "category": "contract",
+      "reason": "Compare a protected occurrence or binding with the exact writable iteration value, its visible key and independent local storage. A reference alias cannot claim disjointness.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projections.py",
+      "sites": [
+        [
+          "Storage_Stability::__construct",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Storage_Stability::effect",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Storage_Stability::effect",
+          "dispatch",
+          {
+            "ast_writable_element": 1
+          }
+        ],
+        [
+          "Storage_Stability::effect",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "Storage_Stability::effect",
+          "static",
+          {
+            "ast_local_declaration": 1
           }
         ]
       ]

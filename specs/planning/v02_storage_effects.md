@@ -94,3 +94,13 @@ staged LLVM 2 (34 cases each). Eight independent handoff probes per backend
 agreed. The local self-read stored 2, local iteration produced 3 and 2, and
 the local method returned and stored 2. Both offset reads, the field-rooted
 self-read, field loop and field receiver failed at their expected guards.
+
+### G7
+
+The transient observer replaces recursive Boolean overrides. The compatibility
+query starts a fresh selection proof. Existing checked arithmetic also observes
+operand conversions. Unknown operations stop traversal. Block traversal, loop
+transfers and suspension are established before enabling writable body admission.
+All G6 observations matched on both publications. Inline matrix, bounds and
+edit checks, generic semantic checks including conflict isolation, both strict
+dependency scans and compiler style passed locally.

@@ -88,17 +88,21 @@ final class ast_for_statement extends ast_loop_statement
 /** Transfer with a non-owning prepared destination. Numbered forms retain their literal in the syntax span. */
 abstract class ast_loop_transfer extends ast_statement
 {
+	/** PROPERTIES */
 	private int $exit_depth /** int64 */;
 
+	/** PREP FACTS */
 	/** Prepared fact: native non-owning target; null until resolved or after invalidation. */
 	public ?ast_transfer_destination $target = null;
 
+	/** CONSTRUCTOR */
 	public function __construct(int $start /** uint32 */, int $end /** uint32 */, int $depth /** int64 */)
 	{
 		parent::__construct($start, $end);
 		$this->exit_depth = $depth;
 	}
 
+	/** METHODS */
 	public function numbered(): bool
 	{
 		return $this->end - $this->start > 2;
@@ -107,6 +111,11 @@ abstract class ast_loop_transfer extends ast_statement
 	public function depth(): int
 	{
 		return $this->exit_depth;
+	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return true;
 	}
 }
 

@@ -6,6 +6,7 @@ namespace scpp\compiler;
 /** Common owning statement sequence and lexical scope; function bodies add completion and dependency state. */
 abstract class ast_statement_block extends ast_node
 {
+	/** PROPERTIES */
 	/** Native owning; body declaration scope. */
 	public private(set) scope $scope;
 	/** @var ast_statement[] Native owning syntax children. */
@@ -15,6 +16,7 @@ abstract class ast_statement_block extends ast_node
 	/** @var ast_name_expression[] Native non-owning occurrence index. */
 	public private(set) array $references /** list<ast_name_expression> */;
 
+	/** CONSTRUCTOR */
 	/**
 	 * Initialize syntax identity and attach supplied children to their owning node.
 	 *
@@ -38,6 +40,14 @@ abstract class ast_statement_block extends ast_node
 		$this->scope = $scope;
 	}
 
+	/** METHODS */
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		foreach ($this->statements as $statement) {
+			if (!$statement->observe_storage($proof)) return false;
+		}
+		return true;
+	}
 }
 
 /** A nested braced lexical body: if (flag) { int value = 8; }. */
@@ -52,6 +62,11 @@ final class ast_block_statement extends ast_statement
 	{
 		parent::__construct($body->start, $body->end);
 		$body->attach($this, observe: true);
+	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $this->body->observe_storage($proof);
 	}
 }
 

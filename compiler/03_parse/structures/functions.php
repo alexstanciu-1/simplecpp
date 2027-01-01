@@ -70,6 +70,11 @@ final class ast_await_expression extends ast_expression
 		$this->suspends = $suspends;
 		$this->settle_value($this->operand->type_def(), null);
 	}
+
+	public function observe_storage(Storage_Stability $proof): bool
+	{
+		return $proof->effect($this->suspends ? storage_effect::suspend : storage_effect::unknown);
+	}
 }
 
 /** Discard the result of an expression at a statement boundary. */

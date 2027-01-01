@@ -711,10 +711,10 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 	}
 
 	/** An ordinary inline member reads its receiver without a callback or owner replacement. */
-	public function preserves_inline_storage(): bool
+	public function observe_storage(Storage_Stability $proof): bool
 	{
 		return $this->field_access === record_access::inline && $this->archive_read === null && $this->collection_output === null
-			&& $this->receiver->preserves_inline_storage();
+			&& $this->receiver->observe_storage($proof);
 	}
 
 	/** Use the written declaration when available, including generic arguments. */

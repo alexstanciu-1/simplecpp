@@ -217,9 +217,10 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 	}
 
 	/** A lexical read has no effectful receiver. A reference-returning call has its own effects. */
-	public function preserves_inline_storage(): bool
+	public function observe_storage(Storage_Stability $proof): bool
 	{
-		return $this->reference_origin() !== null;
+		$origin = $this->reference_origin();
+		return $origin !== null && $proof->effect(storage_effect::read, $origin);
 	}
 
 	public function reference_origin(): ?ast_local_binding
