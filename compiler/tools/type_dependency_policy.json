@@ -1571,8 +1571,8 @@
             "fixture": "compiler/tests/constants.php"
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
-            "scope": "Preparation::call",
+            "file": "compiler/04_analyze/prepare/calls.php",
+            "scope": "Preparation_Calls::call",
             "rule": "registry",
             "reference": "type_registry::boolean",
             "count": 6,
@@ -1582,8 +1582,8 @@
             "fixture": "compiler/tests/collection_has.php"
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
-            "scope": "Preparation::call",
+            "file": "compiler/04_analyze/prepare/calls.php",
+            "scope": "Preparation_Calls::call",
             "rule": "registry",
             "reference": "type_registry::integer",
             "count": 4,
@@ -1593,8 +1593,8 @@
             "fixture": "compiler/tests/collection_has.php"
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
-            "scope": "Preparation::call",
+            "file": "compiler/04_analyze/prepare/calls.php",
+            "scope": "Preparation_Calls::call",
             "rule": "registry",
             "reference": "type_registry::string",
             "count": 1,
@@ -1604,8 +1604,8 @@
             "fixture": "compiler/tests/collection_has.php"
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
-            "scope": "Preparation::call",
+            "file": "compiler/04_analyze/prepare/calls.php",
+            "scope": "Preparation_Calls::call",
             "rule": "static-call",
             "reference": "library_collection::authored",
             "count": 2,
@@ -3729,17 +3729,26 @@
             "sites": [
                 [
                     "Llvm2_Instructions::instruction",
+                    "predicate",
+                    {
+                        "is_boxed": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/calls.php",
+            "category": "physical",
+            "reason": "Render lowered opcodes, callable tags and slot layout, including global cleanup and required private table grants.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                [
+                    "Llvm2_Calls::emit_call",
                     "name",
                     {
                         "callback": 1,
                         "method": 1
-                    }
-                ],
-                [
-                    "Llvm2_Instructions::instruction",
-                    "predicate",
-                    {
-                        "is_boxed": 1
                     }
                 ]
             ]
@@ -22416,40 +22425,6 @@
                     }
                 ],
                 [
-                    "Preparation::call",
-                    "class-constant",
-                    {
-                        "position_index_type::header": 1
-                    }
-                ],
-                [
-                    "Preparation::call",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 1,
-                        "callback_type_definition": 1,
-                        "callback_view_type": 2,
-                        "enum_type_definition": 2,
-                        "lambda_type_definition": 1,
-                        "record_type_definition": 10
-                    }
-                ],
-                [
-                    "Preparation::call",
-                    "new",
-                    {
-                        "position_index_type": 1
-                    }
-                ],
-                [
-                    "Preparation::call",
-                    "registry",
-                    {
-                        "type_registry::exception": 1,
-                        "type_registry::resolve(mixed)": 1
-                    }
-                ],
-                [
                     "Preparation::qualified_call",
                     "registry",
                     {
@@ -22479,6 +22454,49 @@
                     "hint",
                     {
                         "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/calls.php",
+            "category": "declaration",
+            "reason": "Resolve the callee and lexical receiver against visible declarations, including union alternatives, constructors and static members.",
+            "contract": "specs/compiler_entry_v0_2.md",
+            "fixture": "compiler/tests/called_methods_native.py",
+            "sites": [
+                [
+                    "Preparation_Calls::call",
+                    "class-constant",
+                    {
+                        "position_index_type::header": 1
+                    }
+                ],
+                [
+                    "Preparation_Calls::call",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1,
+                        "callback_type_definition": 1,
+                        "callback_view_type": 2,
+                        "enum_type_definition": 2,
+                        "lambda_type_definition": 1,
+                        "record_type_definition": 10
+                    }
+                ],
+                [
+                    "Preparation_Calls::call",
+                    "new",
+                    {
+                        "position_index_type": 1
+                    }
+                ],
+                [
+                    "Preparation_Calls::call",
+                    "registry",
+                    {
+                        "type_registry::exception": 1,
+                        "type_registry::resolve(mixed)": 1
                     }
                 ]
             ]
@@ -22662,14 +22680,23 @@
             "fixture": "compiler/tests/callable_reference_inputs_native.py",
             "sites": [
                 [
-                    "Preparation::bind_arguments",
+                    "Preparation::joined_batch",
                     "hint",
                     {
                         "callback_type_definition": 1
                     }
-                ],
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/calls.php",
+            "category": "declaration",
+            "reason": "Bind written operands to formal slots, preserving argument order, reference delivery, defaults and declared return conversion.",
+            "contract": "specs/compiler_entry_v0_2.md",
+            "fixture": "compiler/tests/callable_reference_inputs_native.py",
+            "sites": [
                 [
-                    "Preparation::joined_batch",
+                    "Preparation_Calls::bind_arguments",
                     "hint",
                     {
                         "callback_type_definition": 1
@@ -22685,16 +22712,6 @@
             "fixture": "compiler/tests/callable_reference_inputs_native.py",
             "sites": [
                 [
-                    "Preparation::bind_arguments",
-                    "instanceof",
-                    {
-                        "callback_type_definition": 2,
-                        "callback_view_type": 2,
-                        "lambda_type_definition": 1,
-                        "record_type_definition": 1
-                    }
-                ],
-                [
                     "Preparation::prepared_return_conversion",
                     "instanceof",
                     {
@@ -22708,6 +22725,25 @@
                     {
                         "class_union_type_definition": 1,
                         "intersection_type_definition": 1,
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/calls.php",
+            "category": "physical",
+            "reason": "Bind written operands to formal slots, preserving argument order, reference delivery, defaults and declared return conversion.",
+            "contract": "specs/compiler_entry_v0_2.md",
+            "fixture": "compiler/tests/callable_reference_inputs_native.py",
+            "sites": [
+                [
+                    "Preparation_Calls::bind_arguments",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 2,
+                        "callback_view_type": 2,
+                        "lambda_type_definition": 1,
                         "record_type_definition": 1
                     }
                 ]
@@ -22867,28 +22903,44 @@
             "fixture": "compiler/tests/php_callable_expression.py",
             "sites": [
                 [
-                    "Preparation::callback_reference",
+                    "Preparation::view_call",
+                    "instanceof",
+                    {
+                        "callback_view_type": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/closures.php",
+            "category": "declaration",
+            "reason": "Validate the pointer, lexical or owning callable signature and capture environment at the written occurrence.",
+            "contract": "specs/language/closures.md",
+            "fixture": "compiler/tests/php_callable_expression.py",
+            "sites": [
+                [
+                    "Preparation_Closures::callback_reference",
                     "hint",
                     {
                         "callback_type_definition": 1
                     }
                 ],
                 [
-                    "Preparation::callback_reference",
+                    "Preparation_Closures::callback_reference",
                     "new",
                     {
                         "callback_type_definition": 1
                     }
                 ],
                 [
-                    "Preparation::lambda",
+                    "Preparation_Closures::lambda",
                     "hint",
                     {
                         "callback_type_definition": 1
                     }
                 ],
                 [
-                    "Preparation::lambda",
+                    "Preparation_Closures::lambda",
                     "instanceof",
                     {
                         "inline_box_type_definition": 1,
@@ -22896,7 +22948,7 @@
                     }
                 ],
                 [
-                    "Preparation::lambda",
+                    "Preparation_Closures::lambda",
                     "new",
                     {
                         "callback_type_definition": 1,
@@ -22904,17 +22956,10 @@
                     }
                 ],
                 [
-                    "Preparation::lambda",
+                    "Preparation_Closures::lambda",
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_packed_history": 1
-                    }
-                ],
-                [
-                    "Preparation::view_call",
-                    "instanceof",
-                    {
-                        "callback_view_type": 1
                     }
                 ]
             ]
@@ -24372,14 +24417,14 @@
             ]
         },
         {
-            "file": "compiler/05_backend/emit_llvm_2/renderer.php",
+            "file": "compiler/05_backend/emit_llvm_2/callables.php",
             "category": "physical",
             "reason": "Import the named entry and use its code address in ordinary and projected calls.",
             "contract": "specs/metaprogramming_contract.md",
             "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
             "sites": [
                 [
-                    "Llvm2_Renderer::argument_operand",
+                    "Llvm2_Callables::argument_operand",
                     "name",
                     {
                         "function": 1

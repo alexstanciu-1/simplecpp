@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Map a prepared function pointer to its return and positional value or borrow contracts. */
+/**
+ * Map a prepared function pointer to its return and positional value or borrow contracts.
+ * Stage 3: retain capture modes across ordinary and projected invocations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CLOSURES)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES, Responsibility::LIFETIME)]
+#[MigrationPending('M13')]
 final class Lowered_Callables
 {
 	public const string SYNCHRONOUS_NAMED = 'synchronous-named-callables';
@@ -248,7 +255,14 @@ final class Lowered_Callables
 	}
 }
 
-/** A local closure binds its captures once. Mutable input destinations follow them at invocation. */
+/**
+ * A local closure binds its captures once. Mutable input destinations follow them at invocation.
+ * Stage 3: retain capture modes across ordinary and projected invocations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CLOSURES)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES, Responsibility::LIFETIME)]
+#[MigrationPending('M13')]
 final class lowered_closure
 {
 	/** @param list<int|string|scalar_place> $captures
@@ -259,7 +273,14 @@ final class lowered_closure
 	}
 }
 
-/** The environment is borrowed for the synchronous call and can be forwarded unchanged. */
+/**
+ * The environment is borrowed for the synchronous call and can be forwarded unchanged.
+ * Stage 3: retain capture modes across ordinary and projected invocations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CLOSURES)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES, Responsibility::LIFETIME)]
+#[MigrationPending('M13')]
 final readonly class lowered_callback_view implements lowered_operation
 {
 	public function __construct(public scalar_place $frame, public lowered_closure $closure)
@@ -272,7 +293,14 @@ final readonly class lowered_callback_view implements lowered_operation
 	}
 }
 
-/** Invoke a borrowed callable through its captured frame. */
+/**
+ * Invoke a borrowed callable through its captured frame.
+ * Stage 3: retain capture modes across ordinary and projected invocations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CLOSURES)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES, Responsibility::LIFETIME)]
+#[MigrationPending('M13')]
 final readonly class lowered_view_invoke implements lowered_operation
 {
 	public function __construct(public scalar_place $view)
@@ -285,7 +313,14 @@ final readonly class lowered_view_invoke implements lowered_operation
 	}
 }
 
-/** Publish a closure body with explicit parameters for captured values and borrowed slots. */
+/**
+ * Publish a closure body with explicit parameters for captured values and borrowed slots.
+ * Stage 3: retain capture modes across ordinary and projected invocations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CLOSURES)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES, Responsibility::LIFETIME)]
+#[MigrationPending('M13')]
 trait Lowered_Closures
 {
 	/** Reuse the physical copy operations for private, read-only lexical snapshots. */
@@ -305,7 +340,13 @@ trait Lowered_Closures
 		return $this->hash_snapshot($type, $drop ?? Scalar_Lowering::unsupported($capture), $source);
 	}
 
-	/** Snapshot value captures and select the original slot for each lexical borrow. */
+	/**
+	 * Snapshot value captures and select the original slot for each lexical borrow.
+	 * Stage 3: capture concrete and projected bindings with the same borrow origins.
+	 */
+	#[Action('closure')]
+	#[Consumes(Contract::SEMANTIC_CLOSURE)]
+	#[Produces(Contract::PHYSICAL_CLOSURE)]
 	private function closure(ast_lambda_expression $e, bool $bound_pointer_callback = false): lowered_closure
 	{
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true, local_closure: true);

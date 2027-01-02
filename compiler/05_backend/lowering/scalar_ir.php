@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/delivery.php';
+
 require_once __DIR__ . '/scratch.php';
 
 require_once __DIR__ . '/construction.php';
@@ -444,6 +446,8 @@ enum scalar_return: string
 #[MigrationPending('M05')]
 final class scalar_signature
 {
+	use Lowering_Delivery;
+
 	/** PROPERTIES */
 	/** @var array<int,string> Producer identities for cursor parameters by position. */
 	public private(set) array $cursor_inputs = [];
@@ -710,12 +714,6 @@ final class scalar_signature
 	public function constructs_native_result(): bool
 	{
 		return !$this->async && $this->native_result_storage instanceof native_module_value && field_lifetime::guarded($this->output);
-	}
-
-	/** Projecting inputs does not by itself change the return convention. */
-	public function uses_element_result(): bool
-	{
-		return $this->shared !== null && $this->shared->ordinary_result === null;
 	}
 
 	/** Select the caller-owned output convention independently of fresh construction. */

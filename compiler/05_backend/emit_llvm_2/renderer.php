@@ -10,6 +10,8 @@ require_once __DIR__ . '/types.php';
 require_once __DIR__ . '/instructions.php';
 require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/cleanup.php';
+require_once __DIR__ . '/calls.php';
+require_once __DIR__ . '/callables.php';
 require_once __DIR__ . '/cooperative_words.php';
 require_once __DIR__ . '/numeric.php';
 require_once __DIR__ . '/boxed.php';
@@ -75,6 +77,8 @@ final class Llvm2_Renderer
 	use Llvm2_Instructions;
 	use Llvm2_Storage;
 	use Llvm2_Cleanup;
+	use Llvm2_Calls;
+	use Llvm2_Callables;
 	use Llvm2_Failures, Llvm2_Cooperative_Words;
 	use Llvm2_Ownership;
 	use Llvm2_Managed;
@@ -191,20 +195,6 @@ final class Llvm2_Renderer
 		}
 		return "target datalayout = \"{$facts['layout']}\"\ntarget triple = \"{$facts['triple']}\"\n"
 			. implode('', $this->globals) . $this->cursor_imports() . $text;
-	}
-
-	/** Lexical captures travel as private call operands in the unit that holds them. @param array<string,true> $defined */
-	private function closure_bodies(scalar_function $fn, array &$defined): string
-	{
-		$text = '';
-		foreach ($fn->closures as $closure) {
-			if (!$closure->signature->caller_vector_segment && !$closure->signature->lexical_owner_closure
-				&& !$closure->signature->synchronous_named_callable && !$closure->signature->internal_helper
-				&& !isset($this->shared_callback_targets[$closure->signature->name])) continue;
-			$defined[$closure->signature->name] = true;
-			$text .= $this->body($closure, internal: true) . $this->closure_bodies($closure, $defined);
-		}
-		return $text;
 	}
 
 	/** @param array<string,array{string,string,list<string>}>|null $bindings Verified optional boundary facts. */
@@ -853,20 +843,6 @@ final class Llvm2_Renderer
 			return "  $place.slot = $address\n  $place = load ptr, ptr $place.slot\n";
 		}
 		return "  $place = $address\n";
-	}
-
-	/** A named callback carries its published code address in either calling convention. */
-	private function argument_operand(int|string|scalar_place $value): string
-	{
-		if (!$value instanceof scalar_place || $value->type !== 'function') return self::operand($value);
-		$entry = $this->function->signatures[$value->name];
-		$this->imports[$this->identity($entry)] = $entry;
-		return $this->function_address($entry);
-	}
-
-	private function function_address(scalar_signature $s): string
-	{
-		return ($this->provider ? '@r2.' : '@fn_') . $s->name;
 	}
 
 	/** STATIC METHODS */

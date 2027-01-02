@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Select the prepared receiver before evaluating the written arguments. */
+/**
+ * Select the prepared receiver before evaluating the written arguments.
+ * Stage 3: retain each receiver and argument until direct or projected delivery completes.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES, Responsibility::LIFETIME)]
+#[MigrationPending('M09')]
 trait Lowered_Methods
 {
 	/** @var array<int,scalar_place> Already evaluated receivers inside the present arm of a nullsafe chain. */
@@ -60,7 +67,13 @@ trait Lowered_Methods
 		return $this->reference($receiver);
 	}
 
-	/** Select the prepared receiver and keep its storage alive throughout argument evaluation. */
+	/**
+	 * Select the prepared receiver and keep its storage alive throughout argument evaluation.
+	 * Stage 3: keep the bound receiver live until ordinary or projected arguments finish.
+	 */
+	#[Action('method_call')]
+	#[Consumes(Contract::SEMANTIC_CALL)]
+	#[Produces(Contract::PHYSICAL_CALL)]
 	private function method_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination): string|scalar_place
 	{
 		$target = $site->implementation();

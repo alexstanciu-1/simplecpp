@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** The selected receiver, argument conversions and return protocol determine each call edge. */
+/**
+ * The selected receiver, argument conversions and return protocol determine each call edge.
+ * Stage 3. Derive generic call edges from the same receiver and argument facts as ordinary calls.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[MigrationPending('M09')]
 trait Call_Requirements
 {
 	/** Track storage obligations on canonical binders and composed parameter types. */
@@ -138,7 +145,13 @@ trait Call_Requirements
 		};
 	}
 
-	/** Use the settled callable signature and argument modes to bind the call site. */
+	/**
+	 * Use the settled callable signature and argument modes to bind the call site.
+	 * Stage 3. Derive generic call edges from the same receiver and argument facts as ordinary calls.
+	 */
+	#[Action('call_requirements')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_CALL)]
 	public function invocation(ast_call_expression|ast_construction_expression|ast_collection_literal $value): bool
 	{
 		if ($value->ordinary_storage()) return true;

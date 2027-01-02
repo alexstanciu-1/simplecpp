@@ -7,7 +7,14 @@ require_once __DIR__ . '/native_fields.php';
 require_once __DIR__ . '/native_values.php';
 require_once __DIR__ . '/collection_algorithms.php';
 
-/** Resolved native passing mode with an already evaluated operand. */
+/**
+ * Resolved native passing mode with an already evaluated operand.
+ * Stage 3: bind both argument forms to the published runtime convention.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
+#[MigrationPending('M09')]
 final readonly class lowered_runtime_argument
 {
 	/** @param list<int|string|scalar_place> $captures */
@@ -22,7 +29,14 @@ final readonly class lowered_runtime_argument
 	}
 }
 
-/** Operation selected at a published native API boundary. */
+/**
+ * Operation selected at a published native API boundary.
+ * Stage 3: bind both argument forms to the published runtime convention.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
+#[MigrationPending('M09')]
 enum native_access
 {
 	case function_call;
@@ -34,7 +48,14 @@ enum native_access
 	case output_slot;
 }
 
-/** Freeze the native adapter recipe while its prepared types are available. */
+/**
+ * Freeze the native adapter recipe while its prepared types are available.
+ * Stage 3: bind both argument forms to the published runtime convention.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
+#[MigrationPending('M09')]
 final class lowered_native_adapter
 {
 	/** @var string[] */
@@ -80,7 +101,14 @@ final class lowered_native_adapter
 	}
 }
 
-/** Select a checked backing conversion, a nullable lookup or a text projection. */
+/**
+ * Select a checked backing conversion, a nullable lookup or a text projection.
+ * Stage 3: bind both argument forms to the published runtime convention.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
+#[MigrationPending('M09')]
 enum enum_case_use
 {
 	case membership;
@@ -90,7 +118,14 @@ enum enum_case_use
 	case value;
 }
 
-/** Settled case constants of a nominal enum at an application-defined helper call. */
+/**
+ * Settled case constants of a nominal enum at an application-defined helper call.
+ * Stage 3: bind both argument forms to the published runtime convention.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
+#[MigrationPending('M09')]
 final class lowered_enum_cases
 {
 	public private(set) string $name;
@@ -110,7 +145,12 @@ final class lowered_enum_cases
 /**
  * The fixed SDK entry takes the published prefix and a borrowed span of tagged arguments.
  * Retained entries point to caller storage already proven live by preparation.
+ * Stage 3: bind both argument forms to the published runtime convention.
  */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
+#[MigrationPending('M09')]
 final class lowered_argument_pack
 {
 	public private(set) string $entry;
@@ -133,7 +173,14 @@ final class lowered_argument_pack
 	}
 }
 
-/** Native binding with its arguments in parameter order and an explicit destination. */
+/**
+ * Native binding with its arguments in parameter order and an explicit destination.
+ * Stage 3: bind both argument forms to the published runtime convention.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
+#[MigrationPending('M09')]
 final class lowered_runtime_call implements lowered_operation
 {
 	/** PROPERTIES */
@@ -205,7 +252,14 @@ final class lowered_runtime_call implements lowered_operation
 	}
 }
 
-/** Bind prepared library signatures to typed operands shared by both emitters. */
+/**
+ * Bind prepared library signatures to typed operands shared by both emitters.
+ * Stage 3: bind both argument forms to the published runtime convention.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
+#[MigrationPending('M09')]
 trait Lowered_Runtime_Calls
 {
 	use Lowered_Native_Fields, Lowered_Native_Values, Lowered_Collection_Algorithms;
@@ -280,7 +334,13 @@ trait Lowered_Runtime_Calls
 		return $type->signed_word_scalar() || Physical_Storage::byte_member($type) || $type->scalar_kind() === value_kind::string;
 	}
 
-	/** Select a published operation with supported argument conversions and passing modes. */
+	/**
+	 * Select a published operation with supported argument conversions and passing modes.
+	 * Stage 3: retain provider qualification when sharing argument adaptation.
+	 */
+	#[Action('runtime_call')]
+	#[Consumes(Contract::SEMANTIC_CALL)]
+	#[Produces(Contract::PHYSICAL_CALL)]
 	private function runtime_binding(ast_call_expression|ast_new_expression $site, type_definition $output): ?runtime_function
 	{
 		if ($site instanceof ast_new_expression) {

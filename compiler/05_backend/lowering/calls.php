@@ -3,11 +3,22 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/arguments.php';
+
 require_once __DIR__ . '/../argument_evaluation.php';
 
-/** Evaluate written operands before binding their results to positional ABI slots. */
+/**
+ * Evaluate written operands before binding their results to positional ABI slots.
+ * Stage 3: retain each receiver and argument until direct or projected delivery completes.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES, Responsibility::LIFETIME)]
+#[MigrationPending('M09')]
 trait Scalar_Calls
 {
+	use Lowering_Arguments;
+
 	/** A mutable variadic binding owns its vector for the current invocation. */
 	private function copy_mutable_pack(ast_parameter_declaration $parameter, int $index): void
 	{
@@ -274,7 +285,13 @@ trait Scalar_Calls
 		if (lowered_layout::carrier_layout_name($signature->output)) $this->carrier_layout($signature->output);
 	}
 
-	/** Consume prepared labels and defaults. Unpacking takes a private snapshot at its written position. */
+	/**
+	 * Consume prepared labels and defaults. Unpacking takes a private snapshot at its written position.
+	 * Stage 3: evaluate written operands once before applying concrete or projected ordering.
+	 */
+	#[Action('call')]
+	#[Consumes(Contract::SEMANTIC_CALL)]
+	#[Produces(Contract::PHYSICAL_CALL)]
 	private function call(ast_call_expression $site, ?scalar_place $destination = null): int|string|scalar_place
 	{
 		if ($site->mt_operation === 'mt_join' && ($result = $site->type_def()) instanceof record_type_definition) {
@@ -1113,21 +1130,15 @@ trait Scalar_Calls
 		return $has_record && $count > 1 ? $last : null;
 	}
 
-	/** Move staged values into independent parameter slots, preserving each moved-from object's lifetime.
-	 * @param array<int,array{record_type_definition,scalar_place}> $staged_records @param array<int,scalar_place|string|int> $args */
-	private function move_staged_arguments(array &$staged_records, array &$args): void
-	{
-		foreach ($staged_records as $slot => [$type, $staged]) {
-			$args[$slot] = $this->record_slot($type);
-			$this->copy_record($args[$slot], $staged, physical_operation::acquire, move_strings: true);
-			$this->complete_record($type, $args[$slot]);
-		}
-		$staged_records = [];
-	}
-
-	/** Evaluate written operands before ordering them for a call or constructor.
+	/**
+	 * Evaluate written operands before ordering them for a call or constructor.
 	 * @param array<int,scalar_place|string|int> $saved
-	 * @return list<scalar_place|string|int> */
+	 * @return list<scalar_place|string|int>
+	 * Stage 3: order concrete and projected inputs only after evaluation.
+	 */
+	#[Action('call_arguments')]
+	#[Consumes(Contract::SEMANTIC_CALL)]
+	#[Produces(Contract::PHYSICAL_CALL)]
 	private function arguments(ast_call_expression|ast_construction_expression $site, scalar_signature $signature, bool $has_receiver, ?ast_function_declaration $constructor = null, array $saved = []): array
 	{
 		$tail = $signature->variadic;
