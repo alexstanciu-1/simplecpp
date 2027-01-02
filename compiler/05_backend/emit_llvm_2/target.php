@@ -9,7 +9,14 @@ require_once __DIR__ . '/sparse_provider.php';
 require_once __DIR__ . '/worker_archive.php';
 require_once __DIR__ . '/../../metadata/embedded_target.php';
 
-/** Compiler-owned physical contracts. Projects cannot supply their own bindings. */
+/**
+ * Compiler-owned physical contracts. Projects cannot supply their own bindings.
+ * Stage 3 M01 isolate installed service checks from target selection for all callers.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::TARGET, Responsibility::ABI, Responsibility::VERIFICATION)]
+#[MigrationPending('M01')]
 final class Llvm2_Target
 {
 	/** CONSTANTS */

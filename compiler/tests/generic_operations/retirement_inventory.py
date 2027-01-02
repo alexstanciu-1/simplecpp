@@ -145,7 +145,7 @@ def discover(root=ROOT):
             if scope.endswith('::publish_use'):
                 for operation in re.findall(r'\$inputs->(\w+)\(', line):
                     add('dispatch', operation)
-            if owner == 'Preparation' and '$contract->summary(' in line:
+            if owner in ('Preparation', 'Preparation_Body') and '$contract->summary(' in line:
                 add('publication', 'summary')
             if owner == 'Preparation' or owner in PRODUCERS:
                 for operation in DISPATCH.findall(line):

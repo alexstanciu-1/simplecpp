@@ -303,8 +303,8 @@
       "fixture": "compiler/tests/generic_operations/shared_owner_returns.py"
     },
     {
-      "file": "compiler/04_analyze/prepare/functions.php",
-      "scope": "Function_Preparation::expression",
+      "file": "compiler/04_analyze/prepare/reset.php",
+      "scope": "Preparation_Reset::expression",
       "rule": "dispatch",
       "reference": "ast_key_hash",
       "count": 1,
@@ -550,14 +550,14 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/functions.php",
+      "file": "compiler/04_analyze/prepare/reset.php",
       "category": "syntax",
       "reason": "Visit each owned update target and conditional initializer in collection or reset. The selected storage is not resolved by this traversal.",
       "contract": "compiler/docs/ast_model.md",
       "fixture": "compiler/tests/expression_parsing.php",
       "sites": [
         [
-          "Function_Preparation::expression",
+          "Preparation_Reset::expression",
           "dispatch",
           {
             "ast_update_expression": 2
@@ -19348,16 +19348,25 @@
             "ast_generic_record_declaration": 1,
             "ast_record_declaration": 2
           }
-        ],
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/reset.php",
+      "category": "producer",
+      "reason": "Visit declared bodies and clear preparation links on each owned syntax node before incremental replay.",
+      "contract": "compiler/docs/incremental_frontend.md",
+      "fixture": "compiler/tests/incremental_preparation.php",
+      "sites": [
         [
-          "Function_Preparation::expression",
+          "Preparation_Reset::expression",
           "access",
           {
             "coalescing_write": 1
           }
         ],
         [
-          "Function_Preparation::expression",
+          "Preparation_Reset::expression",
           "dispatch",
           {
             "ast_await_expression": 1,
@@ -19395,35 +19404,35 @@
           }
         ],
         [
-          "Function_Preparation::expression",
+          "Preparation_Reset::expression",
           "typed",
           {
             "ast_expression": 1
           }
         ],
         [
-          "Function_Preparation::reset",
+          "Preparation_Reset::reset",
           "typed",
           {
             "ast_function_declaration": 1
           }
         ],
         [
-          "Function_Preparation::reset_block",
+          "Preparation_Reset::reset_block",
           "typed",
           {
             "ast_statement_block": 1
           }
         ],
         [
-          "Function_Preparation::reset_body",
+          "Preparation_Reset::reset_body",
           "typed",
           {
             "ast_function_body": 1
           }
         ],
         [
-          "Function_Preparation::reset_statements",
+          "Preparation_Reset::reset_statements",
           "dispatch",
           {
             "ast_append_statement": 1,
@@ -20923,36 +20932,6 @@
           }
         ],
         [
-          "Preparation::body",
-          "context",
-          {
-            "flavor": 1,
-            "parent": 3
-          }
-        ],
-        [
-          "Preparation::body",
-          "dispatch",
-          {
-            "ast_field_parameter": 1,
-            "ast_record_declaration": 1
-          }
-        ],
-        [
-          "Preparation::body",
-          "static",
-          {
-            "ast_function_declaration": 1
-          }
-        ],
-        [
-          "Preparation::body",
-          "typed",
-          {
-            "ast_function_body": 1
-          }
-        ],
-        [
           "Preparation::declaration",
           "access",
           {
@@ -20987,38 +20966,10 @@
           }
         ],
         [
-          "Preparation::entry",
-          "typed",
-          {
-            "ast_file_node": 1
-          }
-        ],
-        [
           "Preparation::find_local",
           "typed",
           {
             "ast_local_binding": 1
-          }
-        ],
-        [
-          "Preparation::function_body",
-          "context",
-          {
-            "parent": 10
-          }
-        ],
-        [
-          "Preparation::function_body",
-          "dispatch",
-          {
-            "ast_record_declaration": 1
-          }
-        ],
-        [
-          "Preparation::function_body",
-          "typed",
-          {
-            "ast_function_body": 1
           }
         ],
         [
@@ -21134,6 +21085,73 @@
           "typed",
           {
             "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/body.php",
+      "category": "producer",
+      "reason": "Resolve lexical declarations, active statements and the entry return boundary in written order.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/program_native.py",
+      "sites": [
+        [
+          "Preparation_Body::body",
+          "context",
+          {
+            "flavor": 1,
+            "parent": 3
+          }
+        ],
+        [
+          "Preparation_Body::body",
+          "dispatch",
+          {
+            "ast_field_parameter": 1,
+            "ast_record_declaration": 1
+          }
+        ],
+        [
+          "Preparation_Body::body",
+          "static",
+          {
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Preparation_Body::body",
+          "typed",
+          {
+            "ast_function_body": 1
+          }
+        ],
+        [
+          "Preparation_Body::entry",
+          "typed",
+          {
+            "ast_file_node": 1
+          }
+        ],
+        [
+          "Preparation_Body::function_body",
+          "context",
+          {
+            "parent": 10
+          }
+        ],
+        [
+          "Preparation_Body::function_body",
+          "dispatch",
+          {
+            "ast_record_declaration": 1
+          }
+        ],
+        [
+          "Preparation_Body::function_body",
+          "typed",
+          {
+            "ast_function_body": 1
           }
         ]
       ]

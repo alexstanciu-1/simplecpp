@@ -43,7 +43,14 @@ require_once __DIR__ . '/element_collections.php';
 require_once __DIR__ . '/position_index.php';
 require_once __DIR__ . '/dump.php';
 
-/** Lower a prepared function with its lexical bindings and control destinations. */
+/**
+ * Lower a prepared function with its lexical bindings and control destinations.
+ * Stage 3: keep a single body traversal for concrete and shared signatures.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::STORAGE, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M05')]
 final class Scalar_Function_Lowering
 {
 	use Scalar_Expressions, Lowered_String_Output, Lowered_Owners;
@@ -173,8 +180,14 @@ final class Scalar_Function_Lowering
 			|| ($signature->parameter_types[$index] ?? null) === 'string' || Lowered_Declarations::handle($type);
 	}
 
-	/** Lower statements in order with storage owned by this invocation.
-	 * @param list<lowered_global> $startup_globals */
+	/**
+	 * Lower statements in order with storage owned by this invocation.
+	 * @param list<lowered_global> $startup_globals
+	 * Stage 3: finish shared and ordinary cleanup before publishing the frame.
+	 */
+	#[Action('function_body')]
+	#[Consumes(Contract::SEMANTIC_FACTS)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
 	public function body(ast_function_declaration $fn, ?Destination_Plan $destination = null, ?scalar_signature $signature = null,
 		array $startup_globals = []): scalar_function
 	{

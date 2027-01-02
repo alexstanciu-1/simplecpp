@@ -3,11 +3,20 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/lowering.php';
+
 require_once __DIR__ . '/private_readers.php';
 
 require_once __DIR__ . '/record_decoder.php';
 
-/** An embedded integer can be referenced by identity without emitting storage. */
+/**
+ * An embedded integer can be referenced by identity without emitting storage.
+ * Stage 3: keep constant identity with the embedded value.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M06')]
 final readonly class lowered_constant
 {
 	public function __construct(public int $value, public ?string $backing_bytes = null, public string $type = 'i64')
@@ -34,7 +43,14 @@ final readonly class lowered_constant
 	}
 }
 
-/** Prepared immutable member table, including the ordered values used in incremental publication. */
+/**
+ * Prepared immutable member table, including the ordered values used in incremental publication.
+ * Stage 3: preserve the table reader and dependency order.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE)]
+#[MigrationPending('M08')]
 final class lowered_constant_table
 {
 	/** PROPERTIES */
@@ -90,9 +106,18 @@ final class lowered_constant_table
 	}
 }
 
-/** Prepared-generation owner of pending bodies. The units handed to emitters contain only lowered contracts and bodies. */
+/**
+ * Prepared-generation owner of pending bodies. The units handed to emitters contain only lowered contracts and bodies.
+ * Stage 3: publish shared and concrete bodies only from the selected generation.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::INVALIDATION, Responsibility::SIGNATURES)]
+#[MigrationPending('M01')]
 final class Lowering_Publication
 {
+	use Lowering_Context;
+
 	/** PROPERTIES */
 	/** @var array<string,structured_unit> */
 	public array $units = [];
@@ -417,7 +442,13 @@ final class Lowering_Publication
 			$this->startup_globals);
 	}
 
-	/** Request one body from this exact prepared generation. */
+	/**
+	 * Request one body from this exact prepared generation.
+	 * Stage 3: check generation readiness before reusing either body form.
+	 */
+	#[Action('request_body')]
+	#[Consumes(Contract::SEMANTIC_FACTS)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
 	public function body(string $path, string $key): scalar_function
 	{
 		$this->prepared->require_prepared();
@@ -428,12 +459,6 @@ final class Lowering_Publication
 	public function native_decoder(record_type_definition $type): lowered_record_decoder
 	{
 		return Record_Decode_Publication::publish($type, $this->layouts);
-	}
-
-	/** Each body owns its lowering state and shares the generation's settled declarations. */
-	private function worker(?Runtime_Requirements $requirements): Scalar_Function_Lowering
-	{
-		return new Scalar_Function_Lowering($this->signatures, $this->layouts, $this->file_slots, $requirements);
 	}
 
 	/** Materialize a callable definition from the current prepared generation. */

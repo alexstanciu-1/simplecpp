@@ -3,10 +3,18 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/lowering.php';
 require_once __DIR__ . '/control_ir.php';
 require_once __DIR__ . '/projection_binding.php';
 
-/** Scalar instructions produce i64 values. Direct calls can also borrow i64 places. */
+/**
+ * Scalar instructions produce i64 values. Direct calls can also borrow i64 places.
+ * Stage 3: preserve operand roles and failure edges when sharing primitives.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
+#[MigrationPending('M03')]
 enum scalar_opcode: string
 {
 	case file_enter = 'file.enter';
@@ -206,7 +214,14 @@ enum scalar_opcode: string
 	}
 }
 
-/** Register names denote earlier i64 definitions. PHP integers denote immediate i64 values. */
+/**
+ * Register names denote earlier i64 definitions. PHP integers denote immediate i64 values.
+ * Stage 3: preserve operand roles and failure edges when sharing primitives.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
+#[MigrationPending('M03')]
 final readonly class scalar_instruction implements lowered_operation
 {
 	/** PROPERTIES */
@@ -233,7 +248,14 @@ final readonly class scalar_instruction implements lowered_operation
 	}
 }
 
-/** An owned closure stores the static element descriptor beside the captured bytes. */
+/**
+ * An owned closure stores the static element descriptor beside the captured bytes.
+ * Stage 3: retain the capture provider when sharing closure bodies.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CLOSURES)]
+#[Responsibilities(Responsibility::DESCRIPTORS)]
+#[MigrationPending('M13')]
 final class lowered_capture_descriptor implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $slot, public private(set) string $descriptor,
@@ -247,7 +269,14 @@ final class lowered_capture_descriptor implements lowered_operation
 	}
 }
 
-/** An enclosing arm that must remain active when writing through an earlier projection. */
+/**
+ * An enclosing arm that must remain active when writing through an earlier projection.
+ * Stage 3: preserve operand roles and failure edges when sharing primitives.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
+#[MigrationPending('M03')]
 final class lowered_union_selection
 {
 	public function __construct(public private(set) scalar_place $active, public private(set) int $member,
@@ -256,7 +285,14 @@ final class lowered_union_selection
 	}
 }
 
-/** Local or borrowed i64 storage. Only loads produce values that can be used as arithmetic operands. */
+/**
+ * Local or borrowed i64 storage. Only loads produce values that can be used as arithmetic operands.
+ * Stage 3: preserve storage identity across descriptor and direct access.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE)]
+#[MigrationPending('M08')]
 final class scalar_place
 {
 	/** PROPERTIES */
@@ -315,7 +351,14 @@ final class scalar_place
 	}
 }
 
-/** Snapshot a place at this point in the instruction stream. */
+/**
+ * Snapshot a place at this point in the instruction stream.
+ * Stage 3: preserve operand roles and failure edges when sharing primitives.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
+#[MigrationPending('M03')]
 final readonly class scalar_load implements lowered_operation
 {
 	public string $result;
@@ -333,7 +376,14 @@ final readonly class scalar_load implements lowered_operation
 	}
 }
 
-/** Publish a previously evaluated value to the selected place. */
+/**
+ * Publish a previously evaluated value to the selected place.
+ * Stage 3: preserve operand roles and failure edges when sharing primitives.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
+#[MigrationPending('M03')]
 final readonly class scalar_store implements lowered_operation
 {
 	public scalar_place $place;
@@ -351,7 +401,14 @@ final readonly class scalar_store implements lowered_operation
 	}
 }
 
-/** The entry boundary returns a native int. Ordinary scalar functions return i64. */
+/**
+ * The entry boundary returns a native int. Ordinary scalar functions return i64.
+ * Stage 3: retain the return convention across projected and ordinary exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M11')]
 enum scalar_return: string
 {
 	case record_transfer = 'return.transfer';
@@ -369,7 +426,14 @@ enum scalar_return: string
 	case proven = 'return.proven_exit';
 }
 
-/** The callee and its users share the same lowered positional signature. */
+/**
+ * The callee and its users share the same lowered positional signature.
+ * Stage 3: bind concrete and projected values to the same callable contract.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::SIGNATURES)]
+#[MigrationPending('M05')]
 final class scalar_signature
 {
 	/** PROPERTIES */
@@ -722,8 +786,15 @@ final class scalar_signature
 
 }
 
-/** One function with lexical regions, explicit control edges and direct dependencies. */
-final class scalar_function
+/**
+ * One function with lexical regions, explicit control edges and direct dependencies.
+ * Stage 3: publish concrete and projected bodies through Physical_Plan.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONTROL_FLOW, Responsibility::RESOURCES)]
+#[MigrationPending('M05')]
+final class scalar_function implements Physical_Plan
 {
 	/** PROPERTIES */
 	public readonly scalar_signature $signature;

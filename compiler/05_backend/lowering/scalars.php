@@ -6,7 +6,14 @@ namespace scpp\compiler;
 require_once __DIR__ . '/function.php';
 require_once __DIR__ . '/publication.php';
 
-/** Consume exact prepared scalar facts. Unsupported source has no fallback to another emitter. */
+/**
+ * Consume exact prepared scalar facts. Unsupported source has no fallback to another emitter.
+ * Stage 3: route projected and direct parameters through one signature builder.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M05')]
 final class Scalar_Lowering
 {
 	/** Identify a missing physical parameter binding separately from an unsupported operation. */

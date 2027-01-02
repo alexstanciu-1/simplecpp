@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Prepared and reused body counts for one successful preparation pass. */
+/**
+ * Prepared and reused body counts for one successful preparation pass.
+ * Stage 3. Count only completed bodies and preserve pending invalidations through failures.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::INVALIDATION)]
+#[MigrationPending('M01')]
 final class preparation_counts
 {
 	public private(set) int $prepared /** uint32 */;
@@ -16,10 +23,23 @@ final class preparation_counts
 	}
 }
 
-/** Rebuild dirty body caches after frontend publication; settles file completion for the existing emitter without lowering code. */
+/**
+ * Rebuild dirty body caches after frontend publication; settles file completion for the existing emitter without lowering code.
+ * Stage 3. Count only completed bodies and preserve pending invalidations through failures.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::INVALIDATION)]
+#[MigrationPending('M01')]
 final class Incremental_Preparation
 {
-	/** Validate the published generation, then rebuild dirty body caches and report reuse. */
+	/**
+	 * Validate the published generation, then rebuild dirty body caches and report reuse.
+	 * Stage 3. Reuse settled ordinary and generic facts only while their watches remain valid.
+	 */
+	#[Action('prepare_incremental')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_FACTS)]
 	public static function prepare(compilation_session $session, entry_target $target): preparation_counts
 	{
 		$symbols = $session->scope ?? throw new \LogicException('Frontend publication is required');

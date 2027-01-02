@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** One selection's duplicate labels. The subject's dispatch uses only one of these sets. */
+/**
+ * One selection's duplicate labels. The subject's dispatch uses only one of these sets.
+ * Stage 3. Reuse duplicate checks for concrete and symbolic switch subjects.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M10')]
 final class seen_case_labels
 {
 	/** @var array<int,bool> */
@@ -33,7 +40,14 @@ final class seen_case_labels
 	}
 }
 
-/** Transient possible block exits; e.g. if (flag) break; yields fallthrough | breaks. Native uint8 flags. */
+/**
+ * Transient possible block exits; e.g. if (flag) break; yields fallthrough | breaks. Native uint8 flags.
+ * Stage 3. Share reachability joins across concrete and symbolic statements.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::EVALUATION)]
+#[MigrationPending('M10')]
 final class statement_completion
 {
 	public const int fallthrough /** uint8 */ = 1;
@@ -53,7 +67,12 @@ final class statement_completion
  * return 8;
  * ```
  * A constant inside the target range selects proven; an unknown value requires checked conversion.
+ * Stage 3. Preserve the proof distinction when lowering entry returns.
  */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::CONVERSIONS)]
+#[MigrationPending('M11')]
 enum exit_conversion: int /** uint8 */ {
 	case proven = value_conversion::integer_proven;
 	case checked = value_conversion::integer_checked;
@@ -67,7 +86,12 @@ enum exit_conversion: int /** uint8 */ {
  * new entry_target(31)
  * ```
  * This describes a signed native int with 31 value bits, regardless of the PHP host integer width.
+ * Stage 3. Use the same target bounds for constant proofs and checked returns.
  */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::CONVERSIONS)]
+#[MigrationPending('M11')]
 final class entry_target
 {
 	/** Signed value bits, 15..63. */
@@ -100,7 +124,12 @@ final class entry_target
  * Completed entry context, without a second body or function list.
  * Example: return 8; selects this file's private main and the supplied native exit target.
  * The revision check prevents an old handle from observing a later preparation run.
+ * Stage 3. Keep completion and readiness facts with their current owner across body reuse.
  */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::EVALUATION, Responsibility::INVALIDATION)]
+#[MigrationPending('M01')]
 final class prepared_entry
 {
 	/** PROPERTIES */
@@ -136,7 +165,12 @@ final class prepared_entry
 /**
  * Completed compilation inventory and selected entry; facts remain exclusively on its AST nodes.
  * Example: main calls ping from support; files retains both roots, entry selects main.
+ * Stage 3. Keep completion and readiness facts with their current owner across body reuse.
  */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::EVALUATION, Responsibility::INVALIDATION)]
+#[MigrationPending('M01')]
 final class prepared_program
 {
 	/** PROPERTIES */
@@ -196,7 +230,12 @@ final class prepared_program
 /**
  * Session-lineage preparation work grouped by source key and deduplicated by body identity; no AST copies or facts.
  * Example: two changed symbols enqueue their shared consumer once; failed preparation leaves it pending.
+ * Stage 3. Keep completion and readiness facts with their current owner across body reuse.
  */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::EVALUATION, Responsibility::INVALIDATION)]
+#[MigrationPending('M01')]
 final class preparation_work
 {
 	/** @var bool[] */

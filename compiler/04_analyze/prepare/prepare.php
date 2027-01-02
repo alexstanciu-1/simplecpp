@@ -3,9 +3,17 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/body.php';
 require_once __DIR__ . '/collection_roles.php';
 
-/** Chooses the entry return conversion from known value facts and the native target range. */
+/**
+ * Chooses the entry return conversion from known value facts and the native target range.
+ * Stage 3. Keep range admission here and pass the chosen exit check to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::CONVERSIONS, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M11')]
 final class Exit_Preparation
 {
 	/** Decide the native exit boundary once; unknown values retain a required runtime check. */
@@ -22,7 +30,14 @@ final class Exit_Preparation
 	}
 }
 
-/** A conditional take retains its expression instead, so only its own failure can restore a result. */
+/**
+ * A conditional take retains its expression instead, so only its own failure can restore a result.
+ * Stage 3. Join these states identically across ordinary and symbolic control paths.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::OWNERSHIP)]
+#[MigrationPending('M08')]
 enum unavailable_storage
 {
 	case uninitialized;
@@ -32,9 +47,16 @@ enum unavailable_storage
 
 /**
  * Prepares a body in source order, resolving locals and calls and retaining only the additional facts lowering needs.
+ * Stage 3. Keep traversal state here as ordinary and symbolic bodies adopt the same semantic actions.
  */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::EVALUATION, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M01')]
 final class Preparation
 {
+	use Preparation_Body;
+
 	/** PROPERTIES */
 	/**
 	 * Source-order visibility index, not a declaration collector; native non-owning declaration references.
@@ -116,128 +138,16 @@ final class Preparation
 	private ?Dependency_Watches $dependencies = null;
 
 	/** METHODS */
-	/** Standalone clients use the same declaration-before-body orchestration as multifile programs. */
+	/**
+	 * Standalone clients use the same declaration-before-body orchestration as multifile programs.
+	 * Stage 3. Keep standalone files on the same declaration barrier as generic programs.
+	 */
+	#[Action('prepare_file')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_FACTS)]
 	public function prepare(ast_file_node $file, entry_target $target): prepared_entry
 	{
 		return Program_Preparation::prepare('entry', ['entry' => $file], $target)->entry;
-	}
-
-	/** Prepare only the selected executable body, consuming already settled callable contracts. */
-	public function entry(ast_file_node $file, entry_target $target, scope $symbols, ?Dependency_Watches $dependencies = null): void
-	{
-		$main = $file->main();
-		if ($main === null) {
-			return;
-		}
-		$this->function_body($main->body(), $symbols, $target, $dependencies);
-	}
-
-	/** Reset one body, reject duplicate locals, and settle its facts and traversal statistics. */
-	public function function_body(ast_function_body $syntax, scope $symbols, ?entry_target $target = null, ?Dependency_Watches $dependencies = null): void
-	{
-		$this->symbols = $symbols;
-		$this->owner = $syntax;
-		$this->take_ready = $this->take_status = $this->take_borrowed = [];
-		$this->consumed_on_exit = [];
-		$this->unavailable = $this->storage_transfers = [];
-		$this->dependencies = $dependencies;
-		$dependencies?->forget($syntax);
-		Function_Preparation::reset_body($syntax);
-		// Declaration collection owns duplicate chains on the authored body, including shared parameters.
-		$authored = $syntax->parent->instance?->method->declaration();
-		$errors = Declaration_Diagnostics::locals($authored?->body() ?? $syntax);
-		if ($errors !== []) {
-			throw new diagnostic_group($errors);
-		}
-		$generic = $syntax->parent->is_symbolic_generic();
-		if ($generic) {
-			require_once __DIR__ . '/shared_generics.php';
-			$this->requirements = Generic_Routes::attempt(static fn() => operation_requirements::begin($syntax->parent), $this->generic_failure);
-		}
-		try {
-			if ($syntax->lexical_root()->type_availability->byte_operations) $this->observation_calls = [];
-			$this->body($syntax->statements, $syntax->source(),
-				($target === null ? $syntax->byte_end() : strlen($syntax->source()->content)), $target,
-				$syntax);
-			$methods = $syntax->lexical_root()->type_availability->native_handle_methods;
-			if ($methods && $syntax->parent->parent instanceof ast_record_declaration) {
-				$expected = $methods[$syntax->parent->parent->name()][$syntax->parent->short_name] ?? null;
-				if ($expected !== $this->handle_operation) {
-					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Missing native SDK handle operation in owner method');
-				}
-			}
-			if ($this->bound_slots !== null) $this->bound_slots->verify($syntax);
-			if ($this->observation_calls) runtime_byte_operation::verify($syntax, $this->observation_calls);
-			foreach ($this->position_indexes as $index) position_index_type::verify_scope($syntax, $index);
-		} finally {
-			$contract = $this->requirements;
-			$this->requirements = null;
-			$this->bound_slots = null;
-			$this->position_indexes = [];
-			$this->observation_calls = null;
-			$this->handle_operation = null;
-			$this->guards = [];
-			$this->guard_reads = [];
-			$this->constructor_initialization = null;
-		}
-		Scoped_Byte_View::prepare($syntax);
-		Last_Use_Transfer::prepare($syntax);
-		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
-			$target);
-		if ($generic) {
-			$summary = $contract ? Generic_Routes::attempt(static fn() => $contract->summary($syntax->parent), $this->generic_failure) : null;
-			$syntax->parent->summarize_generic($summary, $this->generic_failure);
-		}
-	}
-
-	/**
-	 * Initialize one function traversal; a null exit target denotes an ordinary function with an explicit return type.
-	 *
-	 * @param ast_statement[] $syntax
-	 */
-	private function body(array $syntax /** list<ast_statement> */,
-		source_file $source, int $end /** uint32 */, ?entry_target $target, ast_function_body $owner): void
-	{
-		$this->local_frames = [[]];
-		$this->array_bytes = 0;
-		$this->has_lambda_local = false;
-		$this->enclosing_lambda = null;
-		$this->borrows_receiver = false;
-		$this->guards = [];
-		$this->unknown_initializers = false;
-		$this->latest_writes = [];
-		/** @var ast_function_declaration $function */
-		$function = $owner->parent;
-		$this->constructor_initialization = $function->is_constructor() && $function->parent instanceof ast_record_declaration
-			? new Constructor_Initialization($function->parent) : null;
-		$view = null;
-		foreach ($function->parameters as $parameter) {
-			if ($parameter instanceof ast_field_parameter && isset($this->constructor_initialization->states[$parameter->short_name])) {
-				$this->constructor_initialization->states[$parameter->short_name] = 1;
-			}
-			if ($parameter->type_def() instanceof record_type_definition && $parameter->mode === passing_mode::value) {
-				$this->dependencies?->watch($this->symbols->entry($parameter->type_def()->declaration->symbol_key()), $owner);
-				$this->reserve_array_bytes($parameter->type_def()->array_bytes(), $parameter);
-			}
-			if ($parameter->type_def() instanceof callback_view_type) $view = $parameter;
-			$this->local_frames[0][$parameter->declaration_key()] = $parameter;
-		}
-		$this->statement_visits = 0;
-		$this->expression_visits = 0;
-		$this->name_lookups = 0;
-		$this->loop = null;
-		$this->switch_break_states = [];
-		$this->outward = [];
-		$completion = $this->sequence($syntax, $source, $target, $function, $view);
-		if (($completion & statement_completion::fallthrough) !== 0) $this->constructor_initialization?->complete($owner);
-		if (($target === null) && ($completion & statement_completion::fallthrough) !== 0 && ($function->return_type_def()->return_behavior() !== return_behavior::no_value)
-			&& !ast_function_declaration::produces_iterator($function)) {
-			throw new diagnostic($source, $end, $function->return_type_def()->return_behavior() === return_behavior::no_continuation ? 'A never function cannot fall through' : 'Non-void function requires a value return');
-		}
-		$owner->implicit_zero_exit = $target !== null && ($completion & statement_completion::fallthrough) !== 0;
-		if ($owner->implicit_zero_exit && $source->flavor !== flavor::php) {
-			throw new diagnostic($source, $end, 'Entry slice requires an explicit value return');
-		}
 	}
 
 	/** Publish a settled input once. A missing provider retires only the shared

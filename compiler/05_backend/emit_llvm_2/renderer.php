@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/verification.php';
 require_once __DIR__ . '/cooperative_words.php';
 require_once __DIR__ . '/numeric.php';
 require_once __DIR__ . '/boxed.php';
@@ -51,9 +52,17 @@ require_once __DIR__ . '/mysqli.php';
 
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
-/** One renderer per lowered source. No native adapter or fallback renderer. */
+/**
+ * One renderer per lowered source. No native adapter or fallback renderer.
+ * Stage 3 M01 keep unit state here and route ordinary and generic bodies through shared actions.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL, Responsibility::ABI)]
+#[MigrationPending('M01')]
 final class Llvm2_Renderer
 {
+	use Llvm2_Verification;
 	use Llvm2_Failures, Llvm2_Cooperative_Words;
 	use Llvm2_Ownership;
 	use Llvm2_Managed;
@@ -104,7 +113,10 @@ final class Llvm2_Renderer
 	}
 
 	/** METHODS */
-	/** Emit one verified unit and declare only foreign references. */
+	/** Stage 3 M01 emit ordinary and generic definitions with one foreign reference set. */
+	#[Action('render_unit')]
+	#[Consumes(Contract::LOWERED_IR)]
+	#[Produces(Contract::LLVM_IR)]
 	public function render(structured_unit $unit, string $source): string
 	{
 		$facts = Llvm2_Target::facts();
@@ -118,23 +130,7 @@ final class Llvm2_Renderer
 		if ($unit->operations || $unit->shared_imports || $unit->descriptors) {
 			$this->descriptor_types();
 		}
-		$services = Llvm2_Target::services();
-		foreach ([Runtime_Requirements::IO_STREAM, Runtime_Requirements::IO_STDIO, Runtime_Requirements::IO_UNIX] as $io) {
-			if ($unit->requirements->provides($io)) $services[$io] = true;
-		}
-		foreach ([Runtime_Requirements::COOPERATIVE_WORDS, Runtime_Requirements::WEAK_IDENTITY] as $private) {
-			if ($unit->requirements->provides($private)) $services[$private] = true;
-		}
-		if ($this->provider) {
-			unset($services['canonical-string']);
-			$services['exceptions'] = true;
-		}
-		if ($this->trusted_sparse !== null) {
-			if (!$this->trusted_sparse->includes($unit)) throw new \LogicException('Unverified sparse unit');
-			$services['sparse-storage'] = true;
-		}
-		$unit->requirements->validate($services, $source, 'runtime_2');
-		if (isset($unit->requirements->all()['canonical-string'])) Llvm2_Target::text();
+		$this->verify_services($unit, $source);
 		$text = '';
 		$defined = [];
 		$owned_globals = [];

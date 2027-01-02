@@ -5,14 +5,23 @@ namespace scpp\compiler;
 
 /**
  * Coordinates whole-program admission, declaration settlement and body preparation before producing an emission handle.
+ * Stage 3. Preserve the declaration barrier before scheduling any ordinary or generic body.
  */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::INVALIDATION)]
+#[MigrationPending('M01')]
 final class Program_Preparation
 {
 	/**
 	 * Settle every signature before preparing any body; publish the program only after all bodies succeed.
 	 *
+	 * Stage 3. Schedule ordinary and generic bodies only after all signatures settle.
 	 * @param array<string,ast_file_node> $files
 	 */
+	#[Action('prepare_program')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_FACTS)]
 	public static function prepare(string $entry_path, array $files /** array<string,ast_file_node> */,
 		entry_target $target, ?scope $symbols = null, ?compilation_session $session = null): prepared_program
 	{
@@ -124,9 +133,13 @@ final class Program_Preparation
 	/**
 	 * Bind owners and collect field and signature errors before preparing dependent bodies.
 	 *
+	 * Stage 3. Publish signatures before dependent concrete and symbolic bodies read them.
 	 * @param array<string,ast_file_node> $files
 	 * @return ast_generic_record_declaration[]
 	 */
+	#[Action('declaration_contracts')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_SIGNATURE)]
 	public static function declaration_contracts(array $files /** array<string,ast_file_node> */, scope $symbols, Dependency_Watches $dependencies,
 		?preparation_work $work = null, bool $reflection = false): array /** list<ast_generic_record_declaration> */
 	{
@@ -269,7 +282,14 @@ final class Program_Preparation
 	}
 }
 
-/** Propagate owning receiver requirements across borrowed calls and both sides of dispatch slots. */
+/**
+ * Propagate owning receiver requirements across borrowed calls and both sides of dispatch slots.
+ * Stage 3. Share receiver borrow propagation across concrete and symbolic calls.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::OWNERSHIP)]
+#[MigrationPending('M08')]
 final class Receiver_Ownership
 {
 	/** @param array<string,ast_file_node> $files */
@@ -349,7 +369,14 @@ final class Receiver_Ownership
 	}
 }
 
-/** Check the public ABI only after canonical declaration signatures have settled. */
+/**
+ * Check the public ABI only after canonical declaration signatures have settled.
+ * Stage 3. Validate exported signatures before publishing callable contracts.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M05')]
 final class Library_Exports
 {
 	/** @param array<string,ast_file_node> $files @return list<ast_function_declaration> */
