@@ -99,7 +99,7 @@ trait Preparation_Selection
 	{
 		if ($return_type !== null && $arm instanceof ast_ternary_expression) {
 			++$this->expression_visits;
-			$this->ternary($arm, $initializing, $return_type);
+			$this->ternary($arm, $initializing, $return_type, $use);
 		} else $this->value($arm, $initializing, destination: $return_type ?? self::arm_context($arm, $destination), use: $use);
 	}
 

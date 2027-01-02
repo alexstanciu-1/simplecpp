@@ -166,7 +166,7 @@ trait Preparation_Arguments
 	{
 		$this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition,
 			destination: $contextual ? $type : null, cooperative_argument: $cooperative_argument, use: match ($mode) {
-				passing_mode::value => expression_use::value,
+				passing_mode::value => expression_use::construction,
 				passing_mode::reference => expression_use::mutable_reference,
 				passing_mode::readonly_reference => expression_use::readonly_reference,
 			});

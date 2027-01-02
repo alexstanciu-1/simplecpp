@@ -355,7 +355,7 @@ final class Preparation
 	/** Join a present object with an optional view or null in a payload match. */
 	private function payload_match_result(ast_expression $branch, ?type_definition &$result, ?string $initializing, ?type_definition $destination, expression_use $use): void
 	{
-		if ($use->allows_void() || $use === expression_use::condition || $use->selects_slot()) {
+		if (!$use->joins_values()) {
 			$this->selection_result($branch, $result, $initializing, $use, $destination);
 			return;
 		}
@@ -1209,13 +1209,15 @@ final class Preparation
 					'Unknown or unsupported type: ' . $declaration->type_reference?->spelling());
 			}
 		}
+		$destructuring = $declaration instanceof ast_destructure_source;
 		if ($declaration->initializer instanceof ast_struct_default) {
 			$deferred = $this->default_local($declaration, $type, $name);
 		}
 		else {
 			$this->value($declaration->initializer, $name,
 				allow_callback: $type === null && $declaration->initializer instanceof ast_lambda_expression,
-				destination: $declaration instanceof ast_assignment_snapshot ? $this->find_local($declaration->context_target)?->type_def() : $type);
+				destination: $declaration instanceof ast_assignment_snapshot ? $this->find_local($declaration->context_target)?->type_def() : $type,
+				use: $destructuring ? expression_use::value : expression_use::construction);
 		}
 		if ($type === null) {
 			$type = $declaration->initializer->type_def();
@@ -1226,7 +1228,7 @@ final class Preparation
 					'Cannot infer a local type from ' . $display . '; write an explicit type');
 			}
 		}
-		if ($declaration instanceof ast_destructure_source) {
+		if ($destructuring) {
 			if (!($type instanceof indexed_collection_type) && !(Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) {
 				throw new diagnostic($source, $declaration->initializer->byte_start(), 'Destructuring requires an indexed collection');
 			}
@@ -1904,7 +1906,7 @@ final class Preparation
 		while ($selection instanceof prepared_mutation) $selection = $selection->mutation()->selected;
 		$leaves = $types = $operations = $conversions = $payloads = [];
 		$result = null;
-		$consumed = !$use->selects_destination() && $use !== expression_use::discard;
+		$consumed = $use->consumes_assignment_result();
 		$common = true;
 		$lexical = !$continued;
 		foreach (self::destination_leaves($selection) as $present => $leaf) {
@@ -2818,11 +2820,11 @@ final class Preparation
 	{
 		if ($value instanceof ast_ternary_expression && $value->source()->flavor === flavor::php && $result->return_behavior() !== return_behavior::no_value) {
 			++$this->expression_visits;
-			$this->ternary($value, null, $result);
+			$this->ternary($value, null, $result, expression_use::construction);
 			return $this->prepared_return_conversion($value, $result);
 		}
 		$this->value($value, destination: $result, use: $result->return_behavior() === return_behavior::no_value
-			? expression_use::void_return : expression_use::value);
+			? expression_use::void_return : expression_use::construction);
 		$conversion = $this->prepared_return_conversion($value, $result);
 		if ($this->enclosing_lambda === null) {
 			self::prepare_owned_regex_captures($value, $result,

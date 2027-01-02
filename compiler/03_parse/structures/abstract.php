@@ -412,6 +412,16 @@ interface ast_closure_body
 	public function attach(ast_node $parent): void;
 }
 
+/** Operation requested by a consumer of a prepared occurrence. */
+enum expression_request
+{
+	case read_value;
+	case borrow_value;
+	case select_destination;
+	case construct_value;
+	case discard_expression;
+}
+
 /** Caller demand is independent of the access a producer can supply. */
 enum expression_use
 {
@@ -423,22 +433,52 @@ enum expression_use
 	case update;
 	case readonly_reference;
 	case mutable_reference;
+	case construction;
+
+	/** The consumer requests construction explicitly, even when the destination type is inferred. */
+	public function request(): expression_request
+	{
+		return match ($this) {
+			self::value, self::condition => expression_request::read_value,
+			self::readonly_reference, self::mutable_reference => expression_request::borrow_value,
+			self::replacement, self::update => expression_request::select_destination,
+			self::construction => expression_request::construct_value,
+			self::discard, self::void_return => expression_request::discard_expression,
+		};
+	}
 
 	/** A void return demands no value on every normal path, while discard also accepts values. */
 	public function allows_void(): bool
 	{
-		return $this === self::discard || $this === self::void_return;
+		return $this->request() === expression_request::discard_expression;
 	}
 
 	/** Destination selection checks each normal arm independently of value delivery. */
 	public function selects_destination(): bool
 	{
-		return $this === self::replacement || $this === self::update;
+		return $this->request() === expression_request::select_destination;
 	}
 
 	public function selects_slot(): bool
 	{
-		return $this->selects_destination() || $this === self::readonly_reference || $this === self::mutable_reference;
+		$request = $this->request();
+		return $request === expression_request::select_destination || $request === expression_request::borrow_value;
+	}
+
+	/** Only value delivery needs a common arm type. Conditions convert each arm independently. */
+	public function joins_values(): bool
+	{
+		return match ($this->request()) {
+			expression_request::read_value => $this !== self::condition,
+			expression_request::construct_value => true,
+			default => false,
+		};
+	}
+
+	/** A continued write reuses its destination. A void return must still reject a value result. */
+	public function consumes_assignment_result(): bool
+	{
+		return $this !== self::discard && !$this->selects_destination();
 	}
 }
 

@@ -5,7 +5,7 @@ namespace scpp\compiler;
 
 /**
  * Dispatches expression uses in source order.
- * Stage 3. Dispatch symbolic and concrete expressions by the same use and contextual destination.
+ * Symbolic and concrete expressions share caller requests independently of contextual typing.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::EXPRESSIONS)]
@@ -14,9 +14,10 @@ namespace scpp\compiler;
 trait Preparation_Expressions
 {
 	/**
-	 * Resolve each expression once; a reference retains its exact declaration binding.
-	 * Stage 3. Dispatch symbolic and concrete expressions by the same use and contextual destination.
+	 * Resolve each expression once and preserve its requested use through selections.
+	 * A reference retains its exact declaration binding.
 	 */
+	#[Migrated('M06')]
 	#[Action('expression_value')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_VALUE)]

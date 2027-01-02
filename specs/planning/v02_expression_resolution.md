@@ -47,3 +47,15 @@ int8 sum printed 14 and out-of-range conversion failed in each mode with
 integer_cast_out_of_range. The staged SDK needs the numeric module for narrow
 bindings. Stage publication, retained graph edits, both strict scans, the
 60 signature observations and 12 Unit module hashes matched C02.8.
+
+### C03.2 Prepared requests
+
+The consumer selects a transient request. Initialization, by-value parameters
+and returns request construction. Destructuring retains its original read.
+Selection joins and mutation snapshots share the use queries. No demand field
+is stored on a producer. Lowering continues to read the settled permissions.
+The strict dependency check identified a repeated destructuring classification,
+now computed once. The mixed reference and destination probe printed M2M249
+in all three modes. Reset, reprepare, composed selection edits, both strict
+scans, visit counts, signature and Unit IR baselines passed. M06 has two
+pending actions.

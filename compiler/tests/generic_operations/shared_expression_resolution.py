@@ -10,6 +10,15 @@ CASES = (
         Probe('fixed', '$x int32=(int32)mark(3);$x+=(int32)4;return (int)$x+(int)$z;', 'M39', extra_module='runtime-numeric'),
         Probe('discard', 'mark((int)$z);return (int)$z;', 'M22'),
     ]),
+    *comparisons('uses', MARK + 'function bump(int &$x):void {$x++;} ', [
+        Probe('selection', '''
+            $x=3;$y=7;
+            bump(mark((int)$z)>1 ? $x : $y);
+            (mark((int)$z)<1 ? $x : $y)+=2;
+            $a vector<int> = [$x,$y];
+            return 10*$a[0]+$a[1];
+        ''', 'M2M249'),
+    ]),
     *comparisons('integer', '', [
         Probe('width', 'return (int)($z + $z);', '14', extra_module='runtime-numeric'),
         Probe('checked', 'return (int)(T)((int)$z+123);', '', extra_module='runtime-numeric', runtime_fault='integer_cast_out_of_range'),

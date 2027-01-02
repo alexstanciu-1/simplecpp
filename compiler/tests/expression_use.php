@@ -161,3 +161,51 @@ reject_use('function bad():void { return match (1) { 1 => ping(), default => 2 }
 reject_use('$x ?int = null; if ($x ?? ping()) {} return 0;', 'void call');
 reject_use('$x ?int = null; $y = $x ?? "0"; return 0;', 'coalescing fallback requires');
 reject_use('function stop():never { throw new Exception("stop"); } for (; stop(), false;) {} return 0;', 'unconditional control transfer');
+
+$entry = prepare_use(<<<'SCPP'
+	$x = 1;
+	$y = 2;
+	$items vector<int> = true ? [val()] : [2];
+	edit($x ?: $y);
+	(true ? $x : $items[0]) += val();
+	return $x;
+	SCPP);
+[, , $items, $edit, $update, $return] = $entry->body()->statements;
+$borrow = $edit->value->arguments[0];
+$target = $update->value->target;
+$visits = $entry->body()->expression_visits;
+foreach ([false, true] as $repeat) {
+	if ($repeat) {
+		Function_Preparation::reset_body($entry->body());
+		check_use($borrow->access === expression_access::detached && !$target->when_false->access->can_replace(),
+			'Selected storage permissions survived reset');
+		$entry = (new Preparation())->prepare($entry->file, $entry->target);
+	}
+	check_use($items->initializer->when_true->type_def() === $items->type_def()
+		&& $items->initializer->when_false->type_def() === $items->type_def(), 'Both literals need the construction context');
+	check_use($borrow->condition->access->can_borrow(false) && $borrow->when_false->access->can_borrow(false)
+		&& $borrow->access->can_borrow(false) && !$borrow->condition_only, 'Elvis must lend the tested slot on success');
+	check_use($target->when_true->access->can_borrow(false) && $target->when_false->access->can_replace()
+		&& !$target->when_false->access->can_borrow(false), 'Mixed destinations keep distinct storage permissions');
+	check_use($return->value->type_def() === $borrow->condition->type_def() && $entry->body()->expression_visits === $visits,
+		'Repeated preparation changed the read type or visit count');
+}
+reject_use('$x = 1; $items vector<int> = [2]; edit(true ? $x : $items[0]);', 'reference argument requires stable');
+reject_use('$x = 1; (true ? $x : val()) = 3;', 'writable destination');
+
+foreach (expression_use::cases() as $use) {
+	$request = match ($use) {
+		expression_use::value, expression_use::condition => expression_request::read_value,
+		expression_use::readonly_reference, expression_use::mutable_reference => expression_request::borrow_value,
+		expression_use::replacement, expression_use::update => expression_request::select_destination,
+		expression_use::construction => expression_request::construct_value,
+		expression_use::discard, expression_use::void_return => expression_request::discard_expression,
+	};
+	check_use($use->request() === $request, "Unexpected request for $use->name");
+	check_use($use->joins_values() === in_array($use, [expression_use::value, expression_use::construction], true),
+		"Common arm type for $use->name");
+	check_use($use->allows_void() === ($request === expression_request::discard_expression), "Void permission for $use->name");
+	check_use($use->selects_destination() === ($request === expression_request::select_destination), "Destination for $use->name");
+	check_use($use->selects_slot() === in_array($request, [expression_request::borrow_value, expression_request::select_destination], true),
+		"Slot selection for $use->name");
+}

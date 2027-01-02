@@ -201,8 +201,7 @@ trait Preparation_Assignments
 			if ($field !== null) $this->require_inline_rhs($field, $value, $conversion,
 				$operator === null ? storage_interval::store : storage_interval::read_modify_write);
 		} else throw new diagnostic($target->source(), $target->byte_start(), 'Assignment requires a writable destination');
-		if ($use !== expression_use::discard && $use !== expression_use::replacement && $use !== expression_use::update
-			&& !$target->type_def()->supports_value_copy()) {
+		if ($use->consumes_assignment_result() && !$target->type_def()->supports_value_copy()) {
 			throw new diagnostic($target->source(), $target->byte_start(), 'Assignment result requires copyable storage');
 		}
 		if ($target instanceof ast_field_expression && $target->record_field_root()->field_access === record_access::checked_shared) {
