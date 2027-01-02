@@ -14,6 +14,23 @@ echo relay<uint8,uint16>(12,130), "|", relay<uint16,uint8>(12,130), "|", relay<u
 """
 
 
+# Both targets and both binders share the same width. Only identity and position distinguish them.
+IDENTITIES = """
+#[Specialize]
+function twice<T>(T $x):T where T:Integer {return $x+$x;}
+#[Specialize]
+function once<T>(T $x):T where T:Integer {return $x;}
+function combine<A,B>(A $a,B $b):A where A:Integer,B:Integer {
+    $left=twice<A>($a);
+    $right=twice<B>($b);
+    echo (int)$right, ":";
+    return $left+once<A>($a);
+}
+function relay<U,V>(V $b,U $a):U where U:Integer,V:Integer {return combine<U,V>($a,$b);}
+echo relay<uint8,int8>(80,90),"|",relay<int8,uint8>(80,90);
+"""
+
+
 def verify(sdk):
     ir = run_case(sdk, SOURCE, '260|4|2')
     definitions = [line for line in ir.splitlines() if line.startswith('define ')]
@@ -28,6 +45,14 @@ def verify(sdk):
         raise AssertionError(('Wrong specialized target count', concrete))
     if ir.count('call { i64, i64 } %adapter0(') != 1:
         raise AssertionError('The relay must forward the pointer to the one invoking body')
+    signed = run_case(sdk, IDENTITIES, '-96:14|160:14')
+    definitions = [line for line in signed.splitlines() if line.startswith('define ')]
+    for target in ('_generic_internal_5_twice_', '_generic_internal_4_once_'):
+        if sum(target in line for line in definitions) != 2:
+            raise AssertionError(('Wrong number of equal-width targets', target))
+    for index in range(3):
+        if signed.count(f'call {{ i64, i64 }} %adapter{index}(') != 1:
+            raise AssertionError(('Incorrect repeated or equal-width adapter', index))
     print('Reordered and repeated typed targets passed')
 
 

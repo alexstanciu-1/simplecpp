@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('fixture', choices=('local', 'member', 'collection', 'contract', 'call', 'projection', 'effect', 'result',
+parser.add_argument('fixture', choices=('adapter', 'local', 'member', 'collection', 'contract', 'call', 'projection', 'effect', 'result',
                                         'cast', 'mixed', 'capture', 'owner', 'delivery', 'frame', 'frame-scale', 'frame-width',
                                         'callable', 'input', 'input-delivery',
                                         'input-callable', 'input-carrier', 'input-owner', 'input-fields', 'pending', 'pending-leak'))
@@ -24,7 +24,7 @@ else:
     with TemporaryDirectory(prefix='shared-edit-') as folder:
         subprocess.run(['php', fixture, folder, args.sdk.resolve(), *sequence], check=True,
                        env={**os.environ, 'XDEBUG_MODE': 'off'})
-        if args.fixture in ('mixed', 'cast', 'contract'):
+        if args.fixture in ('mixed', 'cast', 'contract', 'adapter'):
             # Successful retained products already matched these fresh modules byte for byte.
             verified = set()
             for manifest in Path(folder).glob('fresh-*/llvm-manifest.json'):
