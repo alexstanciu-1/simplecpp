@@ -33,10 +33,10 @@ final class Physical_Storage
 		$header = $type->wide ? sequence_header::wide : sequence_header::compact;
 		if (!$type->inline) return $header->size();
 		$layout = self::compact_nullable_text($type) ? new physical_geometry(8, 8) : $this->slot($type->element_type)?->geometry;
-		if (!$layout) return $this->oversized ? Generic_Capabilities::FRAME_BYTES + 1 : 0;
+		if (!$layout) return $this->oversized ? Generic_Capabilities::INLINE_OWNER_BYTES + 1 : 0;
 		$stride = $layout->stride;
 		$alignment = $layout->alignment;
-		if ($stride > intdiv(Generic_Capabilities::FRAME_BYTES, $type->inline)) return Generic_Capabilities::FRAME_BYTES + 1;
+		if ($stride > intdiv(Generic_Capabilities::INLINE_OWNER_BYTES, $type->inline)) return Generic_Capabilities::INLINE_OWNER_BYTES + 1;
 		return $header->layout($stride, $alignment, $type->inline)['size'];
 	}
 
@@ -61,7 +61,7 @@ final class Physical_Storage
 		{
 			$size = $this->owner_bytes($type);
 			if (!$size) return null;
-			if ($size > Generic_Capabilities::FRAME_BYTES) {
+			if ($size > Generic_Capabilities::INLINE_OWNER_BYTES) {
 				$this->oversized = true;
 				return null;
 			}

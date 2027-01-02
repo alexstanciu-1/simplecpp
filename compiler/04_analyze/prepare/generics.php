@@ -341,7 +341,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$element = $this->substitute($binders, $type->element_type, $symbols, $dependencies);
 			if (!$element || (Generic_Policy::compact_buffers() && !Element_Provider::range($element))) return null;
 			$owner = $element->buffer_type($type->wide, $type->inline);
-			return $owner->storage_bound() <= Generic_Capabilities::FRAME_BYTES ? $owner : null;
+			return $owner->storage_bound() <= Generic_Capabilities::INLINE_OWNER_BYTES ? $owner : null;
 		}
 		if ($type instanceof native_index_storage_type && $type->supports_standard_projection()) {
 			$value = $this->substitute($binders, $type->collection_element(), $symbols, $dependencies);
@@ -779,6 +779,8 @@ final class pending_generic_argument
 final class Generic_Capabilities
 {
 	public const array FLAGS = type_registry::GENERIC_FLAGS;
+	/** Per-owner layout admission is independent of the shared scratch allocation policy. */
+	public const int INLINE_OWNER_BYTES = 2048;
 	public const int FRAME_BYTES = 2048;
 	public const int SLOT_BYTES = 24;
 	public const int COPY = self::FLAGS['Copyable'];

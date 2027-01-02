@@ -218,7 +218,7 @@ final class physical_element_binding
 			default => null,
 		};
 		// Record strides are limited by the individual caller's scratch obligations.
-		$this->storage_limit = $record ? null : ($owner === null ? Generic_Capabilities::SLOT_BYTES : Generic_Capabilities::FRAME_BYTES);
+		$this->storage_limit = $record ? null : ($owner === null ? Generic_Capabilities::SLOT_BYTES : Generic_Capabilities::INLINE_OWNER_BYTES);
 		$this->leaf_service = $record || $kind === physical_element_kind::boxed ? 'composed-elements' : "buffer-element:$slot";
 		$this->service = $owner === null ? $this->leaf_service : 'composed-elements';
 		$this->trivial = $kind === physical_element_kind::trivial;

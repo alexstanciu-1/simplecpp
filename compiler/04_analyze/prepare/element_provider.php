@@ -124,7 +124,7 @@ final class Element_Provider
 		$extent = $site->next_sibling;
 		if ($extent instanceof ast_extent_literal && $extent->extent > 0) {
 			$owner = $element->buffer_type(($extent->next_sibling?->extent ?? 32) === 64, $extent->extent);
-			if ($owner->storage_bound() > Generic_Capabilities::FRAME_BYTES)
+			if ($owner->storage_bound() > Generic_Capabilities::INLINE_OWNER_BYTES)
 				throw new diagnostic($site->source(), $site->byte_start(), 'Inline buffer exceeds local storage budget');
 		}
 	}

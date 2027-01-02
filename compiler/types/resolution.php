@@ -784,7 +784,7 @@ final class Type_Resolution
 			$bits = $second->next_sibling?->extent ?? 32;
 			if (!in_array($bits, [32, 64], true)) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Buffer counter width must be 32 or 64');
 			$inline = $second->extent;
-			if ($inline < 0 || $inline > Generic_Capabilities::FRAME_BYTES)
+			if ($inline < 0 || $inline > Generic_Capabilities::INLINE_OWNER_BYTES)
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline buffer exceeds local storage budget');
 			$wide = $bits === 64;
 			if (($inline || $wide) && !Generic_Policy::compact_buffers()) throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Inline and wide buffers require descriptor-free storage');

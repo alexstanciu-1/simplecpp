@@ -32,7 +32,7 @@ final class compact_buffer
 		$prefix = $type->wide ? 'wide_' : '';
 		if (!$type->inline) return $prefix . $element;
 		$size = $type->storage_bound();
-		if (!$size || $size > Generic_Capabilities::FRAME_BYTES) throw new \LogicException('Unqualified inline buffer owner');
+		if (!$size || $size > Generic_Capabilities::INLINE_OWNER_BYTES) throw new \LogicException('Unqualified inline buffer owner');
 		return $prefix . "in{$type->inline}x{$size}_$element";
 	}
 

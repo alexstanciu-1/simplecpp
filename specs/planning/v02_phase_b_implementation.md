@@ -170,3 +170,7 @@ The first two-binder failure arose at whole local initialization. The same prepa
 ## BP02.4 · Cleanup and retained callers
 
 Both unchanged relay histories matched fresh builds through 7, 8, invalid 200 for int8 and restoration to 7. LLVM verification and Valgrind with all leak kinds treated as errors passed nested vector access (7), pending payload and cancellation (N0NC4294967295CbadFstop7), and managed owner forwarding (FFD7cancel77D7). The held value survived a failed replacement. Missing HashKey remained a source error. SDK export of wrapped generic signatures remains a separate interface limitation. Installed consumer checks remain in BQ.
+
+## BP03.1 · Independent budgets
+
+Separated the inline buffer owner limit from shared scratch accounting in resolution, provider validation, substitution, physical sizing and lowering. A buffer of 255 int elements and its header fit. 256 int, 2049 byte and 86 string owners remained invalid. Before allocation changes, the shared unequal-width fixture ran at 1032 + 1016 bytes and rejected 1032 + 1024 in record provider qualification. The latter is a combined frame restriction on two individually valid owners. Strict scans, inventories and all 60 signatures passed.
