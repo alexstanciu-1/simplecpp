@@ -104,7 +104,8 @@ def declarations(tokens, vocab, path):
 # cross a stage boundary. Track the method and line even without an Action.
 SIGNALS = {
     'PREPARATION': {'physical_storage', 'shared_scratch', 'record_projection', 'physical_representation',
-                    'native_index_layout', 'vector_storage_kind'},
+                    'native_index_layout', 'vector_storage_kind', 'generic_collection_layout', 'generic_copy',
+                    'generic_requirements'},
     'LOWERING': {'collection_roles', 'mt_rules', 'diagnostic'},
     'LLVM_2': {'lowered_descriptor', 'physical_buffer_transfer', 'physical_operation', 'descriptor_role'},
 }

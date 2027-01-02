@@ -1,0 +1,36 @@
+# C08 provider qualification
+
+Doc Status: planning
+
+Start at 4cdd509cd on codex/compiler-stage-skeleton. Target PHS, Runtime 2 and LLVM 2.
+Preparation checks source permissions and reports failure at the requesting occurrence.
+Lowering qualifies actual providers against committed operation demands. The compiler
+must keep valid borrowed uses independent of copy support. No second body pass,
+implicit specialization, changed ABI or new Runtime 2 library policy.
+
+## Implementation and verification order
+
+Paths below use P for compiler/04_analyze/prepare, L for compiler/05_backend/lowering,
+T for compiler/types and Q for compiler/tests/generic_operations. A owns bindings,
+B collection representations and C Element providers. The coordinator integrates
+in order, owns policy inventories, differential probes and qualification.
+
+| Step | Files and action | Acceptance |
+| --- | --- | --- |
+| 1 | compiler/tools/check_stages.py, Q/retirement_inventory.py, this plan. A traces binding, B layouts, C lifetime. | Baseline decision map, byte, authored and unequal-width controls |
+| 2 | A moves supply checks from P/generics.php to L/generic_requirements.php, updates L/generic_planning.php and tests | Borrow without copy, demanded copy failure, unchanged signatures |
+| 3 | A separates substitution in P/generics.php from signature and provider qualification in L, Q/requirements.php and mixed_providers.php | Free and method calls, binder identity, diagnostics, retained repair |
+| 4 | B resolves collection and row requirements in L/generic_requirements.php using actual bound roles and physical storage | Width, receiver order, managed rows and unsupported providers |
+| 5 | C separates P/element_provider.php requests from T/physical_storage.php provider evidence and tests physical qualification | Copy, borrow, range, reset, record lifetime and failure |
+| 6 | B reconciles collection grants for authored, metadata and hybrid sources in collection contracts and publication tests | Equivalent operations and denied private grants |
+| 7 | Coordinator extends Q/shared_collection_contracts.py and compiler/tests/stage_boundaries.py | Ordinary, shared and explicit outputs, LLVM, definitions, edit recovery |
+| 8 | Rotate A to Element, B to binding, C to collection review. Update this report and relevant boundary guidance | Independent findings, supported dev002 defaults, shared and storage matrices, policy scans and costs |
+
+Each increment runs focused local checks before commit. Compare the 60 physical
+signatures, representative IR and preparation visit counts, retained graph edits,
+publication and strict dependencies. Reserve long matrices for dev002 at step 8.
+A static signal is an inspection lead. It does not by itself establish coupling.
+
+## C08.1 Inventory physical qualification at the stage boundary
+
+Expanded signal coverage from 83 to 103 preparation sites. Lowering has 50 and LLVM 2 has 43. The new signals cover generic layout, copy and requirement references. P/generics.php::supplies chooses output layouts and assumes binder zero for a record check. Its bind path mixes substitution and feasibility. P/element_provider.php includes physical geometry. These are review targets. The byte, PagedVector and exact 2048-byte controls passed with the common local checks.
