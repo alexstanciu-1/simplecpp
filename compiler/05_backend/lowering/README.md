@@ -105,6 +105,21 @@ and resumed [exit](control_ir.php) against its signature. Bind fallthrough
 once after cleanup has settled the last expression. Compare explicit and
 residual exits in [stage publication](../../tests/stage_publication.php).
 
+## Binding after substitution
+
+[Generic_Requirements](generic_requirements.php) qualifies presence,
+table policy, staged replacement and callback adapters after the source
+grant. A late position mapping is published only after every required
+owner is bound. [shared_frame](scratch_requirements.php) is cloned with its
+plan. Keep local capacity separate from the aligned limit inherited from
+callees. A staged local can still forward a restricted binding.
+
+[Physical_Elements](descriptor.php) binds child descriptors, range
+acquisition and owner transfer pairs for the unit. A later concrete layout
+may refine an earlier opaque element. Recheck dependent moves when that
+changes the lifetime operation. Bind delivery companions and failure
+rollback on [element instructions](elements.php) before emission.
+
 ## Before moving a decision
 
 1. Compare ordinary, shared and explicitly specialized outputs and actual
@@ -119,5 +134,6 @@ Run `python3 -B compiler/tools/check_stages.py --progress` from the repository
 root. A method marked `Migrated` overrides its owner's pending default only
 for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
 for the initial split, the [C06 audit](../../../specs/planning/v02_final_responsibilities.md)
-for remaining decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the earlier audit, the [C07 decision inventory](../../../specs/planning/v02_stage_boundaries.md)
+for current boundaries and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
 for the cross-stage checks.

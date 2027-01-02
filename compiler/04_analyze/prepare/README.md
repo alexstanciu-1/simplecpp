@@ -94,6 +94,19 @@ guarantee. Direct helpers can require inspection of their bodies.
 supported defaults and required fields. Recheck a changed nested schema
 against a fresh build before relying on its published binding.
 
+## Published guarantees
+
+Use [verify_observation](collection_roles.php) at declaration validation
+and again after forwarding receiver effects. Preserve each caller's treatment
+of an unavailable summary. A helper called by a worker still needs its own
+transitive proof. [Mt_Rules](mt_safety.php) checks symbolic locals, parameter
+modes and ordinary dispatch. A locally owned buffer is excluded even when
+the substituted inputs and result are scalar.
+
+Resolve the callable signature and capture permissions here. A missing
+adapter or service is a separate [physical query](../../05_backend/lowering/generic_requirements.php).
+Keep that distinction when diagnosing an unchanged caller after a callee edit.
+
 ## Before moving a decision
 
 1. Trace the consumer of the fact and its invalidation watch. Retain the
@@ -109,5 +122,6 @@ Run `python3 -B compiler/tools/check_stages.py --progress` from the repository
 root. A method marked `Migrated` overrides its owner's pending default only
 for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
 for the initial split, the [C06 audit](../../../specs/planning/v02_final_responsibilities.md)
-for remaining decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the earlier audit, the [C07 decision inventory](../../../specs/planning/v02_stage_boundaries.md)
+for current boundaries and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
 for the cross-stage checks.

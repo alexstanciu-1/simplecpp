@@ -91,3 +91,110 @@ The focused gate, managed copy, extracted isolation, throw and retry, late-layou
 Physical element bindings publish child and member descriptors. Physical_Elements supplies text equality and range operands. Acquisitions carry the staged flag and delivery companion, with a final frame agreement check in LLVM. The unit rejects a delivery callback combined with staged acquisition.
 
 The focused gate, destination identity, staged calls, managed copy, throw/retry and a throwing interval with two backings (48 bytes) passed. Nested nullable inline buffers, a nullable hash and a three-case text range matched C06 byte for byte with verified LLVM. Nine frame edits matched fresh builds and nine distinct modules verified.
+
+## C07.8 Audit and qualification
+
+Each agent reviewed another agent's area at b9cb297d9. No release blocker
+was identified in the supported path. The default stage check now rejects
+retired frame calculations, source observation predicates in lowering and
+descriptor construction in LLVM. Six negative and three legal helper examples
+exercise that check without relying on migration attributes.
+
+| Selected token references | C06 | C07 |
+|---|---:|---:|
+| Preparation | 113 | 83 |
+| Lowering | 51 | 50 |
+| LLVM 2 | 70 | 43 |
+| Total | 234 | 176 |
+
+These counts compare the same signal set. They do not measure correctness.
+For example, validating acquisition against the final frame is necessary.
+All 168 registered actions remain verified.
+
+### Behavior change and residual decisions
+
+The worker audit found a missed local check in C06. This helper ran in a
+worker with a scalar argument even though the same local owner is excluded
+by the ordinary worker rule.
+
+```php
+function relay<T>(T $x):T where T:Element {
+    $row buffer<T>;
+    return leaf<T>($x);
+}
+```
+
+C07 rejects the worker call and accepts the same helper outside the worker.
+The worker environment fixture exercises both outcomes with the same leaf.
+The existing generic diagnostic mentions scalar or segment parameters even
+when a local caused the rejection. More precise transitive reasons remain
+useful follow-up work.
+
+| Remaining boundary | Reason to retain or revisit |
+|---|---|
+| P/generics.php::supplies and P/element_provider.php | Vector layout, fixed slot, initialization and borrow checks still use physical facts. Separate the remaining provider promises before expanding admission. |
+| P/shared_generics.php::settle_owners | Coordinates owner settlement during the existing graph join. The edge mapping and frame rules now live in lowering. |
+| L/signature_requirements.php::summary and P/mt_safety.php | Dispatch and representation facts arrive during replay. Worker eligibility consumes those facts conservatively. |
+| P/generics.php::bind and bind_application | Query applied callback availability during substitution. The physical query does not walk a body. |
+| E/buffers.php and E/managed.php | Encoding still indexes published copy/move pairs by operation and branches on forward-range disposal. Consider binding the individual transfer on each instruction if the pairs become ambiguous. |
+
+Two retired emitters still reference the former shared_generic_plan slot
+constant. They are outside the supported build and were left unchanged.
+Runtime 2 library implementation and the native port are outside this pass.
+
+### Selected implementation excerpts
+
+Preparation owns the observation promise, including revalidation after the
+graph propagates writes.
+
+```php
+Collection_Roles::verify_observation($owner, $pending[$name]->record?->mutates_receiver ?? false);
+```
+
+Each publication owns its frame limits. LLVM checks the final frame against
+the bound acquisition.
+
+```php
+$this->frame = clone $this->frame;
+```
+
+```php
+$this->verify_acquisition($step->to, $step->staged_result);
+```
+
+### Verification record
+
+The dev002 candidate matched the 4,909-file manifest. A clean default preset
+built the compiler publication and Runtime 2 SDK targets with PHP 8.5.12.
+The supported Runtime 2 SDK selection passed 158/158 at 24 jobs. The
+supplemental compiler and policy selection passed 31/31. The strengthened
+worker test was synchronized after the initial default run. The updated
+manifest matched and the worker test passed separately on the same SDK.
+The selections exclude the retired emitters and runtimes.
+
+The final local candidate passed nine Valgrind checks, the JSON retained
+schema edits and the five executable JSON controls with verified LLVM.
+The unsupported field retained its preparation diagnostic. Both dependency
+policies covered 529 PHP units and templates. The PHP style check covered
+all 58 changed PHP files. All 60 physical signatures, the visit counts and
+the inferred Unit LLVM hashes matched the baseline.
+
+All 56 on-demand shared and storage matrices passed in 238.34 seconds.
+All 19 isolated reruns passed, including the updated worker test in 2.95
+seconds. Seven existing checks remained over three seconds. Generic policy
+took 3.69 seconds. Projection effects, methods, ensure, generics, loop and
+roots took 6.54, 6.25, 3.92, 3.64, 4.85 and 4.08 seconds respectively.
+No registrations moved to on-demand.
+
+Five medians of 51 fresh leaf and relay preparations were 0.657, 0.658,
+0.662, 0.663 and 0.666 ms. Peak process memory was 21,988,312 bytes.
+This fixture measures preparation only.
+
+Changes from d9087f3f4 pair old and new lines within each zero-context
+hunk. Tests include CMake registration and documentation includes inventories.
+
+| Area | Added | Changed | Removed |
+|---|---:|---:|---:|
+| Compiler and policies | 763 | 151 | 391 |
+| Tests | 205 | 29 | 0 |
+| Documentation | 338 | 1032 | 0 |

@@ -142,6 +142,24 @@ def decision_sites(stage, path, tokens):
             yield (stage, str(path), owner, method, ref, line)
 
 
+# Retired decisions are forbidden even in helpers without an Action attribute.
+# Facts such as the final frame geometry still have legitimate consumers.
+RETIRED = {
+    'PREPARATION': {'physical_storage::binding_position', 'physical_storage::fits_record',
+                    'record_projection::owner_bindings'},
+    'LOWERING': {'collection_roles::source_observation', 'collection_roles::sparse_traversal_observation',
+                 'mt_rules::worker_local'},
+    'LLVM_2': {'new lowered_descriptor', 'new physical_buffer_transfer', 'lowered_descriptor::range',
+               'lowered_descriptor::operand'},
+}
+
+
+def check_decisions(sites):
+    for stage, path, owner, method, ref, line in sites:
+        if ref in RETIRED[stage] or (stage == 'PREPARATION' and ref.startswith('shared_scratch::')):
+            raise ValueError(f'{path}:{line} {owner}::{method} reintroduced {ref} in {stage}')
+
+
 def inventory(sites=None):
     vocab = vocabulary()
     paths = {path: stage for stage, (folder, _) in STAGES.items() for path in (ROOT / folder).rglob('*.php')}
@@ -211,9 +229,10 @@ def main():
     parser.add_argument('--progress', action='store_true', help='count verified and pending actions by migration slice')
     parser.add_argument('--decisions', action='store_true', help='list selected cross-stage references in all methods')
     args = parser.parse_args()
-    sites = [] if args.decisions else None
+    sites = []
     rows = list(inventory(sites))
     actions = check(rows)
+    check_decisions(sites)
     if args.sdk:
         subprocess.run([PHP, ROOT / 'tests/stage_wiring.php', args.sdk / 'compiler'],
                        input=json.dumps(rows), stdout=sys.stderr, text=True, check=True)

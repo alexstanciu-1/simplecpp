@@ -68,6 +68,11 @@ def verify(sdk):
     check(sdk, main=MAIN.replace('echo $n', 'echo relay<int>($n)'),
           worker=WORKER.replace('relay<int>($n)', '$n'), helpers=BORROW)
     check(sdk, helpers=BORROW, reject=b'MT safety: worker helper requires scalar or segment parameters')
+    # A symbolic buffer is a local owner even when the incoming and outgoing values are scalar.
+    local = HELPERS.replace('return leaf<T>($x);', '$row buffer<T>;return leaf<T>($x);')
+    check(sdk, main=MAIN.replace('echo $n', 'echo relay<int>($n)'),
+          worker=WORKER.replace('relay<int>($n)', '$n'), helpers=local)
+    check(sdk, helpers=local, reject=b'MT safety: worker helper requires scalar or segment parameters')
     check(sdk, worker=WORKER.replace('return relay', 'echo $n; return relay'),
           reject=b'MT safety: unsupported operation scpp\\compiler\\ast_echo_statement')
 
