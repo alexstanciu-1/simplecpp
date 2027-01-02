@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/verification.php';
+require_once __DIR__ . '/signatures.php';
+require_once __DIR__ . '/globals.php';
 require_once __DIR__ . '/cooperative_words.php';
 require_once __DIR__ . '/numeric.php';
 require_once __DIR__ . '/boxed.php';
@@ -63,6 +65,8 @@ require_once __DIR__ . '/../emit_llvm/structured.php';
 final class Llvm2_Renderer
 {
 	use Llvm2_Verification;
+	use Llvm2_Signatures;
+	use Llvm2_Globals;
 	use Llvm2_Failures, Llvm2_Cooperative_Words;
 	use Llvm2_Ownership;
 	use Llvm2_Managed;
@@ -195,37 +199,6 @@ final class Llvm2_Renderer
 		return $text;
 	}
 
-	/** Emit prepared startup values without a runtime constructor. */
-	private function global_definition(lowered_global $global, bool $entry_owned): string
-	{
-		if ($layout = $global->collection_layout()) {
-			if (!$entry_owned || $this->archive) throw new \RuntimeException('Static collections require application entry storage');
-			$type = $this->record_type($layout);
-			return "@r2.$global->name = hidden global $type zeroinitializer\n";
-		}
-		if ($global->owner_global_service !== null) return "@r2.$global->name = hidden global ptr null, align 8\n";
-		if (lowered_layout::owned_text_global_name($global->type)) return $this->global_text_definition($global, $entry_owned);
-		if (lowered_layout::owned_dynamic_global_name($global->type)) {
-			$type = $this->inline_box_type($global->type);
-			$this->private_boxed_tables();
-			return "@r2.$global->name = hidden global $type zeroinitializer\n";
-		}
-		if ($global->initializer === null && !is_string($global->initial)) {
-			if (lowered_layout::nullable_word_name($global->type)) {
-				$layout = lowered_layout::scalar_carrier($global->type);
-				$type = $this->record_type($layout);
-				$state = $this->member_type($layout, 'present');
-				$payload = $this->member_type($layout, 'payload');
-				$initial = $global->initial === null ? 'zeroinitializer' : "{ $state 1, $payload $global->initial }";
-				return "@r2.$global->name = hidden global $type $initial\n";
-			}
-			if ($global->initial !== null && in_array($global->type, ['i64', 'f64'], true)) {
-				return "@r2.$global->name = hidden global i64 $global->initial, align 8\n";
-			}
-		}
-		throw new \RuntimeException("runtime_2 unsupported global $global->name");
-	}
-
 	/** Retire values from the defining unit after source entry and unwinding have finished.
 	 * @param list<lowered_global> $globals
 	 */
@@ -252,14 +225,6 @@ final class Llvm2_Renderer
 		$args = '(' . implode(', ', $types) . ')';
 		$this->globals[$name] = "declare $result @$name$args\n";
 		return $result . (in_array('...', $types, true) ? " $args" : '') . " @$name";
-	}
-
-	/** Direct inline records carry their actual LLVM type beside the ordinary failure word. */
-	private function result_layout(scalar_signature $s): Llvm2_Return
-	{
-		$layout = $this->records[$s->output] ?? null;
-		$direct = $layout && !$s->record_result && !$s->uses_element_result() && $s->return_origin === null;
-		return Llvm2_Return::layout($s, $direct ? $this->record_type($layout) : null);
 	}
 
 	/** Observe the selected result before cleanup and commit only after successful checks. */
@@ -1163,49 +1128,6 @@ final class Llvm2_Renderer
 			return "  $place.slot = $address\n  $place = load ptr, ptr $place.slot\n";
 		}
 		return "  $place = $address\n";
-	}
-
-	/** Share one ABI between declarations, definitions and calls.
-	 * @param list<int|string|scalar_place>|null $arguments
-	 */
-	private function signature(scalar_signature $s, ?array $arguments = null, string $out = 'out', ?string $target = null): string
-	{
-		if ($s->shared) return $this->shared_signature($s, $arguments, $out);
-		foreach ($s->buffers as $key) $this->buffer_type($key);
-		if ($s->name === '@entry') return 'i32 @main(i32 %argc, ptr %argv)';
-		if ($s->output === 'cursor_frame') $this->cursor_frame($s->cursor_output);
-		$layout = $this->result_layout($s);
-		$type = $s->async ? 'ptr' : $layout->type();
-		if ($s->record_result && $arguments === null) $out = 'result';
-		$indirect = $layout->indirect || $s->direct_task_staging();
-		if ($indirect && $out === '') throw new \RuntimeException('runtime_2 missing indirect storage');
-		$args = $indirect ? ["ptr %$out"] : [];
-		foreach ($s->inputs as $i => $kind) {
-			$slot = $s->parameter_types[$i] ?? 'i64';
-			$transport = match ($kind) {
-				'value' => match (true) {
-					isset($s->root_exception_inputs[$i]), isset($s->derived_exception_inputs[$i]) => 'ptr',
-					isset($s->callbacks[$i]), isset($s->owner_payloads[$i]), $slot === 'string', $s->caller_vector_segment && $slot === 'segment' => 'ptr',
-					isset($this->records[$slot]) => $this->record_type($this->records[$slot]),
-					default => 'i64',
-				},
-				// Lowering owns acquisition and cleanup of a snapshot before transport.
-				'place', 'view', 'snapshot' => 'ptr',
-				default => throw new \RuntimeException("runtime_2 missing parameter transport $kind"),
-			};
-			$value = $arguments === null ? null : $arguments[$i];
-			if ($slot === 'cursor_frame') {
-				$producer = $s->cursor_inputs[$i] ?? null;
-				$this->cursor_frame($producer);
-				if ($arguments !== null && (!$value instanceof scalar_place || $value->cursor_producer !== $producer)) {
-					throw new \LogicException('Mismatched cursor input plan');
-				}
-			}
-			$operand = $value === null ? "%p$i" : $this->argument_operand($value);
-			$args[] = $transport . ' ' . $operand;
-		}
-		$target ??= $this->function_address($s);
-		return "$type $target(" . implode(', ', $args) . ')';
 	}
 
 	/** A named callback carries its published code address in either calling convention. */

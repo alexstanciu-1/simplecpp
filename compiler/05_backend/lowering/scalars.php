@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/signatures.php';
+
 require_once __DIR__ . '/function.php';
 require_once __DIR__ . '/publication.php';
 
@@ -16,6 +18,8 @@ require_once __DIR__ . '/publication.php';
 #[MigrationPending('M05')]
 final class Scalar_Lowering
 {
+	use Lowering_Signatures;
+
 	/** Identify a missing physical parameter binding separately from an unsupported operation. */
 	public static function unsupported(ast_node $node): never
 	{
@@ -51,7 +55,13 @@ final class Scalar_Lowering
 		$defaults[$i] = is_float($value) ? Scalar_Function_Lowering::float_bits($value) : (is_string($value) ? $value : (int)$value);
 	}
 
-	/** Imported calls and their exported definitions share the fixed, prepared physical contract. */
+	/**
+	 * Imported calls and their exported definitions share the fixed, prepared physical contract.
+	 * Stage 3: retain the fixed import and export convention for applied signatures.
+	 */
+	#[Action('library_signature')]
+	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
+	#[Produces(Contract::PHYSICAL_SIGNATURE)]
 	public static function library_signature(ast_function_declaration|library_function $fn): scalar_signature
 	{
 		$inputs = $types = $headers = $owners = $callbacks = [];
@@ -101,17 +111,13 @@ final class Scalar_Lowering
 			?? throw new \LogicException('Unqualified library storage');
 	}
 
-	/** Snapshot only by-value inputs. Reference parameters retain their prepared access mode. */
-	private static function snapshot_input(passing_mode $mode): string
-	{
-		return match ($mode) {
-			passing_mode::value => 'snapshot',
-			passing_mode::reference => 'place',
-			passing_mode::readonly_reference => 'view',
-		};
-	}
-
-	/** Translate a prepared free-function signature, including the returned borrow origin. */
+	/**
+	 * Translate a prepared free-function signature, including the returned borrow origin.
+	 * Stage 3: bind projected and concrete parameters before choosing result storage.
+	 */
+	#[Action('function_signature')]
+	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
+	#[Produces(Contract::PHYSICAL_SIGNATURE)]
 	public static function signature(ast_function_declaration $fn, Lowered_Declarations $layouts = new Lowered_Declarations(),
 		?generic_call_binding $binding = null, ?shared_generic_plan $projected_inputs = null): scalar_signature
 	{

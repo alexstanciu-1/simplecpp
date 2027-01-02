@@ -3,15 +3,26 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Validate all file-local imports after publication, including unused imports and unchanged source files. */
+/**
+ * Validate all file-local imports after publication, including unused imports and unchanged source files.
+ * Stage 3. Validate imports against settled ordinary and generic symbols before body lookup.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M05')]
 final class Import_Preparation
 {
 	/**
 	 * Function/constant imports share validation; no aliases are published as declarations.
 	 * Recheck each incremental pass so removed targets and new namespace conflicts cannot hide in cached bodies.
 	 *
+	 * Stage 3. Validate imports against settled ordinary and generic symbols before body lookup.
 	 * @param array<string,ast_file_node> $files
 	 */
+	#[Action('validate_imports')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_FACTS)]
 	public static function files(array $files /** array<string,ast_file_node> */, scope $symbols): void
 	{
 		$errors = [];

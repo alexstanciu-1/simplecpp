@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Interned (authored method, called type) pair. Both symbols survive declaration replacement. */
+/**
+ * Interned (authored method, called type) pair. Both symbols survive declaration replacement.
+ * Stage 3. Keep one stable target when a generic method binding refreshes its implementation.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::INVALIDATION)]
+#[MigrationPending('M05')]
 final class called_method_instance implements named_callable_target
 {
 	/** PROPERTIES */
@@ -53,7 +60,14 @@ final class called_method_instance implements named_callable_target
 	}
 }
 
-/** Coordinator for private static bodies. Reachability starts at authored nonstatic bodies, so unused cycles retire together. */
+/**
+ * Coordinator for private static bodies. Reachability starts at authored nonstatic bodies, so unused cycles retire together.
+ * Stage 3. Keep one stable target when a generic method binding refreshes its implementation.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::INVALIDATION)]
+#[MigrationPending('M05')]
 final class Called_Methods
 {
 	/** @var called_method_instance[] Stable pair inventory for this session lineage. */
@@ -64,7 +78,13 @@ final class Called_Methods
 	private array $roots /** array<int,string> */ = [];
 	private bool $dirty = false;
 
-	/** Intern the selection and record its caller before any body is materialized. */
+	/**
+	 * Intern the selection and record its caller before any body is materialized.
+	 * Stage 3. Keep one stable target when a generic method binding refreshes its implementation.
+	 */
+	#[Action('request_method')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_SIGNATURE)]
 	public function request(dependency_watcher $caller, symbol_entry $method, symbol_entry $called): called_method_instance
 	{
 		$this->dirty = true;

@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** One declaration-local pass validates literal cases; temporary value membership is discarded afterwards. */
+/**
+ * One declaration-local pass validates literal cases; temporary value membership is discarded afterwards.
+ * Stage 3. Publish enum identities before ordinary and generic case references resolve.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
+#[MigrationPending('M02')]
 final class Enum_Preparation
 {
-	/** Validate values once and select the smallest representation covering both extrema. */
+	/**
+	 * Validate values once and select the smallest representation covering both extrema.
+	 * Stage 3. Publish enum identities before ordinary and generic case references resolve.
+	 */
+	#[Action('enum_declaration')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_TYPE)]
 	public static function declaration(ast_enum_declaration $enum, scope $symbols, Dependency_Watches $dependencies): void
 	{
 		if ($enum->definition->prepared()) return;

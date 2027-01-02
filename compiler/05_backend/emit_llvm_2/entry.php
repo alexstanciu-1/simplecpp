@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Materialize command-line arguments and environment lookups through the qualified host entry ABI. */
+/**
+ * Materialize command-line arguments and environment lookups through the qualified host entry ABI.
+ * Stage 3 M05 keep host argument and environment imports separate from authored signatures.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::ABI, Responsibility::TARGET)]
+#[MigrationPending('M05')]
 trait Llvm2_Entry
 {
 	/** Snapshot startup-owned bytes into the lowered canonical text sequence. */

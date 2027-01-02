@@ -19334,14 +19334,14 @@
       "fixture": "compiler/tests/incremental_preparation.php",
       "sites": [
         [
-          "Function_Preparation::bodies",
+          "Preparation_Function_Bodies::bodies",
           "typed",
           {
             "ast_file_node": 1
           }
         ],
         [
-          "Function_Preparation::declarations",
+          "Preparation_Function_Declarations::declarations",
           "dispatch",
           {
             "ast_function_declaration": 2,
@@ -19477,7 +19477,7 @@
       "fixture": "compiler/tests/callable_signature_native.py",
       "sites": [
         [
-          "Function_Preparation::boxed_dispatch_parameter",
+          "Preparation_Function_Parameters::boxed_dispatch_parameter",
           "context",
           {
             "flavor": 1,
@@ -19485,7 +19485,7 @@
           }
         ],
         [
-          "Function_Preparation::boxed_dispatch_parameter",
+          "Preparation_Function_Parameters::boxed_dispatch_parameter",
           "dispatch",
           {
             "ast_record_declaration": 1,
@@ -19493,14 +19493,14 @@
           }
         ],
         [
-          "Function_Preparation::independent_signature",
+          "Preparation_Function_Signatures::independent_signature",
           "context",
           {
             "parent": 1
           }
         ],
         [
-          "Function_Preparation::independent_signature",
+          "Preparation_Function_Signatures::independent_signature",
           "dispatch",
           {
             "ast_name_expression": 1,
@@ -19508,7 +19508,7 @@
           }
         ],
         [
-          "Function_Preparation::parameter_default",
+          "Preparation_Function_Parameters::parameter_default",
           "context",
           {
             "flavor": 1,
@@ -19516,7 +19516,7 @@
           }
         ],
         [
-          "Function_Preparation::parameter_default",
+          "Preparation_Function_Parameters::parameter_default",
           "dispatch",
           {
             "ast_called_type_reference": 1,
@@ -19532,14 +19532,14 @@
           }
         ],
         [
-          "Function_Preparation::reference_return_origin",
+          "Preparation_Function_Returns::reference_return_origin",
           "context",
           {
             "parent": 1
           }
         ],
         [
-          "Function_Preparation::reference_return_origin",
+          "Preparation_Function_Returns::reference_return_origin",
           "dispatch",
           {
             "ast_function_declaration": 1,
@@ -19547,7 +19547,7 @@
           }
         ],
         [
-          "Function_Preparation::signature",
+          "Preparation_Function_Signatures::signature",
           "context",
           {
             "flavor": 1,
@@ -19555,7 +19555,7 @@
           }
         ],
         [
-          "Function_Preparation::signature",
+          "Preparation_Function_Signatures::signature",
           "dispatch",
           {
             "ast_collection_expression": 1,
@@ -19568,14 +19568,14 @@
           }
         ],
         [
-          "Function_Preparation::signature",
+          "Preparation_Function_Signatures::signature",
           "static",
           {
             "ast_function_declaration": 1
           }
         ],
         [
-          "Function_Preparation::signature_layouts_ready",
+          "Preparation_Function_Signatures::signature_layouts_ready",
           "dispatch",
           {
             "ast_record_declaration": 1
@@ -19591,7 +19591,7 @@
       "fixture": "compiler/tests/callable_signature_native.py",
       "sites": [
         [
-          "Function_Preparation::boxed_dispatch_parameter",
+          "Preparation_Function_Parameters::boxed_dispatch_parameter",
           "typed",
           {
             "ast_function_declaration": 1,
@@ -19599,35 +19599,35 @@
           }
         ],
         [
-          "Function_Preparation::independent_signature",
+          "Preparation_Function_Signatures::independent_signature",
           "typed",
           {
             "ast_function_declaration": 1
           }
         ],
         [
-          "Function_Preparation::parameter_default",
+          "Preparation_Function_Parameters::parameter_default",
           "typed",
           {
             "ast_parameter_declaration": 1
           }
         ],
         [
-          "Function_Preparation::require_pack_type",
+          "Preparation_Function_Parameters::require_pack_type",
           "typed",
           {
             "ast_parameter_declaration": 1
           }
         ],
         [
-          "Function_Preparation::signature",
+          "Preparation_Function_Signatures::signature",
           "typed",
           {
             "ast_function_declaration": 1
           }
         ],
         [
-          "Function_Preparation::signature_layouts_ready",
+          "Preparation_Function_Signatures::signature_layouts_ready",
           "typed",
           {
             "ast_type_reference": 1

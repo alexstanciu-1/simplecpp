@@ -3666,14 +3666,6 @@
                     }
                 ],
                 [
-                    "Llvm2_Renderer::global_definition",
-                    "name",
-                    {
-                        "f64": 1,
-                        "i64": 1
-                    }
-                ],
-                [
                     "Llvm2_Renderer::instruction",
                     "name",
                     {
@@ -3721,6 +3713,23 @@
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_tables": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/globals.php",
+            "category": "physical",
+            "reason": "Render lowered opcodes, callable tags and slot layout, including global cleanup and required private table grants.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                [
+                    "Llvm2_Globals::global_definition",
+                    "name",
+                    {
+                        "f64": 1,
+                        "i64": 1
                     }
                 ]
             ]
@@ -21829,35 +21838,35 @@
             "fixture": "compiler/tests/callable_signature_native.py",
             "sites": [
                 [
-                    "Function_Preparation::boxed_dispatch_parameter",
+                    "Preparation_Function_Parameters::boxed_dispatch_parameter",
                     "hint",
                     {
                         "inline_box_type_definition": 1
                     }
                 ],
                 [
-                    "Function_Preparation::boxed_dispatch_parameter",
+                    "Preparation_Function_Parameters::boxed_dispatch_parameter",
                     "instanceof",
                     {
                         "type_mixed": 1
                     }
                 ],
                 [
-                    "Function_Preparation::boxed_dispatch_parameter",
+                    "Preparation_Function_Parameters::boxed_dispatch_parameter",
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_packed_history": 1
                     }
                 ],
                 [
-                    "Function_Preparation::parameter_default",
+                    "Preparation_Function_Parameters::parameter_default",
                     "instanceof",
                     {
                         "enum_type_definition": 1
                     }
                 ],
                 [
-                    "Function_Preparation::signature",
+                    "Preparation_Function_Signatures::signature",
                     "instanceof",
                     {
                         "callback_type_definition": 1,
@@ -21871,7 +21880,7 @@
                     }
                 ],
                 [
-                    "Function_Preparation::signature",
+                    "Preparation_Function_Signatures::signature",
                     "name",
                     {
                         "callback": 1,
@@ -21883,7 +21892,7 @@
                     }
                 ],
                 [
-                    "Function_Preparation::signature",
+                    "Preparation_Function_Signatures::signature",
                     "new",
                     {
                         "callback_view_type": 1,
@@ -21891,7 +21900,7 @@
                     }
                 ],
                 [
-                    "Function_Preparation::signature",
+                    "Preparation_Function_Signatures::signature",
                     "static-call",
                     {
                         "nullable_record_type_definition::reserved_owner": 1,

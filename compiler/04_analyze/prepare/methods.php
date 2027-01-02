@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Validate inherited callable contracts after all signatures settle; retain watches, not copied base declarations. */
+/**
+ * Validate inherited callable contracts after all signatures settle; retain watches, not copied base declarations.
+ * Stage 3. Compare inherited ordinary and substituted signatures using the same settled contracts.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
+#[MigrationPending('M05')]
 final class Method_Preparation
 {
-	/** Settle only invalidated method contracts, consuming completed signatures and observing inherited lookup. */
+	/**
+	 * Settle only invalidated method contracts, consuming completed signatures and observing inherited lookup.
+	 * Stage 3. Compare inherited ordinary and substituted signatures using the same settled contracts.
+	 */
+	#[Action('method_contract')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_SIGNATURE)]
 	public static function contract(ast_function_declaration $method, scope $symbols, ?Dependency_Watches $dependencies): void
 	{
 		if ($method->method_contract_ready || !($method->parent instanceof ast_record_declaration)) return;

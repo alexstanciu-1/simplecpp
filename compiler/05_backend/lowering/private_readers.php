@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Publish a stable borrowed entry for a direct call with inert arguments. */
+/**
+ * Publish a stable borrowed entry for a direct call with inert arguments.
+ * Stage 3: retain the prepared borrow proof when sharing reader implementations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::ARGUMENTS)]
+#[MigrationPending('M05')]
 final class Lowered_Private_Readers
 {
-	/** Keep the alternate entry stable across body edits that invalidate the proof. */
+	/**
+	 * Keep the alternate entry stable across body edits that invalidate the proof.
+	 * Stage 3: reuse the public signature when no private read proof applies.
+	 */
+	#[Action('reader_signature')]
+	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
+	#[Produces(Contract::PHYSICAL_SIGNATURE)]
 	public static function signature(ast_function_declaration $fn, scalar_signature $ordinary): ?scalar_signature
 	{
 		if ($ordinary->inputs === [] || $ordinary->inputs[0] !== 'snapshot' || $ordinary->output !== 'i64'

@@ -6,19 +6,23 @@ namespace scpp\compiler;
 require_once __DIR__ . '/reset.php';
 
 /**
- * Settles function return types before body analysis and resets source-owned facts for sequential reanalysis.
- * Stage 3. Keep the callable API stable while sharing signature checks with generic declarations.
+ * Owns declarations for source callables.
+ * Stage 3. Keep duplicate diagnostics ahead of ordinary and generic signature resolution.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::FUNCTIONS)]
 #[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
 #[MigrationPending('M05')]
-final class Function_Preparation
+trait Preparation_Function_Declarations
 {
-	use Preparation_Reset;
-
-	/** Settle reset declarations before body work; callable recursion has no signature dependency cycle.
-	 * @param array<string,diagnostic> $layout_errors */
+	/**
+	 * Settle reset declarations before body work; callable recursion has no signature dependency cycle.
+	 * Stage 3. Keep duplicate diagnostics ahead of ordinary and generic signature resolution.
+	 * @param array<string,diagnostic> $layout_errors
+	 */
+	#[Action('declare_functions')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_SIGNATURE)]
 	public static function declarations(scope $symbols, ?Dependency_Watches $dependencies = null, array $layout_errors /** array<string,diagnostic> */ = []): scope
 	{
 		$errors = Declaration_Diagnostics::ordered(Declaration_Diagnostics::published($symbols));
@@ -68,7 +72,18 @@ final class Function_Preparation
 		foreach ($iterators as $iterator) $iterator->prepare_iterator($symbols);
 		return $symbols;
 	}
+}
 
+/**
+ * Owns signatures for source callables.
+ * Stage 3. Resolve binder and concrete types before applying one callable admission policy.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
+#[MigrationPending('M05')]
+trait Preparation_Function_Signatures
+{
 	/** On an unsuccessful layout pass, check only signatures whose input facts are available. */
 	private static function independent_signature(ast_function_declaration $function, scope $symbols): bool
 	{
@@ -95,7 +110,13 @@ final class Function_Preparation
 		return true;
 	}
 
-	/** Settle ordinary callable syntax. Trait hook type dependencies belong to the consuming record contract. */
+	/**
+	 * Settle ordinary callable syntax. Trait hook type dependencies belong to the consuming record contract.
+	 * Stage 3. Resolve binder and concrete types before applying one callable admission policy.
+	 */
+	#[Action('function_signature')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_SIGNATURE)]
 	public static function signature(ast_function_declaration $declaration, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies, bool $types_only = false): void
 	{
 		$errors = [];
@@ -300,7 +321,18 @@ final class Function_Preparation
 		foreach ($declaration->parameters as $parameter) $parameter->reset_preparation();
 		if ($errors !== []) diagnostic_group::raise($errors);
 	}
+}
 
+/**
+ * Owns parameters for source callables.
+ * Stage 3. Share default conversion and dependency watches across concrete and symbolic parameters.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
+#[MigrationPending('M05')]
+trait Preparation_Function_Parameters
+{
 	/** The packed PHP interface carries a caller-owned mixed snapshot through its ordinary slot. */
 	private static function boxed_dispatch_parameter(ast_function_declaration $fn, ast_parameter_declaration $parameter,
 		inline_box_type_definition $type): bool
@@ -321,7 +353,13 @@ final class Function_Preparation
 		}
 	}
 
-	/** Validate the optional suffix and prepare a default once against its declared type. */
+	/**
+	 * Validate the optional suffix and prepare a default once against its declared type.
+	 * Stage 3. Share default conversion and dependency watches across concrete and symbolic parameters.
+	 */
+	#[Action('parameter_default')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_SIGNATURE)]
 	public static function parameter_default(ast_parameter_declaration $parameter, scope $symbols, dependency_watcher $watcher, ?Dependency_Watches $dependencies): void
 	{
 		$default = $parameter->default_value;
@@ -383,8 +421,25 @@ final class Function_Preparation
 		}
 		$parameter->settle_default($parameter_type->prepare_conversion($default, conversion_context::typed_destination));
 	}
+}
 
-	/** A reference result borrows exactly one fixed writable parameter of the same type. */
+/**
+ * Owns returns for source callables.
+ * Stage 3. Require the same unique borrow origin for ordinary and substituted results.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::TYPES)]
+#[MigrationPending('M11')]
+trait Preparation_Function_Returns
+{
+	/**
+	 * A reference result borrows exactly one fixed writable parameter of the same type.
+	 * Stage 3. Require the same unique borrow origin for ordinary and substituted results.
+	 */
+	#[Action('reference_return_origin')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_RETURN)]
 	public static function reference_return_origin(statement_return_target $declaration, type_definition $type): int /** uint32 */
 	{
 		if ($declaration instanceof ast_function_declaration && $declaration->parent instanceof ast_method_owner && !$declaration->is_direct_final_method()) {
@@ -401,8 +456,25 @@ final class Function_Preparation
 		return $origin ?? throw new diagnostic($declaration->source(), $declaration->byte_start(),
 			'Reference return requires exactly one writable parameter of the return type');
 	}
+}
 
-	/** Prepare only this source's bodies, reading foreign signatures but never foreign executable syntax. */
+/**
+ * Owns bodies for source callables.
+ * Stage 3. Schedule concrete and symbolic source bodies from the same settled declaration set.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
+#[MigrationPending('M05')]
+trait Preparation_Function_Bodies
+{
+	/**
+	 * Prepare only this source's bodies, reading foreign signatures but never foreign executable syntax.
+	 * Stage 3. Schedule concrete and symbolic source bodies from the same settled declaration set.
+	 */
+	#[Action('function_bodies')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_FACTS)]
 	public static function bodies(ast_file_node $file, scope $symbols, ?Dependency_Watches $dependencies = null): void
 	{
 		$errors = [];
@@ -419,4 +491,22 @@ final class Function_Preparation
 		}
 		if ($errors !== []) diagnostic_group::raise($errors);
 	}
+}
+
+/**
+ * Settles function return types before body analysis and resets source-owned facts for sequential reanalysis.
+ * Stage 3. Keep the callable API stable while sharing signature checks with generic declarations.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
+#[MigrationPending('M05')]
+final class Function_Preparation
+{
+	use Preparation_Function_Bodies;
+	use Preparation_Function_Returns;
+	use Preparation_Function_Parameters;
+	use Preparation_Function_Signatures;
+	use Preparation_Function_Declarations;
+	use Preparation_Reset;
 }

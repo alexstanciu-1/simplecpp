@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Settle namespace literal declarations and global storage initialization before any executable body reads them. */
+/**
+ * Settle namespace literal declarations and global storage initialization before any executable body reads them.
+ * Stage 3. Reuse destination conversion checks when preparing globals and typed constants.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::CONVERSIONS)]
+#[MigrationPending('M02')]
 final class Literal_Declaration_Preparation
 {
-	/** All literal declarations are validated, including unused declarations; unchanged settled AST facts can be reused. */
+	/**
+	 * All literal declarations are validated, including unused declarations; unchanged settled AST facts can be reused.
+	 * Stage 3. Reuse destination conversion checks when preparing globals and typed constants.
+	 */
+	#[Action('literal_declarations')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_VALUE)]
 	public static function declarations(scope $symbols, Dependency_Watches $dependencies): void
 	{
 		$path = [];

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/implementations.php';
+
 require_once __DIR__ . '/lowering.php';
 require_once __DIR__ . '/control_ir.php';
 require_once __DIR__ . '/projection_binding.php';
@@ -796,6 +798,8 @@ final class scalar_signature
 #[MigrationPending('M05')]
 final class scalar_function implements Physical_Plan
 {
+	use Lowering_Implementations;
+
 	/** PROPERTIES */
 	public readonly scalar_signature $signature;
 	/** @var list<scalar_signature> Shared calls consume private descriptors instead of typed imports. */
@@ -956,15 +960,6 @@ final class scalar_function implements Physical_Plan
 		$this->instructions[] = $owner->type === 'exception' && $layout !== null
 			? new lowered_exception_fields($owner, $result)
 			: new lowered_owner_require($owner, $result, $callable);
-		return $result;
-	}
-
-	/** Read the method contract from an already retained receiver. */
-	public function interface_target(scalar_place $owner, scalar_signature $contract): scalar_place
-	{
-		$result = new scalar_place('v' . $this->next_value++, 'method');
-		$this->interface_ids[$contract->name] = true;
-		$this->instructions[] = new lowered_interface_lookup($owner, $contract, $result);
 		return $result;
 	}
 

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** An authored attribute awaiting the module registration pass. */
+/**
+ * An authored attribute awaiting the module registration pass.
+ * Stage 3. Resolve attribute registrations against published types before checking uses.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M02')]
 final class pending_attribute_use
 {
 	public private(set) ast_file_node $file;
@@ -20,7 +27,14 @@ final class pending_attribute_use
 	}
 }
 
-/** Validated attribute target and named field types from the registering record. */
+/**
+ * Validated attribute target and named field types from the registering record.
+ * Stage 3. Resolve attribute registrations against published types before checking uses.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M02')]
 final class reflection_attribute_registration
 {
 	public private(set) string $target;
@@ -37,7 +51,14 @@ final class reflection_attribute_registration
 	}
 }
 
-/** A model selected by an attribute and the byte offset for ambiguity diagnostics. */
+/**
+ * A model selected by an attribute and the byte offset for ambiguity diagnostics.
+ * Stage 3. Resolve attribute registrations against published types before checking uses.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M02')]
 final class reflection_model_match
 {
 	public private(set) record_type_definition $model;
@@ -50,12 +71,24 @@ final class reflection_model_match
 	}
 }
 
-/** Validate registrations and bind literal applications across the prepared module. */
+/**
+ * Validate registrations and bind literal applications across the prepared module.
+ * Stage 3. Resolve attribute registrations against published types before checking uses.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M02')]
 final class Reflection_Preparation
 {
-	/** Resolve registrations before binding attribute uses in any file.
+	/**
+	 * Resolve registrations before binding attribute uses in any file.
+	 * Stage 3. Resolve attribute registrations against published types before checking uses.
 	 * @param array<string,ast_file_node> $files
 	 */
+	#[Action('reflection_bind')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_FACTS)]
 	public static function bind(array $files /** array<string,ast_file_node> */): void
 	{
 		$registry = [];
@@ -152,9 +185,18 @@ final class Reflection_Preparation
 	}
 }
 
-/** Base fields precede derived fields; the nearest declaration owns a hidden name.
+/**
+ * Base fields precede derived fields; the nearest declaration owns a hidden name.
+ * Stage 3. Apply one hiding rule to inherited fields on concrete and substituted records.
  * @return array<string,ast_instance_field>
  */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
+#[MigrationPending('M15')]
+#[Action('selector_fields_in_order')]
+#[Consumes(Contract::SOURCE)]
+#[Produces(Contract::SEMANTIC_FACTS)]
 function selector_fields_in_order(record_type_definition $record): array /** array<string,ast_instance_field> */
 {
 	$local = $record->declaration->fields;

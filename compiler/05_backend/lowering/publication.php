@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/incremental.php';
+
 require_once __DIR__ . '/lowering.php';
 
 require_once __DIR__ . '/private_readers.php';
@@ -116,6 +118,8 @@ final class lowered_constant_table
 #[MigrationPending('M01')]
 final class Lowering_Publication
 {
+	use Lowering_Incremental;
+
 	use Lowering_Context;
 
 	/** PROPERTIES */
@@ -442,26 +446,19 @@ final class Lowering_Publication
 			$this->startup_globals);
 	}
 
-	/**
-	 * Request one body from this exact prepared generation.
-	 * Stage 3: check generation readiness before reusing either body form.
-	 */
-	#[Action('request_body')]
-	#[Consumes(Contract::SEMANTIC_FACTS)]
-	#[Produces(Contract::PHYSICAL_PLAN)]
-	public function body(string $path, string $key): scalar_function
-	{
-		$this->prepared->require_prepared();
-		return $this->lower($path, $key);
-	}
-
 	/** Lower a native decoder requested through preparation's checked structural schema. */
 	public function native_decoder(record_type_definition $type): lowered_record_decoder
 	{
 		return Record_Decode_Publication::publish($type, $this->layouts);
 	}
 
-	/** Materialize a callable definition from the current prepared generation. */
+	/**
+	 * Materialize a callable definition from the current prepared generation.
+	 * Stage 3: publish a body and its private reader under the same generation.
+	 */
+	#[Action('lower_implementation')]
+	#[Consumes(Contract::SEMANTIC_FACTS)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
 	private function lower(string $path, string $key): scalar_function
 	{
 		$symbol = $this->units[$path]->symbols[$key];

@@ -41,7 +41,21 @@ SIGNATURE = set('signature $signature $s $physical $call callee $callee $helper 
 PLAN_METHODS = set('convention projections value_projections descriptor_limit local_scratch_limit fits_inline_argument owner_chain forwarded_slot visibility_cost'.split())
 
 
+def action_owners(root, file, name):
+    """Include the traits composed directly into the worker when classifying its operations."""
+    owners = {name}
+    active = False
+    for line in (root / file).read_text().splitlines():
+        if match := DECL.match(line):
+            active = match[1] == name
+        elif active and (use := re.fullmatch(r'\s+use ([\w, ]+);', line)):
+            owners.update(part.strip() for part in use[1].split(','))
+    return owners
+
+
 def discover(root=ROOT):
+    preparation = action_owners(root, '04_analyze/prepare/prepare.php', 'Preparation')
+    signatures = action_owners(root, '05_backend/lowering/scalar_ir.php', 'scalar_signature')
     sites = defaultdict(set)
     with (root.parent / 'specs/planning/generic_operations_inventory.tsv').open() as source:
         for row in csv.DictReader(source, delimiter='\t'):
@@ -145,12 +159,12 @@ def discover(root=ROOT):
             if scope.endswith('::publish_use'):
                 for operation in re.findall(r'\$inputs->(\w+)\(', line):
                     add('dispatch', operation)
-            if owner in ('Preparation', 'Preparation_Body') and '$contract->summary(' in line:
+            if owner in preparation and '$contract->summary(' in line:
                 add('publication', 'summary')
-            if owner == 'Preparation' or owner in PRODUCERS:
+            if owner in preparation or owner in PRODUCERS:
                 for operation in DISPATCH.findall(line):
                     add('publication', operation)
-            if owner == 'Preparation':
+            if owner in preparation:
                 # Context and typed handler form a single decision even if the
                 # same handler also accepts another statement kind.
                 if dispatch := STATEMENT.search(line):
@@ -174,7 +188,7 @@ def discover(root=ROOT):
                 receiver = RECEIVER.search(line[:match.start()])
                 base = receiver[1] if receiver else ''
                 if name in ('shared', 'projected', 'forwarded', 'callbacks') and file.startswith('05_backend/') and (
-                        base in SIGNATURE or base == '$this' and owner == 'scalar_signature'):
+                        base in SIGNATURE or base == '$this' and owner in signatures):
                     add('signature', name)
                 if name not in PLAN and name not in PLAN_METHODS:
                     continue
