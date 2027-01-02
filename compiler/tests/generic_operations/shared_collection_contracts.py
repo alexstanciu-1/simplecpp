@@ -61,6 +61,29 @@ def provider_mutations():
 
 
 CASES = (
+    *comparisons('transfer', '', [
+        Probe('spilled_copy', """
+            $b buffer<byte,2>;
+            $b->grow_to(8);
+            $b->construct_next((byte)22);
+            $a=$b;
+            $c=move($b);
+            $c->replace_initialized(0,(byte)7);
+            echo (int)$a->read_initialized(0),"|",(int)$c->read_initialized(0),"|";
+            return $c->capacity();
+        """, '22|7|8'),
+        Probe('managed_copy', """
+            $src vector<string>=["source"];
+            $named=$src;
+            $dst=move($named);
+            $dst[0]="changed";
+            $entries hash<string,int>=[1=>$src[0]];
+            $saved=$entries;
+            $entries[1]=$dst[0];
+            echo $src[0],"|",$saved[1],"|",$entries[1],"|";
+            return count($dst);
+        """, 'source|source|changed|1'),
+    ]),
     *provider_mutations(),
     # Concrete local layouts remain independent of the shared function's unrelated byte binder.
     *comparisons('exposed', '', [

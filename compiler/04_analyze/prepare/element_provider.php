@@ -214,7 +214,10 @@ final class Element_Provider
 	{
 		$arguments = self::reset_arguments($type);
 		if (!$arguments) return null;
-		if (type_registry::AUTHORED_SHARED_COLLECTION_RESET && self::shared_collection_reset($type)) {
+		// Both release paths require the same checked owner. Scalar and text resets have independent grants.
+		$owner = type_registry::AUTHORED_SHARED_COLLECTION_RESET || type_registry::AUTHORED_COMPOSED_COLLECTION_RESET
+			? self::reset_owner($type, $arguments) : null;
+		if ($owner && type_registry::AUTHORED_SHARED_COLLECTION_RESET && self::shared_reset_elements($owner)) {
 			return reset_intent::restore_collection_before_release;
 		}
 		$value = $arguments->collection_element();
@@ -231,7 +234,7 @@ final class Element_Provider
 			&& self::text_record_reset($value)) {
 			return reset_intent::restore_default;
 		}
-		return type_registry::AUTHORED_COMPOSED_COLLECTION_RESET && self::callback_free_collection_reset($type)
+		return $owner && type_registry::AUTHORED_COMPOSED_COLLECTION_RESET && self::callback_free_reset_elements($owner)
 			? reset_intent::restore_collection_before_release : null;
 	}
 
@@ -262,7 +265,12 @@ final class Element_Provider
 	public static function shared_collection_reset(record_type_definition $type): bool
 	{
 		$arguments = self::reset_owner($type);
-		if (!$arguments) return false;
+		return $arguments && self::shared_reset_elements($arguments);
+	}
+
+	/** Only published key and value combinations can retire shared or weak handles after publication. */
+	private static function shared_reset_elements(standard_collection_arguments $arguments): bool
+	{
 		$value = $arguments->collection_element();
 		$key = $arguments->collection_key();
 		if (Resolved_Value::owner_mode($value) === value_storage_mode::shared && !Resolved_Value::allows_absence($value)) {
@@ -288,7 +296,11 @@ final class Element_Provider
 	public static function callback_free_collection_reset(record_type_definition $type): bool
 	{
 		$arguments = self::reset_owner($type);
-		if (!$arguments) return false;
+		return $arguments && self::callback_free_reset_elements($arguments);
+	}
+
+	private static function callback_free_reset_elements(standard_collection_arguments $arguments): bool
+	{
 		$key = $arguments->collection_key();
 		return ($key === null || Collection_Transport::matches('reset', 'callback_free_keys', $key))
 			&& self::callback_free_reset_element($arguments->collection_element());
@@ -297,9 +309,9 @@ final class Element_Provider
 	/** The source projection identifies the dense owners. Reset moves the old headers aside,
 	 * publishes empty storage and retires the displaced owners after publication.
 	 */
-	private static function reset_owner(record_type_definition $type): ?standard_collection_arguments
+	private static function reset_owner(record_type_definition $type, ?standard_collection_arguments $arguments = null): ?standard_collection_arguments
 	{
-		$arguments = self::reset_arguments($type);
+		$arguments ??= self::reset_arguments($type);
 		if (!$arguments || !$type->layout_ready()) return null;
 		$projection = $type->collection_projection($type->application->origin->root()->type_availability);
 		if (!$projection || $type->declaration->method('__destruct') || !self::initialize($type)) return null;

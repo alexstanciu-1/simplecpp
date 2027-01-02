@@ -1005,6 +1005,14 @@ final class ast_ownership_expression extends ast_expression
 	}
 
 	/** METHODS */
+	/** A checked move from ordinary owned storage needs only the named source's existing place. */
+	public function publish_use(operation_requirements $inputs): bool
+	{
+		if ($this->transfer === move_postcondition::unavailable && $this->operand->ordinary_storage())
+			return $inputs->input($this->operand);
+		return $inputs->missing_input($this);
+	}
+
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();

@@ -110,3 +110,22 @@ foreach ([
 		array_shift($first->instructions);
 	}
 }
+
+// Verify the relocation extent independently of the emitted instructions, including synthetic text owners.
+foreach ([
+	['string', 'u8', false, physical_transfer_action::move, 16],
+	['text_builder', 'wide_u8', false, physical_transfer_action::move, 24],
+	['string_parts_builder', 'in4x80_string', false, physical_transfer_action::move, 88],
+	['sequence', 'string', false, physical_transfer_action::commit, 0],
+	['sequence', 'in4x80_i64', false, physical_transfer_action::move, 80],
+	['sequence', 'i64', true, physical_transfer_action::sparse_move, 0],
+] as [$kind, $key, $sparse, $operation, $bytes]) {
+	$source = new scalar_place('src', $kind);
+	if ($kind === 'sequence') $source->bind_buffer($key, $sparse);
+	$binding = $source->transfer_layout->needs_element(true) ? Physical_Resolver::element(compact_buffer::child($key), [], []) : null;
+	$move = $source->transfer($key, true, $binding);
+	$copy = $source->transfer($key, false, null);
+	if ($move->action !== $operation || $move->bytes !== $bytes
+		|| $copy->action !== ($sparse ? physical_transfer_action::sparse_copy : physical_transfer_action::copy)
+		|| $copy->parts !== ($kind === 'string_parts_builder')) throw new \RuntimeException("Incorrect transfer for $key");
+}

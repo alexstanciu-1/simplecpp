@@ -194,6 +194,7 @@ final class operation_requirements
 			if ($payload && self::local_storage($payload)) return true;
 		}
 		return $type->scalar_kind() !== null || Resolved_Value::record_layout($type) !== null
-			|| $type instanceof application_collection_type || $type instanceof callable_signature_source;
+			|| $type instanceof application_collection_type || $type instanceof callable_signature_source
+			|| ($type instanceof dense_storage_type && $type instanceof private_value_transfer_type);
 	}
 }

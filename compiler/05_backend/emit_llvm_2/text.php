@@ -54,7 +54,13 @@ trait Llvm2_Text
 		$ops = $this->builder_ops($type);
 		$drop = $fresh ? '' : "  call void $ops.drop(ptr $to)\n";
 		if ($type === 'text_builder') return $fresh ? "  call void $ops.init(ptr $to)\n" : $drop;
-		return $drop . '  store ' . $this->parts_builder_type() . " zeroinitializer, ptr $to\n";
+		return $drop . $this->empty_parts_builder($to);
+	}
+
+	/** Reset the parts owner and its trailing byte count together. */
+	private function empty_parts_builder(string $to): string
+	{
+		return '  store ' . $this->parts_builder_type() . " zeroinitializer, ptr $to\n";
 	}
 
 	/** The public facades use the same slots and lifetime as their authored providers. */

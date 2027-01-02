@@ -957,7 +957,7 @@ trait Lowered_Sequences
 	private function sequence_local(ast_local_declaration $local): void
 	{
 		$type = $local->type_def();
-		if ($type instanceof buffer_type_definition && $this->function->signature->shared) {
+		if ($type instanceof buffer_type_definition && $this->function->signature->shared && !$local->ordinary_storage()) {
 			$slot = $this->locals[spl_object_id($local)] = $this->function->place('sequence');
 			$slot->bind_policy($type->wide, $type->inline);
 			$this->function->forwarded_storage[$slot->name] = $this->buffer_layout($type->element_type, $type->inline > 0);

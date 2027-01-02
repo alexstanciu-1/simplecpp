@@ -353,8 +353,8 @@ final class scalar_place
 {
 	/** PROPERTIES */
 	public private(set) string $name;
-	/** The parts builder moves its trailing byte count together with its private buffer. */
-	public private(set) int $owner_tail_bytes /** uint8 */;
+	/** The selected owner family determines which layout the target must supply for a transfer. */
+	public private(set) physical_transfer_layout $transfer_layout;
 	public private(set) ?string $buffer = null;
 	public private(set) ?string $cursor_producer = null;
 	public private(set) bool $sparse = false;
@@ -368,11 +368,17 @@ final class scalar_place
 	}
 
 	/** CONSTRUCTOR */
+	/** Bind intrinsic text owners immediately. Sequence projections supply their buffer layout separately. */
 	public function __construct(string $name, public private(set) string $type = 'i64', public private(set) bool $global = false, public private(set) ?self $aggregate = null,
 		public private(set) ?lowered_union_selection $union_selection = null, public private(set) ?string $owner_global_service = null,
 		public private(set) bool $collection_global = false)
 	{
-		$this->owner_tail_bytes = $type === 'string_parts_builder' ? 8 : 0;
+		$this->transfer_layout = match ($type) {
+			'string' => physical_transfer_layout::text,
+			'text_builder' => physical_transfer_layout::builder,
+			'string_parts_builder' => physical_transfer_layout::parts,
+			default => physical_transfer_layout::buffer,
+		};
 		$this->name = $name;
 	}
 
@@ -398,12 +404,22 @@ final class scalar_place
 			throw new \LogicException('Conflicting buffer storage policies');
 	}
 
+	/** A supplied target layout must agree with the buffer already selected for this place. */
+	public function transfer(string $key, bool $move, ?physical_element_binding $element): physical_buffer_transfer
+	{
+		if (($this->transfer_layout === physical_transfer_layout::buffer || $this->sparse) && $this->buffer !== $key) {
+			throw new \LogicException('Inconsistent buffer transfer layout');
+		}
+		return new physical_buffer_transfer($this->transfer_layout, $key, $move, $element);
+	}
+
 	/** The layout belongs to this typed place, never to its object bytes. */
 	public function bind_buffer(string $slot, bool $sparse = false): void
 	{
 		if (($this->buffer !== null) && (($slot !== $this->buffer) || ($sparse !== $this->sparse))) {
 			throw new \LogicException('Conflicting buffer layout');
 		}
+		if ($sparse) $this->transfer_layout = physical_transfer_layout::sparse;
 		$this->sparse = $sparse;
 		$this->buffer = $slot;
 		$this->bind_policy(compact_buffer::wide($slot), compact_buffer::extent($slot));

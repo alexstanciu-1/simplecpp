@@ -377,7 +377,7 @@ trait Element_Collections
 	{
 		$binding = $call->runtime_binding();
 		$operation = $binding->name();
-		$shared = $this->function->signature->shared?->collection !== null;
+		$shared = $this->function->signature->shared?->collection !== null && !$call->receiver->ordinary_storage();
 		$base = $shared ? $this->reference($call->receiver) : $this->sequence_source($call->receiver);
 		$type = $call->receiver->type_def();
 		$element = $type->element_type;

@@ -217,8 +217,8 @@ IR;
 	{
 		$slot = compact_buffer::child($key);
 		$element = $this->element_binding($slot);
-		$lifetime = $this->element_ops($element);
-		if (!$lifetime) return $this->byte_copy($ops, $this->geometry($slot)->stride);
+		if ($element->trivial) return $this->byte_copy($ops, $this->geometry($slot)->stride);
+		$lifetime = $this->element_ops($element) ?? throw new \LogicException('Missing owner copy lifetime');
 		$provider = compact_buffer::provider($key);
 		$range = lowered_descriptor::range($provider);
 		if ($range->role === descriptor_role::forward_buffer && !$element->record?->nullable_inline_element) {

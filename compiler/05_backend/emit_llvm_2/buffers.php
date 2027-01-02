@@ -297,43 +297,50 @@ IR;
 		};
 	}
 
-	/**
-	 * A fallible copy grows before touching live bytes. A move transfers the entire owner.
-	 * Stage 3 M07 preserve copy and move ordering for ordinary and generic destinations.
-	 */
+	/** Resolve target-specific text keys for ordinary sources and synthetic cursor or capture places. */
+	private function transfer(scalar_place $source, string $dst, bool $move, string $id): string
+	{
+		$layout = $source->transfer_layout;
+		$key = match ($layout) {
+			physical_transfer_layout::text => $this->text_key(),
+			physical_transfer_layout::builder => $this->builder_key(),
+			physical_transfer_layout::parts => $this->parts_builder_key(),
+			physical_transfer_layout::buffer, physical_transfer_layout::sparse => $source->buffer,
+		};
+		if ($key === null) throw new \RuntimeException("runtime_2 missing transfer layout for $source->type");
+		$element = $layout->needs_element($move) ? $this->element_binding(compact_buffer::child($key)) : null;
+		return $this->encode_transfer($source->transfer($key, $move, $element), '%' . $source->name, $dst, $id);
+	}
+
+	/** Preserve the bound publication order, including self-transfer and failed acquisition. */
+	#[Migrated('M12')]
 	#[Action('replace')]
 	#[Consumes(Contract::PHYSICAL_DESTINATION)]
 	#[Produces(Contract::LLVM_IR)]
-	private function transfer(scalar_place $source, string $dst, bool $move, string $id): string
+	private function encode_transfer(physical_buffer_transfer $plan, string $src, string $dst, string $id): string
 	{
-		if ($source->sparse) {
+		$key = $plan->key;
+		$action = $plan->action;
+		if ($action === physical_transfer_action::sparse_move || $action === physical_transfer_action::sparse_copy) {
 			$this->sparse_storage();
-			$ctx = $this->sparse_context($source->buffer);
-			if ($move) return "  call void @sparse.move({$ctx}ptr $dst, ptr %$source->name)\n";
-			return $this->sparse_status($id, "call i64 @sparse.copy({$ctx}ptr $dst, ptr %$source->name)");
+			$ctx = $this->sparse_context($key);
+			if ($action === physical_transfer_action::sparse_move) return "  call void @sparse.move({$ctx}ptr $dst, ptr $src)\n";
+			return $this->sparse_status($id, "call i64 @sparse.copy({$ctx}ptr $dst, ptr $src)");
 		}
-		$key = match ($source->type) {
-			'string' => $this->text_key(), 'text_builder' => $this->builder_key(),
-			'string_parts_builder' => $this->parts_builder_key(),
-			default => $source->buffer,
-		};
-		if ($key === null) throw new \RuntimeException("runtime_2 missing transfer layout for $source->type");
 		$ops = $this->buffer_ops($key);
-		$src = '%' . $source->name;
 		$label = substr($id, 1);
 		$text = "  $id.same = icmp eq ptr $src, $dst\n  br i1 $id.same, label %$label.done, label %$label.transfer\n$label.transfer:\n";
-		$parts = $source->owner_tail_bytes !== 0;
-		if ($move && !$parts && $this->element_binding(compact_buffer::child($key))->commit_before_drop) {
+		if ($action === physical_transfer_action::commit) {
 			$commit = $this->owner_commit($key, $ops);
 			$text .= "  call void $commit(ptr $dst, ptr $src)\n";
-		} elseif ($move) {
-			$bytes = compact_buffer::bytes($key) + $source->owner_tail_bytes;
+		} elseif ($action === physical_transfer_action::move) {
+			$bytes = $plan->bytes;
 			$text .= "  call void $ops.drop(ptr $dst)\n  call void @llvm.memcpy.p0.p0.i64(ptr $dst, ptr $src, i64 $bytes, i1 false)\n";
-			$text .= $parts ? $this->builder_init($source->type, $src) : "  call void $ops.init(ptr $src)\n";
+			$text .= $plan->parts ? $this->empty_parts_builder($src) : "  call void $ops.init(ptr $src)\n";
 		} else {
 			$copy = $this->owner_copy($key, $ops);
 			$text .= "  $id.ok = call i1 $copy(ptr $dst, ptr $src)\n" . $this->guard("$id.ok", 'allocation_failed');
-			if ($parts) {
+			if ($plan->parts) {
 				$type = $this->parts_builder_type();
 				$text .= "  $id.src.length = getelementptr $type, ptr $src, i32 0, i32 1\n"
 					. "  $id.length = load i64, ptr $id.src.length\n"

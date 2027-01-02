@@ -3411,15 +3411,6 @@
                     {
                         "i64": 1
                     }
-                ],
-                [
-                    "Llvm2_Buffers::transfer",
-                    "name",
-                    {
-                        "string": 1,
-                        "string_parts_builder": 1,
-                        "text_builder": 1
-                    }
                 ]
             ]
         },
@@ -21751,7 +21742,7 @@
                     }
                 ],
                 [
-                    "Element_Provider::shared_collection_reset",
+                    "Element_Provider::shared_reset_elements",
                     "instanceof",
                     {
                         "record_type_definition": 1
@@ -25131,6 +25122,39 @@
                     "registry",
                     {
                         "type_registry::integer": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/scalar_ir.php",
+            "category": "physical",
+            "reason": "Select the physical text owner header and trailing byte count once for target layout binding.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/collection_encoding.php",
+            "sites": [
+                [
+                    "scalar_place::__construct",
+                    "name",
+                    {
+                        "string": 1,
+                        "text_builder": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/operation_requirements.php",
+            "category": "physical",
+            "reason": "Closed dense storage with private value transfer owns an ordinary local layout even inside a shared implementation.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/shared_collection_contracts.py",
+            "sites": [
+                [
+                    "operation_requirements::local_storage",
+                    "instanceof",
+                    {
+                        "dense_storage_type": 1
                     }
                 ]
             ]

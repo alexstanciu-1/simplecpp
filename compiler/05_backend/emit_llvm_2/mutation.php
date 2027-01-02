@@ -65,8 +65,9 @@ IR;
 		if (isset($this->globals[$name])) return $name;
 		$ctx = $load = '';
 		$width = $element ? $stride : '%stride';
-		if (!$element || $life) {
-			[$ctx, $load, $copy, , $drop] = $this->range_binding($element, $life ?? '@projected');
+		if (!$element?->trivial) {
+			$provider = $element ? ($life ?? throw new \LogicException('Missing repeated element lifetime')) : '@projected';
+			[$ctx, $load, $copy, , $drop] = $this->range_binding($element, $provider);
 			$body = "  %ok = call i1 {$copy}ptr %dst, ptr %src, i64 1)\n  br i1 %ok, label %advance, label %fail\n"
 				. "fail:\n  call void {$drop}ptr %start, i64 %i)\n  ret i1 false\n";
 		} else {
