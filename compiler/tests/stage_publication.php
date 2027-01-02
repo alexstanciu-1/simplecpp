@@ -161,6 +161,13 @@ if ($shift->width->descriptor !== $binder || $shift->width->bits !== null || $sh
 	|| $cast->width->signed || $cast->width->bits !== 16 || $cast->width->descriptor !== null) {
 	throw new \RuntimeException('Width evidence lost at publication');
 }
+$inspection = new scalar_function($direct);
+$inspection->instructions = [$cast, $shift];
+$inspection->return_kind = scalar_return::integer;
+$dump = $inspection->dump();
+if (!str_contains($dump, 'checked.integer<u16>(word)') || !str_contains($dump, 'shift.right<d1>(word, count)')) {
+	throw new \RuntimeException('Instruction dump lost the fixed or projected width');
+}
 foreach ([
 	[scalar_opcode::checked_integer, ['word', 16, 0], null],
 	[scalar_opcode::truncate_integer, ['word'], $dynamic],

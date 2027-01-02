@@ -134,3 +134,108 @@ pending return. All 16 cast edits matched fresh compilation with 14 distinct
 verified modules. The fixture checks that the operator edit changes emitted
 code and repair restores the original product. C02 written order, strict
 inventories, signatures and the reviewed C03.4 Unit IR baseline passed.
+
+### C03.8 Boundary review
+
+The three M06 actions now have executable controls. The stage inventory
+reports 153 verified actions and 15 pending, including 12 verified and zero
+pending in M06. Both strict scanners inspected 520 units and templates with
+zero migration sites and zero errors. The 60 physical signature observations
+and visit counts remained unchanged. The final review found that separating
+widths from operands hid the width in textual IR inspection. The dump now
+shows the fixed domain or the descriptor name. Stage publication verifies
+both forms and rejects malformed widths before emission.
+
+| Decision | Earlier owner | Current owner |
+|---|---|---|
+| Consumer request | Repeated checks in selection, assignment and value callers | expression_use::request and the existing occurrence facts |
+| Guarded scalar result | Ad hoc result places in each consumer | Lowered_Physical_Value::scoped_word with existing scoped cleanup |
+| Width and overflow | Enclosing shared flag, separate update and unary paths | Physical_Resolver::integer and lowered_integer_width |
+| Checked conversion | Distinct temporary and store paths | Lowered_Conversions::apply_integer_conversion |
+| Boxed numeric choices | Source operators in LLVM | lowered_box_comparison and lowered_inline_box_calculation |
+| Ordinary and resumed arithmetic | Duplicate LLVM mappings | Llvm2_Instructions primitive encoders |
+
+#### Boundaries retained
+
+* Keep special evaluation for Elvis, active carrier arms, exact borrows and
+  discarded effects. A short ternary reuses the tested occurrence. An
+  indexed destination still needs separate evidence to lend its address.
+* Descriptor projection, checked payload presence and provider-specific
+  acquisition still require physical adapters. An unavailable conversion
+  receives no new source permission through C03. The physical value contract
+  uses existing representations, with no second ownership ledger.
+* C04 covers writable destinations and ownership. Review the remaining
+  descriptor commit choice between a normalized store and exchange there.
+  Floating power still carries its exponent mode as a lowered argument.
+  Runtime tag and descriptor checks execute on the selected edge.
+* Retained expression edits exercise shared PHS bodies. Ordinary and
+  explicitly specialized bodies have separate differential execution tests.
+  No native port, library changes or retired emitter qualification.
+
+#### Qualification
+
+Local gates through C03.7 covered targeted PHS execution, definition counts,
+opt-18, Valgrind, selected retained histories, style, stage wiring, both
+dependency scans, retirement inventory and physical signature comparisons.
+
+On dev002 the first attempt picked up PHP 8.2 for subprocesses. The isolated
+job selected PHP 8.5.12 in PATH and left the host setting unchanged.
+The 154 Runtime 2 SDK defaults passed in 16.23 seconds at 24 jobs. All
+54 on-demand shared and storage tests passed in 243.84 seconds, including
+60 ordinary, shared and explicit expression programs. Five fresh relay
+probes gave medians from 0.637 to 0.653 ms and a process peak of 21,727,976
+bytes. The C02.8 range was 0.636 to 0.657 ms and 21,724,888 bytes. This
+small preparation probe does not measure overall compilation throughput.
+
+The first supplementary run used the SDK catalog for source-tree fixtures.
+Three tests require the separate compiler publication. A clean candidate
+build generated both catalogs with the default preset. After the inspection
+fix its 4,884 staged input hashes matched locally and remotely. All 154 SDK
+defaults and 20 supplementary compiler checks passed in that build, including
+the three affected tests. The matrix run used the C03.7 execution code.
+C03.8 changes only inspection output, its test and documentation. Timings
+for the second default run overlap the on-demand tests. Qualification uses
+the supported Runtime 2 selection and excludes unrelated and retired targets.
+
+The 18 isolated reruns from the first supported default run and 68
+additional candidate reruns all passed. Generic policy and the projection
+effects, methods, ensure, generics, loop and roots tests still exceeded
+three seconds in isolation, as in C02. No threshold or registration changed
+for those tests. The extended retained cast fixture took 1.89 seconds in
+isolation. The new default expression check took 1.32 seconds on the first
+supported run and the 60-case on-demand matrix took 75.25 seconds.
+
+#### Implementation excerpts
+
+The [consumer](../../compiler/03_parse/structures/abstract.php) identifies
+construction explicitly. The [field read](../../compiler/05_backend/lowering/expressions.php)
+captures its value before scope cleanup. The [arithmetic binding](../../compiler/05_backend/lowering/numeric.php)
+takes the actual execution projection. The [encoder](../../compiler/05_backend/emit_llvm_2/numeric.php)
+reads the supplied width.
+
+```php
+self::construction => expression_request::construct_value,
+```
+
+```php
+return $this->scoped_word(fn() => $this->reference($field));
+```
+
+```php
+$binding = Physical_Resolver::integer($op, $execution, $this->integer_projection($execution));
+```
+
+```php
+$width = $step->width;
+```
+
+#### Change accounting since eafdf1dfe
+
+Paired lines within zero-context hunks count as changes. Tests include
+CMake registration. Documentation includes inventory location refreshes.
+
+| Area | Added | Changed | Removed |
+|---|---:|---:|---:|
+| Compiler and tooling | 437 | 200 | 249 |
+| Tests and registration | 247 | 13 | 1 |
+| Documentation and inventories | 448 | 163 | 0 |

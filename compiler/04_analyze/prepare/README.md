@@ -36,6 +36,27 @@ complete permutation for construction and default enumeration. A published
 provider can have synthetic receiver operands. [Runtime calls](runtime_calls.php)
 select its overload before applying the common checks.
 
+## Expression requests
+
+Pass the consumer's [expression use](../../03_parse/structures/abstract.php)
+to [value()](expressions.php). Its `request()` is transient. A short ternary
+can test and deliver the same occurrence. Keep each arm's conversion and
+access facts on the existing syntax and evaluate only the chosen arm.
+
+| Request | Preparation rule |
+|---|---|
+| `read_value` | Join value types for delivery. A condition checks truth separately on each returning arm. |
+| `borrow_value` | Check exact storage, origin, access mode and lifetime on every returning path. |
+| `select_destination` | Check replacement permission and, for an update, read permission. A writable path need not lend an address. |
+| `construct_value` | Request initialization explicitly for ordinary locals, by-value arguments and value returns. A contextual type alone does not request construction. |
+| `discard_expression` | Preserve reached effects, checks and cleanup. A void return also rejects any returning value arm. |
+
+[Reset and reprepare](../../tests/expression_use.php) must restore permissions
+and visit counts. For [retained edits](../../tests/generic_operations/shared_cast_edits.php),
+reuse unchanged caller syntax, retain the last successful output on error
+and compare diagnostics and recovered modules with fresh compilation.
+Repeating a successful build must leave preparation and emission idle.
+
 ## Before moving a decision
 
 1. Trace the consumer of the fact and its invalidation watch. Retain the

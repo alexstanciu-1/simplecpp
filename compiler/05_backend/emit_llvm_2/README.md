@@ -20,6 +20,23 @@ Release uninitialized backing on the failure edge. Publish the result on
 the success edge. [Callback adapters](descriptors.php) encode positions
 bound in lowering using the same operand encoder as ordinary calls.
 
+## Expression instructions
+
+[Lowering](../lowering/physical_resolver.php) selects the integer opcode and
+width restoration. Encode `nsw` only for the corresponding nonwrapping
+opcodes. A shared function can contain both fixed and projected arithmetic.
+Use the [same primitive encoders](instructions.php) for ordinary operands,
+[resumed words](generators.php) and [boxed alternatives](boxed.php).
+Dispatch on runtime tags using the supplied cases and predicates. Pass LLVM
+operands directly to the encoders without constructing scalar instructions.
+
+[Integer widths](../lowering/instructions.php) are separate from evaluated
+operands. [Numeric emission](numeric.php) checks the count against the fixed
+or descriptor width before narrowing or shifting. Guard floating conversions
+before `fptosi`. For [descriptor stores](descriptors.php), check the logical
+bounds before writing the destination at its physical width. Keep guards on
+the reached edge with its cleanup and failure continuation.
+
 ## Before moving a decision
 
 1. Identify the physical decision that still occurs in emission. For

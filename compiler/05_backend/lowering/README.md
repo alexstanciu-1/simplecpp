@@ -40,6 +40,35 @@ staged output before constructing it. Arm an owner guard only after success.
 The [call instruction](scalar_ir.php) qualifies the indirect target and
 records the failure rollback obligation.
 
+## Expression values and instructions
+
+[Physical reads](physical_value.php) reuse an immediate or captured word
+and load a borrowed place at the read site. Use `scoped_word()` when a
+result must survive cleanup of a receiver or argument. Keep the existing
+[carrier snapshot](carriers.php) through the state test. Perform checked
+extraction only on the selected edge. A borrowed reference retains its origin
+and address through the last use.
+
+[Selection](selection.php) delivers a returning match or ternary arm inside
+its own cleanup region. Elvis reuses the tested operand. A throwing arm
+writes no result. [Discard](control.php) still performs reached checks,
+calls, mutations and cleanup. Select a destination once and retain the old
+value when the operation needs it.
+
+[Conversions](conversions.php) apply the prepared operation to the captured
+input before delivery. A checked narrowing must succeed before publication.
+[Arithmetic](numeric.php) restores the execution width before a separate
+write-back conversion. A concrete signed word keeps native overflow semantics
+even in a shared body. Projected arithmetic uses the selected binder's width.
+
+[Width evidence](instructions.php) travels separately from the value and
+shift count. A scalar width conversion carries fixed bits and signedness.
+A projected shift uses its parameter descriptor for the count limit and
+operates on an already extended word. Check the count before shifting
+and restore the projected width after a left shift.
+[Boxed operations](boxed.php) bind each admitted primitive before LLVM 2
+encodes the runtime tag branches.
+
 ## Before moving a decision
 
 1. Compare ordinary, shared and explicitly specialized outputs and actual

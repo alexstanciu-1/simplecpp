@@ -1651,6 +1651,11 @@ final class scalar_function implements Physical_Plan
 				continue;
 			}
 			$op = $step->op->value;
+			if ($step->width !== null) {
+				$width = $step->width;
+				$domain = $width->descriptor?->name ?? (($width->signed ? 'i' : 'u') . $width->bits);
+				$op .= "<$domain>";
+			}
 			if ($step->callee !== null) {
 				$op = $step->callee->void ? 'call.void' : 'call.' . ($step->callee->return_origin !== null ? 'ref.' : '') . $step->callee->output;
 				if ($step->callee->async) {
