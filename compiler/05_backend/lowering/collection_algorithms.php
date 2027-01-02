@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Combine prepared cursor, equality and result-builder recipes for each native collection visit. */
+/**
+ * Combine prepared cursor, equality and result-builder recipes for each native collection visit.
+ * Stage 3: preserve traversal order and per-visit lifetime across storage providers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME)]
+#[MigrationPending('M12')]
 trait Lowered_Collection_Algorithms
 {
 	/** Keep a returned table alive through lookup or use an existing borrowed place. */
@@ -117,7 +124,13 @@ trait Lowered_Collection_Algorithms
 		return $this->function->load($out);
 	}
 
-	/** Evaluate the source and callback once. Each visit uses ordinary argument and result lifetimes. */
+	/**
+	 * Evaluate the source and callback once. Each visit uses ordinary argument and result lifetimes.
+	 * Stage 3: reuse the prepared scan limit and visit plan for both storage forms.
+	 */
+	#[Action('collection_scan')]
+	#[Consumes(Contract::SEMANTIC_COLLECTION)]
+	#[Produces(Contract::PHYSICAL_COLLECTION)]
 	private function standard_scan(ast_call_expression $site, prepared_collection_scan $scan, ?scalar_place $destination): string|scalar_place
 	{
 		$this->begin_flow();

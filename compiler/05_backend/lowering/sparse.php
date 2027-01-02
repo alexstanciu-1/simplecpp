@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Qualified LP64 offsets shared by both emitters and checked in the physical provider. */
+/**
+ * Qualified LP64 offsets shared by both emitters and checked in the physical provider.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 final class sparse_header
 {
 	public const int DATA /** uint8 */ = 0;
@@ -18,7 +25,14 @@ final class sparse_header
 	public const int COPY /** uint8 */ = 16;
 }
 
-/** One checked physical mutation with materialized words and borrowed input addresses. */
+/**
+ * One checked physical mutation with materialized words and borrowed input addresses.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 final class sparse_mutation implements lowered_operation
 {
 	/** PROPERTIES */
@@ -58,7 +72,14 @@ final class sparse_mutation implements lowered_operation
 	}
 }
 
-/** Translate prepared sparse operations into ordered projections, snapshots and physical mutations. */
+/**
+ * Translate prepared sparse operations into ordered projections, snapshots and physical mutations.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 trait Lowered_Sparse
 {
 	private function sparse_layout(ast_field_expression $base): string
@@ -124,7 +145,14 @@ trait Lowered_Sparse
 	}
 }
 
-/** One shared budget decision per source-owned sparse loop, before either backend runs. */
+/**
+ * One shared budget decision per source-owned sparse loop, before either backend runs.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 final class Sparse_Provider_Loop
 {
 	private const int MAX_STEPS /** uint16 */ = 160;

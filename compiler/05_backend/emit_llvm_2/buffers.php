@@ -467,7 +467,13 @@ IR;
 			. "  $result = getelementptr i8, ptr $data, i64 $result.offset\n";
 	}
 
-	/** Consume the ordered capacity and live-slot checks chosen by ordinary lowering. */
+	/**
+	 * Consume the ordered capacity and live-slot checks chosen by ordinary lowering.
+	 * Stage 3 M12 use identical ordered checks for ordinary and generic element access.
+	 */
+	#[Action('collection_access')]
+	#[Consumes(Contract::PHYSICAL_COLLECTION)]
+	#[Produces(Contract::LLVM_IR)]
 	private function leaf(collection_leaf $step, string $id): string
 	{
 		$layout = $step->buffer;

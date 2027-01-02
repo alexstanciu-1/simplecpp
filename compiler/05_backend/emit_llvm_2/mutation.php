@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Checked changes to the live prefix of a dense owner. */
+/**
+ * Checked changes to the live prefix of a dense owner.
+ * Stage 3 M12 share live prefix updates and failure ordering across dense layouts.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[MigrationPending('M12')]
 trait Llvm2_Mutation
 {
 	/** Relocate to the original inline area or reuse the growth allocation transaction. */

@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/weak_hashes.php';
 
-/** Concrete key and value layout used when each hash entry owns a record with managed fields. */
+/**
+ * Concrete key and value layout used when each hash entry owns a record with managed fields.
+ * Stage 3: keep lookup state and key identity stable across table representations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::PROVIDERS)]
+#[MigrationPending('M12')]
 final readonly class lowered_record_table
 {
 	/** PROPERTIES */
@@ -74,7 +81,14 @@ final readonly class lowered_record_table
 }
 
 
-/** Key transports shared by nullable scalar and managed entries. */
+/**
+ * Key transports shared by nullable scalar and managed entries.
+ * Stage 3: keep lookup state and key identity stable across table representations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::PROVIDERS)]
+#[MigrationPending('M12')]
 enum lowered_nullable_hash_key: string
 {
 	case integer = 'i64';
@@ -102,7 +116,14 @@ enum lowered_nullable_hash_key: string
 	}
 }
 
-/** Owning application tables whose whole field can take a fully constructed replacement. */
+/**
+ * Owning application tables whose whole field can take a fully constructed replacement.
+ * Stage 3: keep lookup state and key identity stable across table representations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::PROVIDERS)]
+#[MigrationPending('M12')]
 enum lowered_hash_storage: string
 {
 	case integer_vectors = 'hash_vector';
@@ -208,7 +229,14 @@ enum lowered_hash_storage: string
 	}
 }
 
-/** Key transports available for the shared nullable-word value layout. */
+/**
+ * Key transports available for the shared nullable-word value layout.
+ * Stage 3: keep lookup state and key identity stable across table representations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::PROVIDERS)]
+#[MigrationPending('M12')]
 enum lowered_optional_word_table: string
 {
 	case integer = 'hash_optional_word';
@@ -234,7 +262,14 @@ enum lowered_optional_word_table: string
 	}
 }
 
-/** Short-lived reference to an existing value, selected after operand effects. */
+/**
+ * Short-lived reference to an existing value, selected after operand effects.
+ * Stage 3: keep lookup state and key identity stable across table representations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::PROVIDERS)]
+#[MigrationPending('M12')]
 final readonly class lowered_hash_slot implements lowered_operation
 {
 	public function __construct(public scalar_place $table, public int|string|scalar_place $key, public scalar_place $slot, public bool $record_payload = false)
@@ -247,7 +282,14 @@ final readonly class lowered_hash_slot implements lowered_operation
 	}
 }
 
-/** A synchronous writable traversal holds a checked borrow of the selected physical slot. */
+/**
+ * A synchronous writable traversal holds a checked borrow of the selected physical slot.
+ * Stage 3: keep lookup state and key identity stable across table representations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::PROVIDERS)]
+#[MigrationPending('M12')]
 final class lowered_hash_binding implements lowered_operation
 {
 	public function __construct(
@@ -265,7 +307,14 @@ final class lowered_hash_binding implements lowered_operation
 	}
 }
 
-/** Concrete scalar hash operations. A writable traversal binding retains its key and reloads the value on access. */
+/**
+ * Concrete scalar hash operations. A writable traversal binding retains its key and reloads the value on access.
+ * Stage 3: keep lookup state and key identity stable across table representations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::PROVIDERS)]
+#[MigrationPending('M12')]
 trait Lowered_Hashes
 {
 	/** Append under the integer-keyed table's existing next-key and overflow rules. */

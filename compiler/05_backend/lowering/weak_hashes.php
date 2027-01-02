@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Select the erased table from the prepared key type and stored versus live-only access. */
+/**
+ * Select the erased table from the prepared key type and stored versus live-only access.
+ * Stage 3: keep lookup state and key identity stable across table representations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::PROVIDERS)]
+#[MigrationPending('M12')]
 enum lowered_weak_hash: string
 {
 	case string_observers = 'hash_weak_string';

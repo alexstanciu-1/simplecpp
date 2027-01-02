@@ -3,9 +3,15 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical evidence after semantic admission. A value can travel through an
+/**
+ * Physical evidence after semantic admission. A value can travel through an
  * address without fitting fixed scratch or supporting range relocation.
+ * Stage 3. Settle element borrow requirements before selecting any concrete provider.
  */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::CAPABILITIES, Responsibility::BORROWING)]
+#[MigrationPending('M12')]
 final class Element_Provider
 {
 	/** A complete external managed slot. Payload kind never participates in layout selection. */
@@ -53,7 +59,13 @@ final class Element_Provider
 		return $payload && Physical_Storage::direct_field_word($payload) ? 'word' : null;
 	}
 
-	/** A borrow can address a complete provider even when no fixed temporary can hold its value. */
+	/**
+	 * A borrow can address a complete provider even when no fixed temporary can hold its value.
+	 * Stage 3. Settle element borrow requirements before selecting any concrete provider.
+	 */
+	#[Action('borrow_element')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_COLLECTION)]
 	public static function borrow(type_definition $type): bool
 	{
 		if (self::fixed_slot($type)) return true;

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical operations only. The installed map owns probing and ordering. */
+/**
+ * Physical operations only. The installed map owns probing and ordering.
+ * Stage 3 M12 share bound key operations across ordinary and generic lookups.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[MigrationPending('M12')]
 trait Llvm2_Keys
 {
 	/** Use defined zero scans and mask shifts before applying LLVM word operations. */

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Static promises. Slot numbers refer to the adoption's arguments, never the record's binder order. */
+/**
+ * Static promises. Slot numbers refer to the adoption's arguments, never the record's binder order.
+ * Stage 3. Resolve the same collection roles for ordinary and symbolic access.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES)]
+#[MigrationPending('M12')]
 final class Collection_Roles
 {
 	/** Result type followed by positional parameter types in each checked traversal method. */
@@ -18,7 +25,13 @@ final class Collection_Roles
 		return isset(self::ROLES[$role][1][$method]) && self::ROLES[$role][1][$method][0] !== 'void';
 	}
 
-	/** @param list<ast_type_reference> $interfaces */
+	/**
+	 * Stage 3. Resolve the same collection roles for ordinary and symbolic access.
+	 * @param list<ast_type_reference> $interfaces
+	 */
+	#[Action('collection_role')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_COLLECTION)]
 	public static function bind(ast_generic_record_declaration $family, array $interfaces, source_file $source, int $offset): void
 	{
 		$roles = [];

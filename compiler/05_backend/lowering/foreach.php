@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Select the prepared traversal and enclose its source and loop-wide temporaries in one lifetime. */
+/**
+ * Select the prepared traversal and enclose its source and loop-wide temporaries in one lifetime.
+ * Stage 3: preserve traversal order and per-visit lifetime across storage providers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME)]
+#[MigrationPending('M12')]
 trait Lowered_Foreach
 {
 	/** Borrow a named source directly when neither source selection nor iteration needs a loop-wide guard. */
@@ -24,7 +31,13 @@ trait Lowered_Foreach
 		else $this->scoped(fn() => $this->traverse($s, $type));
 	}
 
-	/** The chosen traversal owns its cursor, element bindings and per-iteration cleanup. */
+	/**
+	 * The chosen traversal owns its cursor, element bindings and per-iteration cleanup.
+	 * Stage 3: bind the same visit and cleanup policy to either cursor representation.
+	 */
+	#[Action('collection_traversal')]
+	#[Consumes(Contract::SEMANTIC_COLLECTION)]
+	#[Produces(Contract::PHYSICAL_COLLECTION)]
 	private function traverse(ast_foreach_statement $s, type_definition $type): void
 	{
 		$source = $s->source_value;

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Static projection of the same physical slot used by a dense sequence. */
+/**
+ * Static projection of the same physical slot used by a dense sequence.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 final class compact_buffer
 {
 	/** PROPERTIES */
@@ -102,7 +109,14 @@ final class compact_buffer
 	}
 }
 
-/** Inline record and nested-vector storage operations. An indexed selection checks bounds and optionally designates the slot. */
+/**
+ * Inline record and nested-vector storage operations. An indexed selection checks bounds and optionally designates the slot.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 enum sequence_action: string
 {
 	case initialize = 'init';
@@ -116,16 +130,29 @@ enum sequence_action: string
 	case set = 'set';
 }
 
-/** Assignment between initialized sequences with the same element layout. */
+/**
+ * Assignment between initialized sequences with the same element layout.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 enum sequence_assignment: string
 {
 	case copy = 'copy_assign';
 	case move = 'move_assign';
 }
 
-/** Copy builds an independent buffer before replacing the destination. A failed copy preserves both values.
+/**
+ * Copy builds an independent buffer before replacing the destination. A failed copy preserves both values.
  * Move transfers the buffer, releases the old destination, and leaves the source valid for cleanup.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
  */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 final readonly class lowered_sequence_assignment implements lowered_operation
 {
 	public function __construct(public sequence_assignment $mode, public string $element,
@@ -139,7 +166,14 @@ final readonly class lowered_sequence_assignment implements lowered_operation
 	}
 }
 
-/** The item layout determines the lifetime operation for each typed slot. */
+/**
+ * The item layout determines the lifetime operation for each typed slot.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 final readonly class lowered_sequence_op implements lowered_operation
 {
 	public function __construct(public sequence_action $action, public string $element, public ?lowered_destructor $drop,
@@ -154,7 +188,14 @@ final readonly class lowered_sequence_op implements lowered_operation
 	}
 }
 
-/** Construct a proven scalar record at the end of a sequence. Growth can throw before publication. */
+/**
+ * Construct a proven scalar record at the end of a sequence. Growth can throw before publication.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 final readonly class lowered_destination_append implements lowered_operation
 {
 	public scalar_place $container;
@@ -176,7 +217,14 @@ final readonly class lowered_destination_append implements lowered_operation
 	}
 }
 
-/** Lower checked selections and independent copies at application vector boundaries. */
+/**
+ * Lower checked selections and independent copies at application vector boundaries.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 trait Lowered_Sequences
 {
 	/** @param list<ast_field_assignment> $writes Writes in the prepared record's field order. */

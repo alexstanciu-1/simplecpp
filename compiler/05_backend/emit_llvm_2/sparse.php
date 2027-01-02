@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Proof shared by trusted sparse units of one isolated compilation generation. */
+/**
+ * Proof shared by trusted sparse units of one isolated compilation generation.
+ * Stage 3 M12 preserve provider scope checks on all sparse leaf paths.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[MigrationPending('M12')]
 final class llvm2_sparse_scope
 {
 	/** @var array<int,structured_unit> Shared-owning verified units for this private emission. */
@@ -52,7 +59,14 @@ final class llvm2_sparse_scope
 	}
 }
 
-/** Checked physical sparse operations for verified source and archive layouts. */
+/**
+ * Checked physical sparse operations for verified source and archive layouts.
+ * Stage 3 M12 preserve provider scope checks on all sparse leaf paths.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[MigrationPending('M12')]
 trait Llvm2_Sparse
 {
 	private const string SPARSE = '{ptr, ptr, i32, i32}';

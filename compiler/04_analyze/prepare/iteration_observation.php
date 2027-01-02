@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Prove that prepared loop operations preserve the selected collection storage. */
+/**
+ * Prove that prepared loop operations preserve the selected collection storage.
+ * Stage 3. Share the storage stability proof across concrete and symbolic loop sources.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::EFFECTS, Responsibility::BORROWING)]
+#[MigrationPending('M12')]
 final class Iteration_Observation
 {
 	/** A trusted HashKey observer consumes an address synchronously. An effectful sibling
@@ -82,7 +89,13 @@ final class Iteration_Observation
 		return self::stable($loop->body, $loop->value);
 	}
 
-	/** Optional read-only iteration optimization with independent local updates. */
+	/**
+	 * Optional read-only iteration optimization with independent local updates.
+	 * Stage 3. Share the storage stability proof across concrete and symbolic loop sources.
+	 */
+	#[Action('iteration_stability')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_COLLECTION)]
 	private static function stable(ast_block $block, ast_produced_binding $item): bool
 	{
 		foreach ($block->statements as $s) {

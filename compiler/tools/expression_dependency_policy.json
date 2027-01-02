@@ -1926,28 +1926,6 @@
           }
         ],
         [
-          "Preparation::prepare_index_read",
-          "context",
-          {
-            "flavor": 2
-          }
-        ],
-        [
-          "Preparation::prepare_index_read",
-          "dispatch",
-          {
-            "ast_computed_member_read": 2,
-            "ast_destructure_read": 3
-          }
-        ],
-        [
-          "Preparation::prepare_index_read",
-          "typed",
-          {
-            "ast_index_expression": 1
-          }
-        ],
-        [
           "Preparation::prepare_index_store",
           "typed",
           {
@@ -1977,6 +1955,37 @@
           "typed",
           {
             "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/collections.php",
+      "category": "producer",
+      "reason": "Indexed operations bind their original field owner before keys and replacements. Check the prepared root, retain shared owners and exclude conflicting transfers of a unique owner while selected.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Preparation_Collections::prepare_index_read",
+          "context",
+          {
+            "flavor": 2
+          }
+        ],
+        [
+          "Preparation_Collections::prepare_index_read",
+          "dispatch",
+          {
+            "ast_computed_member_read": 2,
+            "ast_destructure_read": 3
+          }
+        ],
+        [
+          "Preparation_Collections::prepare_index_read",
+          "typed",
+          {
+            "ast_index_expression": 1
           }
         ]
       ]
@@ -22041,20 +22050,6 @@
           }
         ],
         [
-          "Preparation::collection_call",
-          "construction",
-          {
-            "ast_collection_call": 1
-          }
-        ],
-        [
-          "Preparation::collection_call",
-          "dispatch",
-          {
-            "ast_foreach_statement": 1
-          }
-        ],
-        [
           "Preparation::collection_membership",
           "context",
           {
@@ -22198,6 +22193,29 @@
       ]
     },
     {
+      "file": "compiler/04_analyze/prepare/collections.php",
+      "category": "contract",
+      "reason": "Bind the declared lookup or iteration operation and verify the live buffer, weak key or sparse cursor projection before use.",
+      "contract": "compiler/docs/collection_methods.md",
+      "fixture": "compiler/tests/collection_has_native.py",
+      "sites": [
+        [
+          "Preparation_Collections::collection_call",
+          "construction",
+          {
+            "ast_collection_call": 1
+          }
+        ],
+        [
+          "Preparation_Collections::collection_call",
+          "dispatch",
+          {
+            "ast_foreach_statement": 1
+          }
+        ]
+      ]
+    },
+    {
       "file": "compiler/04_analyze/prepare/prepare.php",
       "category": "producer",
       "reason": "Bind the declared lookup or iteration operation and verify the live buffer, weak key or sparse cursor projection before use.",
@@ -22210,15 +22228,6 @@
           {
             "ast_append_statement": 1,
             "ast_collection_call": 1
-          }
-        ],
-        [
-          "Preparation::collection_call",
-          "typed",
-          {
-            "ast_call_expression": 1,
-            "ast_expression": 1,
-            "ast_node": 1
           }
         ],
         [
@@ -22292,6 +22301,24 @@
           "typed",
           {
             "ast_probe_word": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/collections.php",
+      "category": "producer",
+      "reason": "Bind the declared lookup or iteration operation and verify the live buffer, weak key or sparse cursor projection before use.",
+      "contract": "compiler/docs/collection_methods.md",
+      "fixture": "compiler/tests/collection_has_native.py",
+      "sites": [
+        [
+          "Preparation_Collections::collection_call",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_expression": 1,
+            "ast_node": 1
           }
         ]
       ]
@@ -23726,7 +23753,24 @@
           }
         ],
         [
-          "Preparation::foreach_loop",
+          "Preparation::loop",
+          "typed",
+          {
+            "ast_loop_statement": 1,
+            "ast_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/iteration.php",
+      "category": "producer",
+      "reason": "Establish loop control, iteration mode and lifetime of borrowed or copied sequence elements.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/collection_value_scan.py",
+      "sites": [
+        [
+          "Preparation_Iteration::foreach_loop",
           "typed",
           {
             "ast_collection_position": 1,
@@ -23734,18 +23778,10 @@
           }
         ],
         [
-          "Preparation::guard_iteration_source",
+          "Preparation_Iteration::guard_iteration_source",
           "typed",
           {
             "ast_local_binding": 1
-          }
-        ],
-        [
-          "Preparation::loop",
-          "typed",
-          {
-            "ast_loop_statement": 1,
-            "ast_statement": 1
           }
         ]
       ]
@@ -24406,43 +24442,6 @@
           }
         ],
         [
-          "Preparation::prepare_index_read",
-          "construction",
-          {
-            "ast_collection_call": 1
-          }
-        ],
-        [
-          "Preparation::prepare_index_read",
-          "context",
-          {
-            "parent": 1
-          }
-        ],
-        [
-          "Preparation::prepare_index_read",
-          "dispatch",
-          {
-            "ast_binary_expression": 1,
-            "ast_isset_expression": 1,
-            "ast_nullsafe_member": 1
-          }
-        ],
-        [
-          "Preparation::prepare_index_read",
-          "effects",
-          {
-            "is_effect_free_literal": 1
-          }
-        ],
-        [
-          "Preparation::prepare_index_read",
-          "static",
-          {
-            "ast_index_expression": 1
-          }
-        ],
-        [
           "Preparation::prepare_index_store",
           "access",
           {
@@ -24482,6 +24481,52 @@
           "dispatch",
           {
             "ast_name_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/collections.php",
+      "category": "contract",
+      "reason": "Bind the checked key, presence probe and store on the selected index. Respect segment, fixed-width and boxed storage constraints.",
+      "contract": "compiler/docs/collection_references.md",
+      "fixture": "compiler/tests/prepared_index_roots.php",
+      "sites": [
+        [
+          "Preparation_Collections::prepare_index_read",
+          "construction",
+          {
+            "ast_collection_call": 1
+          }
+        ],
+        [
+          "Preparation_Collections::prepare_index_read",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "Preparation_Collections::prepare_index_read",
+          "dispatch",
+          {
+            "ast_binary_expression": 1,
+            "ast_isset_expression": 1,
+            "ast_nullsafe_member": 1
+          }
+        ],
+        [
+          "Preparation_Collections::prepare_index_read",
+          "effects",
+          {
+            "is_effect_free_literal": 1
+          }
+        ],
+        [
+          "Preparation_Collections::prepare_index_read",
+          "static",
+          {
+            "ast_index_expression": 1
           }
         ]
       ]
@@ -24721,21 +24766,40 @@
       "fixture": "compiler/tests/collection_value_scan.py",
       "sites": [
         [
-          "Preparation::foreach_loop",
+          "Preparation::loop",
+          "dispatch",
+          {
+            "ast_do_while_statement": 1,
+            "ast_for_statement": 4,
+            "ast_while_else_statement": 1,
+            "ast_while_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/iteration.php",
+      "category": "contract",
+      "reason": "Establish loop control, iteration mode and lifetime of borrowed or copied sequence elements.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/collection_value_scan.py",
+      "sites": [
+        [
+          "Preparation_Iteration::foreach_loop",
           "access",
           {
             "local_binding": 7
           }
         ],
         [
-          "Preparation::foreach_loop",
+          "Preparation_Iteration::foreach_loop",
           "construction",
           {
             "ast_collection_position": 5
           }
         ],
         [
-          "Preparation::foreach_loop",
+          "Preparation_Iteration::foreach_loop",
           "context",
           {
             "flavor": 7,
@@ -24743,7 +24807,7 @@
           }
         ],
         [
-          "Preparation::foreach_loop",
+          "Preparation_Iteration::foreach_loop",
           "dispatch",
           {
             "ast_await_expression": 1,
@@ -24758,7 +24822,7 @@
           }
         ],
         [
-          "Preparation::foreach_loop",
+          "Preparation_Iteration::foreach_loop",
           "static",
           {
             "ast_function_declaration": 5,
@@ -24767,20 +24831,10 @@
           }
         ],
         [
-          "Preparation::guard_iteration_source",
+          "Preparation_Iteration::guard_iteration_source",
           "dispatch",
           {
             "ast_lambda_expression": 1
-          }
-        ],
-        [
-          "Preparation::loop",
-          "dispatch",
-          {
-            "ast_do_while_statement": 1,
-            "ast_for_statement": 4,
-            "ast_while_else_statement": 1,
-            "ast_while_statement": 1
           }
         ]
       ]
@@ -36785,14 +36839,14 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/prepare.php",
+      "file": "compiler/04_analyze/prepare/iteration.php",
       "category": "contract",
       "reason": "Prove field loop stability by following the retained owner and iteration binding through statement effects. Unproven calls and structural changes cannot keep a borrowed address.",
       "contract": "specs/collection_traversal.md",
       "fixture": "compiler/tests/writable_projection_roots.py",
       "sites": [
         [
-          "Preparation::foreach_loop",
+          "Preparation_Iteration::foreach_loop",
           "access",
           {
             "field_access": 1

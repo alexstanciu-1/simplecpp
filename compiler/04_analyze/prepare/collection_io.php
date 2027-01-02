@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Native projection kinds, including the field operations in schema 2 SDKs. */
+/**
+ * Native projection kinds, including the field operations in schema 2 SDKs.
+ * Stage 3. Separate published collection signatures from concrete transport selection.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::TYPES)]
+#[MigrationPending('M12')]
 enum collection_abi
 {
 	case arguments;
@@ -188,7 +195,14 @@ enum collection_abi
 	}
 }
 
-/** Select only published native signatures that the compact collections SDK supplies. */
+/**
+ * Select only published native signatures that the compact collections SDK supplies.
+ * Stage 3. Separate published collection signatures from concrete transport selection.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::TYPES)]
+#[MigrationPending('M12')]
 final class Collection_IO extends runtime_function
 {
 	/** PROPERTIES */
@@ -267,9 +281,13 @@ final class Collection_IO extends runtime_function
 
 	/**
 	 * Older SDKs provide just the argument producer and join operations.
+	 * Stage 3. Separate published collection signatures from concrete transport selection.
 	 * @param string[] $native
 	 * @return array<string,array<int,string>>
 	 */
+	#[Action('collection_operations')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_COLLECTION)]
 	public static function operations(array $native /** array<string,string> */, bool $legacy = true, bool $authored_join = false): array /** array<string,array<uint32,string>> */
 	{
 		$operations = [];

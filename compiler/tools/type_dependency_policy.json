@@ -23314,19 +23314,28 @@
                     }
                 ],
                 [
-                    "Preparation::prepare_index_read",
-                    "instanceof",
-                    {
-                        "record_type_definition": 1
-                    }
-                ],
-                [
                     "Preparation::prepare_index_store",
                     "instanceof",
                     {
                         "boxed_type_definition": 1,
                         "record_type_definition": 1,
                         "segment_type": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/collections.php",
+            "category": "physical",
+            "reason": "Bind the checked key, presence probe and store on the selected index. Respect segment, fixed-width and boxed storage constraints.",
+            "contract": "compiler/docs/collection_references.md",
+            "fixture": "compiler/tests/prepared_index_roots.php",
+            "sites": [
+                [
+                    "Preparation_Collections::prepare_index_read",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
                     }
                 ]
             ]
@@ -23447,14 +23456,14 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
+            "file": "compiler/04_analyze/prepare/iteration.php",
             "category": "physical",
             "reason": "Establish loop control, iteration mode and lifetime of borrowed or copied sequence elements.",
             "contract": "specs/collection_traversal.md",
             "fixture": "compiler/tests/collection_value_scan.py",
             "sites": [
                 [
-                    "Preparation::foreach_loop",
+                    "Preparation_Iteration::foreach_loop",
                     "instanceof",
                     {
                         "boxed_type_definition": 1,
@@ -23468,14 +23477,14 @@
                     }
                 ],
                 [
-                    "Preparation::foreach_loop",
+                    "Preparation_Iteration::foreach_loop",
                     "registry",
                     {
                         "type_registry::integer": 1
                     }
                 ],
                 [
-                    "Preparation::foreach_loop",
+                    "Preparation_Iteration::foreach_loop",
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_owned_text": 1,

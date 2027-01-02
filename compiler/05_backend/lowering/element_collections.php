@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Fixed scalar results use the normalized call word even for narrow elements. */
+/**
+ * Fixed scalar results use the normalized call word even for narrow elements.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class collection_word_result implements lowered_operation
 {
 	public function __construct(public private(set) int|string $word, public private(set) ?bool $present = null)
@@ -16,7 +23,14 @@ final class collection_word_result implements lowered_operation
 	}
 }
 
-/** A single native entry point per physical table keeps key comparison inside the provider. */
+/**
+ * A single native entry point per physical table keeps key comparison inside the provider.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class table_provider
 {
 	public const array OPS = ['count', 'empty', 'has', 'read', 'put', 'remove', 'limit', 'next', 'snapshot', 'lookup', 'checked_slot'];
@@ -36,7 +50,14 @@ final class table_provider
 	}
 }
 
-/** Owner places remain valid across argument evaluation. Load their headers only at execution. */
+/**
+ * Owner places remain valid across argument evaluation. Load their headers only at execution.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class lowered_buffer_range implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $destination, public private(set) int|string $at,
@@ -52,7 +73,14 @@ final class lowered_buffer_range implements lowered_operation
 	}
 }
 
-/** Prepared physical leaf. A selected address never survives a structural mutation. */
+/**
+ * Prepared physical leaf. A selected address never survives a structural mutation.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class collection_leaf implements lowered_operation
 {
 	/** PROPERTIES */
@@ -88,7 +116,14 @@ final class collection_leaf implements lowered_operation
 	}
 }
 
-/** An equal-width input stays borrowed. A compact tag needs a full-width word for the retained slot. */
+/**
+ * An equal-width input stays borrowed. A compact tag needs a full-width word for the retained slot.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class lowered_slot_input implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $source, public private(set) scalar_place $word,
@@ -102,7 +137,14 @@ final class lowered_slot_input implements lowered_operation
 	}
 }
 
-/** Keep all algorithm control flow and temporary lifetimes in the ordinary function. */
+/**
+ * Keep all algorithm control flow and temporary lifetimes in the ordinary function.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 trait Element_Collections
 {
 	private static function buffer_read(ast_expression $e): bool

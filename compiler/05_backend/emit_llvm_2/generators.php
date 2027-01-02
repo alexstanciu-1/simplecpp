@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Emit LLVM frame storage, tagged advances and lexical cleanup from the published cursor plan. */
+/**
+ * Emit LLVM frame storage, tagged advances and lexical cleanup from the published cursor plan.
+ * Stage 3 M12 use one cursor frame and retirement protocol for all element layouts.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[MigrationPending('M12')]
 trait Llvm2_Generators
 {
 	/** @var array<string,bool> Referenced cursor close entries and their local definitions. */

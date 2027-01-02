@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Borrow the selected integer in a protected vector or an owned variadic pack. */
+/**
+ * Borrow the selected integer in a protected vector or an owned variadic pack.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final readonly class lowered_vector_binding implements lowered_operation
 {
 	public function __construct(public scalar_place|string $source, public string $index, public scalar_place $slot)
@@ -16,7 +23,14 @@ final readonly class lowered_vector_binding implements lowered_operation
 	}
 }
 
-/** Select and copy the current element before entering a by-value traversal body. */
+/**
+ * Select and copy the current element before entering a by-value traversal body.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 trait Lowered_Collections
 {
 	/** @return array{ast_expression,list<ast_index_expression>} */
@@ -68,7 +82,13 @@ trait Lowered_Collections
 		return $slot->payload;
 	}
 
-	/** Project the validated live buffer. Map position is one-based, with zero denoting a miss. */
+	/**
+	 * Project the validated live buffer. Map position is one-based, with zero denoting a miss.
+	 * Stage 3: use the captured key once for direct and projected slot lookup.
+	 */
+	#[Action('collection_access')]
+	#[Consumes(Contract::SEMANTIC_COLLECTION)]
+	#[Produces(Contract::PHYSICAL_COLLECTION)]
 	private function provider_slot(scalar_place $owner, ast_index_expression $entry, int|string|scalar_place $key,
 		?lowered_label $missing = null): scalar_place
 	{

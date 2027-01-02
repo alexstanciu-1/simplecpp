@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Shared physical contract for both targets. */
+/**
+ * Shared physical contract for both targets.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class lowered_element_layout extends lowered_slot_layout
 {
 	/** PROPERTIES */
@@ -80,7 +87,14 @@ final class lowered_element_layout extends lowered_slot_layout
 	}
 }
 
-/** A synchronous invocation borrows its target and constructs a result on success. */
+/**
+ * A synchronous invocation borrows its target and constructs a result on success.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class lowered_callback_invoke implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $callback, public private(set) scalar_place $input,
@@ -94,7 +108,14 @@ final class lowered_callback_invoke implements lowered_operation
 	}
 }
 
-/** Construct empty storage or transfer an independent owner into an inactive destination. */
+/**
+ * Construct empty storage or transfer an independent owner into an inactive destination.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class lowered_owner_construct implements lowered_operation
 {
 	/** PROPERTIES */
@@ -129,7 +150,14 @@ final class lowered_owner_construct implements lowered_operation
 	}
 }
 
-/** Physical operations available at a symbolic place. */
+/**
+ * Physical operations available at a symbolic place.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 enum element_action
 {
 	case copy;
@@ -143,7 +171,14 @@ enum element_action
 	case truncate;
 }
 
-/** Physical leaves participate in ordinary lexical cleanup and exceptional edges. */
+/**
+ * Physical leaves participate in ordinary lexical cleanup and exceptional edges.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class lowered_element implements lowered_operation
 {
 	/** PROPERTIES */
@@ -199,7 +234,14 @@ final class lowered_element implements lowered_operation
 	}
 }
 
-/** Publish a fully acquired independent slot through the concrete descriptor. */
+/**
+ * Publish a fully acquired independent slot through the concrete descriptor.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class lowered_field_commit implements lowered_operation
 {
 	/** PROPERTIES */
@@ -228,7 +270,14 @@ final class lowered_field_commit implements lowered_operation
 	}
 }
 
-/** Division uses the ordinary exceptional edge and two evaluated words. */
+/**
+ * Division uses the ordinary exceptional edge and two evaluated words.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class integer_quotient implements lowered_operation
 {
 	public function __construct(public private(set) int|string $left, public private(set) int|string $right,
@@ -242,7 +291,14 @@ final class integer_quotient implements lowered_operation
 	}
 }
 
-/** Pure bit operations on already materialized words. */
+/**
+ * Pure bit operations on already materialized words.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class runtime_word_operation implements lowered_operation
 {
 	/** @param list<int|string> $args */
@@ -256,7 +312,14 @@ final class runtime_word_operation implements lowered_operation
 	}
 }
 
-/** Return one word from a live value through its prepared hash or presence provider. */
+/**
+ * Return one word from a live value through its prepared hash or presence provider.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class element_observation implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $input, public private(set) scalar_place $out,
@@ -270,7 +333,14 @@ final class element_observation implements lowered_operation
 	}
 }
 
-/** Compare two live physical operands through their common equality provider. */
+/**
+ * Compare two live physical operands through their common equality provider.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 final class element_comparison implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $left, public private(set) scalar_place $right,
@@ -287,7 +357,14 @@ final class element_comparison implements lowered_operation
 /** Construct and observe abstract values inside ordinary functions. */
 require_once __DIR__ . '/field_places.php';
 
-/** Deliver open values through the ordinary statement and cleanup paths. */
+/**
+ * Deliver open values through the ordinary statement and cleanup paths.
+ * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
+#[MigrationPending('M12')]
 trait Lowered_Elements
 {
 	use Lowered_Field_Places;

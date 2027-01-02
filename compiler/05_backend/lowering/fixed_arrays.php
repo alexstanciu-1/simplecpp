@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Inline byte arrays have a logical bound per dimension and a physical stride per element. */
+/**
+ * Inline byte arrays have a logical bound per dimension and a physical stride per element.
+ * Stage 3: preserve bounds and initialization order for direct and projected sequences.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 trait Lowered_Fixed_Arrays
 {
 	/** One checked reader is shared by direct indexing and ordered traversal. */

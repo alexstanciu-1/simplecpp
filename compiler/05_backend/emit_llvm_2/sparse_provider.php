@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../../host/path.php';
 
-/** Verify the selected installation's content-addressed checked sparse source package. */
+/**
+ * Verify the selected installation's content-addressed checked sparse source package.
+ * Stage 3 M12 validate the published sparse package once for both access paths.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::VERIFICATION, Responsibility::TARGET)]
+#[MigrationPending('M12')]
 final class Llvm2_Sparse_Provider
 {
 	public const string ALIAS = 'sparse-cursor';

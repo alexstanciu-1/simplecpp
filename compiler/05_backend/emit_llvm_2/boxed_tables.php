@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Private boxed tables use the target's shared control and one ordered row buffer. */
+/**
+ * Private boxed tables use the target's shared control and one ordered row buffer.
+ * Stage 3 M12 keep ordered row storage behind common table operations.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[MigrationPending('M12')]
 trait Llvm2_Private_Boxed_Tables
 {
 	/** The table ABI uses one bit for both copy-on-write and bootstrapping a null root. */
