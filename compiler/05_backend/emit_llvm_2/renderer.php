@@ -8,6 +8,7 @@ require_once __DIR__ . '/signatures.php';
 require_once __DIR__ . '/globals.php';
 require_once __DIR__ . '/types.php';
 require_once __DIR__ . '/instructions.php';
+require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/cooperative_words.php';
 require_once __DIR__ . '/numeric.php';
 require_once __DIR__ . '/boxed.php';
@@ -71,6 +72,7 @@ final class Llvm2_Renderer
 	use Llvm2_Globals;
 	use Llvm2_Types;
 	use Llvm2_Instructions;
+	use Llvm2_Storage;
 	use Llvm2_Failures, Llvm2_Cooperative_Words;
 	use Llvm2_Ownership;
 	use Llvm2_Managed;
@@ -302,53 +304,6 @@ final class Llvm2_Renderer
 			scalar_return::proven, scalar_return::checked => "  $id = trunc i64 $v to i32\n  ret i32 $id\n",
 			default => throw new \RuntimeException("runtime_2 missing return transport $kind->name"),
 		};
-	}
-
-	/** Reserve each qualified backing at the widest member's physical size.
-	 * @param array<int|string,int> $remaining
-	 * @return array{string,array<string,true>,int} */
-	private function reusable_scratch(scalar_function $fn, array &$remaining): array
-	{
-		$groups = [];
-		$record = $fn->signature->shared?->record;
-		foreach ($fn->scratch_backing as $name => $backing) {
-			$descriptor = $fn->forwarded_storage[$name] ?? null;
-			if (!$record || $descriptor === null || isset($fn->staged_storage[$name])) continue;
-			$limit = $fn->scratch_bytes($descriptor);
-			$groups[$backing][$name] = [$limit > Generic_Capabilities::SLOT_BYTES ? $descriptor : null,
-				max(Generic_Capabilities::SLOT_BYTES, $limit), $descriptor];
-		}
-		$text = '';
-		$reused = [];
-		$reserved = 0;
-		foreach ($groups as $backing => $members) {
-			if (count($members) < 2) continue;
-			$base = "%scratch.$backing";
-			$widths = array_unique(array_column($members, 0));
-			$width = in_array(null, $widths, true) ? (string)Generic_Capabilities::SLOT_BYTES : '0';
-			foreach ($widths as $i => $descriptor) {
-				if ($descriptor === null) continue;
-				$id = "$base.$i";
-				$text .= "  $id.width = load i64, ptr %$descriptor, align 8\n";
-				if ($width === '0') $width = "$id.width";
-				else {
-					$text .= "  $id.wider = icmp ugt i64 $id.width, $width\n"
-						. "  $id.max = select i1 $id.wider, i64 $id.width, i64 $width\n";
-					$width = "$id.max";
-				}
-			}
-			$text .= "  $base = alloca i8, i64 $width, align 8\n";
-			foreach ($members as $name => $_) {
-				$text .= "  %$name = getelementptr i8, ptr $base, i64 0\n";
-				$reused[$name] = true;
-			}
-			$charges = [];
-			foreach ($members as [, $limit, $descriptor]) {
-				$charges[$descriptor ?? ''] ??= self::backing_charge($record, $remaining, $descriptor, $limit);
-			}
-			$reserved += max($charges);
-		}
-		return [$text, $reused, $reserved];
 	}
 
 	/** Consume the structured control flow and its precomputed cleanup edges. */
@@ -932,19 +887,6 @@ final class Llvm2_Renderer
 	}
 
 	/** STATIC METHODS */
-	/** Debit a descriptor at most once per backing. The joint portion is already
-	 * bounded for every binding. Any excess occurrence pays its full independent limit.
-	 * @param array<int|string,int> $remaining */
-	private static function backing_charge(?record_projection $record, array &$remaining, ?string $descriptor, int $limit): int
-	{
-		if ($remaining && $descriptor !== null && ($provider = $record->providers[$descriptor] ?? null)
-			&& ($remaining[$provider->slot] ?? 0) > 0) {
-			--$remaining[$provider->slot];
-			return 0;
-		}
-		return $limit;
-	}
-
 	private static function operand(int|string|scalar_place $value): string
 	{
 		if ($value instanceof scalar_place) return '%' . $value->name;

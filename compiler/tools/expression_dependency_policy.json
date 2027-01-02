@@ -861,49 +861,6 @@
       "fixture": "compiler/tests/composed_writes.py",
       "sites": [
         [
-          "Preparation::assignment_expression",
-          "access",
-          {
-            "field_access": 3
-          }
-        ],
-        [
-          "Preparation::assignment_expression",
-          "construction",
-          {
-            "ast_assignment_statement": 2,
-            "ast_field_assignment": 1,
-            "ast_index_assignment": 1,
-            "ast_index_compound": 1,
-            "ast_property_compound": 1
-          }
-        ],
-        [
-          "Preparation::assignment_expression",
-          "dispatch",
-          {
-            "ast_computed_member_read": 1,
-            "ast_field_expression": 2,
-            "ast_index_expression": 2,
-            "ast_index_path": 1,
-            "ast_storage_root": 1
-          }
-        ],
-        [
-          "Preparation::assignment_expression",
-          "static",
-          {
-            "ast_name_expression": 1
-          }
-        ],
-        [
-          "Preparation::assignment_expression",
-          "typed",
-          {
-            "ast_condition_assignment": 1
-          }
-        ],
-        [
           "Preparation::condition_owner_writes",
           "access",
           {
@@ -980,9 +937,61 @@
           {
             "field_access": 1
           }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/assignments.php",
+      "category": "producer",
+      "reason": "Bind each source write to its ordinary statement operation. Validate the original access, receiver and lifetime for subsequent mutations, with no second operand evaluation.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Preparation_Assignments::assignment_expression",
+          "access",
+          {
+            "field_access": 3
+          }
         ],
         [
-          "Preparation::write",
+          "Preparation_Assignments::assignment_expression",
+          "construction",
+          {
+            "ast_assignment_statement": 2,
+            "ast_field_assignment": 1,
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1,
+            "ast_property_compound": 1
+          }
+        ],
+        [
+          "Preparation_Assignments::assignment_expression",
+          "dispatch",
+          {
+            "ast_computed_member_read": 1,
+            "ast_field_expression": 2,
+            "ast_index_expression": 2,
+            "ast_index_path": 1,
+            "ast_storage_root": 1
+          }
+        ],
+        [
+          "Preparation_Assignments::assignment_expression",
+          "static",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Preparation_Assignments::assignment_expression",
+          "typed",
+          {
+            "ast_condition_assignment": 1
+          }
+        ],
+        [
+          "Preparation_Assignments::write",
           "dispatch",
           {
             "ast_update_statement": 2
@@ -21198,20 +21207,6 @@
           }
         ],
         [
-          "Preparation::base_initialization",
-          "context",
-          {
-            "parent": 2
-          }
-        ],
-        [
-          "Preparation::base_initialization",
-          "typed",
-          {
-            "ast_base_initialization": 1
-          }
-        ],
-        [
           "Preparation::bind_literal",
           "context",
           {
@@ -21272,31 +21267,6 @@
           "typed",
           {
             "ast_expression": 1
-          }
-        ],
-        [
-          "Preparation::construction",
-          "context",
-          {
-            "parent": 2
-          }
-        ],
-        [
-          "Preparation::construction",
-          "dispatch",
-          {
-            "ast_base_initialization": 2,
-            "ast_call_expression": 1,
-            "ast_data_construction": 1,
-            "ast_payload_enum_declaration": 1,
-            "ast_struct_default": 1
-          }
-        ],
-        [
-          "Preparation::construction",
-          "typed",
-          {
-            "ast_invocation_expression": 1
           }
         ],
         [
@@ -21446,6 +21416,54 @@
           "typed",
           {
             "ast_collection_literal": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/construction.php",
+      "category": "producer",
+      "reason": "Bind literal entries and constructor arguments to the contextual declaration, using its element, field and initialization contracts.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/declaration_collection_defaults.py",
+      "sites": [
+        [
+          "Preparation_Construction::base_initialization",
+          "context",
+          {
+            "parent": 2
+          }
+        ],
+        [
+          "Preparation_Construction::base_initialization",
+          "typed",
+          {
+            "ast_base_initialization": 1
+          }
+        ],
+        [
+          "Preparation_Construction::construction",
+          "context",
+          {
+            "parent": 2
+          }
+        ],
+        [
+          "Preparation_Construction::construction",
+          "dispatch",
+          {
+            "ast_base_initialization": 2,
+            "ast_call_expression": 1,
+            "ast_data_construction": 1,
+            "ast_payload_enum_declaration": 1,
+            "ast_struct_default": 1
+          }
+        ],
+        [
+          "Preparation_Construction::construction",
+          "typed",
+          {
+            "ast_invocation_expression": 1
           }
         ]
       ]
@@ -22323,13 +22341,6 @@
       "fixture": "compiler/tests/expression_access_paths.py",
       "sites": [
         [
-          "Preparation::assignment_expression",
-          "dispatch",
-          {
-            "ast_call_expression": 1
-          }
-        ],
-        [
           "Preparation::branch_write",
           "access",
           {
@@ -22392,23 +22403,39 @@
             "ast_global_declaration": 1,
             "ast_record_declaration": 1
           }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/assignments.php",
+      "category": "contract",
+      "reason": "Select each writable leaf once, use the declared replacement mode and preserve value snapshots for chained writes.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/expression_access_paths.py",
+      "sites": [
+        [
+          "Preparation_Assignments::assignment_expression",
+          "dispatch",
+          {
+            "ast_call_expression": 1
+          }
         ],
         [
-          "Preparation::write",
+          "Preparation_Assignments::write",
           "access",
           {
             "coalescing_write": 2
           }
         ],
         [
-          "Preparation::write",
+          "Preparation_Assignments::write",
           "context",
           {
             "flavor": 1
           }
         ],
         [
-          "Preparation::write",
+          "Preparation_Assignments::write",
           "dispatch",
           {
             "ast_index_update": 1,
@@ -25298,9 +25325,18 @@
           {
             "ast_name_expression": 1
           }
-        ],
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/assignments.php",
+      "category": "producer",
+      "reason": "Select each writable leaf once, use the declared replacement mode and preserve value snapshots for chained writes.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/expression_access_paths.py",
+      "sites": [
         [
-          "Preparation::write",
+          "Preparation_Assignments::write",
           "typed",
           {
             "ast_storage_write": 1
@@ -35336,9 +35372,18 @@
           {
             "ast_expression": 1
           }
-        ],
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/assignments.php",
+      "category": "producer",
+      "reason": "Construct projected leaves from prepared constants, slots, entries or call outputs. Acquire all required fields before replacing live storage.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/replacement.py",
+      "sites": [
         [
-          "Lowered_Field_Places::replace_fields",
+          "Lowering_Assignments::replace_fields",
           "typed",
           {
             "ast_expression": 1
@@ -36597,24 +36642,33 @@
           }
         ],
         [
-          "Preparation::assignment_expression",
+          "Preparation::conditional_map_row",
+          "typed",
+          {
+            "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/assignments.php",
+      "category": "producer",
+      "reason": "Forward the destination demand to conditional initialization. Keep the saved selectors for either branch and reselect the checked entry after any fallback.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projection_ensure.py",
+      "sites": [
+        [
+          "Preparation_Assignments::assignment_expression",
           "access",
           {
             "member_borrow": 1
           }
         ],
         [
-          "Preparation::assignment_expression",
+          "Preparation_Assignments::assignment_expression",
           "context",
           {
             "parent": 2
-          }
-        ],
-        [
-          "Preparation::conditional_map_row",
-          "typed",
-          {
-            "ast_index_expression": 1
           }
         ]
       ]

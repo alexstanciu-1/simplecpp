@@ -3,6 +3,10 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/construction.php';
+
+require_once __DIR__ . '/destinations.php';
+
 require_once __DIR__ . '/implementations.php';
 
 require_once __DIR__ . '/lowering.php';
@@ -798,6 +802,10 @@ final class scalar_signature
 #[MigrationPending('M05')]
 final class scalar_function implements Physical_Plan
 {
+	use Lowering_Construction;
+
+	use Lowering_Destinations;
+
 	use Lowering_Implementations;
 
 	/** PROPERTIES */
@@ -963,13 +971,6 @@ final class scalar_function implements Physical_Plan
 		return $result;
 	}
 
-	/** Project the subobject belonging to the declaring type. */
-	public function base_place(scalar_place $place, string $owner): scalar_place
-	{
-		while ($place->type !== $owner) $place = $this->field($place, lowered_layout::BASE);
-		return $place;
-	}
-
 	/** Select the nearest declared field on an inline base chain. */
 	public function field(scalar_place $base, string $field, bool $activate = false): scalar_place
 	{
@@ -1012,17 +1013,6 @@ final class scalar_function implements Physical_Plan
 	public function place(string $type = 'i64'): scalar_place
 	{
 		return $this->places[] = new scalar_place('s' . count($this->places), $type);
-	}
-
-	/** A projected callee acquires into inactive storage before committing to an initialized field. */
-	public function projected_output(scalar_place $slot, lowered_descriptor $provider): lowered_field_commit
-	{
-		$fresh = $this->place('element');
-		$owner = $provider->role === descriptor_role::element ? compact_buffer::nested_owner($provider->slot) : null;
-		if ($owner !== null) $fresh->bind_buffer($owner);
-		elseif ($provider->role === descriptor_role::element && isset($this->layouts[$slot->type]) && $provider->slot === $slot->type)
-			$this->projected_storage[$fresh->name] = $slot->type;
-		return new lowered_field_commit($slot, $fresh, $provider);
 	}
 
 	public function fresh_word(): string

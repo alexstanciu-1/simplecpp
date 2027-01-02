@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Lower read-only fields from native values with published field types. */
+/**
+ * Lower read-only fields from native values with published field types.
+ * Stage 3: preserve native member lifetime when reusing applied layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 trait Lowered_Native_Fields
 {
 	/** A PHP property can map to a free native getter with a different spelling. */

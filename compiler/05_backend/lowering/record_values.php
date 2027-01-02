@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Start a lexical record object before constructing its owned members. */
+/**
+ * Start a lexical record object before constructing its owned members.
+ * Stage 3: preserve native member lifetime when reusing applied layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final readonly class lowered_record_begin implements lowered_operation
 {
 	public function __construct(public scalar_place $slot)
@@ -16,7 +23,14 @@ final readonly class lowered_record_begin implements lowered_operation
 	}
 }
 
-/** An independent field guard is needed when reservation cannot run the default. */
+/**
+ * An independent field guard is needed when reservation cannot run the default.
+ * Stage 3: preserve native member lifetime when reusing applied layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 enum field_lifetime
 {
 	case reserve;
@@ -34,7 +48,14 @@ enum field_lifetime
 	}
 }
 
-/** Native construction shares one failure contract for standalone values and guarded fields. */
+/**
+ * Native construction shares one failure contract for standalone values and guarded fields.
+ * Stage 3: preserve native member lifetime when reusing applied layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final class lowered_field_lifetime implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $slot, public private(set) field_lifetime $operation,
@@ -49,7 +70,14 @@ final class lowered_field_lifetime implements lowered_operation
 	}
 }
 
-/** Default construct one owning member in storage already supplied by its record. */
+/**
+ * Default construct one owning member in storage already supplied by its record.
+ * Stage 3: preserve native member lifetime when reusing applied layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final readonly class lowered_member_init implements lowered_operation
 {
 	public function __construct(public scalar_place $slot, public ?string $element = null)
@@ -62,7 +90,14 @@ final readonly class lowered_member_init implements lowered_operation
 	}
 }
 
-/** Member-wise lifetime and copy operations for inline records with collection storage. */
+/**
+ * Member-wise lifetime and copy operations for inline records with collection storage.
+ * Stage 3: preserve native member lifetime when reusing applied layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 trait Lowered_Record_Values
 {
 	/** Reuse ordinary field construction, rollback and final release for erased record values.

@@ -162,7 +162,14 @@ trait Scalar_Expressions
 		return $slot;
 	}
 
-	/** Use the prepared lifetime policy when a write selects its field. */
+	/**
+	 * Use the prepared lifetime policy when a write selects its field.
+	 * Stage 3: retain selected owners across the right operand on both storage paths.
+	 */
+	#[Action('field_destination')]
+	#[Consumes(Contract::SEMANTIC_DESTINATION)]
+	#[Produces(Contract::PHYSICAL_DESTINATION)]
+	#[MigrationPending('M07')]
 	private function field_write_destination(ast_field_expression|ast_name_expression|ast_call_expression $field, ?string &$member = null): scalar_place
 	{
 		if ($field instanceof ast_field_expression) {

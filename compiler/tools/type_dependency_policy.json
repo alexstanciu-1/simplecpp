@@ -22541,13 +22541,6 @@
             "fixture": "compiler/tests/declaration_collection_defaults.py",
             "sites": [
                 [
-                    "Preparation::base_initialization",
-                    "static-call",
-                    {
-                        "type_void::instance": 1
-                    }
-                ],
-                [
                     "Preparation::collection",
                     "instanceof",
                     {
@@ -22623,6 +22616,22 @@
                     "hint",
                     {
                         "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/construction.php",
+            "category": "declaration",
+            "reason": "Bind literal entries and constructor arguments to the contextual declaration, using its element, field and initialization contracts.",
+            "contract": "specs/compiler_entry_v0_2.md",
+            "fixture": "compiler/tests/declaration_collection_defaults.py",
+            "sites": [
+                [
+                    "Preparation_Construction::base_initialization",
+                    "static-call",
+                    {
+                        "type_void::instance": 1
                     }
                 ]
             ]
@@ -23689,21 +23698,21 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
+            "file": "compiler/04_analyze/prepare/assignments.php",
             "category": "physical",
             "reason": "Select each writable leaf once, use the declared replacement mode and preserve value snapshots for chained writes.",
             "contract": "specs/expression_evaluation.md",
             "fixture": "compiler/tests/expression_access_paths.py",
             "sites": [
                 [
-                    "Preparation::write",
+                    "Preparation_Assignments::write",
                     "instanceof",
                     {
                         "inline_box_type_definition": 1
                     }
                 ],
                 [
-                    "Preparation::write",
+                    "Preparation_Assignments::write",
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_packed_history": 1

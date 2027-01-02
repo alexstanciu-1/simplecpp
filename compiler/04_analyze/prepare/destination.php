@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Requested lowering of one prepared free function. The file revision includes dependent layout edits. */
+/**
+ * Requested lowering of one prepared free function. The file revision includes dependent layout edits.
+ * Stage 3. Keep write selection revision-bound and send physical placement to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::DESTINATIONS)]
+#[Responsibilities(Responsibility::EVALUATION, Responsibility::EFFECTS)]
+#[MigrationPending('M07')]
 final class Destination_Plan
 {
 	/** PROPERTIES */
@@ -20,7 +27,13 @@ final class Destination_Plan
 	}
 
 	/** METHODS */
-	/** @return ast_field_assignment[]|null Null means ordinary lowering. */
+	/**
+	 * Stage 3. Keep write selection revision-bound and send physical placement to lowering.
+	 * @return ast_field_assignment[]|null Null means ordinary lowering.
+	 */
+	#[Action('destination_writes')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_DESTINATION)]
 	public function writes(ast_statement $statement): ?array /** list<ast_field_assignment> */
 	{
 		return $this->sites[$statement] ?? null;

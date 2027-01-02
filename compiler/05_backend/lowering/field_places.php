@@ -3,7 +3,16 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Address a member of an erased owner using a fixed offset or the applied field projection. */
+require_once __DIR__ . '/assignments.php';
+
+/**
+ * Address a member of an erased owner using a fixed offset or the applied field projection.
+ * Stage 3: select each direct or projected member once before write-back.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::DESTINATIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M07')]
 final class lowered_owner_member implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $owner, public private(set) int|string $offset,
@@ -17,9 +26,18 @@ final class lowered_owner_member implements lowered_operation
 	}
 }
 
-/** Independent field addresses in otherwise ordinary functions and lexical scopes. */
+/**
+ * Independent field addresses in otherwise ordinary functions and lexical scopes.
+ * Stage 3: select each direct or projected member once before write-back.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::DESTINATIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M07')]
 trait Lowered_Field_Places
 {
+	use Lowering_Assignments;
+
 	/** @var array<int|string,array<string,scalar_place>> */
 	private array $field_places = [];
 	/** @var array<string,physical_projection> Ordered signature of this body, including parameter overrides. */
@@ -363,20 +381,6 @@ trait Lowered_Field_Places
 			foreach ($this->field_source($source) as $name => $place) $result[$name] = $this->copy_leaf($place, $fields[$name]->type_def());
 		}
 		return $result;
-	}
-
-	/** No live field changes until acquisition of the entire replacement succeeds. @param array<string,scalar_place> $target */
-	private function replace_fields(array $target, ast_expression $source): void
-	{
-		$fresh = [];
-		foreach ($target as $name => $place) $fresh[$name] = $this->function->place('element');
-		$this->scoped(fn() => $this->deliver_fields($source, $fresh));
-		foreach ($fresh as $name => $place) {
-			$type = $source->type_def()->declaration->fields[$name]->type_def();
-			$d = $this->descriptor_for($type);
-			$this->function->forwarded_storage[$place->name] = $d;
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::commit, $target[$name], $place, $d);
-		}
 	}
 
 	/** Assemble an independent argument from already evaluated field places. Each acquired

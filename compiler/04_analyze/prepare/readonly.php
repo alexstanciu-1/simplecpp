@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Stored-value write checks stop at reference-identity boundaries, never at inline value fields. */
+/**
+ * Stored-value write checks stop at reference-identity boundaries, never at inline value fields.
+ * Stage 3. Apply identical initialization and readonly checks to ordinary and substituted fields.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::ASSIGNMENTS)]
+#[Responsibilities(Responsibility::OWNERSHIP, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M07')]
 final class Readonly_Access
 {
 	public static function field(ast_field_expression $site): ast_instance_field
@@ -32,7 +39,13 @@ final class Readonly_Access
 			|| ($binding instanceof ast_parameter_declaration && ($binding->mode === passing_mode::readonly_reference || $binding->is_readonly_pack())) ? $binding : null;
 	}
 
-	/** Diagnose writes at the source binding that supplies the read-only storage. */
+	/**
+	 * Diagnose writes at the source binding that supplies the read-only storage.
+	 * Stage 3. Apply identical initialization and readonly checks to ordinary and substituted fields.
+	 */
+	#[Action('require_writable')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_DESTINATION)]
 	public static function require_writable(ast_node $site, ?ast_local_binding $binding): void
 	{
 		$origin = self::readonly_origin($binding);
@@ -81,7 +94,14 @@ final class Readonly_Access
 	}
 }
 
-/** Transient presence and readonly initialization of fields owned by the current constructor. */
+/**
+ * Transient presence and readonly initialization of fields owned by the current constructor.
+ * Stage 3. Apply identical initialization and readonly checks to ordinary and substituted fields.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::ASSIGNMENTS)]
+#[Responsibilities(Responsibility::OWNERSHIP, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M07')]
 final class Constructor_Initialization
 {
 	/** PROPERTIES */

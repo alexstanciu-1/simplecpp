@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Reset an existing local or alias through its lowered storage operations. */
+/**
+ * Reset an existing local or alias through its lowered storage operations.
+ * Stage 3: share reset and destructuring rules for ordinary and projected locals.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CLEANUP)]
+#[MigrationPending('M08')]
 trait Lowered_Storage
 {
 	/** Capture the destructuring receiver once before the ordered destination writes. */
@@ -35,7 +42,13 @@ trait Lowered_Storage
 		return $slot;
 	}
 
-	/** Replace the value in its original place with the prepared reset state. */
+	/**
+	 * Replace the value in its original place with the prepared reset state.
+	 * Stage 3: bind local reset to the same lifetime rules for both storage forms.
+	 */
+	#[Action('reset_local')]
+	#[Consumes(Contract::SEMANTIC_DESTINATION)]
+	#[Produces(Contract::PHYSICAL_DESTINATION)]
 	private function reset_local(ast_reset_statement $statement): void
 	{
 		$binding = $statement->local_def();

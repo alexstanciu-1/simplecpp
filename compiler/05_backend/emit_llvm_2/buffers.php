@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Dense owner operations. Only these projections know the active owner representation. */
+/**
+ * Dense owner operations. Only these projections know the active owner representation.
+ * Stage 3 M12 use the same leaf and transfer actions for direct and descriptor-backed buffers.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_TYPES)]
+#[MigrationPending('M12')]
 trait Llvm2_Buffers
 {
 	private function buffer_type(?string $key): string
@@ -287,7 +294,14 @@ IR;
 		};
 	}
 
-	/** A fallible copy grows before touching live bytes. A move transfers the entire owner. */
+	/**
+	 * A fallible copy grows before touching live bytes. A move transfers the entire owner.
+	 * Stage 3 M07 preserve copy and move ordering for ordinary and generic destinations.
+	 */
+	#[Action('replace')]
+	#[Consumes(Contract::PHYSICAL_DESTINATION)]
+	#[Produces(Contract::LLVM_IR)]
+	#[MigrationPending('M07')]
 	private function transfer(scalar_place $source, string $dst, bool $move, string $id): string
 	{
 		if ($source->sparse) {

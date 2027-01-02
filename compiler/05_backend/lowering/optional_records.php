@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Storage for an optional value. The payload is live only while present is set. */
+/**
+ * Storage for an optional value. The payload is live only while present is set.
+ * Stage 3: activate each concrete or projected record only after construction succeeds.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::CONSTRUCTION, Responsibility::CLEANUP)]
+#[MigrationPending('M08')]
 final class lowered_optional_record
 {
 	public private(set) scalar_place $storage;
@@ -28,7 +35,14 @@ final class lowered_optional_record
 	}
 }
 
-/** Lower optional values using the existing record copy and cleanup operations. */
+/**
+ * Lower optional values using the existing record copy and cleanup operations.
+ * Stage 3: activate each concrete or projected record only after construction succeeds.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::CONSTRUCTION, Responsibility::CLEANUP)]
+#[MigrationPending('M08')]
 trait Lowered_Optional_Records
 {
 	private ?lowered_layout $optional_record_result = null;

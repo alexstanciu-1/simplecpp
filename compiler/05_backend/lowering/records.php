@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/record_values.php';
 
-/** Inline record construction and field selection over stable, prepared value storage. */
+/**
+ * Inline record construction and field selection over stable, prepared value storage.
+ * Stage 3: activate each concrete or projected record only after construction succeeds.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::CONSTRUCTION, Responsibility::CLEANUP)]
+#[MigrationPending('M08')]
 trait Lowered_Records
 {
 	use Lowered_Record_Values;
@@ -208,7 +215,13 @@ trait Lowered_Records
 		return $slot;
 	}
 
-	/** Construct in local storage or assign a previously snapshotted whole value. */
+	/**
+	 * Construct in local storage or assign a previously snapshotted whole value.
+	 * Stage 3: preserve partial cleanup across concrete and projected record construction.
+	 */
+	#[Action('initialize_record')]
+	#[Consumes(Contract::SEMANTIC_DESTINATION)]
+	#[Produces(Contract::PHYSICAL_DESTINATION)]
 	private function initialize_record(scalar_place $place, ast_expression $source): void
 	{
 		if ($source instanceof ast_call_expression && self::weak_lookup($source) !== null) {

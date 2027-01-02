@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/construction.php';
+require_once __DIR__ . '/assignments.php';
 require_once __DIR__ . '/selection.php';
 require_once __DIR__ . '/operators.php';
 require_once __DIR__ . '/expressions.php';
@@ -59,6 +61,8 @@ enum unavailable_storage
 #[MigrationPending('M01')]
 final class Preparation
 {
+	use Preparation_Construction;
+	use Preparation_Assignments;
 	use Preparation_Selection;
 	use Preparation_Operators;
 	use Preparation_Expressions;
@@ -2522,96 +2526,6 @@ final class Preparation
 		$this->latest_writes[$local->storage_id()] = ast_writable_element::origin($local) !== null ? null : $write;
 	}
 
-	/** Resolve established storage once; generated admission precedes publication and latest-value invalidation. */
-	private function write(ast_storage_write $statement, ?string $initializing = null, bool $expression = false,
-		expression_use $use = expression_use::discard): void
-	{
-		if ($statement instanceof ast_index_update) {
-			if ($statement->coalescing_write !== null) {
-				$this->prepare_coalescing_index_update($statement, $statement->coalescing_write);
-				return;
-			}
-			$root = $this->prepare_index_mutation($statement, $initializing);
-			$receiver = $statement->target->receiver;
-			if ($receiver->member_type() instanceof inline_box_type_definition && inline_box_type_definition::has_private_packed_history()
-				&& !$this->inline_box_write_place($receiver, $root)) {
-				throw new diagnostic($statement->source(), $statement->byte_start(), 'Private boxed table updates require qualified local or instance-field storage');
-			}
-			$this->retain_member_place($receiver);
-			if (!$statement->store_call && !($statement->target->receiver->member_type() instanceof indexed_mutation_type)) {
-				throw new diagnostic($statement->source(), $statement->byte_start(), 'Indexed updates require a mutable collection');
-			}
-			$statement->require_update_type($statement->target->type_def());
-			$statement->target->select_access(expression_access::replaceable);
-			$statement->prepared_root = $root;
-			return;
-		}
-		if ($statement instanceof ast_property_update) {
-			$this->prepare_property_update($statement);
-			return;
-		}
-		if ($statement instanceof ast_update_statement && $statement->selected !== null) {
-			$selected = $statement->selected;
-			$this->value($selected, $initializing, use: expression_use::update);
-			if (self::branched_destination($selected)) {
-				$this->prepare_branches($statement, $initializing, $use);
-				return;
-			}
-			if (!$selected instanceof prepared_mutation || !$selected->access->can_replace()) {
-				throw new diagnostic($selected->source(), $selected->byte_start(), 'Update requires a writable destination');
-			}
-			$statement->require_update_type($selected->type_def());
-			return;
-		}
-		$local = $this->assignment_local($statement, $statement->name);
-		if ($statement instanceof ast_reset_statement) {
-			$statement->prepare_reset($local);
-			$this->record_assignment($local, null);
-			return;
-		}
-		if ($local->type_def()->result_protocol() !== null) {
-			throw new diagnostic($statement->source(), $statement->byte_start(), 'A result local can only be initialized once');
-		}
-		$type = $local->type_def();
-		if ($statement instanceof ast_update_statement) {
-			$statement->require_update_type($type);
-			$statement->settle_update($local);
-			$this->record_assignment($local, null);
-			return;
-		}
-		$this->value($statement->value, $initializing, destination: $statement->calculates_value() ? null : $type);
-		if ($statement->operator === binary_operator::coalesce) {
-			$parameter = $local instanceof ast_parameter_declaration && $type instanceof ordinary_presence_type;
-			if (!$parameter && !$local instanceof ast_local_declaration) {
-				throw new diagnostic($statement->source(), $statement->byte_start(), 'Coalescing assignment requires a plain local or writable scalar parameter statement');
-			}
-			$statement->prepare_coalescing_assignment($type, $local);
-		}
-		elseif (!$statement->calculates_value()) {
-			$conversion = $statement->value->completion() === return_behavior::no_continuation
-				? value_conversion::identity : $type->prepare_conversion($statement->value, conversion_context::assignment);
-			if ($local instanceof ast_local_declaration && !$local instanceof ast_local_alias && $local->type_reference !== null) {
-				self::prepare_owned_regex_captures($statement->value, $type);
-			}
-			$statement->settle_assignment($local, $conversion);
-			unset($this->unavailable[$local->storage_id()]);
-			if ($local instanceof ast_produced_binding && $local->is_take_payload()) $this->take_ready[spl_object_id($local)] = true;
-		}
-		else {
-			$source = $statement->source();
-			if ($source->flavor === flavor::python) {
-				if (!type_registry::is_numeric_scalar($type)) {
-					throw new diagnostic($source, $statement->byte_start(), 'Python compound destination requires a numeric scalar');
-				}
-				if (!type_registry::is_numeric_scalar($statement->value->type_def())) {
-					throw new diagnostic($source, $statement->value->byte_start(), 'Python compound operand requires a numeric scalar');
-				}
-			}
-			$statement->prepare_local_compound($local);
-		}
-		$this->record_assignment($local, $expression ? null : $statement);
-	}
-
 	/** A nested keyed literal with a family-specific spelling keeps that family. */
 	private function collection_element(ast_expression $element, type_definition $destination, ?string $initializing): void
 	{
@@ -3143,100 +3057,6 @@ final class Preparation
 		$leaf->select_access(expression_access::replaceable);
 		$this->retain_member_place($leaf->receiver);
 		return $write;
-	}
-
-	/** Bind one assignment through the ordinary statement preparation, without reparenting either source operand. */
-	private function assignment_expression(ast_condition_assignment $syntax, ?string $initializing, expression_use $use): void
-	{
-		$target = $syntax->target;
-		$value = $syntax->value;
-		$operator = $syntax->operator;
-		if ($target instanceof ast_index_expression) {
-			if ($operator !== null) {
-				$write = new ast_index_compound($target, $value, $operator, $syntax->end, $syntax);
-				$this->prepare_index_compound($write, $initializing);
-				$conversion = $write->conversion();
-			} else {
-				$receiver = $target->receiver;
-				if (!$receiver instanceof ast_index_path || $target instanceof ast_computed_member_read) {
-					throw new diagnostic($target->source(), $target->byte_start(), 'Indexed assignment requires named or field storage');
-				}
-				$write = new ast_index_assignment($receiver, $target->index, $value, $syntax->end, $syntax);
-				$this->prepare_index_assignment($write, $initializing);
-				$collection = $receiver->member_type();
-				$element = $write->collection_call === null ? $collection->write_type()
-					: ($collection instanceof published_collection_application ? $collection->standard_arguments()?->collection_element() : null);
-				if ($element === null) throw new diagnostic($target->source(), $target->byte_start(), 'Indexed assignment requires a published element type');
-				$target->settle_element($element, $write->byte_access);
-				$target->select_access(expression_access::replaceable);
-				if ($write->collection_call !== null && $use->selects_destination()) {
-					$key = $this->saved_operand($target, $target->index->operand_type());
-					$this->collection_call($target, $target->receiver, 'at', [$key]);
-					if (Collection_Roles::mask($collection) & Generic_Capabilities::MAP) $this->prepare_projection($target);
-				}
-				$conversion = $write->collection_call?->conversion(1) ?? $write->conversion();
-			}
-			if ($use->selects_destination() && $operator === binary_operator::coalesce && $target->receiver->member_borrow === null
-				&& (native_index_layout::of($target->receiver->type_def()) === native_index_layout::table || $target->position_probe !== null)
-				&& (($syntax->parent instanceof ast_field_expression && Element_Provider::writable_product($target->type_def()))
-					|| ($syntax->parent instanceof ast_index_expression && self::conditional_map_row($target)))) {
-				$syntax->settle_assignment($write, $conversion, expression_access::scoped_element);
-				return;
-			}
-			if ($use !== expression_use::discard) $this->require_index_result($target, $operator);
-		} elseif ($target::class === ast_name_expression::class && !$target->constant_only
-			&& !str_contains($target->name, '\\') && !str_contains($target->name, '::')) {
-			$write = new ast_assignment_statement($syntax->start, $syntax->end, $target->name, $value,
-				assignment_intent::existing_binding, $operator, $syntax);
-			$this->write($write, $initializing, expression: true);
-			$target->settle_local($write->local_def(), unknown: true);
-			$conversion = $write->conversion();
-		} elseif ($target instanceof ast_storage_root) {
-			if ($operator === null) {
-				$write = new ast_field_assignment($target, $value, $syntax->end, $syntax);
-				$this->prepare_field_assignment($write, $initializing);
-				$conversion = $write->conversion();
-			} else {
-				$write = new ast_property_compound($target, $value, $operator, $syntax->end, $syntax);
-				$this->prepare_property_compound($write, $initializing);
-				$conversion = $write->conversion();
-			}
-		} elseif ($target instanceof prepared_mutation || $target instanceof ast_call_expression || self::destination_selection($target)) {
-			$this->value($target, $initializing, use: $operator === null ? expression_use::replacement : expression_use::update);
-			$write = new ast_assignment_statement($syntax->start, $syntax->end, '', $value,
-				assignment_intent::existing_binding, $operator, $syntax, $target);
-			if (self::branched_destination($target)) {
-				$this->prepare_branches($write, $initializing, $use, $syntax);
-				$syntax->settle_assignment($write, value_conversion::identity);
-				return;
-			}
-			if (!$target->access->can_replace()) throw new diagnostic($target->source(), $target->byte_start(), 'Assignment requires a writable destination');
-			$type = $target->type_def();
-			// Branched operations returned above. This continuation has one original destination.
-			$field = self::selected_fields($target)->current();
-			$root = $field?->record_field_root();
-			$destination = $write->calculates_value() ? null : $type;
-			if ($root?->field_access === record_access::checked_unique && !$this->stable_operand($value)) {
-				$this->with_unique_borrow($root->receiver, $write, fn() => $this->value($value, $initializing, destination: $destination));
-			} else $this->value($value, $initializing, destination: $destination);
-			if ($root !== null) {
-				if ($root->field_access === record_access::checked_shared) $field->select_write_destination(field_write_selection::retain_before_rhs);
-			}
-			if ($operator === null) $write->settle_selected($type, $type->prepare_conversion($value, conversion_context::assignment));
-			elseif ($operator === binary_operator::coalesce) $write->prepare_coalescing_assignment($type);
-			else $write->prepare_storage_compound($type, direct: true);
-			$conversion = $write->conversion();
-			if ($field !== null) $this->require_inline_rhs($field, $value, $conversion,
-				$operator === null ? storage_interval::store : storage_interval::read_modify_write);
-		} else throw new diagnostic($target->source(), $target->byte_start(), 'Assignment requires a writable destination');
-		if ($use !== expression_use::discard && $use !== expression_use::replacement && $use !== expression_use::update
-			&& !$target->type_def()->supports_value_copy()) {
-			throw new diagnostic($target->source(), $target->byte_start(), 'Assignment result requires copyable storage');
-		}
-		if ($target instanceof ast_field_expression && $target->record_field_root()->field_access === record_access::checked_shared) {
-			$target->select_write_destination(field_write_selection::retain_before_rhs);
-		}
-		$syntax->settle_assignment($write, $conversion);
 	}
 
 	/** Result delivery requires a checked read and replacement when continuing through the saved key. */
@@ -5847,74 +5667,6 @@ final class Preparation
 			}
 		} elseif ($call->receiver_access === record_access::inline || $call->receiver_access === record_access::checked_inline) {
 			$this->owner->unavailable_receiver_calls[] = $call;
-		}
-	}
-
-	/** Inline and shared construction use the same published signature and argument checks. */
-	private function construction(ast_invocation_expression $site, type_definition $type, ?string $initializing,
-		?symbol_entry $target = null): void
-	{
-		$payload = Resolved_Value::record_layout($type);
-		$allocated = $payload !== null && $payload !== $type;
-		if ($allocated && $site instanceof ast_struct_default) $payload = null;
-		if (!$site instanceof ast_base_initialization) $payload?->require_complete_value($site, $allocated);
-		if ($payload?->declaration->archive_projection) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Archived field projection requires a provider value');
-		}
-		if ($payload?->declaration instanceof ast_payload_enum_declaration) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Construct a payload enum through a named case');
-		}
-		$constructor = $payload?->constructor();
-		if ($constructor === null && $site instanceof ast_data_construction) {
-			$site->settle_construction($type, $this->bind_arguments($site, $payload->declaration->data_constructor, $initializing));
-			return;
-		}
-		if ($constructor === null && $payload?->requires_constructor_inputs()) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Record requires named data inputs: ' . $payload->name);
-		}
-		if ($constructor === null && $site->arguments !== []) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Only zero-argument initialization is available for ' . $type->name);
-		}
-		if ($constructor !== null) {
-			$this->dependencies?->watch($this->symbols->entry($constructor->symbol_key()), $this->owner,
-				isset($site->named) ? Dependency_Watches::PARAMETER_NAMES : 0);
-			$constructor->require_access($this->owner->parent->parent, $site, watcher: $this->access_watcher());
-		}
-		$conversions = $constructor === null ? [] : $this->bind_arguments($site, $constructor, $initializing);
-		if ($site instanceof ast_base_initialization && $site->named?->reordered()) {
-			$this->dependencies?->watch($this->symbols->entry($constructor->symbol_key()), $this->owner, dependency_use::reordered_base->value);
-		}
-		if ($site instanceof ast_call_expression) {
-			$site->settle_construction($target, $type, $conversions);
-		}
-		else $site->settle_construction($type, $conversions);
-	}
-
-	/** Base arguments use the ordinary call boundary, before the current instance becomes available. */
-	private function base_initialization(ast_base_initialization $site): void
-	{
-		$record = $this->owner->parent->parent;
-		$base = $record->definition->base();
-		$this->dependencies?->watch($this->symbols->entry($record->symbol_key()), $this->owner);
-		if ($base === null) {
-			if ($site->explicit) throw new diagnostic($site->source(), $site->byte_start(), 'Base initialization requires a base');
-			// A C++ colon edge can resolve to an interface: omitted base initialization then does no work.
-			$site->settle_construction(type_void::instance(), []);
-			return;
-		}
-		if ($site->target !== null) {
-			$target = Type_Resolution::named($site->target, $this->symbols, $record->namespace, $this->owner, $this->dependencies);
-			if (($payload = Resolved_Value::shared_payload($target)) !== null && !Resolved_Value::allows_absence($target)) $target = $payload;
-			if ($target !== $base) throw new diagnostic($site->source(), $site->byte_start(), 'Initializer must select the immediate base');
-		}
-		if ($site->explicit && $base->constructor() === null) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Explicit parent call requires an authored base constructor');
-		}
-		$this->initializing_base = true;
-		try {
-			$this->construction($site, $base, null);
-		} finally {
-			$this->initializing_base = false;
 		}
 	}
 
