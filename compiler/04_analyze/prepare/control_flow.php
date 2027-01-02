@@ -48,7 +48,10 @@ trait Preparation_Control_Flow
 				$this->guard_reads = [];
 				$this->condition($arm->condition);
 				$this->publish_input($arm->condition);
-				if ($this->requirements && $statement->parent === $this->owner) $this->requirements->scratch->receiver_test($arm->condition);
+				if ($statement->parent === $this->owner) {
+					$this->demands?->record(demand_kind::branch_test, $arm->condition);
+					$this->requirements?->scratch->receiver_test($arm->condition);
+				}
 				if ($arm->condition->completion() === return_behavior::no_continuation) {
 					$tests_continue = false;
 					$has_else = true;

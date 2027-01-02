@@ -106,3 +106,20 @@ foreach (['$f=fn()', '$f=fn(int $ignored=0)', '$f function<T(int)>=fn(int $ignor
 	reject_requirement('function bad<T>(const T &$a,T $b):T where T:Element {' . $entry . ':T=>$b;$a=$b;return $a;}',
 		'$a=$b', 'Cannot write through read-only reference');
 }
+
+// A mixed calculation keeps both operand identities. Collecting its demands must not revisit the syntax.
+$symbols = prepare_requirements('function add_mixed<T>(T $x,int $y):T where T:Integer {return $x+$y;}');
+$body = $symbols->resolve('func:add_mixed')->body();
+$requests = $body->demands();
+$sum = $body->statements[0]->value;
+$index = array_search(demand_kind::binary, $requests->kinds, true);
+if ($index === false || $requests->sites[$index] !== $sum
+	|| [$body->statement_visits, $body->expression_visits, $body->name_lookups] !== [1, 3, 2]) {
+	throw new \RuntimeException('Mixed operation lost its occurrence or changed preparation visits');
+}
+try {
+	$requests->record(demand_kind::binary, $sum);
+	throw new \RuntimeException('Published requirements remained writable');
+} catch (\LogicException $error) {
+	if ($error->getMessage() !== 'Cannot extend published body demands') throw $error;
+}

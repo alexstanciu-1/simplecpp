@@ -144,6 +144,7 @@ final class Preparation
 	private array $guards /** array<uint32,narrowed_record_view|ast_expression> */ = [];
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
 	private array $guard_reads /** array<uint32,uint32> */ = [];
+	private ?body_demands $demands = null;
 	private ?operation_requirements $requirements = null;
 	private ?string $generic_failure = null;
 	private int $statement_visits /** uint32 */ = 0;
@@ -1251,10 +1252,11 @@ final class Preparation
 		$conversion = $this->prepare_local_initialization($declaration, $type);
 		if ($declaration->type_reference !== null) self::prepare_owned_regex_captures($declaration->initializer, $type);
 		$declaration->settle_type($type, $type->evaluate_constant($conversion, $declaration->initializer), true, $conversion);
+		$this->demands?->record(demand_kind::initializer, $declaration);
 		$this->requirements?->conversion($declaration->initializer, $conversion, $type);
 		if ($this->requirements && operation_requirements::local_storage($type)) {
 			$declaration->use_ordinary_storage();
-			if ($declaration->ordinary_storage) $this->publish_input($declaration->initializer, delivery: true);
+			if ($declaration->ordinary_storage) $this->legacy_input($declaration->initializer, delivery: true);
 		}
 		$this->local_frames[count($this->local_frames) - 1][$name] = $declaration;
 		if ($deferred) $this->unavailable[$declaration->storage_id()] = unavailable_storage::uninitialized;
@@ -1654,14 +1656,15 @@ final class Preparation
 	private function literal(ast_collection_literal $syntax, ?type_definition $type, ?string $initializing, ?ast_expression $prepared_key = null): void
 	{
 		$this->prepare_literal($syntax, $type, $initializing, $prepared_key);
+		$this->demands?->record(demand_kind::literal, $syntax);
 		if (!$this->requirements || !operation_requirements::local_storage($syntax->type_def())) return;
 		if ($syntax instanceof ast_keyed_collection_expression) {
 			foreach ($syntax->entries as $entry) {
-				$this->publish_input($entry->key, delivery: true);
-				$this->publish_input($entry->value, delivery: true);
+				$this->legacy_input($entry->key, delivery: true);
+				$this->legacy_input($entry->value, delivery: true);
 			}
 		} else {
-			foreach ($syntax->elements as $element) $this->publish_input($element, delivery: true);
+			foreach ($syntax->elements as $element) $this->legacy_input($element, delivery: true);
 		}
 		if ($this->requirements) $syntax->publish_inputs();
 	}
@@ -3126,6 +3129,7 @@ final class Preparation
 		$conversions = $this->bind_arguments($call, $binding ? $template : $target->declaration(), $initializing, $prepared, $binding);
 		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $arguments[0], $from_vector);
 		$call->settle_function($target, $conversions);
+		$this->demands?->record(demand_kind::owner_result, $call);
 		$this->requirements?->owner_use($call->type_def());
 	}
 

@@ -40065,6 +40065,29 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/semantic_requirements.php",
+      "category": "contract",
+      "reason": "Record the original typed occurrence for subsequent convention resolution.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/requirements.php",
+      "sites": [
+        [
+          "Semantic_Requirements::legacy_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "body_demands::record",
+          "typed",
+          {
+            "ast_node": 1
+          }
+        ]
+      ]
     }
   ]
 }

@@ -989,6 +989,8 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public private(set) array $projection_calls /** list<ast_call_expression> */ = [];
 	/** Preparation state: true only after successful whole-body preparation. */
 	private bool $prepared = false;
+	/** Prepared fact: symbolic uses for this generation. Absent for ordinary or invalidated bodies. */
+	private ?body_demands $demands = null;
 	/** Prepared fact: the selected PHP entry reaches its implicit zero exit. */
 	public bool $implicit_zero_exit = false;
 	/** Prepared cache: entry-target context; null for ordinary function bodies. */
@@ -1041,6 +1043,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public function invalidate_dependencies(): void
 	{
 		$this->prepared = false;
+		$this->demands = null;
 		$this->implicit_zero_exit = false;
 		$this->queue_change();
 		$this->root()->begin_preparation();
@@ -1063,6 +1066,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public function reset_preparation(): void
 	{
 		$this->prepared = false;
+		$this->demands = null;
 		$this->preserves_projection = $this->preserves_scalar_projection = false;
 		$this->projection_calls = [];
 		$this->queue_change();
@@ -1075,9 +1079,16 @@ final class ast_function_body extends ast_statement_block implements dependency_
 		$this->statement_visits = 0;
 	}
 
+	/** Only a successfully prepared symbolic body has a readable demand sequence. */
+	public function demands(): body_demands
+	{
+		if (!$this->prepared || !$this->demands) throw new \LogicException('Missing prepared body demands');
+		return $this->demands;
+	}
+
 	/** Publish body completion and the target context only after all statement facts settle. */
 	public function settle_preparation(int $statements /** uint32 */, int $expressions /** uint32 */, int $lookups /** uint32 */,
-		?entry_target $target = null): void
+		?entry_target $target = null, ?body_demands $demands = null): void
 	{
 		if ($this->prepared) {
 			throw new \LogicException('Function body is already prepared');
@@ -1107,6 +1118,9 @@ final class ast_function_body extends ast_statement_block implements dependency_
 				}
 			}
 		}
+		if ($function->is_symbolic_generic() !== ($demands !== null)) throw new \LogicException('Inconsistent symbolic body demands');
+		$demands?->publish();
+		$this->demands = $demands;
 		$this->statement_visits = $statements;
 		$this->expression_visits = $expressions;
 		$this->name_lookups = $lookups;

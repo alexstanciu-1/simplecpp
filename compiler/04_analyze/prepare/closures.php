@@ -105,6 +105,7 @@ trait Preparation_Closures
 			}
 			$conversion = $capture->by_reference ? value_conversion::identity : $this->prepare_local_initialization($capture, $capture_type);
 			$capture->settle_type($capture_type, constant_evaluation::unavailable, true, $conversion);
+			$this->demands?->record(demand_kind::capture, $capture);
 			$capture->bind_provider($origin instanceof ast_closure_capture ? $origin->provider
 				: $this->requirements?->capture_provider($capture_type));
 			if ($capture->by_reference) {
@@ -131,6 +132,8 @@ trait Preparation_Closures
 		$scope->local_frames = [$locals];
 		$scope->enclosing_lambda = $lambda;
 		// A lexical body contributes call edges to its enclosing shared definition.
+		$scope->demands = $this->demands;
+		$this->demands?->record(demand_kind::lambda_entry, $lambda);
 		$entry = [];
 		if ($this->requirements) {
 			foreach ($inputs + ['result'=>$result] as $index => $type) {
@@ -177,6 +180,7 @@ trait Preparation_Closures
 					'Non-void closure requires a value return');
 			}
 		}
+		$this->demands?->record(demand_kind::lambda_exit, $lambda);
 		if ($projected && !$scope->requirements) {
 			$this->requirements = null;
 			$this->generic_failure ??= $scope->generic_failure;

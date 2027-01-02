@@ -56,6 +56,7 @@ trait Preparation_Body
 		$generic = $syntax->parent->is_symbolic_generic();
 		if ($generic) {
 			require_once __DIR__ . '/shared_generics.php';
+			$this->demands = new body_demands();
 			$this->requirements = Generic_Routes::attempt(static fn() => operation_requirements::begin($syntax->parent), $this->generic_failure);
 		}
 		try {
@@ -74,6 +75,8 @@ trait Preparation_Body
 			if ($this->observation_calls) runtime_byte_operation::verify($syntax, $this->observation_calls);
 			foreach ($this->position_indexes as $index) position_index_type::verify_scope($syntax, $index);
 		} finally {
+			$demands = $this->demands;
+			$this->demands = null;
 			$contract = $this->requirements;
 			$this->requirements = null;
 			$this->bound_slots = null;
@@ -92,7 +95,7 @@ trait Preparation_Body
 		}
 		// Complete pending work only after the last occurrence and its requirements have settled.
 		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
-			$target);
+			$target, $demands);
 	}
 
 	/**

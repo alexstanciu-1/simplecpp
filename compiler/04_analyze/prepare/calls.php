@@ -104,6 +104,7 @@ trait Preparation_Calls
 			$target = $type instanceof lambda_type_definition ? $binding->initializer : $signature;
 			$call->settle_callable_call($binding, $signature, $this->bind_arguments($call, $target, $initializing),
 				ordinary: $this->requirements && $binding->ordinary_storage());
+			$this->demands?->record(demand_kind::callable_use, $call);
 			if ($target instanceof ast_lambda_expression) {
 				$this->dependencies?->closure_call($this->enclosing_lambda ?? $this->owner, $target);
 				if ($call->qualifier === call_qualifier::local) $target->settle_local_invocation();

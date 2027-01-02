@@ -48,6 +48,7 @@ trait Preparation_Expressions
 				$this->require_index_result($syntax->update->target);
 			}
 			$syntax->settle_update();
+			$this->demands?->record(demand_kind::mutation, $syntax);
 			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->mutation_input($syntax), $this->generic_failure))
 				$this->requirements = null;
 			return;
@@ -57,12 +58,14 @@ trait Preparation_Expressions
 			if ($write instanceof ast_property_compound) $this->prepare_property_compound($write, $initializing, consumes_result: true);
 			else $this->prepare_property_update($write, $initializing, consumes_result: true);
 			$syntax->settle_write();
+			$this->demands?->record(demand_kind::mutation, $syntax);
 			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->mutation_input($syntax), $this->generic_failure))
 				$this->requirements = null;
 			return;
 		}
 		if ($syntax instanceof ast_condition_assignment) {
 			$this->assignment_expression($syntax, $initializing, $use);
+			$this->demands?->record(demand_kind::mutation, $syntax);
 			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->mutation_input($syntax), $this->generic_failure))
 				$this->requirements = null;
 			return;
@@ -447,6 +450,7 @@ trait Preparation_Expressions
 				$syntax->settle_cast($type, value_conversion::export_record, $lists);
 			} else $syntax->settle_cast($type, $type->prepare_conversion($syntax->operand, conversion_context::explicit_cast),
 				checked_inline_result: $inline_payload !== null);
+			$this->demands?->record(demand_kind::cast, $syntax);
 			$this->requirements?->cast($syntax);
 			$this->publish_input($syntax->operand, delivery: $type instanceof generic_parameter_type);
 			return;
@@ -527,6 +531,7 @@ trait Preparation_Expressions
 				throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Runtime primitive requires trusted buffer access');
 			if (isset(ast_probe_word::SPARSE[$syntax->op])) {
 				$this->sparse_operation($syntax, $initializing);
+				$this->demands?->record(demand_kind::probe, $syntax);
 				if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->probe_input($syntax), $this->generic_failure))
 					$this->requirements = null;
 				return;
@@ -564,6 +569,7 @@ trait Preparation_Expressions
 				}
 			}
 			$syntax->settle_word();
+			$this->demands?->record(demand_kind::probe, $syntax);
 			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->probe_input($syntax), $this->generic_failure))
 				$this->requirements = null;
 			return;
@@ -576,6 +582,7 @@ trait Preparation_Expressions
 			}
 			Iteration_Observation::observe_key($syntax->operand);
 			$syntax->settle_hash();
+			$this->demands?->record(demand_kind::key_hash, $syntax);
 			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->key_input($syntax), $this->generic_failure))
 				$this->requirements = null;
 			return;
@@ -601,6 +608,7 @@ trait Preparation_Expressions
 		}
 		if ($syntax instanceof ast_binary_expression) {
 			$this->binary($syntax, $initializing, $use);
+			$this->demands?->record(demand_kind::binary, $syntax);
 			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->binary($syntax), $this->generic_failure))
 				$this->requirements = null;
 			return;

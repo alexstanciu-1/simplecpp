@@ -26,6 +26,7 @@ trait Preparation_Statements
 	{
 		$generator = ast_function_declaration::produces_iterator($function) ? $function->return_type_def() : null;
 		$completion = statement_completion::fallthrough;
+		$this->demands?->record(demand_kind::block_begin, $this->owner);
 		$scratch = $this->requirements?->scratch;
 		$block = $scratch?->block_mark();
 		$has_projection = false;
@@ -33,6 +34,7 @@ trait Preparation_Statements
 		foreach ($syntax as $statement)
 		{
 			$this->statement_visits++;
+			$this->demands?->record(demand_kind::statement_begin, $statement);
 			$interval = $scratch?->temporary_mark();
 			$this->requirements?->count_statement();
 			$this->guard_reads = [];
@@ -77,10 +79,12 @@ trait Preparation_Statements
 				$this->value($statement->value, destination: $generator->iteration_value_type());
 				$statement->conversion = $generator->iteration_value_type()->prepare_conversion($statement->value, conversion_context::typed_destination);
 				$this->forget_values();
+				$this->demands?->record(demand_kind::yield_value, $statement);
 				if ($this->requirements) $this->require_operation($statement, 'generator frame', null);
 			}
 			elseif ($statement instanceof ast_base_statement) {
 				$this->base_initialization($statement->value);
+				$this->demands?->record(demand_kind::base_call, $statement);
 				if ($this->requirements) $this->require_operation($statement, 'base initialization', null);
 			}
 			elseif ($statement instanceof ast_loop_transfer) {
@@ -88,6 +92,7 @@ trait Preparation_Statements
 			}
 			elseif ($statement instanceof ast_foreach_statement) {
 				$next = $this->foreach_loop($statement, $source, $target, $function);
+				$this->demands?->record(demand_kind::iteration, $statement);
 				if ($this->requirements)
 					$this->require_operation($statement, 'iteration source and item lifetime', fn() => $this->requirements->iteration_operation($statement));
 			}
@@ -108,6 +113,7 @@ trait Preparation_Statements
 			}
 			elseif ($statement instanceof ast_try_statement) {
 				$next = $this->try_statement($statement, $source, $target, $function);
+				$this->demands?->record(demand_kind::handler, $statement);
 				if ($this->requirements)
 					$this->require_operation($statement, 'exception cleanup', fn() => $this->requirements->handler_operation($statement));
 			}
@@ -132,6 +138,7 @@ trait Preparation_Statements
 			}
 			elseif ($statement instanceof ast_local_alias) {
 				$this->local_alias($statement);
+				$this->demands?->record(demand_kind::alias, $statement);
 				if ($this->requirements) $this->require_operation($statement, 'local alias lifetime', null);
 			}
 			elseif ($statement instanceof ast_local_declaration) {
@@ -141,6 +148,7 @@ trait Preparation_Statements
 				if ($generator instanceof generator_type_definition && $statement->type_def() instanceof generator_type_definition) {
 					throw new diagnostic($source, $statement->byte_start(), 'Nested cursor locals are deferred');
 				}
+				$this->demands?->record(demand_kind::local, $statement);
 				if ($this->requirements)
 					$this->require_operation($statement, 'local initialization', fn() => $this->requirements->local_operation($statement, $this->enclosing_lambda));
 			}
@@ -149,25 +157,30 @@ trait Preparation_Statements
 				if (Resolved_Value::storage_mode($statement->target->type_def()) !== value_storage_mode::weak) {
 					throw new diagnostic($source, $statement->target->byte_start(), 'Field unset requires a weak instance field');
 				}
+				$this->demands?->record(demand_kind::weak_release, $statement);
 				if ($this->requirements) $this->require_operation($statement, 'weak field release', null);
 			}
 			elseif ($statement instanceof ast_property_compound) {
 				$this->prepare_property_compound($statement);
+				$this->demands?->record(demand_kind::field_replace, $statement);
 				if ($this->requirements)
 					$this->require_operation($statement, 'field replacement', fn() => $this->requirements->field_write($statement));
 			}
 			elseif ($statement instanceof ast_field_assignment) {
 				$this->prepare_field_assignment($statement);
+				$this->demands?->record(demand_kind::field_assign, $statement);
 				if ($this->requirements)
 					$this->require_operation($statement, 'field assignment', fn() => $this->requirements->field_write($statement));
 			}
 			elseif ($statement instanceof ast_index_compound) {
 				$this->prepare_index_compound($statement);
+				$this->demands?->record(demand_kind::index_replace, $statement);
 				if ($this->requirements)
 					$this->require_operation($statement, 'indexed replacement', fn() => $this->requirements->indexed_update($statement));
 			}
 			elseif ($statement instanceof ast_index_assignment) {
 				$this->prepare_index_assignment($statement);
+				$this->demands?->record(demand_kind::index_assign, $statement);
 				if ($this->requirements)
 					$this->require_operation($statement, 'indexed assignment', fn() => $this->requirements->index_write($statement));
 			}
@@ -216,6 +229,7 @@ trait Preparation_Statements
 					$this->retain_member_place($statement->receiver);
 					$statement->settle_append($type->write_type()->prepare_conversion($statement->value, conversion_context::typed_destination), $prepared_root);
 				}
+				$this->demands?->record(demand_kind::append, $statement);
 				if ($this->requirements)
 					$this->require_operation($statement, 'append storage', fn() => $this->requirements->index_write($statement));
 			}
@@ -223,6 +237,7 @@ trait Preparation_Statements
 				$this->write($statement);
 				if ($statement::class === ast_assignment_statement::class && $statement->operator === null
 					&& $statement->value->completion() === return_behavior::no_continuation) $next = statement_completion::throws;
+				$this->demands?->record(demand_kind::write, $statement);
 				if ($this->requirements)
 					$this->require_operation($statement, 'writable destination', fn() => $this->requirements->write_operation($statement));
 			}
@@ -248,6 +263,7 @@ trait Preparation_Statements
 				++$this->suspension_count;
 				$this->value($statement->value);
 				if ($statement->value->type_def() !== type_registry::integer()) throw new diagnostic($source, $statement->byte_start(), 'Async timer requires int64 milliseconds');
+				$this->demands?->record(demand_kind::suspend, $statement);
 				if ($this->requirements) $this->require_operation($statement, 'suspension frame', null);
 			}
 			elseif ($statement instanceof ast_take_statement) {
@@ -261,6 +277,7 @@ trait Preparation_Statements
 				if ($view !== null && !$this->view_call($statement->value, $view, $function->parameters[0])) {
 					throw new diagnostic($source, $statement->byte_start(), 'A callback view consumer permits only direct invocation or forwarding of its parameters');
 				}
+				$this->demands?->record(demand_kind::discard_call, $statement);
 				if ($this->requirements)
 					$this->require_operation($statement, 'discarded call result', fn() => $this->requirements->call_operation($statement));
 			}
@@ -286,6 +303,7 @@ trait Preparation_Statements
 						throw new diagnostic($source, $statement->byte_start(), 'Void function cannot return a value');
 					} else {
 						$statement->settle_conversion($this->return_conversion($statement->value, $return_type));
+						$this->demands?->record(demand_kind::return_conversion, $statement);
 						$this->requirements?->conversion($statement->value, $statement->conversion(), null);
 					}
 				}
@@ -306,9 +324,10 @@ trait Preparation_Statements
 				}
 				$next = $statement->value?->completion() === return_behavior::no_continuation
 					? statement_completion::throws : statement_completion::returns;
+				if (!$this->enclosing_lambda) $this->demands?->record(demand_kind::return_value, $statement);
 				if ($this->requirements && !$this->enclosing_lambda)
 					$this->require_operation($statement, 'return delivery', fn() => $this->requirements->return_operation($statement, $function->return_type_def()));
-				elseif ($statement->value) $this->publish_input($statement->value);
+				elseif ($this->enclosing_lambda && $statement->value) $this->publish_input($statement->value);
 			}
 			else {
 				throw new \LogicException('Unhandled statement preparation');
@@ -321,9 +340,11 @@ trait Preparation_Statements
 				&& $statement->initializer->op === '__runtime_sparse_read') $has_projection = true;
 			$completion = ($completion & ~statement_completion::fallthrough) | $next;
 			if ($this->requirements && $statement->parent === $this->owner) $this->requirements->scratch_statement($statement);
+			$this->demands?->record(demand_kind::statement_end, $statement);
 			$scratch?->end_temporaries($interval);
 			$previous = $statement;
 		}
+		$this->demands?->record(demand_kind::block_end, $this->owner);
 		$scratch?->end_block($block);
 		if ($has_projection) Iteration_Observation::projections($syntax);
 		return $completion;

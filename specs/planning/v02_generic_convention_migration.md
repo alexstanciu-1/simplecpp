@@ -59,3 +59,7 @@ and both inventories passed before the move.
 ### C01.2 Move convention and projection planning to lowering
 
 Moved eight physical owners while retaining the existing invocation timing. Extended the route scanner to lowering and relocated live inventory references. All 256 static decisions, 174 route reasons and 1,752 live retirement sites remain accounted for. The baseline gate passed, including body visits, retained graph edits, checked overflow, signature and module equality.
+
+### C01.3 Publish ordered demands with each symbolic body
+
+Recorded the same settled occurrences alongside the old collector for comparison. Publication seals the sequence, reset detaches it, and ordinary bodies allocate no sequence. The new identity and write-after-publication tests passed. Baseline visit counts, signatures, verified IR, graph edits and inventories matched.
