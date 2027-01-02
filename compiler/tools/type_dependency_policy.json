@@ -19186,9 +19186,18 @@
                     {
                         "type_registry::integer": 1
                     }
-                ],
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/conversions.php",
+            "category": "physical",
+            "reason": "Lower prepared integer and floating recipes using the concrete carrier, boxed input or segment scalar transport.",
+            "contract": "specs/numeric_module.md",
+            "fixture": "compiler/tests/mixed_numeric_families_native.py",
+            "sites": [
                 [
-                    "Lowered_Numeric::word_operand",
+                    "Lowered_Conversions::word_operand",
                     "instanceof",
                     {
                         "boxed_type_definition": 1

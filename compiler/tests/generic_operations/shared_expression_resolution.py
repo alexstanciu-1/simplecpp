@@ -57,6 +57,19 @@ CASES = (
               extra_module='runtime-numeric', runtime_fault='shift_count_out_of_range'),
     ], parameters='A $x,B $y', binders=('A', 'B'), constraints='A:Integer,B:Integer',
        type_arguments=('int8', 'byte'), arguments='(int8)-13,(byte)255'),
+    # Run the same delivery at the inclusive upper bound and one past it.
+    *comparisons('conversions', MARK, [
+        Probe(name, f'$v T={rhs};return mark((int)$v);', 'M255M255255|M256',
+              runtime_fault='integer_cast_out_of_range')
+        for name, rhs in [('implicit', 'mark($n)'), ('explicit', '(T)(T)mark($n)')]
+    ], parameters='T $z,int $n', type_arguments=('byte',),
+       main='echo probe<byte>(1,255),"|",probe<byte>(1,256);'),
+    *comparisons('conversions', MARK, [
+        Probe('lazy_truth', '''
+            $ok=(bool)(int)$z;
+            return $ok ? (int)(T)mark(42) : (int)(T)mark(256);
+        ''', 'M4242'),
+    ], type_arguments=('byte',), arguments='(byte)7'),
     *comparisons('integer', '', [
         Probe('width', 'return (int)($z + $z);', '14', extra_module='runtime-numeric'),
         Probe('checked', 'return (int)(T)((int)$z+123);', '', extra_module='runtime-numeric', runtime_fault='integer_cast_out_of_range'),

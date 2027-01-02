@@ -89,3 +89,15 @@ out-of-range faults and inactive effects. Signed and unsigned predicates,
 Equatable, comparison chains, mixed narrowing, both strict scans, retained
 graph edits and resolver checks passed. The function-wide arithmetic
 decision was retired from the inventory.
+
+### C03.5 Conversion delivery
+
+Lowered_Conversions consumes the prepared conversion after one capture.
+Boolean normalization and checked integer delivery now have one execution
+path each. Authored result and split payload conversion share formatting
+and numeric delivery while preserving the distinct error and presence tests.
+The two dependency allowances followed word_operand. All nine comparisons
+passed, including the 255/256 boundary, ordered effects and lazy truth.
+Ten cast edits matched fresh builds. Default and shared carrier probes
+printed A7|B8|1|1.5|42 or E followed by carrier_no_value on failure, with
+16 verified modules. Both strict scans and the C03.4 IR baseline passed.

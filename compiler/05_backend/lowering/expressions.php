@@ -411,17 +411,18 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_cast_expression) {
 			if ($value->checked_inline_result) return $this->function->load($this->record_source($value));
-			if (Lowered_Declarations::scalar_storage($value->type_def()) !== null
-				&& Lowered_Declarations::scalar_storage($value->operand->type_def()) !== null) {
-				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
+			$target = $value->type_def();
+			$input = $value->operand->type_def();
+			$conversion = $value->conversion();
+			if (in_array($conversion & value_conversion::OPERATION_MASK, [value_conversion::decimal_text, value_conversion::decimal_literal], true)) {
+				return $this->from_string($target, $value->operand, $conversion);
 			}
-			if ($value->type_def()->scalar_kind() === value_kind::boolean && $value->conversion() === value_conversion::unbox_explicit) {
-				return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
+			if ((Lowered_Declarations::scalar_storage($target) !== null && Lowered_Declarations::scalar_storage($input) !== null)
+				|| ($target->scalar_kind() === value_kind::boolean && $conversion === value_conversion::unbox_explicit)
+				|| Lowered_Declarations::subword_integer($target)) {
+				return $this->word_operand($target, $value->operand, $conversion);
 			}
-			if (in_array($value->conversion() & value_conversion::OPERATION_MASK, [value_conversion::decimal_text, value_conversion::decimal_literal], true))
-				return $this->from_string($value->type_def(), $value->operand, $value->conversion());
-			if (Lowered_Declarations::subword_integer($value->type_def())) return $this->word_operand($value->type_def(), $value->operand, $value->conversion());
-			if ($value->type_def()->signed_word_scalar() && self::box_kind($value->operand->type_def()) !== null) return $this->box_to_integer($value->operand);
+			if ($target->signed_word_scalar() && self::box_kind($input) !== null) return $this->box_to_integer($value->operand);
 		}
 		if ($value instanceof ast_keyword_expression && $value->word === 'null') return 0;
 		if ($value instanceof ast_keyword_expression && in_array($value->word, ['true', 'false'], true)) return (int)($value->word === 'true');

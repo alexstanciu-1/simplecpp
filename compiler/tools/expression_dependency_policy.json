@@ -27572,9 +27572,18 @@
           {
             "ast_call_expression": 1
           }
-        ],
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/conversions.php",
+      "category": "producer",
+      "reason": "Decode an admitted text conversion or checked enum lookup using the prepared source operand and target representation.",
+      "contract": "compiler/docs/direct_lowering.md",
+      "fixture": "compiler/tests/lowered_ir_numeric.py",
+      "sites": [
         [
-          "Lowered_Numeric::word_operand",
+          "Lowered_Conversions::word_operand",
           "typed",
           {
             "ast_expression": 1

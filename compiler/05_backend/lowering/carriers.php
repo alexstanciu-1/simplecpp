@@ -492,39 +492,30 @@ trait Lowered_Carriers
 			value_conversion::format_float64 => 'binary64',
 			default => null,
 		} : null;
-		if ($operand->storage === carrier_storage::result_word && $this->authored_word_result($operand->place()->type)
-			&& ($formatter !== null || in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true))) {
-			$word = $this->carrier_word($operand, false);
-			if ($formatter !== null) {
-				if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
-				$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
-			} else $this->function->store($out, $this->convert_word($target, $type->payload_type, $payload_conversion, $word));
-			return;
-		}
-		if ($operand->storage === carrier_storage::split) {
+		$split = $operand->storage === carrier_storage::split;
+		$numeric = in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true);
+		$authored = $operand->storage === carrier_storage::result_word && $this->authored_word_result($operand->place()->type);
+		if ($split || ($authored && ($formatter !== null || $numeric))) {
 			$input = $type->payload_type;
-			$word = $this->carrier_word($operand, $source->nullable_present);
+			// A nullable presence proof cannot discharge a result's error check.
+			$word = $this->carrier_word($operand, $split && $source->nullable_present);
 			$nullable = $type instanceof nullable_type_definition;
-			$split_sentinel = $this->split_sentinel($type);
-			if ($formatter !== null && ($nullable || $split_sentinel)) {
+			$direct = $authored || $this->split_sentinel($type);
+			if ($formatter !== null && ($direct || $nullable)) {
 				if ($formatter === 'binary64') $this->requirements?->need('binary64-text');
 				$this->function->instructions[] = new lowered_string_format($out, $formatter, $word);
 				return;
 			}
 			$nullable_scalar = $nullable && ($input->signed_word_scalar() || self::word_scalar($input));
-			if (($split_sentinel || $nullable_scalar)
-				&& in_array($target->scalar_kind(), [value_kind::boolean, value_kind::integer, value_kind::floating], true)) {
+			if (($numeric && ($direct || $nullable_scalar))
+				|| ($target->signed_word_scalar() && $payload_conversion === value_conversion::boolean_integer)) {
 				$this->function->store($out, $this->convert_word($target, $input, $payload_conversion, $word));
-				return;
-			}
-			if ($target->signed_word_scalar() && $conversion === (value_conversion::EXTRACT | value_conversion::boolean_integer)) {
-				$this->function->store($out, $word);
 				return;
 			}
 			$kind = self::payload_argument($input);
 			$argument = new lowered_runtime_argument($kind, $word);
 			$mode = cpp_adapter_mode::value;
-			$conversion &= ~value_conversion::EXTRACT;
+			$conversion = $payload_conversion;
 		} else {
 			$input = $type;
 			$slot = $operand->place();

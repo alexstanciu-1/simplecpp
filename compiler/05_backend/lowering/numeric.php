@@ -3,16 +3,20 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/conversions.php';
+
 /**
- * Exact integer conversions and native arithmetic helpers selected by the numeric publication.
- * Stage 3: share prepared conversions while retaining integer width checks.
+ * Numeric operand capture, arithmetic and native recipes selected by the numeric publication.
+ * Stage 3: evaluate operands in order and restore the execution width before delivery.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CONVERSIONS)]
+#[Subject(Subject::OPERATIONS)]
 #[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::REPRESENTATIONS)]
 #[MigrationPending('M06')]
 trait Lowered_Numeric
 {
+	use Lowered_Conversions;
+
 	/** These by-value types use one normalized word at a private IR call boundary. */
 	public static function word_scalar(type_definition $type): bool
 	{
@@ -43,106 +47,11 @@ trait Lowered_Numeric
 		$this->numeric_recipe($recipe, [new lowered_runtime_argument('string', $slot)], $out);
 	}
 
-	/** Apply scalar conversion before passing the operand to a word operation. */
-	private function word_operand(type_definition $target, ast_expression $source, int $conversion): int|string
-	{
-		if ($conversion & value_conversion::EXTRACT) {
-			$operation = $conversion & ~value_conversion::EXTRACT;
-			if (in_array($operation, [value_conversion::identity, value_conversion::integer_widen, value_conversion::numeric_floating], true)) {
-				return $this->convert_word($target, $source->value_type(), $operation, $this->payload_word($source));
-			}
-			$out = $this->function->place();
-			$this->write_carrier_conversion($out, $target, $source, $conversion);
-			return $this->function->load($out);
-		}
-		if (($input = $source->type_def()) instanceof boxed_type_definition
-			&& in_array($conversion, [value_conversion::unbox_typed, value_conversion::unbox_assignment, value_conversion::unbox_explicit], true)) {
-			$out = $this->function->place();
-			$this->scoped(fn() => $this->unbox_word($out, $target, $input, $this->box_operand($source), $conversion));
-			return $this->function->load($out);
-		}
-		if (!in_array($conversion, [value_conversion::identity, value_conversion::integer_widen, value_conversion::integer_proven,
-			value_conversion::boolean_integer, value_conversion::integer_checked, value_conversion::numeric_floating,
-			value_conversion::integer_boolean, value_conversion::floating_boolean, value_conversion::floating_integer_proven,
-			value_conversion::floating_integer_checked], true)) Scalar_Lowering::unsupported($source);
-		return $this->convert_word($target, $input, $conversion, $this->numeric_operand_word($source, $conversion, $input));
-	}
-
-	/** Admitted integer words already fit signed i64. Preserve the normalized boolean domain at a cast boundary. */
-	private function promote_word(int|string $word, int $conversion, ?type_definition $input = null): int|string
-	{
-		if (($conversion & ~value_conversion::EXTRACT) !== value_conversion::numeric_floating) return $word;
-		if ($input?->scalar_kind() === value_kind::boolean) {
-			$zero = $this->function->define(scalar_opcode::is_zero, [$word]);
-			$word = $this->function->define(scalar_opcode::is_zero, [$zero]);
-		}
-		return $this->function->define(scalar_opcode::integer_to_float, [$word]);
-	}
-
-	/**
-	 * Apply a prepared scalar conversion to one captured word, before adapting the result to any native parameter.
-	 * Stage 3: reuse an admitted widened word for both direct and projected operands.
-	 */
-	#[Migrated('M06')]
-	#[Action('integer_widen')]
-	#[Consumes(Contract::SEMANTIC_CONVERSION)]
-	#[Produces(Contract::PHYSICAL_CONVERSION)]
-	private function convert_word(type_definition $target, type_definition $input, int $conversion, int|string $value): int|string
-	{
-		if (in_array($conversion, [value_conversion::identity, value_conversion::integer_widen, value_conversion::integer_proven,
-			value_conversion::boolean_integer, value_conversion::numeric_floating], true)) return $this->promote_word($value, $conversion, $input);
-		if ($conversion === value_conversion::integer_boolean || $conversion === value_conversion::floating_boolean) {
-			// Binary64 has two encodings for zero. All NaNs remain nonzero.
-			if ($conversion === value_conversion::floating_boolean) $value = $this->function->define(scalar_opcode::bit_and, [$value, PHP_INT_MAX]);
-			return $this->function->define(scalar_opcode::is_zero, [$this->function->define(scalar_opcode::is_zero, [$value])]);
-		}
-		$descriptor = $conversion === value_conversion::integer_checked && $this->integer_element($target)
-			? $this->integer_projection($target) : null;
-		$binding = Physical_Resolver::integer_conversion($conversion, $input, $target, $descriptor);
-		if ($binding) {
-			if (!$binding->descriptor) return $this->apply_integer_width($binding, $binding->primitive, $value);
-			// A successful check preserves the captured word. No reload from the projected slot is necessary.
-			$this->store_checked_binding($binding, $this->function->place('element'), $value);
-			return $value;
-		}
-		if ($input->scalar_kind() === value_kind::floating) $value = new lowered_runtime_argument('float64_bits', $value);
-		$body = $target->lower_scalar_conversion($conversion, 'input', source_type: $input);
-		$recipe = new cpp_inline_adapter('scalar_conversion', [new cpp_adapter_parameter($input, 'input', cpp_adapter_mode::value)],
-			$target, "return $body;", false, headers: [...$input->cpp_headers(), ...$target->scalar_conversion_headers($conversion)]);
-		$out = $this->function->place();
-		$this->numeric_recipe($recipe, [$value], $out, $target->scalar_kind() === value_kind::floating);
-		return $this->function->load($out);
-	}
-
 	/** Bind the actual execution parameter. Independent Integer parameters can use different widths. */
 	private function integer_projection(type_definition $type): ?lowered_descriptor
 	{
 		return $type instanceof generic_parameter_type
 			? new lowered_descriptor(descriptor_role::parameter, $this->element_descriptor($type)) : null;
-	}
-
-	/** Emit a conversion of an already captured word without evaluating the operand again. */
-	private function integer_instruction(scalar_opcode $op, type_definition $type, int|string $word /** int64|string */): string
-	{
-		$binding = Physical_Resolver::integer_cast($op, $type);
-		return $this->apply_integer_width($binding, $binding->primitive, $word);
-	}
-
-	/** Check the declared domain before storing at the possibly wider caller stride. */
-	private function checked_integer_store(type_definition $target, scalar_place $to, int|string $value,
-		?string $storage = null, bool $destination = false): void
-	{
-		$binding = Physical_Resolver::integer_cast(scalar_opcode::checked_integer, $target, $this->integer_projection($target));
-		$this->store_checked_binding($binding, $to, $value, $storage, $destination);
-	}
-
-	/** Conversion temporaries and direct deliveries check the same projected domain. */
-	private function store_checked_binding(physical_integer_binding $binding, scalar_place $to, int|string $value /** int64|string */,
-		?string $storage = null, bool $destination = false): void
-	{
-		$word = $this->function->place();
-		$this->function->store($word, $value);
-		$this->function->instructions[] = new lowered_element($binding->primitive, $to, $word, $binding->descriptor, $destination, storage: $storage);
 	}
 
 	/**
