@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/../native/carrier_recipes.php';
 
-/** Selected once from the materialized source, before either backend runs. */
+/**
+ * Selected once from the materialized source, before either backend runs.
+ * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
+#[MigrationPending('M02')]
 enum nullable_string_write
 {
 	case clear;
@@ -13,7 +20,14 @@ enum nullable_string_write
 	case assign;
 }
 
-/** Preserve the native wrapper and any outstanding borrows across replacement. */
+/**
+ * Preserve the native wrapper and any outstanding borrows across replacement.
+ * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
+#[MigrationPending('M02')]
 final class lowered_nullable_string_write implements lowered_operation
 {
 	public private(set) nullable_string_write $op;
@@ -38,7 +52,14 @@ final class lowered_nullable_string_write implements lowered_operation
 	}
 }
 
-/** Logical slots for a tagged result carrying one exact payload word. */
+/**
+ * Logical slots for a tagged result carrying one exact payload word.
+ * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
+#[MigrationPending('M02')]
 enum lowered_word_result: string
 {
 	case integer = 'result_int64';
@@ -104,7 +125,14 @@ enum lowered_word_result: string
 	}
 }
 
-/** Shared physical operations for admitted values. Layout names stay on slots and signatures. */
+/**
+ * Shared physical operations for admitted values. Layout names stay on slots and signatures.
+ * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
+#[MigrationPending('M02')]
 enum carrier_storage
 {
 	case split;
@@ -160,7 +188,13 @@ enum carrier_storage
 		return $kind === value_kind::floating || $kind === value_kind::string ? self::native_scalar : null;
 	}
 
-	/** A direct slot stores either the split value or the managed nullable text itself. */
+	/**
+	 * A direct slot stores either the split value or the managed nullable text itself.
+	 * Stage 3: preserve split and managed layouts when sharing carrier operations.
+	 */
+	#[Action('carrier_storage')]
+	#[Consumes(Contract::SEMANTIC_TYPE)]
+	#[Produces(Contract::PHYSICAL_TYPE)]
 	public static function direct_name(type_definition $type): ?string
 	{
 		if (!$type instanceof carrier_type_definition) return null;
@@ -208,7 +242,14 @@ enum carrier_storage
 	}
 }
 
-/** Physical carrier facts shared by places and signatures. No use-site proofs or AST references. */
+/**
+ * Physical carrier facts shared by places and signatures. No use-site proofs or AST references.
+ * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
+#[MigrationPending('M02')]
 final class lowered_carrier_descriptor
 {
 	/** PROPERTIES */
@@ -247,7 +288,14 @@ final class lowered_carrier_descriptor
 	}
 }
 
-/** A borrowed lowering-time view of one evaluation. The surrounding scope owns any temporary. */
+/**
+ * A borrowed lowering-time view of one evaluation. The surrounding scope owns any temporary.
+ * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
+#[MigrationPending('M02')]
 final class lowered_carrier_operand
 {
 	public function __construct(public private(set) ast_expression $source, public private(set) carrier_storage $storage,
@@ -261,7 +309,14 @@ final class lowered_carrier_operand
 	}
 }
 
-/** Storage adapters for prepared carrier operations. */
+/**
+ * Storage adapters for prepared carrier operations.
+ * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
+#[MigrationPending('M02')]
 trait Lowered_Carriers
 {
 	/** A managed snapshot owns cleanup. A split value is passed directly in the IR. */

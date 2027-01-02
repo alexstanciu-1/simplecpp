@@ -3,12 +3,33 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/representations.php';
+
+require_once __DIR__ . '/providers.php';
+
 require_once __DIR__ . '/physical_binding.php';
 
-/** Select a recipe from settled storage. The caller sequences evaluation, publication and unwind. */
+/**
+ * Select a recipe from settled storage. The caller sequences evaluation, publication and unwind.
+ * Stage 3: bind the same approved operation for direct and descriptor operands.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 final class Physical_Resolver
 {
-	/** Select a word primitive only for an admitted arithmetic domain. Floating and transport recipes stay native. */
+	use Lowering_Representations;
+
+	use Lowering_Providers;
+
+	/**
+	 * Select a word primitive only for an admitted arithmetic domain. Floating and transport recipes stay native.
+	 * Stage 3: preserve width restoration for both applied and concrete integers.
+	 */
+	#[Action('integer_operation')]
+	#[Consumes(Contract::SEMANTIC_OPERATION)]
+	#[Produces(Contract::PHYSICAL_OPERATION)]
 	public static function integer(binary_operator $op, type_definition $execution, ?lowered_descriptor $descriptor = null,
 		bool $shared_word = false): ?physical_integer_binding
 	{
@@ -100,7 +121,13 @@ final class Physical_Resolver
 		return new physical_element_binding($slot, $record, $kind, $owner, $discard);
 	}
 
-	/** An ABI operand can describe a member, a native slot or an ordered descriptor parameter. */
+	/**
+	 * An ABI operand can describe a member, a native slot or an ordered descriptor parameter.
+	 * Stage 3: bind storage and failure behavior before either path emits instructions.
+	 */
+	#[Action('resolve_operation')]
+	#[Consumes(Contract::SEMANTIC_OPERATION)]
+	#[Produces(Contract::PHYSICAL_OPERATION)]
 	public static function resolve(physical_operation $operation, physical_target $target, string $kind,
 		?lowered_layout $child = null, bool $table = false, bool $move_strings = false, bool $word = false,
 		?string $private_range = null, ?string $source_kind = null, bool $replace_guard = false): physical_binding
@@ -165,31 +192,6 @@ final class Physical_Resolver
 		};
 		return new physical_binding($operation, physical_route::descriptor, $kind, $action,
 			$action === element_action::copy || $action === element_action::replace);
-	}
-
-	/** Retain and take both publish the new control before retiring an occupied destination. */
-	private static function handle(physical_operation $operation, string $kind): physical_binding
-	{
-		return new physical_binding($operation, physical_route::intrinsic, $kind, match ($operation) {
-			physical_operation::initialize => owner_opcode::empty,
-			physical_operation::acquire, physical_operation::replace => owner_opcode::retain,
-			physical_operation::relocate, physical_operation::commit => owner_opcode::take,
-			default => throw new \LogicException('Missing handle operation'),
-		});
-	}
-
-	/** Fresh and live guarded storage have different native entry points. */
-	private static function native(physical_operation $operation, string $kind, bool $replace_guard): physical_binding
-	{
-		$entry = match ($operation) {
-			physical_operation::initialize => field_lifetime::start,
-			physical_operation::acquire => field_lifetime::copy_new,
-			physical_operation::replace => field_lifetime::copy,
-			physical_operation::relocate => field_lifetime::move_new,
-			physical_operation::commit => $replace_guard ? field_lifetime::replace : field_lifetime::move,
-			physical_operation::retire, physical_operation::discard => field_lifetime::finish,
-		};
-		return new physical_binding($operation, physical_route::provider, $kind, $entry, self::field_may_throw($kind, $entry));
 	}
 
 	/** Keep native effects identical for standalone values and guarded fields. */

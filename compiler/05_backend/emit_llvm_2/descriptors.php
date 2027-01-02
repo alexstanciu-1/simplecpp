@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Private physical projections for the ordinary structured renderer. */
+/**
+ * Private physical projections for the ordinary structured renderer.
+ * Stage 3 M03 render bound operations through the same ABI as ordinary providers.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::LLVM_TYPES, Responsibility::LLVM_INSTRUCTIONS, Responsibility::ABI)]
+#[MigrationPending('M03')]
 trait Llvm2_Descriptors
 {
 	/** @var list<int> Physical strides of the admitted Integer domains. */
@@ -288,7 +295,13 @@ define internal i1 $stem.replace(ptr %ctx, ptr %dst, ptr %src) {
 IR;
 	}
 
-	/** The descriptor and its child operations are independent of the enclosing buffer policy. */
+	/**
+	 * The descriptor and its child operations are independent of the enclosing buffer policy.
+	 * Stage 3 M03 share concrete and forwarded operation layouts.
+	 */
+	#[Action('physical_descriptor')]
+	#[Consumes(Contract::PHYSICAL_OPERATION)]
+	#[Produces(Contract::LLVM_IR)]
 	private function physical_descriptor(lowered_descriptor $binding, ?int $scratch = null): string
 	{
 		$id = $binding->name;

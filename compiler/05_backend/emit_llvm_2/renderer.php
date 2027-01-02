@@ -6,6 +6,7 @@ namespace scpp\compiler;
 require_once __DIR__ . '/verification.php';
 require_once __DIR__ . '/signatures.php';
 require_once __DIR__ . '/globals.php';
+require_once __DIR__ . '/types.php';
 require_once __DIR__ . '/cooperative_words.php';
 require_once __DIR__ . '/numeric.php';
 require_once __DIR__ . '/boxed.php';
@@ -67,6 +68,7 @@ final class Llvm2_Renderer
 	use Llvm2_Verification;
 	use Llvm2_Signatures;
 	use Llvm2_Globals;
+	use Llvm2_Types;
 	use Llvm2_Failures, Llvm2_Cooperative_Words;
 	use Llvm2_Ownership;
 	use Llvm2_Managed;
@@ -1156,17 +1158,6 @@ final class Llvm2_Renderer
 			return 0;
 		}
 		return $limit;
-	}
-
-	/** Narrow integers occupy their declared width only in memory. */
-	private static function narrow(string $slot): ?string
-	{
-		return in_array($slot, lowered_layout::NARROW_WORDS, true) ? 'i' . substr($slot, 1) : null;
-	}
-
-	private static function fixed_bytes(string $slot): ?string
-	{
-		return preg_match('/^bytes_([0-9]+)$/D', $slot, $size) ? "[$size[1] x i8]" : null;
 	}
 
 	private static function operand(int|string|scalar_place $value): string

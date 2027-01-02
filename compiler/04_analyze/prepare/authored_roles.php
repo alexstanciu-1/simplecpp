@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Trusted language roles select ordinary exports without defining their signatures. */
+/**
+ * Trusted language roles select ordinary exports without defining their signatures.
+ * Stage 3. Resolve authored roles once for both concrete and binder-backed operation checks.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES)]
+#[MigrationPending('M03')]
 final class Authored_Roles
 {
-	/** @return array<string,list<string>> */
+	/**
+	 * Stage 3. Resolve authored roles once for both concrete and binder-backed operation checks.
+	 * @return array<string,list<string>>
+	 */
+	#[Action('role_catalog')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_OPERATION)]
 	public static function catalog(string $profile = 'builders-v5'): array
 	{
 		static $roles;

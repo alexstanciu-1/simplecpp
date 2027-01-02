@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Admit checked shared-object access using settled ancestry; occurrence owner retains all dependency watches. */
+/**
+ * Admit checked shared-object access using settled ancestry; occurrence owner retains all dependency watches.
+ * Stage 3. Retain ancestry watches when ordinary and symbolic access checks converge.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::CAPABILITIES, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M03')]
 final class Object_Access_Preparation
 {
-	/** Resolve one target and observe both ancestry chains, including the source's inherited polymorphism. */
+	/**
+	 * Resolve one target and observe both ancestry chains, including the source's inherited polymorphism.
+	 * Stage 3. Retain ancestry watches when ordinary and symbolic access checks converge.
+	 */
+	#[Action('object_access')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_OPERATION)]
 	public static function prepare(ast_object_access_expression $site, scope $symbols, ast_function_body $owner, ?Dependency_Watches $dependencies): void
 	{
 		if ($site->target->first_child !== null) self::fail($site, 'Object access target must be a bare class, struct or interface name');

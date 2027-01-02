@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Storage capabilities for records whose fields can use native member-wise lifetime. */
+/**
+ * Storage capabilities for records whose fields can use native member-wise lifetime.
+ * Stage 3: use validated storage providers for concrete and projected members.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PROVIDERS)]
+#[MigrationPending('M02')]
 final class lowered_stored_value
 {
 	/** Lowered storage kind => [native spelling, reserved 64-bit words]. */

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Opaque runtime values copy and release through their published native types. */
+/**
+ * Opaque runtime values copy and release through their published native types.
+ * Stage 3: use validated storage providers for concrete and projected members.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PROVIDERS)]
+#[MigrationPending('M02')]
 trait Lowered_Native_Values
 {
 	public static function string_hash(type_definition $type): bool
@@ -12,7 +19,13 @@ trait Lowered_Native_Values
 			&& ($type->collection_key()->scalar_kind() === value_kind::string || Lowered_Declarations::word_hash_key($type->collection_key()));
 	}
 
-	/** Native string tables store integral keys in one lossless machine word. */
+	/**
+	 * Native string tables store integral keys in one lossless machine word.
+	 * Stage 3: keep applied and direct storage tied to the selected native provider.
+	 */
+	#[Action('native_storage')]
+	#[Consumes(Contract::SEMANTIC_TYPE)]
+	#[Produces(Contract::PHYSICAL_TYPE)]
 	public static function native_storage_type(type_definition $type): type_definition
 	{
 		if (self::string_hash($type) && $type->collection_key()->scalar_kind() !== value_kind::string) return type_hash_string_int64::instance();

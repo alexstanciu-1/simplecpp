@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Concrete provider roles are distinct from the ordered demands in a generic declaration. */
+/**
+ * Concrete provider roles are distinct from the ordered demands in a generic declaration.
+ * Stage 3: retain descriptor roles when sharing concrete provider selection.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::DESCRIPTORS, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 enum descriptor_role
 {
 	case element;
@@ -22,7 +29,14 @@ enum descriptor_role
 	case required;
 }
 
-/** One physical argument. ABI spellings are produced here and never used to infer a binder. */
+/**
+ * One physical argument. ABI spellings are produced here and never used to infer a binder.
+ * Stage 3: retain descriptor roles when sharing concrete provider selection.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::DESCRIPTORS, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 final class lowered_descriptor
 {
 	/** PROPERTIES */
@@ -81,14 +95,27 @@ final class lowered_descriptor
 			: new self(descriptor_role::forward_buffer, $slot);
 	}
 
-	/** Plain operands are names in the enclosing function. A concrete provider is always explicit. */
+	/**
+	 * Plain operands are names in the enclosing function. A concrete provider is always explicit.
+	 * Stage 3: normalize forwarded slots and concrete bindings at the operand boundary.
+	 */
+	#[Action('descriptor_operand')]
+	#[Consumes(Contract::SEMANTIC_OPERATION)]
+	#[Produces(Contract::PHYSICAL_OPERATION)]
 	public static function operand(self|string $operand): self
 	{
 		return is_string($operand) ? new self(descriptor_role::parameter, $operand) : $operand;
 	}
 }
 
-/** Leaf and composition strategies for the dense physical descriptor ABI. */
+/**
+ * Leaf and composition strategies for the dense physical descriptor ABI.
+ * Stage 3: retain descriptor roles when sharing concrete provider selection.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::DESCRIPTORS, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 enum physical_element_kind
 {
 	case trivial;
@@ -105,7 +132,14 @@ enum physical_element_kind
 	case unavailable;
 }
 
-/** Guarded values and non-erased owners can need a separate operation for private copies. */
+/**
+ * Guarded values and non-erased owners can need a separate operation for private copies.
+ * Stage 3: retain descriptor roles when sharing concrete provider selection.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::DESCRIPTORS, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 final class physical_element_binding
 {
 	/** PROPERTIES */

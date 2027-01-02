@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/capabilities.php';
 require_once __DIR__ . '/body.php';
 require_once __DIR__ . '/collection_roles.php';
 
@@ -55,6 +56,7 @@ enum unavailable_storage
 #[MigrationPending('M01')]
 final class Preparation
 {
+	use Preparation_Capabilities;
 	use Preparation_Body;
 
 	/** PROPERTIES */
@@ -6520,16 +6522,6 @@ final class Preparation
 		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $arguments[0], $from_vector);
 		$call->settle_function($target, $conversions);
 		$this->requirements?->owner_use($call->type_def());
-	}
-
-	/** Check the selected binding at its source occurrence and watch the nominal contract it relies on. */
-	private function require_generic_capabilities(type_definition $element, ast_node $type_site, int $flags /** int64 */, flavor $flavor): void
-	{
-		$record = Resolved_Value::declared_record($element);
-		if ($record !== null) {
-			$this->dependencies?->watch($this->symbols->entry($record->declaration->symbol_key()), $this->owner);
-		}
-		Generic_Capabilities::require_argument($element, $type_site, $flags, 'Generic argument', $flavor);
 	}
 
 	/** Prepare the first argument independently so binding can reuse the same expression facts. */

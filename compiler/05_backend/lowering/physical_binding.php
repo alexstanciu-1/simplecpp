@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/descriptor.php';
 
-/** Replacement may alias the source. Commit consumes an independent stage. Relocation starts fresh storage. */
+/**
+ * Replacement may alias the source. Commit consumes an independent stage. Relocation starts fresh storage.
+ * Stage 3: bind the same approved operation for direct and descriptor operands.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 enum physical_operation
 {
 	case initialize;
@@ -33,7 +40,14 @@ enum physical_operation
 	}
 }
 
-/** Role of the physical operand within the selected calling convention. */
+/**
+ * Role of the physical operand within the selected calling convention.
+ * Stage 3: bind the same approved operation for direct and descriptor operands.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 enum physical_target
 {
 	case member;
@@ -46,7 +60,14 @@ enum physical_target
 	case owned;
 }
 
-/** A primitive can be invoked directly, through a published provider or through a caller parameter. */
+/**
+ * A primitive can be invoked directly, through a published provider or through a caller parameter.
+ * Stage 3: bind the same approved operation for direct and descriptor operands.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 enum physical_route
 {
 	case direct;
@@ -56,7 +77,14 @@ enum physical_route
 	case descriptor;
 }
 
-/** Operations without an existing instruction opcode. */
+/**
+ * Operations without an existing instruction opcode.
+ * Stage 3: bind the same approved operation for direct and descriptor operands.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 enum physical_primitive
 {
 	case direct;
@@ -69,7 +97,14 @@ enum physical_primitive
 	case release_private;
 }
 
-/** A resolved implementation owns no places, expressions or pending cleanup actions. */
+/**
+ * A resolved implementation owns no places, expressions or pending cleanup actions.
+ * Stage 3: bind the same approved operation for direct and descriptor operands.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 final class physical_binding
 {
 	public private(set) physical_operation $operation;
@@ -93,7 +128,14 @@ final class physical_binding
 	}
 }
 
-/** An integer calculation has either a fixed execution width or one identified caller projection. */
+/**
+ * An integer calculation has either a fixed execution width or one identified caller projection.
+ * Stage 3: bind the same approved operation for direct and descriptor operands.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 final class physical_integer_binding
 {
 	public private(set) scalar_opcode|binary_operator|element_action $primitive;
