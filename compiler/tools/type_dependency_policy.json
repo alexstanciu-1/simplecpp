@@ -3431,14 +3431,6 @@
             "fixture": "compiler/tests/physical_descriptors.php",
             "sites": [
                 [
-                    "Llvm2_Descriptors::bind_shared_callbacks",
-                    "name",
-                    {
-                        "callback": 1,
-                        "function": 2
-                    }
-                ],
-                [
                     "Llvm2_Descriptors::commit_element",
                     "name",
                     {
@@ -3741,23 +3733,6 @@
                     "predicate",
                     {
                         "is_boxed": 1
-                    }
-                ]
-            ]
-        },
-        {
-            "file": "compiler/05_backend/emit_llvm_2/calls.php",
-            "category": "physical",
-            "reason": "Render lowered opcodes, callable tags and slot layout, including global cleanup and required private table grants.",
-            "contract": "compiler/05_backend/lowering/descriptor.php",
-            "fixture": "compiler/tests/physical_descriptors.php",
-            "sites": [
-                [
-                    "Llvm2_Calls::emit_call",
-                    "name",
-                    {
-                        "callback": 1,
-                        "method": 1
                     }
                 ]
             ]
@@ -24892,22 +24867,6 @@
             ]
         },
         {
-            "file": "compiler/05_backend/lowering/scalar_ir.php",
-            "category": "physical",
-            "reason": "A direct local invocation supplies the settled callable signature. Lowering validates capture ABI, authored collection delivery and referenced callback places.",
-            "contract": "compiler/docs/value_passing.md",
-            "fixture": "compiler/tests/generic_operations/shared_callbacks.py",
-            "sites": [
-                [
-                    "scalar_function::define",
-                    "name",
-                    {
-                        "function": 1
-                    }
-                ]
-            ]
-        },
-        {
             "file": "compiler/05_backend/lowering/parallel.php",
             "category": "physical",
             "reason": "Worker parameters consume the settled segment type and the corresponding repetition grant.",
@@ -25072,6 +25031,31 @@
                     {
                         "nullable_record_type_definition": 1,
                         "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/scalar_ir.php",
+            "category": "physical",
+            "reason": "Physical call binding distinguishes indirect method addresses and named function or callback adapters before encoding.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/shared_call_resolution.py",
+            "sites": [
+                [
+                    "scalar_function::bind_shared_callbacks",
+                    "name",
+                    {
+                        "callback": 1,
+                        "function": 2
+                    }
+                ],
+                [
+                    "scalar_instruction::__construct",
+                    "name",
+                    {
+                        "callback": 1,
+                        "method": 1
                     }
                 ]
             ]

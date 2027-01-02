@@ -22,20 +22,20 @@ trait Llvm2_Calls
 	{
 		$args = $step->arguments;
 		$s = $step->callee;
-		if (!$step->indirect) $this->imports[$s->link_identity()] = $s;
+		if ($step->indirect === null) {
+			$this->imports[$s->link_identity()] = $s;
+		}
 		$layout = $this->result_layout($s);
 		$label = 'call.' . $this->next++;
 		$call = "%$label";
-		$load = $this->bind_shared_callbacks($s, $args, $label);
+		$load = $this->emit_shared_callbacks($s, $args, $label);
 		$target = null;
-		if ($step->indirect) {
-			if ($s->shared) throw new \RuntimeException('runtime_2 shared indirect call');
-			if ($step->indirect->type === 'method') {
-				$target = "$call.target";
-				$load = "  $target = load ptr, ptr %{$step->indirect->name}\n";
-			} elseif ($step->indirect->type === 'callback' && $s->synchronous_named_callback) {
-				$target = self::operand($step->indirect);
-			} else throw new \RuntimeException('runtime_2 unsupported indirect call');
+		if ($step->load_target) {
+			$target = "$call.target";
+			$load .= "  $target = load ptr, ptr %{$step->indirect->name}\n";
+		}
+		elseif ($step->indirect !== null) {
+			$target = self::operand($step->indirect);
 		}
 		// The consumer's bounded chain carries constants through forwarded operations.
 		$inline = isset($this->inline_calls[spl_object_id($this->function)][spl_object_id($s)])
@@ -48,16 +48,15 @@ trait Llvm2_Calls
 			$type = $this->indirect_result_type($s->output);
 			$load .= "  %$out = getelementptr $type, ptr $id, i32 0, i32 1\n";
 			$publish = "  store i64 $call, ptr $id\n";
-		} elseif ($word_result) {
+		}
+		elseif ($word_result) {
 			$publish = "  store {i64, i64} $call, ptr $id\n";
 		}
 		$rollback = '';
-		$staged = $this->function->scratch_frame->slots[$out][2] ?? false;
-		if ($staged !== isset($this->function->staged_storage[$out])) throw new \LogicException('Stale call scratch reservation');
-		if ($staged) {
-			if (!$s->shared || $s->output !== 'element' || $s->void || $target !== null) {
-				throw new \LogicException('Unqualified shared scratch call result');
-			}
+		if ($step->staged_result !== ($this->function->scratch_frame->slots[$step->result][2] ?? false)) {
+			throw new \LogicException('Stale call scratch reservation');
+		}
+		if ($step->staged_result) {
 			$stage = $this->scratch_storage();
 			$load .= $this->acquire_scratch($id, $stage);
 			$rollback = "  call void $stage.release(ptr $id, i1 $id.stack)\n";

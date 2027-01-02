@@ -75,3 +75,7 @@ Sixteen lowering files now consume shared slot or parameter queries. The definit
 ### C02.6 Separate ordered capture, owner guards and physical delivery
 
 The original argument loop now delegates layout-specific delivery, staging and default ordering. Ordinary and projected captures share staging and nullable delivery. Element snapshots use one guard registration helper. Four verified executables passed Valgrind with all leak kinds checked. Observed row alias 4|D46|6D6, later failure M1Xstop|4D4, callee exception BD6stop|4D4 and repeated vector 32|2. The checked conversion fault retired the original exactly once. The baseline gate passed.
+
+### C02.7 Bind indirect targets, callback adapters and staged rollback in lowering
+
+Lowering reserves staged storage before construction and arms cleanup after success. LLVM checks the final frame and encodes the bound target. The string relay passed all three modes. Its first failure edge released the reserved output once, while the direct return left caller output untouched. Valgrind passed. Seventeen callable edits matched fresh builds and 12 distinct modules verified. Invalid physical instructions fail before rendering. The baseline gate passed.

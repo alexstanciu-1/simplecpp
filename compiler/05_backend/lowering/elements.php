@@ -587,31 +587,56 @@ trait Lowered_Elements
 		// A vector-to-vector snapshot can stay in its retained representation until delivery.
 		$retained = $vector_slot && $value instanceof ast_index_expression && $value->type_def() === $target
 			&& native_index_layout::of($value->receiver->type_def()) === native_index_layout::dense;
+		$construct = true;
 		if ($retained) {
 			$descriptor = $this->slot_stride($target);
-			$this->collection_access($value, $slot, $descriptor);
-		} elseif (!$plan || $plan->record) {
+		}
+		elseif (!$plan || $plan->record) {
 			$target ??= $value->type_def();
 			$descriptor = $this->descriptor_for($target);
-			if ($value->projection === projected_delivery::whole_row) $this->function->begin_row($slot, $descriptor);
-			$this->element_construct($slot, $value, $target);
-		} elseif ($plan->whole || $plan->callbacks || $descriptor === 'd0') {
-			$target ??= $plan->callbacks ? $value->type_def() : $this->result_binder();
-			$this->element_construct($slot, $value, $target);
-		} else {
-			$from = $this->reference($value);
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $slot, $from, $descriptor, address_of_source: $from->type === 'i64');
-		}
-		if ((!$plan || $plan->record || $plan->callbacks || $descriptor === 'd0') && $this->integer_element($target ?? $value->type_def())) return $slot;
-		// Replacement and forwarded snapshots can exceed the fixed scalar scratch.
-		if (!$retained) $this->function->forwarded_storage[$slot->name] = $descriptor;
-		if ($plan?->staged_scratch || $staged_iteration) {
-			if (($this->body_projections[$descriptor]->kind ?? null) !== generic_projection::element
-				|| !($value::class === ast_name_expression::class || $value::class === ast_call_expression::class
-				|| ($staged_iteration && $value instanceof ast_collection_call))) {
-				throw new \LogicException('Unqualified shared scratch acquisition');
+			if ($value->projection === projected_delivery::whole_row) {
+				$this->function->begin_row($slot, $descriptor);
 			}
-			$this->function->staged_storage[$slot->name] = true;
+		}
+		elseif ($plan->whole || $plan->callbacks || ($descriptor === 'd0')) {
+			$target ??= $plan->callbacks ? $value->type_def() : $this->result_binder();
+		}
+		else {
+			$construct = false;
+		}
+
+		// Reserve before lowering the producer so a failed call can release its uninitialized backing.
+		$trivial = (!$plan || $plan->record || $plan->callbacks || ($descriptor === 'd0'))
+			&& $this->integer_element($target ?? $value->type_def());
+		if (!$trivial)
+		{
+			if (!$retained) {
+				$this->function->forwarded_storage[$slot->name] = $descriptor;
+			}
+			if ($plan?->staged_scratch || $staged_iteration)
+			{
+				$named = ($value::class === ast_name_expression::class) || ($value::class === ast_call_expression::class);
+				if ((($this->body_projections[$descriptor]->kind ?? null) !== generic_projection::element)
+					|| (!$named && !($staged_iteration && ($value instanceof ast_collection_call)))) {
+					throw new \LogicException('Unqualified shared scratch acquisition');
+				}
+				$this->function->reserve_staged_storage($slot);
+			}
+		}
+
+		if ($retained) {
+			$this->collection_access($value, $slot, $descriptor);
+		}
+		elseif ($construct) {
+			$this->element_construct($slot, $value, $target);
+		}
+		else {
+			$from = $this->reference($value);
+			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire,
+				$slot, $from, $descriptor, address_of_source: $from->type === 'i64');
+		}
+		if ($trivial) {
+			return $slot;
 		}
 		// Forwarding a private argument is an acquisition, not a new source local.
 		$range = null;

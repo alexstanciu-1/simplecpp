@@ -137,4 +137,18 @@ $plan = $fn->task_frame;
 if (array_column($plan->suspensions, 'resume') !== [1,2] || $plan->suspensions[spl_object_id($child)]['child'] !== 9
 	|| $plan->suspensions[spl_object_id($timer)]['cleanup'] !== [$guard]) throw new \RuntimeException('Suspension layout mismatch');
 
+// The instruction owns indirect target selection and qualification before rendering.
+$direct = new scalar_signature('plain', [], null, false);
+$callback = new scalar_signature('target', [], null, false, synchronous_named_callback: true);
+$method = new scalar_place('method', 'method');
+$pointer = new scalar_place('cb', 'callback');
+foreach ([[$direct, $method, true], [$callback, $pointer, false], [$direct, null, false]] as [$callee, $target, $load]) {
+	$step = new scalar_instruction(scalar_opcode::call, 'v', [], $callee, $target);
+	if ($step->load_target !== $load || $step->staged_result) throw new \RuntimeException('Unsettled call target');
+}
+reject_publication(fn() => new scalar_instruction(scalar_opcode::call, 'v', [], null), 'Missing physical call signature');
+reject_publication(fn() => new scalar_instruction(scalar_opcode::call, 'v', [], $direct, staged_result: true),
+	'Unqualified shared scratch call result');
+reject_publication(fn() => (new scalar_function($direct))->reserve_staged_storage($method), 'Invalid staged scratch reservation');
+
 echo "Stage publication checks passed\n";

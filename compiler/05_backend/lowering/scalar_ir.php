@@ -233,23 +233,60 @@ enum scalar_opcode: string
 #[Subject(Subject::OPERATIONS)]
 #[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::ARGUMENTS)]
 #[MigrationPending('M03')]
-final readonly class scalar_instruction implements lowered_operation
+final class scalar_instruction implements lowered_operation
 {
 	/** PROPERTIES */
-	public scalar_opcode $op;
-	public string $result;
-	/** @var list<int|string|scalar_place> */
-	public array $arguments;
-	public ?scalar_signature $callee;
+	public private(set) scalar_opcode $op;
+	public private(set) string $result;
+	/** @var (int|string|scalar_place)[] Borrowed places belong to the enclosing function. */
+	public private(set) array $arguments /** list<int|string|scalar_place> */;
+	/** Non-owning reference to the selected physical signature. */
+	public private(set) ?scalar_signature $callee;
+	/** Non-owning reference to the caller's method slot or callback pointer. */
+	public private(set) ?scalar_place $indirect;
+	/** Non-owning reference to the unit's record destructor. */
+	public private(set) ?lowered_destructor $record_drop;
+	public private(set) bool $load_target;
+	/** Acquire backing before invocation and release it on failure before propagating. */
+	public private(set) bool $staged_result;
 
 	/** CONSTRUCTOR */
-	/** @param list<int|string|scalar_place> $arguments */
-	public function __construct(scalar_opcode $op, string $result, array $arguments, ?scalar_signature $callee, public ?scalar_place $indirect = null, public ?lowered_destructor $record_drop = null)
+	/**
+	 * Qualify the invocation before publishing the instruction to the enclosing body.
+	 * @param (int|string|scalar_place)[] $arguments
+	 */
+	public function __construct(scalar_opcode $op, string $result, array $arguments /** list<int|string|scalar_place> */,
+		?scalar_signature $callee, ?scalar_place $indirect = null, ?lowered_destructor $record_drop = null,
+		bool $staged_result = false)
 	{
 		$this->op = $op;
 		$this->result = $result;
 		$this->arguments = $arguments;
 		$this->callee = $callee;
+		$this->indirect = $indirect;
+		$this->record_drop = $record_drop;
+		if (($op === scalar_opcode::call) && ($callee === null)) {
+			throw new \LogicException('Missing physical call signature');
+		}
+		if (($op === scalar_opcode::call) && ($indirect !== null))
+		{
+			if ($callee->shared) {
+				throw new \RuntimeException('runtime_2 shared indirect call');
+			}
+			$this->load_target = match (true) {
+				$indirect->type === 'method' => true,
+				($indirect->type === 'callback') && $callee->synchronous_named_callback => false,
+				default => throw new \RuntimeException('runtime_2 unsupported indirect call'),
+			};
+		}
+		else {
+			$this->load_target = false;
+		}
+		if ($staged_result && (($op !== scalar_opcode::call) || !$callee?->shared || ($callee->output !== 'element')
+			|| $callee->void || ($indirect !== null))) {
+			throw new \LogicException('Unqualified shared scratch call result');
+		}
+		$this->staged_result = $staged_result;
 	}
 
 	/** METHODS */
@@ -1004,7 +1041,7 @@ final class scalar_function implements Physical_Plan
 	/** @var array<string,string> Forwarding storage with size and alignment supplied by the caller. */
 	public array $forwarded_storage = [];
 	/** @var array<string,true> Independently acquired descriptor slots eligible for private overflow storage. */
-	public array $staged_storage = [];
+	public private(set) array $staged_storage = [];
 	/** @var array<string,true> Non-escaping element temporaries consumed within their cleanup region. */
 	public private(set) array $scoped_scratch = [];
 	/** @var array<string,string> Element slots assigned reusable backing by the cleanup planner. */
@@ -1157,20 +1194,36 @@ final class scalar_function implements Physical_Plan
 		}
 		$result = $destination !== null ? $destination->name : ($callee?->void || in_array($op, [scalar_opcode::byte_push, scalar_opcode::byte_append, scalar_opcode::append_bytes, scalar_opcode::view_string, scalar_opcode::file_enter, scalar_opcode::file_finish, scalar_opcode::segment_string_key, scalar_opcode::vector_read_string, scalar_opcode::result_copy_payload, scalar_opcode::segment_write, scalar_opcode::error_file, scalar_opcode::pending_rethrow, scalar_opcode::error_init, scalar_opcode::union_require, scalar_opcode::error_assign, scalar_opcode::error_require, scalar_opcode::error_observe, scalar_opcode::error_lock, scalar_opcode::error_make, scalar_opcode::error_throw, scalar_opcode::error_message, scalar_opcode::result_success, scalar_opcode::result_failure, scalar_opcode::result_error, scalar_opcode::box_append, scalar_opcode::box_floating, scalar_opcode::box_lookup, scalar_opcode::box_lookup_index, scalar_opcode::box_to_string, scalar_opcode::box_assign, scalar_opcode::box_string, scalar_opcode::box_boolean, scalar_opcode::box_null, scalar_opcode::box_container, scalar_opcode::box_integer, scalar_opcode::box_copy, scalar_opcode::box_set, scalar_opcode::box_set_index, scalar_opcode::hash_reserve, scalar_opcode::hash_take, scalar_opcode::hash_insert_record, scalar_opcode::collection_assign, scalar_opcode::collection_move_replace, scalar_opcode::hash_begin_live, scalar_opcode::hash_lock, scalar_opcode::hash_read, scalar_opcode::hash_append, scalar_opcode::hash_init, scalar_opcode::hash_copy, scalar_opcode::hash_absent, scalar_opcode::hash_set, scalar_opcode::bytes_zero, scalar_opcode::bytes_copy, scalar_opcode::byte_store, scalar_opcode::vector_init, scalar_opcode::vector_copy, scalar_opcode::vector_append, scalar_opcode::vector_set, scalar_opcode::timer, scalar_opcode::string_set, scalar_opcode::pack_set, scalar_opcode::echo_int, scalar_opcode::echo_uint, scalar_opcode::echo_php_bool], true) ? '' : 'v' . $this->next_value++);
 		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy || $op === scalar_opcode::vector_pack)) $this->region->allocates_pack = true;
-		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect,
-			in_array($op, [scalar_opcode::hash_set, scalar_opcode::hash_insert_record], true) && in_array($arguments[0]->type, ['hash_record', 'hash_record_string'], true) ? ($this->destructors[$arguments[2]->type] ?? null) : null);
+		$drop = in_array($op, [scalar_opcode::hash_set, scalar_opcode::hash_insert_record], true)
+			&& in_array($arguments[0]->type, ['hash_record', 'hash_record_string'], true)
+			? ($this->destructors[$arguments[2]->type] ?? null) : null;
+		$step = new scalar_instruction($op, $result, $arguments, $callee, $indirect, $drop,
+			($op === scalar_opcode::call) && isset($this->staged_storage[$result]));
 		if ($callee?->shared !== null) {
-			foreach ($callee->adapters as $index => $_) {
-				$argument = $arguments[$index] ?? null;
-				if ($argument instanceof scalar_place && $argument->type === 'function') {
-					$entry = $this->signatures[$argument->name] ?? throw new \LogicException('Unbound physical callback');
-					$this->callback_targets[$entry->name] = true;
-				}
-			}
+			$this->bind_shared_callbacks($step);
 			$this->shared_calls[] = $callee;
 		}
-		elseif ($callee !== null && $indirect === null) $this->signatures[$callee->name] = $callee;
+		elseif (($callee !== null) && ($indirect === null)) {
+			$this->signatures[$callee->name] = $callee;
+		}
+		$this->instructions[] = $step;
 		return $result;
+	}
+
+	/** Bind adapter positions to borrowed callback pointers or published capture-free entries. */
+	private function bind_shared_callbacks(scalar_instruction $step): void
+	{
+		foreach ($step->callee->adapters as $index => $_)
+		{
+			$argument = $step->arguments[$index] ?? null;
+			if (!($argument instanceof scalar_place) || !in_array($argument->type, ['function', 'callback'], true)) {
+				throw new \LogicException('Unqualified shared callback target');
+			}
+			if ($argument->type === 'function') {
+				$entry = $this->signatures[$argument->name] ?? throw new \LogicException('Unbound physical callback');
+				$this->callback_targets[$entry->name] = true;
+			}
+		}
 	}
 
 	/** A checked borrow refers to existing storage and consumes no stack slot. */

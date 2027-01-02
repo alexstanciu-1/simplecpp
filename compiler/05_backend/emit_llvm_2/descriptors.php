@@ -82,23 +82,16 @@ trait Llvm2_Descriptors
 		return 'i64 @fn_' . $s->link_identity() . '(' . implode(', ', $args) . ')';
 	}
 
-	/** Borrow a synchronous target through the established pair of code and adapter pointers.
-	 * @param list<int|string|scalar_place> $arguments
+	/**
+	 * Encode the bound target and its adapter as a borrowed pair of code pointers.
+	 * @param (int|string|scalar_place)[] $arguments
 	 */
-	private function bind_shared_callbacks(scalar_signature $call, array &$arguments, string $label): string
+	private function emit_shared_callbacks(scalar_signature $call, array &$arguments /** list<int|string|scalar_place> */,
+		string $label): string
 	{
 		$text = '';
 		foreach ($call->adapters as $index => $kind) {
-			$argument = $arguments[$index];
-			if (!$argument instanceof scalar_place || !in_array($argument->type, ['function', 'callback'], true)) {
-				throw new \LogicException('Unqualified shared callback target');
-			}
-			$target = self::operand($argument);
-			if ($argument->type === 'function') {
-				$entry = $this->function->signatures[$argument->name];
-				$this->imports[$entry->link_identity()] = $entry;
-				$target = $this->function_address($entry);
-			}
+			$target = $this->argument_operand($arguments[$index]);
 			$frame = "$label.callback.$index";
 			$this->callback_places .= "  %$frame = alloca {ptr,ptr}, align 8\n";
 			$adapter = $this->shared_callback_adapter($kind);

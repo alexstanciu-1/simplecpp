@@ -5,6 +5,12 @@ from shared_comparisons import main
 
 MARK = 'function mark(int $n):int {echo "M",$n;return $n;} '
 CASES = (
+    *comparisons('resolution', """
+        function saved<U>(U $a,U $b):U where U:Element {$a=$b;$a=$b;return $a;}
+    """, [
+        Probe('staged', '$x=saved<T>($a,$b);return saved<T>($x,$b);', 'second value that exceeds inline string storage'),
+    ], parameters='T $a,T $b', constraints='T:Element', type_arguments=('string',), result='T',
+       arguments='"first value that exceeds inline string storage","second value that exceeds inline string storage"'),
     *comparisons('resolution', MARK, [
         Probe('written', 'echo "B";return 100*(int)$z+10*$x+$y;', 'M4M2B234'),
     ], parameters='T $z,int $x=3,int $y=5', arguments='y:mark(4),z:mark(2)'),

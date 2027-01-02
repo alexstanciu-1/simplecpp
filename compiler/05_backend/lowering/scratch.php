@@ -13,6 +13,16 @@ namespace scpp\compiler;
 #[MigrationPending('M08')]
 trait Lowering_Scratch
 {
+	/** A reservation precedes construction. The cleanup guard follows successful delivery. */
+	public function reserve_staged_storage(scalar_place $slot): void
+	{
+		if (($this->scratch_frame !== null) || !isset($this->forwarded_storage[$slot->name])
+			|| isset($this->scratch_backing[$slot->name])) {
+			throw new \LogicException('Invalid staged scratch reservation');
+		}
+		$this->staged_storage[$slot->name] = true;
+	}
+
 	/**
 	 * Only a single non-escaping copy can reuse storage from a retired guard.
 	 * Stage 3: apply the same non-escape proof before sharing ordinary or projected storage.
