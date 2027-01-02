@@ -967,20 +967,6 @@
           }
         ],
         [
-          "Preparation::value",
-          "access",
-          {
-            "coalescing_write": 1
-          }
-        ],
-        [
-          "Preparation::value",
-          "dispatch",
-          {
-            "ast_index_update": 1
-          }
-        ],
-        [
           "Preparation::with_unique_borrow",
           "typed",
           {
@@ -1000,6 +986,29 @@
           "dispatch",
           {
             "ast_update_statement": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/expressions.php",
+      "category": "producer",
+      "reason": "Bind each source write to its ordinary statement operation. Validate the original access, receiver and lifetime for subsequent mutations, with no second operand evaluation.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Preparation_Expressions::value",
+          "access",
+          {
+            "coalescing_write": 1
+          }
+        ],
+        [
+          "Preparation_Expressions::value",
+          "dispatch",
+          {
+            "ast_index_update": 1
           }
         ]
       ]
@@ -1511,9 +1520,18 @@
           {
             "ast_expression": 1
           }
-        ],
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/expressions.php",
+      "category": "producer",
+      "reason": "Prepare one operation per destination leaf. Only selection producers enumerate arms. Keep each projection, permission, lifetime and post-store conversion on that branch.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
         [
-          "Preparation::value",
+          "Preparation_Expressions::value",
           "dispatch",
           {
             "ast_index_expression": 12
@@ -1943,18 +1961,27 @@
           }
         ],
         [
-          "Preparation::value",
-          "access",
-          {
-            "field_access": 1
-          }
-        ],
-        [
           "Preparation::with_unique_borrow",
           "typed",
           {
             "ast_index_assignment": 1,
             "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/expressions.php",
+      "category": "producer",
+      "reason": "Indexed operations bind their original field owner before keys and replacements. Check the prepared root, retain shared owners and exclude conflicting transfers of a unique owner while selected.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/composed_writes.py",
+      "sites": [
+        [
+          "Preparation_Expressions::value",
+          "access",
+          {
+            "field_access": 1
           }
         ]
       ]
@@ -2101,8 +2128,8 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/semantic_operations.php",
-      "scope": "Semantic_Operations::conversion",
+      "file": "compiler/04_analyze/prepare/conversions.php",
+      "scope": "Preparation_Conversions::conversion",
       "rule": "typed",
       "reference": "ast_expression",
       "count": 1,
@@ -24886,13 +24913,6 @@
           }
         ],
         [
-          "Preparation::prepare_ternary_arm",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
           "Preparation::prepared_selection_result",
           "typed",
           {
@@ -24912,16 +24932,32 @@
           {
             "ast_expression": 1
           }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/selection.php",
+      "category": "producer",
+      "reason": "Resolve live selection arms, preserving short circuiting, conversions and any required owner snapshot.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/expression_composition/matrix.py",
+      "sites": [
+        [
+          "Preparation_Selection::prepare_ternary_arm",
+          "typed",
+          {
+            "ast_expression": 1
+          }
         ],
         [
-          "Preparation::ternary",
+          "Preparation_Selection::ternary",
           "typed",
           {
             "ast_ternary_expression": 1
           }
         ],
         [
-          "Preparation::ternary_arm_conversion",
+          "Preparation_Selection::ternary_arm_conversion",
           "typed",
           {
             "ast_expression": 1
@@ -25148,17 +25184,26 @@
       "fixture": "compiler/tests/expression_composition/matrix.py",
       "sites": [
         [
-          "Preparation::prepare_ternary_arm",
-          "dispatch",
-          {
-            "ast_ternary_expression": 1
-          }
-        ],
-        [
           "Preparation::prepared_selection_result",
           "dispatch",
           {
             "ast_name_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/selection.php",
+      "category": "contract",
+      "reason": "Resolve live selection arms, preserving short circuiting, conversions and any required owner snapshot.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/expression_composition/matrix.py",
+      "sites": [
+        [
+          "Preparation_Selection::prepare_ternary_arm",
+          "dispatch",
+          {
+            "ast_ternary_expression": 1
           }
         ]
       ]
@@ -25264,14 +25309,14 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/prepare.php",
+      "file": "compiler/04_analyze/prepare/expressions.php",
       "category": "producer",
       "reason": "Dispatch the expression producer, bind its written operands and establish result projection, storage lifetime and conversion before use.",
       "contract": "specs/expression_evaluation.md",
       "fixture": "compiler/tests/expression_composition/matrix.py",
       "sites": [
         [
-          "Preparation::value",
+          "Preparation_Expressions::value",
           "access",
           {
             "local_binding": 4,
@@ -25280,14 +25325,14 @@
           }
         ],
         [
-          "Preparation::value",
+          "Preparation_Expressions::value",
           "construction",
           {
             "ast_archive_call": 2
           }
         ],
         [
-          "Preparation::value",
+          "Preparation_Expressions::value",
           "context",
           {
             "flavor": 12,
@@ -25296,7 +25341,7 @@
           }
         ],
         [
-          "Preparation::value",
+          "Preparation_Expressions::value",
           "dispatch",
           {
             "ast_await_expression": 1,
@@ -25350,7 +25395,7 @@
           }
         ],
         [
-          "Preparation::value",
+          "Preparation_Expressions::value",
           "static",
           {
             "ast_function_declaration": 1,
@@ -25361,7 +25406,7 @@
           }
         ],
         [
-          "Preparation::value",
+          "Preparation_Expressions::value",
           "typed",
           {
             "ast_expression": 1
@@ -36566,17 +36611,26 @@
           }
         ],
         [
-          "Preparation::value",
-          "dispatch",
-          {
-            "ast_index_compound": 1
-          }
-        ],
-        [
           "Preparation::conditional_map_row",
           "typed",
           {
             "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/expressions.php",
+      "category": "producer",
+      "reason": "Forward the destination demand to conditional initialization. Keep the saved selectors for either branch and reselect the checked entry after any fallback.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/writable_projection_ensure.py",
+      "sites": [
+        [
+          "Preparation_Expressions::value",
+          "dispatch",
+          {
+            "ast_index_compound": 1
           }
         ]
       ]
@@ -37545,28 +37599,28 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/prepare.php",
+      "file": "compiler/04_analyze/prepare/operators.php",
       "category": "producer",
       "reason": "Settle both sides of an operator with their existing flavor, carrier and destination rules before publishing its physical inputs.",
       "contract": "specs/metaprogramming_contract.md",
       "fixture": "compiler/tests/generic_operations/shared_expressions.py",
       "sites": [
         [
-          "Preparation::binary",
+          "Preparation_Operators::binary",
           "construction",
           {
             "ast_collection_call": 1
           }
         ],
         [
-          "Preparation::binary",
+          "Preparation_Operators::binary",
           "context",
           {
             "flavor": 9
           }
         ],
         [
-          "Preparation::binary",
+          "Preparation_Operators::binary",
           "dispatch",
           {
             "ast_continued_comparison": 1,
@@ -37577,7 +37631,7 @@
           }
         ],
         [
-          "Preparation::binary",
+          "Preparation_Operators::binary",
           "typed",
           {
             "ast_binary_expression": 1

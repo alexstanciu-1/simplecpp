@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical nullable storage over an owned payload with a reserved state. */
+/**
+ * Physical nullable storage over an owned payload with a reserved state.
+ * Stage 3 M06 materialize the selected presence test and payload layout for both paths.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[MigrationPending('M06')]
 trait Llvm2_Nullable
 {
 	/** Verify the published geometry against the actual installed payload. */

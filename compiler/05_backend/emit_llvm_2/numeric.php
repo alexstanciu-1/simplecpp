@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Checked numeric services on normalized scalar words. */
+/**
+ * Checked numeric services on normalized scalar words.
+ * Stage 3 M06 share checked arithmetic and extension opcodes across bound widths.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::CONVERSIONS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_INTRINSICS)]
+#[MigrationPending('M06')]
 trait Llvm2_Numeric
 {
 	/** Apply the prepared integer width before narrowing. */

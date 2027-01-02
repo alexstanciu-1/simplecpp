@@ -1747,8 +1747,8 @@
             "fixture": "compiler/tests/collection_has.php"
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
-            "scope": "Preparation::value",
+            "file": "compiler/04_analyze/prepare/expressions.php",
+            "scope": "Preparation_Expressions::value",
             "rule": "registry",
             "reference": "type_registry::integer",
             "count": 1,
@@ -3666,21 +3666,6 @@
                     }
                 ],
                 [
-                    "Llvm2_Renderer::instruction",
-                    "name",
-                    {
-                        "callback": 1,
-                        "method": 1
-                    }
-                ],
-                [
-                    "Llvm2_Renderer::instruction",
-                    "predicate",
-                    {
-                        "is_boxed": 1
-                    }
-                ],
-                [
                     "Llvm2_Renderer::leave",
                     "name",
                     {
@@ -3713,6 +3698,30 @@
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_tables": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/instructions.php",
+            "category": "physical",
+            "reason": "Render lowered opcodes, callable tags and slot layout, including global cleanup and required private table grants.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                [
+                    "Llvm2_Instructions::instruction",
+                    "name",
+                    {
+                        "callback": 1,
+                        "method": 1
+                    }
+                ],
+                [
+                    "Llvm2_Instructions::instruction",
+                    "predicate",
+                    {
+                        "is_boxed": 1
                     }
                 ]
             ]
@@ -23627,14 +23636,14 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
+            "file": "compiler/04_analyze/prepare/expressions.php",
             "category": "declaration",
             "reason": "Dispatch the expression producer, bind its written operands and establish result projection, storage lifetime and conversion before use.",
             "contract": "specs/expression_evaluation.md",
             "fixture": "compiler/tests/expression_composition/matrix.py",
             "sites": [
                 [
-                    "Preparation::value",
+                    "Preparation_Expressions::value",
                     "instanceof",
                     {
                         "boxed_type_definition": 3,
@@ -23656,21 +23665,21 @@
                     }
                 ],
                 [
-                    "Preparation::value",
+                    "Preparation_Expressions::value",
                     "predicate",
                     {
                         "is_dynamic_key": 2
                     }
                 ],
                 [
-                    "Preparation::value",
+                    "Preparation_Expressions::value",
                     "registry",
                     {
                         "type_registry::string": 1
                     }
                 ],
                 [
-                    "Preparation::value",
+                    "Preparation_Expressions::value",
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_packed_history": 1,
@@ -24001,14 +24010,14 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
+            "file": "compiler/04_analyze/prepare/operators.php",
             "category": "declaration",
             "reason": "Settle both sides of an operator with their existing flavor, carrier and destination rules before publishing its physical inputs.",
             "contract": "specs/metaprogramming_contract.md",
             "fixture": "compiler/tests/generic_operations/shared_expressions.py",
             "sites": [
                 [
-                    "Preparation::binary",
+                    "Preparation_Operators::binary",
                     "instanceof",
                     {
                         "boxed_type_definition": 5,
@@ -24021,7 +24030,7 @@
                     }
                 ],
                 [
-                    "Preparation::binary",
+                    "Preparation_Operators::binary",
                     "registry",
                     {
                         "type_registry::boolean": 8

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Render the inline scalar boxes and dispatch the optional private table lifecycle. */
+/**
+ * Render the inline scalar boxes and dispatch the optional private table lifecycle.
+ * Stage 3 M06 consume box operation plans for ordinary and generic payloads.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_TYPES)]
+#[MigrationPending('M06')]
 trait Llvm2_Inline_Boxes
 {
 	/** Declare each qualified family independently at the target's slot geometry. */

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/conversions.php';
 /**
  * Select payload operations after evaluation order, carrier projection and destination
  * selection are established. Return the compact facts stored on the existing expression.
@@ -14,6 +15,8 @@ namespace scpp\compiler;
 #[MigrationPending('M03')]
 final class Semantic_Operations
 {
+	use Preparation_Conversions;
+
 	/** A mixed Integer relationship has one promised operand and one published word.
 	 * Independent binders never unify merely because a caller substitutes the same type. */
 	private static function integer_pair(type_definition $left, type_definition $right): ?bool
@@ -59,20 +62,5 @@ final class Semantic_Operations
 		$execution = $left;
 		$result = $left->binary_result($operator, $right);
 		return $compound && $result !== $left ? null : $result;
-	}
-
-	/** Conversion contexts are independent of operator promotions. Retain the source
-	 * expression for provider-specific constant proofs, diagnostics and copy checks. */
-	public static function conversion(type_definition $destination, ast_expression $value, conversion_context $context): int /** uint16 */
-	{
-		$source = $value->type_def();
-		if ($source !== $destination && ($destination instanceof generic_parameter_type || $source instanceof generic_parameter_type)) {
-			$to_binder = self::integer_pair($destination, $source);
-			if ($to_binder !== null) {
-				$operation = type_registry::integer_conversion($context, $to_binder);
-				if ($operation !== null) return $operation;
-			}
-		}
-		return $destination->prepare_scalar_conversion($value, $context);
 	}
 }

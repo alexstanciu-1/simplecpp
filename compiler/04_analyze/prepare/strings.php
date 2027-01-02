@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Decodes the supported quoted-literal subset into exact bytes during preparation and diagnoses unsupported forms. */
+/**
+ * Decodes the supported quoted-literal subset into exact bytes during preparation and diagnoses unsupported forms.
+ * Stage 3. Retain byte and escape diagnostics at the original literal in both body paths.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M06')]
 final class String_Literals
 {
-	/** Decode a bounded literal subset; never use host interpolation or permissive C/PHP unescaping. */
+	/**
+	 * Decode a bounded literal subset; never use host interpolation or permissive C/PHP unescaping.
+	 * Stage 3. Retain byte and escape diagnostics at the original literal in both body paths.
+	 */
+	#[Action('decode_string')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_VALUE)]
 	public static function decode(ast_string_expression $syntax): string
 	{
 		$text = $syntax->source_text();

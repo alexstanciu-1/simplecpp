@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** One normalized input to a keyed factory. A missing kind identifies a saved argument by index. */
+/**
+ * One normalized input to a keyed factory. A missing kind identifies a saved argument by index.
+ * Stage 3: retain checked payload access when sharing boxed operations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M06')]
 final class lowered_box_entry
 {
 	public function __construct(public private(set) int|string|lowered_runtime_argument $key /** int64|string|lowered_runtime_argument */, public private(set) ?value_kind $kind,
@@ -12,7 +19,14 @@ final class lowered_box_entry
 	}
 }
 
-/** Retain decisions that cannot be recovered from a runtime operation's operand types alone. */
+/**
+ * Retain decisions that cannot be recovered from a runtime operation's operand types alone.
+ * Stage 3: retain checked payload access when sharing boxed operations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M06')]
 final class lowered_box_plan
 {
 	/** @param list<lowered_box_entry> $entries */
@@ -24,7 +38,14 @@ final class lowered_box_plan
 	}
 }
 
-/** Private table construction from completed key and value snapshots. */
+/**
+ * Private table construction from completed key and value snapshots.
+ * Stage 3: retain checked payload access when sharing boxed operations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M06')]
 final class lowered_inline_keyed_box implements lowered_operation
 {
 	/** @param list<array{scalar_place|int|string,scalar_place}> $entries */
@@ -38,7 +59,14 @@ final class lowered_inline_keyed_box implements lowered_operation
 	}
 }
 
-/** One prepared boxed path, with stable key snapshots and private child storage. */
+/**
+ * One prepared boxed path, with stable key snapshots and private child storage.
+ * Stage 3: retain checked payload access when sharing boxed operations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M06')]
 final class lowered_inline_box_path
 {
 	/**
@@ -51,7 +79,14 @@ final class lowered_inline_box_path
 	}
 }
 
-/** Read a required leaf for a calculation or test null and missing for a fallback. */
+/**
+ * Read a required leaf for a calculation or test null and missing for a fallback.
+ * Stage 3: retain checked payload access when sharing boxed operations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M06')]
 final class lowered_inline_box_path_read implements lowered_operation
 {
 	public function __construct(public private(set) lowered_inline_box_path $path, public private(set) scalar_place $result,
@@ -65,7 +100,14 @@ final class lowered_inline_box_path_read implements lowered_operation
 	}
 }
 
-/** Commit an assignment, checked compound, or append through the current path. */
+/**
+ * Commit an assignment, checked compound, or append through the current path.
+ * Stage 3: retain checked payload access when sharing boxed operations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M06')]
 final class lowered_inline_box_path_store implements lowered_operation
 {
 	public function __construct(public private(set) lowered_inline_box_path $path, public private(set) scalar_place $value,
@@ -79,7 +121,14 @@ final class lowered_inline_box_path_store implements lowered_operation
 	}
 }
 
-/** Calculate into private storage with a same-kind write-back. */
+/**
+ * Calculate into private storage with a same-kind write-back.
+ * Stage 3: retain checked payload access when sharing boxed operations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M06')]
 final class lowered_inline_box_calculation implements lowered_operation
 {
 	public private(set) scalar_opcode|binary_operator|null $integer;
@@ -103,7 +152,14 @@ final class lowered_inline_box_calculation implements lowered_operation
 	}
 }
 
-/** Boxed locals use the prepared value family for copy, mutation and checked reads. */
+/**
+ * Boxed locals use the prepared value family for copy, mutation and checked reads.
+ * Stage 3: retain checked payload access when sharing boxed operations.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M06')]
 trait Lowered_Boxes
 {
 	public static function box_kind(type_definition $type): ?builtin_drop
@@ -407,7 +463,13 @@ trait Lowered_Boxes
 		});
 	}
 
-	/** Store the converted scalar payload in the selected box. */
+	/**
+	 * Store the converted scalar payload in the selected box.
+	 * Stage 3: use prepared payload kinds for concrete and projected boxing.
+	 */
+	#[Action('box_scalar')]
+	#[Consumes(Contract::SEMANTIC_VALUE)]
+	#[Produces(Contract::PHYSICAL_VALUE)]
 	private function box_scalar(scalar_place $slot, ast_expression $source): void
 	{
 		if ($source->type_def()->scalar_kind() === value_kind::null) {

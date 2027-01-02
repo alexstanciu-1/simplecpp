@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Exact integer conversions and native arithmetic helpers selected by the numeric publication. */
+/**
+ * Exact integer conversions and native arithmetic helpers selected by the numeric publication.
+ * Stage 3: share prepared conversions while retaining integer width checks.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONVERSIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M06')]
 trait Lowered_Numeric
 {
 	/** These by-value types use one normalized word at a private IR call boundary. */
@@ -72,7 +79,13 @@ trait Lowered_Numeric
 		return $this->function->define(scalar_opcode::integer_to_float, [$word]);
 	}
 
-	/** Apply a prepared scalar conversion to one captured word, before adapting the result to any native parameter. */
+	/**
+	 * Apply a prepared scalar conversion to one captured word, before adapting the result to any native parameter.
+	 * Stage 3: reuse an admitted widened word for both direct and projected operands.
+	 */
+	#[Action('integer_widen')]
+	#[Consumes(Contract::SEMANTIC_CONVERSION)]
+	#[Produces(Contract::PHYSICAL_CONVERSION)]
 	private function convert_word(type_definition $target, type_definition $input, int $conversion, int|string $value): int|string
 	{
 		if (in_array($conversion, [value_conversion::identity, value_conversion::integer_widen, value_conversion::integer_proven,
@@ -353,7 +366,13 @@ trait Lowered_Numeric
 		return [$type, $type->scalar_kind() === value_kind::floating ? new lowered_runtime_argument('float64_bits', $word) : $word];
 	}
 
-	/** Evaluate operands once in order and emit the prepared word instruction or numeric adapter. */
+	/**
+	 * Evaluate operands once in order and emit the prepared word instruction or numeric adapter.
+	 * Stage 3: bind concrete and projected arithmetic after operand conversion.
+	 */
+	#[Action('numeric_binary')]
+	#[Consumes(Contract::SEMANTIC_OPERATION)]
+	#[Produces(Contract::PHYSICAL_OPERATION)]
 	private function numeric_binary(ast_binary_expression $site): string
 	{
 		$execution = $site->execution_type();

@@ -6,7 +6,14 @@ namespace scpp\compiler;
 require_once __DIR__ . '/numeric.php';
 require_once __DIR__ . '/sparse.php';
 
-/** Scalar operands and direct calls evaluated in the current function. */
+/**
+ * Scalar operands and direct calls evaluated in the current function.
+ * Stage 3: evaluate each concrete or projected operand once at its prepared position.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M06')]
 trait Scalar_Expressions
 {
 	use Lowered_Numeric, Lowered_Sparse;
@@ -178,7 +185,13 @@ trait Scalar_Expressions
 		return $this->function->load($result);
 	}
 
-	/** Read the result as an i64, snapshotting borrowed storage at the read site. */
+	/**
+	 * Read the result as an i64, snapshotting borrowed storage at the read site.
+	 * Stage 3: consume the same prepared value once for concrete and projected uses.
+	 */
+	#[Action('expression_value')]
+	#[Consumes(Contract::SEMANTIC_VALUE)]
+	#[Produces(Contract::PHYSICAL_VALUE)]
 	private function value(ast_expression $value): int|string
 	{
 		if ($value instanceof ast_field_expression) $value = $value->archive_read ?? $value;

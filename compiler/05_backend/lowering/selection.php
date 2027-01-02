@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Select successors directly in condition context and materialize values only at joins. */
+/**
+ * Select successors directly in condition context and materialize values only at joins.
+ * Stage 3: lower only the selected branch for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M06')]
 trait Lowered_Selection
 {
 	/** Floating inequality includes unordered operands. Other floating predicates are ordered. */
@@ -513,7 +520,13 @@ trait Lowered_Selection
 		});
 	}
 
-	/** Compare the subject once and evaluate only the matching result. */
+	/**
+	 * Compare the subject once and evaluate only the matching result.
+	 * Stage 3: deliver only the chosen arm to concrete or projected storage.
+	 */
+	#[Action('match_value')]
+	#[Consumes(Contract::SEMANTIC_VALUE)]
+	#[Produces(Contract::PHYSICAL_VALUE)]
 	private function write_match(ast_match_expression $e, lowered_label $end, \Closure $write): void
 	{
 		$conditional = ast_match_expression::is_condition_subject($e->subject);
