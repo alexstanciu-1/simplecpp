@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical stack reservations for a completed body. Dynamic widths retain the original descriptor indices. */
+/** Physical scratch reservations for a completed body. Dynamic widths retain the original descriptor indices. */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::STORAGE)]
 #[Responsibilities(Responsibility::RESOURCES, Responsibility::STORAGE)]
@@ -17,6 +17,11 @@ final class scratch_frame
 	public private(set) array $reused /** array<string,string> */;
 	/** @var array[] Descriptor, upper bound, staged overflow and variable width by independent slot. */
 	public private(set) array $slots /** array<string,array{?string,int,bool,bool}> */;
+	/** @var array<string,array<string,string>> Dynamic backing to guarded members and their width descriptors. */
+	public private(set) array $stages;
+	/** @var array<string,string> Reverse map for constant-time commit alias verification. */
+	private array $stage_backing = [];
+	/** Independent stack bytes outside the dynamic frame. */
 	public private(set) int $reserved /** uint64 */;
 
 	/** CONSTRUCTOR */
@@ -24,21 +29,39 @@ final class scratch_frame
 	 * @param array[] $groups
 	 * @param string[] $reused
 	 * @param array[] $slots
+	 * @param array[] $stages
 	 */
 	public function __construct(array $groups /** array<string,array{array<int,?string>,array<string,string>}> */,
-		array $reused /** array<string,string> */, array $slots /** array<string,array{?string,int,bool,bool}> */, int $reserved /** uint64 */)
+		array $reused /** array<string,string> */, array $slots /** array<string,array{?string,int,bool,bool}> */, int $reserved /** uint64 */,
+		array $stages /** array<string,array<string,string>> */ = [])
 	{
 		$this->groups = $groups;
 		$this->reused = $reused;
 		$this->slots = $slots;
 		$this->reserved = $reserved;
+		$this->stages = $stages;
+		foreach ($stages as $backing => $members) {
+			if (!$members || isset($groups[$backing])) throw new \LogicException("Invalid staged backing $backing");
+			foreach ($members as $slot => $descriptor) {
+				if (!$this->staged($slot) || $slots[$slot][0] !== $descriptor || isset($this->stage_backing[$slot]) || isset($reused[$slot]))
+					throw new \LogicException("Invalid staged descriptor $slot");
+				$this->stage_backing[$slot] = $backing;
+			}
+		}
 	}
 
 	/** METHODS */
-	/** Only an independent reservation may need rollback before its value is initialized. */
+	/** Staged values acquire a frame address immediately before their producer runs. */
 	public function staged(string $name): bool
 	{
 		return $this->slots[$name][2] ?? false;
+	}
+
+	/** A guarded member can share a retired backing, but never a consuming commit. */
+	public function backing(string $name): string
+	{
+		if (!$this->staged($name)) return $this->reused[$name] ?? $name;
+		return $this->stage_backing[$name] ?? throw new \LogicException("Unplanned staged scratch slot $name");
 	}
 }
 
@@ -79,6 +102,7 @@ final class Scratch_Planning
 			$fixed = ($record->scratch_places - $count) * Generic_Capabilities::SLOT_BYTES;
 			$iteration_limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
 		}
+		$stages = [];
 		foreach ($fn->task_frame === null ? $fn->places : [] as $place) {
 			$name = $place->name;
 			if ($place->type !== 'element' || isset($reused[$name]) || isset($fn->projected_storage[$name])) continue;
@@ -89,6 +113,10 @@ final class Scratch_Planning
 			$dynamic = $limit > Generic_Capabilities::SLOT_BYTES;
 			if (($dynamic || $staged) && $id === null) throw new \LogicException("Missing scratch descriptor $name");
 			$slots[$name] = [$id, $limit, $staged, $dynamic];
+			if ($staged) {
+				$backing = $fn->scratch_backing[$name] ?? $name;
+				$stages[$backing][$name] = $id;
+			}
 			$reserved += self::backing_charge($record, $remaining, $id, $limit);
 		}
 		if (array_diff_key($fn->staged_storage, $slots)) throw new \LogicException('Unpublished staged scratch reservation');
@@ -101,7 +129,7 @@ final class Scratch_Planning
 				. "lowered backing requires $reserved bytes, budget " . Generic_Capabilities::FRAME_BYTES
 				. " bytes after cleanup-region reuse");
 		}
-		return new scratch_frame($groups, $reused, $slots, $reserved);
+		return new scratch_frame($groups, $reused, $slots, $reserved, $stages);
 	}
 
 	/** @return array<string,array<string,array{?string,int,string}>> */

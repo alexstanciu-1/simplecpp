@@ -54,6 +54,13 @@ reject_destination(fn() => $probe->scratch($fn, $unbound), 'Unbound reusable scr
 $aliased = 'Aliased descriptor commit storage';
 reject_destination(fn() => $probe::commit(null, $left, clone $left), $aliased);
 reject_destination(fn() => $probe::commit($unbound, $left, $right), $aliased);
+$stages = [$left->name=>['d0', 24, true, true], $right->name=>['d1', 24, true, true]];
+$members = [$left->name=>'d0', $right->name=>'d1'];
+$dynamic = new scratch_frame([], [], $stages, 0, ['joint'=>$members]);
+reject_destination(fn() => $probe::commit($dynamic, $left, $right), $aliased);
+reject_destination(fn() => new scratch_frame([], [], $stages, 0, ['a'=>$members, 'b'=>$members]), 'Invalid staged descriptor ' . $left->name);
+$separate = new scratch_frame([], [], $stages, 0, ['a'=>[$left->name=>'d0'], 'b'=>[$right->name=>'d1']]);
+$probe::commit($separate, $left, $right);
 $member = new scalar_place('member', aggregate: $left);
 reject_destination(fn() => $probe::commit(null, $member, $left), $aliased);
 $probe::commit(null, $member, new scalar_place('sibling', aggregate: $left));

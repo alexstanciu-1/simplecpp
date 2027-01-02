@@ -174,3 +174,7 @@ Both unchanged relay histories matched fresh builds through 7, 8, invalid 200 fo
 ## BP03.1 · Independent budgets
 
 Separated the inline buffer owner limit from shared scratch accounting in resolution, provider validation, substitution, physical sizing and lowering. A buffer of 255 int elements and its header fit. 256 int, 2049 byte and 86 string owners remained invalid. Before allocation changes, the shared unequal-width fixture ran at 1032 + 1016 bytes and rejected 1032 + 1024 in record provider qualification. The latter is a combined frame restriction on two individually valid owners. Strict scans, inventories and all 60 signatures passed.
+
+## BP03.2 · Backing identity
+
+Lowering now groups staged slots by cleanup-proven backing identity and records a reverse index for the final commit check. Independent descriptors may use different widths. The destination fixture rejected duplicate assignments and simultaneous source and destination aliases and accepted separate backings. Shared reversed (24 + 1032) and exact fit (1032 + 1016) verified on the existing allocator. Source publication was refreshed with scpp_compiler_publication for the direct PHP test. Strict inventories and sixty signatures passed.

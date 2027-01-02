@@ -74,7 +74,7 @@ trait Llvm2_Storage
 		$to = ($target->aggregate ?? $target)->name;
 		$from = ($source->aggregate ?? $source)->name;
 		if (($target->name === $source->name) || ($target->name === $from) || ($source->name === $to)
-			|| (($to !== $from) && isset($frame->reused[$to]) && ($frame->reused[$to] === ($frame->reused[$from] ?? null)))) {
+			|| (($to !== $from) && $frame && $frame->backing($to) === $frame->backing($from))) {
 			throw new \LogicException('Aliased descriptor commit storage');
 		}
 	}
