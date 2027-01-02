@@ -92,6 +92,19 @@ lifetime with the target header key. Preserve the full relocation extent,
 including a parts builder's trailing count. Publish before retirement when
 element cleanup can observe the destination.
 
+## Contracts at publication
+
+[Decoder publication](record_decoder.php) maps prepared fields to layout,
+staging and cleanup. Consume the schema attached to the binding, including
+defaults, even when the call site did not change.
+
+[Unit collection](structured.php) binds descriptor arguments by call and
+physical position through [Physical_Elements](descriptor.php). Keep distinct
+the forwarded companion and a locally acquired copy. Bind each explicit
+and resumed [exit](control_ir.php) against its signature. Bind fallthrough
+once after cleanup has settled the last expression. Compare explicit and
+residual exits in [stage publication](../../tests/stage_publication.php).
+
 ## Before moving a decision
 
 1. Compare ordinary, shared and explicitly specialized outputs and actual
@@ -105,5 +118,6 @@ element cleanup can observe the destination.
 Run `python3 -B compiler/tools/check_stages.py --progress` from the repository
 root. A method marked `Migrated` overrides its owner's pending default only
 for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
-for outstanding decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the initial split, the [C06 audit](../../../specs/planning/v02_final_responsibilities.md)
+for remaining decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
 for the cross-stage checks.

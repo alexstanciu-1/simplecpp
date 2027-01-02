@@ -80,6 +80,20 @@ from acquiring an independent value. Validate source and installed provider
 signatures before granting access. Retain the declaration dependency when
 an edited provider withdraws or restores a role.
 
+## Reachable paths and declaration evidence
+
+[Statements](statements.php) visit each source occurrence once. Add continuing
+predecessors to [flow_join](structures.php) so unavailable storage, take
+readiness, status and constructor initialization agree about reachability.
+Keep condition evaluation and completion in [control flow](control_flow.php).
+
+Use the substituted entry types in [closures](closures.php) and
+[worker checks](mt_safety.php). A shared helper needs its transitive worker
+guarantee. Direct helpers can require inspection of their bodies.
+[Decoder preparation](serialization.php) owns watched field declarations,
+supported defaults and required fields. Recheck a changed nested schema
+against a fresh build before relying on its published binding.
+
 ## Before moving a decision
 
 1. Trace the consumer of the fact and its invalidation watch. Retain the
@@ -94,5 +108,6 @@ an edited provider withdraws or restores a role.
 Run `python3 -B compiler/tools/check_stages.py --progress` from the repository
 root. A method marked `Migrated` overrides its owner's pending default only
 for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
-for outstanding decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the initial split, the [C06 audit](../../../specs/planning/v02_final_responsibilities.md)
+for remaining decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
 for the cross-stage checks.

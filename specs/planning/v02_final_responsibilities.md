@@ -82,3 +82,73 @@ Physical_Elements resolves argument and projected field providers during structu
 Explicit, resumed and residual exits share return_delivery::bind. Fallthrough binds after cleanup and repeated publication reuses the same exit. Llvm2_Control::leave encodes the supplied route. Two builder name checks were removed and the private boxed protocol check moved to lowering.
 
 Eight publication comparisons and the invalid address control passed. Nested returns, both cancellation paths and nested loop exits passed, as did eight retained string publications against fresh builds. Valgrind passed cancelled delivery and seven rollback, borrow, alias and re-entry probes. All 60 physical signatures remained stable. The action inventory now reports 168 verified and zero pending.
+
+## C06.8 Independent boundary audit
+
+Three independent reviews of ffd75f732 found no confirmed release blocker.
+The scanner counts 74 preparation, 67 lowering and 27 LLVM 2 actions. All
+168 marked actions passed the inventory check. This measures the registered
+actions only. The following decisions remain coupled across stages.
+
+| Owner today | Next boundary to review | Evidence to preserve |
+|---|---|---|
+| P/shared_generics.php, shared_generic_plan limits and generic_call_edge::settle | Settle scratch bytes, alignment and binding positions in lowering. | Unequal widths, exact fit, forward overflow and unchanged callers. |
+| P/element_provider.php, P/prepare.php::structural_collection and P/generics.php::callback_provider | Split the semantic grant from compact layout, header and callback width eligibility. | Missing services and invalid defaults still receive source diagnostics. |
+| L/generic_planning.php::demand and P/generics.php::verify_templates | Share the read-only observation rule while retaining transitive validation after forwarding. | A changed callee can withdraw a grant. |
+| L/storage_requirements.php::local_operation and L/call_requirements.php | Publish remaining worker eligibility after substitution. Keep the existing conservative checks until then. | A borrowed segment in a direct helper differs from a shared scalar call. |
+| L/calls.php::callback_operand | Distinguish the named synchronous target service limit from source callable validity. | Test target availability and callable entry independently. |
+| E/buffers.php::transfer and E/managed.php::owner_copy | Move remaining transfer and range acquisition choices upstream. | Preserve source reset, forwarded owners and rollback. |
+| E/descriptors.php::element, E/composition.php and E/sparse.php | Supply projected rollback and child descriptors from lowering. | Keep final target geometry and trusted sparse validation in emission. |
+
+Selected source excerpts show where the cross-stage decisions now occur.
+The continuing predecessor contributes all four facts at once.
+
+```php
+$join->include_path($remaining_storage, $remaining_ready, $remaining_status, $before);
+```
+
+The same typed exit binds an explicit return or the final expression.
+LLVM receives the selected route from that exit.
+
+```php
+$this->delivery = return_delivery::bind($signature, $kind, $value);
+```
+
+```php
+$route = $exit->delivery;
+```
+
+### Qualification
+
+The dev002 candidate matched the 4,907-file input manifest at ffd75f732.
+C06.8 only changes the guides and this report. A clean default preset built
+the Runtime 2 SDK and compiler publication targets with PHP 8.5.12.
+The supported Runtime 2 SDK default selection passed 158/158 at 24 jobs
+and the supplemental compiler, publication and policy selection passed 30/30.
+The selections exclude retired backends and runtimes.
+
+The JSON-enabled SDK passed the five retained schema edits on dev002.
+Locally the final JSON rerun matched all five executable cases and the
+unsupported-field diagnostic. The separate native preview comparison was
+outside this LLVM 2 run. Both strict dependency checks scanned 529 PHP units
+and templates without errors. The 60 signature baseline, visit counts and
+the inferred Unit LLVM hashes in ordinary, shared and explicit modes matched.
+
+All 56 on-demand shared and storage matrices passed in 240.89 seconds.
+All 19 isolated reruns passed. The same seven controls as C05 exceeded
+three seconds in isolation. Generic policy took 3.72 seconds. Projection
+effects, methods, ensure, generics, loop and roots took 6.43, 6.24, 3.77,
+3.59, 4.79 and 4.19 seconds respectively. No test was reclassified.
+
+Five medians of 51 fresh preparations of the leaf and relay fixture were
+0.657, 0.656, 0.648, 0.657 and 0.657 ms. Peak process memory was 21,984,920
+bytes. These observations cover the preparation fixture only.
+
+Changes since ece2a20af pair old and new lines within each zero-context
+hunk. Tests include JSON qualification and documentation includes inventories.
+
+| Area | Added | Changed | Removed |
+|---|---:|---:|---:|
+| Compiler and policies | 943 | 263 | 492 |
+| Tests | 125 | 2 | 0 |
+| Documentation | 205 | 237 | 0 |

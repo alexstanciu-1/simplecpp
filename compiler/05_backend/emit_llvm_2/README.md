@@ -55,6 +55,17 @@ branches explicit. [Managed copies](managed.php) and [repeated construction](mut
 must honor the supplied lifetime and roll back only initialized elements.
 Check synthetic places as well as instructions emitted for source calls.
 
+## Descriptor and return encoding
+
+[Descriptor encoding](descriptors.php) consumes the ordered bindings from
+the published unit. Validate geometry and required services before emitting
+addresses. Preserve the position of absent entries.
+
+[Control emission](control.php) consumes the delivery on each lowered exit,
+including fallthrough. Preserve the order of loads, resets, cleanup and
+publication. Check a cancelled pending return as well as a successful one
+when changing these instructions.
+
 ## Before moving a decision
 
 1. Identify the physical decision that still occurs in emission. For
@@ -71,5 +82,6 @@ Check synthetic places as well as instructions emitted for source calls.
 Run `python3 -B compiler/tools/check_stages.py --progress` from the repository
 root. A method marked `Migrated` overrides its owner's pending default only
 for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
-for outstanding decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the initial split, the [C06 audit](../../../specs/planning/v02_final_responsibilities.md)
+for remaining decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
 for the cross-stage checks.
