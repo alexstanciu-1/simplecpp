@@ -115,17 +115,22 @@ trait Preparation_Arguments
 				throw new diagnostic($call->source(), $call->byte_start(), 'Iteration field borrowing requires a direct free function');
 			}
 			$shared = $live !== null;
+			$owner = null;
 			foreach (Semantic_Destination::leaves($call->arguments[$selected]) as $leaf) {
 				if ($live === null && ast_writable_element::projection($leaf) !== null) {
 					throw new diagnostic($leaf->source(), $leaf->byte_start(), 'Cannot prove a single writable iteration borrow');
 				}
-				if (self::projection_root($leaf) === record_access::checked_shared) $shared = true;
+				if (self::projection_root($leaf, $owner) === record_access::checked_shared) $shared = true;
+				if ($leaf !== $call->arguments[$selected] || $live !== null) $owner = null;
 			}
 			foreach ($call->arguments as $index => $argument) {
 				if ($index === $selected) continue;
 				$slot = $call->formal_slot($index);
+				// The caller keeps this exact slot alive. Releasing its by-value copy cannot retire the owner.
+				$retained = $owner !== null && $index > $selected && $argument->direct_local_read()
+					&& Storage_Origin::frame($argument) === $owner && $conversions[$index] === value_conversion::identity;
 				if (($function->parameters[$slot]->mode ?? null) !== passing_mode::value
-					|| ($shared && !Storage_Stability::plain($argument->type_def()))
+					|| ($shared && !$retained && !Storage_Stability::plain($argument->type_def()))
 					|| (($live !== null || $index > $selected) && (!$proof->observe($argument) || !$proof->conversion($conversions[$index])))) {
 					throw new diagnostic($argument->source(), $argument->byte_start(), 'Cannot prove the projected reference survives the call');
 				}

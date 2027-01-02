@@ -3734,8 +3734,8 @@ final class Preparation
 		return $index === null ? null : $call->arguments[$index];
 	}
 
-	/** Classify the enclosing storage without lending a detached value. */
-	private static function projection_root(ast_expression $receiver): ?record_access
+	/** Only a directly owned receiver can keep a by-value argument alive through its final release. */
+	private static function projection_root(ast_expression $receiver, ?ast_local_binding &$owner = null): ?record_access
 	{
 		$base = $receiver;
 		$indexed = false;
@@ -3744,7 +3744,11 @@ final class Preparation
 			$base = $base->receiver;
 		}
 		if ($indexed && $base instanceof ast_field_expression && $base->field_access === record_access::checked_shared
-			&& $base->archive_read === null && $base->collection_output === null) return record_access::checked_shared;
+			&& $base->archive_read === null && $base->collection_output === null) {
+			$binding = Storage_Origin::frame($base->receiver);
+			if ($base->receiver->direct_local_read() && Storage_Origin::owned_input($binding)) $owner = $binding;
+			return record_access::checked_shared;
+		}
 		$binding = $base instanceof ast_name_expression ? $base->local_binding() : null;
 		// A borrowed collection may have another owner. Its indexed slots need the same callee proof as a shared field.
 		if ($indexed && $binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::reference) {

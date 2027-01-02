@@ -144,15 +144,16 @@ final class Storage_Stability
 		return $this->scalar($value->type_def()) ? $this->observe($value) : $this->effect(storage_effect::unknown);
 	}
 
-	/** Only a callee summary may write the inline receiver itself. */
-	public function payload(ast_expression $receiver): bool
+	/** A shared receiver permits only a scalar field write on the by-value owner checked by the caller. */
+	public function payload(ast_expression $receiver, bool $shared = false): bool
 	{
-		if ($this->interval === storage_interval::invocation && $this->protected === null && $receiver instanceof ast_this_expression) return true;
+		if (!$shared && $this->interval === storage_interval::invocation && $this->protected === null && $receiver instanceof ast_this_expression) return true;
 		if (!$receiver instanceof ast_name_expression) return $this->effect(storage_effect::unknown);
 		$origin = $receiver->local_binding();
 		// The field producer has already proved a scalar leaf and an uninterrupted inline path.
 		if ($this->interval === storage_interval::invocation && $this->protected === null
-			&& $origin instanceof ast_parameter_declaration) return true;
+			&& $origin instanceof ast_parameter_declaration) return !$shared || $origin->mode === passing_mode::value;
+		if ($shared) return $this->effect(storage_effect::unknown);
 		return $origin !== null && $this->effect(storage_effect::write, $origin);
 	}
 

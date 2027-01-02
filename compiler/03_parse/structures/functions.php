@@ -699,7 +699,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 			$family = $target->generic_family->declaration();
 			if (!$family instanceof ast_function_declaration || !Storage_Stability::scalar_binding($target, $caller)) return null;
 			$body = $family->optional_body();
-			if ($body?->preserves_scalar_projection) return $body;
+			if ($body?->preserves_projection || $body?->preserves_scalar_projection) return $body;
 		} else {
 			$body = $declaration?->optional_body();
 			if ($body?->preserves_projection) return $body;

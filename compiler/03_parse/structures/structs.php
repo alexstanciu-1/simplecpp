@@ -776,12 +776,15 @@ class ast_field_expression extends ast_storage_root implements ast_member_site
 		return $this->receiver->observe_receiver($proof) && $proof->effect(storage_effect::read);
 	}
 
-	/** A field mutation stays inside the selected payload only through inline projections. */
+	/** A scalar field cannot replace a backing collection. Shared writes require a direct owner parameter. */
 	public function observe_write(Storage_Stability $proof): bool
 	{
+		if (!Storage_Stability::plain($this->type_def())) return false;
+		if ($this->field_access === record_access::checked_shared) {
+			return $this->observe_receiver($proof) && $proof->payload($this->receiver, shared: true);
+		}
 		$root = $this->record_field_root();
-		return Storage_Stability::plain($this->type_def()) && $root->field_access === record_access::inline
-			&& $proof->payload($root->receiver);
+		return $root->field_access === record_access::inline && $proof->payload($root->receiver);
 	}
 
 	/** Use the written declaration when available, including generic arguments. */

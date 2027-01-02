@@ -44,6 +44,10 @@ def program(case, mode):
         constraint = ' where T: Element' if generic else ''
         argument = ', 11'
         body = '$x=$next;'
+    if case == 'F4F':
+        formal = ', int $count'
+        argument = ', $s->count'
+        body = '$x += $count;'
     if case == 'F4E':
         setup += '$other=new Session(); $other->rows[]=$row;\n'
         argument = ', $other'
@@ -63,11 +67,11 @@ return 0;
 
 def rejection(case, mode, baseline):
     # D invalidates the borrow. E remains conservative pending distinct-owner proof.
-    if case in ('F4D', 'F4E') or (baseline and case in ACTIONS):
+    if case == 'F4E' or (baseline and case in ACTIONS):
         return PROJECTED
     if baseline and case == 'F5':
         return STABLE
-    if baseline and case in ('F2', 'F2Assign') and mode == 'shared':
+    if case == 'F4D' or (baseline and case in ('F2', 'F2Assign') and mode == 'shared'):
         return 'Cannot prove the selected element survives the call to bump()'
     return None
 
@@ -76,7 +80,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sdk', type=Path)
     parser.add_argument('--baseline', action='store_true')
-    cases = ('F2', 'F2Assign', *ACTIONS, 'F5')
+    cases = ('F2', 'F2Assign', *ACTIONS, 'F4F', 'F5')
     parser.add_argument('--case', choices=cases)
     parser.add_argument('--mode', choices=MODES)
     args = parser.parse_args()
@@ -89,7 +93,7 @@ def main():
                 reject_case(sdk, source, diagnostic)
                 result = 'rejected ' + diagnostic
             else:
-                result = {'F4B': '12', 'F4C': '11:3'}.get(case, '11')
+                result = {'F4B': '12', 'F4C': '11:3', 'F4F': '12'}.get(case, '11')
                 run_case(sdk, source, result)
             print(case, mode, result, flush=True)
 

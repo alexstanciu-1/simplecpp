@@ -36855,7 +36855,7 @@
           "ast_field_expression::observe_write",
           "access",
           {
-            "field_access": 1
+            "field_access": 2
           }
         ]
       ]
@@ -36903,7 +36903,7 @@
     {
       "file": "compiler/04_analyze/prepare/prepare.php",
       "category": "contract",
-      "reason": "Classify the enclosing projection once. Register a live call against its caller and recheck the resolved body guarantee after implementation publication, including body-only edits.",
+      "reason": "Classify the enclosing projection and retain the exact owning slot for a later by-value argument. Recheck the resolved body guarantee after implementation publication, including body-only edits.",
       "contract": "specs/expression_evaluation.md",
       "fixture": "compiler/tests/writable_projection_methods.py",
       "sites": [
@@ -36925,7 +36925,8 @@
           "Preparation::projection_root",
           "typed",
           {
-            "ast_expression": 1
+            "ast_expression": 1,
+            "ast_local_binding": 1
           }
         ],
         [

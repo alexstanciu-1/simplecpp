@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from borrows import ACTIONS, MODES, PROJECTED, SESSION, SETUP
+from borrows import ACTIONS, MODES, SESSION, SETUP
 from support import verified_units
 
 
@@ -37,7 +37,7 @@ def history(case, mode):
     header = prelude + marker + f'function {name}{formal}):void{constraint} '
     safe = header + '{++$x;}'
     unsafe = header + '{' + (ACTIONS['F4D'] if owner else 'invalidate(); ++$x;') + '}'
-    conflict = PROJECTED if owner else 'Cannot prove the selected element survives the call to bump()'
+    conflict = 'Cannot prove the selected element survives the call to bump()'
     changes = [(safe, caller, None), (unsafe, caller, conflict), (safe, caller, None)]
     if not owner:
         deleted = ('Unknown function: bump' if mode == 'ordinary'

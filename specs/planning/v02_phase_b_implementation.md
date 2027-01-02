@@ -130,3 +130,9 @@ The F2 edit fixture matched fresh compilation through unsafe replacement, restor
 prepare_inline_slot now checks the provider once for the selected slot. Direct signed machine-word positional elements use the existing scoped-element delivery when the collection grants live access and replacement. The formal and actual types must match. No widened temporary or copy-back is involved. Keyed scalar slots and compact widths still need separate evidence of compatible live addresses.
 
 F5 stored 11 in all three modes. indexed.py observed K11|Kstop12|20 in each mode, including one key evaluation per call and visible mutation after throw. A later alias clear, a second writable collection argument and an incompatible narrow slot all failed check and build. opt-18, both strict scans, stage and storage inventories, retirement and the signature controls passed.
+
+## BP01.3 · Shared-owner lifetime
+
+For a single checked selection, preparation can identify a direct owned receiver. An identity-converted later by-value argument from that same slot stays alive across release. The published body proof admits a scalar field write on the by-value owner. Replacement of its collection still invalidates the selected storage. Branch-dependent, earlier or distinct owner arguments lack this evidence and remain conservative.
+
+F4 A/B/C/F executed 11, 12, 11:3 and 12 in all modes. D reached callee validation and failed, E retained the distinct-owner diagnostic. Owner release printed 11D. A known alias, indirect erase and later erases through either name failed check and build. A→D→A matched fresh LLVM with the caller unchanged. Strict scans, provider requirements, stage, signature and retirement checks passed.
