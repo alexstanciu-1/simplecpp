@@ -180,4 +180,30 @@ foreach ([
 reject_publication(fn() => new lowered_integer_width(0, true), 'Invalid fixed integer width');
 reject_publication(fn() => new lowered_integer_width($binder, false), 'Invalid projected shift width');
 
+// Explicit and residual exits must publish identical transport, including task staging.
+foreach ([
+	['result_int64', false, return_delivery::split_word],
+	['result_int64', true, return_delivery::staged_word],
+	['result_string', false, return_delivery::indirect_status],
+	['result_string', true, return_delivery::indirect_move],
+	['nullable_string', false, return_delivery::nullable],
+	['text_builder', false, return_delivery::builder],
+	['string_parts_builder', false, return_delivery::builder],
+	['i64', true, return_delivery::staged_scalar],
+] as [$output, $task, $expected]) {
+	$scalar = $expected === return_delivery::staged_scalar;
+	$signature = new scalar_signature('exit', [], null, false, output: $output, async: $task,
+		task_slot: $task, staged_task_scalar: $scalar);
+	$body = new scalar_function($signature);
+	$body->return_kind = $scalar ? scalar_return::integer : scalar_return::result;
+	$body->return_value = $scalar ? 17 : new scalar_place('slot', $output);
+	$edge = new lowered_exit($signature, $body->return_kind, $body->return_value);
+	$body->bind_fallthrough();
+	$published = $body->fallthrough;
+	$body->bind_fallthrough();
+	if ($edge->delivery !== $expected || $published->delivery !== $expected || $body->fallthrough !== $published
+		|| $edge->value !== $published->value) throw new \RuntimeException("Return delivery mismatch for $output");
+}
+reject_publication(fn() => new lowered_exit($direct, scalar_return::result, 17), 'Expected an addressable result');
+
 echo "Stage publication checks passed\n";

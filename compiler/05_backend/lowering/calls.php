@@ -1049,7 +1049,7 @@ trait Scalar_Calls
 			return $destination->name;
 		}
 		$result = $this->function->define($op, $ordered, $signature, $destination, $indirect);
-		if ($signature->noreturn) $this->function->instructions[] = new lowered_exit(scalar_return::unreachable, 0);
+		if ($signature->noreturn) $this->function->instructions[] = new lowered_exit($this->function->signature, scalar_return::unreachable, 0);
 		return $signature->return_origin !== null ? new scalar_place($result, $signature->output) : $result;
 	}
 

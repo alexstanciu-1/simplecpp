@@ -46,7 +46,7 @@ final class Lowered_Private_Readers
 		$fn->instructions[] = new lowered_cleanup_local(builtin_drop::from($type), $slot);
 		$args = count($entry->inputs) === 1 ? [$slot] : [$slot, 'p1'];
 		$result = $fn->define(scalar_opcode::call, $args, $ordinary);
-		$fn->instructions[] = new lowered_exit(scalar_return::integer, $result);
+		$fn->instructions[] = new lowered_exit($fn->signature, scalar_return::integer, $result);
 		$fn->instructions[] = lowered_scope::leave;
 		$fn->instructions = (new Cleanup_Planner())->body($fn->instructions);
 		$fn->return_kind = scalar_return::unreachable;

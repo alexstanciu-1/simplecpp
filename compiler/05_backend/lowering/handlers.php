@@ -221,7 +221,7 @@ trait Lowered_Handlers
 	{
 		$frame = end($this->finalizers);
 		if (!$frame) {
-			$this->function->instructions[] = new lowered_exit($kind, $value);
+			$this->function->instructions[] = new lowered_exit($this->function->signature, $kind, $value);
 			return;
 		}
 		if ($kind === scalar_return::string) {

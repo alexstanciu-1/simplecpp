@@ -1113,6 +1113,8 @@ final class scalar_function implements Physical_Plan
 	public ?lowered_region $region = null;
 	public private(set) ?lowered_task_frame_plan $task_frame = null;
 	public scalar_return $return_kind;
+	/** Explicit returns carry the same delivery facts on their own edges. */
+	public private(set) lowered_exit $fallthrough;
 	public int|string|scalar_place $return_value;
 
 	/** CONSTRUCTOR */
@@ -1137,6 +1139,12 @@ final class scalar_function implements Physical_Plan
 				$this->private_elements[$name] ??= Physical_Resolver::element($name, $this->layouts, $this->destructors);
 			}
 		}
+	}
+
+	/** Settle the residual exit after cleanup has promoted any guarded final expression. */
+	public function bind_fallthrough(): void
+	{
+		$this->fallthrough ??= new lowered_exit($this->signature, $this->return_kind, $this->return_value ?? 0);
 	}
 
 	/** A shared definition can be published by several consuming units. */

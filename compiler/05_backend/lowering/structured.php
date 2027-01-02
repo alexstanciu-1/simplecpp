@@ -272,6 +272,7 @@ final class structured_unit
 	public function collect_shared(scalar_function $body): void
 	{
 		$this->validate_plan($body);
+		$body->bind_fallthrough();
 		$body->plan_frame();
 		if ($this->inline_hint($body)) $this->inline_hints[$body->signature->link_identity()] = true;
 		$this->requirements->body($body);

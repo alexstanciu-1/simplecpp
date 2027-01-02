@@ -100,6 +100,48 @@ final class lowered_scope_publish_record
 	}
 }
 
+/** Delivery refinements for returns whose storage alone does not determine the ABI. */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M11')]
+enum return_delivery
+{
+	case direct;
+	case boxed_copy;
+	case boxed_value;
+	case nullable;
+	case exception;
+	case builder;
+	case indirect_move;
+	case indirect_status;
+	case staged_word;
+	case split_word;
+	case buffer_copy;
+	case staged_scalar;
+
+	/** Select once for an explicit exit, a resumed return or a function's final value. */
+	public static function bind(scalar_signature $signature, scalar_return $kind, int|string|scalar_place $value): self
+	{
+		if ($kind === scalar_return::integer && $signature->staged_task_scalar) return self::staged_scalar;
+		if ($kind !== scalar_return::result) return self::direct;
+		if ($value instanceof scalar_place) {
+			if ($signature->boxed_result()) return inline_box_type_definition::has_private_tables() ? self::boxed_copy : self::boxed_value;
+			if (isset(type_registry::NULLABLE_STORAGE[$value->type])) return self::nullable;
+		}
+		if ($signature->root_exception_result) return self::exception;
+		if (!$value instanceof scalar_place) throw new \LogicException('Expected an addressable result');
+		if ($value->transfer_layout === physical_transfer_layout::builder || $value->transfer_layout === physical_transfer_layout::parts)
+			return self::builder;
+		if ($signature->result_transport === physical_result_transport::compact_indirect)
+			return $signature->direct_task_staging() ? self::indirect_move : self::indirect_status;
+		if ($signature->result_transport === physical_result_transport::compact_word)
+			return $signature->direct_task_staging() ? self::staged_word : self::split_word;
+		if ($value->buffer !== null) return self::buffer_copy;
+		throw new \LogicException("Unbound physical result $value->type");
+	}
+}
+
 /**
  * A function return from inside a control-flow region.
  * Stage 3: carry the result through intervening cleanup before reaching the function exit.
@@ -108,10 +150,14 @@ final class lowered_scope_publish_record
 #[Subject(Subject::RETURNS)]
 #[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
 #[MigrationPending('M11')]
-final readonly class lowered_exit implements lowered_operation
+final class lowered_exit implements lowered_operation
 {
-	public function __construct(public scalar_return $kind, public int|string|scalar_place $value)
+	public private(set) return_delivery $delivery;
+
+	public function __construct(scalar_signature $signature, public private(set) scalar_return $kind,
+		public private(set) int|string|scalar_place $value)
 	{
+		$this->delivery = return_delivery::bind($signature, $kind, $value);
 	}
 
 	public function may_throw(): bool

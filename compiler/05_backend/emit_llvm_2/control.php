@@ -21,43 +21,44 @@ trait Llvm2_Control
 	#[Action('return_value')]
 	#[Consumes(Contract::PHYSICAL_RETURN)]
 	#[Produces(Contract::LLVM_IR)]
-	#[MigrationPending('M11')]
-	private function leave(scalar_return $kind, int|string|scalar_place $value): string
+	#[Migrated('M11')]
+	private function leave(lowered_exit $exit): string
 	{
+		$kind = $exit->kind;
+		$value = $exit->value;
+		$route = $exit->delivery;
 		$v = self::operand($value);
 		$id = '%exit.' . $this->next++;
-		if ($kind === scalar_return::result && $value instanceof scalar_place && $this->function->signature->boxed_result()) {
+		if ($route === return_delivery::boxed_copy || $route === return_delivery::boxed_value) {
 			$type = $this->inline_box_type($value->type);
-			if (inline_box_type_definition::has_private_tables()) {
+			if ($route === return_delivery::boxed_copy) {
 				$this->private_boxed_tables();
 				return "  call void @boxed.copy(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
 			}
 			return "  $id = load $type, ptr $v\n" . $this->drops()
 				. "  store $type $id, ptr %out\n" . $this->delivery->send('0');
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place && isset(type_registry::NULLABLE_STORAGE[$value->type])) {
+		if ($route === return_delivery::nullable) {
 			$ops = $this->nullable_ops($value->type);
 			return "  call void $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
 		}
-		if ($kind === scalar_return::result && $this->function->signature->root_exception_result) {
+		if ($route === return_delivery::exception) {
 			return "  $id = load ptr, ptr $v\n  store ptr null, ptr $v\n  store ptr $id, ptr %out\n"
 				. $this->drops() . $this->delivery->send('0');
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place && in_array($value->type, ['text_builder', 'string_parts_builder'], true)) {
+		if ($route === return_delivery::builder) {
 			return $this->builder_init($value->type, '%out') . $this->transfer($value, '%out', true, $id)
 				. $this->drops() . $this->delivery->send('0');
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place
-			&& $this->function->signature->result_transport === physical_result_transport::compact_indirect) {
+		if ($route === return_delivery::indirect_move || $route === return_delivery::indirect_status) {
 			$ops = $this->indirect_result_ops($value->type);
-			if ($this->function->signature->direct_task_staging()) {
+			if ($route === return_delivery::indirect_move) {
 				return "  call void $ops.move(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
 			}
 			return "  $id = call i64 $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send($id);
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place
-			&& $this->function->signature->result_transport === physical_result_transport::compact_word) {
-			if ($this->function->signature->direct_task_staging()) {
+		if ($route === return_delivery::staged_word || $route === return_delivery::split_word) {
+			if ($route === return_delivery::staged_word) {
 				return "  $id = load {i64, i64}, ptr $v\n" . $this->word_result_reset($v)
 					. $this->drops() . "  store {i64, i64} $id, ptr %out\n" . $this->delivery->send('0');
 			}
@@ -72,14 +73,14 @@ trait Llvm2_Control
 				. $this->transfer($value, '%out', $kind === scalar_return::string_transfer, $id)
 				. $this->drops() . $this->delivery->send('0');
 		}
-		if ($value instanceof scalar_place && $value->buffer && ($kind === scalar_return::sequence_transfer || $kind === scalar_return::result)) {
+		if ($kind === scalar_return::sequence_transfer || $route === return_delivery::buffer_copy) {
 			return $this->transfer($value, '%out', $kind === scalar_return::sequence_transfer, $id) . $this->drops() . $this->delivery->send('0');
 		}
 		if ($kind === scalar_return::record_transfer) {
 			$type = $this->delivery->payload ?? throw new \LogicException('Expected direct record return');
 			return "  $id = load $type, ptr $v\n" . $this->drops() . $this->delivery->send('0', $id);
 		}
-		if ($kind === scalar_return::integer && $this->function->signature->staged_task_scalar) {
+		if ($route === return_delivery::staged_scalar) {
 			// The saved split value reaches caller staging only on the completed return edge.
 			$type = $this->record_type($this->records[$this->function->signature->output]);
 			return $this->drops() . "  store $type $v, ptr %out\n" . $this->delivery->send('0');
@@ -236,7 +237,7 @@ trait Llvm2_Control
 				$text .= $this->throw_root_error($step);
 				$open = false;
 			} elseif ($step instanceof lowered_exit) {
-				$text .= $this->leave($step->kind, $step->value);
+				$text .= $this->leave($step);
 				$open = false;
 			} elseif ($step instanceof lowered_jump || $step instanceof structured_continue) {
 				$target = $step instanceof lowered_jump ? $step->target : $step->update;
@@ -295,7 +296,7 @@ trait Llvm2_Control
 			}
 		}
 		$this->edge = null;
-		if ($open) $text .= $this->leave($fn->return_kind, $fn->return_value ?? 0);
+		if ($open) $text .= $this->leave($fn->fallthrough);
 		$terminal = $fn->signature->async ? $this->word_frame_terminal() : null;
 		return $prologue . $this->callback_places . $text
 			. ($this->entry ? $this->reporter() : $this->delivery->finish($terminal)) . "}\n"

@@ -3659,21 +3659,6 @@
                         "unique": 1,
                         "weak": 1
                     }
-                ],
-                [
-                    "Llvm2_Control::leave",
-                    "name",
-                    {
-                        "string_parts_builder": 1,
-                        "text_builder": 1
-                    }
-                ],
-                [
-                    "Llvm2_Control::leave",
-                    "static-call",
-                    {
-                        "inline_box_type_definition::has_private_tables": 1
-                    }
                 ]
             ]
         },
@@ -25181,6 +25166,22 @@
                     "hint",
                     {
                         "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/control_ir.php",
+            "category": "physical",
+            "reason": "Bind the boxed return protocol once when publishing an exit.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/stage_publication.php",
+            "sites": [
+                [
+                    "return_delivery::bind",
+                    "static-call",
+                    {
+                        "inline_box_type_definition::has_private_tables": 1
                     }
                 ]
             ]

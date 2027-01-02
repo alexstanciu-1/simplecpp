@@ -76,3 +76,9 @@ Applied and nested defaults, vector defaults, nullable owners and a recursive ch
 ## C06.6 Bind descriptor delivery and forwarded providers in lowering
 
 Physical_Elements resolves argument and projected field providers during structured_unit publication. LLVM encodes those choices and checks geometry. Five retained mixed-provider edits agreed with fresh builds. Exact 2,048-byte storage passed, two bindings shared one body at 1,056 and 160 bytes, and both overflow controls failed as required. Mixed byte, binding, width, signature and inventory checks passed.
+
+## C06.7 Publish the physical return route on each lowered exit
+
+Explicit, resumed and residual exits share return_delivery::bind. Fallthrough binds after cleanup and repeated publication reuses the same exit. Llvm2_Control::leave encodes the supplied route. Two builder name checks were removed and the private boxed protocol check moved to lowering.
+
+Eight publication comparisons and the invalid address control passed. Nested returns, both cancellation paths and nested loop exits passed, as did eight retained string publications against fresh builds. Valgrind passed cancelled delivery and seven rollback, borrow, alias and re-entry probes. All 60 physical signatures remained stable. The action inventory now reports 168 verified and zero pending.

@@ -734,7 +734,7 @@ trait Lowered_Closures
 			$adapter->define(scalar_opcode::call, $args, $target, $result);
 			if (!$native_result) $adapter->instructions[] = $renderer ? lowered_cleanup_local::owned_storage($result) : new lowered_cleanup_local(builtin_drop::from($target->output), $result);
 			$kind = $native_result ? scalar_return::result : ($renderer ? scalar_return::string : scalar_return::owner);
-			$adapter->instructions[] = new lowered_exit($kind, $result);
+			$adapter->instructions[] = new lowered_exit($adapter->signature, $kind, $result);
 			$adapter->instructions[] = lowered_scope::leave;
 			$adapter->return_kind = scalar_return::unreachable;
 			$adapter->instructions = (new Cleanup_Planner())->body($adapter->instructions);

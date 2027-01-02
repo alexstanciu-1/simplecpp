@@ -622,7 +622,7 @@ final class Cleanup_Planner
 		$function->instructions = $this->body($function->instructions);
 		$function->publish_scratch($this->scratch_backing);
 		if ($this->live === null || $function->return_kind === scalar_return::unreachable) return;
-		$exit = new lowered_exit($function->return_kind, $function->return_value ?? 0);
+		$exit = new lowered_exit($function->signature, $function->return_kind, $function->return_value ?? 0);
 		$function->instructions[] = $this->body([$exit])[0];
 		$function->return_kind = scalar_return::unreachable;
 		unset($function->return_value);
