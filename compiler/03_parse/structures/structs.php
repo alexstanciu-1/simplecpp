@@ -387,8 +387,10 @@ final class ast_generic_record_declaration extends ast_record_declaration
 
 	public function bind_collection(?string $standard_family, int $grants): void
 	{
+		// Each publication supplies both private permissions. Public adoptions survive withdrawal.
+		$private = Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::WRITABLE_ITERATION;
 		$this->standard_family = $standard_family;
-		$this->role_mask |= $grants;
+		$this->role_mask = ($this->role_mask & ~$private) | ($standard_family === null ? 0 : ($grants & $private));
 	}
 
 	/** Implicit SDK declarations do not occupy the application's class namespace. */

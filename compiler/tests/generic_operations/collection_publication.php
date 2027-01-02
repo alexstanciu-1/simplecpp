@@ -54,6 +54,67 @@ if (!Collection_Roles::standard($strings, Generic_Capabilities::ELEMENT_ACCESS)
 	throw new \RuntimeException('Authored vector changed the selected access grants');
 }
 
+// The identical source with ordinary buffer permissions has public replacement, but no private projection.
+$plain = new type_availability();
+$unbound = [
+	'vector'=>$frontend->collect(new source_file('vector.phs', $vector, flavor::php), null, $plain->with_buffer_operations(true)),
+	'entry'=>$frontend->collect(new source_file('copy.phs', '$v RuntimeVector<int>; return 0;', flavor::php), null, $plain),
+];
+$program = Program_Preparation::prepare('entry', $unbound, new entry_target(31));
+$ordinary = $program->entry->body()->statements[0]->type_def();
+if (!Collection_Roles::contract($ordinary)?->supports(collection_operation::replace)
+	|| Collection_Roles::inline_write($ordinary, type_registry::integer(), $source)) {
+	throw new \RuntimeException('Public replacement granted access to an unselected owner');
+}
+
+// A provider publishes both permissions together. Rebinding cannot accumulate grants from a previous publication.
+$copy = clone $integers->application->origin;
+$copy->bind_collection('vector', Generic_Capabilities::WRITABLE_ITERATION);
+if (($copy->role_mask & Generic_Capabilities::ELEMENT_ACCESS) || !($copy->role_mask & Generic_Capabilities::WRITABLE_ITERATION)
+	|| !($copy->role_mask & Generic_Capabilities::REPLACE)) throw new \RuntimeException('Stale or lost collection grants');
+$copy->bind_collection(null, Generic_Capabilities::ELEMENT_ACCESS);
+if ($copy->role_mask & (Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::WRITABLE_ITERATION))
+	throw new \RuntimeException('An unbound owner inherited private grants');
+
+// Retain the selected provider while replacing the consumer profile. The same field and payload still fit.
+$entry = 'struct Slot {public int $n;} $v vector<Slot>; $v[0]->n=1; return 0;';
+$owner = $files['vector'];
+$previous = null;
+foreach ([true, false, true] as $grant) {
+	$selected = $profile;
+	$selected['requirements']['vector']['element_access'] = $grant;
+	$selected['requirements']['vector']['writable_iteration'] = !$grant;
+	$consumer = new type_availability();
+	$consumer->bind_source_collections($selected, true);
+	$outcomes = [];
+	foreach ([true, false] as $retained) {
+		$provider = $retained ? $owner : $frontend->collect(new source_file('vector.phs', $vector, flavor::php),
+			null, $source->with_buffer_operations(true, 'vector'));
+		$files = ['vector'=>$provider, 'entry'=>$frontend->collect(new source_file('edit.phs', $entry, flavor::php), null, $consumer)];
+		$symbols = Symbol_Publication::completed($files, $retained ? $previous : null);
+		if ($retained) $previous = $symbols;
+		try {
+			$prepared = Program_Preparation::prepare('entry', $files, new entry_target(31), $symbols);
+		} catch (diagnostic|diagnostic_group $error) {
+			if ($grant || !str_contains($error->getMessage(), 'Indexed field write requires scoped element access and replacement')) throw $error;
+			$outcomes[] = $error->getMessage();
+			continue;
+		}
+		if (!$grant) throw new \RuntimeException('Writable iteration supplied a withdrawn indexed address');
+		$bound = $prepared->entry->body()->statements[0]->type_def();
+		if (!Collection_Roles::inline_write($bound, $bound->standard_arguments()->collection_element(), $consumer))
+			throw new \RuntimeException('Repaired projection did not recover');
+		$outcomes[] = $bound->diagnostic_name();
+	}
+	if ($outcomes[0] !== $outcomes[1]) throw new \RuntimeException('Stale projection after publication change');
+}
+$other = new type_availability();
+$other->bind_source_collections(['bindings'=>['vector'=>'OtherVector']] + $profile, true);
+if (Collection_Roles::inline_write($integers, type_registry::integer(), $other)
+	|| Collection_Roles::inline_write($strings, type_registry::integer(), $source)) {
+	throw new \RuntimeException('A different owner or element supplied a projection');
+}
+
 // An observer must remain read-only after following calls on the same receiver.
 $observed = $profile['requirements'];
 $observed['vector']['operations'] = ['capacity'=>['int']];

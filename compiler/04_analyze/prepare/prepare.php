@@ -1465,15 +1465,14 @@ final class Preparation
 		$element = $entry->type_def();
 		$source = $entry->receiver;
 		$type = $source->type_def();
-		if (native_index_layout::of($type) !== null) {
-			if (!$type instanceof nested_index_storage_type || $type->write_type() !== $element) return false;
-		} else {
+		$native = native_index_layout::of($type) !== null;
+		if (!Collection_Roles::inline_write($type, $element, $entry->root()->type_availability)) {
+			if ($native || !Collection_Roles::standard($type, 0)) return false;
+			throw new diagnostic($entry->source(), $entry->byte_start(), 'Indexed field write requires scoped element access and replacement');
+		}
+		if (!$native) {
 			$projection = self::structural_collection($type, $entry);
 			if (!$projection || $projection->element !== $element) return false;
-			$contract = Collection_Roles::methods($type);
-			if (!$contract?->allows_element_access() || !$contract->supports(collection_operation::replace)) {
-				throw new diagnostic($entry->source(), $entry->byte_start(), 'Indexed field write requires scoped element access and replacement');
-			}
 			if ($projection->keys !== null) $this->prepare_projection($entry);
 		}
 		if (native_index_layout::of($element) !== native_index_layout::dense && !Element_Provider::writable_product($element)) {

@@ -50,3 +50,7 @@ Lowering resolves the composed receiver from the physical input map. Row reads c
 ## C08.5 Separate Element grants from geometry and lifetime evidence
 
 Physical_Storage owns addressability, fixed and managed slots, range alignment, writable products and reset geometry. physical_lifetime distinguishes copy replacement from reset. Both consumers of generic_copy now live with its definition in lowering. Tested independent symbolic grants, managed copy, reset, projected mutation, simultaneous arguments and exact frame fit. The physical restrictions on record shape and exception handles remain explicit.
+
+## C08.6 Validate live element access against both collection publications
+
+Collection_Roles::inline_write requires exact element identity, access and replacement. Intrinsic providers publish the live slot through their write contract. Method providers also need matching owner, field projections and consumer permission. bind_collection replaces both private permission bits together and keeps public adoptions. Withdrawing access while retaining writable iteration now fails, and repair matches fresh preparation. Contract and collection edit checks passed along with authored updates and denied reference access.

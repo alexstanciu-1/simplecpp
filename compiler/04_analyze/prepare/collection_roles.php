@@ -206,10 +206,30 @@ final class Collection_Roles
 			if (!$type->supports_standard_projection()) return null;
 			$key = $type->collection_key();
 			$operations = Generic_Capabilities::observations($type);
+			if ($type instanceof nested_index_storage_type && $type->write_type() === $type->collection_element())
+				$operations |= Generic_Capabilities::ELEMENT_ACCESS;
 			$operations |= $key === null ? Generic_Capabilities::POSITIONAL : Generic_Capabilities::MAP;
 			return new collection_contract(collection_dispatch::intrinsic, $type->collection_element(), $key ?? type_registry::integer(), $operations);
 		}
 		return self::methods($type);
+	}
+
+	/** A nested write needs the exact live element and replacement. For a method provider both the
+	 * declaring owner and the consuming publication must authorize access to the same private fields. */
+	public static function inline_write(type_definition $type, type_definition $element, type_availability $availability): bool
+	{
+		$contract = self::contract($type);
+		if (!$contract?->allows_element_access() || !$contract->supports(collection_operation::replace)
+			|| $contract->element !== $element) return false;
+		if ($contract->dispatch === collection_dispatch::intrinsic) return true;
+		$origin = $type->application->origin;
+		$family = $origin->standard_family;
+		if ($family === null || ($availability->standard_collections[$family] ?? null) !== $origin->name()
+			|| !(($availability->collection_access[$family] ?? 0) & Generic_Capabilities::ELEMENT_ACCESS)) return false;
+		$owner = $origin->root()->type_availability->collection_projections[$family] ?? null;
+		$selected = $availability->collection_projections[$family] ?? null;
+		return isset($owner['values']) && ($selected['values'] ?? null) === $owner['values']
+			&& ($selected['keys'] ?? null) === ($owner['keys'] ?? null);
 	}
 
 	/** Only an adopted provider binds calls. Native and weak operations have separate entry points. */

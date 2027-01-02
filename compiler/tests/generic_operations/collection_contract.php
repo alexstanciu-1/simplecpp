@@ -46,7 +46,6 @@ if ($list?->key !== type_int64::instance() || $list->element !== type_string::in
 	|| $list->supports(collection_operation::append) || $list->supports(collection_operation::keyed)) {
 	throw new \RuntimeException('Expected independent list capabilities');
 }
-echo "Collection contract checks passed\n";
 
 $profile = ['bindings'=>['vector'=>'Pages'], 'requirements'=>['vector'=>[
 	'element_access'=>false, 'writable_iteration'=>false, 'projection'=>['values'=>'items'],
@@ -68,6 +67,11 @@ if ($availability->collection_access['vector'] !== 0) throw new \RuntimeExceptio
 
 // The Runtime 2 source-only catalog has no native table or retained vector adapters.
 if (type_registry::specialize('vector', type_registry::integer())) {
+	$native = authored_contract('struct Slot {public int $n;} $v vector<Slot>; $v[0]->n=1;');
+	if (!Collection_Roles::inline_write($native, $native->collection_element(), new type_availability())
+		|| Collection_Roles::inline_write($native, type_registry::integer(), new type_availability())) {
+		throw new \RuntimeException('Native nested storage lost its exact element');
+	}
 	$declarations = <<<'PHS'
 	function matrix<A,B>(int $n,const vector<vector<B>> &$rows):B where A:Element,B:Element {return $rows[0][0];}
 	function mapped<A,B>(int $n,const vector<B> &$values):vector<A> where A:Element,B:Element {$out vector<A>=[];return $out;}
@@ -102,3 +106,5 @@ if (type_registry::specialize('vector', type_registry::integer())) {
 		}
 	}
 }
+
+echo "Collection contract checks passed\n";
