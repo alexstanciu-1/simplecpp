@@ -1,6 +1,7 @@
 """BP01 exact reference probes. Use --baseline to replay the C08.8 gaps."""
 import argparse
 from pathlib import Path
+
 from support import reject_case, run_case
 
 
@@ -37,6 +38,12 @@ def program(case, mode):
     setup = SETUP
     location = '$s->rows[0]->n'
     observe = '$alias->rows[0]->n'
+    body = ACTIONS.get(case, '++$x;')
+    if case == 'F2Assign':
+        formal = ', T $next' if generic else ', int $next'
+        constraint = ' where T: Element' if generic else ''
+        argument = ', 11'
+        body = '$x=$next;'
     if case == 'F4E':
         setup += '$other=new Session(); $other->rows[]=$row;\n'
         argument = ', $other'
@@ -45,7 +52,6 @@ def program(case, mode):
     if case == 'F5':
         setup = '$v vector<int>=[10];'
         location = observe = '$v[0]'
-    body = ACTIONS.get(case, '++$x;')
     return ('' if case == 'F5' else SESSION) + f"""
 {prefix}function {name}{formal}): void{constraint} {{ {body} }}
 {setup}
@@ -61,7 +67,7 @@ def rejection(case, mode, baseline):
         return PROJECTED
     if baseline and case == 'F5':
         return STABLE
-    if baseline and case == 'F2' and mode == 'shared':
+    if baseline and case in ('F2', 'F2Assign') and mode == 'shared':
         return 'Cannot prove the selected element survives the call to bump()'
     return None
 
@@ -70,7 +76,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sdk', type=Path)
     parser.add_argument('--baseline', action='store_true')
-    cases = ('F2', *ACTIONS, 'F5')
+    cases = ('F2', 'F2Assign', *ACTIONS, 'F5')
     parser.add_argument('--case', choices=cases)
     parser.add_argument('--mode', choices=MODES)
     args = parser.parse_args()

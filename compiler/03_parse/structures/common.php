@@ -796,7 +796,7 @@ class ast_assignment_statement extends ast_storage_write implements local_scalar
 	public function observe_storage(Storage_Stability $proof): bool
 	{
 		return $this->binding !== null && $this->selected === null && $this->branches === null
-			&& Storage_Stability::plain($this->binding->type_def())
+			&& $proof->scalar($this->binding->type_def())
 			&& $proof->effect(storage_effect::write, $this->binding) && $this->observe_calculation($proof);
 	}
 
@@ -877,7 +877,7 @@ class ast_update_statement extends ast_storage_write
 	public function observe_storage(Storage_Stability $proof): bool
 	{
 		return $this->binding !== null && $this->selected === null && $this->branches === null
-			&& Storage_Stability::plain($this->binding->type_def())
+			&& $proof->scalar($this->binding->type_def())
 			&& $proof->effect(storage_effect::write, $this->binding);
 	}
 }

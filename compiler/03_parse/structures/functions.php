@@ -690,13 +690,18 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public function projection_body(?ast_function_declaration $caller = null): ?ast_function_body
 	{
 		$target = $this->implementation();
+		// A typed bridge has a concrete signature but the family still owns its executable body.
+		$declaration = $target instanceof ast_function_declaration ? $target : null;
+		if ($declaration?->shared_body && $this->function_symbol instanceof generic_call_binding) {
+			$target = $this->function_symbol;
+		}
 		if ($target instanceof generic_call_binding) {
 			$family = $target->generic_family->declaration();
 			if (!$family instanceof ast_function_declaration || !Storage_Stability::scalar_binding($target, $caller)) return null;
 			$body = $family->optional_body();
 			if ($body?->preserves_scalar_projection) return $body;
 		} else {
-			$body = $target instanceof ast_function_declaration ? $target->optional_body() : null;
+			$body = $declaration?->optional_body();
 			if ($body?->preserves_projection) return $body;
 		}
 		if (!$body?->projection_calls) return null;

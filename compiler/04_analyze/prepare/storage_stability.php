@@ -90,7 +90,7 @@ final class Storage_Stability
 	{
 		$slot = $argument->reference_origin();
 		if (!$argument->direct_local_read() || $slot === null || $slot->type_def() !== $type
-			|| !self::plain($type, $this->scalar_family)) return $this->effect(storage_effect::unknown);
+			|| !$this->scalar($type)) return $this->effect(storage_effect::unknown);
 		return $this->effect($mode === passing_mode::reference ? storage_effect::write : storage_effect::read, $slot);
 	}
 
@@ -98,6 +98,12 @@ final class Storage_Stability
 	public function publish(ast_function_body $owner, ?Dependency_Watches $dependencies): void
 	{
 		foreach ($this->calls as $call) $dependencies->projection_call($owner, $call);
+	}
+
+	/** A symbolic write is conditional on the caller proving all family arguments scalar. */
+	public function scalar(type_definition $type): bool
+	{
+		return self::plain($type, $this->scalar_family);
 	}
 
 	/** Disjoint ordinary locals cannot denote an enclosing collection or an escaped reference slot. */
@@ -108,7 +114,7 @@ final class Storage_Stability
 		if ($effect === storage_effect::write && $binding !== null) {
 			if ($this->interval === storage_interval::invocation && $this->protected === null
 				&& ($binding instanceof ast_parameter_declaration || $binding::class === ast_local_declaration::class)
-				&& self::plain($binding->type_def())) return true;
+				&& $this->scalar($binding->type_def())) return true;
 			if ($this->interval === storage_interval::iteration && $this->protected instanceof ast_writable_element) {
 				if ($binding === $this->protected->parent->key) return true;
 				if ($binding === $this->protected && !($this->live & Storage_Dependency::PAYLOAD)) return true;
@@ -135,7 +141,7 @@ final class Storage_Stability
 	/** A detached scalar value requires no authored retirement at the end of its scope. */
 	public function value(ast_expression $value): bool
 	{
-		return self::plain($value->type_def(), $this->scalar_family) ? $this->observe($value) : $this->effect(storage_effect::unknown);
+		return $this->scalar($value->type_def()) ? $this->observe($value) : $this->effect(storage_effect::unknown);
 	}
 
 	/** Only a callee summary may write the inline receiver itself. */

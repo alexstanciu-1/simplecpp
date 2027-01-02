@@ -118,3 +118,9 @@ The reviewed Phase B requirements supply the identifiers and source rules. Only 
 Run python3 -B compiler/tests/phase_b/{controls,traversal,borrows,boundaries}.py separately with the frozen SDK path and --baseline for borrows. The original slice reproduced four executions, two intended rejections and ten gaps (six borrows, three carrier formations and one adapter). The broader borrow set matched all 21 baseline expectations. The 18 boundary checks included nine executions, eight check/build rejections and one build-only failure for explicit builder movement. Direct symbolic Integer output failed in both policies. Cast controls worked. Successful programs passed opt-18 verification.
 
 The two-to-100 call edit retained both generic publications. A bad body edit followed by repair matched fresh LLVM. Visit counts were 1/3/2 for twice and 1/2/2 for relay (statements, expressions, lookups). Convention attempts still need separate instrumentation. The existing 60-signature snapshot compared byte-for-byte equal.
+
+## BP01.1 · Conditional scalar writes
+
+A concrete bridge had a signature but its shared family owned the prepared body. Projection validation now follows that binding. Scalar assignments and updates consult the current proof's conditional scalar assumptions. F2 and F2Assign each stored 11 in ordinary, shared and explicit modes. The latter uses Element and derives scalar evidence from the actual binding. The family check still conservatively requires every binder to be scalar, including an unused managed binder. Keep B01 open for this case.
+
+The F2 edit fixture matched fresh compilation through unsafe replacement, restoration, deletion and repair in each mode. The strict expression and type scans, stage composition, storage observers, retirement inventory and 60-signature baseline passed. The retirement inventory now recognizes Phase B identifiers and accounts for the B00 publication probe.
