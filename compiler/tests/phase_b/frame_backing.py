@@ -55,6 +55,8 @@ def trace_frame(ir: str, expected: str, trace: str, *, all_units: bool = False,
                               'declare ptr @scratch_malloc(i64)\ndeclare void @scratch_free(ptr)')
             app = app.replace('%heap = call ptr @malloc(i64 %bytes)', '%heap = call ptr @scratch_malloc(i64 %bytes)')
             app = app.replace('call void @free(ptr %frame.final)', 'call void @scratch_free(ptr %frame.final)')
+            app = app.replace('%frame.fixed = call ptr @malloc(', '%frame.fixed = call ptr @scratch_malloc(')
+            app = app.replace('call void @free(ptr %frame.fixed)', 'call void @scratch_free(ptr %frame.fixed)')
             path = folder / f'unit-{i}.ll'
             path.write_text(app)
             subprocess.run(['opt-18', '-passes=verify', '-disable-output', path], check=True, timeout=30)

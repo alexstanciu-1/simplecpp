@@ -128,6 +128,9 @@ trait Storage_Requirements
 			$slot = Physical_Storage::binding_position($s->type_def(), $this->binders);
 			if ($slot === null) return Generic_Routes::decline($s, 'element.local_binding', __METHOD__, __LINE__);
 			$this->record->snapshot($slot);
+			if ($s->initialization() === value_conversion::identity && !$s->type_def()->promises(Generic_Capabilities::INTEGER)
+				&& shared_scratch::named_stage_source($s->initializer, $this->binders))
+				$this->record->backing($s->type_def(), $this->binders, acquired: true);
 			$this->scratch->reserve();
 			if (!$this->record->require_type($s->type_def(), $this->binders)) return Generic_Routes::decline($s, 'element.local_provider', __METHOD__, __LINE__);
 			return $this->delivery($s->initializer);

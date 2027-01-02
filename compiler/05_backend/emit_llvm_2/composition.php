@@ -336,6 +336,11 @@ IR;
 	/** Payload cleanup has completed before the shared delivery block releases its backing. */
 	private function release_scratch(): string
 	{
+		if ($this->function->scratch_frame?->offsets) {
+			$release = $this->external('release');
+			return "  br i1 %frame.ready, label %frame.release, label %frame.done\nframe.release:\n"
+				. "  call $release(ptr %frame.fixed)\n  br label %frame.done\nframe.done:\n";
+		}
 		if (!$this->function->scratch_frame?->stages) return '';
 		$release = $this->external('release');
 		return "  %frame.final = load ptr, ptr %frame.owner\n"

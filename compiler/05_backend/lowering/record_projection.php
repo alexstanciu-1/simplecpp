@@ -338,7 +338,8 @@ final class record_projection
 		if (!$dynamic) return;
 		$count = array_sum($dynamic);
 		$fixed = max(0, $places - $count) * Generic_Capabilities::SLOT_BYTES;
-		$limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
+		// An independent slot retains its fixed stride even when the frame already needs heap storage.
+		$limit = max(Generic_Capabilities::SLOT_BYTES, intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8);
 		// Independent descriptor maxima need not occur at the same binding. Keep the
 		// sum as a requirement instead of partitioning it into equal per-slot quotas.
 		$paired = array_intersect_assoc($dynamic, $this->backings);

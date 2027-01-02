@@ -79,7 +79,7 @@ final class Generic_Routes
 			default => null,
 		};
 		// Resource failures include concrete capacity evidence after the declaration location.
-		if (($code === 'plan.record_provider' || $code === 'element.record_scratch')
+		if ($code === 'plan.record_provider'
 			&& preg_match('/^(.+:\d+:\d+) via (.+)$/sD', $detail, $parts)) {
 			[, $detail, $explanation] = $parts;
 		}

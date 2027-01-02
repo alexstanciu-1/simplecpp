@@ -275,7 +275,7 @@ final class shared_scratch
 
 	/** A direct call may construct the slot after evaluating its named operands in source order.
 	 * @param array<int|string,type_definition> $binders */
-	private static function named_stage_source(ast_expression $value, array $binders): bool
+	public static function named_stage_source(ast_expression $value, array $binders): bool
 	{
 		if ($value::class === ast_name_expression::class) return $value->local_binding() instanceof ast_local_binding;
 		if ($value::class !== ast_call_expression::class || $value->receiver !== null || !$value->has_direct_signature()

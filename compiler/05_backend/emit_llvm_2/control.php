@@ -155,6 +155,11 @@ trait Llvm2_Control
 					throw new \LogicException("Stale scratch slot $place->name");
 				}
 				if ($staged) continue;
+				if ($frame->offsets) {
+					$offset = $frame->offsets[$place->name];
+					$text .= "  %$place->name = getelementptr i8, ptr %frame.fixed, i64 $offset\n";
+					continue;
+				}
 				if ($dynamic) {
 					// Caller qualification bounds the physical stride. Reserve once outside any source loop.
 					$text .= "  %$place->name.width = load i64, ptr %$id, align 8\n";

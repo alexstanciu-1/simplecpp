@@ -21,7 +21,7 @@ trait Llvm2_Storage
 	#[Produces(Contract::LLVM_IR)]
 	private function reusable_scratch(scalar_function $fn, scratch_frame $frame): string
 	{
-		if (($fn->signature->shared || $fn->lexical_storage) && $frame->reserved > Generic_Capabilities::FRAME_BYTES) {
+		if (($fn->signature->shared || $fn->lexical_storage) && $frame->reserved > Generic_Capabilities::FRAME_BYTES && !$frame->offsets) {
 			throw new \LogicException('Unqualified shared scratch frame');
 		}
 		$text = $this->staged_scratch($frame);
@@ -43,7 +43,9 @@ trait Llvm2_Storage
 					$width = "$id.max";
 				}
 			}
-			$text .= "  $base = alloca i8, i64 $width, align 8\n";
+			$text .= $frame->offsets
+				? "  $base = getelementptr i8, ptr %frame.fixed, i64 {$frame->offsets[$backing]}\n"
+				: "  $base = alloca i8, i64 $width, align 8\n";
 			foreach ($members as $name => $descriptor) {
 				if (($fn->scratch_backing[$name] ?? null) !== $backing || ($remaining[$name] ?? null) !== $backing
 					|| !isset($fn->forwarded_storage[$name]) || ($fn->forwarded_storage[$name] !== $descriptor)
@@ -63,11 +65,17 @@ trait Llvm2_Storage
 	/** Reserve aligned offsets once. Bounded descriptor widths make every padded prefix sum representable. */
 	private function staged_scratch(scratch_frame $frame): string
 	{
-		if (!$frame->stages) return '';
-		$limit = (intdiv(PHP_INT_MAX, count($frame->stages)) & -8);
+		$prefix = $frame->offsets ? $frame->reserved : 0;
+		if (!$frame->stages) {
+			if (!$prefix) return '';
+			$allocate = $this->external('allocate');
+			return "  %frame.fixed = call $allocate(i64 $prefix)\n"
+				. "  %frame.ready = icmp ne ptr %frame.fixed, null\n" . $this->guard('%frame.ready', 'allocation_failed');
+		}
+		$limit = intdiv(PHP_INT_MAX - $prefix, count($frame->stages)) & -8;
 		$budget = Generic_Capabilities::FRAME_BYTES - $frame->reserved;
 		$text = '';
-		$total = '0';
+		$total = (string)$prefix;
 		$valid = 'true';
 		$widths = [];
 		foreach ($frame->stages as $backing => $members) {
@@ -100,8 +108,14 @@ trait Llvm2_Storage
 				. "  $base.end = add i64 $total, $base.aligned\n";
 			$total = "$base.end";
 		}
-		return $text . "  %frame.bytes = select i1 $valid, i64 $total, i64 0\n"
-			. "  %frame.stack = icmp ule i64 %frame.bytes, $budget\n"
+		$text .= "  %frame.bytes = select i1 $valid, i64 $total, i64 0\n";
+		if ($prefix) {
+			$stage = $this->scratch_storage();
+			return $text . "  %frame.owner = alloca ptr, align 8\n  store ptr null, ptr %frame.owner\n"
+				. "  %frame.fixed = call ptr $stage(ptr %frame.owner, i64 %frame.bytes, i64 0)\n"
+				. "  %frame.ready = icmp ne ptr %frame.fixed, null\n" . $this->guard('%frame.ready', 'allocation_failed');
+		}
+		return $text . "  %frame.stack = icmp ule i64 %frame.bytes, $budget\n"
 			. "  %frame.local = select i1 %frame.stack, i64 %frame.bytes, i64 0\n"
 			. "  %frame.backing = alloca i8, i64 %frame.local, align 8\n"
 			. "  %frame.initial = select i1 %frame.stack, ptr %frame.backing, ptr null\n"

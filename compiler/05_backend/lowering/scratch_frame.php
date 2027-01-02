@@ -21,7 +21,9 @@ final class scratch_frame
 	public private(set) array $stages;
 	/** @var array<string,string> Reverse map for constant-time commit alias verification. */
 	private array $stage_backing = [];
-	/** Independent stack bytes outside the dynamic frame. */
+	/** @var array<string,int> Offsets in the fixed prefix when independent reservations alone require heap storage. */
+	public private(set) array $offsets /** array<string,int> */;
+	/** Independent bytes outside the dynamic part of the frame. */
 	public private(set) int $reserved /** uint64 */;
 
 	/** CONSTRUCTOR */
@@ -30,16 +32,18 @@ final class scratch_frame
 	 * @param string[] $reused
 	 * @param array[] $slots
 	 * @param array[] $stages
+	 * @param array<string,int> $offsets
 	 */
 	public function __construct(array $groups /** array<string,array{array<int,?string>,array<string,string>}> */,
 		array $reused /** array<string,string> */, array $slots /** array<string,array{?string,int,bool,bool}> */, int $reserved /** uint64 */,
-		array $stages /** array<string,array<string,string>> */ = [])
+		array $stages /** array<string,array<string,string>> */ = [], array $offsets /** array<string,int> */ = [])
 	{
 		$this->groups = $groups;
 		$this->reused = $reused;
 		$this->slots = $slots;
 		$this->reserved = $reserved;
 		$this->stages = $stages;
+		$this->offsets = $offsets;
 		foreach ($stages as $backing => $members) {
 			if (!$members || isset($groups[$backing])) throw new \LogicException("Invalid staged backing $backing");
 			foreach ($members as $slot => $descriptor) {
@@ -120,12 +124,28 @@ final class Scratch_Planning
 		// Only consumed multiplicities draw on the binding's joint allowance.
 		if ($record && $remaining !== $record->joint)
 			$reserved += $record->joint_bytes - array_sum($remaining) * Generic_Capabilities::SLOT_BYTES;
-		if (($plan || $fn->lexical_storage) && $reserved > Generic_Capabilities::FRAME_BYTES) {
+		$offsets = [];
+		if ($record && $reserved > Generic_Capabilities::FRAME_BYTES) {
+			// Fixed moves are not acquisition sites. Bind all their addresses at entry, before any move or unwind.
+			$offset = 0;
+			foreach ($groups as $name => [$widths]) {
+				$width = Generic_Capabilities::SLOT_BYTES;
+				foreach ($widths as $descriptor) $width = max($width, $fn->scratch_bytes($descriptor));
+				$offsets[$name] = $offset;
+				$offset += $width;
+			}
+			foreach ($slots as $name => [, $limit, $staged]) {
+				if ($staged) continue;
+				$offsets[$name] = $offset;
+				$offset += $limit;
+			}
+			if ($offset !== $reserved) throw new \LogicException('Unbalanced fixed scratch layout');
+		} elseif (($plan || $fn->lexical_storage) && $reserved > Generic_Capabilities::FRAME_BYTES) {
 			throw new \LogicException("Internal shared scratch plan mismatch in {$fn->signature->name}: "
 				. "lowered backing requires $reserved bytes, budget " . Generic_Capabilities::FRAME_BYTES
 				. " bytes after cleanup-region reuse");
 		}
-		return new scratch_frame($groups, $reused, $slots, $reserved, $stages);
+		return new scratch_frame($groups, $reused, $slots, $reserved, $stages, $offsets);
 	}
 
 	/** @return array<string,array<string,array{?string,int,string}>> */

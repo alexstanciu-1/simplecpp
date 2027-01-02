@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-from policy import check as diagnostic
+from shared_frame_widths import scratch_slots
 from shared_cases import Probe, comparisons
 from shared_comparisons import check
 from shared_owned_record_arguments import FIELDS, FILENAME, INIT
@@ -23,7 +23,7 @@ class Frame:
 
 def buffers():
     # A 128-element int buffer uses 1032 bytes including its tag and padding.
-    # One fits in the shared frame. Two simultaneous copies exceed 2048 bytes.
+    # One fits in the shared frame. Two simultaneous copies need heap storage.
     for name, extent, body, output, calls in (
         ('control', 128, 'return leaf<T>($a);', '2', 1),
         ('small', 2, '$r=leaf<T>($a);return $r+leaf<T>($a);', '4', 2),
@@ -65,10 +65,10 @@ def scopes():
         return $r;
     """
     retained = '$x Box<T>=$a;$y Box<T>=$b;return leaf<T>($x)*10+leaf<T>($y);'
-    for name, extent, body, copies, error in (
-        ('scoped', 128, scoped, 1, None),
-        ('retained', 120, retained, 2, None),
-        ('oversized', 128, retained, 2, 'plan.record_provider'),
+    for name, extent, body, copies in (
+        ('scoped', 128, scoped, 1),
+        ('retained', 120, retained, 2),
+        ('oversized', 128, retained, 2),
     ):
         source = f'data struct Box<X> {{public buffer<X,{extent}> $nodes;}}' + """
             function leaf<U>(const Box<U> &$x):int where U:Integer {return $x->nodes->initialized_count();}
@@ -78,7 +78,7 @@ def scopes():
             $v->construct_next(3);$b Box<int>={nodes:$v};
             echo probe<int>($a,$b),"|",$a->nodes->initialized_count(),"|",$b->nodes->initialized_count();
         """
-        for case in comparisons('relay', source, [Probe(name, body, '12|1|2', shared_error=error)],
+        for case in comparisons('relay', source, [Probe(name, body, '12|1|2')],
                                 parameters='Box<T> $a,Box<T> $b', main=main):
             yield case, Frame(2, 1032 if extent == 128 else 968, copies=copies)
 
@@ -117,32 +117,16 @@ def managed():
 def fixed_slots():
     # Keep both fields of every local alive until the last copy has succeeded.
     source = 'data struct CompilationUnit<X> {' + FIELDS + '} '
-    for n, error in ((42, None), (43, 'element.record_scratch')):
+    for n in (42, 43):
         locals_ = ''.join(f'$x{i} CompilationUnit<T>=$a;' for i in range(n))
         reads = '+'.join(f'count($x{i}->nodes)' for i in range(n))
-        probe = Probe('slots_' + str(n), locals_ + 'return ' + reads + ';', str(n), shared_error=error)
+        probe = Probe('slots_' + str(n), locals_ + 'return ' + reads + ';', str(n))
         for case in comparisons('slots', source, [probe], parameters='CompilationUnit<T> $a',
                                 main=INIT + 'echo probe<int>($a);'):
             yield case, None
 
 
 CASES = (*buffers(), *scopes(), *managed(), *fixed_slots())
-
-
-def verify_capacity(folder, sdk, case):
-    error = diagnostic(folder, sdk, case.source)
-    # Both the concrete call and the original declaration must identify the failed binding.
-    if case.reason == 'plan.record_provider':
-        expected = (r'Unavailable descriptor for probe<T=int64> because 2 reserved snapshots plus 48 fixed bytes '
-                    r'require 2112 bytes, exceeding the 2048-byte shared frame')
-    else:
-        expected = (r'Unavailable shared implementation for probe<T=int64> because 86 scratch slots '
-                    r'require at least 2064 bytes, exceeding the 2048-byte shared frame')
-    location = r'.*main\.phs:\d+:\d+'
-    match = re.fullmatch(location + ': ' + expected + r' \(' + re.escape(case.reason) + ' at ' + location + r'\)\n', error)
-    if not match or any(folder.rglob('*.ll')):
-        raise AssertionError(f'Expected a source-located capacity failure before emission, got {error}')
-
 
 
 def verify_frame(folder, frame):
@@ -159,10 +143,7 @@ def verify_frame(folder, frame):
     for value, formal in re.findall(r'(%[-.\w]+) = load i64, (ptr %[-.\w]+),', body):
         if formal in bindings and bindings[formal][4:] in descriptors:
             widths[value] = int(descriptors[bindings[formal][4:]])
-    slots = {}
-    for slot, fixed, size in re.findall(r'(%[-.\w]+) = alloca (?:\[(\d+) x i8\]|i8, i64 ([-.%\w]+)), align 8', body):
-        slots[slot] = int(fixed or size) if fixed or size.isdigit() else widths[size]
-    aliases = dict(re.findall(r'(%[-.\w]+) = getelementptr i8, ptr (%[-.\w]+), i64 0', body))
+    slots, aliases = scratch_slots(body, widths)
     calls = re.findall(r'call i64 @fn_g\.leaf\(([^)]*)\)', body)
     if len(calls) != frame.calls:
         raise AssertionError(f'Expected {frame.calls} leaf calls, found {len(calls)}')
@@ -177,7 +158,7 @@ def verify_frame(folder, frame):
     expected = [frame.width] * (frame.fields * frame.copies)
     if used != slots.keys() or sorted(slots.values()) != expected:
         raise AssertionError(f'Expected {expected} backing bytes, got {slots} with leaf inputs {used}')
-    print(f'  {len(used)} backings, {sum(slots.values())} bytes')
+    print(f'  {len(used)} regions, {sum(slots.values())} bytes')
 
 
 if __name__ == '__main__':
@@ -192,9 +173,6 @@ if __name__ == '__main__':
             continue
         print(case.name, case.mode, flush=True)
         with TemporaryDirectory(prefix='shared-frame-') as tmp:
-            if case.reason:
-                verify_capacity(Path(tmp), args.sdk.resolve(), case)
-                continue
             check(Path(tmp), args.sdk.resolve(), case, probe_only=True)
             if case.shared_count and frame:
                 verify_frame(Path(tmp), frame)
