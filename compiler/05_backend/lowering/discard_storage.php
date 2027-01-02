@@ -68,19 +68,14 @@ trait Lowered_Effects
 			$left = $site->left;
 			$type = $left->type_def();
 			if ($lookup = prepared_map_lookup::immediate_for($site)) {
-				$owner = $lookup->probe->receiver_access === record_access::checked_inline
-					? $this->checked_record_payload($lookup->probe->receiver) : $this->inline_receiver($lookup->probe->receiver);
-				$position = $this->bound_call($lookup->probe, $this->published_direct_signature($lookup->probe), null, $owner);
+				[$owner, $position] = $this->map_probe($lookup->probe, false);
 				$this->branch_absent($position, $fallback);
 				$storage = carrier_storage::of($type);
 				if ($no === null && $storage === null) {
 					$this->jump($done);
 					return;
 				}
-				$buffer = $lookup->values->type_def();
-				$slot = $this->function->temporary_place($this->sequence_type($buffer));
-				$values = $this->function->field($owner, $lookup->values->short_name);
-				$this->sequence_op(sequence_action::select, $buffer, $values, $slot, $this->function->define(scalar_opcode::add, [$position, -1]));
+				$slot = $this->map_value_slot($lookup, $owner, $this->map_offset($position, null));
 				if ($storage === carrier_storage::aggregate) $slot = $this->optional_record_parts($slot);
 			} elseif ($left instanceof ast_index_expression && $left->coalescing_lookup !== null) {
 				$table = $left->receiver->type_def();

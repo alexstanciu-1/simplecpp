@@ -240,7 +240,7 @@ trait Element_Collections
 		$this->function->instructions[] = $found;
 		if ($lookup) {
 			$id = spl_object_id($lookup->read->arguments[0]);
-			$this->locals[$id] = $this->function->define(scalar_opcode::add, [$position, -1]);
+			$this->locals[$id] = $this->map_offset($position, null);
 			$this->element_construct($out, $lookup->read);
 			unset($this->locals[$id]);
 		}

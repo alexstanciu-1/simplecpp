@@ -36,6 +36,14 @@ function vector_provider(string $origin, int $grants = 0): type_definition
 /** Withdraw each lifetime obligation from the actual provider's proof, preserving the original declaration. */
 function check_element(string $origin, type_definition $type): void
 {
+	$contract = Collection_Roles::contract($type);
+	$route = $origin === 'metadata' ? collection_dispatch::intrinsic : collection_dispatch::method;
+	if ($contract?->dispatch !== $route || $contract->key !== type_registry::integer()
+		|| $contract->element !== type_registry::integer() || !$contract->supports(collection_operation::positional)
+		|| !$contract->supports(collection_operation::replace) || !$contract->supports(collection_operation::append)
+		|| $contract->supports(collection_operation::keyed) || $contract->supports(collection_operation::insert)) {
+		throw new \RuntimeException("Different public list contract for $origin");
+	}
 	$life = Physical_Storage::lifetime($type);
 	if (!$type->supports_all(Generic_Capabilities::ELEMENT) || !$life || !Generic_Capabilities::element_storage($type, $life)
 		|| !Element_Provider::borrow($type) || Element_Provider::fixed_slot($type) !== ($origin === 'metadata')

@@ -24244,17 +24244,8 @@
         ],
         [
           "Preparation_Collections::prepare_index_read",
-          "context",
-          {
-            "parent": 1
-          }
-        ],
-        [
-          "Preparation_Collections::prepare_index_read",
           "dispatch",
           {
-            "ast_binary_expression": 1,
-            "ast_isset_expression": 1,
             "ast_nullsafe_member": 1
           }
         ],
@@ -40871,6 +40862,53 @@
           {
             "ast_collection_call": 1,
             "ast_foreach_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/collection_contract.php",
+      "category": "contract",
+      "reason": "Derive selection intent from the original index occurrence and reuse its prepared key probe without reevaluating either operand.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_collection_contracts.py",
+      "sites": [
+        [
+          "collection_index_intent::of",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "collection_index_intent::of",
+          "dispatch",
+          {
+            "ast_binary_expression": 1,
+            "ast_isset_expression": 1
+          }
+        ],
+        [
+          "collection_index_intent::of",
+          "typed",
+          {
+            "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/hashes.php",
+      "category": "contract",
+      "reason": "Derive selection intent from the original index occurrence and reuse its prepared key probe without reevaluating either operand.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_collection_contracts.py",
+      "sites": [
+        [
+          "Lowered_Hashes::map_probe",
+          "typed",
+          {
+            "ast_collection_call": 1
           }
         ]
       ]

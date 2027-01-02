@@ -41,6 +41,31 @@ CASES = (
         Probe('words', '$a vector<int>=[4,2];' + UPDATE, 'KR45'),
         Probe('entries', '$a hash<int,int>=[0=>4,1=>2];' + UPDATE, 'KR45'),
     ]),
+    *comparisons('presence', EFFECTS + '''
+        function selected(int $i):int {echo "K",$i;return $i;}
+    ''', [
+        Probe('nullable_lookup', '''
+            $a hash<?int,int>=[1=>null,2=>0];
+            echo $a->has(1),isset($a[1]),"|",$a->has(3),isset($a[3]),"|";
+            echo ($a[selected(1)]??amount()),"|",($a[selected(2)]??amount()),"|",($a[selected(3)]??amount()),"|";
+            return count($a);
+        ''', 'truefalse|falsefalse|K1R3|K20|K3R3|2'),
+    ]),
+    *comparisons('bounds', EFFECTS, [
+        Probe('missing_entry', '$a hash<int,int>=[0=>4];$a[key()]+=amount();return 9;', 'K',
+              runtime_fault='hash_missing_key'),
+        Probe('past_end', '$a vector<int>=[4];$a[key()]+=amount();return 9;', 'K',
+              runtime_fault='sequence_index_out_of_range'),
+    ]),
+    *comparisons('alias', EFFECTS + '''
+        function erase(hash<int,int> &$other):int {echo "E";$other->remove(1);return 3;}
+    ''', [
+        # Removing the selected entry can move its neighbour into the original slot.
+        Probe('removed_entry', '$a[key()]+=erase($b);return 9;', 'KE|1|8', runtime_fault='hash_missing_key'),
+    ], parameters='hash<int,int> &$a,hash<int,int> &$b,T $z', main='''
+        $a hash<int,int>=[1=>2,2=>8];
+        try {echo probe<int>($a,$a,2);} finally {echo "|",count($a),"|",$a[2];}
+    '''),
     *comparisons('symbolic', EFFECTS, [
         Probe('binding', '$a[key()]++;return (int)$a[1];', 'K3|43'),
     ], parameters='vector<T> &$a,T $z',

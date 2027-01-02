@@ -188,9 +188,16 @@ final class Collection_Roles
 		return true;
 	}
 
-	/** Bind the checked adoptions by name. Only public promises contribute to their closure. */
+	/** Bind public operations independently of storage grants. Intrinsics keep their own key and result rules. */
 	public static function contract(type_definition $type): ?collection_contract
 	{
+		if ($type instanceof native_index_storage_type) {
+			if (!$type->supports_standard_projection()) return null;
+			$key = $type->collection_key();
+			$operations = Generic_Capabilities::observations($type) & ~Generic_Capabilities::WRITABLE_ITERATION;
+			$operations |= $key === null ? Generic_Capabilities::POSITIONAL : Generic_Capabilities::MAP;
+			return new collection_contract(collection_dispatch::intrinsic, $type->collection_element(), $key ?? type_registry::integer(), $operations);
+		}
 		// Weak caches expose live locks instead of the backing map's indexed values.
 		$roles = self::of($type);
 		if (!$roles || $type->application?->weak_cache) return null;
@@ -202,7 +209,7 @@ final class Collection_Roles
 		}
 		$element = $arguments[$roles[array_key_first($roles)][0]];
 		$index = $key === 'int' ? type_registry::integer() : ($arguments[$key] ?? null);
-		return new collection_contract($element, $index, $operations);
+		return new collection_contract(collection_dispatch::method, $element, $index, $operations);
 	}
 
 	/** Private provider operations require both a bound standard declaration and the requested roles. */

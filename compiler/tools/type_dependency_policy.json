@@ -25074,7 +25074,7 @@
                     "Collection_Roles::contract",
                     "registry",
                     {
-                        "type_registry::integer": 1
+                        "type_registry::integer": 2
                     }
                 ]
             ]

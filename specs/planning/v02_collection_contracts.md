@@ -99,3 +99,19 @@ result. A fixed projected read rejected it. One-byte and 24-byte reads
 retained distinct physical descriptors. Checkout qualification covered all
 three origins and withheld grants. Staged LLVM checks, three symbolic
 comparisons, collection edits, IR, signatures and strict gates passed.
+
+## C05.5 Share indexed intent, checked map probes and payload presence
+
+Native storage and adopted methods publish associated types through the
+same contract. Intrinsics keep their key conversion and result checks.
+Coalescing a value is distinct from selecting a writable slot. Map lookup,
+discarded coalescing, payload presence and weak lookup now share checked
+probe or hit handling. C04 remains responsible for storage conflicts.
+
+Fifteen comparisons covered nullable hit, absent key, zero, strict bounds,
+removal through an alias and a symbolic vector. The displaced neighbor stayed
+unchanged. Six retained edits changed an authored method, removed the
+required method or role and repaired both failures. The unchanged caller
+kept its AST. Diagnostics and output matched fresh builds, distinct LLVM
+modules verified, and idle runs did no work. All three publication origins,
+first conflicts, effect inventory, signature, visit, IR and strict gates passed.

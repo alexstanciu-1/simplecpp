@@ -13,10 +13,8 @@ namespace scpp\compiler;
 #[MigrationPending('M12')]
 trait Preparation_Collections
 {
-	/**
-	 * Prepare the key after its receiver has been selected and any required borrow has begun.
-	 * Stage 3. Share key conversion and result use for concrete and promised index operations.
-	 */
+	/** Select the receiver first, then prepare the key once through the selected provider. */
+	#[Migrated('M12')]
 	#[Action('collection_access')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_COLLECTION)]
@@ -32,15 +30,14 @@ trait Preparation_Collections
 		}
 		$contract = Collection_Roles::contract($type);
 		if (($syntax::class === ast_index_expression::class || $syntax instanceof ast_destructure_read)
-			&& ($contract?->supports(collection_operation::positional) || $contract?->supports(collection_operation::keyed))) {
-			$probe = $syntax->parent;
-			$isset = $probe instanceof ast_isset_expression && !$probe->success_query;
-			$coalesce = !$use->selects_slot() && $probe instanceof ast_binary_expression && $probe->operator === binary_operator::coalesce && $probe->left === $syntax;
+			&& $contract?->reads_by_method()) {
+			$intent = collection_index_intent::of($syntax, $use);
 			$projection = $type->collection_projection($syntax->root()->type_availability);
 			$element = $contract->element;
 			if (Collection_Roles::standard($type, Generic_Capabilities::MAP) && $syntax->source()->flavor === flavor::php
-				&& ($coalesce || ($isset && Resolved_Value::allows_absence($element)))) {
-				$direct = $coalesce && (($projection['direct_coalesce'] ?? false) || $element instanceof stored_callable_source)
+				&& ($intent === collection_index_intent::coalesce
+					|| ($intent === collection_index_intent::presence && Resolved_Value::allows_absence($element)))) {
+				$direct = $intent === collection_index_intent::coalesce && (($projection['direct_coalesce'] ?? false) || $element instanceof stored_callable_source)
 					&& !Resolved_Value::allows_absence($element);
 				$lookup = $this->map_lookup($syntax, $syntax->receiver, $syntax->index, $initializing, $direct);
 				$view = new ast_collection_call($syntax->start, $syntax->end, 'map_lookup', null, [$syntax->receiver, $syntax->index]);
@@ -48,12 +45,9 @@ trait Preparation_Collections
 				$view->settle_runtime($lookup);
 				$syntax->select_collection_call($view);
 				$syntax->settle_element($lookup->return_type_def());
-			} elseif ($isset && ($presence = $projection['presence'] ?? null)
-				&& !Resolved_Value::allows_absence($element)) {
+			} elseif ($intent === collection_index_intent::presence
+				&& ($presence = $contract->presence_method($projection['presence'] ?? null)) !== null) {
 				$this->collection_call($syntax, $syntax->receiver, $presence, [$syntax->index], $initializing);
-				$syntax->settle_element($element);
-			} elseif ($contract->supports(collection_operation::keyed) && $isset) {
-				$this->collection_call($syntax, $syntax->receiver, 'has', [$syntax->index], $initializing);
 				$syntax->settle_element($element);
 			} else $syntax->settle_element($this->collection_call($syntax, $syntax->receiver, 'at', [$syntax->index], $initializing)->type_def());
 			if ($syntax instanceof ast_destructure_read) $this->destructure_read($syntax, $type);

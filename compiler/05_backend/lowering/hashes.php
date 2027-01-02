@@ -336,22 +336,37 @@ trait Lowered_Hashes
 		$this->function->define(scalar_opcode::hash_append, [$table, $value]);
 	}
 
+	/** Evaluate a prepared key once. Only a presence test can skip it for an absent receiver.
+	 * @return array{scalar_place,int|string} */
+	private function map_probe(ast_collection_call $probe, bool $presence): array
+	{
+		$receiver = $probe->receiver;
+		$checked = $probe->receiver_access === record_access::checked_inline;
+		if ($presence && $checked) {
+			$slot = $this->optional_collection_receiver($receiver);
+			return [$slot->payload, $this->optional_provider_probe($probe, $slot)];
+		}
+		$owner = $checked ? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver);
+		return [$owner, $this->bound_call($probe, $this->published_direct_signature($probe), null, $owner)];
+	}
+
+	/** Consume a live ordinal immediately after the hit. No user operation may intervene. */
+	private function map_value_slot(prepared_map_lookup $lookup, scalar_place $owner, int|string $index /** int64|string */): scalar_place
+	{
+		$type = $lookup->values->type_def();
+		$values = $this->function->field($owner, $lookup->values->short_name);
+		$slot = $this->function->temporary_place($this->sequence_type($type));
+		$this->sequence_op(sequence_action::select, $type, $values, $slot, $index);
+		return $slot;
+	}
+
 	/** Use the prepared copied lookup once. An absent key leaves the returned carrier empty. */
 	private function map_read(prepared_map_lookup $lookup, scalar_place $out, bool $presence = false, ?\Closure $fallback = null): void
 	{
 		$this->begin_flow();
 		$this->scoped(function () use ($lookup, $out, $presence, $fallback) {
-			$receiver = $lookup->probe->receiver;
-			$checked = $lookup->probe->receiver_access === record_access::checked_inline;
-			$this->declarations->require_generic_layout($receiver->member_type());
-			if ($presence && $checked) {
-				$slot = $this->optional_collection_receiver($receiver);
-				$owner = $slot->payload;
-				$position = $this->optional_provider_probe($lookup->probe, $slot);
-			} else {
-				$owner = $checked ? $this->checked_record_payload($receiver) : $this->inline_receiver($receiver);
-				$position = $this->bound_call($lookup->probe, $this->published_direct_signature($lookup->probe), null, $owner);
-			}
+			$this->declarations->require_generic_layout($lookup->probe->receiver->member_type());
+			[$owner, $position] = $this->map_probe($lookup->probe, $presence);
 			$hit = $this->label('found');
 			$miss = $this->label('missing');
 			$done = $this->label('lookup_done');
@@ -368,20 +383,14 @@ trait Lowered_Hashes
 			$this->function->instructions[] = $hit;
 			$this->scoped(function () use ($lookup, $position, $owner, $out, $presence) {
 				$read = $lookup->read;
-				$index = $this->function->define(scalar_opcode::add, [$position, -1]);
+				$index = $this->map_offset($position, null);
 				if ($lookup->erase_expired !== null) {
 					$this->lock_cache_entry($lookup, $owner, $index, $out);
 					return;
 				}
 				if ($presence) {
-					// The provider returned a live ordinal. No user operation intervenes before this observation.
-					$type = $lookup->values->type_def();
-					$values = $this->function->field($owner, $lookup->values->short_name);
-					$slot = $this->function->temporary_place($this->sequence_type($type));
-					$this->sequence_op(sequence_action::select, $type, $values, $slot, $index);
-					$this->function->store($out, $this->slot_presence(
-						self::record_carrier($read->type_def()) ? $this->optional_record_parts($slot) : $slot,
-						carrier_storage::of($read->type_def())));
+					$slot = $this->map_value_slot($lookup, $owner, $index);
+					$this->function->store($out, $this->entry_payload_presence($slot, carrier_storage::of($read->type_def())));
 					return;
 				}
 				$id = spl_object_id($read->arguments[0]);
@@ -419,10 +428,7 @@ trait Lowered_Hashes
 	/** Consume one prepared position. Expiry removes that slot without searching or copying its key again. */
 	private function lock_cache_entry(prepared_map_lookup $lookup, scalar_place $owner, int|string $index, scalar_place $out): void
 	{
-		$type = $lookup->values->type_def();
-		$values = $this->function->field($owner, $lookup->values->short_name);
-		$weak = $this->function->temporary_place($this->sequence_type($type));
-		$this->sequence_op(sequence_action::select, $type, $values, $weak, $index);
+		$weak = $this->map_value_slot($lookup, $owner, $index);
 		$selected = $this->lock_weak_slot($weak);
 		$expired = $this->label('expired');
 		$deliver = $this->label('deliver_lock');

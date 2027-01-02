@@ -241,12 +241,18 @@ trait Lowered_Collections
 				$type instanceof owned_callable_type => $this->slot_presence($slot, carrier_storage::owner),
 				$entry->collection_call?->name === 'has' => 1,
 				$storage === null => $this->native_carrier_presence($entry, $slot),
-				default => $this->slot_presence($storage === carrier_storage::aggregate ? $this->optional_record_parts($slot) : $slot, $storage),
+				default => $this->entry_payload_presence($slot, $storage),
 			};
 			$this->function->store($out, $presence);
 		});
 		if ($done) $this->function->instructions[] = $done;
 		return $this->function->load($out);
+	}
+
+	/** A successful key probe does not establish the presence of a nullable payload. */
+	private function entry_payload_presence(scalar_place $slot, carrier_storage $storage): string
+	{
+		return $this->slot_presence($storage === carrier_storage::aggregate ? $this->optional_record_parts($slot) : $slot, $storage);
 	}
 
 	private function branch_absent(scalar_place|int|string $present, lowered_label $done): void
@@ -502,7 +508,7 @@ trait Lowered_Collections
 		$this->scoped(function () use ($owner, $entry, $key, $write, $done, $type) {
 			$slot = $this->provider_slot($owner, $entry, $key, $write);
 			if (Resolved_Value::allows_absence($type)) {
-				$present = $this->slot_presence(self::record_carrier($type) ? $this->optional_record_parts($slot) : $slot, carrier_storage::of($type));
+				$present = $this->entry_payload_presence($slot, carrier_storage::of($type));
 				$this->function->instructions[] = new lowered_branch('ne', $present, 0, $done, $write);
 			} else $this->jump($done);
 		});
