@@ -9,6 +9,7 @@ require_once __DIR__ . '/globals.php';
 require_once __DIR__ . '/types.php';
 require_once __DIR__ . '/instructions.php';
 require_once __DIR__ . '/storage.php';
+require_once __DIR__ . '/cleanup.php';
 require_once __DIR__ . '/cooperative_words.php';
 require_once __DIR__ . '/numeric.php';
 require_once __DIR__ . '/boxed.php';
@@ -73,6 +74,7 @@ final class Llvm2_Renderer
 	use Llvm2_Types;
 	use Llvm2_Instructions;
 	use Llvm2_Storage;
+	use Llvm2_Cleanup;
 	use Llvm2_Failures, Llvm2_Cooperative_Words;
 	use Llvm2_Ownership;
 	use Llvm2_Managed;
@@ -203,25 +205,6 @@ final class Llvm2_Renderer
 			$text .= $this->body($closure, internal: true) . $this->closure_bodies($closure, $defined);
 		}
 		return $text;
-	}
-
-	/** Retire values from the defining unit after source entry and unwinding have finished.
-	 * @param list<lowered_global> $globals
-	 */
-	private function global_cleanup(array $globals): string
-	{
-		$this->globals['global_dtors'] = "@llvm.global_dtors = appending global [1 x {i32, ptr, ptr}] [{i32, ptr, ptr} {i32 65535, ptr @r2.globals.finish, ptr null}]\n";
-		$text = "define internal void @r2.globals.finish() {\n";
-		foreach (array_reverse($globals) as $global) {
-			$address = "@r2.$global->name";
-			$text .= match ($global->type) {
-				'shared' => $this->reset_owner($address, '%' . $global->name),
-				'string' => "  call void " . $this->text_ops() . ".drop(ptr $address)\n",
-				'nullable_string' => "  call void " . $this->nullable_ops($global->type) . ".drop(ptr $address)\n",
-				'dynamic' => "  call void @boxed.reset(ptr $address)\n",
-			};
-		}
-		return $text . "  ret void\n}\n";
 	}
 
 	/** @param array<string,array{string,string,list<string>}>|null $bindings Verified optional boundary facts. */

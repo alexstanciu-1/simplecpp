@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Each operation produces one owned strong or weak reference, including an empty result. */
+/**
+ * Each operation produces one owned strong or weak reference, including an empty result.
+ * Stage 3: preserve control identity when unifying direct and projected ownership.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::PROVIDERS)]
+#[MigrationPending('M08')]
 enum owner_opcode: string
 {
 	case empty = 'empty';
@@ -14,7 +21,14 @@ enum owner_opcode: string
 	case lock = 'lock';
 }
 
-/** Construct an ownership slot. Assignment publishes the new control before releasing the old one. */
+/**
+ * Construct an ownership slot. Assignment publishes the new control before releasing the old one.
+ * Stage 3: preserve control identity when unifying direct and projected ownership.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::PROVIDERS)]
+#[MigrationPending('M08')]
 final class lowered_owner_write implements lowered_operation
 {
 	/** @param array<string,string> $capture_descriptors Owned tail fields mapped to incoming descriptor names. */
@@ -47,7 +61,14 @@ final class lowered_owner_write implements lowered_operation
 	}
 }
 
-/** Publish completion after the entire construction succeeds. */
+/**
+ * Publish completion after the entire construction succeeds.
+ * Stage 3: preserve control identity when unifying direct and projected ownership.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::PROVIDERS)]
+#[MigrationPending('M08')]
 final class lowered_owner_constructed implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $owner, public private(set) ?lowered_destructor $drop,
@@ -61,7 +82,14 @@ final class lowered_owner_constructed implements lowered_operation
 	}
 }
 
-/** Select the payload place, raising the standard empty-owner error on an empty handle. */
+/**
+ * Select the payload place, raising the standard empty-owner error on an empty handle.
+ * Stage 3: preserve control identity when unifying direct and projected ownership.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::PROVIDERS)]
+#[MigrationPending('M08')]
 final readonly class lowered_owner_require implements lowered_operation
 {
 	public function __construct(public scalar_place $owner, public ?scalar_place $result = null, public bool $callable = false)
@@ -74,7 +102,14 @@ final readonly class lowered_owner_require implements lowered_operation
 	}
 }
 
-/** Resolve handle acquisition from prepared operand types and activate cleanup after success. */
+/**
+ * Resolve handle acquisition from prepared operand types and activate cleanup after success.
+ * Stage 3: preserve control identity when unifying direct and projected ownership.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::PROVIDERS)]
+#[MigrationPending('M08')]
 trait Lowered_Owners
 {
 	/** Only the unused empty input of the weak-key adapter may omit the owner guard. */

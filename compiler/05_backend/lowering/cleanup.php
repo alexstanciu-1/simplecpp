@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** An i64 projected from the receiver during destruction. */
+/**
+ * An i64 projected from the receiver during destruction.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final readonly class lowered_drop_field
 {
 	public function __construct(public string $field, public int $index)
@@ -11,7 +18,14 @@ final readonly class lowered_drop_field
 	}
 }
 
-/** An application record's nonthrowing destructor. */
+/**
+ * An application record's nonthrowing destructor.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final readonly class lowered_destructor
 {
 	/** PROPERTIES */
@@ -88,7 +102,14 @@ final readonly class lowered_destructor
 	}
 }
 
-/** Native lifetime operations for built-in storage. */
+/**
+ * Native lifetime operations for built-in storage.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 enum builtin_drop: string
 {
 	case text = 'string';
@@ -233,7 +254,14 @@ enum builtin_drop: string
 	}
 }
 
-/** Clear a live member while leaving empty backing storage for its storage guard. */
+/**
+ * Clear a live member while leaving empty backing storage for its storage guard.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 enum inline_member_reset: string
 {
 	case text = 'string';
@@ -250,7 +278,14 @@ enum inline_member_reset: string
 	}
 }
 
-/** Private descriptor argument providing the nonthrowing drop for an acquired place. */
+/**
+ * Private descriptor argument providing the nonthrowing drop for an acquired place.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final class lowered_descriptor_drop
 {
 	public private(set) lowered_descriptor $provider;
@@ -269,7 +304,14 @@ final class lowered_descriptor_drop
 	}
 }
 
-/** Activate a destructor after default construction at this position in the lexical body. */
+/**
+ * Activate a destructor after default construction at this position in the lexical body.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final class lowered_cleanup_local
 {
 	/** PROPERTIES */
@@ -313,7 +355,14 @@ final class lowered_cleanup_local
 	}
 }
 
-/** Run a prepared cleanup now when a live record changes state. */
+/**
+ * Run a prepared cleanup now when a live record changes state.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final class lowered_record_reset implements lowered_operation
 {
 	public private(set) lowered_cleanup_local $cleanup;
@@ -329,7 +378,14 @@ final class lowered_record_reset implements lowered_operation
 	}
 }
 
-/** Throw a new root exception with its prepared literal message and authored construction origin. */
+/**
+ * Throw a new root exception with its prepared literal message and authored construction origin.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final class lowered_throw implements lowered_operation
 {
 	/** PROPERTIES */
@@ -365,7 +421,14 @@ final class lowered_throw implements lowered_operation
 	}
 }
 
-/** Transfer the fresh exact-root owner into the pending exception edge. */
+/**
+ * Transfer the fresh exact-root owner into the pending exception edge.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final class lowered_root_throw implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $owner, public private(set) bool $catchable = true)
@@ -378,7 +441,14 @@ final class lowered_root_throw implements lowered_operation
 	}
 }
 
-/** Persistent lexical stack. Edges share the prefix of guards that was live at their origin. */
+/**
+ * Persistent lexical stack. Edges share the prefix of guards that was live at their origin.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final readonly class lowered_live_guard
 {
 	public function __construct(public lowered_cleanup_local $local, public ?self $previous)
@@ -386,7 +456,14 @@ final readonly class lowered_live_guard
 	}
 }
 
-/** An exit describes the live guards down to (but excluding) each destination's stack. */
+/**
+ * An exit describes the live guards down to (but excluding) each destination's stack.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final class lowered_cleanup_edge
 {
 	/** PROPERTIES */
@@ -468,7 +545,14 @@ final class lowered_cleanup_edge
 	}
 }
 
-/** Resolve the live guard range for each exit before either target runs. */
+/**
+ * Resolve the live guard range for each exit before either target runs.
+ * Stage 3: retain reverse cleanup order on ordinary and projected exits.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CLEANUP, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final class Cleanup_Planner
 {
 	private ?lowered_live_guard $live = null;
@@ -487,8 +571,14 @@ final class Cleanup_Planner
 		return $depth >= count($this->regions) ? $this->live : $this->regions[$depth];
 	}
 
-	/** A scalar body can acquire a temporary during its final expression even without an owning block.
-	 * Publish an explicit return only when an outermost guard still needs that exit. */
+	/**
+	 * A scalar body can acquire a temporary during its final expression even without an owning block.
+	 * Publish an explicit return only when an outermost guard still needs that exit.
+	 * Stage 3: settle exits for concrete and shared bodies before assigning reusable slots.
+	 */
+	#[Action('cleanup_edges')]
+	#[Consumes(Contract::PHYSICAL_PLAN)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
 	public function finish(scalar_function $function): void
 	{
 		$this->scoped_scratch = $function->scoped_scratch;

@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** One top-level length acquisition for repeated checked reads of a private value-record field. */
+/**
+ * One top-level length acquisition for repeated checked reads of a private value-record field.
+ * Stage 3. Share byte-view scope proofs across concrete and symbolic indexed reads.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::CAPABILITIES)]
+#[MigrationPending('M08')]
 final class Scoped_Byte_View
 {
-	/** Select a stable string field for scoped byte reads. */
+	/**
+	 * Select a stable string field for scoped byte reads.
+	 * Stage 3. Share byte-view scope proofs across concrete and symbolic indexed reads.
+	 */
+	#[Action('byte_view')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_OWNERSHIP)]
 	public static function prepare(ast_function_body $body): void
 	{
 		foreach ($body->locals as $local) {
@@ -76,7 +89,14 @@ final class Scoped_Byte_View
 	}
 }
 
-/** Private capability. No registry entry, storage export or writable indexing. */
+/**
+ * Private capability. No registry entry, storage export or writable indexing.
+ * Stage 3. Share byte-view scope proofs across concrete and symbolic indexed reads.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::CAPABILITIES)]
+#[MigrationPending('M08')]
 final class runtime_byte_view extends type_definition implements index_read_type
 {
 	public function __construct()
@@ -108,7 +128,14 @@ final class runtime_byte_view extends type_definition implements index_read_type
 	}
 }
 
-/** Granted by the runtime build host only. All arguments have exact types. */
+/**
+ * Granted by the runtime build host only. All arguments have exact types.
+ * Stage 3. Share byte-view scope proofs across concrete and symbolic indexed reads.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::CAPABILITIES)]
+#[MigrationPending('M08')]
 final class runtime_byte_operation extends runtime_function
 {
 	/** A fused operation consumes its byte view immediately. */

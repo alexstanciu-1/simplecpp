@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Statically resolved dense element operations. Slots never carry a descriptor. */
+/**
+ * Statically resolved dense element operations. Slots never carry a descriptor.
+ * Stage 3 M08 share element lifetime instructions across direct and descriptor-backed slots.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[MigrationPending('M08')]
 trait Llvm2_Managed
 {
 	/** A fallible byte-owner copy acquires capacity before modifying an existing value. */

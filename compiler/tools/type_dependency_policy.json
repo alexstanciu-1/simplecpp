@@ -1714,8 +1714,8 @@
             "fixture": "compiler/tests/compiler_capabilities/run.py"
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
-            "scope": "Preparation::prepare_take",
+            "file": "compiler/04_analyze/prepare/ownership.php",
+            "scope": "Preparation_Ownership::prepare_take",
             "rule": "registry",
             "reference": "type_registry::boolean",
             "count": 1,
@@ -3569,21 +3569,6 @@
             "fixture": "compiler/tests/physical_collections.py",
             "sites": [
                 [
-                    "Llvm2_Ownership::cleanup_actions",
-                    "name",
-                    {
-                        "string_parts_builder": 1,
-                        "text_builder": 1
-                    }
-                ],
-                [
-                    "Llvm2_Ownership::cleanup_actions",
-                    "static-call",
-                    {
-                        "inline_box_type_definition::has_private_tables": 1
-                    }
-                ],
-                [
                     "Llvm2_Ownership::empty_members",
                     "name",
                     {
@@ -3628,6 +3613,30 @@
             ]
         },
         {
+            "file": "compiler/05_backend/emit_llvm_2/cleanup.php",
+            "category": "physical",
+            "reason": "Select prepared member layout, weak identity, builder destruction and private boxed cleanup.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_collections.py",
+            "sites": [
+                [
+                    "Llvm2_Cleanup::cleanup_actions",
+                    "name",
+                    {
+                        "string_parts_builder": 1,
+                        "text_builder": 1
+                    }
+                ],
+                [
+                    "Llvm2_Cleanup::cleanup_actions",
+                    "static-call",
+                    {
+                        "inline_box_type_definition::has_private_tables": 1
+                    }
+                ]
+            ]
+        },
+        {
             "file": "compiler/05_backend/emit_llvm_2/renderer.php",
             "category": "physical",
             "reason": "Render lowered opcodes, callable tags and slot layout, including global cleanup and required private table grants.",
@@ -3653,16 +3662,6 @@
                         "u64": 1,
                         "unique": 1,
                         "weak": 1
-                    }
-                ],
-                [
-                    "Llvm2_Renderer::global_cleanup",
-                    "name",
-                    {
-                        "dynamic": 1,
-                        "nullable_string": 1,
-                        "shared": 1,
-                        "string": 1
                     }
                 ],
                 [
@@ -3698,6 +3697,25 @@
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_tables": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/cleanup.php",
+            "category": "physical",
+            "reason": "Render lowered opcodes, callable tags and slot layout, including global cleanup and required private table grants.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                [
+                    "Llvm2_Cleanup::global_cleanup",
+                    "name",
+                    {
+                        "dynamic": 1,
+                        "nullable_string": 1,
+                        "shared": 1,
+                        "string": 1
                     }
                 ]
             ]
@@ -22998,20 +23016,6 @@
                     }
                 ],
                 [
-                    "Preparation::prepare_take",
-                    "instanceof",
-                    {
-                        "carrier_type_definition": 2
-                    }
-                ],
-                [
-                    "Preparation::prepare_take",
-                    "registry",
-                    {
-                        "type_registry::exception": 1
-                    }
-                ],
-                [
                     "Preparation::prepare_throw",
                     "instanceof",
                     {
@@ -23051,6 +23055,29 @@
                     "instanceof",
                     {
                         "generator_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/ownership.php",
+            "category": "physical",
+            "reason": "Track checked payload extraction, exception alternatives, catch ordering and the status of the consumed slot.",
+            "contract": "specs/compiler_entry_v0_2.md",
+            "fixture": "compiler/tests/never_native.py",
+            "sites": [
+                [
+                    "Preparation_Ownership::prepare_take",
+                    "instanceof",
+                    {
+                        "carrier_type_definition": 2
+                    }
+                ],
+                [
+                    "Preparation_Ownership::prepare_take",
+                    "registry",
+                    {
+                        "type_registry::exception": 1
                     }
                 ]
             ]

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Report each relevant effect in evaluation order. A checked failure by itself leaves storage intact. */
+/**
+ * Report each relevant effect in evaluation order. A checked failure by itself leaves storage intact.
+ * Stage 3. Preserve effect order and observation intervals when unifying alias checks.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::EFFECTS)]
+#[MigrationPending('M08')]
 enum storage_effect
 {
 	case read;
@@ -17,7 +24,14 @@ enum storage_effect
 	case unknown;
 }
 
-/** End of the interval for which a selected address must survive. */
+/**
+ * End of the interval for which a selected address must survive.
+ * Stage 3. Preserve effect order and observation intervals when unifying alias checks.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::EFFECTS)]
+#[MigrationPending('M08')]
 enum storage_interval
 {
 	case selection;

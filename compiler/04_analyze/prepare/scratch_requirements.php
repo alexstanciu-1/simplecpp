@@ -3,8 +3,15 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Count independent reservations while preparing one shared body. Check the completed
- * frame separately because forwarding can require padding or staged storage. */
+/**
+ * Count independent reservations while preparing one shared body. Check the completed
+ * frame separately because forwarding can require padding or staged storage.
+ * Stage 3. Retain overlap requirements and move concrete scratch sizing into lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::EVALUATION, Responsibility::EFFECTS)]
+#[MigrationPending('M08')]
 final class shared_scratch
 {
 	/** CONSTANTS */
@@ -35,6 +42,10 @@ final class shared_scratch
 	private ?int $terminal_fields /** uint32 */ = null;
 
 	/** METHODS */
+	/** Stage 3. Retain overlap requirements and move concrete scratch sizing into lowering. */
+	#[Action('reserve_scratch')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_FACTS)]
 	public function reserve(int $count /** uint64 */ = 1): void
 	{
 		if ($count < 0) throw new \InvalidArgumentException('Negative scratch reservation');

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/borrowing.php';
+require_once __DIR__ . '/ownership.php';
 require_once __DIR__ . '/construction.php';
 require_once __DIR__ . '/assignments.php';
 require_once __DIR__ . '/selection.php';
@@ -61,6 +63,8 @@ enum unavailable_storage
 #[MigrationPending('M01')]
 final class Preparation
 {
+	use Preparation_Borrowing;
+	use Preparation_Ownership;
 	use Preparation_Construction;
 	use Preparation_Assignments;
 	use Preparation_Selection;
@@ -2406,43 +2410,6 @@ final class Preparation
 		if (!$site->simple_compound_rhs() || $type instanceof carrier_type_definition) $this->retain_member_place($site->target);
 	}
 
-	/** Exclude transfers, aliases and suspension while evaluating a borrowed receiver's arguments or RHS. */
-	private function with_unique_borrow(ast_expression $receiver, ast_assignment_statement|ast_field_assignment|ast_call_expression|ast_index_expression|ast_index_assignment $site, \Closure $prepare): mixed
-	{
-		$binding = $receiver instanceof ast_name_expression ? $receiver->local_binding() : null;
-		$owned = $binding instanceof ast_local_declaration && !$binding instanceof ast_local_alias
-			|| ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::value);
-		$id = $binding?->storage_id();
-		if (!$owned || isset($this->take_borrowed[$id])) {
-			throw new diagnostic($site->source(), $site->byte_start(), $site instanceof ast_call_expression
-				? 'Unique method receiver requires an unaliased owner' : 'Cannot prove unique field owner stays live across the compound RHS');
-		}
-		$previous = $this->selected_unique_slots[$id] ?? null;
-		$this->selected_unique_slots[$id] = $site;
-		$before = $this->suspension_count;
-		try {
-			$result = $prepare();
-			if (isset($this->take_borrowed[$id]) || $before !== $this->suspension_count) $this->require_unselected_unique_slot($id);
-			return $result;
-		} finally {
-			if ($previous === null) unset($this->selected_unique_slots[$id]);
-			else $this->selected_unique_slots[$id] = $previous;
-		}
-	}
-
-	/** An active field borrow excludes writes, transfers, or new aliases of its owner slot. */
-	private function require_unselected_unique_slot(int $id /** uint32 */): void
-	{
-		$site = $this->selected_unique_slots[$id] ?? null;
-		if ($site instanceof ast_call_expression) throw new diagnostic($site->source(), $site->byte_start(), 'Argument may invalidate the unique method receiver');
-		if ($site instanceof ast_index_expression || $site instanceof ast_index_assignment) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Indexed access may invalidate the selected unique field owner');
-		}
-		if ($site !== null) throw new diagnostic($site->value->source(), $site->value->byte_start(),
-			$site instanceof ast_field_assignment ? 'Assignment RHS may invalidate the selected unique field owner'
-				: 'Compound RHS may invalidate the selected unique field owner');
-	}
-
 	/** Prepare one property increment or decrement against its selected field. */
 	private function prepare_property_update(ast_property_update $site, ?string $initializing = null, bool $consumes_result = false): void
 	{
@@ -2745,22 +2712,6 @@ final class Preparation
 		}
 	}
 
-	/** Consume owned storage only after checking the source and its live borrows. */
-	private function move_value(ast_ownership_expression $move, ast_local_binding $source): void
-	{
-		$id = $source->storage_id();
-		if (($source::class !== ast_local_declaration::class && !($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value))
-			|| isset($this->take_borrowed[$id]) || $move->operand->type_def() !== $source->type_def()) {
-			throw new diagnostic($move->source(), $move->byte_start(), 'Move requires an unborrowed owned local or value parameter');
-		}
-		if (!$source->type_def()->supports_value_move())
-			throw new diagnostic($move->source(), $move->byte_start(), 'Move requires Movable: ' . $source->type_def()->diagnostic_name());
-		$this->require_collection_available($move, $source);
-		$this->check_repeated_consumption($move, $source, 'value');
-		$move->prepare(move_postcondition::unavailable);
-		$this->unavailable[$id] = $this->consumed_on_exit[$id] = unavailable_storage::moved;
-	}
-
 	private function check_repeated_consumption(ast_expression $use, ast_local_binding $source, string $kind): void
 	{
 		for ($node = $use->parent; $node !== null && !$node instanceof ast_function_body; $node = $node->parent) {
@@ -2775,63 +2726,6 @@ final class Preparation
 		if ($cause === null) return;
 		$message = $cause === unavailable_storage::moved ? 'Value may already be moved: ' : ($cause === unavailable_storage::uninitialized ? ($binding->type_def() instanceof record_type_definition ? 'Record local may be uninitialized: ' : 'Required owner local may be uninitialized: ') : 'Move-only result may already be consumed: ');
 		throw new diagnostic($site->source(), $site->byte_start(), $message . $binding->declaration_key());
-	}
-
-	/** Resolve exact output slots after evaluating the input and establish the status relation. */
-	private function prepare_take(ast_take_expression $take, ?string $initializing): void
-	{
-		$test = $take;
-		while ($test->parent instanceof ast_not_expression) $test = $test->parent;
-		$site = $test->parent;
-		$ternary_test = $site instanceof ast_ternary_expression && $site->condition === $test;
-		$while_test = $site instanceof ast_while_statement && $site->condition === $take;
-		if (!($site instanceof ast_take_statement || $site instanceof ast_local_declaration || $site instanceof ast_assignment_statement
-			|| $site instanceof ast_if_arm || $site instanceof ast_return_statement || $ternary_test || $while_test)) {
-			throw new diagnostic($take->source(), $take->byte_start(), 'Use take as a statement, assignment, return or direct if/ternary condition or positive while condition');
-		}
-		for ($ancestor = $while_test ? $site->parent : $site; $ancestor !== null && !$ancestor instanceof ast_statement_block; $ancestor = $ancestor->parent) {
-			if ($ancestor instanceof ast_for_statement || $ancestor instanceof ast_tested_loop) {
-				throw new diagnostic($take->source(), $take->byte_start(), 'Use take in the loop body');
-			}
-		}
-		if (ast_function_declaration::produces_iterator($this->owner->parent)) throw new diagnostic($take->source(), $take->byte_start(), 'take outputs across generator suspension are unsupported');
-		$this->value($take->input, $initializing);
-		$type = $take->input->type_def()->result_protocol();
-		$count = count($take->outputs);
-		if ($type === null || $count > ($type->has_error_alternative() ? 3 : 2)) {
-			throw new diagnostic($take->source(), $take->byte_start(), 'take requires a result and the output count for its family');
-		}
-		foreach ($take->outputs as $index => $output) {
-			$expected = $index === 0 ? $type->payload_type : ($type->has_error_alternative() && $index === 1 ? type_registry::exception() : type_registry::boolean());
-			if ($output instanceof ast_produced_binding) {
-				if ($while_test && $expected instanceof carrier_type_definition) $expected->require_write($output, false);
-				$output->settle_type($expected);
-				$this->local_frames[array_key_last($this->local_frames)][$output->declaration_key()] = $output;
-				$slot = $output;
-			} else {
-				$slot = $this->assignment_local($output, $output->name);
-				if (ast_writable_element::origin($slot) !== null) throw new diagnostic($output->source(), $output->byte_start(), 'take requires whole-variable output storage');
-				if ($index !== 0) $this->require_take_ready($output, $slot);
-				if ($slot->type_def() !== $expected) throw new diagnostic($output->source(), $output->byte_start(), 'take output requires exact ' . $expected->name);
-				if ($expected instanceof carrier_type_definition) $expected->require_write($output, false);
-				$output->settle_local($slot, unknown: true);
-				$this->record_assignment($slot, null);
-			}
-			if (in_array($slot, $take->slots, true)) throw new diagnostic($output->source(), $output->byte_start(), 'take requires distinct output slots');
-			$take->slots[] = $slot;
-		}
-		// A nested lazy operand can be skipped while a pre-existing status is still true.
-		if ($count > 1 && (!$ternary_test || $site->parent instanceof ast_statement)) {
-			for ($index = 1; $index < $count; ++$index) $this->track_take_status($take->slots[$index], $take);
-		}
-		$take->settle_take();
-		if ($type->consumes_payload() && $take->input instanceof ast_name_expression) {
-			$binding = $take->input->local_binding();
-			$this->check_repeated_consumption($take, $binding, 'move-only result');
-			$id = $binding->storage_id();
-			$this->unavailable[$id] = $take;
-			$this->consumed_on_exit[$id] = unavailable_storage::consumed;
-		}
 	}
 
 	/** Only private status storage can witness initialization across subsequent statements. */

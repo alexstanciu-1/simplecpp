@@ -3,8 +3,15 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Static release evidence for one exact slot. The factory guard owns rollback until
- * the completed payload moves to a slot with an ordinary destruction obligation. */
+/**
+ * Static release evidence for one exact slot. The factory guard owns rollback until
+ * the completed payload moves to a slot with an ordinary destruction obligation.
+ * Stage 3: keep exact ownership proofs local to each concrete or shared body.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M08')]
 final class exact_owner
 {
 	public function __construct(public private(set) lowered_layout $layout, public private(set) ?string $drop,
@@ -13,9 +20,16 @@ final class exact_owner
 	}
 }
 
-/** Certify whole connected sets of private slots before cleanup edges are published.
+/**
+ * Certify whole connected sets of private slots before cleanup edges are published.
  * Reject a set if an owner can enter or leave through a boundary without its evidence.
- * All aliases of a surviving set use the same physical layout on either backend. */
+ * All aliases of a surviving set use the same physical layout on either backend.
+ * Stage 3: keep exact ownership proofs local to each concrete or shared body.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M08')]
 final class Exact_Ownership
 {
 	/** PROPERTIES */
@@ -170,7 +184,13 @@ final class Exact_Ownership
 	}
 
 	/** STATIC METHODS */
-	/** Restrict this proof to closed local lifetimes without suspension or erased transport. */
+	/**
+	 * Restrict this proof to closed local lifetimes without suspension or erased transport.
+	 * Stage 3: qualify direct and projected owner transfers before cleanup planning.
+	 */
+	#[Action('exact_ownership')]
+	#[Consumes(Contract::PHYSICAL_PLAN)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
 	public static function settle(scalar_function $body, bool $private_unique = false): void
 	{
 		if (!$body->type_sets || $body->signature->async || $body->signature->shared) return;

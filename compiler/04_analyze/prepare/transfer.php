@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Prove transfers from private owned storage into a distinct destination. */
+/**
+ * Prove transfers from private owned storage into a distinct destination.
+ * Stage 3. Use one last-use proof for ordinary and generic transfers before selecting storage.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::OWNERSHIP, Responsibility::EFFECTS)]
+#[MigrationPending('M08')]
 final class Last_Use_Transfer
 {
 	/** A private source can transfer if its type supports the ordinary move contract. */
@@ -27,7 +34,13 @@ final class Last_Use_Transfer
 		return $source;
 	}
 
-	/** Only eligible assignments require use checks; no additional expression facts survive preparation. */
+	/**
+	 * Only eligible assignments require use checks; no additional expression facts survive preparation.
+	 * Stage 3. Use one last-use proof for ordinary and generic transfers before selecting storage.
+	 */
+	#[Action('last_use_transfer')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_OWNERSHIP)]
 	public static function prepare(ast_function_body $body): void
 	{
 		// Both admitted assignments target a field of a top-level local.

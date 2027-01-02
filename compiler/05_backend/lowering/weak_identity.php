@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Read the weak control identity independent of its payload and live state. */
+/**
+ * Read the weak control identity independent of its payload and live state.
+ * Stage 3: preserve control identity when unifying direct and projected ownership.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::PROVIDERS)]
+#[MigrationPending('M08')]
 final class lowered_weak_control_word implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $slot, public private(set) scalar_place $result)
@@ -16,7 +23,14 @@ final class lowered_weak_control_word implements lowered_operation
 	}
 }
 
-/** Route weak-key source operations through the installed authored policy. */
+/**
+ * Route weak-key source operations through the installed authored policy.
+ * Stage 3: preserve control identity when unifying direct and projected ownership.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::PROVIDERS)]
+#[MigrationPending('M08')]
 trait Lowered_Weak_Identity
 {
 	/** METHODS */

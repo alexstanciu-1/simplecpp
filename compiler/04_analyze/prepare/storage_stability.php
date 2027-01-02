@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** One transient proof per protected selection. Never retain facts across preparation revisions. */
+/**
+ * One transient proof per protected selection. Never retain facts across preparation revisions.
+ * Stage 3. Prove storage stability once per protected selection in either body path.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::EFFECTS, Responsibility::BORROWING)]
+#[MigrationPending('M08')]
 final class Storage_Stability
 {
 	/** PROPERTIES */
@@ -23,7 +30,13 @@ final class Storage_Stability
 	}
 
 	/** METHODS */
-	/** A producer can decline a proof without knowing which hazard applies. Preserve the first known conflict. */
+	/**
+	 * A producer can decline a proof without knowing which hazard applies. Preserve the first known conflict.
+	 * Stage 3. Prove storage stability once per protected selection in either body path.
+	 */
+	#[Action('observe_storage')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_OWNERSHIP)]
 	public function observe(ast_expression|ast_statement|ast_statement_block $node): bool
 	{
 		return $this->conflict === null && ($node->observe_storage($this) || $this->effect(storage_effect::unknown));

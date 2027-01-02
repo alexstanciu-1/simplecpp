@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+namespace scpp\compiler;
+
+/**
+ * Identify guarded non-escaping copies eligible for scratch reuse.
+ * Stage 3: retain the acquisition and guard proof for ordinary and projected slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
+trait Lowering_Scratch
+{
+	/**
+	 * Only a single non-escaping copy can reuse storage from a retired guard.
+	 * Stage 3: apply the same non-escape proof before sharing ordinary or projected storage.
+	 */
+	#[Action('scratch_reuse')]
+	#[Consumes(Contract::PHYSICAL_PLAN)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
+	#[MigrationPending('M08')]
+	public function allow_scratch_reuse(scalar_place $slot): void
+	{
+		$last = array_key_last($this->instructions);
+		$guard = $this->instructions[$last] ?? null;
+		$copy = $this->instructions[$last - 1] ?? null;
+		if ($guard instanceof lowered_cleanup_local && $guard->receiver === $slot
+			&& $copy instanceof lowered_element && $copy->binding?->operation === physical_operation::acquire
+			&& $copy->binding->primitive === element_action::copy && $copy->to === $slot
+			&& isset($this->forwarded_storage[$slot->name]) && !isset($this->staged_storage[$slot->name])) {
+			$this->scoped_scratch[$slot->name] = true;
+		}
+	}
+}

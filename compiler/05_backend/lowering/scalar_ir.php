@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/scratch.php';
+
 require_once __DIR__ . '/construction.php';
 
 require_once __DIR__ . '/destinations.php';
@@ -802,6 +804,8 @@ final class scalar_signature
 #[MigrationPending('M05')]
 final class scalar_function implements Physical_Plan
 {
+	use Lowering_Scratch;
+
 	use Lowering_Construction;
 
 	use Lowering_Destinations;
@@ -929,20 +933,6 @@ final class scalar_function implements Physical_Plan
 		$out = $this->place();
 		$this->instructions[] = new integer_quotient($left, $right, $out, $remainder);
 		return $this->load($out);
-	}
-
-	/** Only a single non-escaping copy can reuse storage from a retired guard. */
-	public function allow_scratch_reuse(scalar_place $slot): void
-	{
-		$last = array_key_last($this->instructions);
-		$guard = $this->instructions[$last] ?? null;
-		$copy = $this->instructions[$last - 1] ?? null;
-		if ($guard instanceof lowered_cleanup_local && $guard->receiver === $slot
-			&& $copy instanceof lowered_element && $copy->binding?->operation === physical_operation::acquire
-			&& $copy->binding->primitive === element_action::copy && $copy->to === $slot
-			&& isset($this->forwarded_storage[$slot->name]) && !isset($this->staged_storage[$slot->name])) {
-			$this->scoped_scratch[$slot->name] = true;
-		}
 	}
 
 	/** @param list<int|string|scalar_place> $arguments */

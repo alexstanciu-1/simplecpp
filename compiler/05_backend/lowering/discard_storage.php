@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Evaluate managed operands in the caller's full-expression cleanup region. */
+/**
+ * Evaluate managed operands in the caller's full-expression cleanup region.
+ * Stage 3: retire abandoned concrete and projected stages on the same edges.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::CLEANUP)]
+#[MigrationPending('M08')]
 trait Lowered_Effects
 {
 	/** A live place only needs its access checks. A producer must complete and register its own cleanup. */

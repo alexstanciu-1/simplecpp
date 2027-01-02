@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Body-local proof for native receivers that keep references to caller slots. */
+/**
+ * Body-local proof for native receivers that keep references to caller slots.
+ * Stage 3. Check retained arguments against the same storage lifetimes for both call paths.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::EFFECTS)]
+#[MigrationPending('M08')]
 final class Bound_Slots
 {
 	/** PROPERTIES */
@@ -43,7 +50,13 @@ final class Bound_Slots
 		$this->track($origin);
 	}
 
-	/** Consult the existing occurrence indexes, then check unindexed uses in a single source-order sweep. */
+	/**
+	 * Consult the existing occurrence indexes, then check unindexed uses in a single source-order sweep.
+	 * Stage 3. Check retained arguments against the same storage lifetimes for both call paths.
+	 */
+	#[Action('verify_bound_slots')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_OWNERSHIP)]
 	public function verify(ast_function_body $body): void
 	{
 		$this->inspect_block($body);
