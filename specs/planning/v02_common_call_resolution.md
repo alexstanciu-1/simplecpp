@@ -1,0 +1,57 @@
+# C02 · Common call resolution
+
+Doc Status: planning
+
+Continue [C01](v02_generic_convention_migration.md) from `096909f48`
+on `codex/compiler-stage-skeleton`. Target v0.2 PHS, Runtime 2 and LLVM 2.
+Keep the native port separate. Each increment extracts the existing behavior,
+transfers the decision to its owner and passes its checks before commit.
+
+## Contracts
+
+Keep source occurrences and argument packs on the existing invocation.
+Preparation resolves targets, source slots, conversions, default obligations,
+reference validity, effects and watches. Source order controls evaluation even
+when physical positions differ or disappear. Lowering settles representations,
+providers, addresses, owner snapshots, transfer, cleanup and results with the
+existing signature and instruction structures. LLVM encodes those choices
+and checks consistency. Preserve explicit specialization and the C01 join.
+No second syntax traversal, per-call parallel AST or uniform boxing.
+
+## Increments
+
+Paths under compiler use P for 04_analyze/prepare, L for 05_backend/lowering
+and E for 05_backend/emit_llvm_2. The semantic agent owns P, the physical
+agent owns L delivery and the emission agent owns the lowered instruction
+boundary and E. Integration owns tests, inventories, reviews and commits.
+
+| Step | Files and transfer | Verification before commit |
+|---|---|---|
+| C02.1 | tests/generic_operations/shared_call_resolution.py and CMakeLists.txt. Freeze the decision inventory and observable order. | Three modes, real definitions, diagnostics, opt verification, signature and module equality. |
+| C02.2 | P/functions.php, calls.php, generics.php and closures.php. Share semantic parameter queries with constructors and callable views. | Fixed and symbolic parameters, modes, defaults, labels and invalid calls. |
+| C02.3 | P/calls.php, arguments.php, prepare.php and existing invocation structures. Bind once using the prepared permutation. | Written order, omitted slots, reference aliases, conversion effects, retained calls. |
+| C02.4 | P/runtime_calls.php and common argument checks. Review types/runtime.php and collection adapters. | Published and authored signatures, hybrid collections, module and provider restrictions. |
+| C02.5 | L/call_requirements.php, signatures.php, calls.php and call binding. Consume mapped inputs across ordinary and shared paths. | Reordering, forwarding, omitted places, multiple binders and callback delivery. |
+| C02.6 | L/arguments.php, calls.php, input_requirements.php and cleanup.php. Consolidate staging and owner delivery. | Repeated sources, later failures, rollback, mutation isolation, destructor traces and Valgrind. |
+| C02.7 | L/scalar_ir.php and scratch planning, E/calls.php, descriptors.php and signatures.php. Bind physical choices before LLVM encoding. | Callback descriptors, staged rollback, indirect targets, verified ABI and IR. |
+| C02.8 | Stage guides, inventories and dependency policies. Review the six pending actions and document remaining limits. | Supported SDK defaults, compiler checks, shared and storage matrices and measurements on dev002. |
+
+Through C02.7 use focused local checks only. Compare the 60 signature
+observations, 12 Unit LLVM modules and retained graph edits throughout.
+
+## Baseline decision inventory
+
+* P/functions.php resolves authored signatures. P/calls.php resolves targets
+  and binds arguments. Named_Arguments owns written-to-formal positions.
+  Runtime adapters repeat some checks and add provider constraints.
+* L/call_requirements.php derives projected edges. L/calls.php combines
+  dispatch, physical ordering, conversion and delivery. L/arguments.php
+  already owns ordinary staging. Preserve that existing work.
+* E/calls.php consults scratch metadata and derives a rollback. E/descriptors.php
+  binds callback inputs. E/signatures.php encodes the result ABI.
+
+## Evidence
+
+### C02.1 Freeze call resolution and delivery controls
+
+All 12 comparisons passed. Written order produced M4M2B234 with an omitted middle parameter. The vector snapshot preserved the original value and the callback ran exactly once. Invalid labels stopped in preparation in all modes. Successful programs verified with opt and matched the expected definition counts. The 60 signature observations, 12 module hashes, graph edits, visit counts and strict inventories passed.
