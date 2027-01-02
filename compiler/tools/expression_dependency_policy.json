@@ -2167,7 +2167,7 @@
           "Preparation_Arguments::bind_arguments",
           "dispatch",
           {
-            "ast_function_declaration": 5
+            "ast_function_declaration": 4
           }
         ]
       ]
@@ -40244,6 +40244,36 @@
           "context",
           {
             "parent": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/arguments.php",
+      "category": "contract",
+      "reason": "Share the written call diagnostic and callback context across declared and published inputs.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_call_resolution.py",
+      "sites": [
+        [
+          "Preparation_Arguments::prepare_argument",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Preparation_Arguments::require_argument_count",
+          "dispatch",
+          {
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Preparation_Arguments::require_argument_count",
+          "typed",
+          {
+            "ast_invocation_expression": 1
           }
         ]
       ]

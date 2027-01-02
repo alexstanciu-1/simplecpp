@@ -39,9 +39,7 @@ trait Preparation_Arguments
 			// Inference has already bound the labels to locate its prepared operand.
 			if ($prepared === null) $call->named->bind_slots($call, $function, $variadic);
 		}
-		if (!$function->accepts_argument_count($supplied)) {
-			throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . ($function instanceof ast_function_declaration ? $function->name() : $call->name));
-		}
+		$this->require_argument_count($call, $function, $supplied);
 		$conversions = [];
 		$writes = [];
 		foreach ($call->arguments as $index => $argument) {
@@ -71,12 +69,7 @@ trait Preparation_Arguments
 				$cooperative_argument = $argument instanceof ast_await_expression
 					&& $type->signed_word_scalar() && $binding === null && $function instanceof ast_function_declaration
 					&& $call instanceof ast_call_expression && $this->prepare_cooperative_argument($call, $function, $index);
-				$this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition,
-					destination: $type, cooperative_argument: $cooperative_argument, use: match ($mode) {
-						passing_mode::value => expression_use::value,
-						passing_mode::reference => expression_use::mutable_reference,
-						passing_mode::readonly_reference => expression_use::readonly_reference,
-					});
+				$this->prepare_argument($argument, $type, $mode, $initializing, $cooperative_argument);
 			}
 			if ($argument->completion() === return_behavior::no_continuation && $call instanceof ast_call_expression
 				&& $function instanceof ast_function_declaration && !$function->has_receiver() && $call->receiver === null
@@ -156,6 +149,26 @@ trait Preparation_Arguments
 			}
 		}
 		return $conversions;
+	}
+
+	/** Runtime operands can include the receiver, so each caller supplies its own operand count. */
+	private function require_argument_count(ast_invocation_expression $call, call_inputs $function, int $supplied /** uint32 */): void
+	{
+		if (!$function->accepts_argument_count($supplied)) {
+			throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . ($function instanceof ast_function_declaration ? $function->name() : $call->name));
+		}
+	}
+
+	/** Exact provider inputs can permit a callback without contextualizing a literal or conversion. */
+	private function prepare_argument(ast_expression $argument, type_definition $type, passing_mode $mode = passing_mode::value,
+		?string $initializing = null, bool $cooperative_argument = false, bool $contextual = true): void
+	{
+		$this->value($argument, $initializing, allow_callback: $type instanceof callback_type_definition,
+			destination: $contextual ? $type : null, cooperative_argument: $cooperative_argument, use: match ($mode) {
+				passing_mode::value => expression_use::value,
+				passing_mode::reference => expression_use::mutable_reference,
+				passing_mode::readonly_reference => expression_use::readonly_reference,
+			});
 	}
 
 	/**

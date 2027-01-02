@@ -26,7 +26,7 @@ enum layout_query: string
 }
 
 /** Immutable published function signature and C++ binding, e.g. strlen(string): int. */
-class runtime_function implements callable_signature, published_runtime_call, prepared_call_target
+class runtime_function implements callable_signature, call_inputs, published_runtime_call, prepared_call_target
 {
 	/** PROPERTIES */
 	private string $source_name;
@@ -77,6 +77,16 @@ class runtime_function implements callable_signature, published_runtime_call, pr
 	}
 
 	/** METHODS */
+	public function parameter_type(int $index /** uint32 */): type_definition
+	{
+		return $this->parameters[$index];
+	}
+
+	public function accepts_argument_count(int $supplied /** uint32 */): bool
+	{
+		return $supplied >= $this->required_parameters && ($this->value_tail_types !== [] || $supplied <= count($this->parameters));
+	}
+
 	/** Compact providers cannot pass a generated native container in either direction. */
 	public function requires_collection_bridge(): bool
 	{

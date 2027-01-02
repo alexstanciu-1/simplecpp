@@ -22767,7 +22767,6 @@
                     "Preparation_Arguments::bind_arguments",
                     "instanceof",
                     {
-                        "callback_type_definition": 1,
                         "callback_view_type": 2,
                         "lambda_type_definition": 1,
                         "record_type_definition": 1
@@ -23754,7 +23753,7 @@
                     "instanceof",
                     {
                         "buffer_type_definition": 1,
-                        "callback_type_definition": 3,
+                        "callback_type_definition": 2,
                         "inline_box_type_definition": 2,
                         "library_collection": 1,
                         "record_type_definition": 1
@@ -24933,6 +24932,22 @@
                     "instanceof",
                     {
                         "segment_type": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/arguments.php",
+            "category": "physical",
+            "reason": "Share the written call diagnostic and callback context across declared and published inputs.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/shared_call_resolution.py",
+            "sites": [
+                [
+                    "Preparation_Arguments::prepare_argument",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
                     }
                 ]
             ]

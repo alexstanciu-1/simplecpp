@@ -46,20 +46,18 @@ trait Preparation_Runtime_Calls
 			($this->bound_slots ??= new Bound_Slots())->bind($call, $tail);
 			$runtime = new borrowed_slot_function($runtime, $params);
 		}
-		$slots = null;
 		if ($call instanceof ast_named_call) {
 			$named_binding = $runtime instanceof runtime_archive_collection_overloads ? $runtime->named_binding : $runtime;
 			if (!($named_binding instanceof runtime_function) || $named_binding->parameter_names === null || $call->receiver !== null) {
 				throw new diagnostic($call->source(), $call->byte_start(), ast_named_call::UNSUPPORTED_TARGET);
 			}
 			$call->named->bind_slots($call, $named_binding);
-			$slots = $call->named->slots;
 		}
 		$operands = $call->runtime_operands($runtime instanceof runtime_function ? $runtime : null);
 		if ($runtime instanceof runtime_function && in_array($runtime->name(),
 			['preg_match', 'preg_match_all', Library_Regex_Fixed_Order::SET, Library_Regex_Fixed_Order::PATTERN], true)) {
-			$index = $slots === null ? 2 : array_search(2, $slots, true);
-			$output = $index === false ? null : ($operands[$index] ?? null);
+			$index = $call->written_index(2);
+			$output = $index === null ? null : ($operands[$index] ?? null);
 			// Select from the declared storage. Prepare the operand later in written order.
 			$local = $output instanceof ast_name_expression && !$output->constant_only ? $this->find_local($output->name) : null;
 			if ($local !== null) {
@@ -72,8 +70,8 @@ trait Preparation_Runtime_Calls
 		$prepared_php_callback = null;
 		if ($runtime instanceof runtime_function && $availability->is_php_regex_callback($runtime)
 			&& count($operands) >= 3 && count($operands) <= 6) {
-			$subject = $operands[$slots === null ? 2 : array_search(2, $slots, true)];
-			$callback = $operands[$slots === null ? 1 : array_search(1, $slots, true)];
+			$subject = $operands[$call->written_index(2)];
+			$callback = $operands[$call->written_index(1)];
 			$callback_identity = null;
 			if ($callback instanceof ast_lambda_expression) {
 				$annotation = $callback->parameters[0]->type_reference ?? null;
@@ -107,8 +105,8 @@ trait Preparation_Runtime_Calls
 		}
 		if ($runtime instanceof runtime_function && $runtime->name() === 'preg_replace_callback_array'
 			&& count($operands) >= 2 && count($operands) <= 5) {
-			$table = $operands[$slots === null ? 0 : array_search(0, $slots, true)];
-			$subject = $operands[$slots === null ? 1 : array_search(1, $slots, true)];
+			$table = $operands[$call->written_index(0)];
+			$subject = $operands[$call->written_index(1)];
 			$collection = $this->installed_regex_callback_table($table);
 			$identity = $collection === null ? null : Library_Regex_Callback::table_identity($collection->name);
 			if ($identity === null) throw new diagnostic($table->source(), $table->byte_start(), 'Unsupported typed regex callback table');
@@ -167,8 +165,9 @@ trait Preparation_Runtime_Calls
 				$runtime = $runtime->fixed[$arity] ?? throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . $call->name);
 			} else {
 				$selection_index = $runtime->argument_index;
-				$selector_operand = $slots === null ? $selection_index : array_search($selection_index, $slots, true);
-				if ($selector_operand === false) {
+				// Positional provider operands may include a leading receiver absent from written arguments.
+				$selector_operand = isset($call->named) ? $call->written_index($selection_index) : $selection_index;
+				if ($selector_operand === null) {
 					throw new diagnostic($call->source(), $call->byte_start(), 'Missing required argument for function: ' . $call->name);
 				}
 				$selected = $operands[$selector_operand];
@@ -201,16 +200,14 @@ trait Preparation_Runtime_Calls
 				}
 			}
 		}
-		elseif (count($operands) < $runtime->required_parameters || ($runtime->value_tail_types === [] && count($operands) > count($runtime->parameters))) {
-			throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . $call->name);
-		}
+		else $this->require_argument_count($call, $runtime, count($operands));
 		// Check the generated value-call contract before settling the selected ordinary implementation.
 		$source_binding = $runtime instanceof Collection_IO ? $runtime->binding : $runtime;
 		$rule_alias = $rule_readers = null;
 		$rule_inputs = $prepared_rule_operands = [];
 		if (($callback_export = $availability->ordered_regex_callback_export($runtime)) !== null) {
 			[$writer, $readers] = $callback_export;
-			$index = $slots === null ? 0 : array_search(0, $slots, true);
+			$index = $call->written_index(0);
 			$pattern = $this->ordered_regex_rule_operand($operands[$index], $writer->parameters[0], $readers);
 			$prepared_rule_operands[$index] = true;
 			if ($pattern->scalar_kind() !== value_kind::string) {
@@ -221,7 +218,7 @@ trait Preparation_Runtime_Calls
 			}
 		} elseif (($rule_exports = $availability->ordered_regex_rule_exports($runtime)) !== null) {
 			[$rule_alias, $rule_readers, $rule_inputs, $prepared_rule_operands] =
-				$this->ordered_regex_rule_call($call, $operands, $slots, $rule_exports);
+				$this->ordered_regex_rule_call($call, $operands, $rule_exports);
 		}
 		$alias = $rule_alias ?? $availability->authored_export($runtime, count($operands));
 		if ($alias !== null) {
@@ -237,7 +234,7 @@ trait Preparation_Runtime_Calls
 		$pattern_type = null;
 		$labels = $runtime->php_argument_labels !== [] && $call->source()->flavor === flavor::php ? $runtime->php_argument_labels : [];
 		foreach ($operands as $index => $argument) {
-			$slot = $slots[$index] ?? $index;
+			$slot = $call->formal_slot($index);
 			if ($callback_group !== null && $index === $callback_group->argument_index + 1) {
 				$context = $argument instanceof ast_collection_expression ? $callback_group->list_context : null;
 				if ($context && $runtime instanceof Collection_IO) $context = $this->runtime_collection($context, $argument);
@@ -258,7 +255,7 @@ trait Preparation_Runtime_Calls
 				}
 				$tail_types[] = $type;
 			} else {
-				$type = $runtime->parameters[$slot];
+				$type = $runtime->parameter_type($slot);
 			}
 			$typed = $php && $runtime->php_value_input($slot);
 			$label = $labels === [] ? '' : $call->name . ' argument ' . ($slot + 1) . ' (' . $labels[$slot] . ') ';
@@ -284,17 +281,17 @@ trait Preparation_Runtime_Calls
 			elseif ($runtime instanceof runtime_byte_operation && $runtime->immediate() && $slot < count($operands) - 2) {
 				$this->value($argument);
 				$runtime = $runtime->bind_owner($slot, $argument);
-				$type = $runtime->parameters[$slot];
+				$type = $runtime->parameter_type($slot);
 				$borrows[] = $argument instanceof ast_field_expression ? $argument->receiver : $argument;
 			}
 			elseif ($runtime instanceof native_abi_function && $runtime->is_reference($slot)) {
 				$this->value($argument);
 				$runtime = $runtime->bind_output($argument);
-				$type = $runtime->parameters[$slot];
+				$type = $runtime->parameter_type($slot);
 				if ($argument instanceof ast_name_expression) $borrows[] = $argument;
 			}
 			elseif (!$tail_input && !isset($prepared_rule_operands[$index]) && $argument !== $prepared && $argument !== $prepared_php_callback && $argument !== $call->receiver && !($runtime instanceof borrowed_slot_function && $runtime->is_reference($index))) {
-				$this->value($argument, allow_callback: $type instanceof callback_type_definition, destination: $labels === [] || $typed ? $type : null);
+				$this->prepare_argument($argument, $type, contextual: $labels === [] || $typed);
 			}
 			if ($runtime instanceof mysqli_id_slice_binding && $slot === $runtime->borrowed_local) {
 				if (!$argument instanceof ast_name_expression || $argument->local_binding() === null) {

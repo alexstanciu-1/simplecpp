@@ -63,3 +63,7 @@ Declared functions, lambdas, typed callbacks and data constructors now publish i
 ### C02.3 Bind written arguments and references through one permutation
 
 Moved value, reference and pack binding into Preparation_Arguments. Inference, projection edges, reference origins and default-effect checks consume the same forward and reverse mapping without treating an omitted slot as a written operand. The baseline, retained call edits and inferred out-of-order input checks passed.
+
+### C02.4 Share published and authored argument preparation
+
+Fixed published signatures and source declarations now supply input type and accepted arity. Contextual preparation shares callback and expression-use rules. Provider-specific overloads, retained slots and synthetic receivers keep their own checks. Named str_repeat and its missing-argument diagnostic passed in all three modes. Focused constructor, lambda, source variadic and typed callback checks passed. Variadic typed callbacks remain restricted at type resolution as on the baseline.

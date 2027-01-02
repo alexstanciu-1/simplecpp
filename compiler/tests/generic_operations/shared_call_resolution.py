@@ -16,6 +16,11 @@ CASES = (
     *comparisons('resolution', MARK, [
         Probe('invoke', 'return $f((int)$z)+$offset;', 'M2M25'),
     ], parameters='T $z,function<int(int)> $f,int $offset=3', arguments='f:mark(...),z:mark(2)'),
+    *comparisons('published', MARK, [
+        Probe('runtime_named', 'return str_repeat(times:mark((int)$z),string:"xy");', 'M2xyxy'),
+        Probe('runtime_arity', 'return str_repeat("xy");', '',
+              source_error='Argument count mismatch for function: str_repeat'),
+    ], result='string'),
     *comparisons('resolution', '', [
         Probe('bad_label', 'return (int)$z;', '', source_error='Unknown named argument: bad'),
     ], arguments='bad:2'),

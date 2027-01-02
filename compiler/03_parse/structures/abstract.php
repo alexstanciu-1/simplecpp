@@ -3,13 +3,18 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Inputs for a source invocation. A generic binding supplies substituted types over the same declared slots. */
-interface argument_signature
+/** Fixed input types and arity after the caller has selected a source or published signature. */
+interface call_inputs
 {
 	public function parameter_type(int $index /** uint32 */): type_definition;
+	public function accepts_argument_count(int $supplied /** uint32 */): bool;
+}
+
+/** Source parameter modes and typed tails remain declared when a generic binding substitutes types. */
+interface argument_signature extends call_inputs
+{
 	public function input_mode(int $index /** uint32 */): passing_mode;
 	public function variadic_slot(): ?int /** uint32|null */;
-	public function accepts_argument_count(int $supplied /** uint32 */): bool;
 }
 
 /** A labeled call may omit a fixed input only when its declaration supplies a default. */

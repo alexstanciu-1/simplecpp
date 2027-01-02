@@ -2430,17 +2430,16 @@ final class Preparation
 	/**
 	 * Prepare typed rule operands and select the installed writer for their normalized shape.
 	 * @param ast_expression[] $operands Operands in written order.
-	 * @param int[]|null $slots Formal argument slots for named operands.
 	 * @param array{array<string,library_function>,array<string,library_function>} $exports Writers by replacement form and readers by collection type.
 	 * @return array{?library_function,?array<int,runtime_function>,array<int,type_definition>,array<int,true>} Selected writer, projected readers, prepared operand types and visited operand positions.
 	 */
-	private function ordered_regex_rule_call(ast_call_expression $call, array $operands, ?array $slots, array $exports): array
+	private function ordered_regex_rule_call(ast_call_expression $call, array $operands /** list<ast_expression> */, array $exports): array
 	{
 		[$writers, $readers] = $exports;
 		$text = type_registry::string();
 		$types = $prepared = $projections = [];
 		foreach ($operands as $index => $operand) {
-			$slot = $slots[$index] ?? $index;
+			$slot = $call->formal_slot($index);
 			if ($slot >= 2) continue;
 			$type = $this->ordered_regex_rule_operand($operand, $writers['list']->parameters[0], $readers);
 			$types[$slot] = $type;
