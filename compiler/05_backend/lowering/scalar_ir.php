@@ -436,6 +436,37 @@ enum scalar_return: string
 	case proven = 'return.proven_exit';
 }
 
+/** The tagged ABI separates the ordinary status word from payload transport and alternative states. */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M05')]
+enum physical_result_transport
+{
+	case status;
+	case value;
+	case address;
+	case indirect;
+	case compact_word;
+	case compact_indirect;
+
+	/** STATIC METHODS */
+	/** Select the result transport after binding the current signature and its payload convention. */
+	public static function select(scalar_signature $s): self
+	{
+		if ($s->uses_element_result()) return self::status;
+		if ($s->output === 'element') return self::indirect;
+		if ($s->return_origin !== null) return self::address;
+		if (lowered_word_result::tryFrom($s->output) !== null) return self::compact_word;
+		if (isset(lowered_layout::INDIRECT_PAYLOADS[$s->output])) return self::compact_indirect;
+		if ($s->root_exception_result || $s->boxed_result() || $s->string_result()
+			|| in_array($s->output, ['text_builder', 'string_parts_builder'], true)
+			|| isset(type_registry::NULLABLE_STORAGE[$s->output]) || $s->owner_result() || $s->record_result
+			|| isset($s->buffers['result'])) return self::indirect;
+		return $s->void ? self::status : self::value;
+	}
+}
+
 /**
  * The callee and its users share the same lowered positional signature.
  * Stage 3: keep caller and callee in agreement on formal modes, descriptors and result storage.
@@ -456,6 +487,15 @@ final class scalar_signature
 	public private(set) string $name;
 	/** @var list<string> Value, writable place, readonly place, caller-owned native snapshot, or pack. */
 	public private(set) array $inputs;
+	/** @var bool[] Address transport by physical input position, including hidden operands. */
+	public private(set) array $address_inputs /** list<bool> */ = [];
+	public private(set) physical_result_transport $result_transport;
+	/** @var array[] Physical order to source parameter, receiver, control or output and optional member path. */
+	public private(set) array $input_sources /** list<array{int|string,?string}> */ = [];
+	/** @var string[] Projected formals with no requested physical place, keyed by source position. */
+	public private(set) array $omitted_inputs /** array<uint32,string> */ = [];
+	/** @var lowered_descriptor[] Bound output field providers keyed by physical input position. */
+	public private(set) array $output_fields /** array<uint32,lowered_descriptor> */ = [];
 	public private(set) ?int $return_origin;
 	public private(set) bool $void;
 	/** @var array<int,string> Concrete record parameters indexed by position. */
@@ -526,6 +566,7 @@ final class scalar_signature
 	{
 		$this->name = $name;
 		$this->inputs = $inputs;
+		foreach (array_keys($inputs) as $position) $this->input_sources[] = [$position, null];
 		$this->return_origin = $return_origin;
 		$this->void = $void;
 		$this->parameter_types = $parameter_types;
@@ -548,9 +589,44 @@ final class scalar_signature
 		$this->noreturn = $noreturn;
 		$this->static_method = $static_method;
 		$this->native_result_storage = $native_result_storage;
+		foreach (array_keys($inputs) as $position) $this->address_inputs[] = $this->address_input($position);
+		$this->result_transport = physical_result_transport::select($this);
 	}
 
 	/** METHODS */
+	/** Hidden receiver operands follow written formals. A projected formal can supply several fields or none. */
+	public function map_formals(int $count /** uint32 */): void
+	{
+		if (!$this->shared?->record) {
+			$extra = count($this->inputs) - $count;
+			if ($extra < 0 || $extra > 2) throw new \LogicException('Unmapped ordinary parameter');
+			if ($extra === 2) $this->input_sources[$count] = ['control', null];
+			if ($extra) $this->input_sources[$count + $extra - 1] = ['this', null];
+			return;
+		}
+		$omitted = array_fill(0, $count, 'no projected place');
+		foreach ($this->input_sources as [$index]) {
+			if (!is_int($index)) continue;
+			if ($index < 0 || $index >= $count) throw new \LogicException('Unmapped projected parameter');
+			unset($omitted[$index]);
+		}
+		$this->omitted_inputs = $omitted;
+	}
+
+	/** A snapshot already owns its contents when the callee receives its address. */
+	private function address_input(int $position /** uint32 */): bool
+	{
+		$kind = $this->inputs[$position];
+		$slot = $this->parameter_types[$position] ?? 'i64';
+		return match ($kind) {
+			'value' => isset($this->root_exception_inputs[$position]) || isset($this->derived_exception_inputs[$position])
+				|| isset($this->callbacks[$position]) || isset($this->owner_payloads[$position])
+				|| $slot === 'string' || ($this->caller_vector_segment && $slot === 'segment'),
+			'place', 'view', 'snapshot' => true,
+			default => false,
+		};
+	}
+
 	/** Bind fresh result construction to the supplied slot, cloning the projection before changing it. */
 	public function construct_into(scalar_place $place): void
 	{
@@ -570,12 +646,13 @@ final class scalar_signature
 	public function project_fields(shared_generic_plan $plan, ast_function_declaration|generic_call_binding $fn): void
 	{
 		$template = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn->shared_body;
-		$physical = new self($plan->name, $plan->input_views(), null,
+		$physical = new self($plan->name, Scalar_Lowering::input_views($plan), null,
 			$this->void || ($plan->ordinary_result === null && $template->return_type_def() instanceof record_type_definition
 				&& !$plan->record?->initializes_owner()), output: $this->output, buffers: $this->buffers,
 			owner_result_payload: $plan->ordinary_result !== null ? $this->owner_result_payload : null,
 			record_result: $plan->ordinary_result !== null && $this->record_result);
 		$physical->bind_convention($plan);
+		$physical->map_formals(count($template->parameters));
 		$receiver = $fn instanceof generic_call_binding ? $fn->receiver : null;
 		$values = $receiver ? compact_buffer::forward_values($receiver) : null;
 		$physical->bind_providers($plan, $fn, $values?->type_def()->element_type);
@@ -584,9 +661,16 @@ final class scalar_signature
 			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($i) : $fn->parameters[$i]->type_def();
 			$physical->bind_input_member($i, $type);
 		}
+		foreach ($physical->input_sources as $position => [$source, $field]) {
+			if ($source !== 'out') continue;
+			$binders ??= record_projection::body_binders($template, $plan->record);
+			$type = $template->return_type_def()->declaration->fields[$field]->type_def();
+			$index = Physical_Storage::binding_position($type, $binders);
+			$physical->output_fields[$position] = $physical->projected_binding($index);
+		}
 		foreach ($plan->record->fixed_references as $position => $kind) {
 			if ($kind !== 'adapter') continue;
-			[$source] = $plan->record->places[$position];
+			[$source] = $physical->input_sources[$position];
 			$type = $fn instanceof generic_call_binding ? $fn->parameter_type($source) : $fn->parameters[$source]->type_def();
 			$physical->adapters[$position] = self::callback_adapter($type);
 		}
@@ -602,8 +686,11 @@ final class scalar_signature
 	/** Resolve descriptor order once against the current substitution, before attaching operands. */
 	private function bind_convention(shared_generic_plan $plan): void
 	{
+		if ($plan->record !== null) $this->input_sources = $plan->record->places;
 		$this->projections = $plan->projections();
 		$this->shared = $plan;
+		$this->address_inputs = array_fill(0, count($this->input_sources), true);
+		$this->result_transport = physical_result_transport::select($this);
 	}
 
 	/** Strings name enclosing parameters. A closed demand uses a concrete descriptor or an absent optional provider.
@@ -729,7 +816,10 @@ final class scalar_signature
 	{
 		$this->bindings[] = $binding->descriptor;
 		if ($binding->managed_output) $this->managed_output = true;
-		if ($binding->output !== null) $this->output = $binding->output;
+		if ($binding->output !== null) {
+			$this->output = $binding->output;
+			$this->result_transport = physical_result_transport::select($this);
+		}
 		if ($binding->element_member !== null) $this->element_member = $binding->element_member;
 		if ($binding->result_slot !== null) $this->result_slot = $binding->result_slot;
 	}

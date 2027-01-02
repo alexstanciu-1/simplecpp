@@ -65,3 +65,7 @@ Preparation records an exact comparison domain. Lowering binds hash and equality
 ### M04 Bind shared descriptor order once on the physical signature
 
 Removed the prepared physical input cache and replaced slot-bearing copy providers with copy obligations. Lowering owns argument staging and descriptor order. Consumers use bound projections and a common link identity. Shared summary eligibility still participates in preparation. Sixteen input edits matched fresh builds, twelve modules verified and all baseline checks passed.
+
+### M05 Publish source mappings and result transport on bound signatures
+
+Lowering maps ordinary inputs and hidden operands, projected places and justified omissions. Output descriptors bind at signature construction. LLVM uses the bound address and result modes. The vector-first unused input case emitted only p0 and printed 2|1 with verified LLVM. Seven delivery edits matched fresh compilation across ten modules. Baselines passed.

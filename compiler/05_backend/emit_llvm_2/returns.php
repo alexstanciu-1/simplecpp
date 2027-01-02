@@ -101,16 +101,14 @@ final class Llvm2_Return
 	/** Select physical return storage from the prepared signature and optional direct record layout. */
 	public static function layout(scalar_signature $s, ?string $direct_record = null): self
 	{
-		if ($s->uses_element_result()) return self::direct(true);
-		// A lexical entry has no shared plan. Its caller lends an inactive element
-		// slot as the first argument and arms cleanup only after a zero status.
-		if ($s->output === 'element') return new self(null, true);
-		if ($s->return_origin !== null) return new self('ptr');
-		if (lowered_word_result::tryFrom($s->output) !== null) return self::compact_word();
-		if (isset(lowered_layout::INDIRECT_PAYLOADS[$s->output])) return self::text_result();
-		if ($s->root_exception_result || $s->boxed_result()) return new self(null, true);
-		if ($s->string_result() || in_array($s->output, ['text_builder', 'string_parts_builder'], true) || isset(type_registry::NULLABLE_STORAGE[$s->output]) || $s->owner_result() || $s->record_result || isset($s->buffers['result'])) return new self(null, true);
-		return self::direct($s->void, $direct_record ?? 'i64');
+		return match ($s->result_transport) {
+			physical_result_transport::status => self::direct(true),
+			physical_result_transport::value => self::direct(false, $direct_record ?? 'i64'),
+			physical_result_transport::address => new self('ptr'),
+			physical_result_transport::indirect => new self(null, true),
+			physical_result_transport::compact_word => self::compact_word(),
+			physical_result_transport::compact_indirect => self::text_result(),
+		};
 	}
 }
 

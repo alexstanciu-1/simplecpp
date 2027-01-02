@@ -378,8 +378,9 @@ trait Lowered_Elements
 		foreach ($plan->shapes as $slot => $_) $this->binders[$slot] = $fn->parameters[array_search($slot, $plan->inputs, true)]->type_def();
 		$signature = $plan->ordinary_result !== null
 			? Scalar_Lowering::signature($fn, $this->declarations, projected_inputs: $plan)
-			: new scalar_signature($plan->name, $plan->input_views(), null, true, output: 'element');
+			: new scalar_signature($plan->name, Scalar_Lowering::input_views($plan), null, true, output: 'element');
 		$signature->forward_element($plan);
+		$signature->map_formals(count($fn->parameters));
 		$this->body_projections = $signature->projections;
 		return $this->body($fn, signature: $signature);
 	}

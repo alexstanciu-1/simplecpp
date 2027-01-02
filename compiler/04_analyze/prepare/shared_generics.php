@@ -246,15 +246,6 @@ final class shared_generic_plan
 		$this->callees[$child->name] = $child->convention();
 	}
 
-	/** Shared inputs are addresses. Service inputs and result storage are bound separately.
-	 * @return list<string> */
-	public function input_views(): array
-	{
-		if ($this->record && count($this->inputs) !== count($this->record->places))
-			throw new \LogicException('Stale shared input convention');
-		return array_fill(0, count($this->inputs), 'view');
-	}
-
 	/** One cost model for exposing a body and duplicating its operations at a selected call. */
 	public function visibility_cost(bool $projected): int
 	{

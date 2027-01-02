@@ -53,8 +53,9 @@ trait Lowered_Field_Places
 	private function bind_places(ast_function_declaration $fn, record_projection $projection): void
 	{
 		$inputs = $this->function->signature->inputs;
-		if (count($inputs) !== count($projection->places)) throw new \LogicException('Projected signature and place counts disagree');
-		foreach ($projection->places as $i => [$source, $field]) {
+		$places = $this->function->signature->input_sources;
+		if (count($inputs) !== count($places)) throw new \LogicException('Projected signature and place counts disagree');
+		foreach ($places as $i => [$source, $field]) {
 			if (($inputs[$i] ?? null) !== 'view' || (is_int($source) && !isset($fn->parameters[$source])))
 				throw new \LogicException('Invalid projected input binding');
 			$id = is_int($source) ? spl_object_id($fn->parameters[$source]) : $source;

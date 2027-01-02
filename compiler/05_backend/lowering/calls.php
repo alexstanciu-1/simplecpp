@@ -985,14 +985,10 @@ trait Scalar_Calls
 			if ($physical->shared->destinations) $physical = $physical->for_destinations($ordered);
 			$out = $physical->void && !$signature->void ? ($destination ?? $this->function->place($signature->output)) : null;
 			$inputs = $commits = [];
-			foreach ($physical->shared->record->places as [$source, $field]) {
+			foreach ($physical->input_sources as $position => [$source, $field]) {
 				if ($source === 'out') {
-					$target = $site->implementation();
-					$template = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target->shared_body;
-					$type = $template->return_type_def()->declaration->fields[$field]->type_def();
-					$index = Physical_Storage::binding_position($type, record_projection::body_binders($template, $physical->shared->record));
 					$slot = $this->function->field($out, $field);
-					$commit = $this->function->projected_output($slot, $physical->projected_binding($index));
+					$commit = $this->function->projected_output($slot, $physical->output_fields[$position]);
 					$inputs[] = $commit->source;
 					$commits[] = $commit;
 					continue;

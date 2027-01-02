@@ -115,6 +115,7 @@ final class Scalar_Lowering
 	 * Translate a prepared free-function signature, including the returned borrow origin.
 	 * Stage 3: bind projected and concrete parameters before choosing result storage.
 	 */
+	#[Migrated('M05')]
 	#[Action('function_signature')]
 	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
 	#[Produces(Contract::PHYSICAL_SIGNATURE)]
@@ -122,7 +123,7 @@ final class Scalar_Lowering
 		?generic_call_binding $binding = null, ?shared_generic_plan $projected_inputs = null): scalar_signature
 	{
 		// Closed results reuse the ordinary layout even when the inputs are projected places.
-		$inputs = $projected_inputs ? $projected_inputs->input_views() : [];
+		$inputs = $projected_inputs ? self::input_views($projected_inputs) : [];
 		$parameter_types = $owner_payloads = $callbacks = $native_headers = [];
 		$derived_exception_inputs = $root_exception_inputs = [];
 		$authored_int_pack = false;
@@ -294,9 +295,11 @@ final class Scalar_Lowering
 		// A reference result reuses its prepared parameter slot, including its native headers.
 		$origin = $fn->reference_return_origin;
 		if ($origin !== null) {
-			return new scalar_signature($link_name, $inputs, $origin, false, $parameter_types,
+			$signature = new scalar_signature($link_name, $inputs, $origin, false, $parameter_types,
 				$parameter_types[$origin] ?? 'i64', $defaults, $fn->variadic_slot(), $owner_payloads, $owner_payloads[$origin] ?? null,
 				callbacks: $callbacks, native_headers: array_unique($native_headers), default_symbols: $default_symbols, static_method: $fn->is_static);
+			if (!$projected_inputs) $signature->map_formals(count($fn->parameters));
+			return $signature;
 		}
 		$return = $binding?->return_type_def() ?? $fn->return_type_def();
 		$result_owner = Resolved_Value::record_owner($return);
@@ -411,6 +414,7 @@ final class Scalar_Lowering
 		foreach ($fn->parameters as $i => $p) if ($p->type_def() instanceof generator_type_definition) {
 			$signature->bind_cursor_input($i, Lowered_Declarations::symbol($p->type_def()->producer()->name()));
 		}
+		if (!$projected_inputs) $signature->map_formals(count($fn->parameters));
 		if ($cursor_result) $signature->bind_cursor_output(Lowered_Declarations::symbol($result->producer()->name()));
 		if ($fn->exported && !$fn->generic_parameters && $library !== null && $signature != self::library_signature($fn)) {
 			throw new \LogicException("Physical signature does not match the library interface for $name");

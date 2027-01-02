@@ -36,9 +36,12 @@ trait Llvm2_Descriptors
 		$providers = array_keys($projections);
 		if ($arguments === null) {
 			foreach ($providers as $id) $args[] = "ptr %$id";
-			foreach ($plan->inputs as $i => $_) $args[] = "ptr %p$i";
+			foreach ($s->input_sources as $i => $_) {
+				if (!$s->address_inputs[$i]) throw new \LogicException("Expected shared address operand $i");
+				$args[] = "ptr %p$i";
+			}
 		} else {
-			if (count($providers) !== count($s->bindings) || count($arguments) !== count($plan->inputs)) {
+			if (count($providers) !== count($s->bindings)) {
 				throw new \LogicException("Inconsistent shared signature $s->name");
 			}
 			foreach ($s->bindings as $i => $binding) {
