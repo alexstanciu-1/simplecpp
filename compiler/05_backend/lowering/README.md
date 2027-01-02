@@ -79,6 +79,19 @@ Capture the old value before the RHS. Commit after conversion succeeds.
 [Exact ownership](exact_ownership.php) checks the identity of the guarded
 allocation across nested regions before simplifying cleanup.
 
+## Collection providers
+
+[Collection binding](collection_binding.php) supplies the prepared method or
+validated field for scans and traversal. Keep borrowed places distinct from
+owned snapshots. A concrete owner in a shared body uses its own ordinary
+storage when no projection is bound. [Symbolic elements](element_collections.php)
+still require the selected layout and delivery evidence.
+
+[Owner transfer](buffer_transfer.php) combines the place layout and element
+lifetime with the target header key. Preserve the full relocation extent,
+including a parts builder's trailing count. Publish before retirement when
+element cleanup can observe the destination.
+
 ## Before moving a decision
 
 1. Compare ordinary, shared and explicitly specialized outputs and actual

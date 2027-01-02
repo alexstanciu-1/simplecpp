@@ -25,14 +25,25 @@ function prepare_provider(string $source, type_availability $types): prepared_pr
 function check_archive(string $owner, ?string $standard): void
 {
 	$types = (new type_availability())->with_library($owner, []);
-	$source = file_get_contents(__DIR__ . '/../../runtime_next/src/collections/vector.phs');
-	$program = prepare_provider($source, $types->with_buffer_operations());
+	$source = file_get_contents(__DIR__ . '/../../runtime_2/collections/vector.phs');
+	$program = prepare_provider('export ' . $source, $types->with_buffer_operations());
 	$row = Library_Record::headers($program)['RuntimeVector'];
 	$entry = new module('main', __DIR__);
 	$session = new compilation_session(['main'=>$entry], $entry);
 	$session->configure_library(null, [], [], ['RuntimeVector'=>[$owner, $row]]);
-	$profile = json_decode(file_get_contents(__DIR__ . '/../../runtime_next/string/collections.json'), true, flags: JSON_THROW_ON_ERROR);
-	$profile['role_profile'] = 'builders-v5';
+	// Only the matching archive owner may grant access to this Runtime 2 projection.
+	$profile = [
+		'bindings'=>['vector'=>'RuntimeVector'],
+		'requirements'=>['vector'=>[
+			'operations'=>[
+				'compact'=>['void', 'int'], 'capacity'=>['int'], 'has'=>['bool', 'int'],
+				'reserve'=>['void', 'int'], 'clear'=>['void'], 'resize'=>['void', 'int', 0], 'remove'=>['bool', 'int'],
+			],
+			'projection'=>['values'=>'items', 'position'=>'index', 'fresh_append'=>true],
+			'element_access'=>true, 'writable_iteration'=>true,
+		]],
+		'role_profile'=>'builders-v5', 'native'=>['general:func:cli_arguments'=>'scpp_cli_arguments'],
+	];
 	$session->type_availability->bind_standard_collections($profile, false);
 	$files = Library_Record::collect($session);
 	$family = reset($files)->declaration_nodes[0];

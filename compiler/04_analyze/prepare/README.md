@@ -66,6 +66,20 @@ on the existing expression. A mutation arm supplies its own provider demands.
 Keep the first conflict and successful call dependencies when checking an
 RHS or later arguments. Retaining a receiver cannot protect a relocated element.
 
+## Collection operations
+
+[Collection roles](collection_roles.php) resolve adopted argument names against
+the current declaration. The [contract](collection_contract.php) separates
+public operations from the grants for live indexed access and writable
+iteration. A named positional getter and replacement can implement an eager
+update. A returned value alone cannot back a reference. Keep a missing key,
+a present null and a present zero distinct when selecting a probe.
+
+[Element requirements](element_provider.php) distinguish lending an address
+from acquiring an independent value. Validate source and installed provider
+signatures before granting access. Retain the declaration dependency when
+an edited provider withdraws or restores a role.
+
 ## Before moving a decision
 
 1. Trace the consumer of the fact and its invalidation watch. Retain the

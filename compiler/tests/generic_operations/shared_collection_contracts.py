@@ -60,18 +60,27 @@ def provider_mutations():
         ], parameters=owner + ' &$a,T $z', main=setup + 'echo probe<int>($a,2);')
 
 
+def spill(element):
+    return f"""
+    $b buffer<{element},2>;
+    $b->grow_to(8);
+    $b->construct_next(({element})22);
+    $a=$b;
+    $c=move($b);
+    $c->replace_initialized(0,({element})7);
+    echo (int)$a->read_initialized(0),"|",(int)$c->read_initialized(0),"|";
+    """
+
+
 CASES = (
+    # A symbolic read and a fixed owner can share an element width without sharing a descriptor.
+    *comparisons('mixed', '', [
+        Probe('mixed_' + element, spill(element) + 'echo $c->capacity(),"|";return $source->read_initialized(0);',
+              '22|7|8|41') for element in ('byte', 'int')
+    ], parameters='const buffer<T> &$source', constraints='', result='T',
+       main='$v buffer<int>;$v->grow_to(1);$v->construct_next(41);echo probe<int>($v);'),
     *comparisons('transfer', '', [
-        Probe('spilled_copy', """
-            $b buffer<byte,2>;
-            $b->grow_to(8);
-            $b->construct_next((byte)22);
-            $a=$b;
-            $c=move($b);
-            $c->replace_initialized(0,(byte)7);
-            echo (int)$a->read_initialized(0),"|",(int)$c->read_initialized(0),"|";
-            return $c->capacity();
-        """, '22|7|8'),
+        Probe('spilled_copy', spill('byte') + 'return $c->capacity();', '22|7|8'),
         Probe('managed_copy', """
             $src vector<string>=["source"];
             $named=$src;

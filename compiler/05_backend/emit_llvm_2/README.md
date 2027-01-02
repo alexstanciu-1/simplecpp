@@ -45,6 +45,16 @@ guarded retirement and failure edges. Verify the supplied storage mapping
 before emission. A missing provider cannot be inferred from a source
 parameter ordinal or replaced by an implicit null.
 
+## Collection encoding
+
+[Buffer instructions](buffers.php) verify range policies and projection
+kinds before encoding addresses. Bind target keys for intrinsic text owners
+and encode the [transfer action](../lowering/buffer_transfer.php) from the
+place and element binding. Keep pointer equality, copy status and failure
+branches explicit. [Managed copies](managed.php) and [repeated construction](mutation.php)
+must honor the supplied lifetime and roll back only initialized elements.
+Check synthetic places as well as instructions emitted for source calls.
+
 ## Before moving a decision
 
 1. Identify the physical decision that still occurs in emission. For

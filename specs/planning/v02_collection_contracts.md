@@ -127,3 +127,64 @@ A shared body with a fixed vector or hash previously requested an unbound int64 
 Preparation shares reset owner evidence and publishes the named operand of a checked ordinary move. Lowering supplies transfer layout, relocation extent, reset and commit order. LLVM encodes target keys, self-transfer guards, copy status and publication. A closed dense owner with private transfer now uses ordinary storage even inside a shared implementation. The former unconditional projected branch skipped ordinary initialization. Symbolic owners still require their layout.
 
 The spilled inline byte buffer printed 22|7|8 and the managed vector and hash copy printed source|source|changed|1 in all three modes. Six copy and move layout pairs, 60 prior signatures, strict inventories and seven focused Valgrind traces passed. Replacement, re-entry and failure traces passed. The dense transfer IR matched all three baseline modules. Explicit move of an empty string_parts_builder still fails with an unsupported lowered_runtime_call in both SDKs. This is separate from the supported implicit builder return transfer.
+
+## C05.8 Qualify collection contracts and document stage boundaries
+
+The phase audit reports 11 verified collection actions, zero pending for M12
+and 161 of 168 verified overall. M03, M10 (two), M11, M13, M14 and M15
+remain outside this pass. The three stage guides identify the new owners.
+
+The decisive checks are independent. In collection_contract.php, writable
+iteration tests the provider grant directly.
+
+```php
+return ($this->grants & Generic_Capabilities::WRITABLE_ITERATION) !== 0;
+```
+
+In element_collections.php, a supplied projection wins. A symbolic element
+without that evidence cannot fall through to a fixed layout.
+
+```php
+if ($layout !== null) return $layout;
+if (Generic_Capabilities::symbolic($element)) throw new \LogicException("Unbound buffer layout $element->name");
+```
+
+The owner family and publication order are lowered facts. Target-specific
+text keys complete the transfer plan when encoding, including for synthetic
+owners. A method-only keyed provider still needs evidence for scoped
+updates. This pass introduces no inferred live references, new source
+syntax, automatic specialization or Runtime 2 implementation changes.
+Retained tests exercise authored List edits. Grant combinations are checked
+independently, without hot-swapping the installed SDK.
+
+The first supplementary run found an archive fixture reading an obsolete
+runtime_next catalog. The corrected test exports the Runtime 2 declaration
+for its synthetic archive and exercises both matching and unrelated owners.
+The staged candidate matched all 4,905 input files after fixture updates.
+
+All 66 collection comparisons passed across ordinary, shared and explicit
+implementations. 51 produced normal results, nine preserved the expected
+runtime faults and six were rejected before emission. The 60 executions
+checked LLVM and actual definitions. Both mixed-width probes returned
+22|7|8|41, including the case where the concrete and symbolic element
+were both int. Thirteen focused Valgrind checks passed across storage and
+collection scenarios.
+
+On dev002 with PHP 8.5.12 and 24 jobs, all 158 supported Runtime 2 SDK
+defaults and 56 on-demand shared and storage matrices passed. The corrected
+supplementary selection passed 30 of 30. The expanded comparison fixture
+and its fast default were rerun separately. All 17 isolated reruns passed.
+Generic policy and the projection effects, methods, ensure, generics, loop
+and roots controls still took 3.61 to 6.69 seconds in isolation. They are
+the same seven slow cases as C04. No test moved to on-demand in this pass.
+Five fresh preparation medians were 0.639 to 0.651 ms with a process peak
+of 21,951,280 bytes. This measures frontend preparation only.
+
+Changes since 48e0c5ceb pair old and new lines within each zero-context
+hunk. Tests include CMake registration and documentation includes inventories.
+
+| Area | Added | Changed | Removed |
+|---|---:|---:|---:|
+| Compiler and policies | 1022 | 136 | 358 |
+| Tests | 522 | 11 | 0 |
+| Documentation | 231 | 407 | 0 |
