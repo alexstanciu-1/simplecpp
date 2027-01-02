@@ -48,17 +48,6 @@ final class Element_Provider
 			&& self::composed_record($payload) && Lifetime_Evidence::guarded_payload($payload);
 	}
 
-	/** An absent slot must be inert before the fallback constructs a new value in place. */
-	public static function presence(type_definition $type): ?string
-	{
-		if (!Resolved_Value::allows_absence($type)) return 'always';
-		if (Generic_Policy::projected_locals() && Physical_Storage::published_optional_text($type)
-			&& Physical_Storage::describe($type, physical_position::value)?->representation === physical_representation::tagged
-			&& self::range($type)) return 'text';
-		$payload = Resolved_Value::implicit_nullable_payload($type);
-		return $payload && Physical_Storage::direct_field_word($payload) ? 'word' : null;
-	}
-
 	/** A live address needs the Element promise and its provider, with no private snapshot or fixed copy recipe. */
 	#[Migrated('M12')]
 	#[Action('borrow_element')]
@@ -101,16 +90,6 @@ final class Element_Provider
 		return $type->scalar_kind() !== null && Physical_Storage::lifetime($type)?->can_replace();
 	}
 
-	/** An exact scalar borrow must agree with the reference ABI without widening a compact slot. */
-	public static function borrowable_leaf(type_definition $type): bool
-	{
-		if (!self::writable_leaf($type)) return false;
-		$field = Physical_Storage::describe($type, physical_position::field);
-		$value = Physical_Storage::describe($type, physical_position::value);
-		return $field && $value && $field->representation === $value->representation && $field->geometry == $value->geometry
-			&& $field->encoding == $value->encoding && !$field->guard_offset;
-	}
-
 	/** Borrow a live product in place. Managed siblings need no copy or retirement. */
 	public static function writable_product(type_definition $element): bool
 	{
@@ -129,12 +108,6 @@ final class Element_Provider
 	public static function initialize(type_definition $type): bool
 	{
 		return Physical_Storage::owner_offsets($type) && self::composed_record($type);
-	}
-
-	/** Reserve the incoming copy and displaced record alongside the live snapshots. */
-	public static function staged_replacement(type_definition $type, int $snapshots /** uint32 */): bool
-	{
-		return self::record_transfer($type) && Physical_Storage::fits_record($type, $snapshots + 2);
 	}
 
 	/** A whole record can publish member operations independently of the collection storage profile. */

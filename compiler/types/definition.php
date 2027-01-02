@@ -1101,6 +1101,12 @@ interface native_index_storage_type extends standard_collection_arguments, index
 	public function supports_standard_projection(): bool;
 }
 
+/** Native table providers publish an optional normalized word ABI for their key and value. */
+interface native_table_storage_type extends native_index_storage_type
+{
+	public function normalized_word_table(): ?generic_collection_layout;
+}
+
 /** Member names use the same normalized keys and slot operations as bracket access. */
 interface named_key_access_type extends indexed_mutation_type
 {

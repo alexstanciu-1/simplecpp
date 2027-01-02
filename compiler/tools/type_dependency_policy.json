@@ -21938,13 +21938,6 @@
                     }
                 ],
                 [
-                    "generic_call_binding::table_policy",
-                    "instanceof",
-                    {
-                        "hash_type_definition": 1
-                    }
-                ],
-                [
                     "generic_call_binding::vector_operations",
                     "instanceof",
                     {
@@ -25207,6 +25200,22 @@
                     "hint",
                     {
                         "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/types/physical_storage.php",
+            "category": "physical",
+            "reason": "Qualify the published collection projection, exact address and independent replacement storage at physical binding.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/physical_qualification.php",
+            "sites": [
+                [
+                    "Physical_Storage::dense_prefix",
+                    "hint",
+                    {
+                        "record_type_definition": 1
                     }
                 ]
             ]

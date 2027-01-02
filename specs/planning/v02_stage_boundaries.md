@@ -67,3 +67,9 @@ The focused gate, direct and forwarded mutations followed by restoration in both
 callback_type_definition::unary_value_result owns the common signature fact. Generic_Requirements selects transport for concrete and symbolic adapters. Lowered_Callables::lambda_entry classifies named service requirements independently of lexical source validity. The service diagnostic remains at the requesting occurrence.
 
 Adapter discard passed in all three modes. Inferred input, mode mismatch and capture retained distinct diagnostics. Service absence, defaults and receiver loans passed direct checks. All 17 retained callable edits matched fresh compilation and 12 distinct LLVM units verified. The focused gate passed.
+
+## C07.4 Qualify collection grants against the physical provider
+
+The semantic grant remains on Element_Provider. Physical_Storage resolves the declared dense prefix and exact address geometry. Generic_Requirements selects presence, table delivery and replacement storage. Native table providers explicitly publish the normalized word contract. A compact header alone grants no authored observation.
+
+The focused gate, both keyed presence profiles, mixed providers, selected and consumed postfix mutations passed. A first selector named postfix matched no cases, so the actual post_value and selected probes were run individually. All JSON defaults, recursive owners, retained edits and the invalid-field diagnostic matched C06. The intrinsic vector assertion remains mandatory in the repository profile.

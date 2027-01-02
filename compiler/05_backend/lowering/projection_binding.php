@@ -62,7 +62,7 @@ final class projection_binding
 			generic_projection::member => self::member($type, $reference->member),
 			generic_projection::hashing => self::provider(descriptor_role::key_hash, self::equality_provider($demand)),
 			generic_projection::equality => self::equality($demand, $type),
-			generic_projection::presence => self::provider(descriptor_role::presence, Element_Provider::presence($type)),
+			generic_projection::presence => self::provider(descriptor_role::presence, Generic_Requirements::presence($type)),
 			generic_projection::initialize => $type instanceof record_type_definition
 				? self::element($demand, $type, false, descriptor_role::initialize)
 				: self::provider(descriptor_role::initialize, generic_collection_layout::of($type)->value),
@@ -99,7 +99,7 @@ final class projection_binding
 	/** Bind the native table wrapper independently of the row lifetime descriptor. */
 	private static function table(type_definition $type): self
 	{
-		$kind = generic_call_binding::table_policy($type);
+		$kind = Generic_Requirements::table_policy($type);
 		if ($kind !== 'hash_record' && $kind !== 'hash_record_string') return self::provider(descriptor_role::policy, $kind);
 		$element = $type->collection_element();
 		$row = 'r_' . Lowered_Declarations::symbol($element->name);

@@ -2922,7 +2922,8 @@ final class Preparation
 		if ($argument instanceof ast_field_expression && $argument->field_access === record_access::inline) {
 			$base = $argument->record_field_root()->receiver;
 			$field = Readonly_Access::field($argument);
-			if ($field->storage_type() !== $type || $field->type_def() !== $type || !Element_Provider::borrowable_leaf($type)) return false;
+			if ($field->storage_type() !== $type || $field->type_def() !== $type || !Element_Provider::writable_leaf($type)
+				|| !Physical_Storage::exact_field_address($type)) return false;
 		} elseif (!$argument instanceof ast_index_expression || !Element_Provider::writable_product($type)) return false;
 		if ($argument->type_def() !== $type) return false;
 		if ($base instanceof ast_index_expression && !$this->prepare_inline_slot($base)) return false;
@@ -4310,13 +4311,7 @@ final class Preparation
 		if (!$type instanceof record_type_definition) return null;
 		$projection = $type->collection_projection($site->root()->type_availability);
 		if (!isset($projection['values'])) return null;
-		$values = $type->declaration->fields[$projection['values']]->type_def();
-		if (!Physical_Storage::compact_header($values)) return null;
-		$keys = $projection['keys'] ?? null;
-		if ($keys === null) return new structural_collection($values->element_type, $projection['values']);
-		$index = $type->declaration->fields[$keys]->type_def();
-		if (!Physical_Storage::compact_header($index)) return null;
-		return new structural_collection($values->element_type, $projection['values'], $keys, $index->element_type);
+		return Physical_Storage::dense_prefix($type, $projection['values'], $projection['keys'] ?? null);
 	}
 
 	/** Structural codecs visit a list's selected element, never its private record schema.

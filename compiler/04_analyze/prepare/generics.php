@@ -368,8 +368,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (!$plan->record && $plan->equality && exact_equality::of($this->generic_arguments[$plan->result]) === null) return false;
 		if (!$plan->whole || !$plan->shapes) {
 			if ($plan->collection === generic_collection_projection::table) {
-				if (!self::table_policy($this->parameters[0])) return false;
-				if (isset($plan->uses['presence']) && Element_Provider::presence($this->parameters[0]->collection_element()) === null) return false;
+				if (!Generic_Requirements::table_policy($this->parameters[0])) return false;
+				if (isset($plan->uses['presence']) && Generic_Requirements::presence($this->parameters[0]->collection_element()) === null) return false;
 			}
 			if ($plan->collection === generic_collection_projection::rows) return Element_Provider::fixed_slot($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
 				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
@@ -383,14 +383,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			// Storage-only calls can forward live addresses. Snapshot budgets are checked separately.
 			if ($plan->storage_only) return array_all($actuals, Element_Provider::borrow(...));
-			// Whole-value replacement stages both the incoming and displaced records.
-			// Its range descriptor supplies commit and drop without exposing any collection operation.
-			$replace = $plan->replacement_snapshots;
-			foreach ($actuals as $type) {
-				if (Element_Provider::fixed_slot($type)) continue;
-				if ($replace === null || !Element_Provider::staged_replacement($type, $replace)) return false;
-			}
-			return true;
+			return Generic_Requirements::copies($actuals, $plan->replacement_snapshots);
 		}
 		// A borrowed container can copy its retained storage without exposing any element.
 		if (!self::collection($this->output) && array_any($actuals, static fn($type): bool => !self::addressable($type))) return false;
@@ -526,25 +519,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (!$slots && !isset($uses['insert'])) return true;
 		if (isset($uses['replace'])) return vector_storage_kind::replaceable($element);
 		return vector_storage_kind::transferable($element);
-	}
-
-	/** Use the native key policy only for layouts with published entry and traversal operations. */
-	public static function table_policy(type_definition $type): ?string
-	{
-		if (!$type instanceof hash_type_definition) return null;
-		$element = $type->collection_element();
-		$key = $type->collection_key();
-		if ($element->signed_word_scalar() && Resolved_Value::storage_mode($key) === value_storage_mode::shared) return 'hash_owner';
-		if ($key->signed_word_scalar() || $key->scalar_kind() === value_kind::string) {
-			if (Element_Provider::presence($element) === 'word')
-				return $key->signed_word_scalar() ? 'hash_optional_word' : 'hash_string_optional_word';
-			if (Resolved_Value::shared_payload($element) !== null)
-				return $key->signed_word_scalar() ? 'hash_integer_owner' : 'hash_callable';
-			if (Element_Provider::writable_product($element) && $element->declaration->is_data
-				&& vector_storage_kind::plain_slot($element, true))
-				return $key->signed_word_scalar() ? 'hash_record' : 'hash_record_string';
-		}
-		return (generic_collection_layout::of($type) ?? $type->normalized_word_table())?->table_policy();
 	}
 
 	public static function collection(type_definition $type): bool

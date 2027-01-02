@@ -35,6 +35,10 @@ function check_owner_initialization(bool $standard): void
 			throw new \RuntimeException("Missing terminal buffer write for $name");
 		}
 	}
+	$projection = Preparation::structural_collection($type, $files['entry']);
+	if (($projection !== null) !== $standard || ($projection && $projection->element !== type_registry::integer())) {
+		throw new \RuntimeException('A matching header cannot authorize structural observation');
+	}
 	$reserved = $standard && isset(type_registry::NULLABLE_STORAGE['nullable_vector']);
 	if (Element_Provider::nullable_reserved_element($type->nullable_type()) !== $reserved
 		|| !Collection_Roles::mask($type) || !Physical_Storage::compact_header($type->declaration->fields['items']->type_def(), type_int64::instance())
@@ -179,10 +183,16 @@ if (!Generic_Capabilities::supports_element($large) || !Element_Provider::borrow
 	throw new \RuntimeException('A 32-byte borrow and a 24-byte fixed slot have different limits');
 }
 
+if (!Element_Provider::writable_leaf(type_int16::instance()) || Physical_Storage::exact_field_address(type_int16::instance())
+	|| !Physical_Storage::exact_field_address(type_uint8::instance()) || !Generic_Requirements::copies([$small], null)
+	|| Generic_Requirements::copies([$small, $large], null)) {
+	throw new \RuntimeException('Replacement does not guarantee a direct address or storage for a staged copy');
+}
+
 // Each independent record temporary may need seven bytes of alignment padding.
 $count = intdiv(Generic_Capabilities::FRAME_BYTES, 32 + 7);
 if (!Physical_Storage::fits_record($large, $count) || Physical_Storage::fits_record($large, $count + 1)
-	|| !Element_Provider::staged_replacement($large, $count - 2) || Element_Provider::staged_replacement($large, $count - 1)) {
+	|| !Generic_Requirements::copies([$large], $count - 2) || Generic_Requirements::copies([$large], $count - 1)) {
 	throw new \RuntimeException('Staged copies exceeded their frame budget');
 }
 

@@ -333,6 +333,17 @@ final class Physical_Storage
 			&& ($element === null || $type->element_type === $element);
 	}
 
+	/** Bind only the dense fields named by the published projection. Private lookup storage can differ. */
+	public static function dense_prefix(record_type_definition $type, string $values_name, ?string $keys): ?structural_collection
+	{
+		$values = $type->declaration->fields[$values_name]->type_def();
+		if (!self::compact_header($values)) return null;
+		if ($keys === null) return new structural_collection($values->element_type, $values_name);
+		$index = $type->declaration->fields[$keys]->type_def();
+		if (!self::compact_header($index)) return null;
+		return new structural_collection($values->element_type, $values_name, $keys, $index->element_type);
+	}
+
 	/** A standard collection of independent compact headers has a closed layout even with open elements.
 	 * @return array<string,int>|null */
 	public static function owner_offsets(type_definition $type, ?int &$width = null): ?array
@@ -359,6 +370,15 @@ final class Physical_Storage
 	public static function owner(buffer_type_definition $type): int
 	{
 		return (new self())->owner_bytes($type);
+	}
+
+	/** An exact scalar borrow must agree with the reference ABI without widening a compact slot. */
+	public static function exact_field_address(type_definition $type): bool
+	{
+		$field = self::describe($type, physical_position::field);
+		$value = self::describe($type, physical_position::value);
+		return $field && $value && $field->representation === $value->representation && $field->geometry == $value->geometry
+			&& $field->encoding == $value->encoding && !$field->guard_offset;
 	}
 
 	/** A projected element address is passed directly to the value operations of its binder. */

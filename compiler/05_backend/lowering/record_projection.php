@@ -215,7 +215,7 @@ final class record_projection
 		$slot = Physical_Storage::binding_position($field->type_def(), $binders);
 		if (!$this->require_type($field->type_def(), $binders)) return false;
 		if (is_int($slot)) $this->exact[$slot] = true;
-		elseif (!Element_Provider::borrowable_leaf($field->type_def())) return false;
+		elseif (!Element_Provider::writable_leaf($field->type_def()) || !Physical_Storage::exact_field_address($field->type_def())) return false;
 		$this->read($field->receiver, $field->field);
 		if ($field->receiver instanceof ast_this_expression) $this->write_receiver();
 		return true;
@@ -819,9 +819,9 @@ final class record_projection
 		return match ($projection->kind) {
 			generic_projection::member => isset($this->members[$slot]) && $projection->member !== null,
 			generic_projection::initialize => Element_Provider::initialize($type),
-			generic_projection::table, generic_projection::entry => generic_call_binding::table_policy($type) !== null,
+			generic_projection::table, generic_projection::entry => Generic_Requirements::table_policy($type) !== null,
 			generic_projection::hashing => exact_equality::of($type) !== null,
-			generic_projection::presence => Element_Provider::presence($type) !== null,
+			generic_projection::presence => Generic_Requirements::presence($type) !== null,
 			generic_projection::equality => exact_equality::of($type) !== null && Physical_Storage::fits_snapshot($type),
 			generic_projection::buffer, generic_projection::inline_buffer, generic_projection::inline_codec,
 			generic_projection::transfer => Element_Provider::range($type),

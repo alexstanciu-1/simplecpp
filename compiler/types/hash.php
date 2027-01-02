@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /** Published hash<V,K> identity; e.g. hash<int,string>. Empty construction, keyed writes and value-copy reads are supported. */
-abstract class hash_type_definition extends type_definition implements indexed_collection_type, native_index_storage_type, counted_collection_type,
+abstract class hash_type_definition extends type_definition implements indexed_collection_type, native_table_storage_type, counted_collection_type,
 	membership_type, retained_element_provider, default_construction_provider
 {
 	use indexed_entry_read;

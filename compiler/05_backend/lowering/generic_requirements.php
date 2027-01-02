@@ -31,6 +31,48 @@ final class projection_requirement
 #[MigrationPending('M04')]
 final class Generic_Requirements
 {
+	/** An absent slot must be inert before the fallback constructs a new value in place. */
+	public static function presence(type_definition $type): ?string
+	{
+		if (!Resolved_Value::allows_absence($type)) return 'always';
+		if (Generic_Policy::projected_locals() && Physical_Storage::published_optional_text($type)
+			&& Physical_Storage::describe($type, physical_position::value)?->representation === physical_representation::tagged
+			&& Element_Provider::range($type)) return 'text';
+		$payload = Resolved_Value::implicit_nullable_payload($type);
+		return $payload && Physical_Storage::direct_field_word($payload) ? 'word' : null;
+	}
+
+	/** Use the native key policy only for layouts with published entry and traversal operations. */
+	public static function table_policy(type_definition $type): ?string
+	{
+		if (!$type instanceof native_table_storage_type) return null;
+		$element = $type->collection_element();
+		$key = $type->collection_key();
+		if ($element->signed_word_scalar() && Resolved_Value::storage_mode($key) === value_storage_mode::shared) return 'hash_owner';
+		if ($key->signed_word_scalar() || $key->scalar_kind() === value_kind::string) {
+			if (self::presence($element) === 'word')
+				return $key->signed_word_scalar() ? 'hash_optional_word' : 'hash_string_optional_word';
+			if (Resolved_Value::shared_payload($element) !== null)
+				return $key->signed_word_scalar() ? 'hash_integer_owner' : 'hash_callable';
+			if (Element_Provider::writable_product($element) && $element->declaration->is_data
+				&& vector_storage_kind::plain_slot($element, true))
+				return $key->signed_word_scalar() ? 'hash_record' : 'hash_record_string';
+		}
+		return (generic_collection_layout::of($type) ?? $type->normalized_word_table())?->table_policy();
+	}
+
+	/** A fixed copy needs no record staging. Replacement reserves both incoming and displaced records.
+	 * @param array<int,type_definition> $actuals */
+	public static function copies(array $actuals, ?int $snapshots /** uint32 */): bool
+	{
+		foreach ($actuals as $type) {
+			if (Element_Provider::fixed_slot($type)) continue;
+			if ($snapshots === null || !Element_Provider::record_transfer($type)
+				|| !Physical_Storage::fits_record($type, $snapshots + 2)) return false;
+		}
+		return true;
+	}
+
 	/** One synchronous input, with an addressable borrow or a private value snapshot. */
 	public static function callback_provider(callback_type_definition $type): bool
 	{
