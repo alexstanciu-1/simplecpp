@@ -691,6 +691,30 @@ trait Lowered_Elements
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
+		$call = $value instanceof ast_call_expression;
+		if ($call && $value->has_direct_signature()
+			&& ($binding = $value->implementation()) instanceof generic_call_binding && ($adapter = $binding->adapter)) {
+			if ($adapter->transport === adapter_transport::element) {
+				$signature = new scalar_signature($adapter->name, ['view'], null, false, ['element'], 'element', synchronous_named_callback: true);
+				$this->scoped(function () use ($value, $signature, $adapter, $to) {
+					$input = $this->element_acquire($value->arguments[0], target: $value->type_def());
+					$this->function->define(scalar_opcode::call, [$input], $signature, $to, $this->adapter_place($adapter));
+				});
+				return;
+			}
+			$defaults = $symbols = [];
+			if (count($value->arguments) < $adapter->arity) {
+				foreach ($binding->generic_family->declaration()->parameters as $slot => $parameter) {
+					if ($value->written_index($slot) === null) Scalar_Lowering::constant_default($parameter, $slot, $defaults, $symbols);
+				}
+			}
+			$signature = new scalar_signature($adapter->name, $adapter->inputs, null, false, $adapter->strings,
+				defaults: $defaults, default_symbols: $symbols, synchronous_named_callback: true);
+			$word = $this->bound_call($value, $signature, null, indirect: $this->adapter_place($adapter));
+			// The ordinary call owns its failure edge. Only success activates the shared destination.
+			$this->checked_integer_store($value->type_def(), $to, $word);
+			return;
+		}
 		if ($target && operation_requirements::integer_carrier($value->type_def()) && $value->type_def()->operand_payload() === $target) {
 			$this->checked_integer_store($target, $to, $this->payload_word($value));
 			return;
@@ -763,7 +787,7 @@ trait Lowered_Elements
 			$this->construct_leaf($to, $value, $target);
 		} elseif ($value instanceof ast_index_expression && $this->function->signature->shared?->collection) {
 			$this->collection_access($value, $to);
-		} elseif ($value instanceof ast_call_expression) {
+		} elseif ($call) {
 			$signature = $this->published_direct_signature($value);
 			$this->scoped(fn() => $this->bound_call($value, $signature, $to));
 		} elseif ($value instanceof ast_name_expression && ($this->function->signature->shared?->whole || $this->function->signature->shared?->callbacks)) {

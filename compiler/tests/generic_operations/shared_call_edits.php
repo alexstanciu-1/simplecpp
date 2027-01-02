@@ -19,7 +19,7 @@ $changes = [
 	[$closed, $main, null],
 	[$removed, $main, null],
 	[$closed, $main, null],
-	[$open, $main, 'Shared generic call requires a physical adapter for specialized target: child'],
+	[$open, $main, null],
 	[$closed, $main, null],
 	[$removed, $main, null],
 ];
@@ -51,14 +51,16 @@ foreach ($changes as $edit => [$source, $entry, $error]) {
 	foreach ($manifest['sources'] as $file) $ir .= file_get_contents("$directory/$file");
 	$member = (int)($entry === $direct || $entry === $indirect);
 	$probe = (int)($entry === $main || ($member && $source === $chain));
-	$demand = (int)($source === $closed || $member);
+	$direct_call = (int)($source === $closed || $member);
+	$demand = (int)($direct_call || $source === $open);
 	$symbol = 'fn_Q_\w+_generic_internal_5_child_internal_64_[a-f0-9]{64}';
 	if (substr_count($ir, 'define i64 @fn_g.relay(') !== (int)($entry === $indirect)
 		|| substr_count($ir, 'define i64 @fn_g.Q_4_Pair_member_3_get(') !== $member
 		|| substr_count($ir, 'define i64 @fn_g.probe(') !== $probe || str_contains($ir, '_generic_internal_5_probe_')
 		|| str_contains($ir, '@fn_g.child(') || (!$demand && str_contains($ir, '_generic_internal_5_child_'))
 		|| preg_match_all("/^define [^@\n]+@$symbol\\(/m", $ir) !== $demand
-		|| preg_match_all("/call [^@\n]+@$symbol\\(/", $ir) !== $demand) {
+		|| preg_match_all("/call [^@\n]+@$symbol\\(/", $ir) !== $direct_call
+		|| substr_count($ir, 'call { i64, i64 } %adapter0(') !== (int)($source === $open)) {
 		throw new \RuntimeException("Wrong shared probe or specialized child demand at edit $edit");
 	}
 }

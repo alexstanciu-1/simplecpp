@@ -76,7 +76,7 @@ def main(sdk: Path):
         run_case(sdk, carrier('T', checked=checked), '0')
     run_case(sdk, carrier('int16', checked=False), '0')
     run_case(sdk, carrier('int16', checked=True), '0')
-    reject_case(sdk, ADAPTER, 'Shared generic call requires a physical adapter for specialized target: twice')
+    run_case(sdk, ADAPTER, '4|260')
 
     run_case(sdk, IMPLICIT, 'kept')
     run_case(sdk, MOVE, '0')

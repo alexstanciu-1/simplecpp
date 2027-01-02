@@ -154,7 +154,7 @@ final class Shared_Generics
 			Collection_Roles::verify_observation($owner, $pending[$name]->record?->mutates_receiver ?? false);
 		}
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
-		if ($root->specializations && (!$binding instanceof generic_call_binding || $binding->receiver))
+		if ($root->specializations && !$binding instanceof generic_call_binding)
 			throw new diagnostic($origin->source(), $origin->byte_start(), 'Unavailable specialized adapter for ' . $origin->name());
 		$root->check_ranges($origin, $binding);
 		if (!$root->record?->temporaries && $binding instanceof generic_call_binding) $binding->clear_temporaries();

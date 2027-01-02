@@ -151,7 +151,9 @@ trait Preparation_Arguments
 				throw new diagnostic($call->source(), $call->byte_start(),
 					'Recursive generic method calls cannot change the specialization: ' . $function->generic_method_origin->name());
 			}
-			if ($function->physical_specialization && !$caller->physical_specialization && !$binding?->closed_specialization()) {
+			if ($function->physical_specialization && !$caller->physical_specialization && !$binding?->closed_specialization()
+				&& !(Generic_Policy::projected_locals() && !$caller->exported
+					&& $binding?->select_adapter(record_projection::binders($caller), count($call->arguments)))) {
 				throw new diagnostic($call->source(), $call->byte_start(), 'Shared generic call requires a physical adapter for specialized target: ' . $call->name);
 			}
 		}

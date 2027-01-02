@@ -2390,6 +2390,13 @@
       "fixture": "compiler/tests/generic_operations/policy_edits.php",
       "sites": [
         [
+          "Generic_Functions::resolve_adapters",
+          "typed",
+          {
+            "ast_node": 1
+          }
+        ],
+        [
           "Generic_Functions::request",
           "typed",
           {

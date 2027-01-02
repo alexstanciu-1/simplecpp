@@ -236,23 +236,42 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		return $this->generic_family->declaration()->physical_specialization && $this->closed();
 	}
 
-	/** Select only ordinary word transports. A generic promise never supplies a managed value ABI.
+	/** Word results can use ordinary integer inputs and declared by-value text parameters.
 	 * @param list<type_definition> $binders */
 	public function select_adapter(array $binders, int $arity /** uint32 */): bool
 	{
 		$fn = $this->generic_family->declaration();
 		if (!$fn->physical_specialization || $this->receiver || $fn->returns_reference || $fn->is_async
-			|| $arity !== count($fn->parameters) || !$this->output instanceof generic_parameter_type
-			|| !Generic_Capabilities::supports_integer($this->output)
-			|| !array_all($this->parameters, Generic_Capabilities::supports_integer(...))
-			|| !array_all($fn->parameters, static fn($p) => $p->mode === passing_mode::value)) return false;
+			|| $arity > count($fn->parameters) || !$this->output instanceof generic_parameter_type) return false;
+		$transport = adapter_transport::integer_word;
+		if (!Generic_Capabilities::supports_integer($this->output)) {
+			if ($this->generic_arguments !== [$this->output] || $this->parameters !== [$this->output]
+				|| $arity !== 1 || $fn->parameters[0]->mode !== passing_mode::value
+				|| !$this->output->promises(Generic_Capabilities::ELEMENT)) return false;
+			$transport = adapter_transport::element;
+		} elseif (!array_all($this->parameters, static fn($type) => Generic_Capabilities::supports_integer($type)
+				|| $type->scalar_kind() === value_kind::boolean || $type->scalar_kind() === value_kind::string)) return false;
 		$positions = [];
 		foreach ($this->generic_arguments as $type) {
 			$position = array_search($type, $binders, true);
 			if ($position === false) return false;
 			$positions[] = $position;
 		}
-		$this->adapter = new typed_adapter_requirement($this->name(), $positions, $arity, adapter_transport::integer_word);
+		$inputs = $strings = [];
+		foreach ($this->parameters as $slot => $type) {
+			$mode = $fn->parameters[$slot]->mode;
+			if ($type->scalar_kind() === value_kind::string) {
+				if ($mode !== passing_mode::value) return false;
+				$strings[$slot] = 'string';
+			}
+			$inputs[] = match ($mode) {
+				passing_mode::value => 'value',
+				passing_mode::reference => 'place',
+				passing_mode::readonly_reference => 'view',
+			};
+		}
+		$this->adapter = new typed_adapter_requirement($this->name(), $positions, count($inputs), $transport,
+			$strings, $inputs);
 		return true;
 	}
 
@@ -528,6 +547,35 @@ final class Generic_Functions
 		return $key;
 	}
 
+	/** Resolve free and method adapter obligations through the ordinary specialization queue.
+	 * @param array<string,array{ast_node,?string}> $keys @return list<symbol_entry> */
+	public function resolve_adapters(generic_call_binding $binding, ?shared_generic_plan $plan, ast_node $site,
+		scope $symbols, Dependency_Watches $dependencies, array &$keys): array
+	{
+		$specializations = [];
+		foreach ($plan?->specializations ?? [] as $adapter) {
+			$child = $symbols->entry('func:' . $adapter->name);
+			$declaration = $child->declaration();
+			if (!$declaration?->physical_specialization)
+				throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable specialized target: ' . $adapter->name);
+			$arguments = array_map(static fn($slot) => $binding->generic_arguments[$slot], $adapter->positions);
+			if ($adapter->transport === adapter_transport::element && $arguments[0]->scalar_kind() !== value_kind::string
+				&& !type_registry::is_integer_provider($arguments[0]))
+				throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable specialized element adapter for ' . $adapter->name);
+			$key = $this->intern($child, $declaration, $arguments, $symbols, $dependencies);
+			// Compact binder storage must support an ordinary reference without widening or a detached copy.
+			foreach ($adapter->inputs as $slot => $input) {
+				if ($input === 'value' || !$declaration->parameter_type($slot) instanceof generic_parameter_type) continue;
+				$type = $this->instances[$key]->function->parameter_type($slot);
+				if (!Physical_Storage::exact_field_address($type)) throw new diagnostic($site->source(), $site->byte_start(),
+					'Incompatible specialized reference layout for ' . $adapter->name . ': ' . $type->diagnostic_name());
+			}
+			$keys[$key] ??= [$site, null];
+			$specializations[] = $this->instances[$key]->target;
+		}
+		return $specializations;
+	}
+
 	/** Resolve only reachable sites once all symbolic summaries are available. @return array<string,array{ast_node,?string}> */
 	private function resolve_calls(int $id, ?Shared_Generics $graph, scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work): array
 	{
@@ -547,18 +595,7 @@ final class Generic_Functions
 				$keys[$key] ??= [$site, $reason];
 				$typed_target = $this->instances[$key]->target;
 			}
-			// Use the ordinary specialization queue so retirement, recursion and edits share the direct-call path.
-			$specializations = [];
-			foreach ($plan?->specializations ?? [] as $adapter) {
-				$child = $symbols->entry('func:' . $adapter->name);
-				$declaration = $child->declaration();
-				if (!$declaration?->physical_specialization)
-					throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable specialized target: ' . $adapter->name);
-				$arguments = array_map(static fn($slot) => $binding->generic_arguments[$slot], $adapter->positions);
-				$key = $this->intern($child, $declaration, $arguments, $symbols, $dependencies);
-				$keys[$key] ??= [$site, null];
-				$specializations[] = $this->instances[$key]->target;
-			}
+			$specializations = $this->resolve_adapters($binding, $plan, $site, $symbols, $dependencies, $keys);
 			if ($binding->publish($plan, $typed_target, $specializations)) $work?->change_source($this->caller_sources[$id]);
 		}
 		// A deferred binding can select an instance whose shared ABI changes even
@@ -618,6 +655,7 @@ final class Generic_Functions
 		$seen = [];
 		$prepared = 0;
 		$methods = $dependencies->generic_record_methods();
+		foreach ($methods?->take_adapter_demands() ?? [] as $key => $request) $pending[$key] ??= [[], $request];
 		$waiting = $this->shared_callers + ($methods?->shared_callers ?? []);
 		while ($pending !== [] || $waiting) {
 			if (!$pending) {
@@ -627,6 +665,7 @@ final class Generic_Functions
 					if (!$graph?->reached($owner)) continue;
 					unset($waiting[$caller]);
 					$methods?->resolve_shared_calls($caller, $graph, $symbols, $dependencies, $work);
+					foreach ($methods?->take_adapter_demands() ?? [] as $key => $request) $pending[$key] ??= [[], $request];
 					foreach ($this->resolve_calls($caller, $graph, $symbols, $dependencies, $work) as $key => $request)
 						$pending[$key] ??= [[], $request];
 				}
@@ -1039,10 +1078,21 @@ final class Generic_Record_Methods
 	private array $caller_sources = [];
 	/** @var array<int,ast_function_declaration> Closed receiver calls wait for a live symbolic caller. */
 	public private(set) array $shared_callers = [];
+	/** @var array<string,array{ast_node,?string}> Specialized free functions reached through a method in this pass. */
+	private array $adapter_demands = [];
 	/** @var array<string,bool> Abstract check roots in the current publication. */
 	private array $templates /** array<string,bool> */ = [];
 
 	/** METHODS */
+	/** Transfer each newly reached method demand into the free function worklist once.
+	 * @return array<string,array{ast_node,?string}> */
+	public function take_adapter_demands(): array
+	{
+		$demands = $this->adapter_demands;
+		$this->adapter_demands = [];
+		return $demands;
+	}
+
 	/** Expose the selected plan. Recovery can replace the abstract declaration behind an existing binding. */
 	public function expose(Shared_Generics $graph): void
 	{
@@ -1187,7 +1237,9 @@ final class Generic_Record_Methods
 		if (!$origin->physical_specialization && $graph && $binding && $abstract?->generic_summary?->record
 			&& ($plan = Generic_Routes::attempt(static fn() => $graph->demand($abstract, $symbols,
 				$item->record->definition->dependency_source_key(), $binding, $dependencies), $failure))) {
-			if ($binding->publish($plan, null)) $work?->change_source($item->record->definition->dependency_source_key());
+			$targets = $plan->specializations
+				? $dependencies->generic_functions()->resolve_adapters($binding, $plan, $site, $symbols, $dependencies, $this->adapter_demands) : [];
+			if ($binding->publish($plan, null, $targets)) $work?->change_source($item->record->definition->dependency_source_key());
 			if ($old = $item->target?->declaration()) {
 				$this->retire($old, $dependencies);
 				$item->target->publish(null);
@@ -1204,6 +1256,7 @@ final class Generic_Record_Methods
 	/** Refresh existing method bodies and publish completed concrete methods. */
 	public function prepare(scope $symbols, Dependency_Watches $dependencies, ?preparation_work $work, ?Shared_Generics $graph = null): int /** uint32 */
 	{
+		$this->adapter_demands = [];
 		$private_bodies = [];
 		foreach ($this->methods as $item) {
 			$body = $item->target?->declaration()?->optional_body();

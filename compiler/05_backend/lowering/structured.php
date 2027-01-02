@@ -289,6 +289,35 @@ final class structured_unit
 			if ($call->shared === null || count($call->bindings) !== count($call->projections)) {
 				throw new \LogicException('Incomplete physical descriptor bindings');
 			}
+			if (array_keys($call->specializations) !== array_keys($call->shared->specializations))
+				throw new \LogicException('Mismatched specialized target order');
+			foreach ($call->specializations as $key => $place) {
+				$requirement = $call->shared->specializations[$key];
+				if ($place->type === 'callback' && $body->signature->shared) {
+					foreach (array_values($body->signature->shared->specializations) as $index => $source) {
+						if ($place->name === "adapter$index" && $source->name === $requirement->name
+							&& $source->inputs === $requirement->inputs && $source->transport === $requirement->transport
+							&& $source->strings === $requirement->strings) continue 2;
+					}
+					throw new \LogicException('Unbound forwarded adapter');
+				}
+				$entry = $body->signatures[$place->name] ?? null;
+				if ($place->type !== 'function' || !$entry || $entry->shared || $entry->void || $entry->async)
+					throw new \LogicException('Unbound specialized definition');
+				if ($requirement->transport === adapter_transport::element) {
+					$width = $call->adapter_widths[$key] ?? null;
+					if ($entry->inputs !== ['value'] || $entry->output !== ($width ? 'i64' : 'string')
+						|| $entry->address_inputs !== [$width === null] || ($width && !in_array($width->bits, [8, 16, 32, 64], true)))
+						throw new \LogicException('Mismatched specialized element transport');
+					continue;
+				}
+				if ($entry->output !== 'i64' || $entry->inputs !== $requirement->inputs)
+					throw new \LogicException('Mismatched specialized call transport');
+				foreach ($requirement->inputs as $slot => $mode) {
+					$address = $mode !== 'value' || isset($requirement->strings[$slot]);
+					if ($entry->address_inputs[$slot] !== $address) throw new \LogicException('Mismatched adapter input');
+				}
+			}
 		}
 	}
 

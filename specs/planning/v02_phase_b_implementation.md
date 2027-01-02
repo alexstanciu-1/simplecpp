@@ -198,3 +198,7 @@ The call binding distinguishes direct definitions from supplied inputs. The requ
 ## BP04.2 · Propagation and retirement
 
 The existing edge worklist now maps ordered target substitutions into the caller, deduplicates repeated targets and supplies ordinary specialization demands to the existing publication queue. Hidden input keys participate in the convention fingerprint. The binding test verified distinct positions, stable indices and retirement back to the original convention. The physical resolver, prior relay, strict inventories and sixty signatures passed. Source activation follows in BP04.3.
+
+## BP04.3 · Delivery and pre-emission verification
+
+The original 130 probe produced 4|260, one shared calculate and two specialized twice definitions with no additional bridge. A two-layer permutation with repeated demand printed 260|4|2. The same physical resolver supplies the address at a closed call and selects its hidden slot at an open relay. LLVM encodes a compact integer bridge when an Element call needs the ordinary word convention. Managed string transfer, exceptions before publication, a method calling a free specialization, observable argument order, defaults, and exact mutable and readonly aliases passed. The uint16 reference control requires incompatible storage and is rejected before emission. A specialized method as the target still needs a receiver transport. The earlier shared-call edit history, resolver, inventories, dependency scans and sixty signatures passed.

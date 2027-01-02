@@ -20,6 +20,37 @@ trait Llvm2_Descriptors
 	/** @var array[] Ordered physical operands published by the consuming unit. */
 	private array $descriptor_arguments /** array<int,list<?lowered_descriptor>> */;
 
+	/** A shared Element uses compact addresses. The typed integer target takes and returns ordinary words. */
+	private function specialized_word_bridge(string $target, lowered_integer_width $width): string
+	{
+		$name = '@element.adapter.' . substr($target, 1);
+		if (isset($this->globals[$name])) return $name;
+		$type = "i$width->bits";
+		$extension = $width->signed ? 'sext' : 'zext';
+		$input = $width->bits === 64 ? '  %word = load i64, ptr %input, align 1'
+			: "  %raw = load $type, ptr %input, align 1\n  %word = $extension $type %raw to i64";
+		$output = $width->bits === 64 ? '  store i64 %value, ptr %out, align 1'
+			: "  %narrow = trunc i64 %value to $type\n  store $type %narrow, ptr %out, align 1";
+		$this->globals[$name] = <<<IR
+define internal i64 $name(ptr %out, ptr %input) {
+entry:
+$input
+  %result = call { i64, i64 } $target(i64 %word)
+  %status = extractvalue { i64, i64 } %result, 1
+  %ok = icmp eq i64 %status, 0
+  br i1 %ok, label %publish, label %done
+publish:
+  %value = extractvalue { i64, i64 } %result, 0
+$output
+  br label %done
+done:
+  ret i64 %status
+}
+
+IR;
+		return $name;
+	}
+
 	/**
 	 * @param list<int|string|scalar_place>|null $arguments
 	 * Stage 3 M04 converge shared and ordinary parameter emission on the physical signature.
@@ -32,6 +63,14 @@ trait Llvm2_Descriptors
 	{
 		$plan = $s->shared;
 		$args = [];
+		$index = 0;
+		foreach ($plan->specializations as $key => $_) {
+			$target = $arguments === null ? "%adapter$index" : $this->argument_operand($s->specializations[$key]);
+			if ($arguments !== null && isset($s->adapter_widths[$key]))
+				$target = $this->specialized_word_bridge($target, $s->adapter_widths[$key]);
+			$args[] = 'ptr ' . $target;
+			++$index;
+		}
 		$projections = $s->projections;
 		$providers = array_keys($projections);
 		if ($arguments === null) {

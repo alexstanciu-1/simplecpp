@@ -620,6 +620,7 @@ trait Lowered_Field_Places
 		$signature = $ordinary ?? new scalar_signature($plan->name, Scalar_Lowering::input_views($plan), null, $to === null, output: $to?->type ?? 'i64');
 		if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
 		$signature->forward_providers($plan, $providers);
+		if ($plan->specializations) $this->bind_specializations($signature, $fn);
 		if ($plan->record) $signature->map_formals(count($owner->parameters));
 		if ($ordinary && !$signature->indirect_result() && !$signature->string_result() && !$signature->owner_result()) {
 			$this->function->store($to, $this->function->define(scalar_opcode::call, $inputs, $signature));

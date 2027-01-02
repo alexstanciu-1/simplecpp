@@ -156,6 +156,8 @@ trait Lowering_Arguments
 	private function generic_input(generic_call_binding $target, scalar_signature $signature, int $slot /** uint32 */,
 		ast_expression $operand, int $conversion /** uint16 */, bool $single): ?scalar_place
 	{
+		// A specialized word call receives ordinary values in the prepared formal order.
+		if ($target->adapter) return null;
 		$input = $target->parameter_type($slot);
 		if ($this->requirements?->provides('composed-elements') && $signature->shared !== null
 			&& !$target->receiver && !$signature->forwarded && $signature->inputs[$slot] === 'value'

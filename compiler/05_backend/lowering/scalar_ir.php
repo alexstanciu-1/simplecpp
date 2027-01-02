@@ -593,6 +593,10 @@ final class scalar_signature
 	/** Published native storage for a result written using ordinary native value operations. */
 	public private(set) ?type_definition $native_result_storage;
 	public private(set) ?shared_generic_plan $shared = null;
+	/** @var array<string,scalar_place> Hidden typed targets keyed by the callee's requirements. */
+	public private(set) array $specializations = [];
+	/** @var array<string,lowered_integer_width> Compact Element inputs requiring a typed integer bridge. */
+	public private(set) array $adapter_widths = [];
 	/** @var physical_projection[] Descriptor demands in the bound convention, indexed by parameter name. */
 	public private(set) array $projections /** array<string,physical_projection> */ = [];
 	/** @var string[] Companion parameter by projected inline buffer or private delivery name. */
@@ -804,6 +808,16 @@ final class scalar_signature
 		$this->forwarded = true;
 		$this->bindings = array_map(static fn(string|lowered_descriptor|null $provider): ?lowered_descriptor =>
 			$provider === null ? null : lowered_descriptor::operand($provider), $providers);
+	}
+
+	/** A shared signature can be reused by several invocations at the same binding. */
+	public function add_specialization(typed_adapter_requirement $requirement, scalar_place $target, ?lowered_integer_width $width = null): void
+	{
+		$key = $requirement->key();
+		if (isset($this->specializations[$key]) && $this->specializations[$key] != $target)
+			throw new \LogicException('Conflicting specialized targets');
+		$this->specializations[$key] = $target;
+		if ($width) $this->adapter_widths[$key] = $width;
 	}
 
 	public function forward_element(shared_generic_plan $plan): void

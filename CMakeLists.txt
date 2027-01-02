@@ -716,6 +716,10 @@ if(BUILD_TESTING)
     add_test(NAME compiler_shared_owner_arguments_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_owner_arguments.py
       --sdk ${runtime2_sdk}/current --case extracted --mode shared)
+    foreach(case adapter_managed adapter_element adapter_forwarding)
+      add_test(NAME compiler_phase_b_${case}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/${case}.py ${runtime2_sdk}/current)
+    endforeach()
     add_test(NAME compiler_phase_b_adapter_binding COMMAND ${PHP_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/adapter_binding.php)
     add_test(NAME compiler_phase_b_carrier_binding COMMAND ${PHP_EXECUTABLE}
@@ -2306,7 +2310,7 @@ if(BUILD_TESTING)
           ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/fixed_frame.py ${runtime2_sdk}/current --${layout})
         set_tests_properties(compiler_phase_b_fixed_${layout}_llvm2 PROPERTIES LABELS on_demand)
       endforeach()
-      foreach(check fixed_frame frame_lifetime frame_backing carrier_lifetime carrier_edits carrier_inference carrier_choices checked_generic nullable_integer carrier_constraints integer_carriers borrows borrow_binders ownership indexed owner_safety boundaries controls traversal traversal_counts)
+      foreach(check adapter_arguments fixed_frame frame_lifetime frame_backing carrier_lifetime carrier_edits carrier_inference carrier_choices checked_generic nullable_integer carrier_constraints integer_carriers borrows borrow_binders ownership indexed owner_safety boundaries controls traversal traversal_counts)
         add_test(NAME compiler_phase_b_${check}_matrix_llvm2 COMMAND ${Python3_EXECUTABLE} -B
           ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/${check}.py ${runtime2_sdk}/current)
         set_tests_properties(compiler_phase_b_${check}_matrix_llvm2 PROPERTIES LABELS on_demand)

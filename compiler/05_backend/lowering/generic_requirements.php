@@ -29,6 +29,7 @@ final class projection_requirement
 enum adapter_transport
 {
 	case integer_word;
+	case element;
 }
 
 /** One specialized target and its ordered substitution, independent of concrete widths and live declarations. */
@@ -38,16 +39,20 @@ enum adapter_transport
 #[MigrationPending('M04')]
 final class typed_adapter_requirement
 {
-	/** @param list<int> $positions Caller binder positions in target declaration order. */
+	/** @param list<int> $positions Caller binder positions in target declaration order.
+	 * @param array<int,string> $strings Ordinary text positions in physical parameter order.
+	 * @param list<string> $inputs Ordinary value or reference modes in declaration order. */
 	public function __construct(public private(set) string $name, public private(set) array $positions,
-		public private(set) int $arity /** uint32 */, public private(set) adapter_transport $transport)
+		public private(set) int $arity /** uint32 */, public private(set) adapter_transport $transport,
+		public private(set) array $strings /** array<uint32,string> */, public private(set) array $inputs /** list<string> */)
 	{
 	}
 
 	/** The same target may occur at different substitutions in one body. */
 	public function key(): string
 	{
-		return $this->name . ':' . implode(',', $this->positions) . ':' . $this->transport->name . ':' . $this->arity;
+		return $this->name . ':' . implode(',', $this->positions) . ':' . $this->transport->name . ':' . implode(',', $this->inputs)
+			. ($this->strings ? ':text:' . implode(',', array_keys($this->strings)) : '');
 	}
 
 	/** @param array<int|string,int|string> $arguments Substitution at a shared call edge. */
@@ -59,7 +64,7 @@ final class typed_adapter_requirement
 			if (!is_int($position)) return null;
 			$positions[] = $position;
 		}
-		return new self($this->name, $positions, $this->arity, $this->transport);
+		return new self($this->name, $positions, $this->arity, $this->transport, $this->strings, $this->inputs);
 	}
 }
 

@@ -21225,6 +21225,23 @@
         {
             "file": "compiler/05_backend/lowering/structured.php",
             "category": "physical",
+            "reason": "Verify hidden specialized calls borrow an enclosing callback or supply a concrete function entry matching the selected transport.",
+            "contract": "specs/metaprogramming_contract.md",
+            "fixture": "compiler/tests/generic_operations/shared_call_edits.php",
+            "sites": [
+                [
+                    "structured_unit::validate_plan",
+                    "name",
+                    {
+                        "callback": 1,
+                        "function": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/structured.php",
+            "category": "physical",
             "reason": "Read text stride, alignment, word count and native storage identity from the installed provider geometry.",
             "contract": "specs/compact_layout_types.md",
             "fixture": "compiler/tests/physical_descriptors.php",

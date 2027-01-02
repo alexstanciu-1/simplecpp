@@ -195,6 +195,36 @@ trait Scalar_Calls
 		return $plan?->record !== null;
 	}
 
+	/** Pass the ordinary typed entry at a concrete call and the enclosing hidden input at an open relay. */
+	private function bind_specializations(scalar_signature $signature, generic_call_binding $target): void
+	{
+		$index = 0;
+		foreach ($signature->shared->specializations as $requirement) {
+			$width = null;
+			if ($target->specializations) {
+				$entry = $target->specializations[$index++];
+				$child = $this->signatures[spl_object_id($entry->declaration())];
+				$this->function->signatures[$child->name] = $child;
+				$place = Physical_Resolver::call_entry($requirement, $child->name)->operand();
+				if ($requirement->transport === adapter_transport::element && $child->output !== 'string') {
+					$type = $entry->declaration()->return_type_def();
+					$width = lowered_integer_width::from_binding(Physical_Resolver::integer_cast(scalar_opcode::truncate_integer, $type));
+				}
+			} else {
+				$arguments ??= array_map(fn($type) => Physical_Storage::binding_position($type, $this->binders), $target->generic_arguments);
+				$mapped = $requirement->forward($arguments) ?? throw new \LogicException('Unmapped specialized call');
+				$place = $this->adapter_place($mapped);
+			}
+			$signature->add_specialization($requirement, $place, $width);
+		}
+	}
+
+	private function adapter_place(typed_adapter_requirement $requirement): scalar_place
+	{
+		$index = $this->function->signature->shared->adapter_index($requirement);
+		return Physical_Resolver::call_entry($requirement, $index)->operand();
+	}
+
 	/** Read the published private signature for a resolved direct source call. */
 	private function published_direct_signature(ast_call_expression $site): ?scalar_signature
 	{
@@ -220,6 +250,7 @@ trait Scalar_Calls
 				if (($this->function->signature->shared || $this->function->lexical_projections) && !$site->ordinary_receiver()
 					&& !($target->closed() && $target->shared_plan?->ordinary_result !== null)) return null;
 				$signature = $this->declarations->bound_method($target);
+				if ($target->shared_plan?->specializations) $this->bind_specializations($signature->projected, $target);
 				if ($target->shared_plan?->ordinary_result !== null) $this->result_layouts($signature, $target->return_type_def());
 				return $signature;
 			}
@@ -260,6 +291,7 @@ trait Scalar_Calls
 				}
 				if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
 				$signature->forward_providers($plan, $providers);
+				if ($plan->specializations) $this->bind_specializations($signature, $target);
 				return $signature;
 			}
 			$output = Lowered_Declarations::owned_text_storage($result) ?? generic_collection_layout::of($result)?->value ?? self::collection_slot($result) ?? Element_Provider::managed_slot($result) ?? 'i64';
@@ -273,6 +305,7 @@ trait Scalar_Calls
 			}
 			$signature = new scalar_signature($plan->name, $inputs, null, $result->return_behavior() === return_behavior::no_value, $types, $output, buffers: $buffers);
 			$signature->bind_shared($plan, $target);
+			if ($plan->specializations) $this->bind_specializations($signature, $target);
 			return $signature;
 		}
 		return $target instanceof ast_function_declaration ? ($this->signatures[spl_object_id($target)] ?? null) : null;

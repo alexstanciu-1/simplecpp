@@ -8,7 +8,7 @@ require_once __DIR__ . '/../../05_backend/lowering/scalars.php';
 require_once __DIR__ . '/../../05_backend/lowering/generic_requirements.php';
 require_once __DIR__ . '/../../04_analyze/prepare/shared_generics.php';
 
-$requirement = new typed_adapter_requirement('twice', [1], 1, adapter_transport::integer_word);
+$requirement = new typed_adapter_requirement('twice', [1], 1, adapter_transport::integer_word, [], ['value']);
 $other = $requirement->forward([1, 0]);
 if (!$other || $other->positions !== [0] || $other->key() === $requirement->key()
 	|| $other->forward([1])?->key() !== $requirement->key() || $other->forward([]) !== null)

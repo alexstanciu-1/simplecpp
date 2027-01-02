@@ -65,7 +65,7 @@ anchors = {
     'function.reachable': '$waiting = $this->shared_callers',
     'function.nested': '$ancestors[$item->family_key] = $key',
     'function.retirement': 'foreach ($this->published as $key => $previous)',
-    'method.shared': '$binding->publish($plan, null)',
+    'method.shared': '$binding->publish($plan, null, $targets)',
     'method.installed': 'if ($family->installed)',
     'method.nested': '$ancestors[$origin->name()] = $key',
     'graph.import': 'if ($fn instanceof library_generic',
