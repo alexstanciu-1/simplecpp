@@ -47,14 +47,16 @@ trait Llvm2_Control
 			return $this->builder_init($value->type, '%out') . $this->transfer($value, '%out', true, $id)
 				. $this->drops() . $this->delivery->send('0');
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place && isset(lowered_layout::INDIRECT_PAYLOADS[$value->type])) {
+		if ($kind === scalar_return::result && $value instanceof scalar_place
+			&& $this->function->signature->result_transport === physical_result_transport::compact_indirect) {
 			$ops = $this->indirect_result_ops($value->type);
 			if ($this->function->signature->direct_task_staging()) {
 				return "  call void $ops.move(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send('0');
 			}
 			return "  $id = call i64 $ops.deliver(ptr %out, ptr $v)\n" . $this->drops() . $this->delivery->send($id);
 		}
-		if ($kind === scalar_return::result && $value instanceof scalar_place && lowered_word_result::tryFrom($value->type) !== null) {
+		if ($kind === scalar_return::result && $value instanceof scalar_place
+			&& $this->function->signature->result_transport === physical_result_transport::compact_word) {
 			if ($this->function->signature->direct_task_staging()) {
 				return "  $id = load {i64, i64}, ptr $v\n" . $this->word_result_reset($v)
 					. $this->drops() . "  store {i64, i64} $id, ptr %out\n" . $this->delivery->send('0');
@@ -106,7 +108,6 @@ trait Llvm2_Control
 		$this->function = $fn;
 		$this->callback_places = '';
 		$this->records += $fn->layouts;
-		$this->pending = [];
 		$this->entry = $fn->signature->name === '@entry';
 		$this->delivery = $fn->task_frame !== null ? Llvm2_Return::direct(false) : $this->result_layout($fn->signature);
 		$linkage = match (true) {
@@ -210,10 +211,7 @@ trait Llvm2_Control
 		foreach (Llvm_Structured::instructions($fn->instructions) as $step) {
 			$this->edge = $step instanceof lowered_cleanup_edge ? $step : null;
 			$step = $this->edge?->step ?? $step;
-			if ($step instanceof lowered_protection) {
-				if ($step->enter) $this->pending[$step->handler->name] = $step->pending;
-				continue;
-			}
+			if ($step instanceof lowered_protection) continue;
 			if ($step instanceof lowered_throw && ($this->provider || $step->catalog_failure)) {
 				if (($this->provider && !in_array($step->message, Llvm2_Target::facts()['text']['failures'], true)) || !isset(Llvm2_Target::facts()['diagnostics'][$step->message])) {
 					throw new \RuntimeException('Unknown provider failure');

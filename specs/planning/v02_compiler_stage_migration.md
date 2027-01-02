@@ -89,3 +89,7 @@ A single read-borrow query maps stable operand positions to const inputs. Both r
 ### M10 Publish match selection and construct loop edges in lowering
 
 Match dispatch follows the prepared fallback occurrence, with a stale-arm guard. Structured loops carry their own header and latch. Flat and structured short circuit share successors. Verified effect edits and default-first condition ordering 124|4. Inline hints are bound on unit collection.
+
+### M11 Bind cleanup edges to protection entries and settle cursor transfers
+
+The finalizer records jump reasons and saved return transitions. Cleanup edges retain protection identity through failure. The renderer no longer rebuilds a handler table. Eight pending publications matched fresh compilation. Original move and match occurrences survived reset and repair. Cursor relay printed 8.

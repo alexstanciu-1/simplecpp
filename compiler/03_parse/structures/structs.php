@@ -958,6 +958,12 @@ final class ast_ownership_expression extends ast_expression
 	}
 
 	/** METHODS */
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->transfer = null;
+	}
+
 	/** Prepare the borrowed receiver and publish the allocation requirement to derived factories. */
 	public function prepare_constructor_observer(record_type_definition $record): void
 	{
@@ -994,6 +1000,14 @@ final class ast_ownership_expression extends ast_expression
 		}
 		$record = Resolved_Value::payload($type);
 		$this->settle_value($lock ? $record->shared : $record->weak, null);
+	}
+
+	/** STATIC METHODS */
+	/** Only a settled cursor move closes the original frame on transfer.
+	 * Null excludes ordinary moves and unprepared ownership expressions. */
+	public static function cursor_source(ast_expression $value): ?ast_name_expression
+	{
+		return $value instanceof self && $value->transfer === move_postcondition::closed_cursor ? $value->operand : null;
 	}
 }
 

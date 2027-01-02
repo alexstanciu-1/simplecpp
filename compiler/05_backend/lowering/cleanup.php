@@ -471,19 +471,22 @@ final class lowered_cleanup_edge
 	private ?lowered_live_guard $live;
 	private ?lowered_live_guard $stop;
 	private ?lowered_live_guard $other_stop;
-	public private(set) ?lowered_label $unwind;
+	public private(set) ?lowered_protection $protection;
+	public ?lowered_label $unwind {
+		get => $this->protection?->handler;
+	}
 	private ?scalar_place $published_record;
 
 	/** CONSTRUCTOR */
 	/** Snapshot the guard range and any destination published at this edge. */
 	public function __construct(object $step, ?lowered_live_guard $live, ?lowered_live_guard $stop,
-		?lowered_live_guard $other_stop, ?lowered_label $unwind, ?scalar_place $published_record = null)
+		?lowered_live_guard $other_stop, ?lowered_protection $protection, ?scalar_place $published_record = null)
 	{
 		$this->step = $step;
 		$this->live = $live;
 		$this->stop = $stop;
 		$this->other_stop = $other_stop;
-		$this->unwind = $unwind;
+		$this->protection = $protection;
 		$this->published_record = $published_record;
 	}
 
@@ -519,6 +522,15 @@ final class lowered_cleanup_edge
 			$actions[] = $node->local;
 		}
 		return $actions;
+	}
+
+	/**
+	 * A failed return keeps the enclosing handler's live prefix until its finalizer runs.
+	 * @return lowered_cleanup_local[] Actions in destruction order.
+	 */
+	public function failure_actions(): array /** list<lowered_cleanup_local> */
+	{
+		return $this->actions($this->step instanceof lowered_exit);
 	}
 
 	/** Abandoning a suspended frame retires every armed lexical slot.
@@ -558,7 +570,7 @@ final class Cleanup_Planner
 	private ?lowered_live_guard $live = null;
 	/** @var list<?lowered_live_guard> Live stack at entry to each lexical region. */
 	private array $regions = [];
-	/** @var list<lowered_label> Innermost exceptional successor retains its enclosing scope. */
+	/** @var list<lowered_protection> Innermost exceptional successor retains its enclosing scope. */
 	private array $handlers = [];
 	/** @var array<string,true> Eligibility from the bounded synchronous lowering operation. */
 	private array $scoped_scratch = [];
@@ -581,6 +593,7 @@ final class Cleanup_Planner
 	 * Publish an explicit return only when an outermost guard still needs that exit.
 	 * Stage 3: settle exits for concrete and shared bodies before assigning reusable slots.
 	 */
+	#[Migrated('M11')]
 	#[Action('cleanup_edges')]
 	#[Consumes(Contract::PHYSICAL_PLAN)]
 	#[Produces(Contract::PHYSICAL_PLAN)]
@@ -619,7 +632,7 @@ final class Cleanup_Planner
 				$steps[$i] = new structured_if($test, $this->body($step->body));
 			}
 			elseif ($step instanceof lowered_protection) {
-				if ($step->enter) $this->handlers[] = $step->handler;
+				if ($step->enter) $this->handlers[] = $step;
 				else array_pop($this->handlers);
 			}
 			elseif ($step instanceof lowered_region) {
@@ -647,9 +660,9 @@ final class Cleanup_Planner
 				$may_throw = $step->may_throw();
 				$unwind = $may_throw ? (end($this->handlers) ?: null) : null;
 				// Depth zero is still inside the function. Only a local handler retains its prefix.
-				$stop = $step instanceof lowered_exit || $unwind === null ? null : $this->destination($unwind->depth);
+				$stop = $step instanceof lowered_exit || $unwind === null ? null : $this->destination($unwind->handler->depth);
 				if ($step instanceof lowered_exit && $may_throw) {
-					$other_stop = $unwind === null ? null : $this->destination($unwind->depth);
+					$other_stop = $unwind === null ? null : $this->destination($unwind->handler->depth);
 				}
 				// A nonthrowing transfer needs no edge if every remaining guard belongs to its receiver.
 				if ($step instanceof lowered_exit && $step->kind === scalar_return::record_transfer) {

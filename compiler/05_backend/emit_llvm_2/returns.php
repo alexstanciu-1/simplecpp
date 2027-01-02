@@ -124,8 +124,6 @@ trait Llvm2_Failures
 {
 	private Llvm2_Return $delivery;
 	private bool $entry;
-	/** @var array<string,scalar_place> */
-	private array $pending = [];
 	/** @var list<string> */
 	private array $unhandled = [];
 
@@ -192,14 +190,17 @@ IR;
 	 * Run planned actions before entering a local handler or forwarding the state.
 	 * Stage 3 M11 preserve the selected unwind edge for ordinary and generic calls.
 	 */
+	#[Migrated('M11')]
 	#[Action('propagate_failure')]
 	#[Consumes(Contract::PHYSICAL_CONTROL)]
 	#[Produces(Contract::LLVM_IR)]
 	private function propagate(string $state): string
 	{
-		$cleanup = $this->drops($this->edge?->step instanceof lowered_exit);
-		if ($handler = $this->edge?->unwind) {
-			$slot = $this->pending[$handler->name];
+		$cleanup = $this->cleanup_actions($this->edge?->failure_actions() ?? []);
+		if ($protection = $this->edge?->protection) {
+			if (!$protection->enter) throw new \LogicException('Expected an active protection edge');
+			$handler = $protection->handler;
+			$slot = $protection->pending;
 			return $cleanup . "  store i64 $state, ptr %$slot->name\n  br label %$handler->name\n";
 		}
 		if (!$this->entry) return $cleanup . $this->delivery->send($state);

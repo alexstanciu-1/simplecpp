@@ -95,11 +95,10 @@ trait Lowered_Returns
 			return;
 		}
 		if ($this->function->signature->output === 'cursor_frame') {
-			$move = $statement->value;
-			if (!$move instanceof ast_ownership_expression || $move->operation !== 'move') Scalar_Lowering::unsupported($statement);
+			$source = ast_ownership_expression::cursor_source($statement->value) ?? Scalar_Lowering::unsupported($statement);
 			$result = new scalar_place('result', 'cursor_frame');
 			$result->bind_cursor($this->function->signature->cursor_output);
-			$this->function->instructions[] = new lowered_cursor_move($result, $this->reference($move->operand));
+			$this->function->instructions[] = new lowered_cursor_move($result, $this->reference($source));
 			$this->function->return_kind = scalar_return::absent;
 			return;
 		}

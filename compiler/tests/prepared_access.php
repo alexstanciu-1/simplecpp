@@ -113,4 +113,26 @@ if ($work->pending_count() || $recovered->body()->statements[1] !== $return || $
 	throw new \RuntimeException('Recovery lost the original occurrence');
 }
 
+// Keep the admitted occurrence across a reset without retaining the prior selection or move.
+$entry = prepare_access('function values():Iterator<int>{yield 8;} '
+	. 'function relay(cursor<values> $c):cursor<values>{return move($c);} '
+	. '$x=match(true){default=>1,true=>2};');
+$relay = $entry->file->declarations['func:relay'];
+$move = $relay->prepared_body()->statements[0]->value;
+$match = $entry->body()->statements[0]->initializer;
+foreach ([false, true] as $retry) {
+	if ($retry) {
+		Function_Preparation::reset_body($relay->body());
+		Function_Preparation::reset_body($entry->file->main()->body());
+		if (ast_ownership_expression::cursor_source($move) || $match->fallback || $match->ordered_conditions) {
+			throw new \RuntimeException('Reset retained a move or match decision');
+		}
+		$entry = (new Preparation())->prepare($entry->file, $target);
+	}
+	if (ast_ownership_expression::cursor_source($move) !== $move->operand
+		|| $match->fallback !== $match->arms[0] || !$match->ordered_conditions) {
+		throw new \RuntimeException('Missing prepared move or match decision');
+	}
+}
+
 echo "Prepared access checks passed\n";

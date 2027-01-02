@@ -2701,8 +2701,8 @@ trait Lowered_Cursors
 	private function cursor_argument(ast_parameter_declaration $parameter, ast_expression $operand): scalar_place
 	{
 		if ($parameter->mode === passing_mode::reference) return $this->reference($operand);
-		if (!$operand instanceof ast_ownership_expression || $operand->operation !== 'move') Scalar_Lowering::unsupported($operand);
-		$source = $this->reference($operand->operand);
+		$moved = ast_ownership_expression::cursor_source($operand) ?? Scalar_Lowering::unsupported($operand);
+		$source = $this->reference($moved);
 		$frame = $this->function->place('cursor_frame');
 		$frame->bind_cursor($this->cursor_contract($parameter->type_def())->name);
 		$this->function->instructions[] = new lowered_cursor_move($frame, $source);

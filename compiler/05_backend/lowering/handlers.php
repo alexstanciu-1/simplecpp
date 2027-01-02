@@ -33,14 +33,40 @@ final readonly class lowered_protection implements lowered_operation
 #[MigrationPending('M11')]
 final class finalizer_exits
 {
+	/** PROPERTIES */
 	/** @var array<int,lowered_label> */
-	public array $jumps = [];
-	public ?scalar_return $return_kind = null;
+	public private(set) array $jumps = [];
+	public private(set) ?scalar_return $return_kind = null;
 	/** @var list<scalar_place> One live flag per authored destructor on a pending record. */
 	public private(set) array $pending_drops = [];
 
-	public function __construct(public readonly lowered_label $entry, public readonly scalar_place $reason, public readonly ?scalar_place $saved)
+	public private(set) lowered_label $entry;
+	public private(set) scalar_place $reason;
+	public private(set) ?scalar_place $saved;
+
+	/** CONSTRUCTOR */
+	public function __construct(lowered_label $entry, scalar_place $reason, ?scalar_place $saved)
 	{
+		$this->entry = $entry;
+		$this->reason = $reason;
+		$this->saved = $saved;
+	}
+
+	/** METHODS */
+	/** A jump crossing this finalizer resumes at the same target on every incoming edge. */
+	public function jump_reason(lowered_label $target): int /** uint32 */
+	{
+		$key = array_search($target, $this->jumps, true);
+		if ($key !== false) return $key;
+		$key = 3 + count($this->jumps);
+		$this->jumps[$key] = $target;
+		return $key;
+	}
+
+	/** A checked exit has already passed its check before the finalizer starts. */
+	public function save_return(scalar_return $kind): void
+	{
+		$this->return_kind = $kind === scalar_return::checked ? scalar_return::proven : $kind;
 	}
 
 	public function guard(scalar_place $live): void
@@ -79,12 +105,7 @@ trait Lowered_Handlers
 			$this->jump($target);
 			return;
 		}
-		$key = array_search($target, $frame->jumps, true);
-		if ($key === false) {
-			$key = 3 + count($frame->jumps);
-			$frame->jumps[$key] = $target;
-		}
-		$this->function->store($frame->reason, $key);
+		$this->function->store($frame->reason, $frame->jump_reason($target));
 		$this->jump($frame->entry);
 	}
 
@@ -203,12 +224,19 @@ trait Lowered_Handlers
 			$this->function->instructions[] = new lowered_exit($kind, $value);
 			return;
 		}
-		if ($kind === scalar_return::string) $this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $frame->saved, $value);
-		elseif ($kind === scalar_return::owner) $this->function->instructions[] = new lowered_owner_write($frame->saved, $value->type === 'unique' ? owner_opcode::take : owner_opcode::retain, $value, null, false);
+		if ($kind === scalar_return::string) {
+			$binding = Physical_Resolver::resolve(physical_operation::replace, physical_target::member, 'string');
+			$this->function->instructions[] = new lowered_string_transfer($binding->primitive, $frame->saved, $value);
+		} elseif ($kind === scalar_return::owner) {
+			$operation = physical_operation::write(false, $value->type === 'unique');
+			$binding = Physical_Resolver::resolve($operation, physical_target::handle, $value->type);
+			$this->function->instructions[] = new lowered_owner_write($frame->saved, $binding->primitive, $value, null, false);
+		}
 		elseif (($kind === scalar_return::result || $kind === scalar_return::sequence_transfer)
 			&& ($element = $this->function->signature->sequence_element) !== null) {
-			$mode = $kind === scalar_return::sequence_transfer ? sequence_assignment::move : sequence_assignment::copy;
-			$this->function->instructions[] = new lowered_sequence_assignment($mode, $element, $frame->saved, $value);
+			$operation = physical_operation::write(false, $kind === scalar_return::sequence_transfer);
+			$binding = Physical_Resolver::resolve($operation, physical_target::member, 'sequence');
+			$this->function->instructions[] = new lowered_sequence_assignment($binding->primitive, $element, $frame->saved, $value);
 			// All incoming branches now own the saved slot, regardless of how it was acquired.
 			$kind = scalar_return::sequence_transfer;
 		}
@@ -228,7 +256,7 @@ trait Lowered_Handlers
 			$this->function->store($frame->saved, $value);
 		}
 		foreach ($frame->pending_drops as $live) $this->function->store($live, 1);
-		$frame->return_kind = $kind === scalar_return::checked ? scalar_return::proven : $kind;
+		$frame->save_return($kind);
 		$this->function->store($frame->reason, 2);
 		$this->jump($frame->entry);
 	}
@@ -308,6 +336,7 @@ trait Lowered_Handlers
 	 * Construct the protected region and its catch or finally destinations.
 	 * Stage 3: retain catch and finally targets across ordinary and shared unwinding.
 	 */
+	#[Migrated('M11')]
 	#[Action('try_statement')]
 	#[Consumes(Contract::SEMANTIC_CONTROL)]
 	#[Produces(Contract::PHYSICAL_CONTROL)]

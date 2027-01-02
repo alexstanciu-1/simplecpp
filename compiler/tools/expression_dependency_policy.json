@@ -13629,8 +13629,7 @@
           "generator_type_definition::prepare_scalar_conversion",
           "dispatch",
           {
-            "ast_call_expression": 1,
-            "ast_ownership_expression": 1
+            "ast_call_expression": 1
           }
         ],
         [
@@ -29747,8 +29746,7 @@
             "ast_collection_expression": 1,
             "ast_collection_literal": 2,
             "ast_function_body": 2,
-            "ast_name_expression": 6,
-            "ast_ownership_expression": 1
+            "ast_name_expression": 6
           }
         ],
         [
@@ -36030,13 +36028,6 @@
       "sites": [
         [
           "Lowered_Cursors::cursor_argument",
-          "dispatch",
-          {
-            "ast_ownership_expression": 1
-          }
-        ],
-        [
-          "Lowered_Cursors::cursor_argument",
           "typed",
           {
             "ast_expression": 1,
@@ -39939,6 +39930,71 @@
           "context",
           {
             "depth": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/structs.php",
+      "category": "contract",
+      "reason": "A settled cursor move closes the original source. Conversion and delivery consume the same postcondition.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/prepared_access.php",
+      "sites": [
+        [
+          "ast_ownership_expression::cursor_source",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_name_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/generators.php",
+      "category": "contract",
+      "reason": "A settled cursor move closes the original source. Conversion and delivery consume the same postcondition.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/prepared_access.php",
+      "sites": [
+        [
+          "Lowered_Cursors::cursor_argument",
+          "static",
+          {
+            "ast_ownership_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/returns.php",
+      "category": "contract",
+      "reason": "A settled cursor move closes the original source. Conversion and delivery consume the same postcondition.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/prepared_access.php",
+      "sites": [
+        [
+          "Lowered_Returns::return_value",
+          "static",
+          {
+            "ast_ownership_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/types/generator.php",
+      "category": "contract",
+      "reason": "A settled cursor move closes the original source. Conversion and delivery consume the same postcondition.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/prepared_access.php",
+      "sites": [
+        [
+          "generator_type_definition::prepare_scalar_conversion",
+          "static",
+          {
+            "ast_ownership_expression": 1
           }
         ]
       ]
