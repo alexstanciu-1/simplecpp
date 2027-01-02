@@ -312,10 +312,7 @@ trait Lowered_Numeric
 		$op = $binding->primitive;
 		if ($op === scalar_opcode::shift_left || $op === scalar_opcode::shift_right) {
 			$this->requirements?->need('checked-shifts', $op->name);
-			// Projected inputs have already been sign- or zero-extended. Arithmetic right shift
-			// preserves both domains because every admitted unsigned value fits signed i64.
-			$value = $this->function->define($op, [$left, $binding->descriptor?->name ?? $binding->bits,
-				(int)($binding->signed ?? true), $right]);
+			$value = $this->function->define($op, [$left, $right], width: lowered_integer_width::from_binding($binding));
 		} else {
 			$value = $op instanceof binary_operator ? $this->function->quotient($left, $right, $op === binary_operator::remainder)
 				: $this->function->define($op, [$left, $right]);
@@ -329,7 +326,7 @@ trait Lowered_Numeric
 		int|string $value /** int64|string */, ?scalar_place &$slot = null): string
 	{
 		if ($operation instanceof scalar_opcode) {
-			return $this->function->define($operation, [$value, $binding->bits, (int)$binding->signed]);
+			return $this->function->define($operation, [$value], width: lowered_integer_width::from_binding($binding));
 		}
 		$descriptor = $binding->descriptor ?? throw new \LogicException('Unbound integer width');
 		$word = $this->function->place();
@@ -383,16 +380,7 @@ trait Lowered_Numeric
 			&& ($op === binary_operator::compare || $result->scalar_kind() === value_kind::floating)
 			&& $left instanceof lowered_runtime_argument && $left->kind === 'float64_bits'
 			&& $right instanceof lowered_runtime_argument && $right->kind === 'float64_bits') {
-			$opcode = match ($op) {
-				binary_operator::add => scalar_opcode::float_add,
-				binary_operator::subtract => scalar_opcode::float_subtract,
-				binary_operator::multiply => scalar_opcode::float_multiply,
-				binary_operator::divide, binary_operator::true_divide => scalar_opcode::float_divide,
-				binary_operator::remainder => scalar_opcode::float_remainder,
-				binary_operator::floor_remainder => scalar_opcode::float_floor_remainder,
-				binary_operator::compare => scalar_opcode::float_compare,
-				default => throw new \RuntimeException("Missing binary64 operation $op->name"),
-			};
+			$opcode = self::floating_primitive($op);
 			$this->requirements->need('binary64-arithmetic', $op->name);
 			return $this->function->define($opcode, [$left->value, $right->value]);
 		}
@@ -409,5 +397,20 @@ trait Lowered_Numeric
 		$floating = $result->scalar_kind() === value_kind::floating;
 		$this->numeric_recipe($recipe, [$left, $right], $out, $floating, $floating ? $op : null);
 		return $this->function->load($out);
+	}
+
+	/** Concrete and boxed binary64 operands use the same arithmetic primitive after promotion. */
+	public static function floating_primitive(binary_operator $op): scalar_opcode
+	{
+		return match ($op) {
+			binary_operator::add => scalar_opcode::float_add,
+			binary_operator::subtract => scalar_opcode::float_subtract,
+			binary_operator::multiply => scalar_opcode::float_multiply,
+			binary_operator::divide, binary_operator::true_divide => scalar_opcode::float_divide,
+			binary_operator::remainder => scalar_opcode::float_remainder,
+			binary_operator::floor_remainder => scalar_opcode::float_floor_remainder,
+			binary_operator::compare => scalar_opcode::float_compare,
+			default => throw new \RuntimeException("Missing binary64 operation $op->name"),
+		};
 	}
 }

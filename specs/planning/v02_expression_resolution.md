@@ -101,3 +101,23 @@ passed, including the 255/256 boundary, ordered effects and lazy truth.
 Ten cast edits matched fresh builds. Default and shared carrier probes
 printed A7|B8|1|1.5|42 or E followed by carrier_no_value on failure, with
 16 verified modules. Both strict scans and the C03.4 IR baseline passed.
+
+### C03.6 Typed instruction selection
+
+Widths are fixed or parameter-backed and carried separately from evaluated
+operands. Construction rejects missing widths, unexpected widths, projected
+casts and wrong arity. The structured optimizer consumes the same contract.
+Boxed tag alternatives now bind comparison predicates, quotient choices,
+shifts and floating operations in lowering. A shared predicate-by-kind
+helper avoids a new concrete type query. LLVM encodes runtime width loads,
+checks before shifts and conversion, ordered floating comparisons, and
+common generator and ordinary arithmetic. No scalar IR is synthesized
+inside LLVM emission.
+
+Stage publication, both strict scans, Unit hashes, signatures and the seven
+focused shared operation and conversion probes passed. M06 has 12 verified
+actions and none pending. With the opt-in boxed
+profile (private-boxed-packed-history-proof-v1), four
+arithmetic and three ordering traces matched with nine unchanged verified
+modules. Generator arithmetic printed 7|4|15|3 and division by negative
+zero still failed with division_by_zero.

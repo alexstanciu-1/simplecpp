@@ -16,7 +16,13 @@ trait Lowered_Selection
 	/** Floating inequality includes unordered operands. Other floating predicates are ordered. */
 	public static function predicate(binary_operator $op, ?type_definition $execution = null): ?string
 	{
-		$float = $execution?->scalar_kind() === value_kind::floating;
+		return self::predicate_for_kind($op, $execution?->scalar_kind());
+	}
+
+	/** Boxed alternatives already carry their execution kind. */
+	public static function predicate_for_kind(binary_operator $op, ?value_kind $kind): ?string
+	{
+		$float = $kind === value_kind::floating;
 		return match ($op) {
 			binary_operator::identical, binary_operator::equal => $float ? 'oeq' : 'eq',
 			binary_operator::not_identical, binary_operator::not_equal => $float ? 'une' : 'ne',

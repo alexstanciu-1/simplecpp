@@ -38,34 +38,44 @@ trait Llvm2_Numeric
 		return $text . ($bits === 64 ? '' : $this->bounds($id, $bits, $signed, false));
 	}
 
-	/** Emit a bound scalar width operation. A shift validates its count before forming either native operand. */
+	/** Only shifts can carry a projected width. Casts use the fixed domain bound by lowering. */
 	private function integer_width_operation(scalar_instruction $step, string $id, string $a): string
 	{
-		$args = $step->arguments;
+		$width = $step->width;
+		$bits = $width->bits;
 		if ($step->op === scalar_opcode::checked_integer) {
-			if ($args[1] === 8 && !$args[2]) $this->requirements->need('checked-byte');
-			return $this->bounds($a, $args[1], (bool)$args[2], false) . "  $id = add i64 $a, 0\n";
+			if ($bits === 8 && !$width->signed) $this->requirements->need('checked-byte');
+			return $this->bounds($a, $bits, $width->signed, false) . "  $id = add i64 $a, 0\n";
 		}
-		if ($step->op === scalar_opcode::float_to_integer) return $this->float_to_integer($id, $a, $args[1], (bool)$args[2]);
-		$bits = $args[1];
-		$extend = $args[2] ? 'sext' : 'zext';
+		if ($step->op === scalar_opcode::float_to_integer) return $this->float_to_integer($id, $a, $bits, $width->signed);
+		if ($step->op === scalar_opcode::truncate_integer) {
+			$extend = $width->signed ? 'sext' : 'zext';
+			return "  $id.raw = trunc i64 $a to i$bits\n  $id = $extend i$bits $id.raw to i64\n";
+		}
+		return $this->integer_shift($step->op, $id, $a, self::operand($step->arguments[1]), $width);
+	}
+
+	/** Check the count against the declared width before narrowing either operand or shifting. */
+	private function integer_shift(scalar_opcode $op, string $id, string $a, string $count, lowered_integer_width $width): string
+	{
+		$this->requirements->need('checked-shifts');
+		$instruction = match ($op) {
+			scalar_opcode::shift_left => 'shl',
+			scalar_opcode::shift_right => $width->signed ? 'ashr' : 'lshr',
+		};
+		$bits = $width->bits;
 		$text = '';
-		if ($step->op !== scalar_opcode::truncate_integer) {
-			$this->requirements->need('checked-shifts');
-			$count = self::operand($args[3]);
-			$op = $step->op === scalar_opcode::shift_left ? 'shl' : ($args[2] ? 'ashr' : 'lshr');
-			if (is_string($bits)) {
-				$text = "  $id.bytes = load i64, ptr %$bits\n  $id.bits = shl i64 $id.bytes, 3\n";
-				$bits = "$id.bits";
-			}
-			$text .= "  $id.ok = icmp ult i64 $count, $bits\n" . $this->guard("$id.ok", 'shift_count_out_of_range');
-			if (is_string($bits) || $bits === 64) return $text . "  $id = $op i64 $a, $count\n";
-			$text .= "  $id.input = trunc i64 $a to i$bits\n  $id.count = trunc i64 $count to i$bits\n"
-				. "  $id.raw = $op i$bits $id.input, $id.count\n";
-		} else {
-			$text = "  $id.raw = trunc i64 $a to i$bits\n";
+		if ($width->descriptor) {
+			$descriptor = $width->descriptor->name;
+			$text = "  $id.bytes = load i64, ptr %$descriptor\n  $id.bits = shl i64 $id.bytes, 3\n";
+			$bits = "$id.bits";
 		}
-		return $text . "  $id = $extend i$bits $id.raw to i64\n";
+		$text .= "  $id.ok = icmp ult i64 $count, $bits\n" . $this->guard("$id.ok", 'shift_count_out_of_range');
+		if ($width->descriptor || $bits === 64) return $text . "  $id = $instruction i64 $a, $count\n";
+		$extend = $width->signed ? 'sext' : 'zext';
+		return $text . "  $id.input = trunc i64 $a to i$bits\n  $id.count = trunc i64 $count to i$bits\n"
+			. "  $id.raw = $instruction i$bits $id.input, $id.count\n"
+			. "  $id = $extend i$bits $id.raw to i64\n";
 	}
 
 	/** Use the existing quotient check for both truncation and floor. Only the

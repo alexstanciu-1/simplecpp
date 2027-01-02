@@ -428,12 +428,7 @@ IR;
 		} elseif ($value instanceof generator_word_binary) {
 			$left = $this->cursor_local_word($value->left, $name, "left.$id", $text);
 			$right = $this->cursor_local_word($value->right, $name, "right.$id", $text);
-			$op = match ($value->op) {
-				scalar_opcode::add => 'add',
-				scalar_opcode::subtract => 'sub',
-				scalar_opcode::multiply => 'mul',
-			};
-			$text .= "  %word.$id = $op nsw i64 $left, $right\n";
+			$text .= $this->integer_binary($value->op, "%word.$id", $left, $right);
 		} else throw new \LogicException('Unqualified cursor word');
 		return "%word.$id";
 	}

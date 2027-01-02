@@ -341,6 +341,7 @@ trait Llvm2_Instructions
 	 * Split fallible calls before exposing their ordinary result.
 	 * Stage 3 M06 route ordinary and generic scalar opcodes through shared instruction actions.
 	 */
+	#[Migrated('M06')]
 	#[Action('instruction')]
 	#[Consumes(Contract::LOWERED_IR)]
 	#[Produces(Contract::LLVM_IR)]
@@ -486,21 +487,17 @@ trait Llvm2_Instructions
 			case scalar_opcode::float_add:
 			case scalar_opcode::float_subtract:
 			case scalar_opcode::float_multiply:
-				$op = match ($step->op) {
-					scalar_opcode::float_add => 'fadd',
-					scalar_opcode::float_subtract => 'fsub',
-					scalar_opcode::float_multiply => 'fmul',
-					scalar_opcode::float_divide => 'fdiv',
-				};
-				// Both signed zeros fail. An unordered comparison permits a NaN divisor.
-				$check = $step->op === scalar_opcode::float_divide
-					? "  $id.valid = fcmp une double $id.b, 0.0\n" . $this->guard("$id.valid", 'division_by_zero') : '';
-				return "  $id.a = bitcast i64 $a to double\n  $id.b = bitcast i64 $b to double\n" . $check
-					. "  $id.fp = $op double $id.a, $id.b\n  $id = bitcast double $id.fp to i64\n";
+				return $this->float_binary($step->op, $id, $a, $b);
 			case scalar_opcode::integer_to_float:
-				return "  $id.fp = sitofp i64 $a to double\n  $id = bitcast double $id.fp to i64\n";
+				return $this->integer_to_float($id, $a);
 		}
-		$op = match ($step->op) {
+		return $this->integer_binary($step->op, $id, $a, $b);
+	}
+
+	/** Encode the selected overflow convention for ordinary, boxed and resumed word operands. */
+	private function integer_binary(scalar_opcode $operation, string $id, string $a, string $b): string
+	{
+		$op = match ($operation) {
 			scalar_opcode::add => 'add nsw',
 			scalar_opcode::subtract => 'sub nsw',
 			scalar_opcode::multiply => 'mul nsw',
@@ -510,10 +507,30 @@ trait Llvm2_Instructions
 			scalar_opcode::bit_xor => 'xor',
 			scalar_opcode::bit_and => 'and',
 			scalar_opcode::bit_or => 'or',
-			default => null,
+			default => throw new \RuntimeException("runtime_2 unsupported instruction {$operation->name}"),
 		};
-		if ($op !== null) return "  $id = $op i64 $a, $b\n";
-		throw new \RuntimeException("runtime_2 unsupported instruction {$step->op->name}");
+		return "  $id = $op i64 $a, $b\n";
+	}
+
+	/** Decode normalized binary64 words only on the active arithmetic edge. */
+	private function float_binary(scalar_opcode $operation, string $id, string $a, string $b): string
+	{
+		$op = match ($operation) {
+			scalar_opcode::float_add => 'fadd',
+			scalar_opcode::float_subtract => 'fsub',
+			scalar_opcode::float_multiply => 'fmul',
+			scalar_opcode::float_divide => 'fdiv',
+		};
+		// Both signed zeros fail. An unordered comparison permits a NaN divisor.
+		$check = $operation === scalar_opcode::float_divide
+			? "  $id.valid = fcmp une double $id.b, 0.0\n" . $this->guard("$id.valid", 'division_by_zero') : '';
+		return "  $id.a = bitcast i64 $a to double\n  $id.b = bitcast i64 $b to double\n" . $check
+			. "  $id.fp = $op double $id.a, $id.b\n  $id = bitcast double $id.fp to i64\n";
+	}
+
+	private function integer_to_float(string $id, string $a): string
+	{
+		return "  $id.fp = sitofp i64 $a to double\n  $id = bitcast double $id.fp to i64\n";
 	}
 
 	/** Stage 3 M06 use the same signed or unsigned extension for ordinary and generic loads. */

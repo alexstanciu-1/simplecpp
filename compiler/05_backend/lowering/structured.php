@@ -393,8 +393,8 @@ final class append_window implements lowered_operation
 				continue;
 			}
 			if ($s instanceof scalar_instruction && $s->op === scalar_opcode::checked_integer) {
-				[$value, $bits, $signed] = $s->arguments;
-				[, $max] = Lowered_Declarations::integer_bounds(($signed ? 'i' : 'u') . $bits);
+				$value = $s->arguments[0];
+				[, $max] = Lowered_Declarations::integer_bounds(($s->width->signed ? 'i' : 'u') . $s->width->bits);
 				if (!isset($bounds[$value]) || $bounds[$value] > $max) return null;
 				continue;
 			}

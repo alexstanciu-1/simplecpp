@@ -17,6 +17,7 @@ require_once __DIR__ . '/implementations.php';
 require_once __DIR__ . '/lowering.php';
 require_once __DIR__ . '/control_ir.php';
 require_once __DIR__ . '/projection_binding.php';
+require_once __DIR__ . '/instructions.php';
 
 /**
  * Scalar instructions produce i64 values. Direct calls can also borrow i64 places.
@@ -257,8 +258,15 @@ final class scalar_instruction implements lowered_operation
 	 */
 	public function __construct(scalar_opcode $op, string $result, array $arguments /** list<int|string|scalar_place> */,
 		?scalar_signature $callee, ?scalar_place $indirect = null, ?lowered_destructor $record_drop = null,
-		bool $staged_result = false)
+		bool $staged_result = false, public private(set) ?lowered_integer_width $width = null)
 	{
+		$shift = $op === scalar_opcode::shift_left || $op === scalar_opcode::shift_right;
+		$cast = $op === scalar_opcode::checked_integer || $op === scalar_opcode::float_to_integer || $op === scalar_opcode::truncate_integer;
+		if (($shift || $cast) !== ($width !== null)) throw new \LogicException('Mismatched integer width');
+		if ($width !== null && (count($arguments) !== ($shift ? 2 : 1) || ($cast && $width->descriptor)
+			|| ($op === scalar_opcode::truncate_integer && $width->bits === 64))) {
+			throw new \LogicException('Invalid integer width instruction');
+		}
 		$this->op = $op;
 		$this->result = $result;
 		$this->arguments = $arguments;
@@ -1186,7 +1194,8 @@ final class scalar_function implements Physical_Plan
 	}
 
 	/** @param list<int|string|scalar_place> $arguments */
-	public function define(scalar_opcode $op, array $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null, ?scalar_place $indirect = null): string
+	public function define(scalar_opcode $op, array $arguments, ?scalar_signature $callee = null, ?scalar_place $destination = null,
+		?scalar_place $indirect = null, ?lowered_integer_width $width = null): string
 	{
 		if ($op === scalar_opcode::call && $callee?->cursor_output !== null
 			&& ($destination === null || $destination->cursor_producer !== $callee->cursor_output)) {
@@ -1198,7 +1207,7 @@ final class scalar_function implements Physical_Plan
 			&& in_array($arguments[0]->type, ['hash_record', 'hash_record_string'], true)
 			? ($this->destructors[$arguments[2]->type] ?? null) : null;
 		$step = new scalar_instruction($op, $result, $arguments, $callee, $indirect, $drop,
-			($op === scalar_opcode::call) && isset($this->staged_storage[$result]));
+			($op === scalar_opcode::call) && isset($this->staged_storage[$result]), $width);
 		if ($callee?->shared !== null) {
 			$this->bind_shared_callbacks($step);
 			$this->shared_calls[] = $callee;

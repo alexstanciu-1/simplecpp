@@ -151,4 +151,26 @@ reject_publication(fn() => new scalar_instruction(scalar_opcode::call, 'v', [], 
 	'Unqualified shared scratch call result');
 reject_publication(fn() => (new scalar_function($direct))->reserve_staged_storage($method), 'Invalid staged scratch reservation');
 
+// Width is instruction evidence. Only the captured value and shift count are evaluated operands.
+$width = new lowered_integer_width(16, false);
+$binder = new lowered_descriptor(descriptor_role::parameter, 'd1');
+$dynamic = new lowered_integer_width($binder, true);
+$shift = new scalar_instruction(scalar_opcode::shift_right, 'shift', ['word', 'count'], null, width: $dynamic);
+$cast = new scalar_instruction(scalar_opcode::checked_integer, 'cast', ['word'], null, width: $width);
+if ($shift->width->descriptor !== $binder || $shift->width->bits !== null || $shift->arguments !== ['word', 'count']
+	|| $cast->width->signed || $cast->width->bits !== 16 || $cast->width->descriptor !== null) {
+	throw new \RuntimeException('Width evidence lost at publication');
+}
+foreach ([
+	[scalar_opcode::checked_integer, ['word', 16, 0], null],
+	[scalar_opcode::truncate_integer, ['word'], $dynamic],
+	[scalar_opcode::shift_left, ['word'], $width],
+	[scalar_opcode::add, ['word', 1], $width],
+] as [$op, $args, $layout]) {
+	reject_publication(fn() => new scalar_instruction($op, 'invalid', $args, null, width: $layout),
+		$layout === null || $op === scalar_opcode::add ? 'Mismatched integer width' : 'Invalid integer width instruction');
+}
+reject_publication(fn() => new lowered_integer_width(0, true), 'Invalid fixed integer width');
+reject_publication(fn() => new lowered_integer_width($binder, false), 'Invalid projected shift width');
+
 echo "Stage publication checks passed\n";

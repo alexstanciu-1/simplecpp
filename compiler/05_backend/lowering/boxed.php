@@ -19,6 +19,29 @@ final class lowered_box_entry
 	}
 }
 
+/** Bound tag pairs and scalar predicates. Inequality inverts the complete equality result. */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
+#[MigrationPending('M06')]
+final class lowered_box_comparison
+{
+	/** @var array<int,string> */
+	public private(set) array $cases /** array<uint16,string> */;
+	public private(set) string $word;
+	public private(set) string $floating;
+	public private(set) bool $negate;
+
+	public function __construct(binary_operator $operator)
+	{
+		$this->negate = $operator === binary_operator::not_equal;
+		$test = $this->negate ? binary_operator::equal : $operator;
+		$this->cases = type_registry::INLINE_BOXED_SCALARS['comparisons'][$test->name]['cases'];
+		$this->word = Scalar_Function_Lowering::predicate_for_kind($test, value_kind::integer);
+		$this->floating = Scalar_Function_Lowering::predicate_for_kind($test, value_kind::floating);
+	}
+}
+
 /**
  * Retain decisions that cannot be recovered from a runtime operation's operand types alone.
  * Stage 3: retain checked payload access when sharing boxed operations.
@@ -33,7 +56,7 @@ final class lowered_box_plan
 	public function __construct(public private(set) array $entries = [], public private(set) bool $append = false,
 		public private(set) bool $require_leaf = false, public private(set) ?value_kind $kind = null,
 		public private(set) bool $negate = false, public private(set) ?conversion_context $extraction = null,
-		public private(set) ?binary_operator $comparison = null)
+		public private(set) ?lowered_box_comparison $comparison = null)
 	{
 	}
 }
@@ -131,19 +154,47 @@ final class lowered_inline_box_path_store implements lowered_operation
 #[MigrationPending('M07')]
 final class lowered_inline_box_calculation implements lowered_operation
 {
-	public private(set) scalar_opcode|binary_operator|null $integer;
+	/** PROPERTIES */
+	public private(set) ?scalar_opcode $integer = null;
+	/** Null for non-quotient operations. False selects division and true selects remainder. */
+	public private(set) ?bool $remainder = null;
+	public private(set) ?lowered_integer_width $shift_width = null;
+	public private(set) ?scalar_opcode $floating = null;
+	public private(set) ?string $floating_origin = null;
 
-	/** The reached integer arm uses the ordinary signed word. Power has its own checked service. */
-	public function __construct(public private(set) inline_box_calculation_plan $plan, public private(set) scalar_place $left,
+	/** CONSTRUCTOR */
+
+	/** Select only the arms admitted by preparation. Each arm keeps its original tag guard. */
+	public function __construct(inline_box_calculation_plan $plan, public private(set) scalar_place $left,
 		public private(set) scalar_place $right, public private(set) scalar_place $result, public private(set) ?scalar_place $text,
 		public private(set) bool $preserve_kind = true)
 	{
-		$this->integer = match (true) {
-			!$plan->integer => null,
-			$plan->operator === binary_operator::power => scalar_opcode::integer_power,
-			default => Physical_Resolver::integer($plan->operator, type_registry::integer())?->primitive
-				?? throw new \LogicException('Unqualified boxed integer calculation'),
-		};
+		if ($plan->text !== ($text !== null)) throw new \LogicException('Mismatched boxed text storage');
+		if ($plan->floating) {
+			$this->floating = Scalar_Function_Lowering::floating_primitive($plan->operator);
+			$this->floating_origin = $plan->operator->name;
+		}
+		if (!$plan->integer) return;
+		if ($plan->operator === binary_operator::power) {
+			$this->integer = scalar_opcode::integer_power;
+			return;
+		}
+		$binding = Physical_Resolver::integer($plan->operator, type_registry::integer())
+			?? throw new \LogicException('Unqualified boxed integer calculation');
+		if ($binding->primitive instanceof binary_operator) {
+			$this->remainder = $binding->primitive === binary_operator::remainder;
+		} else {
+			$this->integer = $binding->primitive;
+			if ($this->integer === scalar_opcode::shift_left || $this->integer === scalar_opcode::shift_right) {
+				$this->shift_width = lowered_integer_width::from_binding($binding);
+			}
+		}
+	}
+
+	/** METHODS */
+	public function has_integer(): bool
+	{
+		return $this->integer !== null || $this->remainder !== null;
 	}
 
 	public function may_throw(): bool
@@ -1473,7 +1524,7 @@ trait Lowered_Boxes
 			};
 		}
 		$this->function->instructions[] = new lowered_runtime_call('boxed.compare', '', $arguments, $out,
-			box_plan: new lowered_box_plan(comparison: $expr->operator));
+			box_plan: new lowered_box_plan(comparison: new lowered_box_comparison($expr->operator)));
 	}
 
 	/** Capture both operands before guarding their original tags. */

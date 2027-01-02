@@ -67,18 +67,11 @@ trait Llvm2_Inline_Boxes
 		$this->private_boxed_tables();
 		$out = self::operand($step->result);
 		$label = substr($id, 1);
-		$op = $step->box_plan->comparison;
-		$catalog = type_registry::INLINE_BOXED_SCALARS;
-		$tags = $catalog['tags'];
-		[$word_predicate, $float_predicate] = match ($op) {
-			binary_operator::equal, binary_operator::not_equal => ['eq', 'oeq'],
-			binary_operator::less => ['slt', 'olt'],
-			binary_operator::less_equal => ['sle', 'ole'],
-			binary_operator::greater => ['sgt', 'ogt'],
-			binary_operator::greater_equal => ['sge', 'oge'],
-		};
-		$negate = $op === binary_operator::not_equal;
-		$equal = $negate ? 0 : 1;
+		$comparison = $step->box_plan->comparison;
+		$tags = type_registry::INLINE_BOXED_SCALARS['tags'];
+		$word_predicate = $comparison->word;
+		$float_predicate = $comparison->floating;
+		$equal = $comparison->negate ? 0 : 1;
 		$different = 1 - $equal;
 		$operands = '';
 		$values = [];
@@ -98,7 +91,7 @@ trait Llvm2_Inline_Boxes
 		[[$left_tag, $left, $left_text], [$right_tag, $right, $right_text]] = $values;
 		$cases = '';
 		$actions = [];
-		foreach ($catalog['comparisons'][$negate ? 'equal' : $op->name]['cases'] as $pair => $action) {
+		foreach ($comparison->cases as $pair => $action) {
 			if ((is_int($left_tag) && $left_tag !== ($pair >> 8))
 				|| (is_int($right_tag) && $right_tag !== ($pair & 255))) continue;
 			$cases .= "    i64 $pair, label %$label.$action\n";
@@ -167,7 +160,7 @@ IR;
 	/** Dispatch the reached payload kinds to the existing scalar operations before write-back. */
 	private function private_boxed_calculation(lowered_inline_box_calculation $step, string $id): string
 	{
-		$plan = $step->plan;
+		$integer = $step->has_integer();
 		$tags = type_registry::INLINE_BOXED_SCALARS['tags'];
 		$label = substr($id, 1);
 		$out = self::operand($step->result);
@@ -182,9 +175,9 @@ IR;
 			$text .= "  $id.$side = load %boxed.value, ptr $address\n"
 				. "  $id.$side.tag = extractvalue %boxed.value $id.$side, 0\n  $id.$side.word = extractvalue %boxed.value $id.$side, 1\n";
 		}
-		if ($plan->text) {
+		if ($step->text) {
 			$encoded = $this->private_boxed_concat($step, $out, $id, $tags['string']);
-			if (!$plan->integer && !$plan->floating) return $text . $encoded;
+			if (!$integer && !$step->floating) return $text . $encoded;
 			$text .= "  $id.text = icmp eq i64 $id.left.tag, {$tags['string']}\n"
 				. "  br i1 $id.text, label %$label.concat, label %$label.numeric\n$label.concat:\n"
 				. $encoded . "  br label %$label.done\n$label.numeric:\n";
@@ -192,42 +185,41 @@ IR;
 		$text .= "  $id.left.int = icmp eq i64 $id.left.tag, {$tags['int64']}\n"
 			. "  $id.right.int = icmp eq i64 $id.right.tag, {$tags['int64']}\n"
 			. "  $id.both.int = and i1 $id.left.int, $id.right.int\n";
-		if ($plan->floating) {
-			if ($plan->integer) {
+		if ($step->floating) {
+			if ($integer) {
 				$text .= "  br i1 $id.both.int, label %$label.word, label %$label.real\n$label.word:\n"
-					. $this->private_boxed_integer_calculation($step->integer, $id, $out, $tags['int64'])
+					. $this->private_boxed_integer_calculation($step, $id, $out, $tags['int64'])
 					. "  br label %$label.done\n$label.real:\n";
 			}
-			$text .= $this->private_boxed_float_calculation($plan->operator, $id, $out, $tags['float64'], $step->preserve_kind);
+			$text .= $this->private_boxed_float_calculation($step, $id, $out, $tags['float64']);
 		} else {
 			$text .= $this->guard("$id.both.int", 'boxed_scalar_kind')
-				. $this->private_boxed_integer_calculation($step->integer, $id, $out, $tags['int64']);
+				. $this->private_boxed_integer_calculation($step, $id, $out, $tags['int64']);
 		}
-		return $plan->text || ($plan->integer && $plan->floating)
+		return $step->text || ($integer && $step->floating)
 			? $text . "  br label %$label.done\n$label.done:\n" : $text;
 	}
 
 	/** Apply the qualified signed-word operator and preserve its tag. */
-	private function private_boxed_integer_calculation(scalar_opcode|binary_operator $op, string $id, string $out, int $tag /** uint8 */): string
+	private function private_boxed_integer_calculation(lowered_inline_box_calculation $step, string $id, string $out, int $tag /** uint8 */): string
 	{
-		$name = substr($id, 1);
-		$args = ["$name.left.word", "$name.right.word"];
-		if ($op instanceof binary_operator) {
-			$text = $this->quotient("$id.integer", "$id.left.word", "$id.right.word", $op === binary_operator::remainder, false);
-		} else {
-			if ($op === scalar_opcode::shift_left || $op === scalar_opcode::shift_right) {
-				$args = [$args[0], 64, 1, $args[1]];
-			} elseif ($op === scalar_opcode::integer_power) $this->requirements->need('checked-power');
-			$text = $this->instruction(new scalar_instruction($op, "$name.integer", $args, null));
-		}
+		$left = "$id.left.word";
+		$right = "$id.right.word";
+		$result = "$id.integer";
+		if ($step->integer === scalar_opcode::integer_power) $this->requirements->need('checked-power');
+		$text = match (true) {
+			$step->remainder !== null => $this->quotient($result, $left, $right, $step->remainder, false),
+			$step->shift_width !== null => $this->integer_shift($step->integer, $result, $left, $right, $step->shift_width),
+			$step->integer === scalar_opcode::integer_power => $this->integer_power($result, $left, $right),
+			default => $this->integer_binary($step->integer, $result, $left, $right),
+		};
 		return $text . self::private_boxed_pack("$id.int.result", "$id.integer", $tag, $out);
 	}
 
 	/** Box the promoted floating result and apply the write-back kind check when requested. */
-	private function private_boxed_float_calculation(binary_operator $op, string $id, string $out, int $tag /** uint8 */, bool $preserve_kind): string
+	private function private_boxed_float_calculation(lowered_inline_box_calculation $step, string $id, string $out, int $tag /** uint8 */): string
 	{
-		$this->requirements->need('binary64-arithmetic', $op->name);
-		$name = substr($id, 1);
+		$this->requirements->need('binary64-arithmetic', $step->floating_origin);
 		$text = "  $id.left.float = icmp eq i64 $id.left.tag, $tag\n"
 			. "  $id.right.float = icmp eq i64 $id.right.tag, $tag\n"
 			. "  $id.left.numeric = or i1 $id.left.int, $id.left.float\n"
@@ -235,19 +227,11 @@ IR;
 			. "  $id.both.numeric = and i1 $id.left.numeric, $id.right.numeric\n"
 			. $this->guard("$id.both.numeric", 'boxed_scalar_kind');
 		foreach (['left', 'right'] as $side) {
-			$text .= $this->instruction(new scalar_instruction(scalar_opcode::integer_to_float,
-				"$name.$side.converted", ["$name.$side.word"], null))
+			$text .= $this->integer_to_float("$id.$side.converted", "$id.$side.word")
 				. "  $id.$side.bits = select i1 $id.$side.int, i64 $id.$side.converted, i64 $id.$side.word\n";
 		}
-		$instruction = match ($op) {
-			binary_operator::add => scalar_opcode::float_add,
-			binary_operator::subtract => scalar_opcode::float_subtract,
-			binary_operator::multiply => scalar_opcode::float_multiply,
-			binary_operator::divide => scalar_opcode::float_divide,
-			default => throw new \LogicException('Unqualified boxed binary64 calculation'),
-		};
-		return $text . $this->instruction(new scalar_instruction($instruction, "$name.real.value", ["$name.left.bits", "$name.right.bits"], null))
-			. ($preserve_kind ? $this->guard("$id.left.float", 'boxed_scalar_kind') : '')
+		return $text . $this->float_binary($step->floating, "$id.real.value", "$id.left.bits", "$id.right.bits")
+			. ($step->preserve_kind ? $this->guard("$id.left.float", 'boxed_scalar_kind') : '')
 			. self::private_boxed_pack("$id.float.result", "$id.real.value", $tag, $out);
 	}
 

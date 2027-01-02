@@ -836,7 +836,7 @@ trait Lowered_Runtime_Calls
 		if ($fn instanceof native_abi_function) {
 			foreach ($fn->plan['args'] as [$type, $from]) {
 				if ($type !== 'i32' || !is_int($from)) continue;
-				$word = $this->function->define(scalar_opcode::checked_integer, [$args[$from]->value, 32, 1]);
+				$word = $this->function->define(scalar_opcode::checked_integer, [$args[$from]->value], width: new lowered_integer_width(32, true));
 				$args[$from] = new lowered_runtime_argument('int', $word);
 			}
 			return new lowered_runtime_call($fn->symbol, $fn->header, $args, $destination,
