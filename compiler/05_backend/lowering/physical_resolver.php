@@ -23,6 +23,13 @@ final class Physical_Resolver
 
 	use Lowering_Providers;
 
+	/** The caller forwards a typed entry until a concrete substitution supplies its definition. */
+	public static function call_entry(typed_adapter_requirement $requirement, string|int $target): physical_call_binding
+	{
+		return is_int($target) ? new physical_call_binding($requirement, "adapter$target", $target)
+			: new physical_call_binding($requirement, $target, null);
+	}
+
 	/**
 	 * Select a word primitive only for an admitted arithmetic domain. Floating and transport recipes stay native.
 	 * Stage 3: preserve width restoration for both applied and concrete integers.

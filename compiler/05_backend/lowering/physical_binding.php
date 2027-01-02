@@ -75,6 +75,7 @@ enum physical_route
 	case provider;
 	case composed;
 	case descriptor;
+	case supplied;
 }
 
 /**
@@ -153,5 +154,28 @@ final class physical_integer_binding
 		$this->signed = $descriptor ? null : $type->integer_is_signed();
 		$this->bits = $descriptor ? null : $type->integer_value_bits() + (int)$this->signed;
 		$this->restore = $restore;
+	}
+}
+
+/** One typed entry, supplied by a caller or resolved at a closed substitution. */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::PROVIDERS)]
+#[MigrationPending('M04')]
+final class physical_call_binding
+{
+	public private(set) physical_route $route;
+
+	public function __construct(public private(set) typed_adapter_requirement $requirement,
+		public private(set) string $entry, ?int $input /** uint32 */)
+	{
+		$this->route = $input === null ? physical_route::direct : physical_route::supplied;
+		if ($entry === '' || ($input !== null && ($input < 0 || $entry !== "adapter$input")))
+			throw new \LogicException('Invalid physical call entry');
+	}
+
+	public function operand(): scalar_place
+	{
+		return new scalar_place($this->entry, $this->route === physical_route::direct ? 'function' : 'callback');
 	}
 }

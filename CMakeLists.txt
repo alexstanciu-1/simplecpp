@@ -716,6 +716,8 @@ if(BUILD_TESTING)
     add_test(NAME compiler_shared_owner_arguments_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_owner_arguments.py
       --sdk ${runtime2_sdk}/current --case extracted --mode shared)
+    add_test(NAME compiler_phase_b_adapter_binding COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/adapter_binding.php)
     add_test(NAME compiler_phase_b_carrier_binding COMMAND ${PHP_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/carrier_binding.php ${runtime2_sdk}/current)
     add_test(NAME compiler_phase_b_integer_output_llvm2 COMMAND ${Python3_EXECUTABLE} -B

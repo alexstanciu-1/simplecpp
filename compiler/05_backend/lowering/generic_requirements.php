@@ -21,6 +21,48 @@ final class projection_requirement
 	}
 }
 
+/** A typed target is called with its ordinary failure state and normalized word arguments. */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::PROVIDERS)]
+#[MigrationPending('M04')]
+enum adapter_transport
+{
+	case integer_word;
+}
+
+/** One specialized target and its ordered substitution, independent of concrete widths and live declarations. */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::PROVIDERS)]
+#[MigrationPending('M04')]
+final class typed_adapter_requirement
+{
+	/** @param list<int> $positions Caller binder positions in target declaration order. */
+	public function __construct(public private(set) string $name, public private(set) array $positions,
+		public private(set) int $arity /** uint32 */, public private(set) adapter_transport $transport)
+	{
+	}
+
+	/** The same target may occur at different substitutions in one body. */
+	public function key(): string
+	{
+		return $this->name . ':' . implode(',', $this->positions) . ':' . $this->transport->name . ':' . $this->arity;
+	}
+
+	/** @param array<int|string,int|string> $arguments Substitution at a shared call edge. */
+	public function forward(array $arguments): ?self
+	{
+		$positions = [];
+		foreach ($this->positions as $slot) {
+			$position = $arguments[$slot] ?? null;
+			if (!is_int($position)) return null;
+			$positions[] = $position;
+		}
+		return new self($this->name, $positions, $this->arity, $this->transport);
+	}
+}
+
 /**
  * Store ordered substitutions independently of the declarations owned by this generation.
  * Stage 3. Forward substitutions in call order without retaining declarations from an older generation.

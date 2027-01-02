@@ -206,6 +206,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** PROPERTIES */
 	public private(set) ?shared_generic_plan $shared_plan = null;
 	private ?symbol_entry $typed_target = null;
+	/** An open specialization in the symbolic body. Closed calls retain their direct target. */
+	public private(set) ?typed_adapter_requirement $adapter = null;
+	/** @var list<symbol_entry> Concrete targets in the selected shared convention's order. */
+	public private(set) array $specializations = [];
 	/** @var list<type_definition> Bound canonical input types, including repeated nested applications. */
 	private array $parameters = [];
 	private type_definition $output;
@@ -230,6 +234,26 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function closed_specialization(): bool
 	{
 		return $this->generic_family->declaration()->physical_specialization && $this->closed();
+	}
+
+	/** Select only ordinary word transports. A generic promise never supplies a managed value ABI.
+	 * @param list<type_definition> $binders */
+	public function select_adapter(array $binders, int $arity /** uint32 */): bool
+	{
+		$fn = $this->generic_family->declaration();
+		if (!$fn->physical_specialization || $this->receiver || $fn->returns_reference || $fn->is_async
+			|| $arity !== count($fn->parameters) || !$this->output instanceof generic_parameter_type
+			|| !Generic_Capabilities::supports_integer($this->output)
+			|| !array_all($this->parameters, Generic_Capabilities::supports_integer(...))
+			|| !array_all($fn->parameters, static fn($p) => $p->mode === passing_mode::value)) return false;
+		$positions = [];
+		foreach ($this->generic_arguments as $type) {
+			$position = array_search($type, $binders, true);
+			if ($position === false) return false;
+			$positions[] = $position;
+		}
+		$this->adapter = new typed_adapter_requirement($this->name(), $positions, $arity, adapter_transport::integer_word);
+		return true;
 	}
 
 	public function direct_signature(): callable_signature
@@ -355,12 +379,15 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		return $type;
 	}
 
-	/** Only changes to the caller's private convention require new delivery code. */
-	public function publish(?shared_generic_plan $plan, ?symbol_entry $typed_target): bool
+	/** Only changes to the caller's private convention require new delivery code.
+	 * @param list<symbol_entry> $specializations */
+	public function publish(?shared_generic_plan $plan, ?symbol_entry $typed_target, array $specializations = []): bool
 	{
 		// Substitution fixes the parameter identities for this binding. A different
 		// substitution has its own watched binding. A changed input mapping is in convention().
-		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->typed_target !== $typed_target;
+		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->typed_target !== $typed_target
+			|| $this->specializations !== $specializations;
+		$this->specializations = $specializations;
 		$this->shared_plan = $plan;
 		$this->typed_target = $typed_target;
 		return $changed;
