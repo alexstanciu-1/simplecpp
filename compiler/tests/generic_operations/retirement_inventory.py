@@ -200,7 +200,7 @@ def discover(root=ROOT):
                     continue
                 direct = base in plan_names or base in ('shared', 'shared_plan', 'generic_summary', '$plan', '$plans', 'plans', 'installed', '$pending')
                 direct |= base == '$this' and owner == 'shared_generic_plan'
-                direct |= base in ('$child', '$root', '$summary', '$callee', '$edge', '$caller') and path.name in ('record_projection.php', 'shared_generics.php')
+                direct |= base in ('$child', '$root', '$summary', '$callee', '$edge', '$caller') and path.name in ('record_projection.php', 'shared_generics.php', 'generic_planning.php')
                 direct |= base in ('$relay', '$staged') and file == 'tests/generic_operations/requirements.php'
                 if not direct:
                     continue

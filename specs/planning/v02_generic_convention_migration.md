@@ -67,3 +67,7 @@ Recorded the same settled occurrences alongside the old collector for comparison
 ### C01.4 Bind published operations in occurrence order
 
 Removed the parallel collector and all producer-side convention calls. Lowering consumes sealed operations, including lexical boundaries, without a second syntax walk. The baseline gate and retained capture edits passed. The temporary per-body invocation moves to the joined barrier next.
+
+### C01.5 Settle generic plans after semantic publication
+
+Lowering drains newly published bodies before receiver validation and export demand. Unused bodies get summaries without graph roots. Retained work survives a failed sibling. Body reset clears the summary while preserving the previous published ABI for comparison. Preparation publishes the terminal transfer proof, removing the recursive proof from physical replay. The baseline gate, standalone unused declaration, one exported definition with two imported bindings, mutually recursive methods and sibling recovery passed.

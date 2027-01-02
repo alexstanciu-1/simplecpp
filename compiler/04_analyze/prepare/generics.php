@@ -1280,6 +1280,15 @@ final class Generic_Record_Methods
 				$work?->change_source($method->dependency_source_key());
 				++$prepared;
 			}
+		}
+		return $prepared;
+	}
+
+	/** Authored observation contracts require the settled receiver effect. Installed methods already have a plan. */
+	public function verify_templates(): void
+	{
+		foreach ($this->templates() as $method) {
+			if ($method->parent->generic_origin->installed) continue;
 			$family = $method->parent->generic_origin;
 			if (($method->generic_summary?->record?->mutates_receiver ?? true)
 				&& (Collection_Roles::source_observation($family, $method->short_name)
@@ -1288,7 +1297,6 @@ final class Generic_Record_Methods
 			}
 			$method->generic_method_origin->bind_shared_body($method);
 		}
-		return $prepared;
 	}
 
 	/** Follow the closed member edges of one newly reachable shared body. */

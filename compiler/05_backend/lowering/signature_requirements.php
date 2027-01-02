@@ -63,7 +63,7 @@ trait Signature_Requirements
 			foreach ($this->iteration_keys as $id => $_) {
 				if ($this->record->reads_binding($id)) $this->key_snapshot = true;
 			}
-			if (($this->insertion || $this->replacement) && Generic_Policy::compact_buffers() && ($tail = Last_Use_Transfer::terminal_buffer_write($fn->body()))) {
+			if (($this->insertion || $this->replacement) && Generic_Policy::compact_buffers() && ($tail = $fn->body()->demands()->terminal_write)) {
 				$tail->parent->prepare_delivery($this->record->request_transfer($tail->receiver->type_def()->element_type, $this->binders));
 			}
 			if ($this->key_snapshot) foreach ($this->iteration_keys as $type) {

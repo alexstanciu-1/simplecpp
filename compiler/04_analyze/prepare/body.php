@@ -54,7 +54,9 @@ trait Preparation_Body
 			throw new diagnostic_group($errors);
 		}
 		$generic = $syntax->parent->is_symbolic_generic();
-		if ($generic) $this->demands = new body_demands();
+		if ($generic) {
+			$this->demands = new body_demands();
+		}
 		try {
 			if ($syntax->lexical_root()->type_availability->byte_operations) $this->observation_calls = [];
 			$this->body($syntax->statements, $syntax->source(),
@@ -85,10 +87,7 @@ trait Preparation_Body
 		Last_Use_Transfer::prepare($syntax);
 		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
 			$target, $demands);
-		if ($generic) {
-			require_once __DIR__ . '/../../05_backend/lowering/demand_replay.php';
-			Demand_Replay::bind($syntax->parent, $syntax->demands());
-		}
+		if ($generic) $dependencies?->publish_demands($syntax);
 	}
 
 	/**

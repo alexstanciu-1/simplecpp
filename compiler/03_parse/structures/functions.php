@@ -1050,7 +1050,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public function invalidate_dependencies(): void
 	{
 		$this->prepared = false;
-		$this->demands = null;
+		$this->detach_demands();
 		$this->implicit_zero_exit = false;
 		$this->queue_change();
 		$this->root()->begin_preparation();
@@ -1073,7 +1073,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	public function reset_preparation(): void
 	{
 		$this->prepared = false;
-		$this->demands = null;
+		$this->detach_demands();
 		$this->preserves_projection = $this->preserves_scalar_projection = false;
 		$this->projection_calls = [];
 		$this->queue_change();
@@ -1084,6 +1084,14 @@ final class ast_function_body extends ast_statement_block implements dependency_
 		$this->name_lookups = 0;
 		$this->expression_visits = 0;
 		$this->statement_visits = 0;
+	}
+
+	/** Detach the summary with its source generation. Keep the published plan for ABI comparison. */
+	private function detach_demands(): void
+	{
+		if (!$this->demands) return;
+		$this->parent->summarize_generic(null);
+		$this->demands = null;
 	}
 
 	/** Only a successfully prepared symbolic body has a readable demand sequence. */
@@ -1126,7 +1134,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 			}
 		}
 		if ($function->is_symbolic_generic() !== ($demands !== null)) throw new \LogicException('Inconsistent symbolic body demands');
-		$demands?->publish();
+		$demands?->publish(Last_Use_Transfer::terminal_buffer_write($this));
 		$this->demands = $demands;
 		$this->statement_visits = $statements;
 		$this->expression_visits = $expressions;

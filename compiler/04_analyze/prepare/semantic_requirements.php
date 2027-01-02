@@ -63,6 +63,7 @@ final class body_demands
 	public private(set) array $kinds /** list<demand_kind> */ = [];
 	/** @var ast_node[] Native non-owning references to this body's occurrences. */
 	public private(set) array $sites /** list<ast_node> */ = [];
+	public private(set) ?ast_call_expression $terminal_write = null;
 	private bool $published = false;
 
 	public function record(demand_kind $kind, ast_node $site): void
@@ -72,9 +73,10 @@ final class body_demands
 		$this->sites[] = $site;
 	}
 
-	public function publish(): void
+	public function publish(?ast_call_expression $terminal_write): void
 	{
 		if ($this->published) throw new \LogicException('Body demands already published');
+		$this->terminal_write = $terminal_write;
 		$this->published = true;
 	}
 }

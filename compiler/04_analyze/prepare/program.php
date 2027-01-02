@@ -200,12 +200,14 @@ final class Program_Preparation
 	{
 		Generic_Record_Methods::check_families($method_families, $symbols, $dependencies);
 		$total = $dependencies->generic_record_methods()?->prepare_templates($symbols, $dependencies, $work) ?? 0;
+		require_once __DIR__ . '/shared_generics.php';
+		Shared_Generics::settle($dependencies);
+		$dependencies->generic_record_methods()?->verify_templates();
 		do {
 			$methods = $dependencies->generic_record_methods();
 			$functions = $dependencies->generic_functions($methods !== null || $exports !== []);
 			$graph = null;
 			if ($functions) {
-				require_once __DIR__ . '/shared_generics.php';
 				$graph = new Shared_Generics($methods?->templates() ?? []);
 			}
 			$roots = $exports;

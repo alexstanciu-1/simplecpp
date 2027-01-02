@@ -103,6 +103,9 @@ final class Dependency_Watches
 	public const int PARAMETER_NAMES = 16;
 
 	/** PROPERTIES */
+	/** Completed bodies awaiting the generation join, including siblings of a failed source. @var array<int,ast_function_body> */
+	private array $pending_demands = [];
+
 	/**
 	 * Native non-owning symbols/watchers, grouped by stable source key. Owning buckets never escape this coordinator.
 	 * @var \SplObjectStorage<symbol_entry,\ArrayObject<string,\SplObjectStorage<dependency_watcher,int>>>
@@ -157,6 +160,24 @@ final class Dependency_Watches
 	}
 
 	/** METHODS */
+	/** Queue only newly published symbolic bodies. Deletion and re-preparation detach the previous occurrence. */
+	public function publish_demands(ast_function_body $body): void
+	{
+		$this->pending_demands[spl_object_id($body)] = $body;
+	}
+
+	/** @return array<int,ast_function_body> */
+	public function pending_demands(): array
+	{
+		return $this->pending_demands;
+	}
+
+	/** Acknowledge one completed binding, leaving unprocessed siblings pending on failure. */
+	public function settle_demands(ast_function_body $body): void
+	{
+		unset($this->pending_demands[spl_object_id($body)]);
+	}
+
 	public function inline_class(dependency_watcher $watcher, record_type_definition $type, ast_type_reference $site): void
 	{
 		$this->inline_classes[spl_object_id($watcher)][spl_object_id($type)] = [$type, $site];
@@ -381,6 +402,7 @@ final class Dependency_Watches
 				if ($site instanceof ast_lambda_expression) unset($this->closure_edges->callers[$site]);
 			}
 		}
+		unset($this->pending_demands[$id]);
 		unset($this->projection_calls[$id], $this->reference_callers[$id], $this->callable_sites[$id], $this->owning_receivers[$id], $this->inline_classes[$id],
 			$this->weak_identity_users[$id]);
 		if ($this->worker_batches !== []) {

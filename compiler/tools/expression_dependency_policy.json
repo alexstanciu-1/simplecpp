@@ -19883,7 +19883,7 @@
           "Generic_Record_Methods::prepare_templates",
           "context",
           {
-            "parent": 2
+            "parent": 1
           }
         ],
         [
@@ -21195,7 +21195,7 @@
           "Preparation_Body::function_body",
           "context",
           {
-            "parent": 8
+            "parent": 7
           }
         ],
         [
@@ -26305,7 +26305,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/shared_generics.php",
+      "file": "compiler/05_backend/lowering/generic_planning.php",
       "category": "contract",
       "reason": "Compute the inline storage budget and descriptor forwarding edges of a shared body.",
       "contract": "specs/compiler_entry_v0_2.md",
@@ -26335,13 +26335,6 @@
       "fixture": "compiler/tests/generic_operations/forwarding.py",
       "sites": [
         [
-          "Shared_Generics::demand",
-          "typed",
-          {
-            "ast_function_declaration": 2
-          }
-        ],
-        [
           "shared_generic_plan::project_relay",
           "typed",
           {
@@ -26353,6 +26346,22 @@
           "typed",
           {
             "ast_function_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/generic_planning.php",
+      "category": "producer",
+      "reason": "Compute the inline storage budget and descriptor forwarding edges of a shared body.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/generic_operations/forwarding.py",
+      "sites": [
+        [
+          "Shared_Generics::demand",
+          "typed",
+          {
+            "ast_function_declaration": 2
           }
         ]
       ]
@@ -37661,7 +37670,7 @@
       "fixture": "compiler/tests/generic_operations/shared_projection_edits.php"
     },
     {
-      "file": "compiler/04_analyze/prepare/shared_generics.php",
+      "file": "compiler/05_backend/lowering/generic_planning.php",
       "scope": "Shared_Generics::reached",
       "rule": "typed",
       "reference": "ast_function_declaration",
@@ -40102,6 +40111,100 @@
           "typed",
           {
             "ast_lambda_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/generics.php",
+      "category": "contract",
+      "reason": "Bind settled owner occurrences after the semantic join and verify receiver effects before reachability.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/requirements.php",
+      "sites": [
+        [
+          "Generic_Record_Methods::verify_templates",
+          "context",
+          {
+            "parent": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/semantic_requirements.php",
+      "category": "contract",
+      "reason": "Bind settled owner occurrences after the semantic join and verify receiver effects before reachability.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/requirements.php",
+      "sites": [
+        [
+          "body_demands",
+          "typed",
+          {
+            "ast_call_expression": 1
+          }
+        ],
+        [
+          "body_demands::publish",
+          "typed",
+          {
+            "ast_call_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/generic_planning.php",
+      "category": "contract",
+      "reason": "Bind settled owner occurrences after the semantic join and verify receiver effects before reachability.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/requirements.php",
+      "sites": [
+        [
+          "Shared_Generics::settle",
+          "context",
+          {
+            "parent": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/compiler/dependencies.php",
+      "category": "contract",
+      "reason": "Bind settled owner occurrences after the semantic join and verify receiver effects before reachability.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/requirements.php",
+      "sites": [
+        [
+          "Dependency_Watches::publish_demands",
+          "typed",
+          {
+            "ast_function_body": 1
+          }
+        ],
+        [
+          "Dependency_Watches::settle_demands",
+          "typed",
+          {
+            "ast_function_body": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "category": "contract",
+      "reason": "Detach the summary with its body demands when the generation is invalidated.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/requirements.php",
+      "sites": [
+        [
+          "ast_function_body::detach_demands",
+          "context",
+          {
+            "parent": 1
           }
         ]
       ]
