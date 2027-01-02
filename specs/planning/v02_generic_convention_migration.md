@@ -71,3 +71,7 @@ Removed the parallel collector and all producer-side convention calls. Lowering 
 ### C01.5 Settle generic plans after semantic publication
 
 Lowering drains newly published bodies before receiver validation and export demand. Unused bodies get summaries without graph roots. Retained work survives a failed sibling. Body reset clears the summary while preserving the previous published ABI for comparison. Preparation publishes the terminal transfer proof, removing the recursive proof from physical replay. The baseline gate, standalone unused declaration, one exported definition with two imported bindings, mutually recursive methods and sibling recovery passed.
+
+### C01.6 Verify retained convention changes and recovery
+
+Five mixed edits and ten cast edits matched fresh builds. A same-signature body edit re-emitted only its defining file. Introducing an extra descriptor re-emitted both files while preparing just one body. Recovery restored original caller IR. Repeated joins preserve summary identity. At least five distinct mixed modules verified with opt-18. The baseline gate passed.

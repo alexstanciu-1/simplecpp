@@ -22,6 +22,9 @@ $changes = [
 	[$first, $main, null],
 	[$second, 'return 8;', null],
 	[$second, $main, null],
+	// Change the callee's descriptor while the caller fails. Only the caller is edited on recovery.
+	[$third, 'echo $missing;' . $main, 'Unknown or not-yet-initialized local/global: missing'],
+	[$third, $main, null],
 ];
 $unchanged_through = 5;
 require __DIR__ . '/../collection_edit_check.php';

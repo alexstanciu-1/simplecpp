@@ -649,7 +649,7 @@ if(BUILD_TESTING)
   add_test(NAME compiler_generic_semantic_cpp COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.py)
   if(TARGET scpp_runtime2_sdk)
-    foreach(check local member collection call projection effect result cast capture owner delivery frame frame-scale frame-width callable input input-delivery input-callable input-carrier input-owner input-fields pending pending-leak)
+    foreach(check local member collection call projection effect result cast mixed capture owner delivery frame frame-scale frame-width callable input input-delivery input-callable input-carrier input-owner input-fields pending pending-leak)
       add_test(NAME compiler_shared_${check}_edits_llvm2 COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_edits.py ${check} --sdk ${runtime2_sdk}/current)
     endforeach()

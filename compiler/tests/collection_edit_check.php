@@ -46,7 +46,8 @@ foreach ($changes as $i => [$model, $body, $expected]) {
 	$errors = [];
 	foreach ([[$resident, $out], [new Incremental_Project($app, $fresh, $target), $fresh]] as [$project, $directory]) {
 		try {
-			$compile($project, $directory);
+			$result = $compile($project, $directory);
+			if ($project === $resident) $retained = $result;
 		} catch (diagnostic|diagnostic_group $error) {
 			if (!$expected || !str_contains($error->getMessage(), $expected)) throw $error;
 			$errors[] = $error->getMessage();
@@ -63,6 +64,9 @@ foreach ($changes as $i => [$model, $body, $expected]) {
 	$ast = $resident->session()->entry->entry->ast;
 	$caller ??= $ast;
 	if ($i <= $unchanged_through && $caller !== $ast) throw new \RuntimeException('Unchanged caller reparsed');
+	if (isset($inspect_edit)) {
+		$inspect_edit($resident, $i, $retained['preparation']['prepared'], $retained['emitted_sources']);
+	}
 	$noop = $compile($resident, $out);
 	if ($noop['preparation']['prepared'] || $noop['emitted_sources']) throw new \RuntimeException("Repeated work at edit $i");
 }
