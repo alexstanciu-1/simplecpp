@@ -149,6 +149,7 @@ final class Llvm2_Renderer
 		$this->descriptors = $unit->descriptors;
 		$this->records = $unit->provider_layouts;
 		$this->elements = $unit->elements->slots;
+		$this->descriptor_arguments = $unit->elements->arguments;
 		$this->resets = $unit->elements->resets;
 		$this->cursor_plans = $unit->cursor_plans;
 		if ($unit->record_providers) {

@@ -72,3 +72,7 @@ All nine callback rejection comparisons passed. Worker environment checks, retai
 The existing binding now carries prepared_decode_schema entries keyed by record name. Preparation watches each reachable declaration, resolves the nominal reader by scalar capability and folds supported defaults once. Lowering maps those fields to owners, layouts and staging. The existing JSON qualification now exercises retained edits with the installed provider.
 
 Applied and nested defaults, vector defaults, nullable owners and a recursive child produced abc2, abc7true, 7, 7 and 25 on a JSON-enabled Runtime 2 SDK with verified LLVM. An unsupported float field failed during preparation. Five retained edits matched fresh compilation and recovered. Malformed nested input reached the checked carrier failure without a Valgrind error. The standard SDK gates and strict inventories passed.
+
+## C06.6 Bind descriptor delivery and forwarded providers in lowering
+
+Physical_Elements resolves argument and projected field providers during structured_unit publication. LLVM encodes those choices and checks geometry. Five retained mixed-provider edits agreed with fresh builds. Exact 2,048-byte storage passed, two bindings shared one body at 1,056 and 160 bytes, and both overflow controls failed as required. Mixed byte, binding, width, signature and inventory checks passed.

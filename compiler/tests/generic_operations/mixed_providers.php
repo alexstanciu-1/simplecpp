@@ -49,6 +49,32 @@ if ($call->bindings[2] !== $word || !isset($unit->descriptors['element_i64'], $u
 	throw new \RuntimeException('Mixed call lost a binding or interned a parameter');
 }
 
+// A forwarded delivery entry passes through. An element alone needs an adapter at this position.
+$operands = $unit->elements->arguments[spl_object_id($call)];
+if ($operands !== $call->bindings) throw new \RuntimeException('Forwarded delivery lost its caller entry');
+$adapted = new scalar_signature('inner', [], null, true);
+$adapted->forward_providers($inner, ['d1', 'd1', $word, new lowered_descriptor(descriptor_role::buffer, 'i64')]);
+$relay = new scalar_function($caller);
+$relay->define(scalar_opcode::call, [], $adapted);
+$relay->return_kind = scalar_return::absent;
+$unit->collect_shared($relay);
+$operands = $unit->elements->arguments[spl_object_id($adapted)];
+if ($operands[0]->delivery !== null || $operands[1]->delivery !== descriptor_delivery::copy || $operands[3] !== null
+	|| $adapted->bindings[1]->delivery !== null) throw new \RuntimeException('Unsettled call-local delivery');
+
+// Reusing a concrete descriptor across callers must preserve each independent scratch obligation.
+foreach ([85, 64] as $count) {
+	$plan = new shared_generic_plan('bounded', [], 0, false, [], snapshots: $count);
+	$bounded = new scalar_signature('bounded', [], null, true);
+	$bounded->forward_providers($plan, [$word]);
+	$relay = new scalar_function($caller);
+	$relay->define(scalar_opcode::call, [], $bounded);
+	$relay->return_kind = scalar_return::absent;
+	$unit->collect_shared($relay);
+	$operand = $unit->elements->arguments[spl_object_id($bounded)][0];
+	if ($operand->scratch !== $plan->descriptor_limit() || $word->scratch !== null) throw new \RuntimeException('Lost scratch limit');
+}
+
 // Every invalid sequence must fail before recording a generic storage dependency.
 foreach ([
 	[['d1', 'read1', null, null], 'Missing inner projection 2'],

@@ -125,7 +125,7 @@ final class Physical_Resolver
 	 * @param array<string,lowered_layout> $records
 	 * @param array<string,lowered_destructor> $destructors
 	 */
-	public static function element(string $slot, array $records, array $destructors): physical_element_binding
+	public static function element(string $slot, array $records, array $destructors, bool $authored_forward = false): physical_element_binding
 	{
 		$record = $records[$slot] ?? null;
 		$owner = compact_buffer::nested_owner($slot);
@@ -153,7 +153,7 @@ final class Physical_Resolver
 			while (($child = compact_buffer::dense_child($leaf)) !== null) $leaf = $child;
 			$discard = isset($records[$leaf]);
 		}
-		return new physical_element_binding($slot, $record, $kind, $owner, $discard);
+		return new physical_element_binding($slot, $record, $kind, $owner, $discard, $authored_forward);
 	}
 
 	/**

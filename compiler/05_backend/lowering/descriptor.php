@@ -31,6 +31,18 @@ enum descriptor_role
 	case required;
 }
 
+/** Delivery is selected for each call position, independently of the provider's source role. */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::DESCRIPTORS, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
+enum descriptor_delivery
+{
+	case copy;
+	case required;
+	case transfer;
+}
+
 /**
  * One physical argument. ABI spellings are produced here and never used to infer a binder.
  * Stage 3: retain descriptor roles when sharing concrete provider selection.
@@ -43,6 +55,8 @@ final class lowered_descriptor
 {
 	/** PROPERTIES */
 	public private(set) descriptor_role $role;
+	public private(set) ?descriptor_delivery $delivery = null;
+	public private(set) ?int $scratch /** uint32 */ = null;
 	public private(set) string $slot;
 	public private(set) string $name;
 
@@ -74,6 +88,27 @@ final class lowered_descriptor
 	}
 
 	/** METHODS */
+	/** A provider may be used at different positions with different scratch limits. */
+	public function projected(?descriptor_delivery $delivery, ?int $scratch /** uint32 */ = null): self
+	{
+		if ($delivery === null && $scratch === null) return $this;
+		$operand = clone $this;
+		$operand->delivery = $delivery;
+		$operand->scratch = $scratch;
+		return $operand;
+	}
+
+	/** Retain the sparse service requirement while sharing the ordinary comparison symbol. */
+	public function sparse_equality(): self
+	{
+		if ($this->role !== descriptor_role::key_equal || $this->slot !== 'word') {
+			throw new \LogicException("Unqualified sparse equality $this->slot");
+		}
+		$key = clone $this;
+		$key->name = 'equal_word';
+		return $key;
+	}
+
 	public function range_provider(): ?string
 	{
 		return match ($this->role) {
@@ -145,7 +180,6 @@ enum physical_element_kind
 #[MigrationPending('M03')]
 final class physical_element_binding
 {
-	/** PROPERTIES */
 	public private(set) string $slot;
 	public private(set) ?lowered_layout $record;
 	public private(set) physical_element_kind $kind;
@@ -157,10 +191,13 @@ final class physical_element_binding
 	/** Managed elements may observe the destination during retirement, after its replacement is live. */
 	public private(set) physical_transfer_action $owner_move;
 	public private(set) bool $trivial;
+	public private(set) bool $composed;
+	public private(set) ?string $forward_service;
+	public private(set) ?int $storage_limit /** uint32 */;
 
-	/** CONSTRUCTOR */
 	/** A nested owner requires composition in addition to the leaf's own service. */
-	public function __construct(string $slot, ?lowered_layout $record, physical_element_kind $kind, ?string $owner, bool $private_discard)
+	public function __construct(string $slot, ?lowered_layout $record, physical_element_kind $kind, ?string $owner, bool $private_discard,
+		bool $authored_forward = false)
 	{
 		$this->slot = $slot;
 		$this->record = $record;
@@ -168,16 +205,18 @@ final class physical_element_binding
 		$this->owner = $owner;
 		$this->integer = $slot === 'i64' || in_array($slot, lowered_layout::NARROW_WORDS, true);
 		$this->private_discard = $private_discard;
+		$this->forward_service = match (true) {
+			$kind === physical_element_kind::nullable && $private_discard => Runtime_Requirements::NULLABLE_HASH_RANGE_DISCARD,
+			$authored_forward => Runtime_Requirements::AUTHORED_HASH_RANGE,
+			default => null,
+		};
+		// Record strides are limited by the individual caller's scratch obligations.
+		$this->storage_limit = $record ? null : ($owner === null ? Generic_Capabilities::SLOT_BYTES : Generic_Capabilities::FRAME_BYTES);
 		$this->leaf_service = $record || $kind === physical_element_kind::boxed ? 'composed-elements' : "buffer-element:$slot";
 		$this->service = $owner === null ? $this->leaf_service : 'composed-elements';
 		$this->trivial = $kind === physical_element_kind::trivial;
 		$this->owner_move = $this->trivial ? physical_transfer_action::move : physical_transfer_action::commit;
-	}
-
-	/** METHODS */
-	public function composed(): bool
-	{
-		return match ($this->kind) {
+		$this->composed = match ($kind) {
 			physical_element_kind::compound, physical_element_kind::strong, physical_element_kind::weak => true,
 			physical_element_kind::dense_owner => compact_buffer::erased_owner($this->owner),
 			default => false,
@@ -211,6 +250,58 @@ final class Physical_Elements
 
 	/** @var physical_buffer_reset[] Selected once for each transferred slot and inline member. */
 	public private(set) array $resets /** array<string,physical_buffer_reset> */ = [];
+
+	/** @var array[] Settled operands per shared call in this consuming unit. */
+	public private(set) array $arguments /** array<int,list<?lowered_descriptor>> */ = [];
+
+	/** Bind the already verified projection to its caller, including a forwarded delivery companion. */
+	public function argument(scalar_signature $call, int $position /** uint32 */, physical_projection $demand, ?lowered_descriptor $input,
+		?physical_projection $source, ?lowered_slot_layout $layout): void
+	{
+		$id = spl_object_id($call);
+		$this->arguments[$id][$position] = $input ? $this->project($call->shared, $demand, $input, $source, $layout) : null;
+	}
+
+	/** The plan's frame bound and the binder's own reservation both constrain a concrete slot. */
+	private function project(shared_generic_plan $plan, physical_projection $demand, lowered_descriptor $input,
+		?physical_projection $source, ?lowered_slot_layout $layout): ?lowered_descriptor
+	{
+		$role = $input->role;
+		$slot = $input->slot;
+		if ($demand->kind === generic_projection::delivery) {
+			if ($source?->kind === generic_projection::delivery) return $input;
+			return $input->projected($role === descriptor_role::required ? descriptor_delivery::required : descriptor_delivery::copy);
+		}
+		if ($role === descriptor_role::parameter) return $input;
+		if ($role === descriptor_role::key_equal) return $input->sparse_equality();
+		if ($demand->kind === generic_projection::transfer) {
+			$reset = $this->reset($slot);
+			if ($reset === physical_buffer_reset::unavailable || $reset === physical_buffer_reset::unchanged) return null;
+			return $input->projected(descriptor_delivery::transfer);
+		}
+		if ($role === descriptor_role::initialize) {
+			$record = $this->slots[$slot]->record ?? throw new \RuntimeException("Unsupported compact owner $slot");
+			foreach ($record->physical_fields() as [, $mode, $extent]) {
+				if ($mode !== 32 || $extent) throw new \RuntimeException("Unsupported compact owner $slot");
+			}
+			// Its prepared local offsets have already charged the entire owner.
+			return $input;
+		}
+		if (!in_array($role, [descriptor_role::element, descriptor_role::buffer, descriptor_role::forward_buffer], true)) return $input;
+		$limit = $plan->descriptor_limit();
+		$local = $plan->record?->limits[$demand->slot] ?? null;
+		if ($local && $demand->kind === generic_projection::element) $limit = $limit === null ? $local : min($local, $limit);
+		$element = $this->slots[$slot];
+		if ($element->kind === physical_element_kind::unavailable) {
+			throw new \RuntimeException("runtime_2 unsupported physical projection $input->name");
+		}
+		// Record padding without selected geometry can only be verified against the emitted layout.
+		$geometry = $element->record ? $element->record->physical?->geometry : ($layout ?? new lowered_element_layout($slot))->geometry;
+		if ($geometry && (!$geometry->fits_shared_storage($limit) || !$geometry->fits_shared_storage($element->storage_limit))) {
+			throw new \RuntimeException("runtime_2 unsupported scratch $input->name");
+		}
+		return $input->projected(null, $limit);
+	}
 
 	/** @param lowered_layout[] $records Layouts already selected by the consuming body. */
 	public function bind(string $slot, array $records /** array<string,lowered_layout> */): void
@@ -273,6 +364,31 @@ final class Physical_Elements
 		return $this->resets[$slot] = $reset;
 	}
 
+	/** Check each product once, including back edges through erased owners. @param array<string,true> $seen */
+	public function supports_authored_forward_fields(lowered_layout $record, scalar_function $body, array &$seen = []): bool
+	{
+		if (isset($seen[$record->name])) return true;
+		$seen[$record->name] = true;
+		foreach ($record->physical_fields() as $field => [$child, $mode, $guard]) {
+			if ($mode !== lowered_layout::DIRECT_FIELD) {
+				// Only erased dense owners can use the compound rollback loop.
+				$owner = $record->buffer_slot($field);
+				if ($mode === lowered_layout::SPARSE_FIELD || !$owner || !compact_buffer::erased_owner($owner)
+					|| lowered_descriptor::forward_slot($child) !== null) return false;
+			}
+			$binding = $this->slots[$child] ?? null;
+			if (!$binding) return false;
+			if ($binding->trivial || $binding->kind === physical_element_kind::text
+				|| $binding->kind === physical_element_kind::strong || $binding->kind === physical_element_kind::weak
+				|| ($binding->kind === physical_element_kind::nullable && !$binding->record)) continue;
+			$member = $binding->record;
+			if ($binding->kind !== physical_element_kind::compound || !$member?->composed_range || $guard
+				|| ($member->range_source !== null && !isset($body->destructors[$child]))
+				|| !$this->supports_authored_forward_fields($member, $body, $seen)) return false;
+		}
+		return true;
+	}
+
 	/** A private nullable copy may have a body-specific destructor unavailable to other consumers. */
 	public function body(scalar_function $body): void
 	{
@@ -284,6 +400,6 @@ final class Physical_Elements
 		foreach ($body->signatures as $signature) {
 			foreach ($signature->buffers as $owner) $this->bind(compact_buffer::child($owner), $body->layouts);
 		}
-		$body->bind_private_elements();
+		$body->bind_private_elements($this);
 	}
 }

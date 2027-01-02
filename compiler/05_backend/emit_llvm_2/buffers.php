@@ -533,7 +533,7 @@ IR;
 		$name = "@buffer.delivery.$slot";
 		if (isset($this->globals[$name])) return $name;
 		$reset = $this->buffer_delivery_reset($slot, '%src');
-		if ($reset === null || $reset === '') return 'null';
+		if ($reset === null || $reset === '') throw new \LogicException("Missing transfer reset $slot");
 		$layout = $this->physical_descriptor($projection);
 		$width = $this->geometry($slot)->stride;
 		$this->compound_ops();

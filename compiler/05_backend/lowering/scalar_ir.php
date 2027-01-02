@@ -1125,12 +1125,15 @@ final class scalar_function implements Physical_Plan
 	}
 
 	/** METHODS */
-	/** Bind nullable payload drops to this body after its destructor table is complete. */
-	public function bind_private_elements(): void
+	/** Bind nullable and authored range drops after this body settles its destructor table. */
+	public function bind_private_elements(Physical_Elements $elements): void
 	{
 		if (!$this->destructors) return;
 		foreach ($this->layouts as $name => $record) {
-			if ($record->nullable_inline_element && isset($this->destructors[$record->fields['payload']])) {
+			if ($record->range_source !== null && isset($this->destructors[$name])) {
+				$this->private_elements[$name] ??= Physical_Resolver::element($name, $this->layouts, $this->destructors,
+					$elements->supports_authored_forward_fields($record, $this));
+			} elseif ($record->nullable_inline_element && isset($this->destructors[$record->fields['payload']])) {
 				$this->private_elements[$name] ??= Physical_Resolver::element($name, $this->layouts, $this->destructors);
 			}
 		}

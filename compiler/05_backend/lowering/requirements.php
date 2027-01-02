@@ -195,7 +195,8 @@ final class Runtime_Requirements
 				$element = $call->projected_binding($reference->slot);
 				if ($binding->role === descriptor_role::parameter) {
 					$valid = $element->role === descriptor_role::parameter
-						&& ($parameters[$element->name] ?? null)?->matches($source->slot, generic_projection::element);
+						&& ($parameters[$element->name] ?? null)?->matches($source->slot, generic_projection::element)
+						&& ($source->kind === generic_projection::delivery || $binding->name === $element->name);
 				} else $valid = $element->role === descriptor_role::element && $element->slot === $binding->slot;
 				if (!$valid) throw new \LogicException("Inconsistent $call->name delivery at $position");
 			}

@@ -58,7 +58,7 @@ IR;
 			$key = match ($element->kind) {
 				physical_element_kind::text => $this->text_key(),
 				physical_element_kind::builder => $this->builder_key(),
-				physical_element_kind::dense_owner => $element->composed() ? null : $element->owner,
+				physical_element_kind::dense_owner => $element->composed ? null : $element->owner,
 				default => null,
 			};
 			if ($key === null) return $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $slot));
@@ -267,7 +267,7 @@ IR;
 			return ['ptr %desc, ', $load, '%take.fn(ptr %desc, ', '@compound.assign_range(ptr %desc, ', '@compound.discard(ptr %desc, '];
 		}
 		$acquire = $this->bound_call($life, physical_operation::acquire);
-		if ($element->composed()) return ['', '', $acquire, "@compound.assign_range(ptr $life, ", "@compound.discard(ptr $life, "];
+		if ($element->composed) return ['', '', $acquire, "@compound.assign_range(ptr $life, ", "@compound.discard(ptr $life, "];
 		$retire = $this->bound_call($life, physical_operation::retire);
 		return ['', '', $acquire, $retire, $element->private_discard ? "$life.discard(ptr null, " : $retire];
 	}

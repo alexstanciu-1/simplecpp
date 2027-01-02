@@ -303,14 +303,19 @@ final class structured_unit
 			}
 			$demands = array_values($call->projections);
 			foreach ($call->bindings as $position => $binding) {
-				if (!$binding || $binding->role === descriptor_role::parameter) continue;
+				$demand = $demands[$position];
+				if (!$binding || $binding->role === descriptor_role::parameter) {
+					$this->elements->argument($call, $position, $demand, $binding, $binding ? $parameters[$binding->name] : null, null);
+					continue;
+				}
 				if (!$layouts_interned) {
 					$this->provider_layouts += $body->layouts;
 					$layouts_interned = true;
 				}
 				$this->elements->bind($binding->slot, $body->layouts);
-				if ($demands[$position]->kind === generic_projection::transfer) $this->elements->reset($binding->slot);
 				$this->descriptor($binding);
+				$layout = $this->descriptors[$binding->name] ?? null;
+				$this->elements->argument($call, $position, $demand, $binding, null, $layout instanceof lowered_slot_layout ? $layout : null);
 			}
 			$this->shared_imports[$call->shared->link_name] = [$call->projections, count($call->inputs)];
 		}
