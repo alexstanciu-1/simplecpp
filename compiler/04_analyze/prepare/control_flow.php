@@ -3,20 +3,15 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/**
- * Joins branches and validates transfers to lexical targets.
- * Stage 3. Join availability and initialization on the same reachable edges for all body kinds.
- */
+/** Joins branches and validates transfers to lexical targets. */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::CONTROL)]
 #[Responsibilities(Responsibility::EVALUATION, Responsibility::EFFECTS)]
 #[MigrationPending('M10')]
 trait Preparation_Control_Flow
 {
-	/**
-	 * Prepare all alternatives once, with lexical frames and conservative value barriers at alternatives and join.
-	 * Stage 3. Join availability and initialization on the same reachable edges for all body kinds.
-	 */
+	/** Prepare each arm once. Only reachable fallthrough edges contribute facts to the successor. */
+	#[Migrated('M10')]
 	#[Action('branch')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CONTROL)]
@@ -26,14 +21,12 @@ trait Preparation_Control_Flow
 		$completion = 0;
 		$has_else = false;
 		$before = $this->constructor_initialization?->states;
-		$joined = null;
+		$join = new flow_join();
 		$remaining = $this->guards;
 		$surviving = $remaining;
 		$remaining_ready = $this->take_ready;
 		$remaining_status = $this->take_status;
-		$ready_join = $status_join = null;
 		$remaining_storage = $this->unavailable;
-		$storage_join = [];
 		$tests_continue = true;
 		$paired = count($statement->arms) === 2 && $statement->arms[1]->condition === null;
 		foreach ($statement->arms as $arm) {
@@ -92,9 +85,8 @@ trait Preparation_Control_Flow
 			if (!$tests_continue) continue;
 			$completion |= $arm_completion;
 			if (($arm_completion & statement_completion::fallthrough) !== 0) {
-				$storage_join = self::join_storage($storage_join, $this->unavailable);
-				$ready_join = $ready_join === null ? $this->take_ready : array_intersect_key($ready_join, $this->take_ready);
-				$status_join = $status_join === null ? $this->take_status : self::common_status($status_join, $this->take_status);
+				$join->include_path($this->unavailable, $this->take_ready, $this->take_status,
+					$this->constructor_initialization?->states);
 				foreach ($surviving as $id => $previous) {
 					if (($this->guards[$id] ?? null) !== $previous) unset($surviving[$id]);
 				}
@@ -110,23 +102,23 @@ trait Preparation_Control_Flow
 				&& ($arm_completion & ~(statement_completion::returns | statement_completion::throws)) === 0) {
 				$surviving[$presence->storage_id()] = $arm->condition;
 			}
-			if ($before !== null && ($arm_completion & statement_completion::fallthrough) !== 0) {
-				$states = $this->constructor_initialization->states;
-				$joined = self::join_initialization($joined, $states);
-			}
 		}
-		if ($before !== null) {
-			if (!$has_else) {
-				$joined = self::join_initialization($joined, $before);
-			}
-			$this->constructor_initialization->states = $joined ?? $before;
+		if (!$has_else) {
+			$join->include_path($remaining_storage, $remaining_ready, $remaining_status, $before);
 		}
+		if ($before !== null) $this->constructor_initialization->states = $join->initialization ?? $before;
 		$this->forget_values();
 		$this->guards = $surviving;
-		$this->unavailable = $has_else ? $storage_join : self::join_storage($storage_join, $remaining_storage);
-		$this->take_ready = $has_else ? ($ready_join ?? []) : ($ready_join === null ? $remaining_ready : array_intersect_key($ready_join, $remaining_ready));
-		$this->take_status = $has_else ? ($status_join ?? []) : ($status_join === null ? $remaining_status : self::common_status($status_join, $remaining_status));
+		$this->apply_flow($join);
 		return $completion | ($has_else ? 0 : statement_completion::fallthrough);
+	}
+
+	/** Install the availability facts that survive the selection. */
+	private function apply_flow(flow_join $join): void
+	{
+		$this->unavailable = $join->unavailable;
+		$this->take_ready = $join->ready;
+		$this->take_status = $join->status;
 	}
 
 	/**
@@ -163,11 +155,11 @@ trait Preparation_Control_Flow
 		}
 		if ($destination instanceof ast_switch_statement && $this->constructor_initialization !== null) {
 			$key = $destination->start;
-			$this->switch_break_states[$key] = self::join_initialization($this->switch_break_states[$key] ?? null, $this->constructor_initialization->states);
+			$this->switch_break_states[$key] = flow_join::join_initialization($this->switch_break_states[$key] ?? null, $this->constructor_initialization->states);
 		}
 		$statement->target = $destination;
 		$edge = 2 * $destination->start + (int)($statement instanceof ast_continue_statement);
-		$this->storage_transfers[$edge] = self::join_storage($this->storage_transfers[$edge] ?? [], $this->unavailable);
+		$this->storage_transfers[$edge] = flow_join::join_storage($this->storage_transfers[$edge] ?? [], $this->unavailable);
 		$next = $statement instanceof ast_break_statement ? statement_completion::breaks : statement_completion::continues;
 		if ($nonlocal || ($statement instanceof ast_break_statement && $destination instanceof ast_while_else_statement)) {
 			$this->outward[$edge] = true;

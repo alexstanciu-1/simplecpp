@@ -44,21 +44,17 @@ trait Preparation_Selection
 		$no = $value->when_false;
 		if ($value->when_true !== null) $this->prepare_ternary_arm($yes, $initializing, $return_type, $use, $destination);
 		if ($value->when_true !== null) $this->publish_input($yes, delivery: true);
-		$yes_storage = $this->unavailable;
-		$yes_ready = $this->take_ready;
-		$yes_status = $this->take_status;
+		$join = new flow_join();
+		$yes_continues = $yes->completion() !== return_behavior::no_continuation;
+		if ($condition_continues && $yes_continues) $join->include_path($this->unavailable, $this->take_ready, $this->take_status);
 		$this->take_ready = $otherwise;
 		$this->take_status = $status;
 		$this->unavailable = $storage_entry;
 		$this->prepare_ternary_arm($no, $initializing, $return_type, $use, $destination);
 		$this->publish_input($no, delivery: true);
-		$yes_continues = $yes->completion() !== return_behavior::no_continuation;
 		$no_continues = $no->completion() !== return_behavior::no_continuation;
-		if ($yes_continues) {
-			$this->unavailable = $no_continues ? self::join_storage($yes_storage, $this->unavailable) : $yes_storage;
-			$this->take_ready = $no_continues ? array_intersect_key($yes_ready, $this->take_ready) : $yes_ready;
-			$this->take_status = $no_continues ? self::common_status($yes_status, $this->take_status) : $yes_status;
-		}
+		if ($condition_continues && $no_continues) $join->include_path($this->unavailable, $this->take_ready, $this->take_status);
+		$this->apply_flow($join);
 		if ($use === expression_use::void_return) {
 			foreach ([$yes, $no] as $arm) {
 				if ($arm->completion() === return_behavior::value) throw new diagnostic($arm->source(), $arm->byte_start(), 'Void function cannot return a value');

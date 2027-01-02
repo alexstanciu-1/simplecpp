@@ -41,6 +41,96 @@ final class seen_case_labels
 }
 
 /**
+ * Facts common to the normal successors of a selection. The first reachable edge can have no witnesses.
+ * The join borrows take occurrences from the current body and expires at the selection boundary.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::EVALUATION, Responsibility::EFFECTS)]
+#[MigrationPending('M10')]
+final class flow_join
+{
+	/** PROPERTIES */
+	/** @var array<int,unavailable_storage|ast_take_expression> */
+	public private(set) array $unavailable /** array<int,unavailable_storage|ast_take_expression> */ = [];
+	/** @var array<int,bool> */
+	public private(set) array $ready /** array<int,bool> */ = [];
+	/** @var array<int,ast_take_expression> */
+	public private(set) array $status /** array<int,ast_take_expression> */ = [];
+	/** @var array<string,int>|null */
+	public private(set) ?array $initialization /** array<string,int> */ = null;
+	private bool $reached = false;
+
+	/** METHODS */
+	/**
+	 * Include one reachable edge, using the same predecessor set for every fact.
+	 * @param array<int,unavailable_storage|ast_take_expression> $unavailable
+	 * @param array<int,bool> $ready
+	 * @param array<int,ast_take_expression> $status
+	 * @param array<string,int>|null $initialization
+	 */
+	public function include_path(array $unavailable /** array<int,unavailable_storage|ast_take_expression> */,
+		array $ready /** array<int,bool> */, array $status /** array<int,ast_take_expression> */,
+		?array $initialization /** array<string,int> */ = null): void
+	{
+		$this->unavailable = self::join_storage($this->unavailable, $unavailable);
+		$this->ready = $this->reached ? array_intersect_key($this->ready, $ready) : $ready;
+		$this->status = $this->reached ? self::common_status($this->status, $status) : $status;
+		if ($initialization !== null) {
+			$this->initialization = self::join_initialization($this->initialization, $initialization);
+		}
+		$this->reached = true;
+	}
+
+	/** STATIC METHODS */
+	/**
+	 * A status can restore a payload only when every path names the same take occurrence.
+	 * @param array<int,ast_take_expression> $a
+	 * @param array<int,ast_take_expression> $b
+	 * @return array<int,ast_take_expression>
+	 */
+	public static function common_status(array $a /** array<int,ast_take_expression> */,
+		array $b /** array<int,ast_take_expression> */): array /** array<int,ast_take_expression> */
+	{
+		foreach ($a as $id => $take) {
+			if (($b[$id] ?? null) !== $take) unset($a[$id]);
+		}
+		return $a;
+	}
+
+	/**
+	 * Distinct takes can consume the same source. Neither status alone can then restore it.
+	 * @param array<int,unavailable_storage|ast_take_expression> $a
+	 * @param array<int,unavailable_storage|ast_take_expression> $b
+	 * @return array<int,unavailable_storage|ast_take_expression>
+	 */
+	public static function join_storage(array $a /** array<int,unavailable_storage|ast_take_expression> */,
+		array $b /** array<int,unavailable_storage|ast_take_expression> */): array /** array<int,unavailable_storage|ast_take_expression> */
+	{
+		foreach (array_intersect_key($a, $b) as $id => $cause) {
+			if ($cause !== $b[$id]) $a[$id] = unavailable_storage::consumed;
+		}
+		return $a + $b;
+	}
+
+	/**
+	 * Keep definite constructor states only where all paths agree.
+	 * @param array<string,int>|null $joined
+	 * @param array<string,int> $incoming
+	 * @return array<string,int>
+	 */
+	public static function join_initialization(?array $joined /** array<string,int> */,
+		array $incoming /** array<string,int> */): array /** array<string,int> */
+	{
+		if ($joined === null) return $incoming;
+		foreach ($incoming as $name => $state) {
+			if ($joined[$name] !== $state) $joined[$name] = 2;
+		}
+		return $joined;
+	}
+}
+
+/**
  * Transient possible block exits; e.g. if (flag) break; yields fallthrough | breaks. Native uint8 flags.
  * Stage 3. Share reachability joins across concrete and symbolic statements.
  */

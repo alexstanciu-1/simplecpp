@@ -246,7 +246,7 @@ final class Preparation
 				}
 				if ($entry !== null) {
 					$this->constructor_initialization->states = $last & statement_completion::fallthrough
-						? self::join_initialization($entry, $this->constructor_initialization->states) : $entry;
+						? flow_join::join_initialization($entry, $this->constructor_initialization->states) : $entry;
 				}
 				$this->unavailable = $storage_entry
 					+ ($last & statement_completion::fallthrough ? $this->unavailable : []);
@@ -256,8 +256,8 @@ final class Preparation
 			}
 			if ($entry !== null) {
 				$after = $this->switch_break_states[$syntax->start] ?? null;
-				if (!$default) $after = self::join_initialization($after, $entry);
-				if ($last & statement_completion::fallthrough) $after = self::join_initialization($after, $this->constructor_initialization->states);
+				if (!$default) $after = flow_join::join_initialization($after, $entry);
+				if ($last & statement_completion::fallthrough) $after = flow_join::join_initialization($after, $this->constructor_initialization->states);
 				$this->constructor_initialization->states = $after ?? $entry;
 			}
 		} finally {
@@ -480,9 +480,9 @@ final class Preparation
 		$skipped_storage = $this->unavailable;
 		$this->condition_paths($condition->left, $skipped_ready, $skipped_storage, $condition->operator === binary_operator::logical_and);
 		$this->value($condition->right, $initializing, use: $use);
-		$this->unavailable = self::join_storage($this->unavailable, $skipped_storage);
+		$this->unavailable = flow_join::join_storage($this->unavailable, $skipped_storage);
 		$this->take_ready = array_intersect_key($skipped_ready, $this->take_ready);
-		$this->take_status = self::common_status($skipped_status, $this->take_status);
+		$this->take_status = flow_join::common_status($skipped_status, $this->take_status);
 	}
 
 	/** Follow a status test to the payload initialized on its success edge. */
@@ -669,7 +669,7 @@ final class Preparation
 			if ($completion & statement_completion::breaks) {
 				if ($before !== null) {
 					$this->constructor_initialization->states = ($otherwise & statement_completion::fallthrough)
-						? self::join_initialization($before, $this->constructor_initialization->states) : $before;
+						? flow_join::join_initialization($before, $this->constructor_initialization->states) : $before;
 				}
 				$otherwise |= statement_completion::fallthrough;
 			}
@@ -4378,23 +4378,6 @@ final class Preparation
 		return true;
 	}
 
-	/** Keep only identical witnesses across reachable paths. @param ast_take_expression[] $a @param ast_take_expression[] $b @return ast_take_expression[] */
-	private static function common_status(array $a, array $b): array
-	{
-		foreach ($a as $id => $take) if (($b[$id] ?? null) !== $take) unset($a[$id]);
-		return $a;
-	}
-
-	/** Different takes may consume the same source. Neither status alone can then restore it.
-	 * @param array<int,unavailable_storage|ast_take_expression> $a @param array<int,unavailable_storage|ast_take_expression> $b @return array<int,unavailable_storage|ast_take_expression> */
-	private static function join_storage(array $a, array $b): array
-	{
-		foreach (array_intersect_key($a, $b) as $id => $cause) {
-			if ($cause !== $b[$id]) $a[$id] = unavailable_storage::consumed;
-		}
-		return $a + $b;
-	}
-
 	/** During this loop only the cursor may observe or change the collection's size. */
 	private static function borrowed_append_loop(ast_while_statement $loop, statement_return_target $function): ?ast_local_declaration
 	{
@@ -4504,18 +4487,4 @@ final class Preparation
 		if (!$condition->operator->lazy()) $always += array_intersect_key($right_no, $right_yes);
 		return [$always, $always];
 	}
-
-	/**
-	 * Keep definite constructor states only where all paths agree.
-	 * @param array<string,int>|null $joined
-	 * @param array<string,int> $incoming
-	 * @return array<string,int>
-	 */
-	private static function join_initialization(?array $joined /** array<string,int> */, array $incoming /** array<string,int> */): array /** array<string,int> */
-	{
-		if ($joined === null) return $incoming;
-		foreach ($incoming as $name => $state) if ($joined[$name] !== $state) $joined[$name] = 2;
-		return $joined;
-	}
-
 }

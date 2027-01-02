@@ -12,6 +12,11 @@ class Cell {
 """
 CASES = (
     *comparisons('joins', '', [
+        Probe('continuing_move', """
+            $a vector<int>=[7];
+            if ($z>1) {$saved=move($a);echo $saved[0];}
+            return $a[0];
+        """, '', source_error='Value may already be moved'),
         Probe('returning_move', """
             $a vector<int>=[7];
             if ($z>1) {

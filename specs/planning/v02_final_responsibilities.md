@@ -54,3 +54,9 @@ visit baselines passed. The Unit module hashes matched in all modes.
 The shared sequence loop owns visits, demand order, reachability, barriers and completion. The individual handlers own admission, yield conversion, nested frames, append and return preparation. The sparse suffix proof remains conditional. Existing body setup and replay already share this order.
 
 The new join probes passed in three modes, as did focused switch, post-test and nested block checks. Retained graph checks, 60 signatures, visit counts, Unit IR and both strict scans passed. The expression inventory adds typed helper parameters only.
+
+## C06.3 Join availability and initialization on reachable paths
+
+flow_join in structures.php combines possible consumption, definite readiness, matching take witnesses and constructor initialization. Conditions and ternaries reuse it. Lexical guards and finalizer deltas stay with their owners. A catch now conservatively merges conflicting consumption witnesses.
+
+A move in a returning arm preserves the other path. A move in a continuing arm correctly rejected the later read in all three modes. Focused constructor checks accepted initialization in both arms and diagnosed a missing else. Nested exits, take, nullsafe calls, retained graph, signatures, visits, stage wiring and strict inventories passed.

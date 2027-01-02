@@ -112,7 +112,7 @@ trait Preparation_Expressions
 				$remaining_storage = $this->unavailable;
 				$this->selection_result($arm->result, $result, $initializing, $use, $destination);
 				$this->publish_input($arm->result, delivery: true);
-				if ($arm->result->completion() !== return_behavior::no_continuation) $storage_join = self::join_storage($storage_join, $this->unavailable);
+				if ($arm->result->completion() !== return_behavior::no_continuation) $storage_join = flow_join::join_storage($storage_join, $this->unavailable);
 				$this->unavailable = $remaining_storage;
 			}
 			if ($default === null) {
@@ -121,7 +121,7 @@ trait Preparation_Expressions
 				// Fallback runs after conditions, even when written first. Preserve reference-call invalidation.
 				$this->selection_result($default->result, $result, $initializing, $use, $destination);
 				$this->publish_input($default->result, delivery: true);
-				if ($default->result->completion() !== return_behavior::no_continuation) $storage_join = self::join_storage($storage_join, $this->unavailable);
+				if ($default->result->completion() !== return_behavior::no_continuation) $storage_join = flow_join::join_storage($storage_join, $this->unavailable);
 			}
 			$this->unavailable = $storage_join;
 			$syntax->settle_dispatch($default, $conditional);

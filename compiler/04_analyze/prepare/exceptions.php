@@ -57,7 +57,9 @@ trait Preparation_Exceptions
 				$this->in_catch = true;
 				$this->unavailable = $handler_entry;
 				$caught_completion = $this->lexical_block($handler->body, $target, $function, $handler->binding);
-				if ($caught_completion & statement_completion::fallthrough) $storage_join += $this->unavailable;
+				if ($caught_completion & statement_completion::fallthrough) {
+					$storage_join = flow_join::join_storage($storage_join, $this->unavailable);
+				}
 				$completion |= $caught_completion;
 			}
 			$this->in_catch = $outer_catch;
