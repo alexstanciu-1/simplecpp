@@ -629,30 +629,27 @@ trait Preparation_Calls
 	#[Action('bind_arguments')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CALL)]
-	private function bind_arguments(ast_invocation_expression $call, ast_function_declaration|ast_lambda_expression|callback_type_definition|data_constructor_signature $function,
+	private function bind_arguments(ast_invocation_expression $call, argument_signature $function,
 		?string $initializing, ?ast_expression $prepared = null, ?generic_call_binding $binding = null): array /** list<uint16> */
 	{
 		$supplied = count($call->arguments);
 		if ($call instanceof ast_collection_call && $call->parent instanceof ast_binary_expression && $call->parent->operator->membership()) {
 			$prepared = $call->parent->left;
 		}
-		$callback = $function instanceof callback_type_definition;
-		$variadic = $callback ? $function->variadic_slot : ($function instanceof data_constructor_signature ? null : $function->variadic_slot());
+		$inputs = $binding ?? $function;
+		$variadic = $function->variadic_slot();
 		$unpacked = $call->unpacked ?? false;
 		if ($unpacked && ($variadic === null || $supplied !== $variadic + 1)) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Unpacking requires one vector after all fixed arguments of a variadic target');
 		}
 		$slots = null;
 		if (isset($call->named)) {
-			if ($callback) throw new diagnostic($call->source(), $call->byte_start(), 'Typed callback calls require positional arguments');
+			if (!$function instanceof named_argument_signature) throw new diagnostic($call->source(), $call->byte_start(), 'Typed callback calls require positional arguments');
 			// Inference has already bound the labels to locate its prepared operand.
 			if ($prepared === null) $call->named->bind_slots($call, $function, $variadic);
 			$slots = $call->named->slots;
 		}
-		$accepted = $callback
-			? ($variadic === null ? $supplied === count($function->inputs) : $supplied >= $variadic)
-			: ($function instanceof data_constructor_signature || $function->accepts_argument_count($supplied));
-		if (!$accepted) {
+		if (!$function->accepts_argument_count($supplied)) {
 			throw new diagnostic($call->source(), $call->byte_start(), 'Argument count mismatch for function: ' . ($function instanceof ast_function_declaration ? $function->name() : $call->name));
 		}
 		$conversions = [];
@@ -660,8 +657,7 @@ trait Preparation_Calls
 		foreach ($call->arguments as $index => $argument) {
 			$slot = $slots[$index] ?? $index;
 			if ($variadic !== null && $slot >= $variadic) $slot = $variadic;
-			$parameter = $callback ? null : $function->parameters[$slot];
-			$type = $binding?->parameter_type($slot) ?? ($parameter === null ? $function->inputs[$slot] : $parameter->type_def());
+			$type = $inputs->parameter_type($slot);
 			if ($slot === $variadic && !$unpacked) $type = Type_Resolution::pack_element($type);
 			if ($type instanceof callback_view_type) {
 				// The first binding accounts for the closure’s writes. Forwarding carries that same view.
@@ -680,7 +676,7 @@ trait Preparation_Calls
 				$conversions[] = value_conversion::identity;
 				continue;
 			}
-			$mode = $parameter instanceof ast_instance_field ? passing_mode::value : ($parameter?->mode ?? $function->input_mode($slot));
+			$mode = $function->input_mode($slot);
 			if ($argument !== $prepared) {
 				$cooperative_argument = $argument instanceof ast_await_expression
 					&& $type->signed_word_scalar() && $binding === null && $function instanceof ast_function_declaration
@@ -716,7 +712,7 @@ trait Preparation_Calls
 			}
 		}
 		if ($variadic !== null && !$unpacked) {
-			$vector = $callback ? $function->inputs[$variadic] : $function->parameters[$variadic]->type_def();
+			$vector = $inputs->parameter_type($variadic);
 			$pack = ast_collection_expression::argument_tail($call, $variadic);
 			if ($vector instanceof record_type_definition) {
 				self::standard_literal($pack, $vector, null, $this->symbols, $this->owner, $this->dependencies,

@@ -9355,9 +9355,7 @@
           "Named_Arguments::bind_slots",
           "typed",
           {
-            "ast_function_declaration": 1,
-            "ast_invocation_expression": 1,
-            "ast_lambda_expression": 1
+            "ast_invocation_expression": 1
           }
         ],
         [
@@ -22807,7 +22805,6 @@
             "ast_binary_expression": 1,
             "ast_call_expression": 3,
             "ast_collection_call": 2,
-            "ast_instance_field": 1,
             "ast_lambda_expression": 1,
             "ast_local_declaration": 1,
             "ast_parameter_declaration": 1
@@ -22883,9 +22880,7 @@
           "typed",
           {
             "ast_expression": 1,
-            "ast_function_declaration": 1,
-            "ast_invocation_expression": 1,
-            "ast_lambda_expression": 1
+            "ast_invocation_expression": 1
           }
         ]
       ]

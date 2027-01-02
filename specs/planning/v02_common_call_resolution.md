@@ -55,3 +55,7 @@ observations, 12 Unit LLVM modules and retained graph edits throughout.
 ### C02.1 Freeze call resolution and delivery controls
 
 All 12 comparisons passed. Written order produced M4M2B234 with an omitted middle parameter. The vector snapshot preserved the original value and the callback ran exactly once. Invalid labels stopped in preparation in all modes. Successful programs verified with opt and matched the expected definition counts. The 60 signature observations, 12 module hashes, graph edits, visit counts and strict inventories passed.
+
+### C02.2 Publish common semantic argument queries
+
+Declared functions, lambdas, typed callbacks and data constructors now publish input type, passing mode, accepted arity and variadic position. Named defaults stay with their declaration. A generic binding supplies substituted types. The invocation distinguishes written arguments from appended defaults in either direction. The standard gate and named omission probe passed with fewer type and expression dependencies.

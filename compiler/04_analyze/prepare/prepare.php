@@ -3345,7 +3345,7 @@ final class Preparation
 		if ($function->is_async && $async_use === null) throw new diagnostic($call->source(), $call->byte_start(), 'Async call requires await');
 		if ($function->is_destructor()) throw new diagnostic($call->source(), $call->byte_start(), 'Explicit destructor invocation is forbidden');
 		$context = $this->owner->parent->parent;
-		$result = $binding?->return_type_def() ?? $function->return_type_def();
+		$result = ($binding ?? $function)->return_type_def();
 		$this->require_inline_box_body($result, $call);
 		if ($result instanceof record_type_definition) $this->require_inline_cleanup($result, $call);
 		$receiver = null;
@@ -3357,7 +3357,8 @@ final class Preparation
 		if (($called !== null || $ancestor_dispatch) && $call instanceof ast_named_call) {
 			$this->dependencies?->watch($symbol, $this->owner, Dependency_Watches::PARAMETER_NAMES);
 		}
-		$unique = $function->has_receiver() && $call->receiver !== null && Resolved_Value::storage_mode($call->receiver->type_def()) === value_storage_mode::unique;
+		$has_receiver = $function->has_receiver();
+		$unique = $has_receiver && $call->receiver !== null && Resolved_Value::storage_mode($call->receiver->type_def()) === value_storage_mode::unique;
 		if ($unique && !($call->receiver instanceof ast_call_expression && $call->receiver->reference_origin() === null)) {
 			$conversions = $this->with_unique_borrow($call->receiver, $call,
 				fn() => $this->bind_arguments($call, $function, $initializing, $inferred, $binding));
@@ -3378,7 +3379,7 @@ final class Preparation
 			$this->dependencies?->watch($symbol, $this->owner, $async_use->value);
 		}
 		$call->settle_function($binding ?? $symbol, $conversions, $ancestor_dispatch, $instance);
-		if ($function->has_receiver() && ($ancestor_dispatch || $call->receiver instanceof ast_this_expression)) {
+		if ($has_receiver && ($ancestor_dispatch || $call->receiver instanceof ast_this_expression)) {
 			if ($this->enclosing_lambda !== null || $this->owner->parent->is_constructor() || $this->owner->parent->is_destructor()) {
 				$this->owner->unavailable_receiver_calls[] = $call;
 			} else {

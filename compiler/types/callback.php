@@ -33,7 +33,7 @@ interface stored_callable_source extends owning_callable_source, reference_call_
 }
 
 /** A callable signature owned by its declaring parameter, with canonical component types. */
-final class callback_type_definition extends type_definition implements reference_call_node, pointer_callable_source, owning_callable_source
+final class callback_type_definition extends type_definition implements argument_signature, reference_call_node, pointer_callable_source, owning_callable_source
 {
 	use stored_value_type;
 
@@ -71,6 +71,21 @@ final class callback_type_definition extends type_definition implements referenc
 	public function result_suffix(): string
 	{
 		return $this->reference_origin === null ? '' : '&';
+	}
+
+	public function parameter_type(int $index /** uint32 */): type_definition
+	{
+		return $this->inputs[$index];
+	}
+
+	public function variadic_slot(): ?int /** uint32|null */
+	{
+		return $this->variadic_slot;
+	}
+
+	public function accepts_argument_count(int $supplied /** uint32 */): bool
+	{
+		return $this->variadic_slot === null ? $supplied === count($this->inputs) : $supplied >= $this->variadic_slot;
 	}
 
 	public function input_mode(int $index /** uint32 */): passing_mode

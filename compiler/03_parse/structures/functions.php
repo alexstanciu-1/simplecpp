@@ -174,7 +174,22 @@ interface statement_return_target
 /** Arity of a source parameter list with trailing defaults or a typed tail. */
 trait ast_parameter_list
 {
-	public function variadic_slot(): ?int
+	public function parameter_type(int $index /** uint32 */): type_definition
+	{
+		return $this->parameters[$index]->type_def();
+	}
+
+	public function input_mode(int $index /** uint32 */): passing_mode
+	{
+		return $this->parameters[$index]->mode;
+	}
+
+	public function requires_fixed_argument(int $index /** uint32 */): bool
+	{
+		return $this->parameters[$index]->effective_default() === null;
+	}
+
+	public function variadic_slot(): ?int /** uint32|null */
 	{
 		$last = count($this->parameters) - 1;
 		return ($this->parameters[$last]->type_reference ?? null) instanceof ast_variadic_type_reference ? $last : null;
@@ -185,8 +200,7 @@ trait ast_parameter_list
 	{
 		$count = count($this->parameters);
 		if ($supplied >= $count) return $supplied === $count || $this->variadic_slot() !== null;
-		$omitted = $this->parameters[$supplied];
-		return $omitted->effective_default() !== null || $omitted->type_reference instanceof ast_variadic_type_reference;
+		return !$this->requires_fixed_argument($supplied) || $this->parameters[$supplied]->type_reference instanceof ast_variadic_type_reference;
 	}
 }
 
@@ -238,7 +252,7 @@ final class ast_closure_capture extends ast_local_declaration
 }
 
 /** Owns the signature and body while its enclosing function owns incremental preparation. */
-final class ast_lambda_expression extends ast_expression implements statement_return_target, reference_call_node, reference_call_target, reference_call_site
+final class ast_lambda_expression extends ast_expression implements named_argument_signature, statement_return_target, reference_call_node, reference_call_target, reference_call_site
 {
 	use published_inputs;
 
@@ -888,7 +902,7 @@ final class Named_Arguments
 	}
 
 	/** Resolve against the current published signature. Only explicit operands can consume a slot. */
-	public function bind_slots(ast_invocation_expression $site, ast_function_declaration|runtime_function|ast_lambda_expression|data_constructor_signature $function,
+	public function bind_slots(ast_invocation_expression $site, named_argument_signature|runtime_function $function,
 		?int $variadic = null): void
 	{
 		$names = [];
@@ -914,8 +928,7 @@ final class Named_Arguments
 		foreach ($names as $name => $slot) {
 			if ($slot === $variadic || isset($used[$slot])) continue;
 			if ($function instanceof runtime_function && $slot >= $function->required_parameters && $slot >= count($slots)) continue;
-			if ($function instanceof runtime_function || ($function instanceof data_constructor_signature
-				? $function->parameters[$slot]->required_data_input() : $function->parameters[$slot]->effective_default() === null)) {
+			if ($function instanceof runtime_function || $function->requires_fixed_argument($slot)) {
 				throw new diagnostic($site->source(), $site->byte_start(), 'Missing required argument: ' . $name);
 			}
 			$slots[] = $slot;
@@ -1219,7 +1232,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
  * ```
  * short_name is ping, return_type_reference names void, and return_type_def() is unavailable until declaration preparation.
  */
-class ast_function_declaration extends ast_node implements ast_record_member, dependency_watcher, callable_signature, statement_return_target
+class ast_function_declaration extends ast_node implements named_argument_signature, ast_record_member, dependency_watcher, callable_signature, statement_return_target
 {
 	use ast_declaration { name as private namespace_name; }
 	use ast_parameter_list;

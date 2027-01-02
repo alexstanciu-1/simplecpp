@@ -527,15 +527,18 @@ final class ast_data_construction extends ast_construction_expression
 }
 
 /** Internal named signature over public instance fields; ordinary positional construction stays independent. */
-final class data_constructor_signature
+final class data_constructor_signature implements named_argument_signature
 {
+	/** PROPERTIES */
 	/** @var ast_instance_field[] */
 	public private(set) array $parameters /** list<ast_instance_field> */ = [];
 
+	/** CONSTRUCTOR */
 	public function __construct(private string $qualified_name)
 	{
 	}
 
+	/** METHODS */
 	/** @param array<string,ast_instance_field> $fields Fields of this declaration in source order. */
 	public function prepare(?self $base, array $fields /** array<string,ast_instance_field> */): void
 	{
@@ -548,6 +551,32 @@ final class data_constructor_signature
 	public function name(): string
 	{
 		return $this->qualified_name;
+	}
+
+	public function parameter_type(int $index /** uint32 */): type_definition
+	{
+		return $this->parameters[$index]->type_def();
+	}
+
+	public function input_mode(int $index /** uint32 */): passing_mode
+	{
+		return passing_mode::value;
+	}
+
+	public function requires_fixed_argument(int $index /** uint32 */): bool
+	{
+		return $this->parameters[$index]->required_data_input();
+	}
+
+	public function variadic_slot(): ?int /** uint32|null */
+	{
+		return null;
+	}
+
+	/** Required fields can follow optional fields. Label binding already checked each omission. */
+	public function accepts_argument_count(int $supplied /** uint32 */): bool
+	{
+		return $supplied <= count($this->parameters);
 	}
 }
 

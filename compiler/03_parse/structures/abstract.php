@@ -3,6 +3,26 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Inputs for a source invocation. A generic binding supplies substituted types over the same declared slots. */
+interface argument_signature
+{
+	public function parameter_type(int $index /** uint32 */): type_definition;
+	public function input_mode(int $index /** uint32 */): passing_mode;
+	public function variadic_slot(): ?int /** uint32|null */;
+	public function accepts_argument_count(int $supplied /** uint32 */): bool;
+}
+
+/** A labeled call may omit a fixed input only when its declaration supplies a default. */
+interface named_argument_signature extends argument_signature
+{
+	/** @var ast_parameter_declaration[]|ast_instance_field[] */
+	public array $parameters /** list<ast_parameter_declaration>|list<ast_instance_field> */ {
+		get;
+	}
+
+	public function requires_fixed_argument(int $index /** uint32 */): bool;
+}
+
 /** Ordinary method selected for a syntax operation during preparation. */
 trait prepared_collection_site
 {
@@ -841,17 +861,34 @@ abstract class ast_key_literal extends ast_expression {
 /** A function or construction site owns its written arguments in evaluation order. */
 abstract class ast_invocation_expression extends ast_expression
 {
+	/** PROPERTIES */
 	/** @var ast_expression[] */
 	public private(set) array $arguments /** list<ast_expression> */;
 
+	/** PREP FACTS */
 	/** Prepared fact: vector initializer observing the written tail. Unpack supplies its own vector. */
 	public private(set) ?ast_collection_expression $argument_pack = null;
 
+	/** CONSTRUCTOR */
 	/** @param list<ast_expression> $arguments */
 	protected function __construct(int $start /** uint32 */, int $end /** uint32 */, array $arguments /** list<ast_expression> */)
 	{
 		parent::__construct($start, $end);
 		$this->arguments = $arguments;
+	}
+
+	/** METHODS */
+	/** Prepared named slots follow evaluation order. Positional operands retain their written index. */
+	public function formal_slot(int $written /** uint32 */): int /** uint32 */
+	{
+		return $this->named->slots[$written] ?? $written;
+	}
+
+	/** Named slots can include trailing defaults. Only explicit arguments have a source position. */
+	public function written_index(int $slot /** uint32 */): ?int /** uint32 */
+	{
+		$index = isset($this->named) ? array_search($slot, $this->named->slots, true) : $slot;
+		return $index !== false && isset($this->arguments[$index]) ? $index : null;
 	}
 
 	public function settle_pack(ast_collection_expression $pack): void
