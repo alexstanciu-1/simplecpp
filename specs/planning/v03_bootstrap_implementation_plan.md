@@ -2119,7 +2119,7 @@ Basic exception infrastructure may move earlier if required by preceding proofs.
 | --- | --- | --- |
 | 5.1 | AST collections and scopes | Base-typed node collections, declaration indexes and duplicate chains. |
 | 5.2 | Canonical type instances | Type-owned static handles and lazy initialization preserving singleton identity. |
-| 5.3 | Generated definitions | Existing metadata generator emits target-language definitions and registration for required types. |
+| 5.3 | Generated definitions | Feed the existing generator from the proposed [Stage 0 declaration bootstrap](#stage-0-declaration-bootstrap). Preserve canonical type identities and registration. |
 | 5.4 | Remaining signatures | Review actual unions/intersections and nonliteral defaults individually. Preserve guarantees without automatically implementing all PHP type syntax. |
 | 5.5 | Traversal callbacks | Named callable references first. Add captures where they materially simplify the translation. |
 
@@ -2131,6 +2131,34 @@ worker with explicit visited modules, active modules and physical source paths.
 These two call sites can proceed with explicit state.
 
 Proof: parse a real expression, collect its declaration, prepare through the common AST, emit C++, compile and execute. Include a diagnostic and successful retry. Review readability and ownership as well as results.
+
+### Stage 0 declaration bootstrap
+
+Proposed for v0.3 under milestone 5.3. Stage 0 refers to build order. It runs
+separately before compiling `runtime_2`. Runtime and application builds consume
+the published registry without parsing the bootstrap declarations again.
+
+1. Author trusted, declaration-only PHS symbols for intrinsic capabilities,
+   concrete types and their ABI bindings. Start with `uint32` implementing
+   `Integer`, with 32-bit width, unsigned representation and the existing
+   fixed-width integer binding. Keep target-dependent facts in the validated
+   target contract. The backend continues to implement the primitives.
+2. Reuse tokenization, parsing and symbol collection. Map and validate the
+   collected symbols without preparing executable bodies, lowering or emitting
+   LLVM. Resolve the bootstrap vocabulary independently of the registry being
+   generated. Decide the minimal syntax and trusted handling of reserved names
+   such as `uint32`. A namespace alone grants no intrinsic privileges.
+3. Generate the catalog consumed by the existing publisher. Once a declaration
+   migrates, it owns those facts and the corresponding metadata is derived.
+   Keep one declaration source for the PHP compiler and the future PHS compiler.
+4. Republish only when declarations, generator, target or other publication
+   inputs change. Reject stale or incompatible output before reuse.
+
+First proof: compare generated type definitions and registry entries byte for
+byte against the existing `uint32` baseline for the same target. Verify a clean
+bootstrap, unchanged reuse and regeneration after an input edit. Reject
+duplicate, unauthorized and ABI-incompatible declarations. Compile a runtime
+and application example with unchanged lowering and LLVM emission.
 
 ### First translated expression path — verified
 
