@@ -60,9 +60,9 @@ trait Lowered_Collection_Algorithms
 		$receiver = $source->type_def();
 		if ($receiver instanceof record_type_definition) {
 			$owner = $this->record_source($source);
-			$field = $receiver->collection_projection($source->root()->type_availability)['values'];
-			$table = $this->function->field($owner, $field);
-			$storage = $receiver->declaration->fields[$field]->type_def();
+			$field = collection_binding::values($source);
+			$table = $this->function->field($owner, $field->short_name);
+			$storage = $field->type_def();
 			$count = $this->function->place();
 			$this->function->instructions[] = new collection_leaf('count', $table, output: $count, buffer: $this->buffer_layout($element));
 			$limit = $this->function->load($count);
@@ -154,25 +154,26 @@ trait Lowered_Collection_Algorithms
 				else $after = $capture;
 			}
 		}
+		$provider = collection_binding::scan($scan)?->provider;
 		$cursor = null;
 		if ($scan->delivery === scan_delivery::cursor) {
 			$element = $scan->read->type_def();
 			$cursor = $this->record_slot($element);
 			$this->defer_record($element, $cursor);
 		}
-		$this->bounded_collection_loop($scan->source, $scan->limit, $site, function (string $index, scalar_place $owner, lowered_label $end) use ($scan, $out, $cursor) {
+		$this->bounded_collection_loop($scan->source, $scan->limit, $site, function (string $index, scalar_place $owner, lowered_label $end) use ($scan, $out, $cursor, $provider) {
 			if ($scan->read_key) {
 				$this->locals[spl_object_id($scan->read_key->arguments[0])] = $index;
 				$this->iteration_result($scan->key, $scan->read_key);
 			} elseif ($scan->key) $this->initialize($scan->key, $index);
-			if ($scan->read) {
+			if ($provider) {
 				$this->locals[spl_object_id($scan->read->arguments[0])] = $index;
-				if ($scan->delivery !== scan_delivery::read) {
+				if ($provider instanceof ast_instance_field) {
 					// Keep the snapshot independent of callback mutations without publishing a source local.
-					$slot = $this->projected_slot($owner, $scan->source, $index, 'buffer_list');
+					$slot = $this->projected_slot($owner, $scan->source, $index, 'buffer_list', field: $provider);
 					if ($cursor) $this->publish_iteration_record($cursor, $slot);
 					$this->locals[spl_object_id($scan->item)] = $cursor ?? $this->stage_record($slot);
-				} else $this->iteration_result($scan->item, $scan->read);
+				} else $this->iteration_result($scan->item, $provider);
 			} else {
 				$slot = $this->fixed_element($owner, $scan->source->type_def(), $index);
 				$this->initialize($scan->item, $this->function->define(scalar_opcode::byte_load, [$slot]));

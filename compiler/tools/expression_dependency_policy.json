@@ -33105,14 +33105,6 @@
           }
         ],
         [
-          "Lowered_Collections::projected_values",
-          "typed",
-          {
-            "ast_expression": 1,
-            "ast_instance_field": 1
-          }
-        ],
-        [
           "Lowered_Collections::provider_slot",
           "typed",
           {
@@ -40783,6 +40775,85 @@
           "typed",
           {
             "ast_local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collection_algorithms.php",
+      "category": "contract",
+      "reason": "Bind the adoption key to the language integer and distinguish a validated storage field from the prepared read call for iteration and scans.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/collection_contract.php",
+      "sites": [
+        [
+          "Lowered_Collection_Algorithms::standard_scan",
+          "dispatch",
+          {
+            "ast_instance_field": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collection_binding.php",
+      "category": "contract",
+      "reason": "Bind the adoption key to the language integer and distinguish a validated storage field from the prepared read call for iteration and scans.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/collection_contract.php",
+      "sites": [
+        [
+          "collection_binding",
+          "typed",
+          {
+            "ast_collection_call": 1,
+            "ast_instance_field": 1
+          }
+        ],
+        [
+          "collection_binding::__construct",
+          "typed",
+          {
+            "ast_collection_call": 1,
+            "ast_instance_field": 1
+          }
+        ],
+        [
+          "collection_binding::iteration",
+          "typed",
+          {
+            "ast_foreach_statement": 1
+          }
+        ],
+        [
+          "collection_binding::values",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_instance_field": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collections.php",
+      "category": "contract",
+      "reason": "Bind the adoption key to the language integer and distinguish a validated storage field from the prepared read call for iteration and scans.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/collection_contract.php",
+      "sites": [
+        [
+          "Lowered_Collections::collection_iteration_value",
+          "dispatch",
+          {
+            "ast_instance_field": 1
+          }
+        ],
+        [
+          "Lowered_Collections::projected_slot",
+          "typed",
+          {
+            "ast_instance_field": 1
           }
         ]
       ]

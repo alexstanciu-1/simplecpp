@@ -30,14 +30,14 @@ trait Preparation_Collections
 		if ($type instanceof record_type_definition && $type->application?->weak_cache) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Use lock(key) to read a weak_hash');
 		}
-		$roles = Collection_Roles::mask($type);
+		$contract = Collection_Roles::contract($type);
 		if (($syntax::class === ast_index_expression::class || $syntax instanceof ast_destructure_read)
-			&& ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))) {
+			&& ($contract?->supports(collection_operation::positional) || $contract?->supports(collection_operation::keyed))) {
 			$probe = $syntax->parent;
 			$isset = $probe instanceof ast_isset_expression && !$probe->success_query;
 			$coalesce = !$use->selects_slot() && $probe instanceof ast_binary_expression && $probe->operator === binary_operator::coalesce && $probe->left === $syntax;
 			$projection = $type->collection_projection($syntax->root()->type_availability);
-			$element = $type->standard_arguments()?->collection_element();
+			$element = $contract->element;
 			if (Collection_Roles::standard($type, Generic_Capabilities::MAP) && $syntax->source()->flavor === flavor::php
 				&& ($coalesce || ($isset && Resolved_Value::allows_absence($element)))) {
 				$direct = $coalesce && (($projection['direct_coalesce'] ?? false) || $element instanceof stored_callable_source)
@@ -52,9 +52,9 @@ trait Preparation_Collections
 				&& !Resolved_Value::allows_absence($element)) {
 				$this->collection_call($syntax, $syntax->receiver, $presence, [$syntax->index], $initializing);
 				$syntax->settle_element($element);
-			} elseif (($roles & Generic_Capabilities::MAP) && $isset) {
+			} elseif ($contract->supports(collection_operation::keyed) && $isset) {
 				$this->collection_call($syntax, $syntax->receiver, 'has', [$syntax->index], $initializing);
-				$syntax->settle_element($type->declaration->generic_arguments[Collection_Roles::of($type)['Map'][0]]);
+				$syntax->settle_element($element);
 			} else $syntax->settle_element($this->collection_call($syntax, $syntax->receiver, 'at', [$syntax->index], $initializing)->type_def());
 			if ($syntax instanceof ast_destructure_read) $this->destructure_read($syntax, $type);
 			return;

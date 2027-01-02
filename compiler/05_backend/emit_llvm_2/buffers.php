@@ -349,10 +349,13 @@ IR;
 	{
 		$dst = $step->destination;
 		$src = $step->source;
+		if ($src->sparse || $dst->sparse || $src->buffer !== $dst->buffer
+			|| $src->wide_header !== $dst->wide_header || $src->inline_slots !== $dst->inline_slots) {
+			throw new \LogicException('Inconsistent range policies');
+		}
 		$d = $this->projection($dst, $step->layout);
 		$ctx = $d ? "ptr $d, " : '';
 		$ops = $this->buffer_ops($dst->buffer, $d ? $dst : null);
-		if ($src->buffer !== $dst->buffer) throw new \LogicException('Inconsistent range policies');
 		$at = self::operand($step->at);
 		$start = self::operand($step->start);
 		$n = self::operand($step->count);
@@ -444,8 +447,12 @@ IR;
 	{
 		if ($place->buffer !== null) return null;
 		if ($header_only && !$place->inline_slots) return 'null';
-		if (!$name || !($this->function->signature->projections[$name] ?? $this->function->lexical_projections[$name] ?? null)) {
+		if (!$name || !($projection = $this->function->signature->projections[$name]
+			?? $this->function->lexical_projections[$name] ?? null)) {
 			throw new \RuntimeException("runtime_2 missing physical buffer projection $name");
+		}
+		if ($projection->kind !== generic_projection::buffer && $projection->kind !== generic_projection::inline_buffer) {
+			throw new \LogicException("Expected a physical buffer projection for $name");
 		}
 		return "%$name";
 	}
@@ -482,6 +489,14 @@ IR;
 		$layout = $step->buffer;
 		$providers = $layout !== null ? $this->function->signature->projections : null;
 		$reference = $providers[$layout] ?? null;
+		if ($step->delivery !== null) {
+			$range = $reference ?? ($layout !== null ? $this->function->lexical_projections[$layout] ?? null : null);
+			$delivery = $providers[$step->delivery] ?? $this->function->lexical_projections[$step->delivery] ?? null;
+			if (!$range || !$delivery?->matches($range->slot, generic_projection::transfer)
+				|| ($step->op !== 'append' && $step->op !== 'replace')) {
+				throw new \LogicException('Inconsistent buffer delivery projection');
+			}
+		}
 		if ($reference && $reference->kind === generic_projection::inline_buffer) {
 			$codec = $this->function->signature->companions[$layout]
 				?? throw new \LogicException("Missing inline buffer codec for $layout");

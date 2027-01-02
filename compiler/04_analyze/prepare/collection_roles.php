@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/collection_contract.php';
+
 /**
  * Static promises. Slot numbers refer to the adoption's arguments, never the record's binder order.
  * Stage 3. Resolve the same collection roles for ordinary and symbolic access.
@@ -183,6 +185,23 @@ final class Collection_Roles
 			self::require_method($family, 'sparse cursor', $name, [], $signature);
 		}
 		return true;
+	}
+
+	/** Bind the checked adoptions by name. Only public promises contribute to their closure. */
+	public static function contract(type_definition $type): ?collection_contract
+	{
+		// Weak caches expose live locks instead of the backing map's indexed values.
+		$roles = self::of($type);
+		if (!$roles || $type->application?->weak_cache) return null;
+		$arguments = $type->declaration->generic_arguments;
+		$operations = self::mask($type) & ~(Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::WRITABLE_ITERATION);
+		$key = null;
+		foreach ($roles as $role => $slots) {
+			$key ??= $role === 'List' ? 'int' : ($slots[1] ?? null);
+		}
+		$element = $arguments[$roles[array_key_first($roles)][0]];
+		$index = $key === 'int' ? type_registry::integer() : ($arguments[$key] ?? null);
+		return new collection_contract($element, $index, $operations);
 	}
 
 	/** Private provider operations require both a bound standard declaration and the requested roles. */

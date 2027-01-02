@@ -25084,6 +25084,22 @@
                     }
                 ]
             ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/collection_roles.php",
+            "category": "physical",
+            "reason": "Bind the adoption key to the language integer and distinguish a validated storage field from the prepared read call for iteration and scans.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/collection_contract.php",
+            "sites": [
+                [
+                    "Collection_Roles::contract",
+                    "registry",
+                    {
+                        "type_registry::integer": 1
+                    }
+                ]
+            ]
         }
     ]
 }

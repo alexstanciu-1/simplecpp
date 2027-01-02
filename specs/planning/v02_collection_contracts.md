@@ -56,3 +56,17 @@ update emitted K3|43. Fifteen executions verified IR and definition counts.
 Three reference attempts were rejected before emission. Two independent
 dense transfer probes emitted 22|7|8 with matching hashes for three modules.
 The signature, visit, stage, dependency, incremental graph and Unit gates passed.
+
+## C05.2 Bind associated collection types and distinguish authored calls from physical slots
+
+Indexed preparation binds element and key by adoption name. Public operations
+exclude private grants and weak caches. Iteration and scans share a typed
+field or prepared call binding. LLVM checks range policies and rejects
+mismatched value, buffer and transfer descriptors. The new LLVM-only test
+avoids an older mixed-backend fixture whose C++ portion produced warnings.
+
+Reordered map adoption and independent list roles passed. Six page and
+symbolic executions, shared keyed traversal, four malformed IR inputs,
+stage, dependency, inventory, visit, signature, graph edit and IR hash
+controls passed. The local harness now finishes SDK synchronization before
+launching parallel probes to avoid an input-change retry.

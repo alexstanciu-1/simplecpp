@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/collection_binding.php';
+
 /**
  * Borrow the selected integer in a protected vector or an owned variadic pack.
  * Stage 3: bind concrete and projected elements to the same checked access protocol.
@@ -255,18 +257,11 @@ trait Lowered_Collections
 		$this->function->instructions[] = $live;
 	}
 
-	/** Use the validated provider field for ordinary and weak-cache selections alike. */
-	private static function projected_values(ast_expression $source): ast_instance_field
-	{
-		$type = $source->member_type();
-		$profile = $type->collection_projection($source->root()->type_availability);
-		return $type->declaration->fields[$profile['values']];
-	}
-
 	/** Check storage before forming an address into the provider's live prefix. */
-	private function projected_slot(?scalar_place $owner, ast_expression $source, int|string $index, string $guard, ?lowered_label $missing = null): scalar_place
+	private function projected_slot(?scalar_place $owner, ast_expression $source, int|string $index, string $guard,
+		?lowered_label $missing = null, ?ast_instance_field $field = null): scalar_place
 	{
-		$field = self::projected_values($source);
+		$field ??= collection_binding::values($source);
 		$buffer = $field->type_def();
 		if (!$owner) {
 			return $this->checked_buffer_slot($this->field_source($source)[$field->short_name], $index,
@@ -1840,8 +1835,9 @@ trait Lowered_Collections
 		scalar_place|lowered_optional_record|null $output): void
 	{
 		$id = spl_object_id($s->value);
-		if ($s->mode !== iteration_delivery::owned || $output !== null) {
-			$slot = $this->projected_slot($owner, $s->source_value, $index, 'buffer_list');
+		$provider = collection_binding::iteration($s, $output !== null)->provider;
+		if ($provider instanceof ast_instance_field) {
+			$slot = $this->projected_slot($owner, $s->source_value, $index, 'buffer_list', field: $provider);
 			if ($output instanceof lowered_optional_record) {
 				$this->copy_optional_record($output, $this->optional_record_parts($slot), assign_payload: true);
 			} elseif ($output !== null) {
@@ -1850,7 +1846,7 @@ trait Lowered_Collections
 				$this->optional_records[$id] = $this->optional_record_parts($slot);
 			} else $this->locals[$id] = $slot;
 		} else {
-			$this->iteration_result($s->value, $s->keys_only ? $s->key_call : $s->item_call);
+			$this->iteration_result($s->value, $provider);
 			if ($s->delivery) $this->statements([$s->delivery]);
 		}
 	}
@@ -1883,7 +1879,7 @@ trait Lowered_Collections
 		$next = $this->continues[spl_object_id($s)];
 		if ($s->keys_only) {
 			$source = $s->source_value;
-			$field = self::projected_values($source);
+			$field = collection_binding::values($source);
 			$values = $this->function->field($owner, $field->short_name);
 			$this->branch_absent($this->weak_buffer_alive($values, $index, $field->type_def()->element_type), $next);
 			return;
