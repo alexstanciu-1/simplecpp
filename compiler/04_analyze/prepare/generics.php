@@ -6,7 +6,14 @@ namespace scpp\compiler;
 require_once __DIR__ . '/element_provider.php';
 require_once __DIR__ . '/generic_routes.php';
 
-/** Symbolic element with only the operations promised by its binder. */
+/**
+ * Symbolic element with only the operations promised by its binder.
+ * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class generic_parameter_type extends type_definition
 {
 	use stored_value_type;
@@ -137,7 +144,14 @@ final class generic_parameter_type extends type_definition
 	}
 }
 
-/** Stable callable slot and private implementation of one requested specialization. */
+/**
+ * Stable callable slot and private implementation of one requested specialization.
+ * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class generic_function_instance
 {
 	public private(set) symbol_entry $target;
@@ -160,7 +174,14 @@ final class generic_function_instance
 	}
 }
 
-/** A closed value can supply storage directly or through its managed element operations. */
+/**
+ * A closed value can supply storage directly or through its managed element operations.
+ * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class generic_storage_provider
 {
 	public private(set) string $slot;
@@ -173,7 +194,14 @@ final class generic_storage_provider
 	}
 }
 
-/** A direct substitution borrows the family signature. Only a typed target or a record bridge needs a private declaration. */
+/**
+ * A direct substitution borrows the family signature. Only a typed target or a record bridge needs a private declaration.
+ * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class generic_call_binding implements prepared_call_target, callable_signature
 {
 	/** PROPERTIES */
@@ -580,7 +608,14 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	}
 }
 
-/** Own concrete generic instances and prepare only those demanded by current bodies. */
+/**
+ * Own concrete generic instances and prepare only those demanded by current bodies.
+ * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class Generic_Functions
 {
 	/** PROPERTIES */
@@ -853,7 +888,13 @@ final class Generic_Functions
 	}
 
 	/** STATIC METHODS */
-	/** Check the declaration contract and bind its abstract type argument. */
+	/**
+	 * Check the declaration contract and bind its abstract type argument.
+	 * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+	 */
+	#[Action('settle_template')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_SIGNATURE)]
 	public static function settle_template(ast_function_declaration $function): void
 	{
 		if ($function->parent instanceof ast_method_owner) {
@@ -903,7 +944,14 @@ final class Generic_Functions
 
 }
 
-/** A field may name an inline argument whose declaration appears later in the layout walk. */
+/**
+ * A field may name an inline argument whose declaration appears later in the layout walk.
+ * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class pending_generic_argument
 {
 	public private(set) bool $sparse;
@@ -916,7 +964,14 @@ final class pending_generic_argument
 	}
 }
 
-/** Capability admission shared by authored generic functions and value types. */
+/**
+ * Capability admission shared by authored generic functions and value types.
+ * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class Generic_Capabilities
 {
 	public const array FLAGS = type_registry::GENERIC_FLAGS;
@@ -1080,7 +1135,14 @@ final class Generic_Capabilities
 	}
 }
 
-/** One ordinary callable slot on a particular canonical record specialization. */
+/**
+ * One ordinary callable slot on a particular canonical record specialization.
+ * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class generic_record_method
 {
 	/** PROPERTIES */
@@ -1113,7 +1175,14 @@ final class generic_record_method
 	}
 }
 
-/** Prepare receiver-bound methods using the ordinary concrete signature and body workers. */
+/**
+ * Prepare receiver-bound methods using the ordinary concrete signature and body workers.
+ * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class Generic_Record_Methods
 {
 	/** PROPERTIES */

@@ -617,7 +617,14 @@ final class scalar_signature
 		throw new \LogicException('Unbound projected result element');
 	}
 
-	/** Bind the private calling convention after semantic substitution. */
+	/**
+	 * Bind the private calling convention after semantic substitution.
+	 * Stage 3: apply the same physical signature rules to shared and ordinary calls.
+	 */
+	#[Action('shared_signature')]
+	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
+	#[Produces(Contract::PHYSICAL_SIGNATURE)]
+	#[MigrationPending('M04')]
 	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
 	{
 		$this->shared = $plan;
@@ -651,8 +658,15 @@ final class scalar_signature
 		$this->cursor_output = $producer;
 	}
 
-	/** A normalized local and a compact field can both be bound to the same writable parameter.
-	 * Keep the published signature immutable across independent calls. @param list<scalar_place|string> $arguments */
+	/**
+	 * A normalized local and a compact field can both be bound to the same writable parameter.
+	 * Keep the published signature immutable across independent calls. @param list<scalar_place|string> $arguments
+	 * Stage 3: adapt only call-local destination bindings for direct and projected storage.
+	 */
+	#[Action('destination_binding')]
+	#[Consumes(Contract::SEMANTIC_DESTINATION)]
+	#[Produces(Contract::PHYSICAL_DESTINATION)]
+	#[MigrationPending('M04')]
 	public function for_destinations(array $arguments): self
 	{
 		$bound = $this;

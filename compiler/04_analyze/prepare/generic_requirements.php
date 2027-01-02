@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** One substituted demand. A writable argument never selects the result representation. */
+/**
+ * One substituted demand. A writable argument never selects the result representation.
+ * Stage 3. Derive projected binder demands from the same resolved operations as concrete uses.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class projection_requirement
 {
 	public function __construct(public private(set) physical_projection $reference,
@@ -14,7 +21,14 @@ final class projection_requirement
 	}
 }
 
-/** Derive the ordered private signature from the current graph without caching a partial child. */
+/**
+ * Derive the ordered private signature from the current graph without caching a partial child.
+ * Stage 3. Derive projected binder demands from the same resolved operations as concrete uses.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
 final class Generic_Requirements
 {
 	/** Resolve a declaration path or a free collection role against this application. */
@@ -36,7 +50,13 @@ final class Generic_Requirements
 		return $header instanceof generic_call_binding ? $header->parameter_type($input) : $header->parameters[$input]->type_def();
 	}
 
-	/** A free table binds its physical value at position zero, independently of declaration order. */
+	/**
+	 * A free table binds its physical value at position zero, independently of declaration order.
+	 * Stage 3. Derive projected binder demands from the same resolved operations as concrete uses.
+	 */
+	#[Action('bind_requirements')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_OPERATION)]
 	public static function bind(shared_generic_plan $plan, physical_projection $reference, type_definition $type): projection_requirement
 	{
 		$result = !$plan->record && $plan->collection === generic_collection_projection::table ? 0 : $plan->result;

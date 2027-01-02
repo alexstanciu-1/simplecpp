@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/descriptor.php';
 
-/** One concrete projection and the result transport it selects for the enclosing call. */
+/**
+ * One concrete projection and the result transport it selects for the enclosing call.
+ * Stage 3: resolve applied obligations using the concrete operation provider.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::DESCRIPTORS, Responsibility::PROVIDERS)]
+#[MigrationPending('M04')]
 final class projection_binding
 {
 	/** PROPERTIES */
@@ -28,7 +35,13 @@ final class projection_binding
 	}
 
 	/** STATIC METHODS */
-	/** Resolve a prepared obligation without modifying the signature or the declaration. */
+	/**
+	 * Resolve a prepared obligation without modifying the signature or the declaration.
+	 * Stage 3: bind the prepared demand without revisiting generic or concrete syntax.
+	 */
+	#[Action('projection_binding')]
+	#[Consumes(Contract::SEMANTIC_OPERATION)]
+	#[Produces(Contract::PHYSICAL_OPERATION)]
 	public static function resolve(projection_requirement $demand, bool $forward_buffer = false): self
 	{
 		$reference = $demand->reference;

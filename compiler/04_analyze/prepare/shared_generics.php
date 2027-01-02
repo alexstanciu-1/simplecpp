@@ -6,7 +6,14 @@ namespace scpp\compiler;
 require_once __DIR__ . '/generic_requirements.php';
 require_once __DIR__ . '/scratch_requirements.php';
 
-/** Physical demands on a shared receiver. The values preserve published call fingerprints. */
+/**
+ * Physical demands on a shared receiver. The values preserve published call fingerprints.
+ * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[MigrationPending('M04')]
 enum generic_collection_projection: string
 {
 	case header = 'header';
@@ -16,7 +23,14 @@ enum generic_collection_projection: string
 	case sparse = 'sparse';
 }
 
-/** Preserve the original conversion site without keeping its syntax tree alive in callers. */
+/**
+ * Preserve the original conversion site without keeping its syntax tree alive in callers.
+ * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[MigrationPending('M04')]
 final class integer_range_requirement
 {
 	private ?source_file $source;
@@ -43,7 +57,14 @@ final class integer_range_requirement
 	}
 }
 
-/** Store ordered substitutions independently of the declarations owned by this generation. */
+/**
+ * Store ordered substitutions independently of the declarations owned by this generation.
+ * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[MigrationPending('M04')]
 final class generic_call_edge
 {
 	/** PROPERTIES */
@@ -116,7 +137,14 @@ final class generic_call_edge
 	}
 }
 
-/** Binders precede composed positions in first-use order. */
+/**
+ * Binders precede composed positions in first-use order.
+ * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[MigrationPending('M04')]
 final class shared_generic_plan
 {
 	/** CONSTANTS */
@@ -443,7 +471,14 @@ final class shared_generic_plan
 	}
 }
 
-/** Immutable after selection. No declaration or body references cross generation boundaries. */
+/**
+ * Immutable after selection. No declaration or body references cross generation boundaries.
+ * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[MigrationPending('M04')]
 final class generic_visibility
 {
 	/** CONSTANTS */
@@ -497,7 +532,14 @@ final class generic_visibility
 require_once __DIR__ . '/record_projection.php';
 require_once __DIR__ . '/operation_requirements.php';
 
-/** Build the closed graph of shared algorithms for one preparation generation. */
+/**
+ * Build the closed graph of shared algorithms for one preparation generation.
+ * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[MigrationPending('M04')]
 final class Shared_Generics
 {
 	/** PROPERTIES */
@@ -517,7 +559,13 @@ final class Shared_Generics
 	}
 
 	/** METHODS */
-	/** Resolve the reachable shared graph before publishing a binding. */
+	/**
+	 * Resolve the reachable shared graph before publishing a binding.
+	 * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+	 */
+	#[Action('generic_demand')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_OPERATION)]
 	public function demand(ast_function_declaration $origin, scope $symbols, string $source, generic_call_binding|ast_function_declaration|null $binding,
 		?Dependency_Watches $dependencies = null): ?shared_generic_plan
 	{

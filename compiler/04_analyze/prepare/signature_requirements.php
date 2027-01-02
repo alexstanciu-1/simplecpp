@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Select the initial binder positions and finalize the ordered obligations of a prepared body. */
+/**
+ * Select the initial binder positions and finalize the ordered obligations of a prepared body.
+ * Stage 3. Collect demands from settled callable signatures and defer convention selection to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::OPERATIONS)]
+#[MigrationPending('M04')]
 trait Signature_Requirements
 {
 	/** METHODS */
@@ -210,7 +217,13 @@ trait Signature_Requirements
 		return array_any($fn->parameters, static fn($p) => $p->mode === passing_mode::reference && $p->type_def() instanceof generic_parameter_type);
 	}
 
-	/** Keep binder identity while the ordinary body is being prepared. */
+	/**
+	 * Keep binder identity while the ordinary body is being prepared.
+	 * Stage 3. Collect demands from settled callable signatures and defer convention selection to lowering.
+	 */
+	#[Action('signature_requirements')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_SIGNATURE)]
 	public static function begin(ast_function_declaration $fn): ?self
 	{
 		$collection = self::receiver($fn);

@@ -3,13 +3,26 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Observe implementation decisions during one synchronous preparation.
- * The observer receives borrowed sites and must not retain syntax across edits. */
+/**
+ * Observe implementation decisions during one synchronous preparation.
+ * The observer receives borrowed sites and must not retain syntax across edits.
+ * Stage 3. Keep route observations scoped to the current attempt as ordinary and symbolic checks converge.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::DIAGNOSTICS)]
+#[MigrationPending('M04')]
 final class Generic_Routes
 {
 	private static ?\Closure $observer = null;
 
-	/** Scope a failure to one attempt. Keep the source position without retaining syntax. */
+	/**
+	 * Scope a failure to one attempt. Keep the source position without retaining syntax.
+	 * Stage 3. Keep route observations scoped to the current attempt as ordinary and symbolic checks converge.
+	 */
+	#[Action('generic_attempt')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_FACTS)]
 	public static function attempt(\Closure $check, ?string &$failure): mixed
 	{
 		$previous = self::$observer;

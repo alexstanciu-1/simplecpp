@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical constants belong to the using unit. The value carries no type information. */
+/**
+ * Physical constants belong to the using unit. The value carries no type information.
+ * Stage 3 M04 use resolved geometry for ordinary and generic slots and verify LLVM padding.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::LLVM_TYPES, Responsibility::ABI, Responsibility::VERIFICATION)]
+#[MigrationPending('M04')]
 trait Llvm2_Composition
 {
 	/** @var array<string,lowered_layout> */
@@ -104,7 +111,13 @@ trait Llvm2_Composition
 		return new lowered_slot_layout($selected ?? $emitted);
 	}
 
-	/** A statically bound operation can pass its constant directly. Leaf bodies ignore context. */
+	/**
+	 * A statically bound operation can pass its constant directly. Leaf bodies ignore context.
+	 * Stage 3 M04 emit ordinary and forwarded operations from one binding.
+	 */
+	#[Action('bound_call')]
+	#[Consumes(Contract::PHYSICAL_OPERATION)]
+	#[Produces(Contract::LLVM_IR)]
 	private function bound_call(string $life, physical_operation $op): string
 	{
 		$stem = $this->operations_by_descriptor[$life] ?? null;

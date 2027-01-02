@@ -10,8 +10,15 @@ require_once __DIR__ . '/call_requirements.php';
 require_once __DIR__ . '/storage_requirements.php';
 require_once __DIR__ . '/signature_requirements.php';
 
-/** Collect physical obligations at committed operations. Only the settled
- * range requirements and ordered bindings are published to callers. */
+/**
+ * Collect physical obligations at committed operations. Only the settled
+ * range requirements and ordered bindings are published to callers.
+ * Stage 3. Collect binder demands from admitted operations without a second semantic traversal.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[MigrationPending('M04')]
 final class operation_requirements
 {
 	use Input_Requirements, Call_Requirements, Storage_Requirements, Signature_Requirements;
@@ -60,6 +67,10 @@ final class operation_requirements
 	}
 
 	/** METHODS */
+	/** Stage 3. Collect binder demands from admitted operations without a second semantic traversal. */
+	#[Action('statement_requirements')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_OPERATION)]
 	public function count_statement(): void
 	{
 		++$this->cost;

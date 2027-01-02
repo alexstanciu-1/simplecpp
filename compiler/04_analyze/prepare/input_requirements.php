@@ -3,9 +3,20 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Bind each use of an already selected value to its physical input or snapshot. */
+/**
+ * Bind each use of an already selected value to its physical input or snapshot.
+ * Stage 3. Keep ordered operand uses and defer the choice of physical snapshot to lowering.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::EVALUATION, Responsibility::EFFECTS)]
+#[MigrationPending('M04')]
 trait Input_Requirements
 {
+	/** Stage 3. Keep ordered operand uses and defer the choice of physical snapshot to lowering. */
+	#[Action('input_requirements')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_VALUE)]
 	public function input(ast_expression $value): bool
 	{
 		++$this->cost;

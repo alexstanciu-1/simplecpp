@@ -25,7 +25,14 @@ trait Llvm2_Descriptors
 		return $s->shared ? $s->shared->tagged_link_name() : $s->name;
 	}
 
-	/** @param list<int|string|scalar_place>|null $arguments */
+	/**
+	 * @param list<int|string|scalar_place>|null $arguments
+	 * Stage 3 M04 converge shared and ordinary parameter emission on the physical signature.
+	 */
+	#[Action('shared_signature')]
+	#[Consumes(Contract::PHYSICAL_SIGNATURE)]
+	#[Produces(Contract::LLVM_IR)]
+	#[MigrationPending('M04')]
 	private function shared_signature(scalar_signature $s, ?array $arguments, string $out): string
 	{
 		$plan = $s->shared;
