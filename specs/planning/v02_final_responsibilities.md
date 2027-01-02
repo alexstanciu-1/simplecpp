@@ -1,0 +1,50 @@
+# C06 Final compiler responsibilities
+
+Doc Status: planning
+
+Baseline ece2a20af on codex/compiler-stage-skeleton. Target PHP 8.5, PHS,
+Runtime 2 and LLVM 2. Keep the existing AST, one semantic walk, incremental
+watches, explicit specialization and the 2,048-byte shared scratch cap.
+An action earns migration after moving its decision and checking its consumers.
+The action count alone cannot certify the stage boundaries.
+
+## Integration order
+
+A owns flow, B owns closures and schema, C owns physical selection. Integration
+owns the shared checkout, cross-stage contracts, inventories, tests and commits.
+Develop independent patches in parallel. Apply and qualify one increment at a time.
+Paths below use P for compiler/04_analyze/prepare, L for compiler/05_backend/lowering
+and E for compiler/05_backend/emit_llvm_2.
+
+| Step | File ownership and change | Evidence required before commit |
+|---|---|---|
+| C06.1 | A inventories P/statements.php and control_flow.php. B traces closures.php, mt_safety.php, serialization.php and prepare.php. C traces L/descriptor.php, returns.php and E/descriptors.php, control.php. Integration freezes shared_control.py probes. | Count visits, diagnostics, output, IR and 60 existing signatures. |
+| C06.2 | A separates block traversal and statement admission in P/statements.php. Check body.php, semantic_requirements.php, iteration_observation.php and L/demand_replay.php for order. | Reachability, sparse observations, loop exits and demand order, no second walk. |
+| C06.3 | A groups reachable state joins in P/control_flow.php and flow_state.php where useful. Check construction.php, ownership.php, selection.php and exceptions.php. | Returning and moving arms, absent else, take, initialization, exception and finalizer edges. |
+| C06.4 | B reconciles P/closures.php and borrowing.php. A checks mt_safety.php, mt_traversal.php and mt_provisioning.php. Review L/callables.php, parallel.php, input_requirements.php and demand_replay.php. | Capture modes, callback substitutions, escape, worker helper and isolation negatives, retained edits. |
+| C06.5 | B publishes semantic decoder facts in P/serialization.php and prepare.php. Consume them through L/record_decoder.php, json_record_steps.php, optional_records.php and publication.php. | Defaults, required and nullable fields, nested data, unsupported inputs, cleanup and invalidation. |
+| C06.6 | C settles providers through L/descriptor.php, physical_binding.php, physical_resolver.php and projection_binding.php. Review scratch_requirements.php, scratch_frame.php and buffer_transfer.php. E/descriptors.php and verification.php encode and check. | Concrete and forwarded descriptors, mixed binders, storage width, provider failures and frame boundaries. |
+| C06.7 | Integration and C settle exits through L/returns.php, delivery.php, control_ir.php and scalar_ir.php. Review cleanup.php and handlers.php. E/control.php and returns.php encode the settled transport. | Direct and implicit exits, managed returns, checked carriers, cancellation, re-entry and rollback. |
+| C06.8 | A audits lowering, B audits emission and C audits preparation. Integration updates the stage guides and verifies check_stages.py, dependency policies and inventories. | Independent findings, focused Valgrind, retained/fresh recovery, supported SDK defaults at 24 jobs, shared and storage matrices and cost samples on dev002. |
+
+Use focused local checks through C06.7. Reuse an existing contract when it
+already supplies the fact. Compare ordinary, default shared and explicitly
+specialized implementations for equivalent source programs. Preserve actual
+definition counts, verified LLVM and side effects. Keep unsupported language
+features and unrelated library changes outside the migration.
+
+## C06.1 Baseline
+
+161 of 168 actions verified. Both body kinds already use sequence. Block
+demands and the sparse suffix proof must survive the separation. Conditional
+arms independently track constructor, guard, availability and take facts.
+Closure checking shares the lexical walk but mixes callback exceptions and
+capture validation. Workers distinguish shared evidence from direct helper
+visits. Decoder publication repeats part of the prepared field classification.
+LLVM still selects descriptor providers and return transports for both
+explicit exits and fallthrough.
+
+The new returning-move and nested-loop probes printed 8|7 and F22|F23 in
+all three modes. All three unreachable controls were rejected before emission.
+The stage composition, retained graph, strict dependencies, signature and
+visit baselines passed. The Unit module hashes matched in all modes.

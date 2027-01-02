@@ -11,6 +11,30 @@ class Cell {
 }
 """
 CASES = (
+    *comparisons('joins', '', [
+        Probe('returning_move', """
+            $a vector<int>=[7];
+            if ($z>1) {
+                $saved=move($a);
+                return $saved[0]+1;
+            }
+            return $a[0];
+        """, '8|7'),
+        Probe('nested_exit', """
+            $n=0;
+            try {
+                while ($n<3) {
+                    $n++;
+                    if ($n===1) {continue;}
+                    if ($z>1) {return $n;}
+                    break;
+                }
+            } finally {echo "F",$n;}
+            return $n+1;
+        """, 'F22|F23'),
+        Probe('dead_statement', 'if ($z>0) {return 1;} else {return 2;} return 3;', '',
+              source_error='Statements after return are outside the entry slice'),
+    ], main=BOTH),
     *comparisons('control', '', [
         Probe('switch', '''
             switch ((int)$z) {
