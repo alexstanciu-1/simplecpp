@@ -208,3 +208,21 @@ All 18 isolated reruns passed. The same seven known slow tests exceeded
 three seconds (3.52–6.54 s) in isolation. No registrations changed.
 Five fresh preparation medians ranged from 0.648 to 0.656 ms with a process
 peak of 21,891,048 bytes.
+
+## Deferred debt — Interior references across structural mutation
+
+BP01 retains the [storage survival requirement](../expression_evaluation.md).
+For `update($s->rows[0]->n, $s)`, keep rejecting a call that can invalidate
+the borrowed field before its last use. No new reference semantics are approved.
+
+Revisit whether a reference identifies storage, an element or a logical
+position. Evaluate retaining detached backing on whole collection replacement
+separately from removal, shifting and reallocation. Keeping an allocation
+alive alone does not preserve the initialized element or its identity.
+
+Compare increments through a live reference after replacement, removal of
+the selected or a preceding element, and append with and without spare
+capacity. Require consistent observable results across capacities. Measure
+copying, allocation, retained memory and destructor timing, including unwind,
+aliases, inline storage and descriptor-backed values. Preserve direct address
+delivery for proven stable borrows. See the [buffer contract](../buffer_storage.md).
