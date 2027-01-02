@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 from shared_cases import Probe, comparisons
 from shared_comparisons import check
+from shared_frame_widths import scratch_slots
 from shared_frame_delivery import ENTRY, HELPERS, check_helpers
 
 
@@ -93,15 +94,12 @@ def measure(folder, case, bound):
     for value, formal in re.findall(r'(%[-.\w]+) = load i64, (ptr %[-.\w]+),', body):
         if formal in bindings and bindings[formal][4:] in descriptors:
             widths[value] = int(descriptors[bindings[formal][4:]])
-    slots = {}
-    for slot, fixed, size in re.findall(r'(%[-.\w]+) = alloca (?:\[(\d+) x i8\]|i8, i64 ([-.%\w]+)), align 8', body):
-        slots[slot] = int(fixed or size) if fixed or size.isdigit() else widths[size]
+    slots, aliases = scratch_slots(body, widths)
     total = sum(slots.values())
     print(f'  element backings={len(slots)} bytes={total}', flush=True)
     if not slots or total > bound or rows:
         raise AssertionError(f'Expected at most {bound} bytes of shared scratch, got {slots} and {rows} concrete rows')
 
-    aliases = dict(re.findall(r'(%[-.\w]+) = getelementptr i8, ptr (%[-.\w]+), i64 0', body))
     live_result = None
     for call in re.findall(r'call i64 @fn_g\.id\(([^)]*)\)', body):
         # The input must survive construction of the result, including failure.

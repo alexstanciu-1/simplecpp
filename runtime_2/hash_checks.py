@@ -688,41 +688,47 @@ def owned_row_staging(case, verify_ir, work):
     '''
     expected = ('prior|ABF|2|2|first|first incoming value longer than inline|'
                 'second incoming value longer than inline|second')
-    # The 4120-byte row exceeds the shared activation budget. Keep it as a
-    # specialized control and inject each scratch failure in the shared body.
-    large = name + '_specialized'
-    case(large, source, out=expected)
-    specialized = ''.join(path.read_text() for path in (work/large/'gen').glob('llvm-*.ll'))
-    assert 'private constant %physical {i64 4120, i64 8' in specialized
-    assert '@fn_g.merge_table(' not in specialized
-    case(name, source.replace('buffer<string,85>', 'buffer<string,2>'), out=expected)
     shared_row = re.compile(r'^define i64 @fn_g\.merge_table\([^\n]*\{\n(.*?)^\}', re.M | re.S)
-    ir = ''.join(path.read_text() for path in (work/name/'gen').glob('llvm-*.ll'))
-    body, = shared_row.findall(ir)
-    _, visits = body.split('\nnext', 1)
-    assert body.count('.backing = alloca i8') == 4
-    assert 'alloca ' not in visits
-    assert visits.count('call ptr @element.scratch(') == 4
-    assert 'private constant %physical {i64 136, i64 8' in ir
+    inner_put = re.compile(r'^define i64 @fn_g\.Q_11_RuntimeHash_member_3_put\([^\n]*\{\n(.*?)^\}', re.M | re.S)
 
     def fail_stage(ir, stage):
         match = shared_row.search(ir)
         if not match:
             return ir
         body = match[1]
-        calls = list(re.finditer(r'call ptr @element\.scratch\(', body))
-        start = match.start(1) + calls[stage].start()
-        end = match.start(1) + calls[stage].end()
-        return ir[:start] + 'call ptr @deny_scratch(' + ir[end:] + '''
-    define internal ptr @deny_scratch(ptr %backing, i64 %width, i1 %stack) {
-      ret ptr null
-    }
-    '''
+        if stage == 'copy':
+            # Deny the value copy after the key and both selected operands have been acquired.
+            pattern = r'call i1 %op\.\d+\.fn\(ptr %d0, ptr %\w+, ptr %\w+, i64 1\)'
+            body, count = re.subn(pattern, 'or i1 false, false', body)
+            assert count == 1
+        else:
+            calls = list(re.finditer(r'call ptr @element\.scratch\([^)]*\)', body))
+            call = calls[stage]
+            body = body[:call.start()] + 'inttoptr i64 0 to ptr' + body[call.end():]
+        return ir[:match.start(1)] + body + ir[match.end(1):]
 
-    # Fail the selected value's backing and then the write argument's backing.
-    # The unvisited empty source uses neither acquisition, even under injection.
-    for stage in (1, 3):
-        verify_ir(name,1,'prior|AF|1|2|prior',FAILURE,lambda ir: fail_stage(ir,stage))
+    for label, width, program, explicit in (
+        (name, 136, source.replace('buffer<string,85>', 'buffer<string,2>'), False),
+        (name + '_large', 4120, source, False),
+        (name + '_specialized', 4120, source.replace('function merge_table', '#[Specialize]\nfunction merge_table'), True),
+    ):
+        case(label, program, out=expected)
+        ir = ''.join(path.read_text() for path in (work/label/'gen').glob('llvm-*.ll'))
+        assert f'private constant %physical {{i64 {width}, i64 8' in ir
+        put, = inner_put.findall(ir)
+        assert 'call i64 @fn_g.Q_11_RuntimeHash_member_3_put(' in ir
+        assert put.count('call ptr @element.scratch(') == 2
+        if explicit:
+            assert '@fn_g.merge_table(' not in ir
+            continue
+        body, = shared_row.findall(ir)
+        _, visits = body.split('\nnext', 1)
+        assert body.count('.backing = alloca i8') == 1
+        assert 'alloca ' not in visits
+        assert visits.count('call ptr @element.scratch(') == 4
+        # The empty input precedes the failing visit. Its destination must survive unchanged.
+        for stage in (1, 3, 'copy'):
+            verify_ir(label, 1, 'prior|AF|1|2|prior', FAILURE, lambda ir: fail_stage(ir, stage))
 
 
 def embedded_authored_rows(case, verify_rollback):

@@ -43,6 +43,10 @@ final class record_projection
 	/** @var array<int|string,int> Reservations paired with actual row or field backing.
 	 * Other snapshots can describe a provider shared with lexical or staged operations. */
 	private array $backings = [];
+	/** @var array<int|string,int> Copies whose producer reserves storage before acquiring a guarded value. */
+	private array $acquisitions = [];
+	/** @var array<int|string,int> Fully staged descriptors use the invocation frame. */
+	private array $staged = [];
 	/** @var array<int|string,int> Layouts known even before substitution, checked again at binding. */
 	private array $widths = [];
 	/** @var array<int|string,int> Local backing multiplicities checked as one frame at binding. */
@@ -305,11 +309,19 @@ final class record_projection
 
 	/** Count a physical destination separately from a descriptor-only demand.
 	 * @param array<int|string,type_definition> $binders */
-	public function backing(type_definition $type, array $binders): void
+	public function backing(type_definition $type, array $binders, bool $acquired = false): void
 	{
 		$slot = Physical_Storage::binding_position($type, $binders);
-		if ($slot !== null && isset($this->snapshots[$slot]))
-			$this->backings[$slot] = ($this->backings[$slot] ?? 0) + 1;
+		if ($slot === null || !isset($this->snapshots[$slot])) return;
+		$this->backings[$slot] = ($this->backings[$slot] ?? 0) + 1;
+		if ($acquired) $this->acquisitions[$slot] = ($this->acquisitions[$slot] ?? 0) + 1;
+	}
+
+	/** Only snapshots with a proven independent backing have a staged acquisition. */
+	public function staged_snapshot(string $descriptor): bool
+	{
+		$slot = $this->providers[$descriptor]->slot ?? null;
+		return $slot !== null && isset($this->staged[$slot]);
 	}
 
 	/** Divide the remaining frame budget between independent copies. A child has its own frame. */
@@ -330,6 +342,10 @@ final class record_projection
 		// Independent descriptor maxima need not occur at the same binding. Keep the
 		// sum as a requirement instead of partitioning it into equal per-slot quotas.
 		$paired = array_intersect_assoc($dynamic, $this->backings);
+		// Reserve a static allowance for every producer without a dominating acquisition.
+		// Only complete descriptor cohorts may lose the per-copy restriction.
+		$this->staged = array_intersect_assoc(array_diff_key($paired, $this->widths), $this->acquisitions);
+		$paired = array_diff_key($paired, $this->staged);
 		$copies = array_sum($paired);
 		if ($copies > 1 && (array_diff_key($paired, $this->widths) || max($this->widths) > $limit)) {
 			// Preserve the independent allowance of any operation without an exact backing count.
@@ -339,6 +355,10 @@ final class record_projection
 			$this->frame($fixed, $paired);
 		}
 		foreach ($dynamic as $slot => $_) {
+			if (isset($this->staged[$slot])) {
+				if (is_string($slot)) $this->limits[$slot] = Generic_Capabilities::INLINE_OWNER_BYTES;
+				continue;
+			}
 			$bound = isset($this->joint[$slot]) ? Generic_Capabilities::FRAME_BYTES : $limit;
 			$this->limits[$slot] = min($bound, $this->widths[$slot] ?? $bound);
 		}
@@ -736,6 +756,11 @@ final class record_projection
 	public function supplies(ast_function_declaration|generic_call_binding $header, array $uses, ?string &$context = null): bool
 	{
 		$context = null;
+		// Staging removes the stack quota. The payload must still have a legal inline layout and alignment.
+		foreach ($this->staged as $slot => $_) {
+			$type = self::provider_type($header, $slot, generic_projection::element);
+			if (!Physical_Storage::describe($type, physical_position::value)?->geometry->fits_shared_storage(null)) return false;
+		}
 		$widths = [];
 		foreach ($this->limits as $slot => $limit) {
 			$type = self::provider_type($header, $slot, generic_projection::element);

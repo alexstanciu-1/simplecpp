@@ -234,16 +234,14 @@ PHS;
 $unit = destination_unit($source);
 $staging = (new Llvm2_Renderer())->render($unit, 'main.phs');
 $frame = $unit->operations['staged']->scratch_frame;
-if (!preg_match('/%(\w+) = call ptr @element\.scratch\(ptr %\1\.backing,/', $staging, $match)
-	|| !$frame->staged($match[1]) || ($frame->slots[$match[1]][1] >= 1048)) {
-	throw new \RuntimeException('Expected an oversized staged slot in the published frame');
+if (!preg_match('/%(\w+) = call ptr @element\.scratch\(ptr %frame.owner, i64 %frame.bytes, i64 %\1\.offset\)/', $staging, $match)
+	|| !$frame->staged($match[1]) || count($frame->stages) !== 1) {
+	throw new \RuntimeException('Expected one independently acquired slot in one dynamic scratch frame');
 }
 $slot = '%' . $match[1];
-$rollback = '/(%[\w.]+) = select i1 %[\w.]+, ptr null, ptr ' . $slot . '\s+'
-	. 'call void @element\.scratch\.release\(ptr \1, i1 ' . $slot . '\.stack\)/';
-$release = '/call void %[\w.]+\(ptr %\w+, ptr ' . $slot . ', i64 1\)\s+'
-	. 'call void @element\.scratch\.release\(ptr ' . $slot . ', i1 ' . $slot . '\.stack\)/';
-if (!preg_match($rollback, $staging) || (preg_match_all($release, $staging) !== 2)) {
-	throw new \RuntimeException('Expected failed acquisition rollback and retirement before both backing releases');
+$retire = '/call void %[\w.]+\(ptr %\w+, ptr ' . $slot . ', i64 1\)/';
+if (preg_match_all($retire, $staging) !== 2 || substr_count($staging, 'call void @free(ptr %frame.final)') !== 1
+	|| !preg_match('/deliver:\s+%status = phi i64 [^\n]+\s+%frame.final = load ptr, ptr %frame.owner/', $staging)) {
+	throw new \RuntimeException('Expected rollback and retirement before one common backing release');
 }
 echo "Destination identity checks passed\n";

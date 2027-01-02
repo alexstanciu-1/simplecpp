@@ -12,7 +12,7 @@ STORED = '1|2|' + FILENAME
 
 
 def relay(name, fields, init, body, result, observe, stored, *, element='int', constraint='Integer',
-          helper='', call='$r=leaf<T>($a);', shared_error=None):
+          helper='', call='$r=leaf<T>($a);'):
     # Observe the intermediate caller as well. A copy made only by main would mask a forwarded alias.
     source = f'''
         data struct CompilationUnit<X> {{{fields}}}
@@ -21,7 +21,7 @@ def relay(name, fields, init, body, result, observe, stored, *, element='int', c
     '''
     yield from comparisons('relay', source, [
         Probe(name, call + f'echo $r,"|",{observe},"|";return 7;',
-              f'{result}|{stored}|7|{stored}', shared_error=shared_error),
+              f'{result}|{stored}|7|{stored}'),
     ], parameters='CompilationUnit<T> $a', constraints='T:' + constraint, type_arguments=(element,),
        main=init + f'echo probe<{element}>($a),"|",{observe};')
 
@@ -80,14 +80,11 @@ def buffers():
 
     # Two equal field types share a descriptor but reserve independent snapshots.
     # With one trailing tag byte each, 127 int64s fit exactly twice in 2048 bytes.
-    for name, extent, error in (
-        ('inline_limit', 127, None),
-        ('inline_over', 128, 'plan.record_provider'),
-    ):
+    for name, extent in (('inline_limit', 127), ('inline_over', 128)):
         yield from relay(name, f'public buffer<X,{extent}> $other;public buffer<X,{extent}> $nodes;',
                          f'$v buffer<int,{extent}>;' + start + '$a CompilationUnit<int>={other:$v,nodes:$v};',
                          grow + 'return $unit->nodes->initialized_count()+$unit->other->initialized_count();',
-                         '3', count, '1', shared_error=error)
+                         '3', count, '1')
 
 
 def programs():

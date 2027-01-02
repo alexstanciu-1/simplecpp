@@ -16,7 +16,7 @@ trait Lowering_Scratch
 	/** A reservation precedes construction. The cleanup guard follows successful delivery. */
 	public function reserve_staged_storage(scalar_place $slot): void
 	{
-		if (!$this->independent_scratch($slot) || isset($this->scoped_scratch[$slot->name])) {
+		if (!$this->independent_scratch($slot) || isset($this->scoped_scratch[$slot->name]) || isset($this->staged_storage[$slot->name])) {
 			throw new \LogicException('Invalid staged scratch reservation');
 		}
 		$this->staged_storage[$slot->name] = true;
@@ -27,7 +27,7 @@ trait Lowering_Scratch
 	{
 		$name = $slot->name;
 		return $slot->type === 'element' && $this->scratch_frame === null && isset($this->forwarded_storage[$name])
-			&& !isset($this->scratch_backing[$name]) && !isset($this->projected_storage[$name]) && !isset($this->staged_storage[$name]);
+			&& !isset($this->scratch_backing[$name]) && !isset($this->projected_storage[$name]);
 	}
 
 	/**

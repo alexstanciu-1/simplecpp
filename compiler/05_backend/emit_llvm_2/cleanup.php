@@ -54,10 +54,6 @@ trait Llvm2_Cleanup
 				$text .= $this->close_cursor($action->destructor, $action->name);
 			} elseif ($action->destructor instanceof lowered_descriptor_drop) {
 				$text .= $this->release_element_scratch($action, $action->destructor->provider, $id);
-				if ($this->function->scratch_frame?->staged($action->name)) {
-					$stage = $this->scratch_storage();
-					$text .= "  call void $stage.release(ptr %$action->name, i1 %$action->name.stack)\n";
-				}
 			} elseif (in_array($action->receiver->type, ['text_builder', 'string_parts_builder'], true)) {
 				$ops = $this->builder_ops($action->receiver->type);
 				$text .= "  call void $ops.drop(ptr %$action->name)\n";

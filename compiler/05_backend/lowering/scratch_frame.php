@@ -95,12 +95,9 @@ final class Scratch_Planning
 			$reserved += max($charges);
 			$groups[$backing] = [array_unique(array_column($members, 0)), $descriptors];
 		}
-		$iteration_limit = null;
 		if ($record?->staged_iteration) {
 			$count = count($fn->staged_storage);
 			if ($count !== 4 || $count > $record->scratch_places) throw new \LogicException('Unqualified shared iteration scratch');
-			$fixed = ($record->scratch_places - $count) * Generic_Capabilities::SLOT_BYTES;
-			$iteration_limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
 		}
 		$stages = [];
 		foreach ($fn->task_frame === null ? $fn->places : [] as $place) {
@@ -108,7 +105,7 @@ final class Scratch_Planning
 			if ($place->type !== 'element' || isset($reused[$name]) || isset($fn->projected_storage[$name])) continue;
 			$id = $fn->forwarded_storage[$name] ?? null;
 			$staged = isset($fn->staged_storage[$name]);
-			$limit = $staged && $iteration_limit !== null ? $iteration_limit : $fn->scratch_bytes($id);
+			$limit = $fn->scratch_bytes($id);
 			$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
 			$dynamic = $limit > Generic_Capabilities::SLOT_BYTES;
 			if (($dynamic || $staged) && $id === null) throw new \LogicException("Missing scratch descriptor $name");
@@ -116,8 +113,7 @@ final class Scratch_Planning
 			if ($staged) {
 				$backing = $fn->scratch_backing[$name] ?? $name;
 				$stages[$backing][$name] = $id;
-			}
-			$reserved += self::backing_charge($record, $remaining, $id, $limit);
+			} else $reserved += self::backing_charge($record, $remaining, $id, $limit);
 		}
 		if (array_diff_key($fn->staged_storage, $slots)) throw new \LogicException('Unpublished staged scratch reservation');
 		// A normalized Integer can use a fixed place instead of a descriptor.

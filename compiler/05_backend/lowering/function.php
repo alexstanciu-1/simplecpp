@@ -414,6 +414,12 @@ final class Scalar_Function_Lowering
 				$this->function->return_value = 0;
 			}
 		}
+		if ($record = $this->function->signature->shared?->record) {
+			foreach ($this->function->forwarded_storage as $name => $descriptor) {
+				if ($record->staged_snapshot($descriptor) && !isset($this->function->staged_storage[$name]))
+					throw new diagnostic($fn->source(), $fn->byte_start(), 'Unavailable staged scratch acquisition for ' . $fn->name());
+			}
+		}
 		if ($this->next_guard > 0) {
 			Exact_Ownership::settle($this->function, $this->requirements?->provides('private-exact-unique') ?? false);
 			(new Cleanup_Planner())->finish($this->function);

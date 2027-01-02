@@ -7,7 +7,6 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-from policy import check as diagnostic
 from shared_cases import Probe, comparisons
 from shared_comparisons import check
 
@@ -56,12 +55,8 @@ def programs():
             $w buffer<int,{small}>;$w->construct_next(3);$w->construct_next(4);
             $a Box<int>={{big:$v,small:$w}};echo probe<int>($a);
         """
-        reason = 'plan.record_provider' if sum(widths) > 2048 else None
-        probe = Probe(name, f'return {target}<T>($a);', '12', shared_error=reason)
+        probe = Probe(name, f'return {target}<T>($a);', '12')
         for case in comparisons('relay', source, [probe], parameters='Box<T> $a', main=main):
-            # A concrete caller still needs the shared middle body and its frame.
-            if name == 'forward_over' and case.mode != 'shared':
-                case = replace(case, reason=reason, instance='middle<V=int64>')
             yield case, (widths,)
             # The same shared definition must serve both layouts in either demand order.
             if name in ('unequal', 'forward') and case.mode == 'shared':
@@ -86,17 +81,46 @@ def calls(ir, name):
     return [args.split(', ') for args in re.findall(rf'call i64 @fn_g\.{name}\(([^)]*)\)', ir)]
 
 
+def scratch_slots(body, widths):
+    """Trace stack aliases and staged offsets to their backing, including disjoint reuse."""
+    slots = {}
+    aliases = dict(re.findall(r'(%[-.\w]+) = getelementptr i8, ptr (%[-.\w]+), i64 0', body))
+    for slot, fixed, size in re.findall(r'(%[-.\w]+) = alloca (?:\[(\d+) x i8\]|i8, i64 ([-.%\w]+)), align 8', body):
+        if slot != '%frame.backing':
+            slots[slot] = int(fixed or size) if fixed or size.isdigit() else widths[size]
+    if '%frame.owner' not in body:
+        return slots, aliases
+    if body.count(' = alloca i8, i64 %frame.local, align 8') != 1:
+        raise AssertionError('Expected one shared backing')
+    previous = '0'
+    for name, width in re.findall(r'%frame\.(\w+)\.padded = add i64 (%[-.\w]+), 7', body):
+        base = f'%frame.{name}'
+        members = re.findall(rf'(%\w+)\.offset = add i64 {re.escape(previous)}, 0', body)
+        if '%' + name not in members or not all(line in body for line in (
+            f'{base}.aligned = and i64 {base}.padded, -8',
+            f'{base}.end = add i64 {previous}, {base}.aligned',
+        )):
+            raise AssertionError(f'Invalid offset for {name}')
+        for member in members:
+            if f'{member} = call ptr @element.scratch(ptr %frame.owner, i64 %frame.bytes, i64 {member}.offset)' not in body:
+                raise AssertionError(f'Missing acquisition for {member}')
+            aliases[member] = '%' + name
+        slots['%' + name] = widths[width]
+        previous = base + '.end'
+    if previous == '0' or f', i64 {previous}, i64 0' not in body:
+        raise AssertionError('Incomplete backing size')
+    return slots, aliases
+
+
 def verify_arguments(body, target, bindings, descriptors, expected):
     widths = {}
     for local, formal in re.findall(r'(%[-.\w]+) = load i64, (ptr %[-.\w]+),', body):
         if bindings.get(formal) in descriptors:
             widths[local] = descriptors[bindings[formal]]
-    slots = {}
-    for slot, fixed, size in re.findall(r'(%[-.\w]+) = alloca (?:\[(\d+) x i8\]|i8, i64 ([-.%\w]+)), align 8', body):
-        slots['ptr ' + slot] = int(fixed or size) if fixed or size.isdigit() else widths[size]
+    slots, aliases = scratch_slots(body, widths)
     call, = calls(body, target)
     # Field inputs immediately precede the indirect int result.
-    fields = call[-3:-1]
+    fields = [aliases.get(arg[4:], arg[4:]) for arg in call[-3:-1]]
     if len(set(fields)) != 2 or set(fields) != slots.keys() or tuple(slots[f] for f in fields) != expected:
         raise AssertionError(f'Expected independent {target} widths {expected}, got {fields} in {slots}')
 
@@ -124,14 +148,6 @@ def verify_widths(folder, frames, name):
         print(f'  {expected[0]} + {expected[1]} = {sum(expected)} bytes')
 
 
-def verify_excess(folder, sdk, case, widths):
-    error = diagnostic(folder, sdk, case.source)
-    parts = (f'Unavailable descriptor for {case.instance}', f'{sum(widths)} bytes', '2048-byte shared frame',
-             '(plan.record_provider at ')
-    if not all(part in error for part in parts) or any(folder.rglob('*.ll')):
-        raise AssertionError(f'Expected a concrete frame overflow before emission, got {error}')
-
-
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', required=True, type=Path)
@@ -146,9 +162,6 @@ if __name__ == '__main__':
     for case, frames in selected:
         print(case.name, case.mode, flush=True)
         with TemporaryDirectory(prefix='shared-widths-') as tmp:
-            if case.reason:
-                verify_excess(Path(tmp), args.sdk.resolve(), case, frames[0])
-                continue
             check(Path(tmp), args.sdk.resolve(), case, probe_only=True)
             if case.shared_count:
                 verify_widths(Path(tmp), frames, case.name)

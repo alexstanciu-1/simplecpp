@@ -262,9 +262,9 @@ IR;
 	}
 
 	/** Allocate only when the reached acquisition cannot use its reserved stack slot. */
-	private function scratch_storage(): string
+	private function replacement_storage(): string
 	{
-		$name = '@element.scratch';
+		$name = '@element.replace.scratch';
 		if (isset($this->globals[$name])) return $name;
 		$allocate = $this->external('allocate');
 		$release = $this->external('release');
@@ -294,10 +294,63 @@ IR;
 		return $name;
 	}
 
+	/** A null cache has not attempted allocation. The cache's own address records a failed attempt
+	 * so a handler or finalizer cannot allocate a second time during the same invocation. */
+	private function scratch_storage(): string
+	{
+		$name = '@element.scratch';
+		if (isset($this->globals[$name])) return $name;
+		$allocate = $this->external('allocate');
+		$this->globals[$name] = <<<IR
+define internal ptr $name(ptr %owner, i64 %bytes, i64 %offset) {
+entry:
+  %invalid = icmp eq i64 %bytes, 0
+  br i1 %invalid, label %fail, label %lookup
+lookup:
+  %cached = load ptr, ptr %owner
+  %empty = icmp eq ptr %cached, null
+  br i1 %empty, label %allocate, label %check
+check:
+  %unavailable = icmp eq ptr %cached, %owner
+  br i1 %unavailable, label %fail, label %ready
+allocate:
+  %heap = call $allocate(i64 %bytes)
+  %failed = icmp eq ptr %heap, null
+  %result = select i1 %failed, ptr %owner, ptr %heap
+  store ptr %result, ptr %owner
+  br i1 %failed, label %fail, label %publish
+publish:
+  br label %ready
+ready:
+  %base = phi ptr [ %cached, %check ], [ %heap, %publish ]
+  %slot = getelementptr i8, ptr %base, i64 %offset
+  ret ptr %slot
+fail:
+  ret ptr null
+}
+
+IR;
+		return $name;
+	}
+
+	/** Payload cleanup has completed before the shared delivery block releases its backing. */
+	private function release_scratch(): string
+	{
+		if (!$this->function->scratch_frame?->stages) return '';
+		$release = $this->external('release');
+		return "  %frame.final = load ptr, ptr %frame.owner\n"
+			. "  %frame.empty = icmp eq ptr %frame.final, null\n"
+			. "  %frame.failed = icmp eq ptr %frame.final, %frame.owner\n"
+			. "  %frame.inactive = or i1 %frame.failed, %frame.empty\n"
+			. "  %frame.borrowed = or i1 %frame.stack, %frame.inactive\n"
+			. "  br i1 %frame.borrowed, label %frame.done, label %frame.release\nframe.release:\n"
+			. "  call $release(ptr %frame.final)\n  br label %frame.done\nframe.done:\n";
+	}
+
 	/** Enter the fresh acquisition after its operands are available. */
 	private function acquire_scratch(string $slot, string $stage): string
 	{
-		return "  $slot = call ptr $stage(ptr $slot.backing, i64 $slot.width, i1 $slot.stack)\n"
+		return "  $slot = call ptr $stage(ptr %frame.owner, i64 %frame.bytes, i64 $slot.offset)\n"
 			. "  $slot.ready = icmp ne ptr $slot, null\n" . $this->guard("$slot.ready", 'allocation_failed');
 	}
 
@@ -335,7 +388,7 @@ IR;
 	{
 		if (isset($this->globals['compound'])) return;
 		$dense = $this->buffer_ops(null);
-		$scratch = $this->scratch_storage();
+		$scratch = $this->replacement_storage();
 		$exchange = $this->exchange_element();
 		$limit = Generic_Capabilities::FRAME_BYTES;
 		$this->globals['compound'] = <<<IR

@@ -44,7 +44,7 @@ if ($sequence === 'width') {
 			. 'function probe<T>(Box<T> $a):int where T:Integer {return leaf<T>($a);}';
 		// Each buffer needs its int64 elements and an aligned trailing tag.
 		$widths[$source] = [8 * ($x + 1), 8 * ($y + 1)];
-		$changes[] = [$source, $main, array_sum($widths[$source]) > 2048 ? 'plan.record_provider' : null];
+		$changes[] = [$source, $main, null];
 	}
 } elseif ($sequence === 'scale') {
 	$short = $model . '$n=0;' . str_repeat('$n+=(int)$a->nodes[0];', 2) . 'return $n;}';

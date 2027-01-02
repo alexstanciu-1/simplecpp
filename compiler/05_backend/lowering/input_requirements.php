@@ -163,7 +163,8 @@ trait Input_Requirements
 	{
 		// Only direct field copies have a single acquisition immediately followed by a guard.
 		// Construction, selection and pending delivery retain their independent reservations.
-		if ($copy instanceof ast_name_expression && !$this->scratch->new_backing($type, $local)) return true;
+		$acquired = $copy instanceof ast_name_expression;
+		if ($acquired && !$this->scratch->new_backing($type, $local)) return true;
 		foreach ($type->declaration->fields as $field) {
 			$member = $field->type_def();
 			// Named locals, argument snapshots and replacement all acquire the same fields.
@@ -176,7 +177,7 @@ trait Input_Requirements
 				if ($slot === null) return false;
 				$this->record->snapshot($slot);
 			}
-			$this->record->backing($member, $this->binders);
+			$this->record->backing($member, $this->binders, $acquired);
 			$this->scratch->reserve();
 		}
 		return true;

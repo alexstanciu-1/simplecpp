@@ -245,7 +245,7 @@ final class lowered_element implements lowered_operation
 		$step->staged_result = ($step->action === element_action::copy) && isset($body->staged_storage[$to->name]);
 		if (($body->signature->projections[$provider->name]->kind ?? null) === generic_projection::delivery)
 		{
-			if (($step->action !== element_action::copy) || $step->staged_result) {
+			if ($step->action !== element_action::copy) {
 				throw new \LogicException('Unqualified projected delivery');
 			}
 			$step->delivery_element = $body->signature->companions[$provider->name]
@@ -640,7 +640,10 @@ trait Lowered_Elements
 			if (!$retained) {
 				$this->function->forwarded_storage[$slot->name] = $descriptor;
 			}
-			if ($plan?->frame->staged || $staged_iteration)
+			if (!$retained && $value->projection !== projected_delivery::whole_row && $plan?->record?->staged_snapshot($descriptor)) {
+				$this->function->reserve_staged_storage($slot);
+			}
+			elseif ($plan?->frame->staged || $staged_iteration)
 			{
 				$named = ($value::class === ast_name_expression::class) || ($value::class === ast_call_expression::class);
 				if ((($this->body_projections[$descriptor]->kind ?? null) !== generic_projection::element)

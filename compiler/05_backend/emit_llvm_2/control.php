@@ -154,14 +154,7 @@ trait Llvm2_Control
 				if ($id !== ($fn->forwarded_storage[$place->name] ?? null) || $staged !== isset($fn->staged_storage[$place->name])) {
 					throw new \LogicException("Stale scratch slot $place->name");
 				}
-				if ($staged) {
-					$slot = "%$place->name";
-					$text .= "  $slot.width = load i64, ptr %$id, align 8\n"
-						. "  $slot.stack = icmp ule i64 $slot.width, $limit\n"
-						. "  $slot.stackwidth = select i1 $slot.stack, i64 $slot.width, i64 0\n"
-						. "  $slot.backing = alloca i8, i64 $slot.stackwidth, align 8\n";
-					continue;
-				}
+				if ($staged) continue;
 				if ($dynamic) {
 					// Caller qualification bounds the physical stride. Reserve once outside any source loop.
 					$text .= "  %$place->name.width = load i64, ptr %$id, align 8\n";
@@ -300,7 +293,7 @@ trait Llvm2_Control
 		if ($open) $text .= $this->leave($fn->fallthrough);
 		$terminal = $fn->signature->async ? $this->word_frame_terminal() : null;
 		return $prologue . $this->callback_places . $text
-			. ($this->entry ? $this->reporter() : $this->delivery->finish($terminal)) . "}\n"
+			. ($this->entry ? $this->reporter() : $this->delivery->finish($terminal, $this->release_scratch())) . "}\n"
 			. ($direct_task ? $this->word_frame_destroy() : '');
 	}
 }

@@ -53,17 +53,15 @@ trait Llvm2_Calls
 		elseif ($word_result) {
 			$publish = "  store {i64, i64} $call, ptr $id\n";
 		}
-		$rollback = '';
 		if ($step->staged_result !== ($this->function->scratch_frame?->staged($step->result) ?? false)) {
 			throw new \LogicException('Stale call scratch reservation');
 		}
 		if ($step->staged_result) {
 			$stage = $this->scratch_storage();
 			$load .= $this->acquire_scratch($id, $stage);
-			$rollback = "  call void $stage.release(ptr $id, i1 $id.stack)\n";
 		}
 		return $load . "  $call = call " . $this->signature($s, $args, $out, $target) . "$inline\n" . $layout->check($call)
 			. "  br i1 $call.failed, label %$label.fail, label %$label.ok\n$label.fail:\n"
-			. $rollback . $this->propagate($layout->state($call)) . "$label.ok:\n" . $publish . ($word_result ? '' : $layout->read($call, $step->result));
+			. $this->propagate($layout->state($call)) . "$label.ok:\n" . $publish . ($word_result ? '' : $layout->read($call, $step->result));
 	}
 }

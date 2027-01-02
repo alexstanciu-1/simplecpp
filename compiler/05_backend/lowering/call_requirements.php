@@ -433,9 +433,12 @@ trait Call_Requirements
 				}
 				if ($mode === passing_mode::reference && $arg instanceof ast_field_expression
 					&& $arg->receiver instanceof ast_this_expression) $this->record->write_receiver();
-				if ($mode === passing_mode::reference && $arg->type_def() instanceof generic_parameter_type
-					&& $arg instanceof ast_name_expression && $arg->local_binding() instanceof ast_parameter_declaration)
-					$this->write_parameter($arg->local_binding());
+				if ($arg->type_def() instanceof generic_parameter_type && $arg instanceof ast_name_expression
+					&& ($input = $arg->local_binding()) instanceof ast_parameter_declaration) {
+					if ($mode === passing_mode::reference) $this->write_parameter($input);
+					elseif ($mode === passing_mode::value && !$arg->type_def()->promises(Generic_Capabilities::INTEGER))
+						$this->record->backing($arg->type_def(), $this->binders, acquired: true);
+				}
 				if ($mode === passing_mode::value && $arg instanceof ast_ownership_expression
 					&& $arg->transfer === move_postcondition::unavailable && $arg->type_def() instanceof generic_parameter_type
 					&& $arg->type_def()->promises(Generic_Capabilities::INTEGER)) $arg = $arg->operand;

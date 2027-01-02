@@ -528,7 +528,8 @@ IR;
 		}
 		if ($step->delivery_element !== null) {
 			$element = $step->delivery_element;
-			return $this->sparse_status($id, "call i64 %$d(ptr %$element, ptr $to, ptr $from)");
+			$before = $step->staged_result ? $this->acquire_scratch($to, $this->scratch_storage()) : '';
+			return $before . $this->sparse_status($id, "call i64 %$d(ptr %$element, ptr $to, ptr $from)");
 		}
 		$count = $op === physical_operation::acquire ? ', i64 1' : '';
 		if ($binding->role === descriptor_role::element) {
@@ -536,15 +537,9 @@ IR;
 			$call = $this->bound_call($descriptor, $op);
 			return "  $id.ok = call i1 {$call}ptr $to, ptr $from$count)\n" . $this->guard("$id.ok", 'allocation_failed');
 		}
-		$before = $after = '';
-		if ($step->staged_result) {
-			$stage = $this->scratch_storage();
-			$before = $this->acquire_scratch($to, $stage);
-			$after = "  $id.failed = select i1 $id.ok, ptr null, ptr $to\n"
-				. "  call void $stage.release(ptr $id.failed, i1 $to.stack)\n";
-		}
+		$before = $step->staged_result ? $this->acquire_scratch($to, $this->scratch_storage()) : '';
 		$call = $before . self::callback($d, $id, $op) . "  $id.ok = call i1 $id.fn(ptr %$d, ptr $to, ptr $from$count)\n"
-			. $after . $this->guard("$id.ok", 'allocation_failed');
+			. $this->guard("$id.ok", 'allocation_failed');
 		if ($step->member === null) return $call;
 		$label = substr($id, 1);
 		return "  $id.mode = getelementptr {i64, i1}, ptr %$step->member, i32 0, i32 1\n"

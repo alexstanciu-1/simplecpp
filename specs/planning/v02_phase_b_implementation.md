@@ -178,3 +178,9 @@ Separated the inline buffer owner limit from shared scratch accounting in resolu
 ## BP03.2 · Backing identity
 
 Lowering now groups staged slots by cleanup-proven backing identity and records a reverse index for the final commit check. Independent descriptors may use different widths. The destination fixture rejected duplicate assignments and simultaneous source and destination aliases and accepted separate backings. Shared reversed (24 + 1032) and exact fit (1032 + 1016) verified on the existing allocator. Source publication was refreshed with scpp_compiler_publication for the direct PHP test. Strict inventories and sixty signatures passed.
+
+## BP03.3 · One invocation backing
+
+Only complete cohorts with independent guarded acquisitions qualify for dynamic sizing. Other copies keep their static or joint reservations, including whole-row construction. Each group charges its widest member after checked alignment. The first reached acquisition obtains the overflow backing. Failed attempts are cached through handlers and finalizers. The common return block releases the backing after owned payload cleanup.
+
+The allocation trace observed zero heap calls at 2048, exactly one allocation and release at 2056 through a loop and finally, and one failed attempt with no release on allocation failure. Reversed inputs used 1056 bytes, the forwarded 2064-byte case and inline_over executed shared, and seven retained width edits verified fourteen units. Staged RuntimeHash::put now accepts the 4120-byte row. Both 136 and 4120 executed shared. Explicit specialization of the outer merge also passed. All six acquisition or copy failures preserved the prior destination through finally. These nine executions passed opt-18 and Valgrind. The inline owner cap is unchanged. Strict gates and sixty signature controls passed.

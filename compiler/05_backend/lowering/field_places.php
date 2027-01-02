@@ -338,6 +338,7 @@ trait Lowered_Field_Places
 		$to = $this->function->place('element');
 		$d = $this->descriptor_for($type);
 		$this->function->forwarded_storage[$to->name] = $d;
+		if ($this->function->signature->shared?->record?->staged_snapshot($d)) $this->function->reserve_staged_storage($to);
 		$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $to, $from, $d);
 		$this->guard_element($to, $d);
 		$this->function->allow_scratch_reuse($to);

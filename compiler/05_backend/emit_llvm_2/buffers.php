@@ -805,7 +805,6 @@ IR;
 			. "  br label %$label.checked\n$label.checked:\n"
 			. "  $id.state = phi i64 [$id.decoded, %$label.decode], [$id.copy.state, %$label.direct]\n"
 			. "  $id.ok = icmp eq i64 $id.state, 0\n  br i1 $id.ok, label %$label.done, label %$label.fail\n$label.fail:\n"
-			. ($scratch !== null ? "  call void $scratch.release(ptr $output, i1 $output.stack)\n" : '')
 			. $this->propagate("$id.state") . "$label.done:\n";
 	}
 }

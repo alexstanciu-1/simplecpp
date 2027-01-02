@@ -24,7 +24,7 @@ trait Llvm2_Storage
 		if (($fn->signature->shared || $fn->lexical_storage) && $frame->reserved > Generic_Capabilities::FRAME_BYTES) {
 			throw new \LogicException('Unqualified shared scratch frame');
 		}
-		$text = '';
+		$text = $this->staged_scratch($frame);
 		$remaining = $frame->reused;
 		foreach ($frame->groups as $backing => [$widths, $members]) {
 			if ((count($members) < 2) || !$widths) {
@@ -58,6 +58,54 @@ trait Llvm2_Storage
 			throw new \LogicException('Unbound reusable scratch slot');
 		}
 		return $text;
+	}
+
+	/** Reserve aligned offsets once. Bounded descriptor widths make every padded prefix sum representable. */
+	private function staged_scratch(scratch_frame $frame): string
+	{
+		if (!$frame->stages) return '';
+		$limit = (intdiv(PHP_INT_MAX, count($frame->stages)) & -8);
+		$budget = Generic_Capabilities::FRAME_BYTES - $frame->reserved;
+		$text = '';
+		$total = '0';
+		$valid = 'true';
+		$widths = [];
+		foreach ($frame->stages as $backing => $members) {
+			$base = "%frame.$backing";
+			$width = '0';
+			foreach (array_unique($members) as $name => $descriptor) {
+				if (!isset($widths[$descriptor])) {
+					$input = "%$name.width";
+					$text .= "  $input = load i64, ptr %$descriptor, align 8\n"
+						. "  $input.fits = icmp ule i64 $input, $limit\n"
+						. "  $input.valid = and i1 $valid, $input.fits\n";
+					$valid = "$input.valid";
+					$widths[$descriptor] = $input;
+				}
+				$input = $widths[$descriptor];
+				if ($width === '0') $width = $input;
+				else {
+					$text .= "  %$name.wider = icmp ugt i64 $input, $width\n"
+						. "  %$name.max = select i1 %$name.wider, i64 $input, i64 $width\n";
+					$width = "%$name.max";
+				}
+			}
+			foreach ($members as $name => $descriptor) {
+				if (!$frame->staged($name) || $frame->slots[$name][0] !== $descriptor)
+					throw new \LogicException("Stale staged descriptor $name");
+				$text .= "  %$name.offset = add i64 $total, 0\n";
+			}
+			$text .= "  $base.padded = add i64 $width, 7\n"
+				. "  $base.aligned = and i64 $base.padded, -8\n"
+				. "  $base.end = add i64 $total, $base.aligned\n";
+			$total = "$base.end";
+		}
+		return $text . "  %frame.bytes = select i1 $valid, i64 $total, i64 0\n"
+			. "  %frame.stack = icmp ule i64 %frame.bytes, $budget\n"
+			. "  %frame.local = select i1 %frame.stack, i64 %frame.bytes, i64 0\n"
+			. "  %frame.backing = alloca i8, i64 %frame.local, align 8\n"
+			. "  %frame.initial = select i1 %frame.stack, ptr %frame.backing, ptr null\n"
+			. "  %frame.owner = alloca ptr, align 8\n  store ptr %frame.initial, ptr %frame.owner\n";
 	}
 
 	/** The final frame must still contain the independent reservation selected at acquisition. */
