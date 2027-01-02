@@ -1,0 +1,120 @@
+# Phase B · Generic operations and physical delivery
+
+Doc Status: planning
+
+Branch `codex/compiler-stage-skeleton` starts this work at `ef8009f98`. PHS, Runtime 2 and LLVM 2 are the sole qualification path. This plan tracks the Phase B handoff and its 62 criteria. The native port and detached backing for invalidated borrows remain deferred.
+
+## Ownership and sequence
+
+A owns semantic preparation and dependency publication. B owns physical selection, delivery and lifetime. C owns LLVM encoding and differential and retained tests. The integrator reviews across boundaries, runs independent gates and commits one verified increment at a time. Paths below are relative to compiler/04_analyze/prepare, compiler/05_backend/lowering, compiler/05_backend/emit_llvm_2 and compiler/tests. Keep facts on existing occurrences, settle physical demands once and verify caller and callee mappings before emission.
+
+| Increment | Files and decision | Required evidence before advancing |
+|---|---|---|
+| B00 | phase_b/{support,borrows,boundaries,controls,visibility_cost}.py and traversal.php | Freeze SDK, 16-case replay, edit instrumentation, timing controls and acceptance inventory |
+| BP01.1 | storage_origin.php, storage_dependency.php, storage_stability.php, 03_parse/structures/common.php | Same scalar stability proof for concrete and constrained updates, exact type and negative controls |
+| BP01.2 | prepare.php, arguments.php, physical_selection.php, physical_destination.php, calls.php | F.2 and F.5 store 11 at the original address across modes |
+| BP01.3 | storage_effects.php, storage_stability.php, 03_parse/structures/functions.php, call_requirements.php | F.4 A–C, F, later arguments and alias rejection including D. E can remain conservative |
+| BP01.4 | cleanup.php, exact_ownership.php, storage_call_edits.py and scoped borrow fixtures | Exceptional mutation, invalidating edit and recovery, B07.A–G including reentrant replacement |
+| BP02.1 | types/resolution.php, prepare.php, carrier providers | Inventory all Integer widths and execute result<int16> |
+| BP02.2 | semantic_requirements.php, generics.php, shared_generics.php, generic_requirements.php | Infer private structural obligations and validate exported guarantees through substitution and edits |
+| BP02.3 | operation_requirements.php, storage_requirements.php, carriers.php, signatures.php, LLVM storage.php | Direct, named and selected inputs, locals and results for nullable and checked T |
+| BP02.4 | physical_resolver.php, cleanup.php, shared_carrier_boundaries.py, shared_result_edits.php | Present zero, absence, errors, managed rollback, checked extraction, prohibited nesting, installed recovery |
+| BP03.1 | generics.php, signature_requirements.php, record_projection.php, scratch_requirements.php | Separate owner limits from aligned frame demand and compare planned and emitted storage |
+| BP03.2 | projection_binding.php, scratch_frame.php, scalar_ir.php | Unequal descriptors, lifetime reuse, unpaired and simultaneous demand |
+| BP03.3 | scratch.php, function.php, LLVM storage.php and control.php | Fixed and dynamic regions share one plan. 2048 bytes inclusive on stack, 2056 spills once, checked arithmetic and failure |
+| BP03.4 | cleanup.php, LLVM composition.php, shared_frame_*.py, runtime_2/hash_checks.py | Loops, pending results, unwind, 136 and 4120 byte staging, allocation counts and cost |
+| BP04.1 | physical_binding.php, physical_resolver.php, calls.php | Common binding contract with typed call binding and supplied route. Preserve direct calls |
+| BP04.2 | arguments.php, shared_generics.php, generic_requirements.php, generic_planning.php | Demand propagation by declaration and canonical substitution, permuted and repeated binders |
+| BP04.3 | adapters.php, calls.php, signatures.php, LLVM calls.php and signatures.php | One shared calculate, two typed twice implementations, 4 and 260, exact references and failure cleanup |
+| BP04.4 | policy.py, shared_call_edits.php, shared_signatures.py | Last demand, marker and ABI changes, retained/fresh recovery, callback and collection permutations |
+| Qualification | BQ01–06 | Compare modes and named/inline forms, traversal counts, check/build agreement, immutable installed consumers and measured costs. Report every criterion |
+
+Use focused local tests with Xdebug off. Check generated IR with opt-18 and actual output and cleanup. Exercise failure, deletion and repair against a fresh build. Include builder move, Integer output, grant scheduling, SDK identity, JSON defaults, terminal arguments and forwarded results. Run sustained measurements, default ctest -j24 and full shared/storage matrices on dev002. Preserve explicit specialization and all valid existing physical mappings.
+
+## B00 evidence
+
+Local PHP 8.5.7, staged numeric SDK, shared visibility, Linux x86-64. The frozen local copy is /tmp/bp00/sdk. The dev002 copy is phase-b.mr0XSd84/baseline under the qualification account. Existing preparation_cost.php on dev002 PHP 8.5.12 produced five medians of 0.661, 0.656, 0.649, 0.658 and 0.646 ms, with 21,831,832 bytes process peak.
+
+New visibility_cost.py --sdk baseline uses separate helper and caller units, Release, cli_argc and a comment-only caller edit. One baseline run per profile follows. Process time includes startup and is the median of 11 executions. These samples establish controls only.
+
+| Profile | Cold ms | Edit ms | Peak KiB | Executable bytes | Process ms |
+|---|---:|---:|---:|---:|---:|
+| Visible | 536.25 | 365.38 | 86784 | 16040 | 0.663 |
+| Hidden | 576.04 | 366.52 | 86784 | 20800 | 0.800 |
+| Explicit | 553.06 | 360.84 | 87040 | 20656 | 0.621 |
+| Concrete | 577.06 | 361.48 | 87040 | 20544 | 0.692 |
+
+## Acceptance ledger
+
+The reviewed Phase B requirements supply the identifiers and source rules. Only verified evidence closes an item.
+
+| ID | Source rule | Disposition |
+|---|---|---|
+| B01.A | Adding an unused generic parameter to an eligible function preserves concrete behavior. | Open |
+| B01.B | Concrete operations remain independent of unrelated generic work in the same body. | Open |
+| B01.C | Determine legality locally from concrete facts or declared and derived capabilities, even for an uncalled body. | Open |
+| B02.A | Two operands of the same Integer binder calculate in T for addition. Restore its width before any enclosing conversion. | Open |
+| B02.B | Adding T and the canonical int word in either order calculates in int. Apply the declared return or destination conversion afterwards. | Open |
+| B02.C | Independent Integer binders provide no common addition domain. | Open |
+| B02.D | Propagate conversion requirements through generic forwarding. | Open |
+| B03.A | Use known concrete representations inside generic functions. | Open |
+| B03.B | Select the implementation per operation and operand, including mixed expressions. | Open |
+| B03.C | Apply the same rule to collection access, result delivery and lifetime. | Open |
+| B04.A | Use common semantic preparation for ordinary, shared and mixed bodies. | Open |
+| B04.B | Prepare each unchanged generic body once while its semantic dependencies remain valid. | Open |
+| B04.C | Propagate transitive requirements through recorded dependencies and binder mappings. | Open |
+| B04.D | Settle the physical convention from recorded occurrences without a second semantic traversal. | Open |
+| B05.A | Preserve written argument order while binding named arguments and defaults to declared parameters. | Open |
+| B05.B | Represent an omitted physical input explicitly. | Open |
+| B05.C | Preserve evaluation and lifetime for unused arguments. | Open |
+| B05.D | Forward values and their required descriptors according to the callee's binder mapping. | Open |
+| B05.E | Allow one source parameter to supply multiple physical inputs. | Open |
+| B06.A | Accept equivalent local and inline producers. | Open |
+| B06.B | Deliver indexed, field and nested projected values directly. | Open |
+| B06.C | Preserve lazy selection through delivery. | Open |
+| B06.D | Permit direct assignment to a compatible destination. | Open |
+| B06.E | Compose nested calls within applicable resource limits. | Open |
+| B06.F | Justify restrictions by source semantics, ownership, stability or resource limits. | Open |
+| B07.A | Preserve value semantics for inline records and their managed fields. | Open |
+| B07.B | Preserve shared object identity when copying a handle. | Open |
+| B07.C | Preserve writable references and safe self-assignment. | Open |
+| B07.D | Establish the returned value's lifetime before releasing its source. | Open |
+| B07.E | Clean up partially evaluated calls and exceptional exits. | Open |
+| B07.F | Preserve the exact borrowed location through its last use. Accept stable borrows and reject invalidation or unresolved safety. | Open |
+| B07.G | Preserve replacement semantics through destructor re-entry. | Open |
+| B08.A | Preserve element semantics through collection access, local storage and return. | Open |
+| B08.B | Check nested collection capabilities recursively. | Open |
+| B08.C | Support nullable payloads over eligible binders across locals, arguments, returns and forwarding. | Open |
+| B08.D | Support checked results over eligible binders with independent success and error states. | Open |
+| B08.E | Require key capabilities independently from value storage. | Open |
+| B09.A | Reuse temporary storage across completed sequential operations. | Open |
+| B09.B | Provide independent storage for simultaneous snapshots. | Open |
+| B09.C | Reuse storage across disjoint lexical scopes after cleanup. | Open |
+| B09.D | Charge aligned physical widths jointly, including fixed costs. | Open |
+| B09.E | Preserve live storage on normal and exceptional paths. | Open |
+| B09.F | v0.2 option D, subject to performance qualification. Keep shared scratch on the stack through 2,048 bytes. Use one heap allocation per invocation when additional backing is required. | Open |
+| B10.A | Share authored generic implementations by default. | Open |
+| B10.B | Honor an eligible declaration's explicit `#[Specialize]` request. | Open |
+| B10.C | Preserve semantic admission and behavior across implementation policies. | Open |
+| B10.D | Never silently specialize when shared implementation selection fails. | Open |
+| B10.E | Keep optimizer visibility budgeted and independent of semantic admission. Qualify generic performance and investigate extending visibility to ordinary functions and methods in v0.2. | Open |
+| B10.F | v0.2 option B. Treat `#[Specialize]` as a contractual requirement. Supply a typed call adapter when a shared caller forwards a symbolic binding to a specialized callee. | Open |
+| B11.A | Preserve the published generic contract across source and installed libraries. | Open |
+| B11.B | Accept eligible consumer-defined types unknown when the library was built. | Open |
+| B11.C | Invalidate calls when semantic requirements change. | Open |
+| B11.D | Track physical and propagated requirements independently of signature text. | Open |
+| B11.E | Reconcile specialization and optimizer visibility after edits. | Open |
+| B11.F | Recover coherently from failed builds. | Open |
+| B12.A | Diagnose invalid source operations at the relevant expression or declaration. | Open |
+| B12.B | Distinguish unavailable concrete SDK support from invalid source. | Open |
+| B12.C | Supply generic implementations for advertised compositions. | Open |
+| B12.D | Establish physical implementation availability before emission. | Open |
+| B12.E | Treat failures after successful physical qualification as compiler defects. | Open |
+| B12.F | Automatically compare checking and building under identical source, target, SDK and policy inputs. | Open |
+| B12.G | Generate and execute an implementation completeness audit from advertised capabilities. | Open |
+
+## B00 replay
+
+Run python3 -B compiler/tests/phase_b/{controls,traversal,borrows,boundaries}.py separately with the frozen SDK path and --baseline for borrows. The original slice reproduced four executions, two intended rejections and ten gaps (six borrows, three carrier formations and one adapter). The broader borrow set matched all 21 baseline expectations. The 18 boundary checks included nine executions, eight check/build rejections and one build-only failure for explicit builder movement. Direct symbolic Integer output failed in both policies. Cast controls worked. Successful programs passed opt-18 verification.
+
+The two-to-100 call edit retained both generic publications. A bad body edit followed by repair matched fresh LLVM. Visit counts were 1/3/2 for twice and 1/2/2 for relay (statements, expressions, lookups). Convention attempts still need separate instrumentation. The existing 60-signature snapshot compared byte-for-byte equal.
