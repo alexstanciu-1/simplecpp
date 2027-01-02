@@ -17,6 +17,7 @@ trait Llvm2_Cooperative_Words
 	 * The authored scheduler resumes only one selected producer frame.
 	 * Stage 3 M14 share resume state handling across ordinary and generic tasks.
 	 */
+	#[Migrated('M14')]
 	#[Action('resume_frame')]
 	#[Consumes(Contract::LOWERED_IR)]
 	#[Produces(Contract::LLVM_IR)]
@@ -71,7 +72,7 @@ IR;
 		$this->word_frame_declarations();
 		$s = $this->function->signature;
 		$plan = $this->function->task_frame;
-		if (!$this->requirements->provides(Runtime_Requirements::COOPERATIVE_WORDS) || !$this->direct_word_task($s) || $plan === null) throw new \LogicException('Unqualified direct word task frame');
+		if (!$this->requirements->provides(Runtime_Requirements::COOPERATIVE_WORDS) || !$s->direct_word_task() || $plan === null) throw new \LogicException('Unqualified direct word task frame');
 		$name = $this->function_address($s);
 		$type = $this->word_frame_type();
 		$slots = array_column($plan->slots, 'kind');
@@ -257,13 +258,6 @@ IR;
 			. "  call void $schedule\n  ret void\ntask.resume.$resume:\n";
 	}
 
-	private function direct_word_task(scalar_signature $s): bool
-	{
-		return $s->async && (($s->output === 'i64' && !$s->task_slot)
-			|| ($s->direct_task_staging() && ($s->staged_task_scalar || $s->staged_task_record || $s->staged_task_collection || $s->staged_task_owner
-				|| in_array($s->output, ['unique', 'string', 'nullable_string', 'ir_bool_text', 'result_int64', 'result_string'], true))));
-	}
-
 	/** The wait bridge retires frames before returning its private status 2. */
 	private function word_wait_error(string $id, string $state): string
 	{
@@ -301,7 +295,7 @@ IR;
 				. "  br label %$label.continue\n$label.continue:\n";
 		}
 		$s = $step->callee;
-		if (!$this->direct_word_task($s) || $step->indirect !== null) {
+		if (!$s->direct_word_task() || $step->indirect !== null) {
 			throw new \LogicException('Unqualified async word call');
 		}
 		foreach ($s->owner_payloads as $index => $payload) {

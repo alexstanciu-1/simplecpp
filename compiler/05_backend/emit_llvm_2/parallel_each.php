@@ -26,25 +26,23 @@ IR;
 		return '%r2.each';
 	}
 
-	/**
-	 * The common lowering gives each batch an SSA temporary. Materialize its LLVM 2 storage once.
-	 * @param object[] $instructions Prepared operations, structured regions and cleanup edges.
-	 */
-	private function each_batch_places(array $instructions): string
+	/** @param scalar_place[] $batches Lowered in lexical allocation order. */
+	private function each_batch_places(array $batches /** array<string,scalar_place> */): string
 	{
 		$text = '';
-		foreach (Llvm_Structured::instructions($instructions) as $instruction) {
-			$step = $instruction instanceof lowered_cleanup_edge ? $instruction->step : $instruction;
-			if ($step instanceof lowered_batch_create) {
-				$type = $this->each_batch_storage();
-				$text .= "  %{$step->batch->name} = alloca $type, align 8\n";
-			}
+		foreach ($batches as $batch) {
+			$type = $this->each_batch_storage();
+			$text .= "  %$batch->name = alloca $type, align 8\n";
 		}
 		return $text;
 	}
 
+	/** Initialize only the worker batch storage published by this function. */
 	private function each_batch_create(lowered_batch_create $step): string
 	{
+		if (($this->function->batch_places[$step->batch->name] ?? null) !== $step->batch) {
+			throw new \LogicException('Unplanned worker batch storage');
+		}
 		$this->requirements->need(Runtime_Requirements::WORKER_BATCH);
 		$this->each_batch_storage();
 		return "  store %r2.each zeroinitializer, ptr %{$step->batch->name}, align 8\n";
@@ -186,6 +184,7 @@ IR;
 	 * Stage one worker thunk, its grants and value arguments in the batch job slot.
 	 * Stage 3 M14 preserve join snapshots for ordinary and generic batches.
 	 */
+	#[Migrated('M14')]
 	#[Action('batch_snapshot')]
 	#[Consumes(Contract::LOWERED_IR)]
 	#[Produces(Contract::LLVM_IR)]

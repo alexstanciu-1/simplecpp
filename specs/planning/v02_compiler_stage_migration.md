@@ -101,3 +101,7 @@ Preparation proves producer independence and lowering selects spare storage, map
 ### M13 Publish closure input origins and invocation-specific descriptors
 
 Preparation records lexical invocation. Lowering maps environment and reference operands separately and publishes captured callback targets. LLVM deduplicates entries. Seventeen callable edits matched fresh compilation and twelve LLVM units verified. Captured-reference and inferred reader probe printed 8.
+
+### M14 Publish worker batches and suspension storage while lowering
+
+Task frame construction defers references without rescanning the entire instruction list. Lowering registers batches and uses settled segment and unique transfer facts. Two nested batches preserved order. Timer and child guards, inline worker and unique generator probes passed, each executable printing 8. Capture edits and all signature controls passed.

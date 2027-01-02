@@ -205,8 +205,7 @@ trait Lowered_Parallel
 			if ($call instanceof ast_inline_job && $call->iteration !== null) {
 				$this->begin_flow();
 				$this->scoped(function () use ($batch, $output, $workers) {
-					$storage = $this->function->temporary_place('job_batch');
-					$this->function->instructions[] = new lowered_batch_create($storage);
+					$storage = $this->function->create_batch();
 					$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::job_batch, $storage);
 					++$this->next_guard;
 					$capped = false;
@@ -268,11 +267,11 @@ trait Lowered_Parallel
 		$grants = [];
 		$values = [];
 		foreach ($call->arguments as $i => $grant) {
-			if ($call instanceof ast_inline_job && $call->binding_kinds[$i] === 'each') {
+			if ($call instanceof ast_inline_job && $i === 0 && $call->iteration !== null) {
 				$values[] = $index;
 				continue;
 			}
-			if ($call instanceof ast_inline_job && $call->binding_kinds[$i] === 'value') {
+			if ($call instanceof ast_inline_job && !$call->receiver->parameters[$i]->type_def() instanceof segment_type) {
 				$values[] = $this->word_operand($grant->type_def(), $grant, value_conversion::identity);
 				continue;
 			}
@@ -321,11 +320,12 @@ trait Lowered_Parallel
 	private function inline_segment_worker(ast_inline_job $job, bool $caller_segment): scalar_signature
 	{
 		$lambda = $job->receiver;
-		if ($lambda->captures || array_diff($job->binding_kinds, ['read', 'write', 'value', 'each'])) Scalar_Lowering::unsupported($job);
+		if ($lambda->captures || count($lambda->parameters) !== count($job->arguments))
+			throw new \LogicException('Unsettled inline worker signature');
 		$name = 'Q_job_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures);
 		$count = count($lambda->parameters);
 		$types = [];
-		foreach ($job->binding_kinds as $i => $kind) if ($kind === 'read' || $kind === 'write') $types[$i] = 'segment';
+		foreach ($lambda->parameters as $i => $parameter) if ($parameter->type_def() instanceof segment_type) $types[$i] = 'segment';
 		$entry = new scalar_signature($name, array_fill(0, $count, 'value'), null, false, $types, caller_vector_segment: $caller_segment);
 		$worker = new self($this->signatures, $this->declarations, requirements: $this->requirements);
 		$this->function->closures[] = $worker->closure_body($lambda, $entry);

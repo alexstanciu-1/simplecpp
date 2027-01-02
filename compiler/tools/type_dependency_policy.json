@@ -19753,7 +19753,7 @@
                     "instanceof",
                     {
                         "record_type_definition": 4,
-                        "segment_type": 1
+                        "segment_type": 2
                     }
                 ],
                 [
@@ -24915,6 +24915,22 @@
                     "name",
                     {
                         "function": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/parallel.php",
+            "category": "physical",
+            "reason": "Worker parameters consume the settled segment type and the corresponding repetition grant.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/stage_publication.php",
+            "sites": [
+                [
+                    "Lowered_Parallel::inline_segment_worker",
+                    "instanceof",
+                    {
+                        "segment_type": 1
                     }
                 ]
             ]

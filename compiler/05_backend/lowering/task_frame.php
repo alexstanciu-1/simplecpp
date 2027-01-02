@@ -115,9 +115,15 @@ final class lowered_task_frame_plan
 			$buffer_records[$signature->output] = ['fields' => $fields,
 				'bytes' => array_sum(array_map(compact_buffer::bytes(...), $fields))];
 		}
-		$construction_slots = [];
+		// Slots must precede child handles. Retain only frame-relevant operations until offsets are known.
+		$construction_slots = $deferred = [];
 		foreach (self::operation_steps($body->instructions) as $step) {
 			$operation = $step instanceof lowered_cleanup_edge ? $step->step : $step;
+			if ($step instanceof lowered_projection || ($operation instanceof scalar_instruction
+				&& in_array($operation->op, [scalar_opcode::timer, scalar_opcode::await_child], true))) {
+				$deferred[] = $step;
+				continue;
+			}
 			if (!$operation instanceof lowered_owner_write || $operation->op !== owner_opcode::allocate
 				|| $operation->slot->type !== 'shared' || $operation->drop !== null || $operation->initial_value === null) continue;
 			$initial = $operation->initial_value;
@@ -203,7 +209,7 @@ final class lowered_task_frame_plan
 			};
 			$this->places[$place->name] = $this->add_slot($kind, $role, $bytes);
 		}
-		foreach (self::operation_steps($body->instructions) as $step) {
+		foreach ($deferred as $step) {
 			if ($step instanceof lowered_projection) {
 				if (isset($frame_records[$step->base->name])) {
 					// Resume and cancellation both address the saved result and its nested fields.
@@ -215,21 +221,24 @@ final class lowered_task_frame_plan
 					|| isset($this->output_projections[$step->base->name])) {
 					$this->output_projections[$step->result->name] = $step;
 				}
-			}
-			$edge = $step instanceof lowered_cleanup_edge ? $step : null;
-			$operation = $edge?->step ?? $step;
-			if (!$operation instanceof scalar_instruction
-				|| !in_array($operation->op, [scalar_opcode::timer, scalar_opcode::await_child], true)) continue;
-			$this->suspensions[spl_object_id($operation)] = [
-				'resume' => count($this->suspensions) + 1,
-				'child' => $operation->op === scalar_opcode::await_child ? $this->add_slot('ptr', 'awaited_child') : null,
-				'cleanup' => $edge?->suspension_actions() ?? [],
-			];
+			} else $this->add_suspension($step);
 		}
 		$this->size = physical_geometry::align($this->size, self::ALIGNMENT);
 	}
 
 	/** METHODS */
+	/** Child slots follow locals. Retain the exact cleanup edge attached to each suspension. */
+	private function add_suspension(scalar_instruction|lowered_cleanup_edge $step): void
+	{
+		$edge = $step instanceof lowered_cleanup_edge ? $step : null;
+		$operation = $edge?->step ?? $step;
+		$this->suspensions[spl_object_id($operation)] = [
+			'resume' => count($this->suspensions) + 1,
+			'child' => $operation->op === scalar_opcode::await_child ? $this->add_slot('ptr', 'awaited_child') : null,
+			'cleanup' => $edge?->suspension_actions() ?? [],
+		];
+	}
+
 	/** Use the same split scalar geometry for task captures and suspended locals. */
 	private function add_nullable_slot(string $kind, string $role, ?lowered_layout $layout): int
 	{

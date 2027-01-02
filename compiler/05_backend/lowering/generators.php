@@ -915,7 +915,7 @@ final class lowered_generator
 			return $this->owner_value($source, $conversion, $capture, $kind);
 		if ($source instanceof ast_ownership_expression && $source->operand instanceof ast_name_expression
 			&& $source->operand->local_binding() !== null) {
-			if ($kind === builtin_drop::unique && $source->operation === 'move')
+			if ($kind === builtin_drop::unique && $source->transfer === move_postcondition::empty_owner)
 				return $this->owner_value($source->operand, $conversion, $capture, $kind);
 			if ($kind === builtin_drop::weak && $source->operation === 'weak')
 				return $this->owner_value($source->operand, value_conversion::identity, $capture);
@@ -1104,7 +1104,7 @@ final class lowered_generator
 			|| $callee->has_receiver() || $callee->is_async || $callee->returns_reference || count($callee->parameters) !== 2
 			|| count($call->arguments) !== 2 || $callee->variadic_slot() !== null) return false;
 		foreach ($call->arguments as $written => $argument) {
-			if (!$argument instanceof ast_ownership_expression || $argument->operation !== 'move'
+			if (!$argument instanceof ast_ownership_expression || $argument->transfer !== move_postcondition::empty_owner
 				|| !$argument->operand instanceof ast_name_expression || $argument->operand->local_binding() !== $capture) continue;
 			$index = $call->named->slots[$written] ?? $written;
 			$owner = $callee->parameters[$index];

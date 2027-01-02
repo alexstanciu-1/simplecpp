@@ -415,8 +415,6 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) bool $caller_vector_segment = false;
 	/** Prepared fact: this call uses the installed worker batch operation. */
 	public private(set) bool $runtime_worker_batch = false;
-	/** Prepared fact: native entry point for a segment borrowed by a worker. */
-	public private(set) ?string $segment_borrow = null;
 	/** Prepared fact: checked dense columns selected for a hash grant. */
 	public private(set) ?structural_collection $segment_projection = null;
 
@@ -474,10 +472,9 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		return $this->lexical_root()->function_key($this->name);
 	}
 
-	public function settle_mt(string $operation, type_definition $type, ?string $segment_borrow = null, ?structural_collection $projection = null): void
+	public function settle_mt(string $operation, type_definition $type, ?structural_collection $projection = null): void
 	{
 		$this->mt_operation = $operation;
-		$this->segment_borrow = $segment_borrow;
 		$this->segment_projection = $projection;
 		$this->settle_value($type, null);
 	}
@@ -765,7 +762,6 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		$this->interface_dispatch = false;
 		$this->mt_operation = null;
 		$this->caller_vector_segment = $this->runtime_worker_batch = false;
-		$this->segment_borrow = null;
 		$this->segment_projection = null;
 		$this->cardinality = null;
 		$this->project_cardinality = false;

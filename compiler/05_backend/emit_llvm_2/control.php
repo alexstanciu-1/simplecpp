@@ -204,7 +204,7 @@ trait Llvm2_Control
 			};
 			$text .= "  %$place->name = alloca $type, align 8\n";
 		}
-		$prologue = $text . $this->each_batch_places($fn->instructions);
+		$prologue = $text . $this->each_batch_places($fn->batch_places);
 		$text = '';
 		if ($direct_task) $text .= $this->word_frame_dispatch();
 		$open = true;

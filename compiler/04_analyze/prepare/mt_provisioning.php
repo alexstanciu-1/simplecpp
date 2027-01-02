@@ -164,8 +164,7 @@ final class Mt_Provisioning
 			$range->settle_mt('segment', $type, projection: $key === null ? null : $projection);
 			return $type;
 		}
-		$installed = $container instanceof record_type_definition && $range->root()->type_availability->segment_storage;
-		if ($installed) {
+		if ($container instanceof record_type_definition && $range->root()->type_availability->segment_storage) {
 			// The published type grants each mode independently. Keep the actual owner for storage.
 			$container = Type_Resolution::published_collection($container);
 		}
@@ -186,9 +185,7 @@ final class Mt_Provisioning
 		if (!$expected->read_only) Readonly_Access::write($owner);
 		if (count($range->arguments) === 2) self::coordinates($range, $prepare);
 		else self::bounds($range, $prepare);
-		$borrow = $read_only ? $container->read_segment_borrow() : $container->write_segment_borrow();
-		if ($installed && $key === null) $borrow = '::scpp::mt::job::borrow_storage';
-		$range->settle_mt('segment', $expected, $borrow);
+		$range->settle_mt('segment', $expected);
 		return $expected;
 	}
 

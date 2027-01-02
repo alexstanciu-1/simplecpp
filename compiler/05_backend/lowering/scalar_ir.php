@@ -873,6 +873,14 @@ final class scalar_signature
 		return $this->owner_result_payload !== null && $this->return_origin === null;
 	}
 
+	/** A child and its producer must use the same cooperative status and staging protocol. */
+	public function direct_word_task(): bool
+	{
+		return $this->async && (($this->output === 'i64' && !$this->task_slot)
+			|| ($this->direct_task_staging() && ($this->staged_task_scalar || $this->staged_task_record || $this->staged_task_collection || $this->staged_task_owner
+				|| in_array($this->output, ['unique', 'string', 'nullable_string', 'ir_bool_text', 'result_int64', 'result_string'], true))));
+	}
+
 	/** Borrow a fresh caller slot until successful direct task completion. */
 	public function direct_task_staging(): bool
 	{
@@ -989,6 +997,8 @@ final class scalar_function implements Physical_Plan
 	private array $callback_targets /** array<string,true> */ = [];
 	/** @var list<scalar_function> Nested callable definitions owned by this body. */
 	public array $closures = [];
+	/** @var scalar_place[] Non-owning index of lexical job batches in creation order. */
+	public private(set) array $batch_places /** array<string,scalar_place> */ = [];
 	/** @var list<scalar_place> */
 	public array $places = [];
 	/** @var array<string,string> Forwarding storage with size and alignment supplied by the caller. */
@@ -1205,6 +1215,15 @@ final class scalar_function implements Physical_Plan
 		else $this->store($target, $value);
 		$member = array_search($field, array_keys($this->layouts[$base->type]->fields), true);
 		$this->store($this->field($base, lowered_layout::UNION_ACTIVE), $member);
+	}
+
+	/** Register prologue storage while appending the only initialization of the batch. */
+	public function create_batch(): scalar_place
+	{
+		$batch = $this->temporary_place('job_batch');
+		$this->batch_places[$batch->name] = $batch;
+		$this->instructions[] = new lowered_batch_create($batch);
+		return $batch;
 	}
 
 	public function temporary_place(string $type): scalar_place
