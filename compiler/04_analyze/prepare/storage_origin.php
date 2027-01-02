@@ -61,7 +61,7 @@ final class Storage_Origin
 	/** @return \Generator<int,ast_field_expression> Include fields selected before a continued write in an arm. */
 	public static function selected_fields(ast_expression $target): \Generator
 	{
-		foreach (Preparation::destination_leaves($target) as $leaf) {
+		foreach (Semantic_Destination::leaves($target) as $leaf) {
 			if ($leaf instanceof ast_field_expression) yield $leaf;
 			elseif ($leaf instanceof ast_index_expression) {
 				if (($field = self::indexed_field($leaf->receiver)) !== null) yield $field;

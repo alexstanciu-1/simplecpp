@@ -13,6 +13,13 @@ $source = <<<'PHS'
 struct Point {public int $x;}
 class Owner {public int $x;}
 class Rows {public vector<Point> $items;}
+function appendPoint():void {
+    $items vector<Point>=[];
+    $n=1;
+    $x Point;
+    $x->x=$n;
+    $items[]=$x;
+}
 function selected(Rows $rows, Owner $owner):void {
     $owner->x=1;
     $rows->items[0]->x=1;
@@ -61,10 +68,23 @@ $files = [
 	'vector'=>$frontend->collect(new source_file('vector.phs', $vector, flavor::php), $publication, $types->with_buffer_operations(true, 'vector')),
 	'entry'=>$frontend->collect(new source_file('hazards.phs', $source, flavor::php), $publication, $types),
 ];
-$entry = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files))->entry;
+$program = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files));
+$entry = $program->entry;
 foreach ($entry->file->functions() as $function) {
 	$bodies[$function->name()] = $function->body()->statements;
 	if ($function->name() === 'origins') [$first, $second, $copy] = $function->parameters;
+}
+
+// A Runtime 2 append retains its ordinary construction when no fused provider is published.
+$names = ['appendPoint'];
+$plans = Destination_Plan::select($program, $names);
+$plan = array_values($plans)[0]['appendPoint'] ?? null;
+if (!$plan || Destination_Plan::select($program, $names, $plans) !== $plans
+	|| Destination_Plan::select($program, [], $plans) !== []) {
+	throw new \RuntimeException('Expected an unchanged selection to reuse its plan until deselected');
+}
+foreach ($bodies['appendPoint'] as $statement) {
+	if ($plan->writes($statement) !== null) throw new \RuntimeException('Unexpected fused append');
 }
 
 [$alias, $ref, $read] = $bodies['origins'];

@@ -137,4 +137,40 @@ foreach ([
 	$forward->instructions[0] = new scalar_instruction(scalar_opcode::call, $call->result, $arguments, $call->callee);
 	reject_destination(fn() => (new Llvm2_Renderer())->render($unit, 'main.phs'), $reason);
 }
+
+// Each lazy arm writes one address. Only their join may call the mutator.
+$source = <<<'PHS'
+function bump(int &$n):void {$n++;}
+function choose(int $flag, int &$a, int &$b):void {bump($flag>0 ? $a : $b);}
+$a=1;
+$b=2;
+choose(1,$a,$b);
+choose(0,$a,$b);
+choose(1,$a,$b);
+return 10*$a+$b;
+PHS;
+$lazy = (new Llvm2_Renderer())->render(destination_unit($source), 'main.phs');
+$arms = '/br i1 %[\w.]+, label %([\w.]+), label %([\w.]+)\s+'
+	. '\1:\s+store ptr %p1, ptr (%\w+)\s+br label %([\w.]+)\s+'
+	. '\2:\s+store ptr %p2, ptr \3\s+br label %\4\s+'
+	. '\4:\s+(%\w+) = load ptr, ptr \3\s+%[\w.]+ = call i64 @fn_bump\(ptr \5\)/';
+if (!preg_match($arms, $lazy) || (substr_count($lazy, 'call i64 @fn_bump(') !== 1)) {
+	throw new \RuntimeException('Expected one mutation through the selected arm address');
+}
+
+// Leaving one lexical region drops its guard. A sibling arm staying inside must keep it live.
+$guard = lowered_cleanup_local::owned_storage(new scalar_place('held', 'shared'));
+$outer = new lowered_label('outside', 0);
+$inner = new lowered_label('inside', 1);
+$sibling = new lowered_label('sibling', 0);
+$exit = new lowered_branch('ne', 'condition', 0, $outer, $inner);
+$both = new lowered_branch('ne', 'condition', 0, $outer, $sibling);
+$edges = (new Cleanup_Planner())->body([new lowered_region(), $guard, $exit, $both, lowered_scope::leave]);
+if (($edges[2]->actions() !== [$guard]) || ($edges[2]->actions(true) !== [])
+	|| ($edges[3]->actions() !== [$guard]) || ($edges[3]->actions(true) !== [$guard])) {
+	throw new \RuntimeException('Branch cleanup crossed the selected lexical boundary');
+}
+$live = new lowered_live_guard($guard, null);
+reject_destination(fn() => new lowered_cleanup_edge($both, $live, null, $live, null),
+	'Inconsistent branch cleanup at equal depth');
 echo "Destination identity checks passed\n";

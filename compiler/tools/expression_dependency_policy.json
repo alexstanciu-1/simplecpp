@@ -1420,51 +1420,6 @@
           }
         ],
         [
-          "Preparation::branched_destination",
-          "dispatch",
-          {
-            "ast_storage_write": 1
-          }
-        ],
-        [
-          "Preparation::branched_destination",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Preparation::destination_leaves",
-          "dispatch",
-          {
-            "ast_binary_expression": 1,
-            "ast_match_expression": 1,
-            "ast_ternary_expression": 1
-          }
-        ],
-        [
-          "Preparation::destination_leaves",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Preparation::destination_selection",
-          "dispatch",
-          {
-            "ast_binary_expression": 1,
-            "ast_selection_expression": 1
-          }
-        ],
-        [
-          "Preparation::destination_selection",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
           "Preparation::prepare_branches",
           "access",
           {
@@ -1566,23 +1521,6 @@
       ]
     },
     {
-      "file": "compiler/05_backend/lowering/expressions.php",
-      "category": "producer",
-      "reason": "Reference lowering for conditional selectors uses the prepared stable-slot grant and joins pointers through the reference return representation.",
-      "contract": "specs/expression_evaluation.md",
-      "fixture": "compiler/tests/composed_writes.py",
-      "sites": [
-        [
-          "Scalar_Expressions::reference",
-          "dispatch",
-          {
-            "ast_binary_expression": 1,
-            "ast_selection_expression": 1
-          }
-        ]
-      ]
-    },
-    {
       "file": "compiler/05_backend/lowering/selection.php",
       "category": "producer",
       "reason": "Visit only the live alternative. Join addresses only for compatible stable storage. Distinguish testing a short operand from evaluating the fallback and retain selected owners.",
@@ -1612,13 +1550,6 @@
           }
         ],
         [
-          "Lowered_Selection::selected_reference",
-          "typed",
-          {
-            "ast_expression": 2
-          }
-        ],
-        [
           "Lowered_Selection::selected_snapshot",
           "dispatch",
           {
@@ -1631,28 +1562,6 @@
           {
             "ast_expression": 1,
             "ast_storage_write": 1
-          }
-        ],
-        [
-          "Lowered_Selection::test_destination",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
-          "Lowered_Selection::visit_destination",
-          "dispatch",
-          {
-            "ast_binary_expression": 1,
-            "ast_ternary_expression": 2
-          }
-        ],
-        [
-          "Lowered_Selection::visit_destination",
-          "typed",
-          {
-            "ast_expression": 2
           }
         ]
       ]
@@ -22281,13 +22190,6 @@
       "fixture": "compiler/tests/expression_access_paths.py",
       "sites": [
         [
-          "Preparation::branched_destination",
-          "dispatch",
-          {
-            "ast_call_expression": 1
-          }
-        ],
-        [
           "Preparation::prepare_assignable_expression",
           "access",
           {
@@ -28413,20 +28315,6 @@
       "contract": "compiler/docs/value_passing.md",
       "fixture": "compiler/tests/typed_functions_native.py",
       "sites": [
-        [
-          "Scalar_Calls::bound_call",
-          "access",
-          {
-            "field_access": 1
-          }
-        ],
-        [
-          "Scalar_Calls::bound_call",
-          "dispatch",
-          {
-            "ast_field_expression": 1
-          }
-        ],
         [
           "Scalar_Calls::bound_call",
           "typed",
@@ -40586,6 +40474,188 @@
           "typed",
           {
             "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/semantic_destination.php",
+      "category": "contract",
+      "reason": "Follow reachable writable leaves and branch-local presence and truth checks on the already selected storage.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Semantic_Destination::branched",
+          "dispatch",
+          {
+            "ast_call_expression": 1
+          }
+        ],
+        [
+          "Semantic_Destination::branched",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Semantic_Destination::leaves",
+          "dispatch",
+          {
+            "ast_binary_expression": 1,
+            "ast_match_expression": 1,
+            "ast_ternary_expression": 1
+          }
+        ],
+        [
+          "Semantic_Destination::leaves",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Semantic_Destination::prior_selection",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Semantic_Destination::prior_selection",
+          "typed",
+          {
+            "ast_expression": 2
+          }
+        ],
+        [
+          "Semantic_Destination::root",
+          "typed",
+          {
+            "ast_expression": 2
+          }
+        ],
+        [
+          "Semantic_Destination::selection",
+          "dispatch",
+          {
+            "ast_binary_expression": 1,
+            "ast_selection_expression": 1
+          }
+        ],
+        [
+          "Semantic_Destination::selection",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/cleanup.php",
+      "category": "contract",
+      "reason": "Follow reachable writable leaves and branch-local presence and truth checks on the already selected storage.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "lowered_cleanup_edge::__construct",
+          "context",
+          {
+            "depth": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/physical_selection.php",
+      "category": "contract",
+      "reason": "Follow reachable writable leaves and branch-local presence and truth checks on the already selected storage.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Lowered_Physical_Selection::selected_reference",
+          "typed",
+          {
+            "ast_expression": 2
+          }
+        ],
+        [
+          "Lowered_Physical_Selection::test_destination",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowered_Physical_Selection::test_selection",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowered_Physical_Selection::visit_destination",
+          "dispatch",
+          {
+            "ast_ternary_expression": 1
+          }
+        ],
+        [
+          "Lowered_Physical_Selection::visit_destination",
+          "typed",
+          {
+            "ast_expression": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/semantic_destination.php",
+      "category": "contract",
+      "reason": "Publish and consume shared receiver retention on the selected reference argument.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Semantic_Destination::retains_receiver",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Semantic_Destination::retains_receiver",
+          "dispatch",
+          {
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "Semantic_Destination::retains_receiver",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/expressions.php",
+      "category": "contract",
+      "reason": "Publish and consume shared receiver retention on the selected reference argument.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Scalar_Expressions::owner_field_place",
+          "typed",
+          {
+            "ast_field_expression": 1
           }
         ]
       ]

@@ -33,6 +33,12 @@ $changes[] = [$model, $owner . '(true ? $u->n : $n) += 2; return 8;', null];
 foreach (['(false ? $u->n : $n)', '(match(1){1=>$u->n,default=>$n})', '(++$u->n)'] as $target) {
 	$changes[] = [$model, $owner . $target . ' += replace($u); return 8;', 'may invalidate the selected unique field owner'];
 }
+// Keep the selection unchanged while the callee alternates between borrowing and copying.
+$cell = 'class Cell {public int $n=3;} $cell=new Cell();$x=1;increment(choose() ? $cell->n : $x);return 8;';
+$changes[] = [$model, $cell, null];
+$changes[] = [str_replace('int &$n', 'int $n', $model), $cell, null];
+$changes[] = [str_replace('int &$n', 'byte &$n', $model), $cell, 'Reference argument requires exact storage type'];
+$changes[] = [$model, $cell, null];
 $changes[] = [$model, $main, null];
 $unchanged_through = 4;
 require __DIR__ . '/collection_edit_check.php';

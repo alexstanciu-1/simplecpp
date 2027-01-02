@@ -292,11 +292,11 @@ trait Lowered_Collections
 	 * @param null|\Closure(int,scalar_place):void $after
 	 */
 	private function indexed_text_result(ast_index_assignment|ast_index_compound $write, ast_index_expression $target,
-		?lowered_label $missing = null, bool $truth = false, ?lowered_label $false = null, array $steps = [],
+		?lowered_label $missing = null, ?lowered_label $false = null, array $steps = [],
 		?\Closure $after = null): scalar_place
 	{
 		$out = $this->string_literal_slot('');
-		$this->scoped(function () use ($write, $target, $missing, $truth, $false, $steps, $out, $after) {
+		$this->scoped(function () use ($write, $target, $missing, $false, $steps, $out, $after) {
 			$append = $write instanceof ast_index_compound;
 			$receiver = $target->receiver;
 			$type = $receiver->member_type();
@@ -310,16 +310,16 @@ trait Lowered_Collections
 				$select = static fn() => $table;
 			}
 			$key = $this->hash_key($target->index);
-			$checked = $append || $missing !== null;
+			$checked = $append || ($missing !== null) || ($false !== null);
 			if ($checked) {
 				$table = $select();
-				if ($store && $missing !== null && !$truth) {
+				if ($store && $missing !== null) {
 					$old = $this->provider_slot($table, $target, $key, $missing);
 					$this->store_string($out, $old, owned: false);
 				} elseif ($store) {
 					$this->read_provider_text($target, $table, $key, $out);
 				} elseif ($hash) {
-					if ($missing !== null && !$truth) $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$table, $key]), $missing);
+					if ($missing !== null) $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$table, $key]), $missing);
 					$old = $this->function->temporary_place('string');
 					$this->function->instructions[] = new lowered_hash_slot($table, $key, $old);
 					$this->store_string($out, $old, owned: false);
@@ -328,8 +328,7 @@ trait Lowered_Collections
 					$this->function->define(scalar_opcode::vector_read_string, [$table, $key, $item]);
 					$this->store_string($out, $this->guard_native_slot($item), owned: true);
 				}
-				$empty = $truth ? $missing : $false;
-				if ($empty !== null) $this->branch_absent($this->byte_truth($target, $out), $empty);
+				if ($false !== null) $this->branch_absent($this->byte_truth($target, $out), $false);
 			}
 			foreach ([$write, ...$steps] as $index => $step) {
 				if ($step->string_append ?? false) {
@@ -592,7 +591,7 @@ trait Lowered_Collections
 	 */
 	private function selected_index_word(ast_index_expression $entry, ast_index_assignment|ast_index_update|ast_index_compound $write,
 		array $steps /** list<ast_assignment_statement|ast_update_statement> */, \Closure $deliver, ?lowered_label $missing = null,
-		bool $truth = false, ?lowered_label $false = null, ?\Closure $after = null): void
+		?lowered_label $false = null, ?\Closure $after = null): void
 	{
 		$conditional = $write instanceof ast_index_compound && $write->operator === binary_operator::coalesce;
 		if ($conditional) $this->begin_flow();
@@ -601,10 +600,9 @@ trait Lowered_Collections
 		$store = $plain ? $write->collection_call : $write->store_call;
 		[$read, $commit] = $this->indexed_word_destination($entry, $store, $write->prepared_root);
 		$observed = null;
-		if ($missing !== null) {
-			$observed = $read($truth ? null : $missing);
-			if ($truth) $this->branch_absent($observed, $missing);
-			elseif ($false !== null) $this->branch_absent($observed, $false);
+		if (($missing !== null) || ($false !== null)) {
+			$observed = $read($missing);
+			if ($false !== null) $this->branch_absent($observed, $false);
 		}
 		if ($plain) {
 			$value = $this->word_operand($element, $write->value, $store?->conversion(1) ?? $write->conversion());

@@ -56,9 +56,24 @@ final class ast_match_arm extends ast_node
 	}
 }
 
+/** Selection facts shared by ternary, match and coalescing reference arguments. */
+trait prepared_reference_selection
+{
+	/** Prepared fact: a reachable field arm needs its shared receiver through the call. False before binding or after reset. */
+	public private(set) bool $retains_reference_receiver = false;
+
+	public function settle_reference_selection(bool $readonly, bool $retain): void
+	{
+		$this->select_access($readonly ? expression_access::readonly_slot : expression_access::mutable_slot);
+		$this->retains_reference_receiver = $retain;
+	}
+}
+
 /** A truth consumer tests the selected arm directly. A value consumer uses the joined result. */
 abstract class ast_selection_expression extends ast_expression
 {
+	use prepared_reference_selection;
+
 	public private(set) bool $condition_only = false;
 
 	public function settle_result(type_definition $type, bool $condition_only = false): void
@@ -71,6 +86,7 @@ abstract class ast_selection_expression extends ast_expression
 	{
 		parent::reset_preparation();
 		$this->condition_only = false;
+		$this->retains_reference_receiver = false;
 	}
 }
 

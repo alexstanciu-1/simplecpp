@@ -98,3 +98,21 @@ Named, forwarded, throwing and branch-selected inputs passed 12 comparisons.
 The four relay edits and prior method, reference, loop and ordinary edit
 histories matched fresh compilation. Cycle, alias and later-argument negatives,
 stage, policy, inventory, visit and signature controls passed.
+
+## C04.5 reachable selection and borrowed owners
+
+Semantic_Destination shares reachable leaves, prior selections and receiver
+requirements. Lowered_Physical_Selection uses distinct missing and false edges.
+The existing revision-bound Destination_Plan remains an optional append
+candidate query. Runtime 2 publishes no fused provider. Verified unchanged
+plan reuse, deselection and ordinary fallback. Equal-depth successors must
+agree on their cleanup stop.
+
+A new differential check exposed early retirement in a selected reference.
+With visit(flag ? owner.field : local, replace(owner)), the original owner
+was destroyed before visit. Preparation now records retention during binding.
+A call-scoped guard holds only the winning shared receiver through invocation
+or unwind. Both branches of rebind and throwing match passed in three modes,
+including destructor order and stored mutation. Both shared cases passed
+Valgrind. Nested match, coalescing, Elvis, managed and reselected destinations,
+reference-mode edits, verified IR, strict scans, signature and Unit gates passed.

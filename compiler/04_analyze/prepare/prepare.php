@@ -1901,15 +1901,14 @@ final class Preparation
 	private function prepare_branches(ast_update_statement|ast_assignment_statement $outer, ?string $initializing,
 		expression_use $use, ?ast_condition_assignment $syntax = null): void
 	{
-		$selection = $outer->selected;
-		$continued = $selection instanceof prepared_mutation;
-		while ($selection instanceof prepared_mutation) $selection = $selection->mutation()->selected;
+		$selection = Semantic_Destination::root($outer->selected);
+		$continued = $selection !== $outer->selected;
 		$leaves = $types = $operations = $conversions = $payloads = [];
 		$result = null;
 		$consumed = $use->consumes_assignment_result();
 		$common = true;
 		$lexical = !$continued;
-		foreach (self::destination_leaves($selection) as $present => $leaf) {
+		foreach (Semantic_Destination::leaves($selection) as $present => $leaf) {
 			$id = spl_object_id($leaf);
 			$leaves[$id] = $leaf;
 			$type = $leaf->type_def();
@@ -1945,14 +1944,10 @@ final class Preparation
 				$root = $field->record_field_root();
 				if ($root->field_access === record_access::checked_unique && !$this->stable_operand($syntax->value)) {
 					$prepare = fn() => $this->with_unique_borrow($root->receiver, $outer, $prepare);
-				}
+				} elseif ($root->field_access === record_access::checked_shared) $shared_fields[] = $field;
 			}
 			$prepare();
-			foreach (Storage_Origin::selected_fields($selection) as $field) {
-				if ($field->record_field_root()->field_access === record_access::checked_shared) {
-					$field->select_write_destination(field_write_selection::retain_before_rhs);
-				}
-			}
+			foreach ($shared_fields ?? [] as $field) $field->select_write_destination(field_write_selection::retain_before_rhs);
 		}
 		foreach ($leaves as $id => $leaf) {
 			$type = $types[$id];
@@ -3787,35 +3782,6 @@ final class Preparation
 		return $target->receiver->type_def() instanceof nested_index_storage_type
 			&& $row instanceof nested_index_storage_type && $row instanceof conditional_index_store_type
 			&& $row instanceof inserting_index_store_type && native_index_layout::of($row) === native_index_layout::table;
-	}
-
-	/** Selection operators keep their lazy evaluation while the consumer supplies a destination operation. */
-	private static function destination_selection(ast_expression $target): bool
-	{
-		return $target instanceof ast_selection_expression || ($target instanceof ast_binary_expression && $target->operator === binary_operator::coalesce);
-	}
-
-	/** @return \Generator<int,ast_expression> A nonzero key selects the proven-present side of coalescing. */
-	public static function destination_leaves(ast_expression $target, bool $present = false): \Generator
-	{
-		if ($target->completion() === return_behavior::no_continuation) return;
-		if ($target instanceof ast_ternary_expression) {
-			yield from self::destination_leaves($target->when_true ?? $target->condition, $present);
-			yield from self::destination_leaves($target->when_false, $present);
-		} elseif ($target instanceof ast_match_expression) {
-			foreach ($target->arms as $arm) yield from self::destination_leaves($arm->result, $present);
-		} elseif ($target instanceof ast_binary_expression && $target->operator === binary_operator::coalesce) {
-			yield from self::destination_leaves($target->left, true);
-			yield from self::destination_leaves($target->right, $present);
-		} else yield (int)$present => $target;
-	}
-
-	/** A subsequent write visits the same alternatives as its prefix or assignment producer. */
-	private static function branched_destination(ast_expression $target): bool
-	{
-		return self::destination_selection($target) || ($target instanceof ast_call_expression && $target->access->can_replace())
-			|| ($target instanceof prepared_mutation && $target->access->can_replace()
-			&& ($prior = $target->mutation()) instanceof ast_storage_write && $prior->branches !== null);
 	}
 
 	/** Describe the rejected use without re-evaluating the operand or resolving an unfinished call. */

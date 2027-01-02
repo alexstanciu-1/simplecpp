@@ -29,6 +29,12 @@ function replaceNode(vector<Node> &$v):int {
     return 3;
 }
 """
+BORROW = """
+class Cell {public int $n=1;public function __destruct(){echo "D",$this->n;}}
+function nextCell(Cell &$x):int {echo "R";$x=new Cell();return 5;}
+function visit(int &$n,int $i):void {echo "V",$i;$n=$i;}
+function stop(Cell &$x):int {echo "X";$x=new Cell();echo "T";throw new Exception("stop");}
+"""
 CASES = (
     *comparisons('calls', MODEL + """
         function advance(int &$counter,int $step=1):int {$counter+=$step;return $counter;}
@@ -92,6 +98,46 @@ CASES = (
             return (int)$z;
         ''', 'KRD5S2D22'),
     ]),
+    *comparisons('selection', MODEL + 'function choose(int $n):int {echo "C";return $n;} ', [
+        Probe('nested', '''
+            $x=4;$a vector<int>=[8];
+            $previous=((match (choose((int)$z)) {
+                2 => ((int)$z>0 ? $a[index()] : $x),
+                0 => $x,
+                default => throw new Exception("unused")
+            })+=offset())++;
+            echo $previous,":",$x,":";
+            return $a[0];
+        ''', 'CIR11:4:12|CR7:8:8'),
+        Probe('short_edges', '''
+            $x=4;$y=7;$n ?int=null;
+            if ((int)$z>0) $n=0;
+            $prior=(($n ?? $x) ?: $y)++;
+            echo $prior,":",($n ?? 9),":",$x,":";
+            return $y;
+        ''', '7:0:4:8|4:9:5:7'),
+        Probe('optional', '''
+            $x=4;$n ?int=null;
+            if ((int)$z>0) $n=0;
+            $prior=($n ?? $x)++;
+            echo $prior,":",($n ?? 9),":";
+            return $x;
+        ''', '0:1:4|4:9:5'),
+    ], main='echo probe<int>(2),"|",probe<int>(0);'),
+    *comparisons('borrow', BORROW, [
+        Probe('rebind', '''
+            $s=new Cell();$other=9;
+            visit((int)$z>0 ? $s->n : $other,nextCell($s));
+            echo "S",$other;
+            return $s->n;
+        ''', 'RV5D5S9D11|RD1V5S5D11'),
+        Probe('unwind_borrow', '''
+            $s=new Cell();$other=9;
+            try {visit(match ((int)$z) {2=>$s->n,default=>$other},stop($s));}
+            catch (Exception $e) {echo "C",$other;}
+            return $s->n;
+        ''', 'XTD1C9D11|XD1TC9D11'),
+    ], main='echo probe<int>(2),"|",probe<int>(0);'),
     *comparisons('keyed', 'function key():string {echo "K";return "x";} ', [
         Probe('previous', 'return (int)($items[key()]++);', 'K2|3'),
     ], parameters='hash<T,string> &$items',

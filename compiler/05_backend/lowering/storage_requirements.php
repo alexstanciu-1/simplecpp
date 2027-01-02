@@ -221,7 +221,7 @@ trait Storage_Requirements
 			$selection = $s->selected;
 			if (!$this->input($selection)) return false;
 			if (isset($s->branches) && !$selection instanceof prepared_mutation) {
-				foreach (Preparation::destination_leaves($selection) as $leaf) {
+				foreach (Semantic_Destination::leaves($selection) as $leaf) {
 					if ($leaf instanceof ast_index_expression) {
 						if (!$this->write_operation($s->branches->operation($leaf))) return false;
 						continue;

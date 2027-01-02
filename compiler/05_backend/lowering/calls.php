@@ -854,8 +854,7 @@ trait Scalar_Calls
 	private function bound_call(ast_call_expression $site, scalar_signature $signature, ?scalar_place $destination, ?scalar_place $receiver = null, ?scalar_place $indirect = null, ?scalar_place $control = null): string|scalar_place
 	{
 		foreach ($site->arguments as $operand) {
-			if (!$operand instanceof ast_field_expression || !$operand->call_borrow
-				|| $operand->field_access !== record_access::checked_shared) continue;
+			if (!Semantic_Destination::retains_receiver($operand)) continue;
 			$result = $destination === null && !$signature->void ? $this->function->place($signature->output) : null;
 			$this->scoped(function () use ($site, $signature, $destination, $receiver, $indirect, $control, $result) {
 				$value = $this->emit_bound_call($site, $signature, $destination, $receiver, $indirect, $control);

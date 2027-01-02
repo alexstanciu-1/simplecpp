@@ -84,7 +84,7 @@ trait Preparation_Arguments
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Unpacked argument requires ' . $type->diagnostic_name());
 			}
 			if (value_delivery::of($argument, $mode) === value_delivery::borrow) {
-				foreach (self::destination_leaves($argument) as $leaf) {
+				foreach (Semantic_Destination::leaves($argument) as $leaf) {
 					if ($leaf->reference_origin() !== null) $borrows[] = $leaf;
 				}
 				if ($this->bind_reference($argument, $type, $writes, $mode === passing_mode::readonly_reference,
@@ -114,7 +114,7 @@ trait Preparation_Arguments
 				throw new diagnostic($call->source(), $call->byte_start(), 'Iteration field borrowing requires a direct free function');
 			}
 			$shared = $live !== null;
-			foreach (self::destination_leaves($call->arguments[$selected]) as $leaf) {
+			foreach (Semantic_Destination::leaves($call->arguments[$selected]) as $leaf) {
 				if ($live === null && ast_writable_element::projection($leaf) !== null) {
 					throw new diagnostic($leaf->source(), $leaf->byte_start(), 'Cannot prove a single writable iteration borrow');
 				}
@@ -179,15 +179,16 @@ trait Preparation_Arguments
 	private function bind_reference(ast_expression $argument, type_definition $type, array &$writes /** list<uint32> */, bool $readonly = false,
 		?ast_function_declaration $target = null, string $label = '', bool $scoped = false): bool
 	{
-		if (self::destination_selection($argument)) {
+		if (Semantic_Destination::selection($argument)) {
 			if ($argument->completion() !== return_behavior::value) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference selection requires a normally completing storage alternative');
 			}
-			$projected = false;
-			foreach (self::destination_leaves($argument) as $leaf) {
+			$projected = $retain = false;
+			foreach (Semantic_Destination::leaves($argument) as $leaf) {
 				$projected = $this->bind_reference($leaf, $type, $writes, $readonly, $target, $label, $scoped) || $projected;
+				$retain = $retain || Semantic_Destination::retains_receiver($leaf);
 			}
-			$argument->select_access($readonly ? expression_access::readonly_slot : expression_access::mutable_slot);
+			$argument->settle_reference_selection($readonly, $retain);
 			return $projected;
 		}
 		if ($target && !$target->has_receiver() && $target->supports_scoped_borrow() && $target->variadic_slot() === null

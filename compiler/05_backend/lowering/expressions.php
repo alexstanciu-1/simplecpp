@@ -33,8 +33,7 @@ trait Scalar_Expressions
 	/** A named scalar first borrowed here acquires one stable slot for all later uses. */
 	private function reference(ast_expression $argument): scalar_place
 	{
-		if ($argument->access->can_borrow(true) && ($argument instanceof ast_selection_expression
-			|| ($argument instanceof ast_binary_expression && $argument->operator === binary_operator::coalesce))) {
+		if ($argument->access->can_borrow(true) && Semantic_Destination::selection($argument)) {
 			return $this->selected_reference($argument);
 		}
 		if ($argument instanceof ast_field_expression && ($this->function->signature->shared?->record ?? $this->lexical_storage) && !$argument->ordinary_storage()) {
@@ -128,9 +127,16 @@ trait Scalar_Expressions
 		} else {
 			if ($retain_shared && $access === record_access::checked_shared) $access = record_access::temporary_shared;
 			$owner = $this->record_owner($access, $receiver);
-			$base = $this->function->require_owner($owner, $this->declarations->layout($field->field_record, $this->function, true));
+			return $this->owner_field_place($field, $owner);
 		}
 		return $this->function->field($base, $field->field);
+	}
+
+	/** Project the checked payload from the same owner that protects the selected field. */
+	private function owner_field_place(ast_field_expression $field, scalar_place $owner): scalar_place
+	{
+		$layout = $this->declarations->layout($field->field_record, $this->function, true);
+		return $this->function->field($this->function->require_owner($owner, $layout), $field->field);
 	}
 
 	/** Select only a prepared live element. Keep its shared root through index evaluation and the store. */

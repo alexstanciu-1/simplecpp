@@ -51,7 +51,7 @@ trait Preparation_Assignments
 		if ($statement instanceof ast_update_statement && $statement->selected !== null) {
 			$selected = $statement->selected;
 			$this->value($selected, $initializing, use: expression_use::update);
-			if (self::branched_destination($selected)) {
+			if (Semantic_Destination::branched($selected)) {
 				$this->prepare_branches($statement, $initializing, $use);
 				return;
 			}
@@ -173,11 +173,11 @@ trait Preparation_Assignments
 				$this->prepare_property_compound($write, $initializing);
 				$conversion = $write->conversion();
 			}
-		} elseif ($target instanceof prepared_mutation || $target instanceof ast_call_expression || self::destination_selection($target)) {
+		} elseif ($target instanceof prepared_mutation || $target instanceof ast_call_expression || Semantic_Destination::selection($target)) {
 			$this->value($target, $initializing, use: $operator === null ? expression_use::replacement : expression_use::update);
 			$write = new ast_assignment_statement($syntax->start, $syntax->end, '', $value,
 				assignment_intent::existing_binding, $operator, $syntax, $target);
-			if (self::branched_destination($target)) {
+			if (Semantic_Destination::branched($target)) {
 				$this->prepare_branches($write, $initializing, $use, $syntax);
 				$syntax->settle_assignment($write, value_conversion::identity);
 				return;

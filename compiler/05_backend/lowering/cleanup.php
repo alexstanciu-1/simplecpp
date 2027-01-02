@@ -482,6 +482,10 @@ final class lowered_cleanup_edge
 	public function __construct(object $step, ?lowered_live_guard $live, ?lowered_live_guard $stop,
 		?lowered_live_guard $other_stop, ?lowered_protection $protection, ?scalar_place $published_record = null)
 	{
+		// Both arms leave the same live prefix when they branch to the same lexical depth.
+		if (($step instanceof lowered_branch) && ($step->yes->depth === $step->no->depth) && ($stop !== $other_stop)) {
+			throw new \LogicException('Inconsistent branch cleanup at equal depth');
+		}
 		$this->step = $step;
 		$this->live = $live;
 		$this->stop = $stop;

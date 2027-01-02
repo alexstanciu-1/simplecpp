@@ -371,10 +371,10 @@ trait Lowered_Owners
 	/** Keep the incoming owner independent of any reentrant replacement during retirement.
 	 * @param list<ast_storage_write> $steps */
 	private function indexed_owner_result(ast_index_assignment $write, ast_index_expression $target, array $steps,
-		?\Closure $after, ?lowered_label $missing = null, bool $truth = false, ?lowered_label $false = null): scalar_place
+		?\Closure $after, ?lowered_label $missing = null, ?lowered_label $false = null): scalar_place
 	{
 		$out = $this->empty_shared_slot();
-		$this->scoped(function () use ($write, $target, $steps, $after, $missing, $truth, $false, $out) {
+		$this->scoped(function () use ($write, $target, $steps, $after, $missing, $false, $out) {
 			$receiver = $target->receiver;
 			$type = $receiver->member_type();
 			$store = $write->collection_call;
@@ -387,19 +387,18 @@ trait Lowered_Owners
 			$key = $this->hash_key($target->index);
 			$hash = self::owner_hash_kind($type) !== null;
 			$checked = $missing !== null || $false !== null;
-			if ($checked) $this->scoped(function () use ($select, $store, $target, $key, $truth, $missing, $hash, $type, $false) {
+			if ($checked) $this->scoped(function () use ($select, $store, $target, $key, $missing, $hash, $type, $false) {
 				$table = $select();
-				if ($store) $old = $this->provider_slot($table, $target, $key, $truth ? null : $missing);
+				if ($store) $old = $this->provider_slot($table, $target, $key, $missing);
 				elseif ($hash) {
-					if ($missing !== null && !$truth) $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$table, $key]), $missing);
+					if ($missing !== null) $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$table, $key]), $missing);
 					$old = $this->empty_shared_slot();
 					$this->function->define(scalar_opcode::hash_read, [$table, $key, $old]);
 				} else {
 					$old = $this->function->temporary_place('shared');
 					$this->sequence_op(sequence_action::select, $type, $table, $old, $key);
 				}
-				if ($missing !== null) $this->test_destination($target, $old, $missing, $truth);
-				if ($false !== null) $this->test_destination($target, $old, $false, true);
+				$this->test_selection($target, $old, $missing, $false);
 			});
 			foreach ([$write, ...$steps] as $i => $step) {
 				$conversion = $i === 0 ? $store?->conversion(1) ?? $step->conversion() : $step->conversion();

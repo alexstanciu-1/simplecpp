@@ -4,8 +4,8 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /**
- * Requested lowering of one prepared free function. The file revision includes dependent layout edits.
- * Stage 3. Keep write selection revision-bound and send physical placement to lowering.
+ * Revision-bound terminal append candidates for one prepared free function.
+ * Runtime 2 provides no matching append type, so LLVM 2 uses ordinary writes.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::DESTINATIONS)]
@@ -28,11 +28,12 @@ final class Destination_Plan
 
 	/** METHODS */
 	/**
-	 * Stage 3. Keep write selection revision-bound and send physical placement to lowering.
+	 * Query only the candidates selected for this body revision, including settled misses.
 	 * @return ast_field_assignment[]|null Null means ordinary lowering.
 	 */
+	#[Migrated('M07')]
 	#[Action('destination_writes')]
-	#[Consumes(Contract::SOURCE)]
+	#[Consumes(Contract::SEMANTIC_FACTS)]
 	#[Produces(Contract::SEMANTIC_DESTINATION)]
 	public function writes(ast_statement $statement): ?array /** list<ast_field_assignment> */
 	{

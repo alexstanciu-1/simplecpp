@@ -219,10 +219,10 @@ trait Lowered_Control
 	/** Preserve a managed destination and run each enclosing test after its own committed step.
 	 * @param list<ast_storage_write> $continuation */
 	private function mutation_snapshot(ast_expression $expression, ?\Closure $commit, array $continuation /** list<ast_storage_write> */ = [],
-		?lowered_label $reject = null, bool $truth = false, ?\Closure $outer = null): ?scalar_place
+		?lowered_label $missing = null, ?lowered_label $false = null, ?\Closure $outer = null): ?scalar_place
 	{
 		[$base, $write, $steps] = $this->mutation_chain($expression);
-		$after = $this->mutation_tests($expression, count($steps), $reject, $truth, $outer);
+		$after = $this->mutation_tests($expression, count($steps), $missing, $false, $outer);
 		if ($continuation) $steps = [...$steps, ...$continuation];
 		if (isset($write->branches)) return $this->selected_snapshot($write, $steps, $commit, $after);
 		if ($write instanceof ast_index_compound && $write->operator === binary_operator::coalesce && $write->store_call) {
@@ -251,17 +251,18 @@ trait Lowered_Control
 	}
 
 	/** Each short selector tests its own result before the next write. The enclosing step count starts there. */
-	private function mutation_tests(ast_expression $expression, int $tested /** uint32 */, ?lowered_label $reject, bool $truth, ?\Closure $outer): ?\Closure
+	private function mutation_tests(ast_expression $expression, int $tested /** uint32 */,
+		?lowered_label $missing, ?lowered_label $false, ?\Closure $outer): ?\Closure
 	{
-		if ($reject === null && $outer === null) return null;
-		return function (int $i, int|string|scalar_place $value) use ($expression, $tested, $reject, $truth, $outer) {
-			if ($i === $tested && $reject !== null) {
-				if ($value instanceof scalar_place) $this->test_destination($expression, $value, $reject, $truth);
-				else {
+		if (($missing === null) && ($false === null) && ($outer === null)) return null;
+		return function (int $i, int|string|scalar_place $value) use ($expression, $tested, $missing, $false, $outer) {
+			if ($i === $tested) {
+				if ($value instanceof scalar_place) $this->test_selection($expression, $value, $missing, $false);
+				elseif ($false !== null) {
 					$type = $expression->type_def();
 					if ($type->scalar_kind() === value_kind::floating) $value = $this->native_truth($type,
 						new lowered_runtime_argument('float64_bits', $value), cpp_adapter_mode::value);
-					$this->branch_absent($value, $reject);
+					$this->branch_absent($value, $false);
 				}
 			}
 			if ($i > $tested && $outer !== null) $outer($i - $tested - 1, $value);
@@ -274,7 +275,7 @@ trait Lowered_Control
 		array $continuation /** list<ast_storage_write> */ = [], ?lowered_label $reject = null, ?\Closure $outer = null): int|string
 	{
 		[$base, $write, $steps] = $this->mutation_chain($expression);
-		$after = $this->mutation_tests($expression, count($steps), $reject, true, $outer);
+		$after = $this->mutation_tests($expression, count($steps), null, $reject, $outer);
 		$expression = $base;
 		if ($continuation) $steps = [...$steps, ...$continuation];
 		if (isset($write->branches)) return $this->selected_mutation($write, $steps, $consume, $after);

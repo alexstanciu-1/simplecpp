@@ -218,6 +218,7 @@ enum owner_comparison
 class ast_binary_expression extends ast_expression
 {
 	use published_inputs;
+	use prepared_reference_selection;
 
 	/** PROPERTIES */
 	/** Native owning left operand; lazy operators test its truthiness or presence before deciding whether to evaluate the RHS. */
@@ -369,6 +370,7 @@ class ast_binary_expression extends ast_expression
 		parent::reset_preparation();
 		$this->membership = null;
 		$this->condition_only = false;
+		$this->retains_reference_receiver = false;
 		$this->execution_type = null;
 		$this->numeric_execution = null;
 		$this->result_kinds = 0;
