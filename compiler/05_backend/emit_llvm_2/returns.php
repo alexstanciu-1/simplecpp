@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical result of one authored signature. Native entry and foreign services keep their own ABI. */
+/**
+ * Physical result of one authored signature. Native entry and foreign services keep their own ABI.
+ * Stage 3 M11 share the selected result and failure representation across both conventions.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_CONTROL)]
+#[MigrationPending('M11')]
 final class Llvm2_Return
 {
 	/** PROPERTIES */
@@ -107,7 +114,14 @@ final class Llvm2_Return
 	}
 }
 
-/** Target-owned failure representation. The ordinary cleanup planner selects the actions. */
+/**
+ * Target-owned failure representation. The ordinary cleanup planner selects the actions.
+ * Stage 3 M11 share the selected result and failure representation across both conventions.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_CONTROL)]
+#[MigrationPending('M11')]
 trait Llvm2_Failures
 {
 	private Llvm2_Return $delivery;
@@ -176,7 +190,13 @@ IR;
 			. $this->propagate($state) . "$id.ok:\n";
 	}
 
-	/** Run planned actions before entering a local handler or forwarding the state. */
+	/**
+	 * Run planned actions before entering a local handler or forwarding the state.
+	 * Stage 3 M11 preserve the selected unwind edge for ordinary and generic calls.
+	 */
+	#[Action('propagate_failure')]
+	#[Consumes(Contract::PHYSICAL_CONTROL)]
+	#[Produces(Contract::LLVM_IR)]
 	private function propagate(string $state): string
 	{
 		$cleanup = $this->drops($this->edge?->step instanceof lowered_exit);

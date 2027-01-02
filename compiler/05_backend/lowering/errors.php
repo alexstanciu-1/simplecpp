@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Borrow the field storage of a source-defined exception through its owning runtime view. */
+/**
+ * Borrow the field storage of a source-defined exception through its owning runtime view.
+ * Stage 3: route direct and projected failures through the same active handlers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
+#[MigrationPending('M11')]
 final readonly class lowered_exception_fields implements lowered_operation
 {
 	public function __construct(public scalar_place $exception, public scalar_place $result)
@@ -16,7 +23,14 @@ final readonly class lowered_exception_fields implements lowered_operation
 	}
 }
 
-/** Construct one exception allocation with initialized source fields and cleanup owned by the exception. */
+/**
+ * Construct one exception allocation with initialized source fields and cleanup owned by the exception.
+ * Stage 3: route direct and projected failures through the same active handlers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
+#[MigrationPending('M11')]
 final readonly class lowered_field_exception implements lowered_operation
 {
 	public function __construct(public scalar_place $out, public lowered_layout $layout, public scalar_place $message,
@@ -30,7 +44,14 @@ final readonly class lowered_field_exception implements lowered_operation
 	}
 }
 
-/** Allocate a source descendant with the language-error prefix and an inactive authored lifetime. */
+/**
+ * Allocate a source descendant with the language-error prefix and an inactive authored lifetime.
+ * Stage 3: route direct and projected failures through the same active handlers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
+#[MigrationPending('M11')]
 final class lowered_derived_exception implements lowered_operation
 {
 	/** @param list<string> $ancestry */
@@ -46,14 +67,28 @@ final class lowered_derived_exception implements lowered_operation
 	}
 }
 
-/** Checks on the exact-root owner stored by a checked aggregate. */
+/**
+ * Checks on the exact-root owner stored by a checked aggregate.
+ * Stage 3: route direct and projected failures through the same active handlers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
+#[MigrationPending('M11')]
 enum root_result_error_operation
 {
 	case validate;
 	case read;
 }
 
-/** Check or extract the exact-root error from a checked aggregate. */
+/**
+ * Check or extract the exact-root error from a checked aggregate.
+ * Stage 3: route direct and projected failures through the same active handlers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
+#[MigrationPending('M11')]
 final class lowered_root_result_error implements lowered_operation
 {
 	public function __construct(public private(set) root_result_error_operation $operation,
@@ -67,7 +102,14 @@ final class lowered_root_result_error implements lowered_operation
 	}
 }
 
-/** Value operations over the published result and exception contracts. */
+/**
+ * Value operations over the published result and exception contracts.
+ * Stage 3: route direct and projected failures through the same active handlers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
+#[MigrationPending('M11')]
 trait Lowered_Errors
 {
 	public static function string_result_carrier(type_definition $type): bool

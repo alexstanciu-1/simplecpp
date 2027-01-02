@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Language errors share an immutable root prefix and the ordinary strong owner lifetime. */
+/**
+ * Language errors share an immutable root prefix and the ordinary strong owner lifetime.
+ * Stage 3 M11 route borrowed and owned errors through common failure edges.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::LLVM_CONTROL, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M11')]
 trait Llvm2_Root_Error
 {
 	private function root_error_type(): string

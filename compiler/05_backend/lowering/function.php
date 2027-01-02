@@ -498,9 +498,15 @@ final class Scalar_Function_Lowering
 		$this->statements($statements ?? $block->statements);
 	}
 
-	/** Lower the sequence in the current lexical environment.
+	/**
+	 * Lower the sequence in the current lexical environment.
 	 * @param ast_statement[] $statements
+	 * Stage 3: consume ordinary and projected statements in one lexical traversal.
 	 */
+	#[Action('statements')]
+	#[Consumes(Contract::SEMANTIC_CONTROL)]
+	#[Produces(Contract::PHYSICAL_CONTROL)]
+	#[MigrationPending('M10')]
 	private function statements(array $statements): void
 	{
 		$outer = $this->task_statement;

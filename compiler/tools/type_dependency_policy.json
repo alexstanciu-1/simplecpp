@@ -3644,7 +3644,36 @@
             "fixture": "compiler/tests/physical_descriptors.php",
             "sites": [
                 [
-                    "Llvm2_Renderer::body",
+                    "Llvm2_Renderer::operation",
+                    "name",
+                    {
+                        "i64": 2,
+                        "sequence": 1,
+                        "shared": 1,
+                        "string": 3,
+                        "string_parts_builder": 2,
+                        "text_builder": 2,
+                        "weak": 1
+                    }
+                ],
+                [
+                    "Llvm2_Renderer::operation",
+                    "static-call",
+                    {
+                        "inline_box_type_definition::has_private_tables": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/emit_llvm_2/control.php",
+            "category": "physical",
+            "reason": "Render lowered opcodes, callable tags and slot layout, including global cleanup and required private table grants.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_descriptors.php",
+            "sites": [
+                [
+                    "Llvm2_Control::body",
                     "name",
                     {
                         "cursor_frame": 1,
@@ -3665,7 +3694,7 @@
                     }
                 ],
                 [
-                    "Llvm2_Renderer::leave",
+                    "Llvm2_Control::leave",
                     "name",
                     {
                         "string_parts_builder": 1,
@@ -3673,27 +3702,7 @@
                     }
                 ],
                 [
-                    "Llvm2_Renderer::leave",
-                    "static-call",
-                    {
-                        "inline_box_type_definition::has_private_tables": 1
-                    }
-                ],
-                [
-                    "Llvm2_Renderer::operation",
-                    "name",
-                    {
-                        "i64": 2,
-                        "sequence": 1,
-                        "shared": 1,
-                        "string": 3,
-                        "string_parts_builder": 2,
-                        "text_builder": 2,
-                        "weak": 1
-                    }
-                ],
-                [
-                    "Llvm2_Renderer::operation",
+                    "Llvm2_Control::leave",
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_tables": 1
@@ -22346,9 +22355,18 @@
                     {
                         "record_type_definition": 1
                     }
-                ],
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/statements.php",
+            "category": "declaration",
+            "reason": "Resolve lexical declarations, active statements and the entry return boundary in written order.",
+            "contract": "specs/compiler_entry_v0_2.md",
+            "fixture": "compiler/tests/program_native.py",
+            "sites": [
                 [
-                    "Preparation::sequence",
+                    "Preparation_Statements::sequence",
                     "instanceof",
                     {
                         "generator_type_definition": 6,
@@ -22356,14 +22374,14 @@
                     }
                 ],
                 [
-                    "Preparation::sequence",
+                    "Preparation_Statements::sequence",
                     "registry",
                     {
                         "type_registry::integer": 2
                     }
                 ],
                 [
-                    "Preparation::sequence",
+                    "Preparation_Statements::sequence",
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_materialized": 1,
@@ -22885,9 +22903,18 @@
                     {
                         "class_union_type_definition": 1
                     }
-                ],
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/control_flow.php",
+            "category": "physical",
+            "reason": "Propagate presence, alternatives and owner narrowing only along the control-flow edge that proves them.",
+            "contract": "specs/expression_evaluation.md",
+            "fixture": "compiler/tests/expression_use.php",
+            "sites": [
                 [
-                    "Preparation::conditional",
+                    "Preparation_Control_Flow::conditional",
                     "instanceof",
                     {
                         "class_union_type_definition": 2
@@ -23054,34 +23081,6 @@
             "fixture": "compiler/tests/never_native.py",
             "sites": [
                 [
-                    "Preparation::check_catch_order",
-                    "registry",
-                    {
-                        "type_registry::exception": 1
-                    }
-                ],
-                [
-                    "Preparation::prepare_throw",
-                    "instanceof",
-                    {
-                        "type_exception": 1
-                    }
-                ],
-                [
-                    "Preparation::prepare_throw",
-                    "registry",
-                    {
-                        "type_registry::exception": 1
-                    }
-                ],
-                [
-                    "Preparation::require_exception",
-                    "instanceof",
-                    {
-                        "type_exception": 1
-                    }
-                ],
-                [
                     "Preparation::take_guard",
                     "instanceof",
                     {
@@ -23094,9 +23093,46 @@
                     {
                         "type_exception": 1
                     }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/exceptions.php",
+            "category": "physical",
+            "reason": "Track checked payload extraction, exception alternatives, catch ordering and the status of the consumed slot.",
+            "contract": "specs/compiler_entry_v0_2.md",
+            "fixture": "compiler/tests/never_native.py",
+            "sites": [
+                [
+                    "Preparation_Exceptions::check_catch_order",
+                    "registry",
+                    {
+                        "type_registry::exception": 1
+                    }
                 ],
                 [
-                    "Preparation::try_statement",
+                    "Preparation_Exceptions::prepare_throw",
+                    "instanceof",
+                    {
+                        "type_exception": 1
+                    }
+                ],
+                [
+                    "Preparation_Exceptions::prepare_throw",
+                    "registry",
+                    {
+                        "type_registry::exception": 1
+                    }
+                ],
+                [
+                    "Preparation_Exceptions::require_exception",
+                    "instanceof",
+                    {
+                        "type_exception": 1
+                    }
+                ],
+                [
+                    "Preparation_Exceptions::try_statement",
                     "instanceof",
                     {
                         "generator_type_definition": 1

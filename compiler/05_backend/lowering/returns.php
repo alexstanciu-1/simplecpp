@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Select the result storage and transfer for a prepared return value. */
+/**
+ * Select the result storage and transfer for a prepared return value.
+ * Stage 3: deliver each result before leaving its active cleanup scopes.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME)]
+#[MigrationPending('M11')]
 trait Lowered_Returns
 {
 	/** A private local published immediately before this final return cannot be observed again. */
@@ -30,7 +37,13 @@ trait Lowered_Returns
 		$this->function->return_kind = $value instanceof scalar_place ? scalar_return::result : scalar_return::integer;
 	}
 
-	/** Select the return slot and transfer the result through active cleanup scopes. */
+	/**
+	 * Select the return slot and transfer the result through active cleanup scopes.
+	 * Stage 3: deliver ordinary and projected results once through active cleanup scopes.
+	 */
+	#[Action('return_value')]
+	#[Consumes(Contract::SEMANTIC_RETURN)]
+	#[Produces(Contract::PHYSICAL_RETURN)]
 	private function return_value(ast_return_statement $statement): void
 	{
 		if ($statement->value->completion() === return_behavior::no_continuation) {

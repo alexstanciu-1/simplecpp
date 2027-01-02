@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/requirements.php';
 
-/** Physical slot dimensions are independent of normalized call words and live assignment. */
+/**
+ * Physical slot dimensions are independent of normalized call words and live assignment.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 class lowered_slot_layout
 {
 	/** CONSTANTS */
@@ -71,7 +78,14 @@ class lowered_slot_layout
 	}
 }
 
-/** Compare the active scalar in its physical layout, ignoring padding and inactive bytes. */
+/**
+ * Compare the active scalar in its physical layout, ignoring padding and inactive bytes.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final class lowered_equality
 {
 	public private(set) ?string $carrier;
@@ -93,7 +107,14 @@ final class lowered_equality
 	}
 }
 
-/** Unit-owned contracts are indexed by identity before any function body is lowered. */
+/**
+ * Unit-owned contracts are indexed by identity before any function body is lowered.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final class structured_unit
 {
 	/** PROPERTIES */
@@ -208,7 +229,14 @@ final class structured_unit
 	}
 }
 
-/** Layouts required to publish this concrete record, nested definitions first. */
+/**
+ * Layouts required to publish this concrete record, nested definitions first.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final readonly class structured_record_symbol
 {
 	/** @param array<string,lowered_layout> $layouts */
@@ -222,7 +250,14 @@ final readonly class structured_record_symbol
 	}
 }
 
-/** The symbol's immutable contract is also the contract referenced by direct calls. */
+/**
+ * The symbol's immutable contract is also the contract referenced by direct calls.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final class structured_function_symbol
 {
 	public scalar_function $body;
@@ -232,7 +267,14 @@ final class structured_function_symbol
 	}
 }
 
-/** A fresh local with a proven reservation. No selected address escapes the loop. */
+/**
+ * A fresh local with a proven reservation. No selected address escapes the loop.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final class append_window implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $owner, public private(set) scalar_place $index,
@@ -316,7 +358,14 @@ final class append_window implements lowered_operation
 	}
 }
 
-/** Count up by one while the current index is less than the current bound, all in signed i64. */
+/**
+ * Count up by one while the current index is less than the current bound, all in signed i64.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final class structured_for
 {
 	/** @var list<object> */
@@ -329,7 +378,14 @@ final class structured_for
 	}
 }
 
-/** Evaluate the right region only on the edge selected by the left predicate. */
+/**
+ * Evaluate the right region only on the edge selected by the left predicate.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final readonly class structured_logical
 {
 	/** @param object[] $left @param object[] $right */
@@ -339,7 +395,14 @@ final readonly class structured_logical
 	}
 }
 
-/** Conditional execution of an owned body after the two operands have been evaluated. */
+/**
+ * Conditional execution of an owned body after the two operands have been evaluated.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final readonly class structured_if
 {
 	/** @param object[] $body */
@@ -348,7 +411,14 @@ final readonly class structured_if
 	}
 }
 
-/** Continue the selected loop and leave lexical regions in innermost-first order. */
+/**
+ * Continue the selected loop and leave lexical regions in innermost-first order.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final readonly class structured_continue
 {
 	/** @param lowered_region[] $leaves */
@@ -357,7 +427,14 @@ final readonly class structured_continue
 	}
 }
 
-/** Ordered parts of a control construct whose effects require explicit branches. */
+/**
+ * Ordered parts of a control construct whose effects require explicit branches.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final readonly class structured_region
 {
 	/** @param object[] $steps */
@@ -366,7 +443,14 @@ final readonly class structured_region
 	}
 }
 
-/** Build typed loop nodes directly from settled clauses and the prepared transfer target. */
+/**
+ * Build typed loop nodes directly from settled clauses and the prepared transfer target.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 trait Structured_Lowering
 {
 	/** @var array<int,structured_for> */

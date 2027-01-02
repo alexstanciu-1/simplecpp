@@ -6,7 +6,14 @@ namespace scpp\compiler;
 require_once __DIR__ . '/selection.php';
 require_once __DIR__ . '/discard_storage.php';
 
-/** Resolve structured statements into lexical regions and concrete CFG successors. */
+/**
+ * Resolve structured statements into lexical regions and concrete CFG successors.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 trait Lowered_Control
 {
 	use Lowered_Selection;
@@ -94,7 +101,13 @@ trait Lowered_Control
 		$this->aliases = $aliases;
 	}
 
-	/** Dispatch control statements independently of scalar storage and calls. */
+	/**
+	 * Dispatch control statements independently of scalar storage and calls.
+	 * Stage 3: select the same branch and loop edges for both representations.
+	 */
+	#[Action('control_statement')]
+	#[Consumes(Contract::SEMANTIC_CONTROL)]
+	#[Produces(Contract::PHYSICAL_CONTROL)]
 	private function control_statement(ast_statement $s): bool
 	{
 		if ($s instanceof ast_for_statement && $this->counted_loop($s)) return true;

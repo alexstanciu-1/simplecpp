@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** A native unwind edge captures its exception and enters this lowered destination. */
+/**
+ * A native unwind edge captures its exception and enters this lowered destination.
+ * Stage 3: route direct and projected failures through the same active handlers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
+#[MigrationPending('M11')]
 final readonly class lowered_protection implements lowered_operation
 {
 	public function __construct(public scalar_place $pending, public lowered_label $handler, public bool $enter)
@@ -16,7 +23,14 @@ final readonly class lowered_protection implements lowered_operation
 	}
 }
 
-/** Destinations crossing a single finally region. The caller resumes them after the finalizer. */
+/**
+ * Destinations crossing a single finally region. The caller resumes them after the finalizer.
+ * Stage 3: route direct and projected failures through the same active handlers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
+#[MigrationPending('M11')]
 final class finalizer_exits
 {
 	/** @var array<int,lowered_label> */
@@ -35,7 +49,14 @@ final class finalizer_exits
 	}
 }
 
-/** Route exceptional and ordinary exits through active handlers and finalizers. */
+/**
+ * Route exceptional and ordinary exits through active handlers and finalizers.
+ * Stage 3: route direct and projected failures through the same active handlers.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
+#[MigrationPending('M11')]
 trait Lowered_Handlers
 {
 	/** @var list<finalizer_exits> */
@@ -283,7 +304,13 @@ trait Lowered_Handlers
 		$this->function->instructions[] = $done;
 	}
 
-	/** Construct the protected region and its catch or finally destinations. */
+	/**
+	 * Construct the protected region and its catch or finally destinations.
+	 * Stage 3: retain catch and finally targets across ordinary and shared unwinding.
+	 */
+	#[Action('try_statement')]
+	#[Consumes(Contract::SEMANTIC_CONTROL)]
+	#[Produces(Contract::PHYSICAL_CONTROL)]
 	private function try_statement(ast_try_statement $s): void
 	{
 		$this->begin_flow();

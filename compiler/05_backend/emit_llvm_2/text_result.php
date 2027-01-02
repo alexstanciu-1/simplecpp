@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Owned local state behind the status word and fresh indirect payload of an authored call. */
+/**
+ * Owned local state behind the status word and fresh indirect payload of an authored call.
+ * Stage 3 M11 use shared result publication for indirect text payloads.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M11')]
 trait Llvm2_Text_Result
 {
 	private function text_result_type(): string

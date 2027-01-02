@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Owned local state for a compact synchronous word result. */
+/**
+ * Owned local state for a compact synchronous word result.
+ * Stage 3 M11 use shared result publication for compact word payloads.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M11')]
 trait Llvm2_Word_Result
 {
 	private function word_result_reset(string $slot): string

@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/effects.php';
 
-/** Destinations remember their lexical depth so an escaping edge can end intervening lifetimes. */
+/**
+ * Destinations remember their lexical depth so an escaping edge can end intervening lifetimes.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final readonly class lowered_label
 {
 	public function __construct(public string $name, public int $depth)
@@ -13,7 +20,14 @@ final readonly class lowered_label
 	}
 }
 
-/** Unconditional transfer to a resolved destination. */
+/**
+ * Unconditional transfer to a resolved destination.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final readonly class lowered_jump
 {
 	public function __construct(public lowered_label $target)
@@ -21,7 +35,14 @@ final readonly class lowered_jump
 	}
 }
 
-/** Compare two i64 words as integers or binary64 bits and transfer to exactly one successor. */
+/**
+ * Compare two i64 words as integers or binary64 bits and transfer to exactly one successor.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final readonly class lowered_branch
 {
 	public function __construct(public string $predicate, public int|string $left, public int|string $right,
@@ -35,19 +56,40 @@ final readonly class lowered_branch
 	}
 }
 
-/** Bound lifetimes of temporaries within a lexical region. */
+/**
+ * Bound lifetimes of temporaries within a lexical region.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final class lowered_region
 {
 	public bool $allocates_pack = false;
 }
 
-/** End of the current lexical region. */
+/**
+ * End of the current lexical region.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 enum lowered_scope
 {
 	case leave;
 }
 
-/** End construction's temporary region and leave the published record live. */
+/**
+ * End construction's temporary region and leave the published record live.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final class lowered_scope_publish_record
 {
 	public private(set) scalar_place $record;
@@ -58,7 +100,14 @@ final class lowered_scope_publish_record
 	}
 }
 
-/** A function return from inside a control-flow region. */
+/**
+ * A function return from inside a control-flow region.
+ * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CONTROL)]
+#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M10')]
 final readonly class lowered_exit implements lowered_operation
 {
 	public function __construct(public scalar_return $kind, public int|string|scalar_place $value)
