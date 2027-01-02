@@ -986,6 +986,7 @@ final class record_projection
 	public static function fixed_reference(ast_parameter_declaration $parameter): ?string
 	{
 		$type = $parameter->type_def();
+		if ($type instanceof symbolic_nullable_type) return $parameter->mode === passing_mode::value ? 'ordinary' : null;
 		if (operation_requirements::ordinary_parameter($type)) return 'ordinary';
 		if ($parameter->mode === passing_mode::value && $type instanceof callback_type_definition
 			&& !Generic_Capabilities::symbolic($type)) return 'ordinary';

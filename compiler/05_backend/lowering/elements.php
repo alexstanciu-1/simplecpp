@@ -421,6 +421,9 @@ trait Lowered_Elements
 	private function integer_element(type_definition $type): bool
 	{
 		$plan = $this->function->signature->shared;
+		// A discharged carrier promises word transport only. Source operations still require their own constraints.
+		$slot = $plan?->carriers ? array_search($type, $this->binders, true) : false;
+		if ($slot !== false && isset($plan->carriers[$slot])) return true;
 		return ($plan ? ($plan->record || $plan->whole || $type === $this->result_binder()) : $this->body_projections !== [])
 			&& Physical_Storage::symbolic($type, $this->binders)?->integer();
 	}
@@ -685,6 +688,10 @@ trait Lowered_Elements
 	/** Deliver into inactive storage and retain argument snapshots through the call. */
 	private function element_construct(scalar_place $to, ast_expression $value, ?type_definition $target = null): void
 	{
+		if ($target && operation_requirements::integer_carrier($value->type_def()) && $value->type_def()->operand_payload() === $target) {
+			$this->checked_integer_store($target, $to, $this->payload_word($value));
+			return;
+		}
 		if (($payload = operation_requirements::projected_payload($value->checked_result ?? $value->type_def())) && $target === $payload) {
 			$from = $this->checked_record_payload($value);
 			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $to, $from, $this->descriptor_for($payload));

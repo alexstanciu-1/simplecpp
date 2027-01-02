@@ -280,7 +280,9 @@ trait Scalar_Expressions
 			return $this->value($moved);
 		if ($this->integer_element($value->type_def())) {
 			if ($value instanceof prepared_mutation) return $this->mutation_word($value);
-			return $value instanceof ast_binary_expression ? $this->numeric_binary($value) : $this->element_word($value);
+			if (!$value instanceof ast_binary_expression) return $this->element_word($value);
+			if ($value->operator === binary_operator::coalesce) return $this->coalesce_scalar($value);
+			return $this->numeric_binary($value);
 		}
 		if (!$value->type_def() instanceof carrier_type_definition && ($slot = $this->selected_operand($value)) !== null) {
 			return $this->function->load($slot);

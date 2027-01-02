@@ -22,9 +22,9 @@ trait Preparation_Conversions
 	#[Action('integer_widen')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CONVERSION)]
-	public static function conversion(type_definition $destination, ast_expression $value, conversion_context $context): int /** uint16 */
+	public static function conversion(type_definition $destination, ast_expression $value, conversion_context $context, ?type_definition $source = null): int /** uint16 */
 	{
-		$source = $value->type_def();
+		$source ??= $value->type_def();
 		if ($source !== $destination && ($destination instanceof generic_parameter_type || $source instanceof generic_parameter_type)) {
 			$to_binder = self::integer_pair($destination, $source);
 			if ($to_binder !== null) {

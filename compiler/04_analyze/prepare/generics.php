@@ -130,12 +130,12 @@ final class generic_parameter_type extends type_definition implements nullable_p
 	/** A carrier belongs to its exact binder. Substitution selects the active provider. */
 	public function nullable_type(): ?type_definition
 	{
-		return $this->promises(Generic_Capabilities::INTEGER) ? ($this->optional ??= new symbolic_nullable_type($this)) : null;
+		return $this->promises(Generic_Capabilities::ELEMENT) ? ($this->optional ??= new symbolic_nullable_type($this)) : null;
 	}
 
 	public function checked_type(): ?type_definition
 	{
-		return $this->promises(Generic_Capabilities::INTEGER) ? ($this->checked ??= new symbolic_result_type($this)) : null;
+		return $this->promises(Generic_Capabilities::ELEMENT) ? ($this->checked ??= new symbolic_result_type($this)) : null;
 	}
 
 	public function collection_type(string $family, ?type_definition $key): ?type_definition
@@ -285,7 +285,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		}
 		if ($type instanceof symbolic_nullable_type || $type instanceof symbolic_result_type) {
 			$payload = $this->substitute($binders, $type->payload_type, $symbols, $dependencies);
-			if (!$payload || !Generic_Capabilities::supports_integer($payload)) return null;
+			if (!$payload || (Generic_Capabilities::supports_integer($type->payload_type)
+				&& !Generic_Capabilities::supports_integer($payload))) return null;
 			if ($payload instanceof generic_parameter_type) {
 				return $type instanceof symbolic_nullable_type ? $payload->nullable_type() : $payload->checked_type();
 			}

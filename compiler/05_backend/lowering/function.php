@@ -73,6 +73,8 @@ final class Scalar_Function_Lowering
 	private ?type_definition $native_return_storage = null;
 	private ?dense_storage_type $sequence_return_storage = null;
 	private ?type_definition $word_result = null;
+	/** Keep the declared payload for conversions into a normalized carrier slot. */
+	private ?type_definition $integer_return_payload = null;
 	private ?scalar_place $receiver = null;
 	private ?scalar_place $receiver_control = null;
 	private ?scalar_place $exception_receiver = null;
@@ -213,6 +215,7 @@ final class Scalar_Function_Lowering
 		}
 		$this->native_return_storage = $this->function->signature->native_result_storage;
 		$result = $fn->return_type_def();
+		if (operation_requirements::integer_carrier($result)) $this->integer_return_payload = $result->operand_payload();
 		$this->sequence_return_storage = $result instanceof dense_storage_type ? $result : null;
 		if ($signature?->shared && !$signature->shared->fixed_result && !$signature->shared->optional
 			&& Physical_Storage::symbolic($result, $this->binders)?->element()
@@ -460,6 +463,7 @@ final class Scalar_Function_Lowering
 		foreach ($block->scope->declarations as $binding) {
 			if (!$binding instanceof ast_produced_binding || !$binding->parent instanceof ast_take_expression) continue;
 			if ($binding->type_def() === type_registry::exception()) $slot = $this->native_value_slot('exception');
+			elseif ($this->integer_element($binding->type_def())) $slot = $this->function->place('element');
 			elseif ($binding->type_def() === operation_requirements::projected_payload($binding->parent->input->type_def())) {
 				$slot = $this->fresh_owner($binding->type_def(), null);
 				$this->field_places[spl_object_id($binding)] = $this->owner_fields($binding->type_def(), $slot);
@@ -881,12 +885,12 @@ final class Scalar_Function_Lowering
 			if ($statement instanceof ast_local_declaration && ($type = self::error_type($statement->type_def())) !== null) {
 				$slot = $this->locals[spl_object_id($statement)] = $this->native_value_slot($type);
 				if ($type === 'exception' && $statement->initializer instanceof ast_struct_default) continue;
-				$this->scoped(fn() => $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($statement->initializer, $type, $statement->initialization())]));
+				$this->scoped(fn() => $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($statement->initializer, $type, $statement->initialization(), payload_type: $statement->type_def()->operand_payload())]));
 				continue;
 			}
 			if ($statement::class === ast_assignment_statement::class && ($type = self::error_type($statement->local_def()->type_def())) !== null && $statement->operator === null) {
 				$slot = $this->locals[spl_object_id($statement->local_def())];
-				$this->scoped(fn() => $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($statement->value, $type, $statement->conversion())]));
+				$this->scoped(fn() => $this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($statement->value, $type, $statement->conversion(), payload_type: $statement->local_def()->type_def()->operand_payload())]));
 				continue;
 			}
 			if ($statement instanceof ast_take_statement) {

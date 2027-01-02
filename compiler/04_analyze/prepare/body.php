@@ -54,11 +54,14 @@ trait Preparation_Body
 		if ($errors !== []) {
 			throw new diagnostic_group($errors);
 		}
-		$generic = $syntax->parent->is_symbolic_generic();
-		if ($generic) {
-			$this->demands = new body_demands();
-		}
+		$fn = $syntax->parent;
+		$generic = $fn->is_symbolic_generic();
 		try {
+			if ($generic) {
+				$this->demands = new body_demands($fn);
+				foreach ($fn->parameters as $parameter) $this->demands->carrier($parameter->type_def(), $parameter);
+				$this->demands->carrier($fn->return_type_def(), $fn->return_type_reference ?? $fn);
+			}
 			if ($syntax->lexical_root()->type_availability->byte_operations) $this->observation_calls = [];
 			$this->body($syntax->statements, $syntax->source(),
 				($target === null ? $syntax->byte_end() : strlen($syntax->source()->content)), $target,

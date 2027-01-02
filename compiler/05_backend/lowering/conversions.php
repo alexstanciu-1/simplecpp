@@ -95,7 +95,8 @@ trait Lowered_Conversions
 	private function checked_integer_store(type_definition $target, scalar_place $to, int|string $value /** int64|string */,
 		?string $storage = null, bool $destination = false): void
 	{
-		$binding = Physical_Resolver::integer_cast(scalar_opcode::checked_integer, $target, $this->integer_projection($target));
+		$binding = Physical_Resolver::integer_cast(scalar_opcode::checked_integer, $target, $this->integer_projection($target),
+			$this->integer_element($target));
 		$this->apply_integer_conversion($binding, $value, $to, $storage, $destination);
 	}
 

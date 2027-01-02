@@ -231,7 +231,7 @@ trait Lowered_Errors
 
 	/** Materialize the selected exception or result in an addressable slot. */
 	private function error_value(ast_expression $e, string $type, int $conversion = value_conversion::identity,
-		?Runtime_Requirements $requirements = null, bool $snapshot = false): scalar_place
+		?Runtime_Requirements $requirements = null, bool $snapshot = false, ?type_definition $payload_type = null): scalar_place
 	{
 		$e = $this->awaited_operand($e);
 		$source = $e->type_def();
@@ -273,8 +273,8 @@ trait Lowered_Errors
 			else $this->function->define(scalar_opcode::error_lock, [$slot, $weak]);
 		} elseif (($e instanceof ast_selection_expression) && $same && $conversion === value_conversion::identity) {
 			if ($e instanceof ast_ternary_expression && $e->when_true === null) $this->write_result_elvis($slot, $e);
-			else $this->write_conditional($e, function (ast_expression $arm, int $convert) use ($slot, $type) {
-				$this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert)]);
+			else $this->write_conditional($e, function (ast_expression $arm, int $convert) use ($slot, $type, $payload_type) {
+				$this->function->define(scalar_opcode::error_assign, [$slot, $this->error_value($arm, $type, $convert, payload_type: $payload_type)]);
 			});
 		} elseif ($type === 'exception' && $exact && ($binding = self::originless_error($e)) !== null) {
 			$message = $this->string_operand($e->runtime_operands($binding)[0]);
@@ -301,7 +301,7 @@ trait Lowered_Errors
 			} elseif ($type === 'result_string' && $source->scalar_kind() === value_kind::string && $conversion === (value_conversion::WRAP | value_conversion::identity)) {
 				if ($this->authored_text_result()) $this->function->define(scalar_opcode::result_success, [$slot, $this->string_operand($e), (int)!$this->borrowed_string($e)]);
 				else $this->function->define(scalar_opcode::result_success, [$slot, $this->string_operand($e)]);
-			} elseif ($word !== null && ($conversion & value_conversion::WRAP)) $this->function->define(scalar_opcode::result_success, [$slot, $this->word_operand($word->payload(), $e, $conversion & ~value_conversion::WRAP)]);
+			} elseif ($word !== null && ($conversion & value_conversion::WRAP)) $this->function->define(scalar_opcode::result_success, [$slot, $this->word_operand($payload_type ?? $word->payload(), $e, $conversion & ~value_conversion::WRAP)]);
 			elseif ($type === 'result_int64' && $source->signed_word_scalar()) $this->function->define(scalar_opcode::result_success, [$slot, $this->value($e)]);
 			else Scalar_Lowering::unsupported($e);
 		} elseif ($e instanceof ast_new_expression || ($e instanceof ast_call_expression && ($e->constructed_record() !== null || $e->runtime_binding() === type_registry::exception()->factory))) {

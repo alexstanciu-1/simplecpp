@@ -92,13 +92,15 @@ trait Storage_Requirements
 				|| Generic_Routes::decline($s, 'element.vector_initializer', __METHOD__, __LINE__);
 		}
 		if ($this->whole) {
-			if ($s->initialization() !== value_conversion::identity) return Generic_Routes::decline($s, 'element.whole_initialization', __METHOD__, __LINE__);
+			$extract = ($s->initialization() & value_conversion::EXTRACT) && self::integer_carrier($s->initializer->type_def())
+				&& $s->type_def() === $s->initializer->type_def()->operand_payload();
+			if (!$extract && $s->initialization() !== value_conversion::identity) return Generic_Routes::decline($s, 'element.whole_initialization', __METHOD__, __LINE__);
 			if ($s->type_def()->signed_word_scalar()) return $this->storage_input($s->initializer);
 			$slot = array_search($s->type_def(), $this->binders, true);
 			if ($slot === false) return Generic_Routes::decline($s, 'element.whole_local', __METHOD__, __LINE__);
 			$this->storage($slot);
 			$this->scratch->reserve();
-			return $this->storage_input($s->initializer);
+			return $extract ? $this->input($s->initializer) : $this->storage_input($s->initializer);
 		}
 		if (!$this->flat_storage($s)) return false;
 		if ($this->collection && $s->type_def()->signed_word_scalar()) return $this->input($s->initializer);

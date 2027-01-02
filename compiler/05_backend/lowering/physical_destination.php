@@ -66,13 +66,13 @@ trait Lowered_Physical_Destination
 			return $this->update_slot($write, $slot, $type);
 		}
 		if ($operation === destination_operation::coalesce) {
-			$this->write_absent_carrier($slot, fn() => $this->write_direct_carrier($slot, $write->value, $write->conversion()));
+			$this->write_absent_carrier($slot, fn() => $this->write_direct_carrier($slot, $write->value, $write->conversion(), $type));
 		}
 		elseif ($operation === destination_operation::compound) {
 			$this->scalar_compound($write, $slot, $type);
 		}
 		elseif (lowered_layout::carrier_layout_name($slot->type)) {
-			$this->commit_direct_carrier($slot, $write->value, $write->conversion());
+			$this->commit_direct_carrier($slot, $write->value, $write->conversion(), $type);
 		}
 		else {
 			$this->function->store($slot, $this->word_operand($type, $write->value, $write->conversion()));

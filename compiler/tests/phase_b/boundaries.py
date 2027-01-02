@@ -73,7 +73,7 @@ def main(sdk: Path):
     # Matching diagnostics pin open gaps until each becomes an execution test.
     for checked in (False, True):
         run_case(sdk, carrier('vector<T>', checked=checked), '0')
-        reject_case(sdk, carrier('T', checked=checked), 'element.record_signature')
+        run_case(sdk, carrier('T', checked=checked), '0')
     run_case(sdk, carrier('int16', checked=False), '0')
     run_case(sdk, carrier('int16', checked=True), '0')
     reject_case(sdk, ADAPTER, 'Shared generic call requires a physical adapter for specialized target: twice')

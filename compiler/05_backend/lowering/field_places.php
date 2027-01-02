@@ -107,7 +107,7 @@ trait Lowered_Field_Places
 			return $place;
 		}
 		$place = $this->function->place($this->ordinary_input_storage($type));
-		if (lowered_layout::direct_carrier($place->type)) $this->write_direct_carrier($place, $value, $conversion);
+		if (lowered_layout::direct_carrier($place->type)) $this->write_direct_carrier($place, $value, $conversion, $type);
 		else $this->function->store($place, $this->word_operand($type, $value, $conversion));
 		return $place;
 	}
@@ -533,7 +533,7 @@ trait Lowered_Field_Places
 			}
 			if ($fixed_input) {
 				$ordered[$slot] = $this->capture_ordinary_input($staged_records, $slot, $input,
-					$parameter->mode, $argument, $site->conversion($i), $last_effect);
+					$parameter->mode, $argument, $site->conversion($i), $last_effect, $parameter->type_def());
 				continue;
 			}
 			if ($parameter->type_def() instanceof callback_type_definition) {

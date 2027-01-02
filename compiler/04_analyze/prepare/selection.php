@@ -81,11 +81,13 @@ trait Preparation_Selection
 			$type = $return_type;
 			$value->true_conversion = $this->ternary_arm_conversion($yes, $return_type, $type);
 			$value->false_conversion = $this->ternary_arm_conversion($no, $return_type, $type);
-			$value->settle_result($type);
-			return;
+		} else {
+			$value->true_conversion = $left === null ? value_conversion::identity : $type->prepare_conversion($yes, conversion_context::typed_destination);
+			$value->false_conversion = $right === null ? value_conversion::identity : $type->prepare_conversion($no, conversion_context::typed_destination);
 		}
-		$value->true_conversion = $left === null ? value_conversion::identity : $type->prepare_conversion($yes, conversion_context::typed_destination);
-		$value->false_conversion = $right === null ? value_conversion::identity : $type->prepare_conversion($no, conversion_context::typed_destination);
+		if (($value->true_conversion | $value->false_conversion) & value_conversion::WRAP) {
+			$this->demands?->record(demand_kind::arm_conversion, $value);
+		}
 		$value->settle_result($type);
 	}
 

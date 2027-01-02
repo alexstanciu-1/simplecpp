@@ -41163,6 +41163,75 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/carriers.php",
+      "category": "contract",
+      "reason": "Preserve the exact output binding and its descriptor when take publishes an active payload.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/phase_b/checked_generic.py",
+      "sites": [
+        [
+          "Lowered_Carriers::transfer_carrier_payload",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/input_requirements.php",
+      "category": "contract",
+      "reason": "Demand the incoming writable place for a take output that updates a parameter.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/phase_b/checked_generic.py",
+      "sites": [
+        [
+          "Input_Requirements::take_input",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/semantic_requirements.php",
+      "category": "contract",
+      "reason": "Index carrier demands by the enclosing declaration and retain the original diagnostic site through transitive substitution.",
+      "contract": "specs/metaprogramming_contract.md",
+      "fixture": "compiler/tests/phase_b/carrier_constraints.py",
+      "sites": [
+        [
+          "body_demands::__construct",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "body_demands::__construct",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "body_demands::carrier",
+          "typed",
+          {
+            "ast_node": 1
+          }
+        ],
+        [
+          "carrier_requirement::__construct",
+          "typed",
+          {
+            "ast_node": 1
+          }
+        ]
+      ]
     }
   ]
 }

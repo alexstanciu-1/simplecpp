@@ -93,6 +93,7 @@ final class lowered_word_result
 			|| !$type->result_protocol()?->has_error_alternative()) return null;
 		$payload = $type->payload_type;
 		if (!$payload->signed_word_scalar() && !Generic_Policy::projected_locals()) return null;
+		if (operation_requirements::integer_result($type)) return self::tryFrom('result_int64');
 		$slot = self::tryFrom('result_' . $payload->name);
 		return $slot?->payload === $payload ? $slot : null;
 	}
@@ -144,6 +145,7 @@ enum carrier_storage
 		$payload = $type->operand_payload();
 		$kind = $payload->scalar_kind();
 		if ($type->accepts_empty()) {
+			if ($type instanceof symbolic_nullable_type) return self::split;
 			if ($kind === value_kind::string) return self::nullable_text;
 			return $payload instanceof enum_type_definition || $kind === value_kind::boolean || $kind === value_kind::floating
 				|| $payload->integer_fits_int64() ? self::split : null;
@@ -299,28 +301,41 @@ final class lowered_carrier_operand
 #[MigrationPending('M03')]
 trait Lowered_Carriers
 {
-	/** A managed snapshot owns cleanup. A split value is passed directly in the IR. */
-	private function carrier_snapshot(string $layout, ast_expression $source, int $conversion /** uint16 */): scalar_place|string
+	/** Adapt only active payloads between the shared word pair and an exact-width local. */
+	private function copy_integer_optional(scalar_place $destination, scalar_place $source): void
 	{
-		if ($layout !== 'nullable_string') return $this->carrier_value($layout, $source, $conversion);
+		$this->begin_flow();
+		$present = $this->carrier_presence($source, false);
+		$this->short_selection($present, function () use ($destination, $source) {
+			$word = $this->function->load($this->function->field($source, 'payload'));
+			$this->function->store($this->function->field($destination, 'payload'), $word);
+			$this->function->store($this->function->field($destination, 'present'), 1);
+		}, fn() => $this->clear_direct_carrier($destination));
+	}
+
+	/** A managed snapshot owns cleanup. A split value is passed directly in the IR. */
+	private function carrier_snapshot(string $layout, ast_expression $source, int $conversion /** uint16 */, ?type_definition $payload = null): scalar_place|string
+	{
+		if ($layout !== 'nullable_string') return $this->carrier_value($layout, $source, $conversion, $payload);
 		$slot = $this->native_value_slot($layout);
 		$this->write_nullable_string($slot, $source, $conversion);
 		return $slot;
 	}
 
 	/** Commit an admitted conversion to an existing direct slot. */
-	private function write_direct_carrier(scalar_place $slot, ast_expression $source, int $conversion /** uint16 */): void
+	private function write_direct_carrier(scalar_place $slot, ast_expression $source, int $conversion /** uint16 */, ?type_definition $target = null): void
 	{
 		if ($source->completion() === return_behavior::no_continuation) $this->discard_expression($source);
 		elseif ($slot->type === 'nullable_string') $this->write_nullable_string($slot, $source, $conversion);
-		else $this->function->store($slot, $this->carrier_value($slot->type, $source, $conversion));
+		else $this->function->store($slot, $this->carrier_value($slot->type, $source, $conversion,
+			$target instanceof symbolic_nullable_type ? $target->payload_type : null));
 	}
 
 	/** Only managed writes need an expression scope for temporary cleanup. */
-	private function commit_direct_carrier(scalar_place $slot, ast_expression $source, int $conversion /** uint16 */): void
+	private function commit_direct_carrier(scalar_place $slot, ast_expression $source, int $conversion /** uint16 */, ?type_definition $target = null): void
 	{
 		if ($slot->type === 'nullable_string') $this->scoped(fn() => $this->write_direct_carrier($slot, $source, $conversion));
-		else $this->write_direct_carrier($slot, $source, $conversion);
+		else $this->write_direct_carrier($slot, $source, $conversion, $target);
 	}
 
 	/** Construct the destination before evaluating an initializer that could unwind. */
@@ -328,7 +343,7 @@ trait Lowered_Carriers
 	{
 		$managed = $layout === 'nullable_string';
 		$slot = $this->locals[spl_object_id($local)] = $managed ? $this->native_value_slot($layout) : $this->function->place($layout);
-		$this->commit_direct_carrier($slot, $local->initializer, $local->initialization());
+		$this->commit_direct_carrier($slot, $local->initializer, $local->initialization(), $local->type_def());
 	}
 
 	/** Test the selected slot before evaluating a lazy RHS. Compound operations require split storage. */
@@ -337,9 +352,9 @@ trait Lowered_Carriers
 		$local = $statement->local_def();
 		$slot = $this->aliases[$statement->name] ?? $this->locals[spl_object_id($local)];
 		if ($statement->operator === binary_operator::coalesce) {
-			$this->write_absent_carrier($slot, fn() => $this->write_direct_carrier($slot, $statement->value, $statement->conversion()));
+			$this->write_absent_carrier($slot, fn() => $this->write_direct_carrier($slot, $statement->value, $statement->conversion(), $local->type_def()));
 		} elseif ($statement->operator === null) {
-			$this->commit_direct_carrier($slot, $statement->value, $statement->conversion());
+			$this->commit_direct_carrier($slot, $statement->value, $statement->conversion(), $local->type_def());
 		} else {
 			$this->scalar_compound($statement, $slot, $local->type_def());
 		}
@@ -944,12 +959,13 @@ trait Lowered_Carriers
 			$name = $this->carrier_name($source->type_def()) ?? Scalar_Lowering::unsupported($source);
 			$this->carrier_layout($name);
 			$place = $this->function->place($name);
-			$write = function (ast_expression $arm, int $conversion) use ($place, $name) {
+			$write = function (ast_expression $arm, int $conversion) use ($place, $name, $source) {
 				if ($arm->completion() === return_behavior::no_continuation) {
 					$this->write_selected_value($place, $arm);
 					return;
 				}
-				$this->function->store($place, $this->carrier_value($name, $arm, $conversion));
+				$this->function->store($place, $this->carrier_value($name, $arm, $conversion,
+					$source->type_def() instanceof symbolic_nullable_type ? $source->type_def()->payload_type : null));
 			};
 			if ($source instanceof ast_ternary_expression && $source->when_true === null) {
 				$this->begin_flow();
@@ -967,7 +983,19 @@ trait Lowered_Carriers
 			$this->map_read($lookup, $place);
 			return $place;
 		}
-		if ($source->has_direct_signature() && $source->implementation() instanceof generic_call_binding && !$source->implementation()->receiver) {
+		$target = $source->has_direct_signature() ? $source->implementation() : null;
+		// Closed instantiations retain the shared output convention in their projected signature.
+		$normalized_output = $target instanceof generic_call_binding
+			? $target->generic_family->declaration()->return_type_def() instanceof symbolic_nullable_type
+			: $target && ($this->signatures[spl_object_id($target)] ?? null)?->projected?->output === 'ir_nullable_int64';
+		if ($normalized_output) {
+			$this->carrier_layout('ir_nullable_int64');
+			$normalized = $name === 'ir_nullable_int64' ? $place : $this->function->place('ir_nullable_int64');
+			$this->scoped(fn() => $this->function->store($normalized, $this->call($source)));
+			if ($normalized !== $place) $this->copy_integer_optional($place, $normalized);
+			return $place;
+		}
+		if ($target instanceof generic_call_binding && !$target->receiver) {
 			$this->scoped(fn() => $this->call($source, $place));
 			return $place;
 		}
@@ -1201,7 +1229,7 @@ trait Lowered_Carriers
 	}
 
 	/** Evaluate a scalar carrier payload under the requested conversion. */
-	private function carrier_value(string $name, ast_expression $source, int $conversion): string
+	private function carrier_value(string $name, ast_expression $source, int $conversion, ?type_definition $payload_type = null): string
 	{
 		$this->carrier_layout($name);
 		if ($conversion === value_conversion::identity && $this->carrier_name($source->type_def()) === $name) {
@@ -1212,7 +1240,7 @@ trait Lowered_Carriers
 		elseif (!$present && !$source instanceof ast_keyword_expression) Scalar_Lowering::unsupported($source);
 		if (!$present && !in_array($conversion, [value_conversion::empty_carrier, value_conversion::sentinel_carrier], true)) Scalar_Lowering::unsupported($source);
 		$payload = $present
-			? $this->word_operand(lowered_layout::SPLIT_PAYLOADS[$name]::instance(), $source, $conversion & ~value_conversion::WRAP)
+			? $this->word_operand($payload_type ?? lowered_layout::SPLIT_PAYLOADS[$name]::instance(), $source, $conversion & ~value_conversion::WRAP)
 			: (int)($conversion === value_conversion::sentinel_carrier && $source->type_def()->state === 'true');
 		$place = $this->function->place($name);
 		$this->function->store($this->function->field($place, 'present'), (int)$present);
@@ -1221,7 +1249,7 @@ trait Lowered_Carriers
 	}
 
 	/** Publish one successful extraction using the payload's existing transfer contract. */
-	private function transfer_carrier_payload(lowered_carrier_operand $operand, scalar_place $out, bool $fresh = false): void
+	private function transfer_carrier_payload(lowered_carrier_operand $operand, scalar_place $out, bool $fresh = false, ?ast_local_binding $binding = null): void
 	{
 		$slot = $operand->slot;
 		if ($slot instanceof lowered_optional_record) {
@@ -1244,7 +1272,12 @@ trait Lowered_Carriers
 				$this->copy_optional_record($this->optional_record_parts($out), $this->optional_record_parts($slot->payload), fresh: true);
 			} else $this->transfer_success($out, $slot, $type->consumes_payload());
 		} elseif ($operand->storage === carrier_storage::split || $operand->storage === carrier_storage::result_word) {
-			$this->function->store($out, $this->carrier_word($operand, true));
+			$word = $this->carrier_word($operand, true);
+			if ($binding && $this->integer_element($binding->type_def())) {
+				$destination = $this->destination_provider($binding);
+				$this->checked_integer_store($binding->type_def(), $out, $word,
+					$destination ?? $this->iteration_destination($binding), $destination !== null);
+			} else $this->function->store($out, $word);
 		} else $this->function->define(scalar_opcode::result_copy_payload, [$out, $slot]);
 	}
 
@@ -1286,7 +1319,7 @@ trait Lowered_Carriers
 			$present = $this->carrier_success($source);
 			$this->function->store($status, $present);
 			$fresh = $take->outputs[0] instanceof ast_produced_binding && !$take->parent instanceof ast_while_statement;
-			$this->on_success($present, fn() => $this->transfer_carrier_payload($source, $slots[0], $fresh),
+			$this->on_success($present, fn() => $this->transfer_carrier_payload($source, $slots[0], $fresh, $take->slots[0]),
 				$this->take_record_presence[spl_object_id($take->slots[0])] ?? null);
 			if (isset($slots[1]) && $slots[1]->type === 'exception') $this->publish_carrier_error($source, $slots[1]);
 			$last = end($slots);
@@ -1353,7 +1386,7 @@ trait Lowered_Carriers
 		}
 		$throws = $source->right->completion() === return_behavior::no_continuation;
 		$same_carrier = !$throws && $source->left->type_def() === $source->right->type_def();
-		if ((!$floating && !Lowered_Declarations::integer($source->type_def()) && !Lowered_Declarations::narrow_integer($source->type_def())
+		if ((!$floating && !$this->integer_element($source->type_def()) && !Lowered_Declarations::integer($source->type_def()) && !Lowered_Declarations::narrow_integer($source->type_def())
 				&& $source->type_def()->scalar_kind() !== value_kind::boolean && !Physical_Storage::byte_member($source->type_def()))
 			|| (!$throws && !$same_carrier && $source->right->type_def() !== $source->type_def())) Scalar_Lowering::unsupported($source);
 		$this->begin_flow();

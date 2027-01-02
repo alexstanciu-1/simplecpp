@@ -309,6 +309,8 @@ trait Input_Requirements
 	public function take_input(ast_take_expression $take): bool
 	{
 		$type = $take->input->type_def();
+		if (self::integer_carrier($type) && $take->slots[0] instanceof ast_parameter_declaration)
+			$this->write_parameter($take->slots[0]);
 		if ($payload = self::projected_payload($type)) {
 			$this->owner_use($payload);
 			if (!$this->record || !$this->record->owner($payload, $this->binders)) return false;

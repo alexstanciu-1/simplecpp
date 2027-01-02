@@ -29,6 +29,7 @@ enum demand_kind
 	case statement_begin;
 	case statement_end;
 	case branch_test;
+	case arm_conversion;
 	case return_conversion;
 	case yield_value;
 	case base_call;
@@ -57,6 +58,40 @@ enum demand_kind
 	}
 }
 
+/** Preserve the original formation site without retaining the prepared tree in a caller. */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::GENERICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[MigrationPending('M04')]
+final class carrier_requirement
+{
+	private source_file $source;
+	private int $offset /** uint32 */;
+
+	public function __construct(private string $family, ast_node $site)
+	{
+		$this->source = $site->source();
+		$this->offset = $site->byte_start();
+	}
+
+	public function require_public(type_definition $payload): void
+	{
+		if (!Generic_Capabilities::supports_integer($payload))
+			throw new diagnostic($this->source, $this->offset, "Export requires an explicit $this->family payload guarantee for " . $payload->name);
+	}
+
+	/** The current shared ABI can carry a word. A published managed carrier requires its own layout. */
+	public function check(type_definition|string $type): void
+	{
+		$name = $this->family . '<' . (is_string($type) ? $type : $type->diagnostic_name()) . '>';
+		if (is_string($type)) throw new diagnostic($this->source, $this->offset, 'Unavailable shared carrier layout: ' . $name);
+		if (type_registry::specialize($this->family, $type) === null)
+			throw new diagnostic($this->source, $this->offset, 'Unavailable runtime specialization: ' . $name);
+		if (!Generic_Capabilities::supports_integer($type))
+			throw new diagnostic($this->source, $this->offset, 'Unavailable shared carrier layout: ' . $name);
+	}
+}
+
 /**
  * Ordered uses in one symbolic body. Parallel lists keep one borrowed site per kind
  * without allocating an object per use. Nested lambdas share the enclosing generation.
@@ -67,6 +102,7 @@ enum demand_kind
 #[MigrationPending('M04')]
 final class body_demands
 {
+	/** PROPERTIES */
 	/** @var demand_kind[] */
 	public private(set) array $kinds /** list<demand_kind> */ = [];
 	/** @var ast_node[] Native non-owning references to this body's occurrences. */
@@ -74,6 +110,35 @@ final class body_demands
 	public private(set) ?ast_call_expression $terminal_write = null;
 	public private(set) bool $excludes_worker = false;
 	private bool $published = false;
+	/** @var array<int,array<string,carrier_requirement>> Separate the checked and optional providers for one binder. */
+	public private(set) array $carriers = [];
+
+	/** @var list<type_definition> Source binder order includes enclosing method parameters. */
+	private array $binders;
+	private bool $exported;
+
+	/** CONSTRUCTOR */
+	public function __construct(ast_function_declaration $fn)
+	{
+		$owner = $fn->generic_method_origin ? array_values($fn->parent->generic_arguments) : [];
+		$this->binders = [...$owner, ...array_values($fn->generic_arguments)];
+		$this->exported = $fn->exported;
+	}
+
+	/** METHODS */
+	/** Capture a symbolic carrier at its declaration without walking the body again. */
+	public function carrier(type_definition $type, ast_node $site): void
+	{
+		if ($this->published) throw new \LogicException('Cannot extend published body demands');
+		$protocol = $type->result_protocol();
+		$payload = $protocol?->payload_type ?? Resolved_Value::optional_payload($type);
+		if (!$payload) return;
+		$slot = array_search($payload, $this->binders, true);
+		if ($slot === false) return;
+		$family = $protocol?->family ?? 'nullable';
+		$requirement = $this->carriers[$slot][$family] ??= new carrier_requirement($family, $site);
+		if ($this->exported) $requirement->require_public($payload);
+	}
 
 	public function record(demand_kind $kind, ast_node $site): void
 	{

@@ -56,9 +56,15 @@ trait Lowering_Arguments
 	 */
 	private function capture_ordinary_input(array &$staged /** array<uint32,array{record_type_definition,scalar_place}> */,
 		int $index /** uint32 */, type_definition $type, passing_mode $mode, ast_expression $operand,
-		int $conversion /** uint16 */, ?int $last_effect /** uint32 */): scalar_place
+		int $conversion /** uint16 */, ?int $last_effect /** uint32 */, type_definition $formal): scalar_place
 	{
 		$place = $this->ordinary_input_place($type, $mode, $operand, $conversion);
+		if ($formal instanceof symbolic_nullable_type && isset(lowered_layout::NARROW_NULLABLE_PAYLOADS[$place->type])) {
+			$this->carrier_layout('ir_nullable_int64');
+			$wide = $this->function->place('ir_nullable_int64');
+			$this->copy_integer_optional($wide, $place);
+			return $wide;
+		}
 		return $mode === passing_mode::value ? $this->stage_input($staged, $index, $type, $place, $last_effect) : $place;
 	}
 

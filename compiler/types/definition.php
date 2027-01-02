@@ -2157,7 +2157,7 @@ abstract class type_definition
 		}
 		if ($wrap) return $this->prepare_construction($value, $context);
 		if ($source !== $this && ($source->result_protocol()?->payload_type === $this || Resolved_Value::optional_payload($source) === $this)) return value_conversion::identity | value_conversion::EXTRACT;
-		$conversion = Semantic_Operations::conversion($this, $value, $context);
+		$conversion = Semantic_Operations::conversion($this, $value, $context, $source);
 		return $conversion | $transport;
 	}
 

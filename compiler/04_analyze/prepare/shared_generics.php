@@ -81,6 +81,9 @@ final class shared_generic_plan
 	/** @var array<string,array> Immediate callee conventions invalidate same-arity member edits. */
 	public private(set) array $callees = [];
 
+	/** @var array<int,array<string,carrier_requirement>> Generation-local structural requirements. */
+	public private(set) array $carriers = [];
+
 	/** CONSTRUCTOR */
 	/** @param list<int> $relay_slots @param list<int> $inputs @param list<int> $required @param array<int,string> $shapes @param list<generic_call_edge> $edges @param array<int,bool> $callbacks @param array<int,true> $writes @param array<int,int> $destinations
 	 * @param array<int,array<int,integer_range_requirement>> $ranges Checked constants indexed by binder position and value. */
@@ -230,10 +233,26 @@ final class shared_generic_plan
 		return $input === false ? null : ($edge->inputs[$input] ?? null);
 	}
 
-	/** Rebind each distinct constant once, including across cycles and repeated or permuted type arguments. */
+	public function bind_carriers(body_demands $demands): void
+	{
+		$this->carriers = $demands->carriers;
+	}
+
+	/** Rebind each distinct carrier or constant once, including across cycles and repeated or permuted type arguments. */
 	public function forward_ranges(self $callee, generic_call_edge $edge): bool
 	{
 		$changed = false;
+		foreach ($callee->carriers as $slot => $requirements) {
+			$position = $edge->arguments[$slot];
+			foreach ($requirements as $family => $requirement) {
+				if (!is_int($position)) {
+					$requirement->check($edge->integers[$slot] ?? $position);
+				} elseif (!isset($this->carriers[$position][$family])) {
+					$this->carriers[$position][$family] = $requirement;
+					$changed = true;
+				}
+			}
+		}
 		foreach ($edge->imported_ranges ?? $callee->ranges as $slot => $requirements) {
 			if (isset($edge->integers[$slot])) {
 				foreach ($requirements as $requirement) $requirement->check($edge->integers[$slot]);
@@ -253,10 +272,19 @@ final class shared_generic_plan
 	/** Recheck every use, even when the algorithm was selected by a previous valid substitution. */
 	public function check_ranges(ast_function_declaration $origin, generic_call_binding|ast_function_declaration|null $binding): void
 	{
+		if (!$this->carriers && !$this->ranges) return;
+		$arguments = record_projection::binders($binding ?? $origin);
+		if ($this->carriers) {
+			foreach ($this->carriers as $slot => $requirements) {
+				foreach ($requirements as $requirement) {
+					if (!$binding) $requirement->require_public($arguments[$slot]);
+					else $requirement->check($arguments[$slot]);
+				}
+			}
+		}
 		if (!$this->ranges || (!$binding && !$origin->generic_method_origin)) return;
 		if (!$binding) throw new diagnostic($origin->source(), $origin->byte_start(),
 			'Unsupported generic export: ' . $origin->name() . ' requires integer range evidence absent from the installed interface');
-		$arguments = record_projection::binders($binding);
 		foreach ($this->ranges as $slot => $requirements) {
 			$type = $arguments[$slot];
 			if ($type instanceof generic_parameter_type) continue;

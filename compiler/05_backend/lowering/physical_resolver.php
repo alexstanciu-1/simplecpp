@@ -98,10 +98,12 @@ final class Physical_Resolver
 	}
 
 	/** Restoration discards high bits. A checked conversion must instead fail before any destination write. */
-	public static function integer_cast(scalar_opcode $op, type_definition $target, ?lowered_descriptor $descriptor = null): physical_integer_binding
+	public static function integer_cast(scalar_opcode $op, type_definition $target, ?lowered_descriptor $descriptor = null,
+		bool $carrier_word = false): physical_integer_binding
 	{
 		if ($target instanceof generic_parameter_type) {
-			if (!$target->promises(Generic_Capabilities::INTEGER) || $descriptor?->role !== descriptor_role::parameter) {
+			if ((!$target->promises(Generic_Capabilities::INTEGER) && !($carrier_word && $op === scalar_opcode::checked_integer))
+				|| $descriptor?->role !== descriptor_role::parameter) {
 				throw new \LogicException('Missing Integer conversion projection');
 			}
 		} elseif ($descriptor || !$target->integer_fits_int64() || !type_registry::is_numeric_scalar($target)) {

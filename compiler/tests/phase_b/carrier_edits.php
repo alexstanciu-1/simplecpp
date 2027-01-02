@@ -12,7 +12,7 @@ foreach (['?T'=>'nullable', 'result<T>'=>'result'] as $wrapper => $family) {
 	$main = '$x int32=0; $v=forward($x); $n int32=$v; echo (int)$n;';
 	$changes[] = [$leaf . $relay, $main, null];
 	$changes[] = [str_replace('return $x;', '$y=$x; return $y;', $leaf) . $relay, $main, null];
-	$changes[] = [str_replace('Integer', 'Element', $leaf) . $relay, $main, "No $family payload guarantee for type parameter T"];
+	$changes[] = [str_replace(['Integer', 'return $x;'], ['Element', 'return $x+1;'], $leaf) . $relay, $main, 'Unsupported binary operands or operator'];
 	$changes[] = [$leaf . $relay, $main, null];
 	$changes[] = [$relay, $main, 'Unknown function: wrap'];
 	$changes[] = [$leaf . $relay, $main, null];

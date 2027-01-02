@@ -1186,7 +1186,7 @@ trait Scalar_Calls
 			}
 			if ($signature->projected?->shared->record?->ordinary_input($slot)) {
 				$args[$slot] = $this->capture_ordinary_input($staged_records, $slot, $parameter_type,
-					$parameter->mode, $operand, $conversion, $last_effect);
+					$parameter->mode, $operand, $conversion, $last_effect, ($target->shared_body ?? $target)->parameter_type($slot));
 				continue;
 			}
 			if ($target instanceof generic_call_binding) {

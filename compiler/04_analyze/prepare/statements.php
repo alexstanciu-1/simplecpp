@@ -144,6 +144,7 @@ trait Preparation_Statements
 			if ($generator instanceof generator_type_definition && $statement->type_def() instanceof generator_type_definition) {
 				throw new diagnostic($source, $statement->byte_start(), 'Nested cursor locals are deferred');
 			}
+			$this->demands?->carrier($statement->type_def(), $statement);
 			$this->demands?->record(demand_kind::local, $statement);
 		}
 		elseif ($statement instanceof ast_field_unset) {

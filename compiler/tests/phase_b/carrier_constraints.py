@@ -15,7 +15,8 @@ def verify(sdk, wrapper):
     reject_case(sdk, helper + '$v=wrap(null);', 'A null argument requires an explicit type argument')
     reject_case(sdk, helper + '$v=wrap("bad");', 'Generic argument must satisfy Integer: string')
     reject_case(sdk, helper + '$v=wrap<?int>(0);', 'Generic argument must satisfy Integer: nullable<int64>')
-    reject_case(sdk, helper.replace('Integer', 'Element'), f'No {family} payload guarantee for type parameter T')
+    reject_case(sdk, helper.replace('Integer', 'Element').replace('return $x;', 'return $x+1;'),
+                'Unsupported binary operands or operator')
     reject_case(sdk, helper + 'function insufficient<U>(U $x):void where U:Element { $v=wrap($x); }',
                 'Generic argument must satisfy Integer: U')
     reject_case(sdk, helper + f'function read<U>(U $x):void where U:Integer {{ $v {wrapper.replace("T", "U")}=$x; $n=wrap($v); }}',

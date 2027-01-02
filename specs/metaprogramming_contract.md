@@ -256,6 +256,13 @@ Unary signs and complement preserve T. A condition tests for nonzero.
 Default initialization supplies zero. Prefix and postfix updates publish
 the width-restored result and yield the new and old values respectively.
 
+Forming `?T` or `result<T>` in a private generic body requires that carrier
+at each binding. Forward the requirement through calls using the corresponding
+type argument. An exported generic must declare sufficient guarantees.
+Integer supplies both payload contracts. A structural requirement confers
+no operations on T. The shared scalar implementation currently transports
+Integer payloads. A binding without a compatible shared layout is diagnosed.
+
 In PHS, direct output of an Integer uses the integer writer when every
 active provider publishes that transport. Apply operand width restoration
 before formatting. Element by itself grants no output operation.

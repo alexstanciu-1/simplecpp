@@ -160,3 +160,9 @@ carrier_binding.php preserved canonical identity across substitution. carrier_co
 The generator now intersects actual PHS output transports for Integer. All seven active members selected the integer writer. integer_output.py verified direct and width-restored arithmetic output through one shared body. Element alone failed. Generated inventory format version 8 covers the word slot table and output guarantee.
 
 Private structural inference moves to BP02.3 alongside the layout witness. Until that witness is validated at each binding, formation requires the explicit Integer guarantee.
+
+## BP02.3 · Binding and delivery
+
+Preparation records each private carrier family once per binder and propagates it with the existing range worklist. Each binding must supply the family and a supported physical layout. Exported owners require an explicit guarantee. This infers no arithmetic, equality, output or key operations. Shared scalar delivery uses the Integer word convention and keeps the presence or error alternative independent. Exact-width locals adapt active values only. Explicit specialization continues to support ordinary managed layouts, while an inferred shared string binding reports the missing layout.
+
+The first two-binder failure arose at whole local initialization. The same prepared extraction now delivers to the indexed binder, including when a relay reverses the order. The narrow nullable control caught a second difference between direct generic bindings and instantiated shared bodies. Both now consume the projected delivery convention. Seven nullable widths, checked relay and take, prior destination on error, narrow signed and unsigned boundaries, selected conversions and lazy inactive arms passed check, build, opt-18 and execution. Private propagation, transitive negative exports, disallowed operations and twelve retained edits passed. Strict inventories and the sixty prior physical signatures agree.

@@ -50,7 +50,7 @@ final class operation_requirements
 	public private(set) array $edges = [];
 	/** @var list<array{?type_definition,ast_expression}> Null denotes the declaring function's return type. */
 	private array $constants = [];
-	/** @var array<int,array{?type_definition,ast_cast_expression}> First use of each provider. Zero denotes an unsupported transport. */
+	/** @var array<int,array{?type_definition,ast_expression}> First use of each provider. Zero denotes an unsupported transport. */
 	public private(set) array $cast_providers = [];
 	/** @var list<int> Storage operations needing a descriptor. */
 	public private(set) array $required = [];
@@ -114,7 +114,13 @@ final class operation_requirements
 		if ($this->record && $cast->conversion() === value_conversion::integer_widen
 			&& !record_projection::word_address($cast->operand) && $this->scratch->new_backing(null, false))
 			$this->scratch->reserve();
-		$provider = match ($cast->conversion()) {
+		// Extraction uses the payload's integer operations while the wrapper owns the state check.
+		$operation = $cast->conversion();
+		if (($operation & value_conversion::EXTRACT) && self::integer_carrier($source)) {
+			$source = $source->operand_payload();
+			$operation &= ~value_conversion::EXTRACT;
+		}
+		$provider = match ($operation) {
 			value_conversion::integer_checked, value_conversion::identity => $target,
 			value_conversion::integer_widen => $source,
 			default => null,
@@ -125,6 +131,12 @@ final class operation_requirements
 	/** Only a checked conversion can restrict a binder. Word operands and compound RHS values stay independent. */
 	public function conversion(ast_expression $value, int $conversion /** uint16 */, ?type_definition $target): void
 	{
+		if ($target && ($conversion & value_conversion::WRAP) && self::integer_carrier($target)) {
+			$target = $target->operand_payload();
+			$conversion &= ~value_conversion::WRAP;
+			if ($conversion === value_conversion::integer_checked)
+				$this->cast_providers[spl_object_id($target)] ??= [$target, $value];
+		}
 		if ($conversion !== value_conversion::integer_checked || !$value->constant_known()) return;
 		if ($target !== null && !$target instanceof generic_parameter_type) return;
 		$constant = $value->constant();
@@ -156,7 +168,20 @@ final class operation_requirements
 		if ($type->return_behavior() !== return_behavior::value || Physical_Storage::direct_field_word($type)
 			|| (!$pending && Physical_Storage::binding_position($type, []) !== null)) return false;
 		$payload = $type->result_protocol()?->payload_type ?? Resolved_Value::payload($type);
-		return ($payload && self::local_storage($payload)) || self::projected_payload($type) !== null;
+		return ($payload && self::local_storage($payload)) || self::projected_payload($type) !== null
+			|| self::integer_carrier($type);
+	}
+
+	/** Integer wrappers share a normalized word while the binder controls payload delivery. */
+	public static function integer_carrier(type_definition $type): bool
+	{
+		return $type instanceof symbolic_nullable_type || self::integer_result($type);
+	}
+
+	/** A checked integer result also carries the exception alternative. */
+	public static function integer_result(type_definition $type): bool
+	{
+		return $type instanceof symbolic_result_type;
 	}
 
 	/** The enclosing carrier has an ordinary layout. Its compact payload retains its own descriptor. */
@@ -183,7 +208,7 @@ final class operation_requirements
 	 * Closed collection owners retain their ordinary initializer calls and lifetime. */
 	public static function local_storage(type_definition $type): bool
 	{
-		if (Generic_Capabilities::symbolic($type)) return false;
+		if (Generic_Capabilities::symbolic($type)) return self::integer_carrier($type);
 		if ($type instanceof carrier_type_definition) {
 			$payload = $type->result_protocol()?->payload_type ?? Resolved_Value::payload($type);
 			if ($payload && self::local_storage($payload)) return true;

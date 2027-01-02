@@ -32,7 +32,7 @@ trait Lowered_Returns
 	/** Arrow expressions and explicit returns use the same prepared value transfer. */
 	private function return_direct_carrier(string $layout, ast_expression $source, int $conversion /** uint16 */): void
 	{
-		$value = $this->carrier_snapshot($layout, $source, $conversion);
+		$value = $this->carrier_snapshot($layout, $source, $conversion, $this->integer_return_payload);
 		$this->function->return_value = $value;
 		$this->function->return_kind = $value instanceof scalar_place ? scalar_return::result : scalar_return::integer;
 	}
@@ -169,7 +169,8 @@ trait Lowered_Returns
 		}
 		if (lowered_word_result::tryFrom($layout) !== null || isset(lowered_layout::INDIRECT_PAYLOADS[$layout]) || $layout === 'exception') {
 			$value = $this->error_value($statement->value, $this->function->signature->output, $statement->conversion(),
-				snapshot: $this->function->signature->root_exception_result || in_array($this->function->signature->output, ['result_mixed', 'result_dynamic'], true));
+				snapshot: $this->function->signature->root_exception_result || in_array($this->function->signature->output, ['result_mixed', 'result_dynamic'], true),
+				payload_type: $this->integer_return_payload);
 			if ($this->finalizers && $statement->value instanceof ast_name_expression
 				&& (($value->type === 'result_string' && $this->authored_text_result())
 					|| $this->authored_word_result($value->type))) {

@@ -28,6 +28,7 @@ final class Demand_Replay
 		$summary = null;
 		if ($contract && self::apply($fn, $demands, $contract, $failure))
 			$summary = Generic_Routes::attempt(static fn() => $contract->summary($fn), $failure);
+		$summary?->bind_carriers($demands);
 		$fn->summarize_generic($summary, $failure);
 	}
 
@@ -65,8 +66,13 @@ final class Demand_Replay
 				case demand_kind::cast:
 					$contract->cast($site);
 					continue 2;
+				case demand_kind::arm_conversion:
+					$contract->conversion($site->when_true ?? $site->condition, $site->true_conversion, $site->type_def());
+					$contract->conversion($site->when_false, $site->false_conversion, $site->type_def());
+					continue 2;
 				case demand_kind::return_conversion:
-					$contract->conversion($site->value, $site->conversion(), null);
+					$contract->conversion($site->value, $site->conversion(),
+						($site->conversion() & value_conversion::WRAP) ? $fn->return_type_def() : null);
 					continue 2;
 				case demand_kind::owner_result:
 					$contract->owner_use($site->type_def());

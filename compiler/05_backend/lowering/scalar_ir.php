@@ -732,7 +732,8 @@ final class scalar_signature
 		$template = $fn instanceof generic_call_binding ? $fn->generic_family->declaration() : $fn->shared_body;
 		$physical = new self($plan->name, Scalar_Lowering::input_views($plan), null,
 			$this->void || ($plan->ordinary_result === null && $template->return_type_def() instanceof record_type_definition
-				&& !$plan->record?->initializes_owner()), output: $this->output, buffers: $this->buffers,
+				&& !$plan->record?->initializes_owner()), output: $template->return_type_def() instanceof symbolic_nullable_type
+					? 'ir_nullable_int64' : $this->output, buffers: $this->buffers,
 			owner_result_payload: $plan->ordinary_result !== null ? $this->owner_result_payload : null,
 			record_result: $plan->ordinary_result !== null && $this->record_result);
 		$physical->bind_convention($plan);
