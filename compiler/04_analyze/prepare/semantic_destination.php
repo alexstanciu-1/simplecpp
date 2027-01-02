@@ -85,14 +85,17 @@ final class Semantic_Destination
 	}
 
 	/**
-	 * The preceding mutation already supplies its storage demands. Only the initial selection
-	 * introduces a provider for each leaf. Keep the original occurrence and its settled operation together.
+	 * A preceding mutation supplies its own provider, including when it occurs inside an arm.
+	 * Only fresh leaves introduce storage demands for this selection.
 	 * @return \Generator<ast_expression,ast_statement>
 	 */
 	public static function initial_operations(ast_assignment_statement|ast_update_statement $write): \Generator
 	{
 		if ($write->branches === null || $write->selected instanceof prepared_mutation) return;
-		foreach (self::leaves($write->selected) as $leaf) yield $leaf => $write->branches->operation($leaf);
+		foreach (self::leaves($write->selected) as $leaf) {
+			if ($leaf instanceof prepared_mutation && $leaf->access->can_replace()) continue;
+			yield $leaf => $write->branches->operation($leaf);
+		}
 	}
 
 	/** Selection operators keep their lazy evaluation while the consumer supplies a destination operation. */

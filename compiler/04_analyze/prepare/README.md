@@ -57,6 +57,15 @@ reuse unchanged caller syntax, retain the last successful output on error
 and compare diagnostics and recovered modules with fresh compilation.
 Repeating a successful build must leave preparation and emission idle.
 
+## Writable destinations
+
+[Semantic_Destination](semantic_destination.php) reads the prepared operations
+on the existing expression. A mutation arm supplies its own provider demands.
+[Storage_Origin](storage_origin.php) identifies what was selected.
+[Storage_Dependency](storage_dependency.php) records what must survive.
+Keep the first conflict and successful call dependencies when checking an
+RHS or later arguments. Retaining a receiver cannot protect a relocated element.
+
 ## Before moving a decision
 
 1. Trace the consumer of the fact and its invalidation watch. Retain the

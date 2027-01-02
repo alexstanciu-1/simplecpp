@@ -92,11 +92,13 @@ trait Lowered_Physical_Selection
 		elseif (Lowered_Declarations::handle($type)) {
 			$word = $this->function->define(scalar_opcode::owner_present, [$slot]);
 		}
+		elseif (!$truth) {
+			// A nonnullable fallback inside an outer coalescing selection is already present, even when false.
+			if (carrier_storage::of($type) === null) return;
+			$word = $this->function->define(scalar_opcode::result_present, [$slot]);
+		}
 		elseif ($leaf->byte_truth) {
 			$word = $this->byte_truth($leaf, $slot);
-		}
-		elseif (!$truth) {
-			$word = $this->function->define(scalar_opcode::result_present, [$slot]);
 		}
 		else {
 			$word = $this->function->load($slot);

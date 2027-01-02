@@ -37,6 +37,14 @@ before `fptosi`. For [descriptor stores](descriptors.php), check the logical
 bounds before writing the destination at its physical width. Keep guards on
 the reached edge with its cleanup and failure continuation.
 
+## Writable destinations
+
+Encode the commit and width supplied by lowering in
+[descriptor operations](descriptors.php). Preserve independent addresses,
+guarded retirement and failure edges. Verify the supplied storage mapping
+before emission. A missing provider cannot be inferred from a source
+parameter ordinal or replaced by an implicit null.
+
 ## Before moving a decision
 
 1. Identify the physical decision that still occurs in emission. For

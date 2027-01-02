@@ -230,10 +230,10 @@ trait Lowered_Control
 
 	/** Each short selector tests its own result before the next write. The enclosing step count starts there. */
 	private function mutation_tests(ast_expression $expression, int $tested /** uint32 */,
-		?lowered_label $missing, ?lowered_label $false, ?\Closure $outer): ?\Closure
+		?lowered_label $missing, ?lowered_label $false, ?\Closure $outer, ?type_definition $payload = null): ?\Closure
 	{
-		if (($missing === null) && ($false === null) && ($outer === null)) return null;
-		return function (int $i, int|string|scalar_place $value) use ($expression, $tested, $missing, $false, $outer) {
+		if (($missing === null) && ($false === null) && ($outer === null) && ($payload === null)) return null;
+		return function (int $i, int|string|scalar_place $value) use ($expression, $tested, $missing, $false, $outer, $payload): ?type_definition {
 			if ($i === $tested) {
 				if ($value instanceof scalar_place) $this->test_selection($expression, $value, $missing, $false);
 				elseif ($false !== null) {
@@ -242,21 +242,24 @@ trait Lowered_Control
 						new lowered_runtime_argument('float64_bits', $value), cpp_adapter_mode::value);
 					$this->branch_absent($value, $false);
 				}
+				return $payload;
 			}
-			if ($i > $tested && $outer !== null) $outer($i - $tested - 1, $value);
+			return $i > $tested && $outer !== null ? $outer($i - $tested - 1, $value) : null;
 		};
 	}
 
 	/** A scalar result can leave the destination scope without extending its receiver lifetime.
 	 * @param list<ast_storage_write> $continuation */
 	private function mutation_word(ast_expression $expression, bool $consume = true,
-		array $continuation /** list<ast_storage_write> */ = [], ?lowered_label $reject = null, ?\Closure $outer = null): int|string
+		array $continuation /** list<ast_storage_write> */ = [], ?lowered_label $missing = null, ?lowered_label $false = null,
+		?\Closure $outer = null, ?type_definition $payload = null, bool $payload_result = false): int|string
 	{
 		[$base, $write, $steps] = $this->mutation_chain($expression);
-		$after = $this->mutation_tests($expression, count($steps), null, $reject, $outer);
+		$after = $this->mutation_tests($expression, count($steps), $missing, $false, $outer, $payload);
+		$payload_result = $payload_result || $payload !== null;
 		$expression = $base;
 		if ($continuation) $steps = [...$steps, ...$continuation];
-		if (isset($write->branches)) return $this->selected_mutation($write, $steps, $consume, $after);
+		if (isset($write->branches)) return $this->selected_mutation($write, $steps, $consume, $after, $payload_result);
 		if (Semantic_Destination::provider($write) === destination_provider::index) {
 			$target = Semantic_Destination::operation($write) === destination_operation::replace ? $expression->target : $write->target;
 			return $this->indexed_write_value($write, $steps, $consume, $target, $after);
@@ -279,7 +282,7 @@ trait Lowered_Control
 			$slot = $this->field_write_destination($write->target, $member);
 			return $apply($slot, $member);
 		};
-		if ($consume) return $this->scoped_word($mutate, $this->carrier_name($type) ?? 'i64');
+		if ($consume) return $this->scoped_word($mutate, $payload_result ? 'i64' : ($this->carrier_name($type) ?? 'i64'));
 		$this->scoped($mutate);
 		return 0;
 	}

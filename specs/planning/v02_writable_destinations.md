@@ -155,3 +155,56 @@ cancellation, checked extraction and repeated take passed. Sequential and
 finally cases each used one 1,032-byte backing, 2,048 bytes fit and 2,064
 bytes rejected. The cap and existing staging policy are unchanged. Stage,
 inventory, signature, visit, Unit IR and strict dependency checks passed.
+
+## C04.8 boundary review
+
+The final comparison exposed two independent decisions in an expression
+such as `(($n=null) ?? $x)++`. Shared preparation requested a second
+provider for the mutation arm. Ordinary lowering lost the missing edge
+when continuing the mutation. Fresh leaves now introduce provider demands
+and the mutation keeps its own. Lowering tests the committed carrier before
+taking the payload. Presence and truth stay separate even when an inner
+Elvis selects a plain zero. A consumed postfix result keeps the old scalar.
+
+A second probe cleared a nullable integer through a reference during the
+RHS. With an initial 1 and a helper returning 7, replacement and compound
+assignment both left the slot absent. The split scalar now publishes presence
+after successful payload commit, yielding 7 and 8 respectively. A throwing
+helper still leaves its clear visible. This requires stable inline storage.
+It grants no permission to reuse a displaced collection address.
+
+Exact rollback requires the same guarded allocation across nested regions.
+A same-type replacement, empty write, alias or overwritten factory invalidates
+the proof. An unrelated inner write preserves it. This is a local optimization.
+Ordinary guarded cleanup remains available when the proof fails.
+
+The three stage guides now identify the decision owners. M07 and M08 have
+8 and 21 verified actions respectively and none pending. Across all stages
+157 actions are verified and 11 remain. The 60 physical signatures, visit
+counts and Unit IR controls matched. Both strict dependency checks covered
+525 PHP units and templates with zero migration sites. Seven focused shared
+Valgrind runs covered rebind, unwind, self-assignment, failed replacement,
+two RHS alias paths and reverse nesting.
+
+Indirect calls and cyclic guarantees stay conservative. Projected borrows
+require proof through the last use on every reached path. Replacement via
+a checked provider and a live interior address remain distinct. C05 owns
+collection provider consolidation. No Runtime 2 changes or new staging
+policy were needed.
+
+### Qualification
+
+The first remote upload omitted the NG inventory used by storage_observers.
+Restored the input and verified all 4,895 staged files against the local
+candidate before a clean rerun on dev002 with PHP 8.5.12. At 24 jobs all
+156 Runtime 2 SDK default tests, 23 supplementary compiler checks and 55
+on-demand shared and storage matrices passed. This covers the supported
+SDK and compiler selection. Historical targets were outside the run.
+
+The destination matrix ran 29 cases in ordinary, shared and explicit modes.
+84 executions matched output and definition checks with verified LLVM.
+Three invalidating alias programs failed during preparation as required.
+All 18 isolated reruns passed. The same seven known slow tests exceeded
+three seconds (3.52–6.54 s) in isolation. No registrations changed.
+Five fresh preparation medians ranged from 0.648 to 0.656 ms with a process
+peak of 21,891,048 bytes.

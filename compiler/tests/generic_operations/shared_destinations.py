@@ -180,6 +180,73 @@ CASES = (
             return $a->n;
         ''', '1|D1D2D77'),
     ]),
+    *comparisons('republish', '''
+        function clearSlot(?int &$n):int {$n=null;echo "C";return 7;}
+        function interrupt(?int &$n):int {$n=null;throw new Exception("stop");}
+    ''', [
+        Probe('alias_replace', '''
+            $x=4;$n ?int=1;
+            (($n=1) ?? $x)=clearSlot($n);
+            echo $x,"|";
+            return $n ?? 9;
+        ''', 'C4|7'),
+        Probe('alias_compound', '''
+            $x=4;$n ?int=1;
+            ($n ?? $x)+=clearSlot($n);
+            echo $x,"|";
+            return $n ?? 9;
+        ''', 'C4|8'),
+        Probe('alias_failure', '''
+            $x=4;$n ?int=1;
+            try {($n ?? $x)+=interrupt($n);} catch (Exception $e) {echo "F";}
+            echo $x,"|";
+            return $n ?? 9;
+        ''', 'F4|9'),
+    ]),
+    *comparisons('continuation', 'struct Meter {public ?int $n=null;} ', [
+        Probe('reverse_step', '''
+            $a=2;$x=0;$n ?int=1;
+            $prior=((($n=0) ?: $x) ?? $a)++;
+            echo $prior,":",($n ?? 9),":",$x,"|";
+            return $a;
+        ''', '0:0:1|2'),
+        Probe('field_step', '''
+            $x=4;$m Meter;
+            $prior=(($m->n=null) ?? $x)++;
+            echo $prior,":",($m->n ?? 9),"|";
+            return $x;
+        ''', '4:9|5'),
+        Probe('selected_step', '''
+            $x=4;$n ?int=1;$m ?int=8;
+            $prior=((((int)$z>0 ? $n : $m)=null) ?? $x)++;
+            echo $prior,":",($n ?? 9),":",($m ?? 9),"|";
+            return $x;
+        ''', '4:9:8|5'),
+        Probe('absent_step', '''
+            $x=4;$n ?int=1;
+            (($n=null) ?? $x)++;
+            echo ($n ?? 9),"|";
+            return $x;
+        ''', '9|5'),
+        Probe('replace_step', '''
+            $x=4;$n ?int=1;
+            (($n=null) ?? $x)=9;
+            echo ($n ?? 7),"|";
+            return $x;
+        ''', '7|9'),
+        Probe('false_step', '''
+            $x=4;$n ?int=1;
+            (($n=0) ?: $x)++;
+            echo ($n ?? 9),"|";
+            return $x;
+        ''', '0|5'),
+        Probe('present_step', '''
+            $x=4;$n ?int=null;
+            (($n=(int)$z) ?? $x)++;
+            echo ($n ?? 9),"|";
+            return $x;
+        ''', '3|4'),
+    ]),
     *comparisons('keyed', 'function key():string {echo "K";return "x";} ', [
         Probe('previous', 'return (int)($items[key()]++);', 'K2|3'),
     ], parameters='hash<T,string> &$items',

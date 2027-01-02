@@ -16,22 +16,34 @@ trait Lowered_Physical_Destination
 	/**
 	 * Each continuation observes the same selected storage after its predecessor commits.
 	 * @param ast_statement[] $writes Prepared operations in execution order.
-	 * @param null|\Closure(int,int|string):void $after Test a completed step before continuing.
+	 * @param null|\Closure(int,int|string|scalar_place):?type_definition $after Test the committed value and select its live payload if proven present.
 	 */
 	private function commit_slot_steps(scalar_place $slot, type_definition $type, array $writes /** list<ast_statement> */,
 		?\Closure $after, bool $discard = false, ?ast_local_binding $local = null,
-		?string $member = null): int|string /** int64|string */
+		?string $member = null, ?type_definition $payload = null): int|string /** int64|string */
 	{
 		$result = 0;
+		$carrier = null;
 		foreach ($writes as $index => $write)
 		{
 			if (($after !== null) && ($index > 0)) {
-				$after($index - 1, $result);
+				// A split carrier must be tested in place before a coalescing continuation can use its payload.
+				$payload = $after($index - 1, lowered_layout::carrier_layout_name($slot->type) ? $slot : $result);
+			}
+			if ($payload !== null) {
+				$carrier = $slot;
+				$slot = $this->function->field($carrier, 'payload');
+				$type = $payload;
+				$payload = null;
 			}
 			if ($discard && $this->discard_managed_step($slot, $write, $type)) {
 				continue;
 			}
 			$result = $this->apply_slot_mutation($write, $slot, $type, $local, $member);
+			// A later operand can clear this same carrier. Restore presence only after the new payload commits.
+			if ($carrier !== null) {
+				$this->function->store($this->function->field($carrier, 'present'), 1);
+			}
 		}
 		return $result;
 	}

@@ -69,6 +69,16 @@ and restore the projected width after a left shift.
 [Boxed operations](boxed.php) bind each admitted primitive before LLVM 2
 encodes the runtime tag branches.
 
+## Writable destinations
+
+[Physical selection](physical_selection.php) visits only reached selectors
+at runtime. Separate presence from truth and preserve the winning receiver
+through the borrow. [Destination steps](physical_destination.php) consume
+the selected slot or use the prepared indexed provider for replacement.
+Capture the old value before the RHS. Commit after conversion succeeds.
+[Exact ownership](exact_ownership.php) checks the identity of the guarded
+allocation across nested regions before simplifying cleanup.
+
 ## Before moving a decision
 
 1. Compare ordinary, shared and explicitly specialized outputs and actual

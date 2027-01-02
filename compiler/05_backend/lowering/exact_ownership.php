@@ -45,6 +45,8 @@ final class Exact_Ownership
 	private array $factory = [];
 	/** @var array<string,true> */
 	private array $initialized = [];
+	/** @var lowered_owner_write[] Non-owning references to guarded allocations still current across nested scans. */
+	private array $guarded_allocations /** array<string,lowered_owner_write> */ = [];
 
 	/** CONSTRUCTOR */
 	private function __construct(private scalar_function $function, private bool $private_unique)
@@ -67,7 +69,9 @@ final class Exact_Ownership
 	private function write(lowered_owner_write $op): void
 	{
 		$id = $op->slot->name;
-		if (($this->slots[$id] ?? null) !== $op->slot) {
+		// A nested replacement invalidates the enclosing guard even if it constructs the same type.
+		unset($this->guarded_allocations[$id]);
+		if (isset($this->factory[$id]) || ($this->slots[$id] ?? null) !== $op->slot) {
 			$this->boundary($op->source);
 			$this->boundary($id);
 			return;
@@ -106,22 +110,25 @@ final class Exact_Ownership
 	 * @param list<object> $steps */
 	private function scan(array $steps): bool
 	{
-		$guarded /** array<int,array<string,string>> */ = [];
+		$guarded /** array<uint32,array<string,lowered_owner_write>> */ = [];
 		$depth = 0;
 		foreach ($steps as $i => $step) {
 			if ($step instanceof lowered_region) ++$depth;
 			elseif ($step === lowered_scope::leave) {
 				unset($guarded[$depth]);
 				--$depth;
-			} elseif ($step instanceof lowered_owner_write) $this->write($step);
-			elseif ($step instanceof lowered_owner_require) {
+			} elseif ($step instanceof lowered_owner_write) {
+				$this->write($step);
+			} elseif ($step instanceof lowered_owner_require) {
 				if ($step->callable) $this->boundary($step->owner);
 			} elseif ($step instanceof lowered_owner_constructed) {
 				$next = $steps[$i + 1] ?? null;
 				$id = $step->owner->name;
+				$allocation = $guarded[$depth][$id] ?? null;
 				// Rollback is valid only for the guarded factory slot. Completion must move
 				// the payload immediately to a distinct slot with ordinary destruction.
-				if (($guarded[$depth][$id] ?? null) !== $step->allocated_type || isset($this->factory[$id])
+				if (($allocation === null) || (($this->guarded_allocations[$id] ?? null) !== $allocation)
+					|| ($allocation->allocated_type !== $step->allocated_type) || isset($this->factory[$id]) || isset($this->edges[$id])
 					|| !$next instanceof lowered_owner_write || $next->op !== owner_opcode::take
 					|| $next->source !== $step->owner || $next->slot === $step->owner) return false;
 				$this->factory[$id] = true;
@@ -132,7 +139,8 @@ final class Exact_Ownership
 				elseif ($allocation instanceof lowered_owner_write && $allocation->op === owner_opcode::allocate
 					&& $allocation->initialize && $allocation->slot === $step->receiver && !$step->present
 					&& $allocation->allocated_type !== null) {
-					$guarded[$depth][$step->name] = $allocation->allocated_type;
+					$guarded[$depth][$step->name] = $allocation;
+					$this->guarded_allocations[$step->name] = $allocation;
 				}
 			} elseif ($step instanceof scalar_instruction) {
 				if ($step->op === scalar_opcode::owner_present) continue;

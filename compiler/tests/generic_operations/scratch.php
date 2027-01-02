@@ -53,7 +53,8 @@ $frame->end_temporaries(0);
 $frame->end_block(0);
 
 // Only the guarded factory may roll back fields. The receiving slot owns the completed payload.
-foreach (['valid', 'unguarded', 'retired', 'self', 'wrong_type', 'escape'] as $case) {
+foreach (['valid', 'unrelated', 'unguarded', 'retired', 'self', 'replaced', 'nested', 'rearmed', 'structured',
+	'wrong_type', 'escape'] as $case) {
 	$fn = new scalar_function(new scalar_signature('factory', [], null, true));
 	$layout = $fn->layouts['r_Item'] = new lowered_layout('r_Item', ['n'=>'i64']);
 	$fn->type_sets['Item'] = ['Item'];
@@ -64,12 +65,29 @@ foreach (['valid', 'unguarded', 'retired', 'self', 'wrong_type', 'escape'] as $c
 			allocated_type: 'Item', default_layout: $layout)];
 	if ($case !== 'unguarded') $fn->instructions[] = new lowered_cleanup_local(builtin_drop::unique, $factory);
 	if ($case === 'retired') $fn->instructions[] = lowered_scope::leave;
+	if ($case === 'replaced') $fn->instructions[] = lowered_owner_write::publish($factory, false);
+	if (in_array($case, ['nested', 'unrelated', 'rearmed'], true))
+	{
+		$fn->instructions[] = new lowered_region();
+		if ($case === 'rearmed') {
+			$fn->instructions[] = new lowered_owner_write($factory, owner_opcode::allocate, null, null, true,
+				allocated_type: 'Item', default_layout: $layout);
+			$fn->instructions[] = new lowered_cleanup_local(builtin_drop::unique, $factory);
+		}
+		else {
+			$fn->instructions[] = lowered_owner_write::publish($case === 'unrelated' ? $target : $factory, false);
+		}
+		$fn->instructions[] = lowered_scope::leave;
+	}
+	if ($case === 'structured') {
+		$fn->instructions[] = new structured_region('body', [lowered_owner_write::publish($factory, false)]);
+	}
 	$fn->instructions[] = new lowered_owner_constructed($factory, null, $case === 'wrong_type' ? 'Other' : 'Item');
 	$fn->instructions[] = lowered_owner_write::publish($case === 'self' ? $factory : $target, false, $factory, consume: true);
 	if ($case !== 'retired') $fn->instructions[] = lowered_scope::leave;
 	if ($case === 'escape') $fn->return_value = $target;
 	Exact_Ownership::settle($fn, private_unique: true);
-	if ($case === 'valid') {
+	if (($case === 'valid') || ($case === 'unrelated')) {
 		if (!$factory->exact_owner?->rollback || !$target->exact_owner?->direct || $target->exact_owner->rollback
 			|| $factory->exact_owner->drop !== 'destroy_fields_r_Item' || $target->exact_owner->drop !== 'destroy_completed_r_Item') {
 			throw new \RuntimeException('Incorrect rollback or completion proof');

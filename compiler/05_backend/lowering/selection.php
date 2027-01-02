@@ -704,7 +704,7 @@ trait Lowered_Selection
 	 * @param list<ast_storage_write> $steps
 	 */
 	private function selected_mutation(ast_storage_write $first, array $steps, bool $consume,
-		?\Closure $after): int|string
+		?\Closure $after, bool $payload_result): int|string
 	{
 		$branches = $first->branches;
 		$last = $steps ? $steps[array_key_last($steps)]->branches ?? $branches : $branches;
@@ -714,14 +714,15 @@ trait Lowered_Selection
 			$writes = array_map(fn($step) => $step->branches?->operation($common) ?? $step, [$first, ...$steps]);
 			return $this->commit_slot_steps($slot, $common->type_def(), $writes, $after, discard: !$consume);
 		}
-		$result = $consume ? $this->function->place($this->carrier_name($last->type) ?? 'i64') : null;
+		$result = $consume ? $this->function->place($payload_result ? 'i64' : ($this->carrier_name($last->type) ?? 'i64')) : null;
 		$this->visit_destination($first->selected, function (ast_expression $leaf, ?lowered_label $missing, ?lowered_label $false)
-			use ($branches, $last, $steps, $result, $after) {
+			use ($branches, $last, $steps, $result, $after, $payload_result) {
 			$write = $branches->operation($leaf);
-			$type = $branches->payload($leaf) ?? $leaf->type_def();
-			$deliver = function (int|string $word) use ($result, $leaf, $type, $last) {
+			$payload = $branches->payload($leaf);
+			$type = $payload ?? $leaf->type_def();
+			$deliver = function (int|string $word) use ($result, $leaf, $type, $last, $payload_result) {
 				if ($result === null) return;
-				$this->function->store($result, $this->convert_word($last->type, $type, $last->conversion($leaf), $word));
+				$this->function->store($result, $payload_result ? $word : $this->convert_word($last->type, $type, $last->conversion($leaf), $word));
 			};
 			$tail = array_map(fn($step) => $step->branches?->operation($leaf) ?? $step, $steps);
 			if ($leaf instanceof ast_index_expression) {
@@ -736,7 +737,7 @@ trait Lowered_Selection
 					$this->mutation_snapshot($leaf, null, [$write, ...$tail], $missing, $false, $after);
 					return;
 				}
-				$deliver($this->mutation_word($leaf, $result !== null, [$write, ...$tail], $false, $after));
+				$deliver($this->mutation_word($leaf, $result !== null, [$write, ...$tail], $missing, $false, $after, $payload, $payload_result));
 				return;
 			}
 			if ($result === null && $write instanceof ast_field_assignment && Physical_Storage::symbolic($type, $this->binders)?->integer() === false) {
@@ -745,15 +746,12 @@ trait Lowered_Selection
 			}
 			$slot = $this->field_write_destination($leaf, $member);
 			$this->test_selection($leaf, $slot, $missing, $false);
-			if ($branches->payload($leaf) !== null) {
-				if (carrier_storage::of($leaf->type_def()) === carrier_storage::nullable_text) {
-					$this->selected_text_payload($slot, [$write, ...$tail], $after);
-					return;
-				}
-				$slot = $this->function->field($slot, 'payload');
+			if ($payload !== null && carrier_storage::of($leaf->type_def()) === carrier_storage::nullable_text) {
+				$this->selected_text_payload($slot, [$write, ...$tail], $after);
+				return;
 			}
 			$local = $this->integer_element($type) && ($leaf instanceof ast_name_expression) ? $leaf->local_binding() : null;
-			$deliver($this->commit_slot_steps($slot, $type, [$write, ...$tail], $after, $result === null, $local, $member));
+			$deliver($this->commit_slot_steps($slot, $type, [$write, ...$tail], $after, $result === null, $local, $member, $payload));
 		});
 		return $result === null ? 0 : $this->function->load($result);
 	}
