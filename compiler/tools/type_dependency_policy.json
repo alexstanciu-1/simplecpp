@@ -21487,32 +21487,10 @@
             "fixture": "compiler/tests/physical_lifetime.php",
             "sites": [
                 [
-                    "Element_Provider::borrow",
-                    "instanceof",
-                    {
-                        "nullable_record_type_definition": 1,
-                        "record_type_definition": 1
-                    }
-                ],
-                [
                     "Element_Provider::composed_record",
                     "instanceof",
                     {
                         "record_type_definition": 1
-                    }
-                ],
-                [
-                    "Element_Provider::fixed_slot",
-                    "instanceof",
-                    {
-                        "record_type_definition": 1
-                    }
-                ],
-                [
-                    "Element_Provider::managed_slot",
-                    "static-call",
-                    {
-                        "type_exception::uses_handle": 1
                     }
                 ],
                 [
@@ -21587,13 +21565,6 @@
                     "instanceof",
                     {
                         "record_type_definition": 1
-                    }
-                ],
-                [
-                    "Element_Provider::leaf_slot",
-                    "instanceof",
-                    {
-                        "enum_type_definition": 2
                     }
                 ]
             ]
@@ -25181,6 +25152,65 @@
                     "instanceof",
                     {
                         "buffer_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/types/physical_storage.php",
+            "category": "physical",
+            "reason": "Physical storage qualifies native geometry, inline records, managed and enum slots after source Element grants.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/physical_qualification.php",
+            "sites": [
+                [
+                    "Physical_Storage::compact_offsets",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Physical_Storage::element_address",
+                    "instanceof",
+                    {
+                        "nullable_record_type_definition": 1,
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Physical_Storage::fixed_element",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Physical_Storage::leaf_slot",
+                    "instanceof",
+                    {
+                        "enum_type_definition": 2
+                    }
+                ],
+                [
+                    "Physical_Storage::managed_snapshot",
+                    "static-call",
+                    {
+                        "type_exception::uses_handle": 1
+                    }
+                ],
+                [
+                    "Physical_Storage::reset_headers",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Physical_Storage::writable_product",
+                    "hint",
+                    {
+                        "record_type_definition": 1
                     }
                 ]
             ]

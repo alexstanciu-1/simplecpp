@@ -84,6 +84,15 @@ Generic_Policy::select_compact(true);
 Generic_Policy::select_projected_locals(true);
 $selected = provider_vector(true);
 $ordinary = provider_vector(false);
+foreach ([$ordinary, $selected] as $provider) {
+	if (Physical_Storage::compact_offsets($provider) !== ['items'=>0]
+		|| !Physical_Storage::reset_headers($provider, 'items', null, type_registry::integer(), null)
+		|| Physical_Storage::reset_headers($provider, 'items', null, type_string::instance(), null)
+		|| Element_Provider::initialize($provider) !== ($provider === $selected)
+		|| Element_Provider::callback_free_collection_reset($provider) !== ($provider === $selected)) {
+		throw new \LogicException('Compact header layout and source reset permission diverged');
+	}
+}
 $placeholder = library_collection::for_identity('vector<int64>');
 if (!$placeholder || library_collection::authored($selected) !== $placeholder || library_collection::authored($ordinary) !== null) {
 	throw new \LogicException('Only a selected source origin can satisfy an archive identity');

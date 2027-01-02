@@ -224,6 +224,30 @@ if (!Element_Provider::range($optional) || Element_Provider::projection($optiona
 	throw new \RuntimeException('Range, value projection and exact field storage were conflated');
 }
 
+// A forwarded descriptor has the same address and slot conventions with either promise.
+foreach ([Generic_Capabilities::COPY, Generic_Capabilities::ELEMENT] as $promise) {
+	$parameter = new generic_parameter_type('T', $promise);
+	$granted = $promise === Generic_Capabilities::ELEMENT;
+	if (!Physical_Storage::element_address($parameter) || !Physical_Storage::fixed_element($parameter)
+		|| Physical_Storage::lifetime($parameter) !== null || Element_Provider::borrow($parameter) !== $granted
+		|| Element_Provider::fixed_slot($parameter) !== $granted || Element_Provider::range($parameter) !== $granted) {
+		throw new \RuntimeException('A symbolic slot changed the declared Element promise');
+	}
+}
+
+$facts = $small->storage_facts();
+foreach ([
+	[0, true, true],
+	[Value_Storage::COPY, false, true],
+	[Value_Storage::INACTIVE, true, false],
+	[Value_Storage::DESTROY, false, false],
+] as [$missing, $replace, $reset]) {
+	$life = new physical_lifetime($facts & ~$missing);
+	if ($life->can_copy_replace() !== $replace || $life->can_reset() !== $reset) {
+		throw new \RuntimeException('Replacement and reset lost their independent lifetime requirements');
+	}
+}
+
 $unique = $large->unique();
 if (!Physical_Storage::fits_snapshot($unique) || Element_Provider::fixed_slot($unique)
 	|| Element_Provider::borrow($unique) || Element_Provider::projection($unique) || Element_Provider::range($unique)) {

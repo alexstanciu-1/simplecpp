@@ -19022,13 +19022,6 @@
       "fixture": "compiler/tests/physical_lifetime.php",
       "sites": [
         [
-          "Element_Provider::fixed_slot",
-          "dispatch",
-          {
-            "ast_payload_enum_declaration": 1
-          }
-        ],
-        [
           "Element_Provider::members",
           "dispatch",
           {
@@ -41134,6 +41127,22 @@
           "typed",
           {
             "ast_function_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/types/physical_storage.php",
+      "category": "contract",
+      "reason": "Physical storage qualifies native geometry, inline records, managed and enum slots after source Element grants.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/physical_qualification.php",
+      "sites": [
+        [
+          "Physical_Storage::fixed_element",
+          "dispatch",
+          {
+            "ast_payload_enum_declaration": 1
           }
         ]
       ]

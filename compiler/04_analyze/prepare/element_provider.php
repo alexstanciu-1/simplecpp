@@ -4,8 +4,8 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /**
- * Physical evidence after semantic admission. A value can travel through an
- * address without fitting fixed scratch or supporting range relocation.
+ * Qualify semantic Element grants for each use. Child grants are checked
+ * before publishing the enclosing product, independently of its slot size.
  * Stage 3. Settle element borrow requirements before selecting any concrete provider.
  */
 #[Stage(Stage::PREPARATION)]
@@ -17,12 +17,8 @@ final class Element_Provider
 	/** A complete external managed slot. Payload kind never participates in layout selection. */
 	public static function managed_slot(type_definition $type): ?string
 	{
-		if (Generic_Policy::projected_locals() && type_exception::uses_handle($type)) {
-			return Generic_Capabilities::supports_element($type) ? 'shared' : null;
-		}
-		$slot = Physical_Storage::managed_kind($type);
-		if ($slot === null) return null;
-		return Physical_Storage::fits_snapshot($type) && Generic_Capabilities::supports_element($type) ? $slot : null;
+		$slot = Physical_Storage::managed_snapshot($type);
+		return $slot !== null && Generic_Capabilities::supports_element($type) ? $slot : null;
 	}
 
 	/** Qualified reserved compact layouts reuse their presence-aware payload lifetime. */
@@ -55,33 +51,7 @@ final class Element_Provider
 	#[Produces(Contract::SEMANTIC_COLLECTION)]
 	public static function borrow(type_definition $type): bool
 	{
-		if (!Generic_Capabilities::supports_element($type)) return false;
-		if ($type instanceof generic_parameter_type || $type instanceof retained_element_provider
-			|| $type instanceof record_type_definition || $type instanceof native_field_value || $type instanceof stored_callable_source) return true;
-		if (self::leaf_slot($type)) return true;
-		if (value_projection::resolve($type) === value_projection::nullable) {
-			$payload = $type->operand_payload();
-			return $type instanceof nullable_record_type_definition || $payload instanceof retained_element_provider
-				|| $payload->scalar_kind() === value_kind::string;
-		}
-		if (Physical_Storage::managed_kind($type) !== null)
-			return Physical_Storage::describe($type, physical_position::value)?->geometry->fits_shared_storage(null) === true;
-		return generic_collection_layout::of($type) !== null;
-	}
-
-	/** Scalar and handle conventions shared by direct addresses and fixed copies. */
-	private static function leaf_slot(type_definition $type): bool
-	{
-		if (Physical_Storage::normalized_word_slot($type) || $type->integer_value_bits() === 64
-			|| $type->scalar_kind() === value_kind::string) return true;
-		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
-		if (value_projection::resolve($type) === value_projection::nullable) {
-			$payload = $type->operand_payload();
-			return Physical_Storage::normalized_word_slot($payload) || $payload instanceof enum_type_definition;
-		}
-		if ($owner = Resolved_Value::record_owner($type)) return Resolved_Value::storage_mode($owner) !== value_storage_mode::unique
-			&& !$owner->payload->exception_descendant();
-		return false;
+		return Generic_Capabilities::supports_element($type) && Physical_Storage::element_address($type);
 	}
 
 	/** An inline destination replaces one scalar independently of managed siblings. */
@@ -94,8 +64,7 @@ final class Element_Provider
 	public static function writable_product(type_definition $element): bool
 	{
 		return $element instanceof record_type_definition && $element->declaration->kind === record_kind::structure
-			&& $element->supports_inline_layout() && !$element->declaration->is_restricted_union
-			&& !($element->storage_facts() & (Value_Storage::AUTHORED_DROP_MASK | Value_Storage::IN_PLACE_ONLY));
+			&& Physical_Storage::writable_product($element);
 	}
 
 	/** Member operations can project a composed record independently of its range layout. */
@@ -117,27 +86,13 @@ final class Element_Provider
 		if (!self::writable_product($type) || !Lifetime_Evidence::product($type)
 			|| !Generic_Capabilities::supports_element($type) || !self::members($type->declaration)) return false;
 		$lifetime = Physical_Storage::lifetime($type);
-		return $lifetime?->can_acquire() && $lifetime->can_replace() && $lifetime->can_retire();
+		return $lifetime?->can_copy_replace() === true;
 	}
 
 	/** A fixed ABI recipe. Materializing a snapshot also requires a separate size and alignment check. */
 	public static function fixed_slot(type_definition $type): bool
 	{
-		// A copy descriptor can exist without a complete Element lifetime, including on an open collection.
-		if (!Generic_Capabilities::supports_element($type)) return false;
-		if ($type instanceof generic_parameter_type || self::leaf_slot($type) || self::managed_slot($type) !== null
-			|| generic_collection_layout::of($type) !== null) return true;
-		if ($type instanceof native_module_value) {
-			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
-			return $profile && $profile['inert_default'] && !$profile['fallible_copy'] && $type->supports_value_copy()
-				&& Physical_Storage::fits_snapshot($type);
-		}
-		if (!$type instanceof record_type_definition || $type->base() || $type->declaration->is_restricted_union
-			|| $type->declaration instanceof ast_payload_enum_declaration || $type->declaration->method('__destruct')) return false;
-		$fields = $type->declaration->fields;
-		if (count($fields) === 1 && current($fields)->type_def()->scalar_kind() === value_kind::string) return true;
-		return count($fields) > 0 && count($fields) <= 3 && array_all($fields, static fn($f): bool =>
-			Physical_Storage::normalized_word_slot($f->type_def()));
+		return Generic_Capabilities::supports_element($type) && Physical_Storage::fixed_element($type);
 	}
 
 	/** An open product has no native layout yet. Require each leaf promise now.
@@ -288,18 +243,9 @@ final class Element_Provider
 		if (!$arguments || !$type->layout_ready()) return null;
 		$projection = $type->collection_projection($type->application->origin->root()->type_availability);
 		if (!$projection || $type->declaration->method('__destruct') || !self::initialize($type)) return null;
-		$lifetime = Physical_Storage::lifetime($type);
-		if (!$lifetime?->can_initialize() || !$lifetime->can_relocate() || !$lifetime->can_retire()) return null;
-		$fields = $type->declaration->fields;
-		$key = $arguments->collection_key();
-		// The qualified ABI owns one values header, plus keys, saved hashes and buckets for a map.
-		if (count($fields) !== ($key === null ? 1 : 4)
-			|| !array_all($fields, static fn(ast_instance_field $field): bool => $field->initializer === null)) return null;
-		$values = $fields[$projection['values']] ?? null;
-		$keys = $fields[$projection['keys'] ?? ''] ?? null;
-		if (!$values || !Physical_Storage::compact_header($values->storage_type(), $arguments->collection_element())
-			|| ($key !== null && (!$keys || !Physical_Storage::compact_header($keys->storage_type(), $key)))) return null;
-		return $arguments;
+		if (!array_all($type->declaration->fields, static fn(ast_instance_field $field): bool => $field->initializer === null)) return null;
+		return Physical_Storage::reset_headers($type, $projection['values'], $projection['keys'] ?? null,
+			$arguments->collection_element(), $arguments->collection_key()) ? $arguments : null;
 	}
 
 	/** A nullable slot must also prove callback-free retirement of its live payload. */
@@ -409,8 +355,7 @@ final class Element_Provider
 		// An owned target uses the ordinary retained shared slot, independent of its signature.
 		if ($type instanceof stored_callable_source) return Generic_Capabilities::supports_element($type);
 		if ($type instanceof native_snapshot_value) {
-			if (!isset(type_registry::NATIVE_STORAGE[$type->name]) || !Generic_Capabilities::supports_element($type)) return false;
-			return Physical_Storage::describe($type, physical_position::dense_element)?->geometry->fits_shared_storage(null) === true;
+			return Generic_Capabilities::supports_element($type) && Physical_Storage::native_range($type);
 		}
 		if (self::composed_record($type) || self::scalar_union_slot($type) !== null) return true;
 		if (value_projection::resolve($type) === value_projection::nullable) {

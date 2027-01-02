@@ -380,3 +380,28 @@ final class Generic_Requirements
 		return array_values($actuals);
 	}
 }
+
+/**
+ * A closed value can supply storage directly or through its managed element operations.
+ * Use the same copy classification for qualification and descriptor binding.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M04')]
+enum generic_copy
+{
+	case scalar;
+	case managed;
+	case text;
+	case collection;
+
+	/** Classify the copy obligation without assigning descriptor roles or slot names. */
+	public static function of(type_definition $type): ?self
+	{
+		if (type_registry::is_numeric_scalar($type) || $type->integer_value_bits() === 64) return self::scalar;
+		if (Element_Provider::managed_slot($type) !== null) return self::managed;
+		if ($type->scalar_kind() === value_kind::string) return self::text;
+		return generic_collection_layout::of($type) !== null ? self::collection : null;
+	}
+}

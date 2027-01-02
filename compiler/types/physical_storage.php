@@ -222,6 +222,86 @@ final class Physical_Storage
 		return new physical_lifetime($type->storage_facts());
 	}
 
+	/** A projected exception occupies a shared handle. Other managed slots need a complete snapshot. */
+	public static function managed_snapshot(type_definition $type): ?string
+	{
+		if (Generic_Policy::projected_locals() && type_exception::uses_handle($type)) {
+			return 'shared';
+		}
+		$slot = self::managed_kind($type);
+		if ($slot === null) return null;
+		return self::fits_snapshot($type) ? $slot : null;
+	}
+
+	/** Borrow a live address without imposing the fixed snapshot budget. Binders forward a descriptor. */
+	public static function element_address(type_definition $type): bool
+	{
+		if ($type instanceof generic_parameter_type || $type instanceof retained_element_provider
+			|| $type instanceof record_type_definition || $type instanceof native_field_value || $type instanceof stored_callable_source) return true;
+		if (self::leaf_slot($type)) return true;
+		if (value_projection::resolve($type) === value_projection::nullable) {
+			$payload = $type->operand_payload();
+			return $type instanceof nullable_record_type_definition || $payload instanceof retained_element_provider
+				|| $payload->scalar_kind() === value_kind::string;
+		}
+		if (self::managed_kind($type) !== null)
+			return self::address_geometry($type, physical_position::value);
+		return generic_collection_layout::of($type) !== null;
+	}
+
+	/** Native range operations use dense stride and alignment, independent of fixed snapshot capacity. */
+	public static function native_range(type_definition $type): bool
+	{
+		return isset(type_registry::NATIVE_STORAGE[$type->name]) && self::address_geometry($type, physical_position::dense_element);
+	}
+
+	private static function address_geometry(type_definition $type, physical_position $position): bool
+	{
+		return self::describe($type, $position)?->geometry->fits_shared_storage(null) === true;
+	}
+
+	/** Scalar and handle conventions shared by direct addresses and fixed copies. */
+	private static function leaf_slot(type_definition $type): bool
+	{
+		if (self::normalized_word_slot($type) || $type->integer_value_bits() === 64
+			|| $type->scalar_kind() === value_kind::string) return true;
+		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
+		if (value_projection::resolve($type) === value_projection::nullable) {
+			$payload = $type->operand_payload();
+			return self::normalized_word_slot($payload) || $payload instanceof enum_type_definition;
+		}
+		if ($owner = Resolved_Value::record_owner($type)) return Resolved_Value::storage_mode($owner) !== value_storage_mode::unique
+			&& !$owner->payload->exception_descendant();
+		return false;
+	}
+
+	/** Fixed descriptor shapes after admission. The Element grant already requires value copy.
+	 * The caller checks any materialized snapshot against its own budget.
+	 */
+	public static function fixed_element(type_definition $type): bool
+	{
+		if ($type instanceof generic_parameter_type || self::leaf_slot($type) || self::managed_snapshot($type) !== null
+			|| generic_collection_layout::of($type) !== null) return true;
+		if ($type instanceof native_module_value) {
+			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
+			return $profile && $profile['inert_default'] && !$profile['fallible_copy']
+				&& self::fits_snapshot($type);
+		}
+		if (!$type instanceof record_type_definition || $type->base() || $type->declaration->is_restricted_union
+			|| $type->declaration instanceof ast_payload_enum_declaration || $type->declaration->method('__destruct')) return false;
+		$fields = $type->declaration->fields;
+		if (count($fields) === 1 && current($fields)->type_def()->scalar_kind() === value_kind::string) return true;
+		return count($fields) > 0 && count($fields) <= 3 && array_all($fields, static fn($f): bool =>
+			self::normalized_word_slot($f->type_def()));
+	}
+
+	/** A live member can be replaced without acquiring or retiring its siblings. */
+	public static function writable_product(record_type_definition $element): bool
+	{
+		return $element->supports_inline_layout() && !$element->declaration->is_restricted_union
+			&& !($element->storage_facts() & (Value_Storage::AUTHORED_DROP_MASK | Value_Storage::IN_PLACE_ONLY));
+	}
+
 	/** Only canonical built-ins have ABI slots independent of a declaration generation.
 	 * @return array<string,type_definition> */
 	private static function fixed_providers(): array
@@ -333,6 +413,16 @@ final class Physical_Storage
 			&& ($element === null || $type->element_type === $element);
 	}
 
+	/** Displace all compact headers before retirement. Maps also carry saved hashes and buckets. */
+	public static function reset_headers(record_type_definition $type, string $values, ?string $keys,
+		type_definition $element, ?type_definition $key): bool
+	{
+		$fields = $type->declaration->fields;
+		if (count($fields) !== ($key === null ? 1 : 4) || !self::lifetime($type)?->can_reset()) return false;
+		return isset($fields[$values]) && self::compact_header($fields[$values]->storage_type(), $element)
+			&& ($key === null || (isset($fields[$keys]) && self::compact_header($fields[$keys]->storage_type(), $key)));
+	}
+
 	/** Bind only the dense fields named by the published projection. Private lookup storage can differ. */
 	public static function dense_prefix(record_type_definition $type, string $values_name, ?string $keys): ?structural_collection
 	{
@@ -350,6 +440,13 @@ final class Physical_Storage
 	{
 		if (!Generic_Policy::compact_buffers() || !$type instanceof record_type_definition
 			|| !$type->application?->origin->standard_family || !Collection_Roles::mask($type)) return null;
+		return self::compact_offsets($type, $width);
+	}
+
+	/** Physical backing alone confers no standard collection role or initialization grant.
+	 * @return array<string,int>|null */
+	public static function compact_offsets(record_type_definition $type, ?int &$width /** uint32 */ = null): ?array
+	{
 		foreach ($type->declaration->fields as $field) {
 			if (!self::compact_header($field->type_def())) return null;
 		}

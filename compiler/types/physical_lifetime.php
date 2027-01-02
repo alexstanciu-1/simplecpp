@@ -57,10 +57,21 @@ final class physical_lifetime
 		return Value_Storage::evidence($this->facts, 'nothrow_destructible') === true;
 	}
 
+	/** Copy into staging, replace the destination and retire displaced storage. */
+	public function can_copy_replace(): bool
+	{
+		return $this->can_acquire() && $this->can_replace() && $this->can_retire();
+	}
+
+	/** Reinstall empty backing before retiring the displaced owner. */
+	public function can_reset(): bool
+	{
+		return $this->can_initialize() && $this->can_relocate() && $this->can_retire();
+	}
+
 	public function supports_element_storage(): bool
 	{
-		return $this->transferable && ($this->facts & Value_Storage::STORABLE) && $this->can_acquire() && $this->can_replace()
-			&& $this->can_relocate() && $this->can_retire();
+		return $this->transferable && ($this->facts & Value_Storage::STORABLE) && $this->can_copy_replace() && $this->can_relocate();
 	}
 }
 

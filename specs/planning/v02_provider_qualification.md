@@ -46,3 +46,7 @@ Free functions and methods now share bind_application. Twelve duplicate route si
 ## C08.4 Qualify collection roles through mapped inputs and native layouts
 
 Lowering resolves the composed receiver from the physical input map. Row reads check retained stride and element access. Append checks the actual input and independent result transport. Table lifetime resolution uses a published standard projection, key and value capabilities and canonical registration. The metadata test checks seven synthetic plans including unavailable adapters. SDK probes covered nullable lookup, byte transfer and computed replacement. These tests do not promise every synthetic convention is selectable from source.
+
+## C08.5 Separate Element grants from geometry and lifetime evidence
+
+Physical_Storage owns addressability, fixed and managed slots, range alignment, writable products and reset geometry. physical_lifetime distinguishes copy replacement from reset. Both consumers of generic_copy now live with its definition in lowering. Tested independent symbolic grants, managed copy, reset, projected mutation, simultaneous arguments and exact frame fit. The physical restrictions on record shape and exception handles remain explicit.

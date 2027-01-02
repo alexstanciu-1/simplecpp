@@ -175,31 +175,6 @@ final class generic_function_instance
 }
 
 /**
- * A closed value can supply storage directly or through its managed element operations.
- * Stage 3. Pass storage capabilities to lowering for direct or managed element selection.
- */
-#[Stage(Stage::PREPARATION)]
-#[Subject(Subject::STORAGE)]
-#[Responsibilities(Responsibility::CAPABILITIES, Responsibility::TYPES)]
-#[MigrationPending('M04')]
-enum generic_copy
-{
-	case scalar;
-	case managed;
-	case text;
-	case collection;
-
-	/** Classify the copy obligation without assigning descriptor roles or slot names. */
-	public static function of(type_definition $type): ?self
-	{
-		if (type_registry::is_numeric_scalar($type) || $type->integer_value_bits() === 64) return self::scalar;
-		if (Element_Provider::managed_slot($type) !== null) return self::managed;
-		if ($type->scalar_kind() === value_kind::string) return self::text;
-		return generic_collection_layout::of($type) !== null ? self::collection : null;
-	}
-}
-
-/**
  * A direct substitution borrows the family signature. Only a typed target or a record bridge needs a private declaration.
  * Stage 3. Share substituted signatures with ordinary call binding before selecting a physical adapter.
  */
