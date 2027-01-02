@@ -27971,14 +27971,14 @@
           "dispatch",
           {
             "ast_selection_expression": 1,
-            "ast_ternary_expression": 2
+            "ast_ternary_expression": 1
           }
         ],
         [
           "Lowered_Selection::selection",
           "typed",
           {
-            "ast_expression": 3
+            "ast_expression": 2
           }
         ],
         [

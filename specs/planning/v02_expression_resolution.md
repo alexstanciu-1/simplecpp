@@ -121,3 +121,16 @@ profile (private-boxed-packed-history-proof-v1), four
 arithmetic and three ordering traces matched with nine unchanged verified
 modules. Generator arithmetic printed 7|4|15|3 and division by negative
 zero still failed with division_by_zero.
+
+### C03.7 Composition and rollback
+
+scoped_word captures the scalar while its original receiver and arguments
+remain live. Discarded mutations require no result slot. Match and ternary
+arms use write_conditional, with separate Elvis and selected-reference
+handling. Two syntax dependency allowances were reduced. Fifteen branch and
+lifetime comparisons passed. Four shared traces passed Valgrind, including
+M4XD4stop6 for a later argument failure and M4FD4cancel for a cancelled
+pending return. All 16 cast edits matched fresh compilation with 14 distinct
+verified modules. The fixture checks that the operator edit changes emitted
+code and repair restores the original product. C02 written order, strict
+inventories, signatures and the reviewed C03.4 Unit IR baseline passed.

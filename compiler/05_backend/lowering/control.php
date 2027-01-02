@@ -301,13 +301,13 @@ trait Lowered_Control
 			}
 			return $apply($slot);
 		}
-		$result = $consume ? $this->function->place($this->carrier_name($type) ?? 'i64') : null;
-		$this->scoped(function () use ($apply, $result, $write) {
+		$mutate = function () use ($apply, $write) {
 			$slot = $this->field_write_destination($write->target, $member);
-			$value = $apply($slot, $member);
-			if ($result !== null) $this->function->store($result, $value);
-		});
-		return $result === null ? 0 : $this->function->load($result);
+			return $apply($slot, $member);
+		};
+		if ($consume) return $this->scoped_word($mutate, $this->carrier_name($type) ?? 'i64');
+		$this->scoped($mutate);
+		return 0;
 	}
 
 	/** A later continuation needs the same live slot even for a previously unplaced local. */

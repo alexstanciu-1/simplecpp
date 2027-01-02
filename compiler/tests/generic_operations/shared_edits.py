@@ -24,7 +24,7 @@ else:
     with TemporaryDirectory(prefix='shared-edit-') as folder:
         subprocess.run(['php', fixture, folder, args.sdk.resolve(), *sequence], check=True,
                        env={**os.environ, 'XDEBUG_MODE': 'off'})
-        if args.fixture == 'mixed':
+        if args.fixture in ('mixed', 'cast'):
             # Successful retained products already matched these fresh modules byte for byte.
             verified = set()
             for manifest in Path(folder).glob('fresh-*/llvm-manifest.json'):
@@ -35,4 +35,4 @@ else:
                         subprocess.run(['opt-18', '-passes=verify', '-disable-output', module], check=True)
                         verified.add(ir)
             if len(verified) < 5:
-                raise RuntimeError("Missing distinct caller or callee modules after mixed edits")
+                raise RuntimeError(f'Missing distinct caller or callee modules after {args.fixture} edits')

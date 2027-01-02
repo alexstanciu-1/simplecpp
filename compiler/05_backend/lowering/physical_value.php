@@ -19,6 +19,17 @@ trait Lowered_Physical_Value
 		return $value instanceof scalar_place ? $this->function->load($value) : $value;
 	}
 
+	/**
+	 * Detach the result before the scope retires its receiver and argument snapshots.
+	 * @param \Closure(): (int|string|scalar_place) $read
+	 */
+	private function scoped_word(\Closure $read, string $storage = 'i64'): string
+	{
+		$result = $this->function->place($storage);
+		$this->scoped(fn() => $this->function->store($result, $this->read_word($read())));
+		return $this->function->load($result);
+	}
+
 	/** Fixed fields have a known representation. An Integer parameter supplies its own widening descriptor. */
 	private function element_load(scalar_place $source, value_kind|lowered_descriptor|string $representation): string
 	{

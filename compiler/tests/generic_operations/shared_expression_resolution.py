@@ -3,16 +3,32 @@ import re
 
 from shared_cases import Probe, comparisons
 from shared_comparisons import main
+from shared_owner_returns import ITEM
 
 
 MARK = 'function mark(int $n):int {echo "M",$n;return $n;} '
 TEXT = 'managed sibling beyond inline capacity'
+TRACKED = ITEM + """
+    function make(int $id):Item {echo "M",$id;$x=new Item();$x->id=$id;return $x;}
+    function read(Item $x,int $n):int {echo "R",$x->id;return $n;}
+    function fail():int {echo "X";throw new Exception("stop");}
+"""
 CASES = (
     *comparisons('values', MARK, [
         Probe('ordered', 'return (int)$z > 1 ? mark((int)$z) + mark(3) : mark(0);', 'M2M35'),
         Probe('fixed', '$x int32=(int32)mark(3);$x+=(int32)4;return (int)$x+(int)$z;', 'M39', extra_module='runtime-numeric'),
         Probe('discard', 'mark((int)$z);return (int)$z;', 'M22'),
     ]),
+    *comparisons('branches', MARK, [
+        Probe('match_throw', '''
+            try {
+                return match (mark((int)$z)) {
+                    2 => mark(3),
+                    default => throw new Exception("stop")
+                };
+            } catch (Exception $e) {echo $e->get_message();return 5;}
+        ''', 'M2M33|M0stop5'),
+    ], main='echo probe<int>(2),"|",probe<int>(0);'),
     *comparisons('uses', MARK + 'function bump(int &$x):void {$x++;} ', [
         Probe('selection', '''
             $x=3;$y=7;
@@ -70,6 +86,27 @@ CASES = (
             return $ok ? (int)(T)mark(42) : (int)(T)mark(256);
         ''', 'M4242'),
     ], type_arguments=('byte',), arguments='(byte)7'),
+    *comparisons('lifetime', TRACKED, [
+        Probe('named_inline', '''
+            $x=make(1);
+            $n=read($z ? $x : make(2),3);
+            echo "|";
+            return $n;
+        ''', 'M1R1|D13:M1M2R2D2|D13'),
+    ], main='echo probe<int>(2),":",probe<int>(0);'),
+    *comparisons('lifetime', TRACKED, [
+        Probe('discard_owner', '$z ? make(4) : make(5);echo "|";return 6;', 'M4D4|6'),
+        Probe('later_throw', '''
+            try {return read($z ? make(4) : make(5),fail());}
+            catch(Exception $e) {echo $e->get_message();return 6;}
+        ''', 'M4XD4stop6'),
+    ]),
+    *comparisons('lifetime', TRACKED, [
+        Probe('cancel_owner', '''
+            try {return $z ? make(4) : make(5);}
+            finally {echo "F";throw new Exception("cancel");}
+        ''', 'M4FD4cancel'),
+    ], result='Item', main='try {$r=probe<int>(2);}catch(Exception $e){echo $e->get_message();}'),
     *comparisons('integer', '', [
         Probe('width', 'return (int)($z + $z);', '14', extra_module='runtime-numeric'),
         Probe('checked', 'return (int)(T)((int)$z+123);', '', extra_module='runtime-numeric', runtime_fault='integer_cast_out_of_range'),

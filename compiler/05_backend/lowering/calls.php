@@ -450,12 +450,10 @@ trait Scalar_Calls
 		if ($method?->receiver_method && $site->name === 'has' && ($table_type = $site->receiver?->type_def()) instanceof hash_type_definition
 			&& (self::integer_vector_hash($table_type) || self::word_hash_storage($table_type) === builtin_drop::hash_owner
 				|| self::optional_word_hash($table_type) !== null || $table_type instanceof weak_hash_type)) {
-			$out = $this->function->place();
-			$this->scoped(function () use ($site, $out) {
+			return $this->scoped_word(function () use ($site) {
 				$table = $this->collection_place($site->receiver);
-				$this->function->store($out, $this->function->define(scalar_opcode::hash_has, [$table, $this->hash_key($site->arguments[0])]));
+				return $this->function->define(scalar_opcode::hash_has, [$table, $this->hash_key($site->arguments[0])]);
 			});
-			return $this->function->load($out);
 		}
 		if ($method?->receiver_method && $site->name === 'clear' && ($type = $site->receiver?->type_def()) instanceof hash_type_definition
 			&& ($kind = self::record_hash($type) ?? self::application_hash_result($type)) !== null) {
@@ -477,13 +475,11 @@ trait Scalar_Calls
 		if ($method?->receiver_method && ($method->parameters[0] ?? null) instanceof weak_record_type_definition
 			&& $method === $method->parameters[0]->runtime_method('is_empty')) {
 			$receiver = $site->receiver;
-			$out = $this->function->place();
-			$this->scoped(function () use ($receiver, $out) {
+			return $this->scoped_word(function () use ($receiver) {
 				$weak = $receiver instanceof ast_name_expression ? $this->reference($receiver) : $this->owner_snapshot(builtin_drop::weak, $receiver);
 				$present = $this->function->define(scalar_opcode::owner_present, [$weak]);
-				$this->function->store($out, $this->function->define(scalar_opcode::is_zero, [$present]));
+				return $this->function->define(scalar_opcode::is_zero, [$present]);
 			});
-			return $this->function->load($out);
 		}
 		if ($built instanceof enum_type_definition && $site->runtime_binding() === $built->helper_function(dependency_use::enum_from_value)) {
 			return $this->checked_enum_value($built, $site);
@@ -523,13 +519,11 @@ trait Scalar_Calls
 			if ($site->name === 'remove' && vector_storage_kind::of($type) === vector_storage_kind::sequence
 				&& self::sequence_slot_kind($type->element_type) !== null
 				&& vector_storage_kind::removable($type->element_type)) {
-				$out = $this->function->place();
-				$this->scoped(function () use ($site, $out) {
+				return $this->scoped_word(function () use ($site) {
 					$slot = $this->sequence_source($site->receiver);
 					$index = $this->value($site->arguments[0]);
-					$this->function->store($out, $this->function->define(scalar_opcode::sequence_remove, [$slot, $index]));
+					return $this->function->define(scalar_opcode::sequence_remove, [$slot, $index]);
 				});
-				return $this->function->load($out);
 			}
 			if (self::native_collection($type) || self::native_integer_hash($type) !== null
 				|| (($kind = vector_storage_kind::of($type)) !== null && $kind !== vector_storage_kind::sequence)) {
@@ -553,13 +547,11 @@ trait Scalar_Calls
 			return 0;
 		}
 		if ($site->name === 'remove' && $site->receiver?->type_def() instanceof hash_type_definition && count($site->arguments) === 1) {
-			$out = $this->function->place();
-			$this->scoped(function () use ($site, $out) {
+			return $this->scoped_word(function () use ($site) {
 				$table = $this->reference($site->receiver);
 				$key = $this->hash_key($site->arguments[0]);
-				$this->function->store($out, $this->function->define(scalar_opcode::hash_remove, [$table, $key]));
+				return $this->function->define(scalar_opcode::hash_remove, [$table, $key]);
 			});
-			return $this->function->load($out);
 		}
 		if ($site->name === 'has' && $site->runtime_binding()?->symbol !== 'boxed.has' && $site->receiver !== null && self::box_kind($site->receiver->type_def()) !== null && count($site->arguments) === 1 && $site->arguments[0]->type_def()->signed_word_scalar()) {
 			return $this->function->define(scalar_opcode::box_has_index, [$this->reference($site->receiver), $this->value($site->arguments[0])]);
@@ -584,9 +576,8 @@ trait Scalar_Calls
 			}
 			if ($site->cardinality === collection_cardinality::empty && $type->scalar_kind() === value_kind::string
 				&& $this->requirements?->provides('canonical-string')) {
-				$size = $this->function->place();
-				$this->scoped(fn() => $this->function->store($size, $this->function->define(scalar_opcode::string_size, [$this->string_operand($source)])));
-				return $this->function->define(scalar_opcode::is_zero, [$this->function->load($size)]);
+				$size = $this->scoped_word(fn() => $this->function->define(scalar_opcode::string_size, [$this->string_operand($source)]));
+				return $this->function->define(scalar_opcode::is_zero, [$size]);
 			}
 			if ($site->cardinality === collection_cardinality::empty && ($type->scalar_kind() === value_kind::string || self::box_kind($type) !== null)) {
 				$out = $this->function->place();
@@ -616,20 +607,16 @@ trait Scalar_Calls
 			return $this->direct_delivery($site, $this->published_direct_signature($site), $destination, $callee->generic_family->declaration(), $callee);
 		}
 		if ($callee instanceof collection_membership_function && $callee->parameters[1] instanceof fixed_array_type) {
-			$result = $this->function->place();
-			$this->scoped(function () use ($result, $callee, $site) {
+			return $this->scoped_word(function () use ($callee, $site) {
 				$needle = $this->value($site->arguments[0]);
 				$source = $this->fixed_source($site->arguments[1]);
 				if (isset($site->arguments[2])) $this->value($site->arguments[2]);
-				$this->function->store($result, $this->function->define(scalar_opcode::bytes_contains, [$source, $needle, $callee->parameters[1]->extent]));
+				return $this->function->define(scalar_opcode::bytes_contains, [$source, $needle, $callee->parameters[1]->extent]);
 			});
-			return $this->function->load($result);
 		}
 		if ($callee instanceof prepared_kind_predicate) return $this->kind_test($callee, $site->arguments[0]);
 		if ($callee instanceof runtime_function && $callee->name() === 'get_line' && $site->receiver && $this->exception_operand($site->receiver)) {
-			$out = $this->function->place();
-			$this->scoped(fn() => $this->function->store($out, $this->function->define(scalar_opcode::error_line, [$this->error_value($site->receiver, 'exception')])));
-			return $this->function->load($out);
+			return $this->scoped_word(fn() => $this->function->define(scalar_opcode::error_line, [$this->error_value($site->receiver, 'exception')]));
 		}
 		if ($callee instanceof runtime_function && count($site->arguments) === 1 && !$site->receiver
 			&& ($text = $this->byte_length_input($site)) !== null && $text->is_byte_length($callee)) {
@@ -640,14 +627,10 @@ trait Scalar_Calls
 			if ($this->byte_view !== null && $site === $this->byte_view_length->initializer) {
 				return $this->function->define(scalar_opcode::view_size, [$this->byte_view]);
 			}
-			$result = $this->function->place();
-			$this->scoped(function () use ($result, $site) {
-				$input = $site->arguments[0];
+			return $this->scoped_word(function () use ($site, $input) {
 				$owner = $this->segment_text_operand($input) ?? $this->string_operand($input, $site->conversion(0));
-				$size = $this->function->define(scalar_opcode::string_size, [$owner]);
-				$this->function->store($result, $size);
+				return $this->function->define(scalar_opcode::string_size, [$owner]);
 			});
-			return $this->function->load($result);
 		}
 		if ($callee instanceof runtime_function && ($callee->symbol === 'entry.argument_count' || $callee->name() === 'cli_argc') && !$site->arguments) {
 			return $this->function->define(scalar_opcode::argument_count, []);
@@ -664,12 +647,10 @@ trait Scalar_Calls
 			&& (self::word_hash_storage($site->arguments[0]->type_def()) !== null || self::application_hash_result($site->arguments[0]->type_def()) !== null
 				|| lowered_weak_hash::from_type($site->arguments[0]->type_def()) !== null
 				|| self::string_hash($site->arguments[0]->type_def()) || self::record_hash($site->arguments[0]->type_def()) !== null)) {
-			$result = $this->function->place();
-			$this->scoped(function () use ($result, $site) {
+			return $this->scoped_word(function () use ($site) {
 				$table = $this->hash_lookup_receiver($site->arguments[0]);
-				$this->function->store($result, $this->function->define(scalar_opcode::hash_has, [$table, $this->hash_key($site->arguments[1])]));
+				return $this->function->define(scalar_opcode::hash_has, [$table, $this->hash_key($site->arguments[1])]);
 			});
-			return $this->function->load($result);
 		}
 		if (!$callee instanceof ast_function_declaration || ($site->receiver !== null && !$callee->is_static && !$callee->has_receiver() && $site->member_separator !== token_kind::dot)) Scalar_Lowering::unsupported($site);
 		$signature = $this->signatures[spl_object_id($callee)] ?? (($callee->has_receiver() || $site->interface_dispatch)
@@ -794,11 +775,7 @@ trait Scalar_Calls
 		if ($destination === null && !$signature->void && $signature->output === 'i64' && (
 			($signature->c_linkage && $signature->parameter_types) || $this->staged_record_boundary($site, $signature, $callee, $binding) !== null
 			|| $signature->native_headers || $signature->owner_payloads || array_intersect(['string', 'result_int64', 'exception'], $signature->parameter_types))) {
-			$result = $this->function->place($signature->result_slot);
-			$this->scoped(function () use ($result, $site, $signature) {
-				$this->function->store($result, $this->bound_call($site, $signature, null));
-			});
-			return $this->function->load($result);
+			return $this->scoped_word(fn() => $this->bound_call($site, $signature, null), $signature->result_slot);
 		}
 		return $this->bound_call($site, $signature, $destination);
 	}
@@ -806,13 +783,11 @@ trait Scalar_Calls
 	/** Detach the count before releasing a computed collection or its retained field owner. */
 	private function selected_collection_count(ast_expression $source, ?vector_storage_kind $kind): string
 	{
-		$out = $this->function->place();
-		$this->scoped(function () use ($source, $kind, $out) {
+		return $this->scoped_word(function () use ($source, $kind) {
 			$slot = $kind === null ? $this->collection_place($source) : $this->vector_address($source, $kind);
 			$operation = $kind === null ? scalar_opcode::hash_size : scalar_opcode::sequence_size;
-			$this->function->store($out, $this->function->define($operation, [$slot]));
+			return $this->function->define($operation, [$slot]);
 		});
-		return $this->function->load($out);
 	}
 
 	/** Consume the prepared collection operand for count and empty. */

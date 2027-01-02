@@ -188,9 +188,7 @@ trait Scalar_Expressions
 		$access = $field->field_access;
 		if (($access !== record_access::temporary_unique && $access !== record_access::scoped_shared)
 			|| Lowered_Declarations::scalar_storage($field->type_def()) === null) return $this->function->load($this->reference($field));
-		$result = $this->function->place();
-		$this->scoped(fn() => $this->function->store($result, $this->function->load($this->reference($field))));
-		return $this->function->load($result);
+		return $this->scoped_word(fn() => $this->reference($field));
 	}
 
 	/**
@@ -299,9 +297,7 @@ trait Scalar_Expressions
 				return $this->projected_entry_observation($value->indexed_entry);
 			}
 			if ($probe->receiver_access !== record_access::checked_inline) return $this->value($probe);
-			$out = $this->function->place();
-			$this->scoped(fn() => $this->function->store($out, $this->optional_provider_probe($probe, $this->optional_collection_receiver($probe->receiver))));
-			return $this->function->load($out);
+			return $this->scoped_word(fn() => $this->optional_provider_probe($probe, $this->optional_collection_receiver($probe->receiver)));
 		}
 		if ($value instanceof ast_isset_expression && $value->success_query) return $this->observe_success($value->operand);
 		if ($value instanceof ast_name_expression && $value->payload_case !== null) {
@@ -323,12 +319,7 @@ trait Scalar_Expressions
 		}
 		if ($value instanceof ast_binary_expression && $value->operator === binary_operator::compare
 			&& $value->byte_comparison) {
-			$out = $this->function->place();
-			$this->scoped(function () use ($out, $value): void {
-				$comparison = $this->compare_strings($value);
-				$this->function->store($out, $this->function->define(scalar_opcode::sign, [$comparison, 0]));
-			});
-			return $this->function->load($out);
+			return $this->scoped_word(fn() => $this->function->define(scalar_opcode::sign, [$this->compare_strings($value), 0]));
 		}
 		if ($value instanceof ast_binary_expression && $value->type_def()->signed_word_scalar()
 			&& $value->execution_type() instanceof boxed_type_definition) {
@@ -349,9 +340,7 @@ trait Scalar_Expressions
 			if ($entry->receiver->type_def() instanceof vector_type_definition) return $this->projected_entry_observation($entry);
 		}
 		if ($value instanceof ast_isset_expression && $value->ordinary_presence) {
-			$out = $this->function->place();
-			$this->scoped(fn() => $this->function->store($out, $this->observe_presence($value->operand)));
-			return $this->function->load($out);
+			return $this->scoped_word(fn() => $this->observe_presence($value->operand));
 		}
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof enum_type_definition) {
 			$this->scoped(fn() => $this->value($value->operand));
@@ -361,13 +350,11 @@ trait Scalar_Expressions
 			return $this->function->define(scalar_opcode::result_present, [$this->optional_operand($value->operand, $kind, value_conversion::identity)]);
 		}
 		if ($value instanceof ast_isset_expression && $value->operand->type_def() instanceof owned_callable_type) {
-			$out = $this->function->place();
-			$this->scoped(function () use ($value, $out) {
+			return $this->scoped_word(function () use ($value) {
 				$slot = $value->operand instanceof ast_name_expression || $value->operand instanceof ast_field_expression
 					? $this->reference($value->operand) : $this->owner_snapshot(builtin_drop::shared, $value->operand);
-				$this->function->store($out, $this->function->define(scalar_opcode::owner_present, [$slot]));
+				return $this->function->define(scalar_opcode::owner_present, [$slot]);
 			});
-			return $this->function->load($out);
 		}
 		if ($value instanceof ast_isset_expression) return $this->observe_isset($value->operand);
 		if (self::extracted_cast($value) && (self::word_scalar($value->type_def()) || $value->type_def()->signed_word_scalar())) return $this->converted_carrier_word($value);
@@ -396,9 +383,7 @@ trait Scalar_Expressions
 			return $this->call($value->operand);
 		}
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof fixed_array_type && Physical_Storage::byte_member($value->type_def())) {
-			$result = $this->function->place();
-			$this->scoped(fn() => $this->function->store($result, $this->function->define(scalar_opcode::byte_load, [$this->fixed_source($value)])));
-			return $this->function->load($result);
+			return $this->scoped_word(fn() => $this->function->define(scalar_opcode::byte_load, [$this->fixed_source($value)]));
 		}
 		if ($value instanceof ast_index_expression && $value->receiver->type_def() instanceof runtime_byte_view) {
 			return $this->function->define(scalar_opcode::view_at, [$this->locals[spl_object_id($value->receiver->local_binding())], $this->value($value->index)]);
@@ -461,12 +446,10 @@ trait Scalar_Expressions
 		}
 		if ($value::class === ast_index_expression::class || $value instanceof ast_destructure_read) {
 			if ($value->receiver->type_def() === type_vector_int64::instance() && !$value->receiver instanceof ast_name_expression) {
-				$out = $this->function->place();
-				$this->scoped(function () use ($value, $out) {
+				return $this->scoped_word(function () use ($value) {
 					$slot = $this->scalar_collection_operand($value->receiver);
-					$this->function->store($out, $this->function->define(scalar_opcode::vector_at, [$slot, $this->value($value->index)]));
+					return $this->function->define(scalar_opcode::vector_at, [$slot, $this->value($value->index)]);
 				});
-				return $this->function->load($out);
 			}
 			$slot = $this->pack($value->receiver);
 			return $this->function->define($slot instanceof scalar_place ? scalar_opcode::vector_at : scalar_opcode::pack_at, [$slot, $this->value($value->index)]);

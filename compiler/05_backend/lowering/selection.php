@@ -997,19 +997,10 @@ trait Lowered_Selection
 		$type = $e->type_def();
 		$place = $this->function->place($type instanceof record_type_definition ? $this->declarations->layout($type, $this->function)->name : 'i64');
 		if ($type instanceof record_type_definition && $this->initialize_from_optional_record($place, $e)) return $this->function->load($place);
-		if ($e instanceof ast_ternary_expression) {
-			$this->write_conditional($e, function (ast_expression $arm, int $conversion) use ($place, $type) {
-				if ($conversion === value_conversion::identity) {
-					$this->write_selected_value($place, $arm);
-					return;
-				}
-				$this->function->store($place, $this->word_operand($type, $arm, $conversion));
-			});
-			return $this->function->load($place);
-		}
-		$end = $this->label('selected');
-		$this->write_match($e, $end, fn(ast_expression $arm) => $this->write_selected_value($place, $arm));
-		$this->function->instructions[] = $end;
+		$this->write_conditional($e, function (ast_expression $arm, int $conversion /** uint16 */) use ($place, $type) {
+			$word = $conversion === value_conversion::identity ? $this->value($arm) : $this->word_operand($type, $arm, $conversion);
+			$this->function->store($place, $word);
+		});
 		return $this->function->load($place);
 	}
 }
