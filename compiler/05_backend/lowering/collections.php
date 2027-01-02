@@ -103,6 +103,16 @@ trait Lowered_Collections
 		return $this->projected_slot($owner, $entry->receiver, $index, $probe ? 'buffer_map' : 'buffer_list', !$probe && $probe_list ? $missing : null);
 	}
 
+	/** Recheck a selected map key after the RHS. A method-only provider owns its own replacement checks.
+	 * The initial assignment or a conditional miss can insert without selecting an existing slot. */
+	private function commit_provider_value(ast_index_expression $target, ast_collection_call $store, scalar_place $owner,
+		int|string|scalar_place $key /** int64|string|scalar_place */, int|string|scalar_place $value /** int64|string|scalar_place */,
+		bool $checked, ?scalar_signature $signature = null): void
+	{
+		if ($checked && $target->position_probe !== null) $this->provider_slot($owner, $target, $key);
+		$this->emit_bound_call($store, $signature ?? $this->published_direct_signature($store), null, $owner, null, null, [$key, $value]);
+	}
+
 	/** A map reports one-based positions. Branch on a miss before forming the zero-based offset. */
 	private function map_offset(int|string $position /** int64|string */, ?lowered_label $missing): string
 	{
@@ -314,7 +324,7 @@ trait Lowered_Collections
 			$checked = $append || ($missing !== null) || ($false !== null);
 			if ($checked) {
 				$table = $select();
-				if ($store && $missing !== null) {
+				if ($store && $missing !== null && $target->position_probe !== null) {
 					$old = $this->provider_slot($table, $target, $key, $missing);
 					$this->store_string($out, $old, owned: false);
 				} elseif ($store) {
@@ -341,8 +351,7 @@ trait Lowered_Collections
 				}
 				$table = $select();
 				if ($store) {
-					if ($checked && $target->position_probe !== null) $this->provider_slot($table, $target, $key);
-					$this->emit_bound_call($store, $this->published_direct_signature($store), null, $table, null, null, [$key, $out]);
+					$this->commit_provider_value($target, $store, $table, $key, $out, $checked);
 				} elseif ($hash && $checked) {
 					$destination = $this->function->temporary_place('string');
 					$this->function->instructions[] = new lowered_hash_slot($table, $key, $destination);
@@ -411,10 +420,7 @@ trait Lowered_Collections
 					if ($text) $this->replace_string($value, $step->value, $conversion, null);
 					else $this->assign_owner($value, $step->value, $conversion);
 				}
-				$table = $select();
-				// Only the first miss permits insertion. Later writes must still find the selected key.
-				if ($i) $this->provider_slot($table, $entry, $key);
-				$this->emit_bound_call($store, $signature, null, $table, null, null, [$key, $value]);
+				$this->commit_provider_value($entry, $store, $select(), $key, $value, $i !== 0, $signature);
 			});
 			if (!$i) {
 				$this->jump($done);
@@ -715,16 +721,12 @@ trait Lowered_Collections
 			$key = $this->hash_key($target->index);
 			$signature = $this->published_direct_signature($store);
 			$read = function (?lowered_label $missing = null) use ($select, $target, $key) {
-				if ($missing !== null) return $this->function->load($this->provider_slot($select(), $target, $key, $missing));
+				if ($missing !== null && $target->position_probe !== null) return $this->function->load($this->provider_slot($select(), $target, $key, $missing));
 				$call = $target->collection_call;
 				return $this->emit_bound_call($call, $this->published_direct_signature($call), null, $select(), null, null, [$key]);
 			};
 			$commit = function (int|string $value, bool $check) use ($store, $signature, $select, $target, $key) {
-				$owner = $select();
-				if ($check && $target->position_probe !== null) {
-					$this->provider_slot($owner, $target, $key);
-				}
-				$this->emit_bound_call($store, $signature, null, $owner, null, null, [$key, $value]);
+				$this->commit_provider_value($target, $store, $select(), $key, $value, $check, $signature);
 			};
 			return [$read, $commit];
 		}

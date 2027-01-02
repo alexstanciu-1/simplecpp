@@ -79,7 +79,10 @@ $both = $access | $iteration;
 foreach ([$both, $access, $iteration, $both] as $grants) {
 	$type = vector_provider('hybrid', $grants);
 	check_element('hybrid', $type);
-	if ((Generic_Capabilities::observations($type) & $both) !== $grants) {
+	$contract = Collection_Roles::contract($type);
+	if ((Generic_Capabilities::observations($type) & $both) !== $grants
+		|| $contract->allows_element_access() !== (bool)($grants & $access)
+		|| $contract->allows_writable_iteration() !== (bool)($grants & $iteration)) {
 		throw new \RuntimeException("Independent hybrid grants changed for mask $grants");
 	}
 }

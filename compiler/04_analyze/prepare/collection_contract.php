@@ -71,6 +71,7 @@ final class collection_contract
 	public private(set) type_definition $element;
 	public private(set) ?type_definition $key;
 	private int $operations /** uint32 */;
+	private int $grants /** uint32 */;
 
 	/** CONSTRUCTOR */
 	public function __construct(collection_dispatch $dispatch, type_definition $element, ?type_definition $key,
@@ -79,7 +80,8 @@ final class collection_contract
 		$this->dispatch = $dispatch;
 		$this->element = $element;
 		$this->key = $key;
-		$this->operations = $operations;
+		$this->grants = $operations & (Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::WRITABLE_ITERATION);
+		$this->operations = $operations & ~$this->grants;
 	}
 
 	/** METHODS */
@@ -93,6 +95,34 @@ final class collection_contract
 	{
 		return $this->dispatch === collection_dispatch::method
 			&& ($this->supports(collection_operation::positional) || $this->supports(collection_operation::keyed));
+	}
+
+	/** A public write method cannot expose an address inside the receiver. */
+	public function allows_element_access(): bool
+	{
+		return ($this->grants & Generic_Capabilities::ELEMENT_ACCESS) !== 0;
+	}
+
+	/** Writable iteration lends a scoped binding independently of general indexed address access. */
+	public function allows_writable_iteration(): bool
+	{
+		return ($this->grants & Generic_Capabilities::WRITABLE_ITERATION) !== 0;
+	}
+
+	/** Plain assignment may insert even when the provider offers no read or replacement method. */
+	public function store_method(): ?string
+	{
+		if ($this->dispatch !== collection_dispatch::method) return null;
+		if ($this->supports(collection_operation::insert)) return 'put';
+		return $this->supports(collection_operation::replace) ? 'replace' : null;
+	}
+
+	/** A named list can write an eager read back by key. Conditional and nested updates need scoped access. */
+	public function mutation_method(bool $conditional, bool $named): ?string
+	{
+		if (!$this->reads_by_method() || !$this->supports(collection_operation::replace)) return null;
+		if (!$this->allows_element_access() && ($conditional || !$named || !$this->supports(collection_operation::positional))) return null;
+		return $conditional && $this->supports(collection_operation::insert) ? 'put' : 'replace';
 	}
 
 	/** An adopted Map promises has. A published shortcut additionally requires an always-present payload. */

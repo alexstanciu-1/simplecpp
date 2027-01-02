@@ -188,8 +188,9 @@ trait Preparation_Statements
 				if ($type instanceof inline_box_type_definition && inline_box_type_definition::has_private_tables() && !$inline_box_append) {
 					throw new diagnostic($source, $statement->byte_start(), 'Private boxed table append requires a qualified local or instance-field path');
 				}
-				if ($prepared_root && (Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) $this->prepare_projection($statement->receiver);
-				if (Collection_Roles::mask($type) & Generic_Capabilities::APPEND) {
+				$contract = Collection_Roles::methods($type);
+				if ($prepared_root && $contract?->allows_element_access()) $this->prepare_projection($statement->receiver);
+				if ($contract?->supports(collection_operation::append)) {
 					$this->collection_call($statement, $statement->receiver, 'append', [$statement->value]);
 					self::prepare_append_producer($statement, $type);
 				} elseif (Collection_Roles::standard($type, Generic_Capabilities::MAP | Generic_Capabilities::INSERT)

@@ -115,3 +115,9 @@ required method or role and repaired both failures. The unchanged caller
 kept its AST. Diagnostics and output matched fresh builds, distinct LLVM
 modules verified, and idle runs did no work. All three publication origins,
 first conflicts, effect inventory, signature, visit, IR and strict gates passed.
+
+## C05.6 Compose provider updates and independent traversal grants
+
+Prepared operations distinguish a positional getter and replacement from a live alias. Named eager updates can use the authored pair. Conditional and interior writes require separate evidence. Keyed updates retain presence checks. Hybrid publication tests toggle element access and writable traversal independently.
+
+A shared body with a fixed vector or hash previously requested an unbound int64 layout during writable traversal. Lowering now honors supplied layouts, uses ordinary fixed storage for closed elements and still requires a binding for symbolic ones. Focused ordinary, shared and explicit probes passed for local, parameter and projected traversal, computed updates, authored rejection, visit order and removed keys. Retained role edits, policy checks, 60 signature controls and the dense transfer LLVM comparison passed.

@@ -194,22 +194,27 @@ final class Collection_Roles
 		if ($type instanceof native_index_storage_type) {
 			if (!$type->supports_standard_projection()) return null;
 			$key = $type->collection_key();
-			$operations = Generic_Capabilities::observations($type) & ~Generic_Capabilities::WRITABLE_ITERATION;
+			$operations = Generic_Capabilities::observations($type);
 			$operations |= $key === null ? Generic_Capabilities::POSITIONAL : Generic_Capabilities::MAP;
 			return new collection_contract(collection_dispatch::intrinsic, $type->collection_element(), $key ?? type_registry::integer(), $operations);
 		}
+		return self::methods($type);
+	}
+
+	/** Only an adopted provider binds calls. Native and weak operations have separate entry points. */
+	public static function methods(type_definition $type): ?collection_contract
+	{
 		// Weak caches expose live locks instead of the backing map's indexed values.
 		$roles = self::of($type);
 		if (!$roles || $type->application?->weak_cache) return null;
 		$arguments = $type->declaration->generic_arguments;
-		$operations = self::mask($type) & ~(Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::WRITABLE_ITERATION);
 		$key = null;
 		foreach ($roles as $role => $slots) {
 			$key ??= $role === 'List' ? 'int' : ($slots[1] ?? null);
 		}
 		$element = $arguments[$roles[array_key_first($roles)][0]];
 		$index = $key === 'int' ? type_registry::integer() : ($arguments[$key] ?? null);
-		return new collection_contract(collection_dispatch::method, $element, $index, $operations);
+		return new collection_contract(collection_dispatch::method, $element, $index, self::mask($type));
 	}
 
 	/** Private provider operations require both a bound standard declaration and the requested roles. */

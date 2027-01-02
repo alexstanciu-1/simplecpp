@@ -171,12 +171,14 @@ trait Element_Collections
 	private function buffer_layout(type_definition $element, bool $inline = false): ?string
 	{
 		if (!Generic_Policy::compact_buffers()) return null;
-		$plan = $this->function->signature->shared;
-		if ((!$plan && !$this->function->lexical_projections) || (!Generic_Capabilities::symbolic($element) && Physical_Storage::binding_position($element, $this->binders) === null)) {
-			return 'buffer_' . (Physical_Storage::compact_text_cell($element, $inline) ? 'shared' : compact_buffer::slot($element));
+		if ($this->function->signature->shared || $this->function->lexical_projections) {
+			$kind = $inline && Generic_Policy::projected_locals() ? generic_projection::inline_buffer : generic_projection::buffer;
+			$layout = $this->projection_name($element, $kind);
+			if ($layout !== null) return $layout;
+			if (Generic_Capabilities::symbolic($element)) throw new \LogicException("Unbound buffer layout $element->name");
 		}
-		$kind = $inline && Generic_Policy::projected_locals() ? generic_projection::inline_buffer : generic_projection::buffer;
-		return $this->projection_name($element, $kind) ?? throw new \LogicException("Unbound buffer layout $element->name");
+		// A fixed provider can identify a concrete element even when this body takes no layout parameter.
+		return 'buffer_' . (Physical_Storage::compact_text_cell($element, $inline) ? 'shared' : compact_buffer::slot($element));
 	}
 
 	/** An inline buffer can have an independent slot-to-value transport. */

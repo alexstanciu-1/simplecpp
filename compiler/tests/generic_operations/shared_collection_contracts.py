@@ -26,7 +26,55 @@ function amount():int {echo "R";return 3;}
 '''
 INIT = '$a PagedVector<int>={first:4,second:2};'
 UPDATE = '$a[key()]+=amount();return 10*$a[0]+$a[1];'
+
+
+def provider_mutations():
+    for group, owner, setup, source in (
+        ('paged', 'PagedVector<int>', INIT, PAGES),
+        ('dense', 'vector<int>', '$a vector<int>=[4,2];', ''),
+    ):
+        change = f"""
+            function change({owner} &$other):int {{
+                echo "W";
+                $other[0]=6;
+                $other[1]=90;
+                return 3;
+            }}
+        """
+        # A compound update keeps the prior value. A value loop reads the next element after the mutation.
+        yield from comparisons(group, source + EFFECTS + change, [
+            Probe(group + '_computed', 'echo ($a[key()]+=change($a));return 10*$a[0]+$a[1];', 'KW565'),
+            Probe(group + '_visits', """
+                $n=0;
+                foreach ($a as $k=>$v) {
+                    if ($k===0) {change($a);}
+                    $n=100*$n+$v;
+                }
+                return $n;
+            """, 'W490'),
+        ], parameters=owner + ' &$a,T $z', main=setup + 'echo probe<int>($a,2);')
+        # A public replacement operation alone cannot lend an address to writable iteration.
+        failure = 'Writable foreach requires a named local or parameter' if group == 'paged' else None
+        yield from comparisons(group, source, [
+            Probe(group + '_writable', 'foreach ($a as &$v) {$v++;} return $a[1];', '3', source_error=failure),
+        ], parameters=owner + ' &$a,T $z', main=setup + 'echo probe<int>($a,2);')
+
+
 CASES = (
+    *provider_mutations(),
+    # Concrete local layouts remain independent of the shared function's unrelated byte binder.
+    *comparisons('exposed', '', [
+        Probe('local_writable', """
+            $a vector<int>=[4,2];
+            $h hash<int,int>=[1=>7];
+            foreach ($a as &$v) {$v++;}
+            foreach ($h as &$item) {$item++;}
+            return 10*$a[1]+$h[1];
+        """, '38'),
+    ], type_arguments=('byte',)),
+    *comparisons('symbolic', '', [
+        Probe('projected_writable', 'foreach ($a as &$v) {$v++;} return (int)$a[1];', '3|53'),
+    ], parameters='vector<T> &$a,T $z', main='$a vector<int>=[4,2];echo probe<int>($a,2),"|",$a[0],$a[1];'),
     *comparisons('authored', PAGES + EFFECTS, [
         Probe('pages', INIT + UPDATE, 'KR45'),
         Probe('missing', INIT + '''

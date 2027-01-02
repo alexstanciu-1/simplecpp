@@ -569,14 +569,12 @@ final class Preparation
 	}
 
 	/** A generator pin needs both a traversal role and the corresponding published field transport. */
-	private function pinnable_collection(record_type_definition $type, int $roles /** uint32 */): bool
+	private function pinnable_collection(collection_contract $contract): bool
 	{
-		$shape = $type->standard_arguments();
-		if (!$shape) return false;
-		$key = $shape->collection_key();
-		return $key === null
-			? ($roles & Generic_Capabilities::POSITIONAL) && Collection_Transport::matches('generator', 'pinned_positions', $shape->collection_element())
-			: ($roles & Generic_Capabilities::MAP) && Collection_Transport::matches('generator', 'pinned_entries', $shape->collection_element(), $key);
+		if ($contract->supports(collection_operation::positional))
+			return Collection_Transport::matches('generator', 'pinned_positions', $contract->element);
+		return $contract->supports(collection_operation::keyed)
+			&& Collection_Transport::matches('generator', 'pinned_entries', $contract->element, $contract->key);
 	}
 
 	/** Prepare initialization once in its own lexical frame, then reuse the repeating-region worker. */
@@ -778,8 +776,8 @@ final class Preparation
 	{
 		while ($entry instanceof ast_index_expression) {
 			$owner = $entry->receiver;
-			$roles = Collection_Roles::mask($owner->member_type());
-			if (!($roles & Generic_Capabilities::ELEMENT_ACCESS)) {
+			$contract = Collection_Roles::methods($owner->member_type());
+			if (!$contract?->allows_element_access()) {
 				throw new diagnostic($entry->source(), $entry->byte_start(), 'Nested write requires scoped element access');
 			}
 			if ($entry->position_probe !== null) {
@@ -788,7 +786,7 @@ final class Preparation
 			}
 			if (($lookup = $entry->collection_call?->runtime_binding()) instanceof prepared_map_lookup) {
 				$entry->select_probe($lookup->probe);
-			} elseif ($roles & Generic_Capabilities::MAP) {
+			} elseif ($contract->supports(collection_operation::keyed)) {
 				$key = $this->saved_operand($entry, $entry->index->operand_type());
 				$probe = new ast_collection_call($entry->start, $entry->end, 'position', token_kind::member, [$key], $owner);
 				$probe->attach($entry);
@@ -918,11 +916,10 @@ final class Preparation
 		$receiver = $statement->receiver;
 		$type = $receiver->member_type();
 		$source = $statement->source();
-		$roles = Collection_Roles::mask($type);
-		if ($statement::class === ast_index_assignment::class && ($roles & (Generic_Capabilities::INSERT | Generic_Capabilities::REPLACE))) {
+		$method = $type instanceof record_type_definition && $type->application?->weak_cache
+			? 'cache_put' : Collection_Roles::methods($type)?->store_method();
+		if ($statement::class === ast_index_assignment::class && $method !== null) {
 			if ($prepared_root !== null) $this->prepare_projection($receiver);
-			$method = $type instanceof record_type_definition && $type->application?->weak_cache
-				? 'cache_put' : (($roles & Generic_Capabilities::INSERT) ? 'put' : 'replace');
 			$this->collection_call($statement, $receiver, $method, [$statement->index, $statement->value]);
 		} else {
 			if (!($type instanceof index_write_type) || ($receiver->member_borrow !== null && !$type instanceof index_replace_type)) {
@@ -1008,12 +1005,9 @@ final class Preparation
 		if ($prepared === null) $this->value($target, $initializing, use: expression_use::update);
 		$conditional = $statement instanceof ast_index_compound && $statement->operator === binary_operator::coalesce
 			&& $statement->source()->flavor === flavor::php;
-		$roles = Collection_Roles::mask($receiver->member_type());
-		// A direct list update reads a copy through at() and writes it back through replace().
-		$direct = !$conditional && ($roles & Generic_Capabilities::POSITIONAL)
-			&& $receiver instanceof ast_name_expression && $receiver->local_binding() !== null;
-		if (($roles & Generic_Capabilities::REPLACE) && ($direct || ($roles & Generic_Capabilities::ELEMENT_ACCESS))) {
-			$method = $conditional && ($roles & Generic_Capabilities::INSERT) ? 'put' : 'replace';
+		$contract = Collection_Roles::methods($receiver->member_type());
+		$method = $contract?->mutation_method($conditional, $receiver instanceof ast_name_expression && $receiver->local_binding() !== null);
+		if ($method !== null) {
 			$key = $this->saved_operand($target, $target->index->operand_type());
 			$value = $conditional && $prepared === null ? $statement->value : $this->saved_operand($target, $target->type_def());
 			$store = new ast_collection_call($target->start, $target->end, $method, token_kind::member, [$key, $value], $receiver);
@@ -1476,8 +1470,8 @@ final class Preparation
 		} else {
 			$projection = self::structural_collection($type, $entry);
 			if (!$projection || $projection->element !== $element) return false;
-			$required = Generic_Capabilities::ELEMENT_ACCESS | Generic_Capabilities::REPLACE;
-			if ((Collection_Roles::mask($type) & $required) !== $required) {
+			$contract = Collection_Roles::methods($type);
+			if (!$contract?->allows_element_access() || !$contract->supports(collection_operation::replace)) {
 				throw new diagnostic($entry->source(), $entry->byte_start(), 'Indexed field write requires scoped element access and replacement');
 			}
 			if ($projection->keys !== null) $this->prepare_projection($entry);
@@ -2052,7 +2046,7 @@ final class Preparation
 		$receiver = $target->receiver;
 		$type = $receiver->member_type();
 		$element = $target->type_def();
-		$roles = Collection_Roles::mask($type);
+		$contract = Collection_Roles::methods($type);
 		$native = native_index_layout::of($type);
 		// Symbolic collection elements carry a copy and replacement contract.
 		// The operation itself was checked on the writable index before result delivery.
@@ -2062,15 +2056,15 @@ final class Preparation
 		if ($symbolic && $native !== null && $type->write_type() === $element) return;
 		// A projected map can deliver a retained handle or an independent text or inline snapshot on either edge.
 		if ($operator === binary_operator::coalesce && !$borrowed && $target->position_probe !== null
-			&& ($roles & Generic_Capabilities::REPLACE) && $element->supports_value_copy()
+			&& $contract?->supports(collection_operation::replace) && $element->supports_value_copy()
 			&& (Resolved_Value::shared_payload($element) !== null || $element instanceof stored_callable_source
 				|| $element->scalar_kind() === value_kind::string || $element->receiver_record() === $element)) return;
 		$integer = $element->scalar_kind() === value_kind::integer && $element->integer_fits_int64();
 		$text = $element->scalar_kind() === value_kind::string && $operator !== binary_operator::coalesce;
 		$owner = $operator === null && !$borrowed && Resolved_Value::shared_payload($element) !== null
 			&& $element->supports_value_copy() && ($native === null || $type->collection_element() === $element);
-		$provider = ($integer || $text || $symbolic || $owner) && ($roles & (Generic_Capabilities::POSITIONAL | Generic_Capabilities::MAP))
-			&& ($roles & Generic_Capabilities::REPLACE);
+		$provider = ($integer || $text || $symbolic || $owner) && $contract?->reads_by_method()
+			&& $contract?->supports(collection_operation::replace);
 		$fixed = $type instanceof fixed_index_storage_type && Physical_Storage::byte_member($element);
 		$native_result = $native !== null && ($integer || $text || $owner)
 			&& ($native !== native_index_layout::dense || !Physical_Storage::byte_member($element));
@@ -2078,7 +2072,7 @@ final class Preparation
 			$key = $native === null ? null : $type->collection_key();
 			$native_result = $native_result && ($element->signed_word_scalar() || $text)
 				&& ($key === null || $key->signed_word_scalar() || $key->scalar_kind() === value_kind::string);
-			$provider = $provider && ($roles & Generic_Capabilities::ELEMENT_ACCESS);
+			$provider = $provider && $contract->allows_element_access();
 			$fixed = false;
 			if (ast_index_expression::collection_storage_root($receiver) === null) {
 				throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Nullable indexed mutation requires writable local or instance-field storage');

@@ -22800,13 +22800,6 @@
                     }
                 ],
                 [
-                    "Preparation::pinnable_collection",
-                    "hint",
-                    {
-                        "record_type_definition": 1
-                    }
-                ],
-                [
                     "Preparation::standard_scan",
                     "hint",
                     {
@@ -23396,16 +23389,9 @@
                         "generator_type_definition": 3,
                         "inline_box_type_definition": 1,
                         "nullable_owner_collection_type": 1,
-                        "record_type_definition": 4,
+                        "record_type_definition": 3,
                         "segment_type": 1,
                         "shared_record_type_definition": 2
-                    }
-                ],
-                [
-                    "Preparation_Iteration::foreach_loop",
-                    "registry",
-                    {
-                        "type_registry::integer": 1
                     }
                 ],
                 [
@@ -25074,7 +25060,7 @@
                     "Collection_Roles::contract",
                     "registry",
                     {
-                        "type_registry::integer": 2
+                        "type_registry::integer": 1
                     }
                 ]
             ]
@@ -25129,6 +25115,22 @@
                     {
                         "type_registry::collection_roles": 1,
                         "type_registry::standard_collections": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/collection_roles.php",
+            "category": "physical",
+            "reason": "Resolve positional roles against the canonical language integer at the method contract boundary.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/shared_collection_contracts.py",
+            "sites": [
+                [
+                    "Collection_Roles::methods",
+                    "registry",
+                    {
+                        "type_registry::integer": 1
                     }
                 ]
             ]

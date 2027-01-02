@@ -24513,8 +24513,7 @@
           "Preparation_Iteration::foreach_loop",
           "context",
           {
-            "flavor": 7,
-            "origin": 1
+            "flavor": 7
           }
         ],
         [
@@ -40909,6 +40908,23 @@
           "typed",
           {
             "ast_collection_call": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collections.php",
+      "category": "contract",
+      "reason": "Commit the prepared collection call using the selected element and saved key. Preserve the existing key check after an effectful operand.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_collection_contracts.py",
+      "sites": [
+        [
+          "Lowered_Collections::commit_provider_value",
+          "typed",
+          {
+            "ast_collection_call": 1,
+            "ast_index_expression": 1
           }
         ]
       ]

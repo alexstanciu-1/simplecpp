@@ -389,8 +389,12 @@ trait Lowered_Owners
 			$checked = $missing !== null || $false !== null;
 			if ($checked) $this->scoped(function () use ($select, $store, $target, $key, $missing, $hash, $type, $false) {
 				$table = $select();
-				if ($store) $old = $this->provider_slot($table, $target, $key, $missing);
-				elseif ($hash) {
+				if ($store && $target->position_probe !== null) $old = $this->provider_slot($table, $target, $key, $missing);
+				elseif ($store) {
+					$read = $target->collection_call;
+					$old = $this->empty_shared_slot();
+					$this->emit_bound_call($read, $this->published_direct_signature($read), $old, $table, null, null, [$key]);
+				} elseif ($hash) {
 					if ($missing !== null) $this->branch_absent($this->function->define(scalar_opcode::hash_has, [$table, $key]), $missing);
 					$old = $this->empty_shared_slot();
 					$this->function->define(scalar_opcode::hash_read, [$table, $key, $old]);
@@ -405,8 +409,7 @@ trait Lowered_Owners
 				$this->assign_owner($out, $step->value, $conversion);
 				$table = $select();
 				if ($store) {
-					if ($checked && $target->position_probe !== null) $this->provider_slot($table, $target, $key);
-					$this->emit_bound_call($store, $this->published_direct_signature($store), null, $table, null, null, [$key, $out]);
+					$this->commit_provider_value($target, $store, $table, $key, $out, $checked);
 				} elseif ($hash) {
 					if ($checked) $this->scoped(fn() => $this->function->define(scalar_opcode::hash_read, [$table, $key, $this->empty_shared_slot()]));
 					$this->function->define(scalar_opcode::hash_set, [$table, $key, $out]);

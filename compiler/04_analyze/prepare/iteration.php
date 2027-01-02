@@ -38,8 +38,12 @@ trait Preparation_Iteration
 		if ($source_type instanceof weak_identity_provider && $this->dependencies !== null) {
 			$this->dependencies->use_weak_identity($this->owner);
 		}
-		$roles = Collection_Roles::mask($source_type);
-		$projected = (bool) ($roles & Generic_Capabilities::ELEMENT_ACCESS);
+		$contract = Collection_Roles::methods($source_type);
+		$weak_cache = $source_type instanceof record_type_definition && $source_type->application?->weak_cache;
+		$projected = $weak_cache ? Collection_Roles::standard($source_type, Generic_Capabilities::ELEMENT_ACCESS)
+			: $contract?->allows_element_access() === true;
+		$positional = $contract?->supports(collection_operation::positional);
+		$keyed = $weak_cache || $contract?->supports(collection_operation::keyed);
 		$suspended = $function->is_async || ast_function_declaration::produces_iterator($function);
 		$collection = null;
 		$field_loop = false;
@@ -50,9 +54,11 @@ trait Preparation_Iteration
 				&& self::checked_collection($source_type, $projected);
 			$root = $field_loop ? $input->receiver : $input;
 			$collection = $root instanceof ast_name_expression ? $root->local_binding() : null;
+			$writable = $weak_cache ? Collection_Roles::standard($source_type, Generic_Capabilities::WRITABLE_ITERATION)
+				: $contract?->allows_writable_iteration();
 			if (!($collection instanceof ast_local_declaration || $collection instanceof ast_parameter_declaration)
 				|| ast_writable_element::origin($collection) !== null || (!($source_type instanceof writable_iteration_type)
-					&& !($roles & Generic_Capabilities::WRITABLE_ITERATION)) || $suspended) {
+					&& !$writable) || $suspended) {
 				throw new diagnostic($source, $statement->byte_start(), 'Writable foreach requires a named local or parameter of vector or hash type in a synchronous body');
 			}
 			if ($field_loop) Readonly_Access::write($input);
@@ -78,7 +84,6 @@ trait Preparation_Iteration
 			}
 		}
 		$statement->traversal(null, null, null);
-		$weak_cache = $source_type instanceof record_type_definition && $source_type->application?->weak_cache;
 		if ($weak_cache && ($suspended || $statement->value instanceof ast_writable_element)) {
 			throw new diagnostic($source, $statement->byte_start(), 'Live weak-hash traversal requires synchronous by-value delivery');
 		}
@@ -107,11 +112,11 @@ trait Preparation_Iteration
 				$statement->key === null ? null : $this->collection_call($statement, $input, 'key_at', [$position()]),
 				$this->collection_call($statement, $input, 'next_live', [$position()]));
 			$projected = true;
-		} elseif ($roles & Generic_Capabilities::COLLECTION) {
+		} elseif ($weak_cache || $contract?->supports(collection_operation::iterate)) {
 			$input = $statement->source_value;
-			$standard = $projected && $source_type instanceof record_type_definition && $source_type->application?->origin->standard_family !== null;
+			$standard = $projected && Collection_Roles::standard($source_type, 0);
 			$pinned = $standard && ast_function_declaration::produces_iterator($function)
-				&& $this->pinnable_collection($source_type, $roles) && $input instanceof ast_field_expression
+				&& $this->pinnable_collection($contract) && $input instanceof ast_field_expression
 				&& $input->receiver instanceof ast_name_expression && $input->receiver->type_def() instanceof shared_record_type_definition
 				&& isset($function->parameters[0]) && $input->receiver->local_binding() === $function->parameters[0];
 			$named = $input instanceof ast_name_expression && $input->local_binding();
@@ -128,8 +133,8 @@ trait Preparation_Iteration
 			$second = new ast_collection_position($input->start, $input->end);
 			$second->attach($statement);
 			$limit = $this->collection_call($statement, $input, $weak_cache ? 'cache_limit' : 'size', []);
-			$item = $this->collection_call($statement, $input, ($roles & Generic_Capabilities::POSITIONAL) ? 'at' : 'value_at', [$position]);
-			$key = ($statement->key || $statement->requires_key || $source->flavor === flavor::python) && ($roles & Generic_Capabilities::MAP) ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
+			$item = $this->collection_call($statement, $input, $positional ? 'at' : 'value_at', [$position]);
+			$key = ($statement->key || $statement->requires_key || $source->flavor === flavor::python) && $keyed ? $this->collection_call($statement, $input, 'key_at', [$second]) : null;
 			if (ast_function_declaration::produces_iterator($function)) {
 				foreach ([$item, $key] as $read) {
 					if ($read && !Collection_Transport::matches('generator', 'reads', $read->type_def())) {
@@ -151,13 +156,13 @@ trait Preparation_Iteration
 		}
 		$python = $source->flavor === flavor::python;
 		$paired = $python && $statement->key !== null;
-		$hash = ($python || $statement->requires_key) && ($type instanceof key_iterable_type || $segment || ($roles & Generic_Capabilities::MAP));
+		$hash = ($python || $statement->requires_key) && ($type instanceof key_iterable_type || $segment || $keyed);
 		$statement->keys_only = $hash && !$paired;
 		if (!$hash && ($paired || $statement->requires_key)) {
 			throw new diagnostic($source, $statement->source_value->byte_start(),
 				$paired ? 'Python items traversal requires a typed hash' : 'JS for-in requires a typed hash');
 		}
-		if ($python && !$hash && !($roles & Generic_Capabilities::POSITIONAL) && !($source_type instanceof native_sequence_type || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
+		if ($python && !$hash && !$positional && !($source_type instanceof native_sequence_type || $source_type instanceof fixed_array_type || $source_type instanceof boxed_type_definition)) {
 			throw new diagnostic($source, $statement->source_value->byte_start(), 'Python for requires a typed vector or hash, or a boxed collection');
 		}
 		if ($type === null && !$segment && !$statement->item_call) throw new diagnostic($source, $statement->source_value->byte_start(), 'Foreach requires an iterable collection');
@@ -209,7 +214,7 @@ trait Preparation_Iteration
 		try {
 			if ($destination === null) $this->local_frames[count($this->local_frames) - 1][$statement->value->short_name] = $statement->value;
 			if ($statement->key !== null) {
-				$key_type = $statement->item_call ? ($statement->key_call?->type_def() ?? (($roles & Generic_Capabilities::POSITIONAL) ? type_registry::integer() : null))
+				$key_type = $statement->item_call ? ($statement->key_call?->type_def() ?? ($positional ? $contract->key : null))
 					: ($segment ? $source_type->key : $type->iteration_key_type());
 				if ($key_type === null) throw new diagnostic($source, $statement->key->byte_start(), 'Foreach key binding is unavailable for this traversal');
 				$key_type->require_value_copy($statement->key);
