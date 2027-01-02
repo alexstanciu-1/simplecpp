@@ -402,19 +402,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		return $binding->bind_application($fn, $symbols, $dependencies);
 	}
 
-	/** A vector can widen a compact tag on delivery. Other elements need a compatible physical transfer.
-	 * @param array<string,true> $uses */
-	public static function vector_operations(type_definition $receiver, array $uses, bool $slots): bool
-	{
-		if (!vector_storage_kind::of($receiver)) return false;
-		$element = $receiver->element_type;
-		if ($receiver instanceof buffer_type_definition && Generic_Policy::compact_buffers()) return Element_Provider::range($element);
-		if (isset($uses['remove']) && !vector_storage_kind::removable($element)) return false;
-		if (!$slots && !isset($uses['insert'])) return true;
-		if (isset($uses['replace'])) return vector_storage_kind::replaceable($element);
-		return vector_storage_kind::transferable($element);
-	}
-
 	public static function collection(type_definition $type): bool
 	{
 		return $type instanceof dense_storage_type || (native_index_layout::of($type) === native_index_layout::table && $type->supports_standard_projection());

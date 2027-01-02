@@ -508,15 +508,19 @@ enum generic_collection_layout: string
 				default => null,
 			};
 		}
-		if (!$type instanceof hash_type_definition) return null;
-		if ($type->value_type === type_vector_int64::instance() && $type->key_type === type_int64::instance()) return self::hash_vector;
-		return match ($type) {
-			type_hash_int64_int64::instance() => self::hash_int64,
-			type_hash_int64_string::instance() => self::hash_string,
-			type_hash_string_int64::instance() => self::hash_string_int64,
-			type_hash_string_string::instance() => self::hash_string_string,
-			default => null,
-		};
+		if (!$type instanceof native_table_storage_type || !$type->supports_standard_projection()) return null;
+		$value = $type->collection_element();
+		$key = $type->collection_key();
+		if (!$key) return null;
+		// The application table has a dedicated vector lifetime. Scalar tables need an exact published wrapper.
+		if ($type instanceof application_collection_type && $key->signed_word_scalar()
+			&& vector_storage_kind::of($value) === vector_storage_kind::integers) return self::hash_vector;
+		if (type_registry::specialize($type->collection_family(), $value, $key) !== $type) return null;
+		$word = $key->signed_word_scalar();
+		if (!$word && $key->scalar_kind() !== value_kind::string) return null;
+		if ($value->signed_word_scalar()) return $word ? self::hash_int64 : self::hash_string;
+		if ($value->scalar_kind() === value_kind::string) return $word ? self::hash_string_int64 : self::hash_string_string;
+		return null;
 	}
 
 	/** Native child slots in source order. The word here is the physical int64 element. @return list<string> */

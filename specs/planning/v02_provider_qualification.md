@@ -42,3 +42,7 @@ Generic_Requirements::supplies now consumes the settled plan and binding without
 ## C08.3 Bind declarations once and qualify the settled operation demands
 
 Free functions and methods now share bind_application. Twelve duplicate route sites retired. Signature preparation still owns unsupported modes and the callback entry check stays at substitution. Lowering maps passed values, results and demanded projections independently. The same wide input passed by borrow and failed when copied. Five mixed Integer edits matched fresh compilation. Nine new ordered-input, result and managed-row comparisons passed both before and after the change.
+
+## C08.4 Qualify collection roles through mapped inputs and native layouts
+
+Lowering resolves the composed receiver from the physical input map. Row reads check retained stride and element access. Append checks the actual input and independent result transport. Table lifetime resolution uses a published standard projection, key and value capabilities and canonical registration. The metadata test checks seven synthetic plans including unavailable adapters. SDK probes covered nullable lookup, byte transfer and computed replacement. These tests do not promise every synthetic convention is selectable from source.

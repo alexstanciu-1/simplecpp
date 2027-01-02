@@ -65,3 +65,40 @@ foreach (['bind_source_collections', 'bind_standard_collections'] as $bind) {
 }
 $availability->bind_source_collections($profile, false);
 if ($availability->collection_access['vector'] !== 0) throw new \RuntimeException('Method supplied private access');
+
+// The Runtime 2 source-only catalog has no native table or retained vector adapters.
+if (type_registry::specialize('vector', type_registry::integer())) {
+	$declarations = <<<'PHS'
+	function matrix<A,B>(int $n,const vector<vector<B>> &$rows):B where A:Element,B:Element {return $rows[0][0];}
+	function mapped<A,B>(int $n,const vector<B> &$values):vector<A> where A:Element,B:Element {$out vector<A>=[];return $out;}
+	function lookup<A,B>(int $n,const hash<B,A> &$table,A $k):B where A:HashKey,B:Element {return $table[$k];}
+	return 0;
+	PHS;
+	$publication = new Symbol_Publication();
+	$files = ['entry'=>(new Source_Frontend())->collect(new source_file('contract.phs', $declarations, flavor::php),
+		$publication, new type_availability(['runtime-numeric'], true))];
+	$symbols = $publication->publish($files);
+	Program_Preparation::prepare('entry', $files, new entry_target(31), $symbols);
+	$word = type_registry::integer();
+	$text = type_registry::string();
+	$flag = type_registry::resolve('bool');
+	// Supply physical plans directly so a receiver after a scalar control tests binding independently of convention selection.
+	foreach ([
+		['matrix', generic_collection_projection::rows, $word, $text, true],
+		['matrix', generic_collection_projection::rows, $word, $flag, false],
+		['mapped', generic_collection_projection::header, $word, $text, true],
+		['mapped', generic_collection_projection::header, $flag, $word, true],
+		['mapped', generic_collection_projection::header, $text, $word, false],
+		['lookup', generic_collection_projection::table, $word, $text, true],
+		['lookup', generic_collection_projection::table, $text, $word, true],
+	] as [$name, $kind, $a, $b, $expected]) {
+		$entry = $symbols->entry("func:$name");
+		$binding = generic_call_binding::bind($entry, $entry->declaration(), [$a, $b]);
+		$output = $name === 'mapped';
+		$plan = new shared_generic_plan($name, $name === 'lookup' ? [-1, 2, 0] : [-1, 2], $output ? 2 : 1,
+			false, [], collection: $kind, vector_output: $output);
+		if (!$binding || Generic_Requirements::supplies($plan, $binding) !== $expected) {
+			throw new \RuntimeException("Incorrect collection transport for $name<$a->name,$b->name>");
+		}
+	}
+}

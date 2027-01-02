@@ -41121,6 +41121,22 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/generic_requirements.php",
+      "category": "contract",
+      "reason": "Resolve the bound collection receiver and validate retained or compact transport before selecting its operations.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/collection_contract.php",
+      "sites": [
+        [
+          "Generic_Requirements::collection_input",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ]
+      ]
     }
   ]
 }

@@ -800,7 +800,7 @@ final class record_projection
 				}
 				continue;
 			}
-			if (!generic_call_binding::vector_operations($type, $uses, isset($this->providers["stride$slot"]))) return false;
+			if (!Generic_Requirements::vector_operations($type, $uses, isset($this->providers["stride$slot"]))) return false;
 		}
 		return true;
 	}

@@ -114,6 +114,7 @@ final class Generic_Requirements
 	/** A transitive by-value copy can need more than the direct borrow. */
 	public static function supplies(shared_generic_plan $plan, generic_call_binding $binding): bool
 	{
+		if (($plan->collection || $plan->vector_output) && !self::collection_provider($plan, $binding)) return false;
 		$actuals = self::actuals($plan, $binding);
 		if ($actuals === null) return false;
 		// One shared activation can own several simultaneous snapshots. If their
@@ -121,30 +122,12 @@ final class Generic_Requirements
 		foreach ($actuals as $argument) {
 			if (!$plan->frame->fits_inline_argument($argument)) return false;
 		}
-		// Record member projections cannot stand in for the independent vector result.
-		if ($plan->vector_output && $binding->generic_arguments[0] instanceof record_type_definition) return false;
-		if ($plan->vector_output && !in_array(generic_collection_layout::of($binding->return_type_def()),
-			[generic_collection_layout::vector, generic_collection_layout::vector_bool], true)) return false;
 		if ($plan->equality) {
 			$slot = $plan->collection === generic_collection_projection::table ? 0 : $plan->result;
 			$comparison = new physical_projection($slot, generic_projection::equality);
 			if (exact_equality::of(self::source($plan, $binding, $comparison)) === null) return false;
 		}
 		if (!$plan->whole || !$plan->shapes) {
-			if ($plan->collection === generic_collection_projection::table) {
-				if (!self::table_policy($binding->parameter_type(0))) return false;
-				if (isset($plan->uses['presence']) && self::presence($binding->parameter_type(0)->collection_element()) === null) return false;
-			}
-			if ($plan->collection === generic_collection_projection::rows) return Element_Provider::fixed_slot($binding->generic_arguments[0]) && in_array(vector_storage_kind::of($binding->parameter_type(0)), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
-				&& in_array(generic_collection_layout::of($binding->parameter_type(0)->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
-			if (in_array($plan->collection, [generic_collection_projection::dense, generic_collection_projection::header], true)) {
-				// A local owner has no receiver parameter. Its result binder supplies the heap or inline range.
-				if (Generic_Policy::projected_locals() && (isset($plan->uses['buffer']) || isset($plan->uses['inline-buffer']))
-					&& !in_array(count($binding->generic_arguments), $plan->inputs, true)) {
-					if (!Element_Provider::range($binding->generic_arguments[$plan->result])) return false;
-				} elseif (!generic_call_binding::vector_operations($binding->parameter_type(0), $plan->uses, $plan->collection === generic_collection_projection::dense)) return false;
-				if ($plan->collection === generic_collection_projection::header) return true;
-			}
 			// Storage-only calls can forward live addresses. Snapshot budgets are checked separately.
 			if ($plan->storage_only) return array_all($actuals, Element_Provider::borrow(...));
 			return self::copies($actuals, $plan->frame->replacement_snapshots);
@@ -165,6 +148,63 @@ final class Generic_Requirements
 			&& Element_Provider::range($type)) return 'text';
 		$payload = Resolved_Value::implicit_nullable_payload($type);
 		return $payload && Physical_Storage::direct_field_word($payload) ? 'word' : null;
+	}
+
+	/** The free collection receiver occupies the first composed position, independent of binder order. */
+	private static function collection_input(shared_generic_plan $plan, ast_function_declaration|generic_call_binding $header): ?type_definition
+	{
+		$input = array_search(count(record_projection::binders($header)), $plan->inputs, true);
+		if ($input === false) return null;
+		return $header instanceof generic_call_binding ? $header->parameter_type($input) : $header->parameters[$input]->type_def();
+	}
+
+	/** Bind the header and its associated types before checking operations on the selected storage. */
+	private static function collection_provider(shared_generic_plan $plan, generic_call_binding $binding): bool
+	{
+		$receiver = self::collection_input($plan, $binding);
+		if ($plan->vector_output && (!$receiver || !self::vector_output($receiver, $binding->return_type_def()))) return false;
+		if ($plan->collection === generic_collection_projection::table) {
+			return $receiver && self::table_policy($receiver)
+				&& (!isset($plan->uses['presence']) || self::presence($receiver->collection_element()) !== null);
+		}
+		if ($plan->collection === generic_collection_projection::rows) return $receiver && self::rows($receiver);
+		if ($receiver) return self::vector_operations($receiver, $plan->uses, $plan->collection === generic_collection_projection::dense);
+		// A local owner has no receiver parameter. Its result binder supplies the heap or inline range.
+		return Generic_Policy::projected_locals() && (isset($plan->uses['buffer']) || isset($plan->uses['inline-buffer']))
+			&& Element_Provider::range($binding->generic_arguments[$plan->result]);
+	}
+
+	/** A compact range owns its full lifetime. Retained headers can be observed without transferring a slot.
+	 * @param array<string,true> $uses */
+	public static function vector_operations(type_definition $receiver, array $uses, bool $slots): bool
+	{
+		if (!vector_storage_kind::of($receiver)) return false;
+		$element = $receiver->element_type;
+		if ($receiver instanceof buffer_type_definition && Generic_Policy::compact_buffers()) return Element_Provider::range($element);
+		if (isset($uses['remove']) && !vector_storage_kind::removable($element)) return false;
+		if (isset($uses['replace']) && !vector_storage_kind::replaceable($element)) return false;
+		return (!$slots && !isset($uses['insert'])) || vector_storage_kind::transferable($element);
+	}
+
+	/** A nested read borrows a retained header at a fixed stride. Native scalar wrappers require their own slot access. */
+	private static function rows(type_definition $receiver): bool
+	{
+		if (native_index_layout::of($receiver) !== native_index_layout::dense || !vector_storage_kind::of($receiver)) return false;
+		$row = $receiver->collection_element();
+		if (native_index_layout::of($row) !== native_index_layout::dense || vector_storage_kind::of($row)?->scalar_wrapper()) return false;
+		return generic_collection_layout::of($row)?->stride() === sequence_header::retained->size()
+			&& Element_Provider::fixed_slot($row->collection_element());
+	}
+
+	/** The append adapter consumes a word or flag and initializes an independent native result.
+	 * Projected record members cannot serve as the input to that adapter. */
+	private static function vector_output(type_definition $receiver, type_definition $output): bool
+	{
+		if (native_index_layout::of($receiver) !== native_index_layout::dense
+			|| native_index_layout::of($output) !== native_index_layout::dense) return false;
+		$input = $receiver->collection_element();
+		return Resolved_Value::record_layout($input) !== $input && Physical_Storage::direct_field_word($output->collection_element())
+			&& generic_collection_layout::of($output)?->stride() === sequence_header::retained->size();
 	}
 
 	/** Use the native key policy only for layouts with published entry and traversal operations. */
@@ -223,7 +263,7 @@ final class Generic_Requirements
 		$slot = $reference->slot;
 		if ($plan->record) return record_projection::provider_type($header, $slot, $reference->kind);
 		if ($plan->collection === generic_collection_projection::table) {
-			$table = $header instanceof generic_call_binding ? $header->parameter_type(0) : $header->parameters[0]->type_def();
+			$table = self::collection_input($plan, $header) ?? throw new \LogicException('Unbound table input');
 			if ($reference->table_input()) return $table;
 			return $slot === 0 ? $table->collection_element() : $table->collection_key();
 		}
