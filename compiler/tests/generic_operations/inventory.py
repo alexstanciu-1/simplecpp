@@ -111,7 +111,7 @@ def static_location(file, scope, reason):
 # literals are the only quoted fields before the compiler source location.
 events = re.compile(r'Generic_Routes::(record|decline|unavailable)\(([^;]*?),\s*__METHOD__,\s*__LINE__(?:, \$context)?\)')
 observed = defaultdict(list)
-for file in (compiler / '04_analyze').rglob('*.php'):
+for file in sorted([*(compiler / '04_analyze').rglob('*.php'), *(compiler / '05_backend/lowering').rglob('*.php')]):
     source = file.read_text()
     if 'Generic_Routes::' not in source:
         continue

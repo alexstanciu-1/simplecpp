@@ -5,18 +5,18 @@ namespace scpp\compiler;
 
 /**
  * Bind each use of an already selected value to its physical input or snapshot.
- * Stage 3. Keep ordered operand uses and defer the choice of physical snapshot to lowering.
+ * Stage 3. Bind ordered operand uses to physical inputs and snapshots.
  */
-#[Stage(Stage::PREPARATION)]
+#[Stage(Stage::LOWERING)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::EVALUATION, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::STORAGE)]
 #[MigrationPending('M04')]
 trait Input_Requirements
 {
-	/** Stage 3. Keep ordered operand uses and defer the choice of physical snapshot to lowering. */
+	/** Stage 3. Bind ordered operand uses to physical inputs and snapshots. */
 	#[Action('input_requirements')]
-	#[Consumes(Contract::SOURCE)]
-	#[Produces(Contract::SEMANTIC_VALUE)]
+	#[Consumes(Contract::SEMANTIC_VALUE)]
+	#[Produces(Contract::PHYSICAL_VALUE)]
 	public function input(ast_expression $value): bool
 	{
 		++$this->cost;
@@ -24,7 +24,7 @@ trait Input_Requirements
 		return $value->publish_use($this);
 	}
 
-	/** Observe applied values during ordinary preparation, before their consuming statement. */
+	/** Observe applied values before their consuming statement. */
 	public function owner_use(type_definition $type): void
 	{
 		if (!Generic_Policy::projected_locals() || !$type instanceof record_type_definition

@@ -9,7 +9,7 @@
   ],
   "exceptions": [
     {
-      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "file": "compiler/05_backend/lowering/call_requirements.php",
       "category": "contract",
       "reason": "Request incoming parameter storage for a borrowed owner, a materialized value row or a reference write. Forward an open adapter only from a named parameter with identity conversion.",
       "contract": "specs/metaprogramming_contract.md",
@@ -25,7 +25,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
       "category": "producer",
       "reason": "Publish each independent local owner and its child descriptors on the lexical entry that constructs and retires it.",
       "contract": "specs/metaprogramming_contract.md",
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
       "category": "contract",
       "reason": "Require the prepared consumed-source state for a collection moved into a carrier or an Integer moved into its result. Publish the source once.",
       "contract": "specs/metaprogramming_contract.md",
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
       "category": "contract",
       "reason": "Consume the prepared indexed operation for each selected branch and the inner conditional write for a grouped counter.",
       "contract": "specs/expression_evaluation.md",
@@ -169,7 +169,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "contract",
       "reason": "Only a receiver write marks the receiver when selecting an exact field destination for a split row.",
       "contract": "compiler/docs/ast_model.md",
@@ -185,7 +185,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "contract",
       "reason": "Bind the fields of a lexical row capture to an established parameter or split local. A value capture acquires all siblings.",
       "contract": "compiler/docs/ast_model.md",
@@ -226,7 +226,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/operation_requirements.php",
+      "file": "compiler/05_backend/lowering/operation_requirements.php",
       "category": "producer",
       "reason": "A closure parameter belongs to its own call frame. Its index cannot mark the enclosing parameter as written.",
       "contract": "compiler/docs/ast_model.md",
@@ -249,7 +249,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "contract",
       "reason": "Symbolic entries require a value result until the invocation can retain the native reference origin.",
       "contract": "compiler/docs/ast_model.md",
@@ -265,7 +265,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "contract",
       "reason": "An inferred lexical closure can borrow a live local header or take an independent snapshot after verifying all owner slots.",
       "contract": "compiler/docs/ast_model.md",
@@ -2184,7 +2184,7 @@
       "fixture": "compiler/tests/generic_operations/semantic.php"
     },
     {
-      "file": "compiler/04_analyze/prepare/operation_requirements.php",
+      "file": "compiler/05_backend/lowering/operation_requirements.php",
       "category": "contract",
       "reason": "Preserve checked constant locations and parameter snapshot obligations from prepared operations.",
       "contract": "specs/metaprogramming_contract.md",
@@ -2393,7 +2393,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "contract",
       "reason": "Keep the field ordinal stable during substitution and qualify its layout only at the closed call.",
       "contract": "specs/expression_evaluation.md",
@@ -2564,7 +2564,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "contract",
       "reason": "A fixed reference parameter keeps its caller storage when a shared method assigns through the parameter.",
       "contract": "specs/expression_evaluation.md",
@@ -19170,7 +19170,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/operation_requirements.php",
+      "file": "compiler/05_backend/lowering/operation_requirements.php",
       "category": "producer",
       "reason": "Preserve checked constant locations and parameter snapshot obligations from prepared operations.",
       "contract": "specs/compiler_entry_v0_2.md",
@@ -26010,7 +26010,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "producer",
       "reason": "Bind the field ordinal, exact storage and inherited requirements of a generic receiver to its physical inputs.",
       "contract": "specs/compiler_entry_v0_2.md",
@@ -26103,7 +26103,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "contract",
       "reason": "Bind the field ordinal, exact storage and inherited requirements of a generic receiver to its physical inputs.",
       "contract": "specs/compiler_entry_v0_2.md",
@@ -36712,7 +36712,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "producer",
       "reason": "Publish the storage of a local key or materialize a key operand for a descriptor operation without changing its evaluation count.",
       "contract": "specs/metaprogramming_contract.md",
@@ -37801,7 +37801,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/operation_requirements.php",
+      "file": "compiler/05_backend/lowering/operation_requirements.php",
       "category": "producer",
       "reason": "Retain the selected cast provider and its site for binding and range diagnostics.",
       "contract": "specs/metaprogramming_contract.md",
@@ -37962,7 +37962,7 @@
       "fixture": "compiler/tests/generic_operations/shared_environments.py"
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "scope": "record_projection::capture_input",
       "rule": "typed",
       "reference": "ast_parameter_declaration",
@@ -37973,7 +37973,7 @@
       "fixture": "compiler/tests/generic_operations/shared_environments.py"
     },
     {
-      "file": "compiler/04_analyze/prepare/generic_requirements.php",
+      "file": "compiler/05_backend/lowering/generic_requirements.php",
       "scope": "Generic_Requirements::source",
       "rule": "typed",
       "reference": "ast_function_declaration",
@@ -37984,7 +37984,7 @@
       "fixture": "compiler/tests/generic_operations/shared_collections.py"
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "scope": "record_projection::forward_owner",
       "rule": "typed",
       "reference": "ast_parameter_declaration",
@@ -38006,7 +38006,7 @@
       "fixture": "compiler/tests/generic_operations/shared_collections.py"
     },
     {
-      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "file": "compiler/05_backend/lowering/call_requirements.php",
       "category": "contract",
       "reason": "Bind settled arguments, callable borrows and constructor defaults to physical slots in written order. Forward an open callback only from its existing named parameter.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38075,7 +38075,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "file": "compiler/05_backend/lowering/call_requirements.php",
       "category": "producer",
       "reason": "Bind settled arguments, callable borrows and constructor defaults to physical slots in written order.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38109,7 +38109,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "file": "compiler/05_backend/lowering/call_requirements.php",
       "category": "producer",
       "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38125,7 +38125,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "contract",
       "reason": "Use selected operation and key roles to reserve comparison, buffer or hashing providers.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38156,7 +38156,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "producer",
       "reason": "Use selected operation and key roles to reserve comparison, buffer or hashing providers.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38186,7 +38186,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "contract",
       "reason": "Qualify a by-value snapshot or an exact lexical borrow against the capture lifetime.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38209,7 +38209,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "producer",
       "reason": "Qualify a by-value snapshot or an exact lexical borrow against the capture lifetime.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38233,7 +38233,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "producer",
       "reason": "Resolve prepared field and index addresses, descriptor snapshots and comparison operands.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38293,7 +38293,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "contract",
       "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38369,7 +38369,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "producer",
       "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38406,7 +38406,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "contract",
       "reason": "Resolve prepared field and index addresses, descriptor snapshots and comparison operands.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38509,7 +38509,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/scratch_requirements.php",
+      "file": "compiler/05_backend/lowering/scratch_requirements.php",
       "category": "optimization",
       "reason": "Check the storage and cleanup intervals that permit scratch reuse at each committed operation.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38700,7 +38700,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/signature_requirements.php",
+      "file": "compiler/05_backend/lowering/signature_requirements.php",
       "category": "producer",
       "reason": "Bind declaration positions and choose a delivery convention using the published frame and result obligations.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38751,7 +38751,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/signature_requirements.php",
+      "file": "compiler/05_backend/lowering/signature_requirements.php",
       "category": "contract",
       "reason": "Bind declaration positions and choose a delivery convention using the published frame and result obligations.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38774,7 +38774,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
       "category": "contract",
       "reason": "Stage values or retain addresses at the settled write, traversal, handler or return operation.",
       "contract": "specs/metaprogramming_contract.md",
@@ -38910,7 +38910,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
       "category": "producer",
       "reason": "Stage values or retain addresses at the settled write, traversal, handler or return operation.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39003,7 +39003,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
       "category": "contract",
       "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39055,7 +39055,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
       "category": "producer",
       "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39087,7 +39087,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "producer",
       "reason": "Reuse a named row snapshot or reserve one acquisition for an inline whole row before publishing member offsets.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39118,7 +39118,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "contract",
       "reason": "A canonical indexed data row or a direct result declared as a binder occupies one descriptor slot. A projected record result receives separate field destinations.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39228,7 +39228,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "producer",
       "reason": "Publish the owner literal initializers or reserve the named owner acquisition at each lazy arm. Read incoming parameters through their prepared slots.",
       "contract": "specs/expression_evaluation.md",
@@ -39253,7 +39253,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "contract",
       "reason": "Share the owner delivery convention for selected expressions, direct calls and bound names across local initialization and return.",
       "contract": "specs/expression_evaluation.md",
@@ -39333,7 +39333,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/signature_requirements.php",
+      "file": "compiler/05_backend/lowering/signature_requirements.php",
       "category": "contract",
       "reason": "Keep a compact callback when it shares the enclosing result and needs no independent fixed inputs or unsupported binder copies.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39365,7 +39365,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
       "category": "producer",
       "reason": "A discarded adapted callback still invokes the prepared parameter and requires its input snapshots and cleanup.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39381,7 +39381,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "contract",
       "reason": "Publish a distinct local owner when an unprotected terminal return can relocate its headers. Other prepared sources construct the destination.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39397,7 +39397,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
       "category": "producer",
       "reason": "Named and discarded data rows acquire one guarded whole value or independent field snapshots according to the prepared result convention.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39429,7 +39429,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "producer",
       "reason": "Publish the take operand once and reserve a guarded owner only for a newly produced symbolic destination.",
       "contract": "specs/carrier_slice.md",
@@ -39452,7 +39452,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "contract",
       "reason": "A coalescing expression can deliver an owner when the projected left payload exactly matches its result. The fallback stays lazy.",
       "contract": "specs/carrier_slice.md",
@@ -39468,7 +39468,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/storage_requirements.php",
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
       "category": "producer",
       "reason": "Whole replacement requires a complete projected local. Stage a nullable carrier or a collection owner before committing so a throwing source preserves the old value.",
       "contract": "specs/carrier_slice.md",
@@ -39516,7 +39516,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "file": "compiler/05_backend/lowering/call_requirements.php",
       "category": "producer",
       "reason": "Publish delivery on the source argument and reserve a snapshot only for a symbolic owner.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39548,7 +39548,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "producer",
       "reason": "Construct authored literals in their own owner. Other sources use the same prepared acquisition and scratch rules across calls, locals, assignments and returns.",
       "contract": "specs/expression_evaluation.md",
@@ -39611,7 +39611,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/call_requirements.php",
+      "file": "compiler/05_backend/lowering/call_requirements.php",
       "category": "producer",
       "reason": "A by-value Element argument can materialize a selected row when its fields have a complete layout. References still require an existing contiguous place.",
       "contract": "specs/expression_evaluation.md",
@@ -39650,7 +39650,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/input_requirements.php",
+      "file": "compiler/05_backend/lowering/input_requirements.php",
       "category": "producer",
       "reason": "A direct named row copy acquires each field under one guard. Constructed and selected rows retain separate reservations.",
       "contract": "specs/metaprogramming_contract.md",
@@ -39673,7 +39673,7 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/record_projection.php",
+      "file": "compiler/05_backend/lowering/record_projection.php",
       "category": "contract",
       "reason": "Use the same address test during reservation and lowering. A computed Integer needs an acquired word, while names and fields already supply addresses.",
       "contract": "specs/metaprogramming_contract.md",

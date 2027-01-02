@@ -4,13 +4,13 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /**
- * Count independent reservations while preparing one shared body. Check the completed
+ * Count independent reservations for one shared body. Check the completed
  * frame separately because forwarding can require padding or staged storage.
- * Stage 3. Retain overlap requirements and move concrete scratch sizing into lowering.
+ * Stage 3. Track overlapping reservations separately from final frame sizing.
  */
-#[Stage(Stage::PREPARATION)]
+#[Stage(Stage::LOWERING)]
 #[Subject(Subject::STORAGE)]
-#[Responsibilities(Responsibility::EVALUATION, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::RESOURCES)]
 #[MigrationPending('M08')]
 final class shared_scratch
 {
@@ -42,10 +42,10 @@ final class shared_scratch
 	private ?int $terminal_fields /** uint32 */ = null;
 
 	/** METHODS */
-	/** Stage 3. Preserve the requested slot count when lowering takes over scratch sizing. */
+	/** Stage 3. Charge the requested slots to the current live prefix. */
 	#[Action('reserve_scratch')]
-	#[Consumes(Contract::SOURCE)]
-	#[Produces(Contract::SEMANTIC_FACTS)]
+	#[Consumes(Contract::PHYSICAL_PLAN)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
 	public function reserve(int $count /** uint64 */ = 1): void
 	{
 		if ($count < 0) throw new \InvalidArgumentException('Negative scratch reservation');

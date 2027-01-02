@@ -5,11 +5,11 @@ namespace scpp\compiler;
 
 /**
  * Select the initial binder positions and finalize the ordered obligations of a prepared body.
- * Stage 3. Collect demands from settled callable signatures and defer convention selection to lowering.
+ * Stage 3. Select a candidate shared convention from the settled callable signature.
  */
-#[Stage(Stage::PREPARATION)]
+#[Stage(Stage::LOWERING)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::TYPES, Responsibility::OPERATIONS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::DESCRIPTORS)]
 #[MigrationPending('M04')]
 trait Signature_Requirements
 {
@@ -218,12 +218,12 @@ trait Signature_Requirements
 	}
 
 	/**
-	 * Keep binder identity while the ordinary body is being prepared.
-	 * Stage 3. Collect demands from settled callable signatures and defer convention selection to lowering.
+	 * Keep declaration binder identity throughout convention selection.
+	 * Stage 3. Select a candidate shared convention from the settled callable signature.
 	 */
 	#[Action('signature_requirements')]
-	#[Consumes(Contract::SOURCE)]
-	#[Produces(Contract::SEMANTIC_SIGNATURE)]
+	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
+	#[Produces(Contract::PHYSICAL_SIGNATURE)]
 	public static function begin(ast_function_declaration $fn): ?self
 	{
 		$collection = self::receiver($fn);

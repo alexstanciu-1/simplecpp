@@ -7,9 +7,9 @@ namespace scpp\compiler;
  * Publish the storage and delivery obligations of settled statements and expression writes.
  * Stage 3. Derive generic storage demands from ordinary write facts before physical placement.
  */
-#[Stage(Stage::PREPARATION)]
+#[Stage(Stage::LOWERING)]
 #[Subject(Subject::STORAGE)]
-#[Responsibilities(Responsibility::OWNERSHIP, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
 #[MigrationPending('M08')]
 trait Storage_Requirements
 {
@@ -209,8 +209,8 @@ trait Storage_Requirements
 	 * Stage 3. Derive generic storage demands from ordinary write facts before physical placement.
 	 */
 	#[Action('storage_write')]
-	#[Consumes(Contract::SOURCE)]
-	#[Produces(Contract::SEMANTIC_DESTINATION)]
+	#[Consumes(Contract::SEMANTIC_DESTINATION)]
+	#[Produces(Contract::PHYSICAL_DESTINATION)]
 	public function write_operation(ast_storage_write|ast_field_assignment|ast_index_assignment $s): bool
 	{
 		if ($s instanceof ast_field_assignment || $s instanceof ast_property_compound || $s instanceof ast_property_update)

@@ -7,9 +7,9 @@ namespace scpp\compiler;
  * The selected receiver, argument conversions and return protocol determine each call edge.
  * Stage 3. Derive generic call edges from the same receiver and argument facts as ordinary calls.
  */
-#[Stage(Stage::PREPARATION)]
+#[Stage(Stage::LOWERING)]
 #[Subject(Subject::CALLS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES)]
 #[MigrationPending('M09')]
 trait Call_Requirements
 {
@@ -150,8 +150,8 @@ trait Call_Requirements
 	 * Stage 3. Derive generic call edges from the same receiver and argument facts as ordinary calls.
 	 */
 	#[Action('call_requirements')]
-	#[Consumes(Contract::SOURCE)]
-	#[Produces(Contract::SEMANTIC_CALL)]
+	#[Consumes(Contract::SEMANTIC_CALL)]
+	#[Produces(Contract::PHYSICAL_CALL)]
 	public function invocation(ast_call_expression|ast_construction_expression|ast_collection_literal $value): bool
 	{
 		if ($value->ordinary_storage()) return true;

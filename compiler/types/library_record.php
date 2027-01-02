@@ -6,7 +6,7 @@ namespace scpp\compiler;
 require_once __DIR__ . '/record_storage.php';
 require_once __DIR__ . '/library_generic.php';
 require_once __DIR__ . '/../04_analyze/prepare/shared_generics.php';
-require_once __DIR__ . '/../04_analyze/prepare/record_projection.php';
+require_once __DIR__ . '/../05_backend/lowering/record_projection.php';
 
 /** Declaration-only record interfaces. The regular record parser owns specialization and method binding. */
 final class Library_Record

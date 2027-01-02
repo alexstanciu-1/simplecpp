@@ -6,7 +6,7 @@ namespace scpp\compiler;
 $compiler = $argv[1] ?? dirname(__DIR__, 2);
 require_once $compiler . '/boot.php';
 require_once $compiler . '/04_analyze/prepare/shared_generics.php';
-require_once $compiler . '/04_analyze/prepare/record_projection.php';
+require_once $compiler . '/05_backend/lowering/record_projection.php';
 require_once $compiler . '/05_backend/lowering/scalars.php';
 
 /** Build a private call convention independently of source admission.

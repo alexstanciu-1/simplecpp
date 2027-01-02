@@ -15,9 +15,9 @@ require_once __DIR__ . '/signature_requirements.php';
  * range requirements and ordered bindings are published to callers.
  * Stage 3. Collect binder demands from admitted operations without a second semantic traversal.
  */
-#[Stage(Stage::PREPARATION)]
+#[Stage(Stage::LOWERING)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::RESOURCES)]
 #[MigrationPending('M04')]
 final class operation_requirements
 {
@@ -39,7 +39,7 @@ final class operation_requirements
 	private bool $traversal = false;
 	private bool $removal = false;
 	private bool $key_snapshot = false;
-	/** @var array<int,type_definition> Hash iteration keys in this preparation. */
+	/** @var array<int,type_definition> Hash iteration keys for this shared candidate. */
 	private array $iteration_keys = [];
 	private bool $equality = false;
 	private bool $presence = false;
@@ -69,8 +69,8 @@ final class operation_requirements
 	/** METHODS */
 	/** Stage 3. Count each prepared statement once for the shared body cost estimate. */
 	#[Action('count_statement')]
-	#[Consumes(Contract::SOURCE)]
-	#[Produces(Contract::SEMANTIC_FACTS)]
+	#[Consumes(Contract::SEMANTIC_FACTS)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
 	public function count_statement(): void
 	{
 		++$this->cost;

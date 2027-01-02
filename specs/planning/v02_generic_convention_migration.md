@@ -55,3 +55,7 @@ return recorded two statements, four expressions and one lookup.
 All 60 existing signature observations and 12 Unit LLVM module hashes matched.
 The graph edit sequence, mixed providers, stage publication, strict scans
 and both inventories passed before the move.
+
+### C01.2 Move convention and projection planning to lowering
+
+Moved eight physical owners while retaining the existing invocation timing. Extended the route scanner to lowering and relocated live inventory references. All 256 static decisions, 174 route reasons and 1,752 live retirement sites remain accounted for. The baseline gate passed, including body visits, retained graph edits, checked overflow, signature and module equality.

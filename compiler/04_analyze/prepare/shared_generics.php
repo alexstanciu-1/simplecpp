@@ -3,8 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-require_once __DIR__ . '/generic_requirements.php';
-require_once __DIR__ . '/scratch_requirements.php';
+require_once __DIR__ . '/../../05_backend/lowering/generic_requirements.php';
+require_once __DIR__ . '/../../05_backend/lowering/scratch_requirements.php';
 
 /**
  * Physical demands on a shared receiver. The values preserve published call fingerprints.
@@ -520,8 +520,8 @@ final class generic_visibility
 	}
 }
 
-require_once __DIR__ . '/record_projection.php';
-require_once __DIR__ . '/operation_requirements.php';
+require_once __DIR__ . '/../../05_backend/lowering/record_projection.php';
+require_once __DIR__ . '/../../05_backend/lowering/operation_requirements.php';
 
 /**
  * Build the closed graph of shared algorithms for one preparation generation.

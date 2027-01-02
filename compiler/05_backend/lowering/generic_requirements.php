@@ -7,9 +7,9 @@ namespace scpp\compiler;
  * One substituted demand. A writable argument never selects the result representation.
  * Stage 3. Keep the substituted type and its writable input requirements independent of result delivery.
  */
-#[Stage(Stage::PREPARATION)]
+#[Stage(Stage::LOWERING)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[Responsibilities(Responsibility::DESCRIPTORS, Responsibility::REPRESENTATIONS)]
 #[MigrationPending('M04')]
 final class projection_requirement
 {
@@ -25,9 +25,9 @@ final class projection_requirement
  * Derive the ordered private signature from the current graph without caching a partial child.
  * Stage 3. Resolve substituted requirements in declaration order before lowering assigns private signature slots.
  */
-#[Stage(Stage::PREPARATION)]
+#[Stage(Stage::LOWERING)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::TYPES)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::SIGNATURES)]
 #[MigrationPending('M04')]
 final class Generic_Requirements
 {
@@ -55,8 +55,8 @@ final class Generic_Requirements
 	 * Stage 3. Derive projected binder demands from the same resolved operations as concrete uses.
 	 */
 	#[Action('bind_requirements')]
-	#[Consumes(Contract::SOURCE)]
-	#[Produces(Contract::SEMANTIC_OPERATION)]
+	#[Consumes(Contract::PHYSICAL_PLAN)]
+	#[Produces(Contract::PHYSICAL_OPERATION)]
 	public static function bind(shared_generic_plan $plan, physical_projection $reference, type_definition $type): projection_requirement
 	{
 		$result = !$plan->record && $plan->collection === generic_collection_projection::table ? 0 : $plan->result;

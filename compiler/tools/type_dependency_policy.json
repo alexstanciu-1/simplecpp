@@ -77,7 +77,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/operation_requirements.php",
+            "file": "compiler/05_backend/lowering/operation_requirements.php",
             "category": "physical",
             "reason": "A closed nullable owner can use its existing reserved state. A symbolic compact vector needs a separate payload descriptor under the ordinary wrapper.",
             "contract": "specs/metaprogramming_contract.md",
@@ -114,7 +114,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/storage_requirements.php",
+            "file": "compiler/05_backend/lowering/storage_requirements.php",
             "category": "physical",
             "reason": "Match a consumed collection to its exact carrier payload before transferring the owned header without another acquisition.",
             "contract": "specs/carrier_slice.md",
@@ -169,7 +169,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "A split data row requires field bindings and a writable layout without inherited storage.",
             "contract": "specs/native_abi.md",
@@ -185,7 +185,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "file": "compiler/05_backend/lowering/input_requirements.php",
             "category": "physical",
             "reason": "A captured product requires a resolved field layout for each snapshot or live destination.",
             "contract": "specs/native_abi.md",
@@ -224,7 +224,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "scope": "record_projection::materialize_row",
             "rule": "hint",
             "reference": "record_type_definition",
@@ -235,7 +235,7 @@
             "fixture": "compiler/tests/generic_operations/shared_composed_returns.py"
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "Qualify the substituted record member geometry and normalization against the declared field ordinal.",
             "contract": "specs/native_abi.md",
@@ -5156,7 +5156,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "scope": "record_projection::row",
             "rule": "hint",
             "references": {
@@ -23932,7 +23932,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "Bind the field ordinal, exact storage and inherited requirements of a generic receiver to its physical inputs.",
             "contract": "specs/compiler_entry_v0_2.md",
@@ -24001,7 +24001,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "declaration",
             "reason": "Bind the field ordinal, exact storage and inherited requirements of a generic receiver to its physical inputs.",
             "contract": "specs/compiler_entry_v0_2.md",
@@ -24113,7 +24113,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/scratch_requirements.php",
+            "file": "compiler/05_backend/lowering/scratch_requirements.php",
             "category": "declaration",
             "reason": "Compute the inline storage budget and descriptor forwarding edges of a shared body.",
             "contract": "specs/compiler_entry_v0_2.md",
@@ -24190,7 +24190,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/call_requirements.php",
+            "file": "compiler/05_backend/lowering/call_requirements.php",
             "category": "physical",
             "reason": "Bind settled arguments, callable borrows and constructor defaults to physical slots in written order.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24214,7 +24214,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/call_requirements.php",
+            "file": "compiler/05_backend/lowering/call_requirements.php",
             "category": "physical",
             "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24230,7 +24230,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "file": "compiler/05_backend/lowering/input_requirements.php",
             "category": "physical",
             "reason": "Resolve prepared field and index addresses, descriptor snapshots and comparison operands.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24253,7 +24253,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "file": "compiler/05_backend/lowering/input_requirements.php",
             "category": "physical",
             "reason": "Resolve receiver, key and element providers for the selected collection operation and any live borrow.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24277,7 +24277,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/scratch_requirements.php",
+            "file": "compiler/05_backend/lowering/scratch_requirements.php",
             "category": "physical",
             "reason": "Check the storage and cleanup intervals that permit scratch reuse at each committed operation.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24293,7 +24293,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/signature_requirements.php",
+            "file": "compiler/05_backend/lowering/signature_requirements.php",
             "category": "physical",
             "reason": "Bind declaration positions and choose a delivery convention using the published frame and result obligations.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24335,7 +24335,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/storage_requirements.php",
+            "file": "compiler/05_backend/lowering/storage_requirements.php",
             "category": "physical",
             "reason": "Stage values or retain addresses at the settled write, traversal, handler or return operation.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24359,7 +24359,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "file": "compiler/05_backend/lowering/input_requirements.php",
             "category": "physical",
             "reason": "Reuse a named row snapshot or reserve one acquisition for an inline whole row before publishing member offsets.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24375,7 +24375,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "A canonical indexed data row or a direct result declared as a binder occupies one descriptor slot. A projected record result receives separate field destinations.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24439,7 +24439,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "A projected adapter needs an exact symbolic input and writes a scalar result independent of the enclosing output.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24455,7 +24455,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "A closed callback passed by value uses an ordinary code address. A symbolic callback still needs an adapter.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24471,7 +24471,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/signature_requirements.php",
+            "file": "compiler/05_backend/lowering/signature_requirements.php",
             "category": "physical",
             "reason": "Keep a compact callback when it shares the enclosing result and needs no independent fixed inputs or unsupported binder copies.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24551,7 +24551,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/call_requirements.php",
+            "file": "compiler/05_backend/lowering/call_requirements.php",
             "category": "physical",
             "reason": "Forward an open adapter only from a named symbolic callback parameter with an identity conversion.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24583,7 +24583,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/storage_requirements.php",
+            "file": "compiler/05_backend/lowering/storage_requirements.php",
             "category": "physical",
             "reason": "A discarded applied data row requires a guarded destination even when no fields are subsequently read. Collection owners and authored destructors retain their own paths.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24599,7 +24599,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/operation_requirements.php",
+            "file": "compiler/05_backend/lowering/operation_requirements.php",
             "category": "physical",
             "reason": "A closed carrier with a self-contained payload uses ordinary local storage independently of the function result.",
             "contract": "specs/carrier_slice.md",
@@ -24615,7 +24615,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/storage_requirements.php",
+            "file": "compiler/05_backend/lowering/storage_requirements.php",
             "category": "physical",
             "reason": "Only nullable projected locals admit replacement or coalescing assignment. Checked results retain their single initialization rule.",
             "contract": "specs/carrier_slice.md",
@@ -24647,7 +24647,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/call_requirements.php",
+            "file": "compiler/05_backend/lowering/call_requirements.php",
             "category": "physical",
             "reason": "Use a copyable record layout to select an ordinary snapshot or a projected owner provider.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24663,7 +24663,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "file": "compiler/05_backend/lowering/input_requirements.php",
             "category": "physical",
             "reason": "A buffer member requires a copyable owner provider for local, replacement and call snapshots.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24679,7 +24679,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "Use the declared record field order to identify compact owner descriptors within a split argument.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24712,7 +24712,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "Charge an inline buffer snapshot against its concrete stride. Other copyable buffers use their fixed header width.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24728,7 +24728,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "Require compact geometry or the published width or inline bound, plus value copying and a range provider for buffer elements.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24744,7 +24744,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "Keep wide and inline buffer members addressable by the parameter and field ordinal of the declared row.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24760,7 +24760,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "Only an applied data record with a proven writable product can acquire a temporary whole-value descriptor outside the signature. Collections use owner bindings.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24776,7 +24776,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/record_projection.php",
+            "file": "compiler/05_backend/lowering/record_projection.php",
             "category": "physical",
             "reason": "When a record layout is already known, cap the snapshot at its aligned width. Recheck the width after substitution.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24792,7 +24792,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/scratch_requirements.php",
+            "file": "compiler/05_backend/lowering/scratch_requirements.php",
             "category": "physical",
             "reason": "Keep whole and split copies of each record type independent. Normalized words occupy separate storage until the consuming load.",
             "contract": "specs/metaprogramming_contract.md",
@@ -24808,7 +24808,7 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/input_requirements.php",
+            "file": "compiler/05_backend/lowering/input_requirements.php",
             "category": "physical",
             "reason": "Reserve a whole record destination before acquiring its inputs. Simultaneous copies of the same layout require distinct backing until cleanup.",
             "contract": "specs/metaprogramming_contract.md",

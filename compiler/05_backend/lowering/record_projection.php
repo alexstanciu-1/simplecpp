@@ -7,9 +7,9 @@ namespace scpp\compiler;
  * Physical positions for transparent data records and independent collection arguments. No AST objects survive in the convention.
  * Stage 3. Publish field and binder demands separately from physical record positions.
  */
-#[Stage(Stage::PREPARATION)]
+#[Stage(Stage::LOWERING)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PROVIDERS)]
 #[MigrationPending('M04')]
 final class record_projection
 {
@@ -410,8 +410,8 @@ final class record_projection
 	 * @param list<type_definition> $binders
 	 */
 	#[Action('record_requirements')]
-	#[Consumes(Contract::SOURCE)]
-	#[Produces(Contract::SEMANTIC_TYPE)]
+	#[Consumes(Contract::SEMANTIC_TYPE)]
+	#[Produces(Contract::PHYSICAL_TYPE)]
 	public function require_type(type_definition $type, array $binders, bool $equal = false): bool
 	{
 		$index = Physical_Storage::binding_position($type, $binders);
