@@ -465,13 +465,15 @@ trait Lowered_Carriers
 		return $this->function->load($out);
 	}
 
-	/** Check presence once, then apply the conversion selected by preparation to its payload. */
-	private function write_carrier_conversion(scalar_place $out, type_definition $target, ast_expression $source,
+	/** A comparison can supply its captured operand after the state branch selects the payload. */
+	private function write_carrier_conversion(scalar_place $out, type_definition $target, ast_expression|lowered_carrier_operand $value,
 		int $conversion /** uint16 */, ?carrier_storage $read = null): void
 	{
+		$operand = $value instanceof lowered_carrier_operand ? $value : null;
+		$source = $operand?->source ?? $value;
 		$type = $source->type_def();
 		if (!$type instanceof carrier_type_definition || !($conversion & value_conversion::EXTRACT)) Scalar_Lowering::unsupported($source);
-		$operand = $this->evaluate_carrier($source, $read);
+		$operand ??= $this->evaluate_carrier($source, $read);
 		$payload_conversion = $conversion & ~value_conversion::EXTRACT;
 		if ($operand->slot instanceof lowered_optional_record && $target instanceof inline_box_type_definition
 			&& $target === $type->payload_type && $payload_conversion === value_conversion::identity) {
@@ -1177,37 +1179,40 @@ trait Lowered_Carriers
 			if (!$execution instanceof enum_type_definition && !$execution->integer_fits_int64()
 				&& !in_array($execution->scalar_kind(), [value_kind::floating, value_kind::boolean], true)) return false;
 		}
-		foreach ([$left, $right] as $type) {
-			$storage = carrier_storage::of($type);
-			if ($type instanceof carrier_type_definition && !in_array($storage,
-				[carrier_storage::split, carrier_storage::native_scalar, carrier_storage::nullable_text], true)
-				&& !($storage === carrier_storage::result_word && $this->authored_word_result(self::error_type($type)))) return false;
+		$types = ['left' => $left, 'right' => $right];
+		$layouts = [];
+		foreach ($types as $name => $type) {
 			if ($type->scalar_kind() === value_kind::string) return false;
+			if (!$type instanceof carrier_type_definition) continue;
+			$storage = carrier_storage::of($type);
+			if (!in_array($storage, [carrier_storage::split, carrier_storage::native_scalar, carrier_storage::nullable_text], true)
+				&& !($storage === carrier_storage::result_word && $this->authored_word_result(self::error_type($type)))) return false;
+			$layouts[$name] = $storage;
 		}
 		$states = $words = $native = [];
 		$boolean = null;
 		$boolean_peer = $execution === null && ($peer->left->has_sentinel() || $peer->right->has_sentinel());
-		foreach (['left' => $left, 'right' => $right] as $name => $type) {
+		foreach ($types as $name => $type) {
 			$operand = $e->$name;
-			if (!$type instanceof carrier_type_definition) {
+			if (!isset($layouts[$name])) {
 				$words[$name] = $type->scalar_kind() === value_kind::null ? $this->value($operand) : $this->comparison_word($operand, $type);
 				if ($boolean_peer && $type->scalar_kind() === value_kind::boolean) $boolean = $words[$name];
 				continue;
 			}
-			$storage = carrier_storage::of($type);
+			$storage = $layouts[$name];
 			if ($storage === carrier_storage::result_word) {
-				$words[$name] = $this->carrier_word($this->evaluate_carrier($operand), false);
+				$words[$name] = $this->carrier_word($this->evaluate_carrier($operand, $storage), false);
 				continue;
 			}
 			if ($storage === carrier_storage::split) {
-				$input = $this->evaluate_carrier($operand);
+				$input = $this->evaluate_carrier($operand, $storage);
 				$words[$name] = $this->carrier_word($input, true);
 				$present = $this->carrier_success($input);
 			} else {
 				// Freeze the left value before any mutating RHS. Extract only on the payload edge.
 				$slot = $this->comparison_snapshot($operand, $type, $peer->$name, $name === 'left' ? $e->right : null);
 				$input = new lowered_carrier_operand($operand, $storage, $slot);
-				$native[$name] = $slot;
+				$native[$name] = $input;
 				$present = $storage === carrier_storage::nullable_text
 					? $this->native_carrier_presence($operand, $slot) : $this->snapshot_success($input);
 			}
@@ -1221,11 +1226,9 @@ trait Lowered_Carriers
 			$this->jump($predicate === 'eq' ? $no : $yes);
 			return true;
 		}
-		foreach ($native as $name => $slot) {
-			$operand = $e->$name;
+		foreach ($native as $name => $input) {
 			$out = $this->function->place();
-			$this->with_operands([spl_object_id($operand) => $slot], fn() => $this->write_carrier_conversion(
-				$out, $operand->value_type(), $operand, value_conversion::EXTRACT | value_conversion::identity));
+			$this->write_carrier_conversion($out, $input->source->value_type(), $input, value_conversion::EXTRACT | value_conversion::identity);
 			$words[$name] = $this->function->load($out);
 		}
 		$this->function->instructions[] = new lowered_branch(self::predicate($e->operator, $execution),

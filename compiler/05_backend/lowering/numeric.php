@@ -255,7 +255,7 @@ trait Lowered_Numeric
 		}
 		if ($source instanceof ast_name_expression && ($binding = $source->local_binding()) !== null) {
 			$local = $this->aliases[$source->name] ?? $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($source);
-			return $local instanceof scalar_place ? $this->function->load($local) : $local;
+			return $this->read_word($local);
 		}
 		Scalar_Lowering::unsupported($source);
 	}

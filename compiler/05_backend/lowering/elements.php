@@ -841,11 +841,4 @@ trait Lowered_Elements
 		if ($temporary) $this->function->release_word_storage($temporary);
 		return $word;
 	}
-
-	private function element_load(scalar_place $source, lowered_descriptor|string $descriptor): string
-	{
-		$word = $this->function->place();
-		$this->function->instructions[] = new lowered_element(element_action::widen, $word, $source, $descriptor);
-		return $this->function->load($word);
-	}
 }

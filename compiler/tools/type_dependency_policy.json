@@ -283,14 +283,14 @@
             ]
         },
         {
-            "file": "compiler/05_backend/lowering/expressions.php",
+            "file": "compiler/05_backend/lowering/physical_value.php",
             "category": "physical",
             "reason": "Read a native word reference directly while decoding projected fields through their descriptor.",
             "contract": "specs/native_abi.md",
-            "fixture": "compiler/tests/generic_operations/methods.py",
+            "fixture": "compiler/tests/generic_operations/shared_expression_resolution.py",
             "sites": [
                 [
-                    "Scalar_Expressions::value",
+                    "Lowered_Physical_Value::element_load",
                     "name",
                     {
                         "i64": 1
@@ -16596,7 +16596,7 @@
                     "Lowered_Carriers::carrier_comparison",
                     "instanceof",
                     {
-                        "carrier_type_definition": 2,
+                        "carrier_type_definition": 1,
                         "enum_type_definition": 1,
                         "type_nullable_json_parse_error": 1
                     }

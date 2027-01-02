@@ -59,3 +59,16 @@ now computed once. The mixed reference and destination probe printed M2M249
 in all three modes. Reset, reprepare, composed selection edits, both strict
 scans, visit counts, signature and Unit IR baselines passed. M06 has two
 pending actions.
+
+### C03.3 Compact physical reads
+
+Lowered_Physical_Value captures immediates, existing words, places, fixed
+fields and descriptor projections. A carrier comparison now passes its
+captured operand directly to conversion and reuses the preflight layout.
+It no longer installs a temporary source-to-slot map. One physical ABI
+allowance moved with its read and one repeated carrier check was retired.
+Six row comparisons passed, including a second-binder byte next to a fixed
+word and managed text. Snapshot output ended in 255|0|new and passed Valgrind.
+The horizontal peers fixture printed Rok in both visibility modes, including
+an RHS mutating an optional left operand. All eight modules verified. Both
+strict scans, retained graph edits, signatures and Unit hashes passed.

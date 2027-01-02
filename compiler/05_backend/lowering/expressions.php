@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/physical_value.php';
 require_once __DIR__ . '/numeric.php';
 require_once __DIR__ . '/sparse.php';
 
@@ -16,7 +17,7 @@ require_once __DIR__ . '/sparse.php';
 #[MigrationPending('M06')]
 trait Scalar_Expressions
 {
-	use Lowered_Numeric, Lowered_Sparse;
+	use Lowered_Physical_Value, Lowered_Numeric, Lowered_Sparse;
 	/** Carry the exact binary64 immediate in the IR's integer operand. */
 	public static function float_bits(float $value): int
 	{
@@ -196,6 +197,7 @@ trait Scalar_Expressions
 	 * Read the result as an i64, snapshotting borrowed storage at the read site.
 	 * Stage 3: consume the same prepared value once for concrete and projected uses.
 	 */
+	#[Migrated('M06')]
 	#[Action('expression_value')]
 	#[Consumes(Contract::SEMANTIC_VALUE)]
 	#[Produces(Contract::PHYSICAL_VALUE)]
@@ -245,8 +247,7 @@ trait Scalar_Expressions
 			return $this->function->load($out);
 		}
 		if ($value instanceof ast_collection_position) {
-			$index = $this->locals[spl_object_id($value)];
-			return $index instanceof scalar_place ? $this->function->load($index) : $index;
+			return $this->read_word($this->locals[spl_object_id($value)]);
 		}
 		if ($value instanceof ast_call_expression && $value->project_cardinality) {
 			return $this->projected_entry_observation($value->arguments[0], $value);
@@ -259,11 +260,7 @@ trait Scalar_Expressions
 		if ($this->function->signature->shared?->record && (($value instanceof ast_field_expression && !$value->ordinary_storage())
 			|| ($value instanceof ast_name_expression && $value->local_binding() instanceof ast_parameter_declaration))
 			&& Physical_Storage::direct_field_word($value->type_def())) {
-			$source = $this->reference($value);
-			if ($source->type === 'i64') return $this->function->load($source);
-			$word = $this->function->place();
-			$this->function->instructions[] = new lowered_element($value->type_def()->scalar_kind() === value_kind::boolean ? element_action::flag : element_action::word, $word, $source);
-			return $this->function->load($word);
+			return $this->element_load($this->reference($value), $value->type_def()->scalar_kind());
 		}
 		if ($this->compares_elements($value)) return $this->truth_word($value);
 		if ($value instanceof ast_cast_expression && ($this->integer_element($value->type_def())
@@ -476,7 +473,7 @@ trait Scalar_Expressions
 		if ($value instanceof ast_integer_expression) return $value->integer();
 		if ($value instanceof ast_name_expression && ($binding = $value->local_binding()) !== null) {
 			$local = $this->aliases[$value->name] ?? $this->locals[spl_object_id($binding)] ?? Scalar_Lowering::unsupported($value);
-			return $local instanceof scalar_place ? $this->function->load($local) : $local;
+			return $this->read_word($local);
 		}
 
 		if ($value instanceof ast_name_expression) {
@@ -502,8 +499,7 @@ trait Scalar_Expressions
 	/** Value context observes the selected reference once, immediately after the call. */
 	private function read_call(ast_call_expression $value): int|string
 	{
-		$result = $this->call($value);
-		return $result instanceof scalar_place ? $this->function->load($result) : $result;
+		return $this->read_word($this->call($value));
 	}
 
 }
