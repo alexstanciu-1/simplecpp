@@ -98,7 +98,7 @@ final class generic_call_edge
 		foreach ($site->arguments as $i => $argument) {
 			if (!$argument instanceof ast_name_expression || !Collection_Roles::mask($argument->type_def())) continue;
 			$source = $argument->local_binding();
-			$slot = $site->named->slots[$i] ?? $i;
+			$slot = $site->formal_slot($i);
 			if ($source instanceof ast_parameter_declaration && $header->parameters[$slot]->mode !== passing_mode::value)
 				$this->owner_inputs[$slot] = $source->id;
 		}

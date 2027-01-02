@@ -736,8 +736,8 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		}
 		if ($this->qualifier === call_qualifier::stored_value) $slot = $this->receiver->type_def()->invocation_signature()->reference_origin;
 		if ($slot === null) return null;
-		$index = $this instanceof ast_named_call ? array_search($slot, $this->named->slots, true) : $slot;
-		$argument = $index === false ? null : ($this->arguments[$index] ?? null);
+		$index = $this->written_index($slot);
+		$argument = $index === null ? null : $this->arguments[$index];
 		return $argument?->reference_origin();
 	}
 

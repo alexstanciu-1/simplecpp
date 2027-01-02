@@ -15,6 +15,7 @@ require_once __DIR__ . '/control_flow.php';
 require_once __DIR__ . '/statements.php';
 require_once __DIR__ . '/closures.php';
 require_once __DIR__ . '/calls.php';
+require_once __DIR__ . '/arguments.php';
 require_once __DIR__ . '/borrowing.php';
 require_once __DIR__ . '/ownership.php';
 require_once __DIR__ . '/construction.php';
@@ -87,6 +88,7 @@ final class Preparation
 	use Preparation_Statements;
 	use Preparation_Closures;
 	use Preparation_Calls;
+	use Preparation_Arguments;
 	use Preparation_Borrowing;
 	use Preparation_Ownership;
 	use Preparation_Construction;
@@ -442,7 +444,7 @@ final class Preparation
 		$view_slot = count($callee->parameters) - 1;
 		if (!(($callee->parameters[$view_slot] ?? null)?->type_def() instanceof callback_view_type)) return false;
 		foreach ($call->arguments as $index => $argument) {
-			$slot = $call->named->slots[$index] ?? $index;
+			$slot = $call->formal_slot($index);
 			if ($argument::class !== ast_name_expression::class || !$argument->refers_to($slot === $view_slot ? $view : $first)) return false;
 		}
 		return true;
@@ -2264,70 +2266,6 @@ final class Preparation
 		return false;
 	}
 
-	/**
-	 * Bind exact stable storage. Report an interior borrow that needs protection through the call.
-	 * @param int[] $writes Local storage IDs invalidated by the call.
-	 */
-	private function bind_reference(ast_expression $argument, type_definition $type, array &$writes /** list<uint32> */, bool $readonly = false,
-		?ast_function_declaration $target = null, string $label = '', bool $scoped = false): bool
-	{
-		if (self::destination_selection($argument)) {
-			if ($argument->completion() !== return_behavior::value) {
-				throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference selection requires a normally completing storage alternative');
-			}
-			$projected = false;
-			foreach (self::destination_leaves($argument) as $leaf) {
-				$projected = $this->bind_reference($leaf, $type, $writes, $readonly, $target, $label, $scoped) || $projected;
-			}
-			$argument->select_access($readonly ? expression_access::readonly_slot : expression_access::mutable_slot);
-			return $projected;
-		}
-		if ($target && !$target->has_receiver() && $target->supports_scoped_borrow() && $target->variadic_slot() === null
-			&& $this->bind_projection($argument, $type, $readonly)) return true;
-		$storage = $argument instanceof ast_name_expression ? $argument->declaration() : $argument->reference_origin();
-		if (!$readonly && ($storage instanceof ast_constant_declaration || $storage instanceof runtime_integer_constant)) {
-			throw new diagnostic($argument->source(), $argument->byte_start(), $label . 'Constant cannot bind a mutable reference');
-		}
-		if (!($storage instanceof ast_local_binding)) {
-			// A declared whole field has stable storage while its selected receiver lives.
-			if ($argument instanceof ast_field_expression && ($scoped || $target?->supports_scoped_borrow())) {
-				$receiver = $argument->receiver;
-				if (($receiver instanceof ast_this_expression && $receiver->type_def() instanceof record_type_definition)
-					|| ($receiver instanceof ast_name_expression && $receiver->local_binding() !== null
-						&& ($receiver->type_def() instanceof shared_record_type_definition
-							|| ($readonly && $scoped && $type instanceof buffer_type_definition && $receiver->type_def() instanceof record_type_definition)))) {
-					$field = Readonly_Access::field($argument);
-					if ($field->type_def() !== $type || $field->storage_type() !== $type) {
-						throw new diagnostic($argument->source(), $argument->byte_start(), 'Reference argument requires exact storage type ' . $type->diagnostic_name());
-					}
-					if (!$readonly) Readonly_Access::write($argument);
-					$argument->select_access($readonly ? expression_access::readonly_slot : expression_access::mutable_slot);
-					$argument->prepare_call_borrow();
-					return false;
-				}
-			}
-			throw new diagnostic($argument->source(), $argument->byte_start(),
-				($label === '' ? 'Reference argument requires stable variable storage: a named local or parameter'
-				: $label . 'requires a writable ' . $type->name . ' variable (named local or parameter), received ' . $argument->type_def()->name));
-		}
-		if (ast_writable_element::origin($storage) !== null && ($target === null
-			|| $target->parent instanceof ast_method_owner || $target->is_async || $target->returns_reference)) {
-			throw new diagnostic($argument->source(), $argument->byte_start(), $label . 'Writable foreach element cannot bind a reference parameter');
-		}
-		if (!$storage->type_def()->matches($type)) {
-			throw new diagnostic($argument->source(), $argument->byte_start(), ($label === '' ? 'Reference argument requires exact storage type ' . $type->diagnostic_name() : $label . 'requires writable ' . $type->diagnostic_name() . ' storage')
-				. ', received ' . $storage->type_def()->diagnostic_name());
-		}
-		if (!$readonly) {
-			Readonly_Access::require_writable($argument, $storage);
-			$writes[] = $storage->storage_id();
-		}
-		if ($argument->access === expression_access::detached && $argument->reference_origin() === $storage) {
-			$argument->select_access($readonly ? expression_access::readonly_slot : expression_access::mutable_slot);
-		}
-		return false;
-	}
-
 	/** Match canonical publications first, then project the chosen contract to the installed owners. */
 	private function callback_binding(regex_callback_overloads $group, ast_expression $site, ?type_definition $row,
 		?type_definition $subject = null, ?type_definition $pattern = null): regex_callback_function|Collection_IO
@@ -3036,7 +2974,7 @@ final class Preparation
 		}
 		$proof = new Storage_Stability(storage_interval::invocation, $receiver, $this->dependencies !== null);
 		foreach ($call->arguments as $index => $argument) {
-			$slot = $call->named->slots[$index] ?? $index;
+			$slot = $call->formal_slot($index);
 			if (!$proof->value($argument) || !$proof->conversion($call->conversion($index))
 				|| ($method->parameters[$slot]->mode ?? null) !== passing_mode::value) {
 				throw new diagnostic($argument->source(), $argument->byte_start(), 'Cannot prove the indexed method receiver survives the call');
@@ -3130,7 +3068,7 @@ final class Preparation
 		type_definition $element, bool $from_vector = false): void
 	{
 		foreach ($call->arguments as $index => $operand) {
-			$parameter = $signature->parameters[$call->named->slots[$index] ?? $index] ?? null;
+			$parameter = $signature->parameters[$call->formal_slot($index)] ?? null;
 			if (!Generic_Functions::bare_type($parameter?->type_reference, array_key_first($signature->generic_parameters))) continue;
 			if ($operand->type_def() !== $element) {
 				$expected = $from_vector ? 'exact vector element type ' : 'type inferred from the first argument, ';
@@ -3753,42 +3691,6 @@ final class Preparation
 		return $first instanceof ast_name_expression && ($local = $first->local_binding()) !== null && $local::class === ast_local_declaration::class;
 	}
 
-	/** Prepare one declared by-value argument for native and source calls, including guarded object conversions. */
-	private function value_argument(ast_expression $argument, type_definition $type, string $label = ''): int /** uint16 */
-	{
-		$this->require_inline_box_body($type, $argument);
-		if ($type instanceof record_type_definition) $this->require_inline_cleanup($type, $argument);
-		if ($type instanceof class_union_type_definition) $this->watch_union_source($argument);
-		if ($type instanceof intersection_type_definition && $argument instanceof ast_name_expression
-			&& ($local = $argument->local_binding()) !== null
-			&& isset($this->guards[$local->storage_id()])) {
-			$id = $local->storage_id();
-			$guard = $this->guards[$id];
-			$from = $local->type_def();
-			if ($guard instanceof narrowed_record_view && ($payload = Resolved_Value::shared_payload($from)) !== null
-				&& $payload->derives_from($type->base->payload)
-				&& $guard->target_type()->payload->derives_from($type->capability->payload)
-				&& (Resolved_Value::allows_absence($from) || !$payload->derives_from($type->capability->payload))) {
-				$argument->settle_guard($guard);
-				$this->guard_reads[$id] ??= $argument->start;
-				return value_conversion::guarded_intersection;
-			}
-		}
-		try {
-			return $type->prepare_conversion($argument, conversion_context::value_argument);
-		} catch (diagnostic $error) {
-			if ($label === '') throw $error;
-			$message = $label . 'requires ' . $type->diagnostic_name() . ', received ' . $argument->type_def()->diagnostic_name();
-			try {
-				$type->prepare_conversion($argument, conversion_context::explicit_cast);
-				$message .= '. Use an explicit (' . $type->diagnostic_name() . ') cast for this conversion';
-			} catch (diagnostic) {
-				// No explicit cast is available either.
-			}
-			throw new diagnostic($argument->source(), $argument->byte_start(), $message);
-		}
-	}
-
 	/** Prevent C++ implicit scalar conversions from widening the supported echo/entry contracts. */
 	private function require_integer(ast_expression $value, string $message): void
 	{
@@ -3850,8 +3752,8 @@ final class Preparation
 	{
 		if (!$call instanceof ast_named_call) return $call->arguments[0] ?? null;
 		$call->named->bind_slots($call, $template);
-		$index = array_search(0, $call->named->slots, true);
-		return $index === false ? null : ($call->arguments[$index] ?? null);
+		$index = $call->written_index(0);
+		return $index === null ? null : $call->arguments[$index];
 	}
 
 	/** Classify the enclosing storage without lending a detached value. */
@@ -4454,7 +4356,7 @@ final class Preparation
 			|| $site->collection_call->conversion(0) !== value_conversion::identity) return;
 		foreach ($value->arguments as $i => $arg) {
 			if ($value->conversion($i) !== value_conversion::identity || !self::inert_reader_operand($arg)
-				|| $fn->is_reference($value->named->slots[$i] ?? $i)) return;
+				|| $fn->is_reference($value->formal_slot($i))) return;
 		}
 		$site->prove_independent_producer();
 	}

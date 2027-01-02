@@ -59,3 +59,7 @@ All 12 comparisons passed. Written order produced M4M2B234 with an omitted middl
 ### C02.2 Publish common semantic argument queries
 
 Declared functions, lambdas, typed callbacks and data constructors now publish input type, passing mode, accepted arity and variadic position. Named defaults stay with their declaration. A generic binding supplies substituted types. The invocation distinguishes written arguments from appended defaults in either direction. The standard gate and named omission probe passed with fewer type and expression dependencies.
+
+### C02.3 Bind written arguments and references through one permutation
+
+Moved value, reference and pack binding into Preparation_Arguments. Inference, projection edges, reference origins and default-effect checks consume the same forward and reverse mapping without treating an omitted slot as a written operand. The baseline, retained call edits and inferred out-of-order input checks passed.

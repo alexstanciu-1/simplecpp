@@ -651,14 +651,14 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/prepare.php",
+      "file": "compiler/04_analyze/prepare/arguments.php",
       "category": "contract",
       "reason": "Follow a reference result to the original caller slot and recheck availability after argument evaluation. A reference does not imply a pure evaluation.",
       "contract": "specs/native_reference_safety.md",
       "fixture": "compiler/tests/php_reference_binding.php",
       "sites": [
         [
-          "Preparation::bind_reference",
+          "Preparation_Arguments::bind_reference",
           "access",
           {
             "reference_origin": 2
@@ -667,14 +667,14 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/calls.php",
+      "file": "compiler/04_analyze/prepare/arguments.php",
       "category": "contract",
       "reason": "Follow a reference result to the original caller slot and recheck availability after argument evaluation. A reference does not imply a pure evaluation.",
       "contract": "specs/native_reference_safety.md",
       "fixture": "compiler/tests/php_reference_binding.php",
       "sites": [
         [
-          "Preparation_Calls::bind_arguments",
+          "Preparation_Arguments::bind_arguments",
           "access",
           {
             "reference_origin": 2
@@ -2150,21 +2150,21 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/calls.php",
+      "file": "compiler/04_analyze/prepare/arguments.php",
       "category": "contract",
       "reason": "Check the physical policy of the declared target and lexical caller after argument admission.",
       "contract": "specs/metaprogramming_contract.md",
       "fixture": "compiler/tests/generic_operations/policy.py",
       "sites": [
         [
-          "Preparation_Calls::bind_arguments",
+          "Preparation_Arguments::bind_arguments",
           "context",
           {
             "parent": 5
           }
         ],
         [
-          "Preparation_Calls::bind_arguments",
+          "Preparation_Arguments::bind_arguments",
           "dispatch",
           {
             "ast_function_declaration": 5
@@ -9393,8 +9393,7 @@
           "dispatch",
           {
             "ast_function_declaration": 1,
-            "ast_local_binding": 1,
-            "ast_named_call": 1
+            "ast_local_binding": 1
           }
         ],
         [
@@ -22773,16 +22772,25 @@
             "ast_file_node": 1,
             "ast_ternary_expression": 1
           }
-        ],
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/arguments.php",
+      "category": "contract",
+      "reason": "Bind written operands to formal slots, preserving argument order, reference delivery, defaults and declared return conversion.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/callable_reference_inputs_native.py",
+      "sites": [
         [
-          "Preparation::value_argument",
+          "Preparation_Arguments::value_argument",
           "access",
           {
             "local_binding": 1
           }
         ],
         [
-          "Preparation::value_argument",
+          "Preparation_Arguments::value_argument",
           "dispatch",
           {
             "ast_name_expression": 1
@@ -22791,14 +22799,14 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/calls.php",
+      "file": "compiler/04_analyze/prepare/arguments.php",
       "category": "contract",
       "reason": "Bind written operands to formal slots, preserving argument order, reference delivery, defaults and declared return conversion.",
       "contract": "specs/compiler_entry_v0_2.md",
       "fixture": "compiler/tests/callable_reference_inputs_native.py",
       "sites": [
         [
-          "Preparation_Calls::bind_arguments",
+          "Preparation_Arguments::bind_arguments",
           "dispatch",
           {
             "ast_await_expression": 1,
@@ -22811,7 +22819,7 @@
           }
         ],
         [
-          "Preparation_Calls::bind_arguments",
+          "Preparation_Arguments::bind_arguments",
           "static",
           {
             "ast_collection_expression": 1,
@@ -22840,9 +22848,18 @@
           {
             "ast_expression": 1
           }
-        ],
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/arguments.php",
+      "category": "producer",
+      "reason": "Bind written operands to formal slots, preserving argument order, reference delivery, defaults and declared return conversion.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/callable_reference_inputs_native.py",
+      "sites": [
         [
-          "Preparation::value_argument",
+          "Preparation_Arguments::value_argument",
           "typed",
           {
             "ast_expression": 1
@@ -22869,14 +22886,14 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/calls.php",
+      "file": "compiler/04_analyze/prepare/arguments.php",
       "category": "producer",
       "reason": "Bind written operands to formal slots, preserving argument order, reference delivery, defaults and declared return conversion.",
       "contract": "specs/compiler_entry_v0_2.md",
       "fixture": "compiler/tests/callable_reference_inputs_native.py",
       "sites": [
         [
-          "Preparation_Calls::bind_arguments",
+          "Preparation_Arguments::bind_arguments",
           "typed",
           {
             "ast_expression": 1,
@@ -22940,39 +22957,6 @@
       "contract": "specs/native_reference_safety.md",
       "fixture": "compiler/tests/reference_parameters_native.py",
       "sites": [
-        [
-          "Preparation::bind_reference",
-          "access",
-          {
-            "local_binding": 1
-          }
-        ],
-        [
-          "Preparation::bind_reference",
-          "context",
-          {
-            "parent": 1
-          }
-        ],
-        [
-          "Preparation::bind_reference",
-          "dispatch",
-          {
-            "ast_constant_declaration": 1,
-            "ast_field_expression": 1,
-            "ast_local_binding": 1,
-            "ast_method_owner": 1,
-            "ast_name_expression": 2,
-            "ast_this_expression": 1
-          }
-        ],
-        [
-          "Preparation::bind_reference",
-          "static",
-          {
-            "ast_writable_element": 1
-          }
-        ],
         [
           "Preparation::borrows_mutably",
           "dispatch",
@@ -23057,6 +23041,48 @@
       ]
     },
     {
+      "file": "compiler/04_analyze/prepare/arguments.php",
+      "category": "contract",
+      "reason": "Track the declared source slot, readonly provenance and conflicting unique borrows through references.",
+      "contract": "specs/native_reference_safety.md",
+      "fixture": "compiler/tests/reference_parameters_native.py",
+      "sites": [
+        [
+          "Preparation_Arguments::bind_reference",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Preparation_Arguments::bind_reference",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "Preparation_Arguments::bind_reference",
+          "dispatch",
+          {
+            "ast_constant_declaration": 1,
+            "ast_field_expression": 1,
+            "ast_local_binding": 1,
+            "ast_method_owner": 1,
+            "ast_name_expression": 2,
+            "ast_this_expression": 1
+          }
+        ],
+        [
+          "Preparation_Arguments::bind_reference",
+          "static",
+          {
+            "ast_writable_element": 1
+          }
+        ]
+      ]
+    },
+    {
       "file": "compiler/04_analyze/prepare/borrowing.php",
       "category": "contract",
       "reason": "Track the declared source slot, readonly provenance and conflicting unique borrows through references.",
@@ -23097,14 +23123,6 @@
       "contract": "specs/native_reference_safety.md",
       "fixture": "compiler/tests/reference_parameters_native.py",
       "sites": [
-        [
-          "Preparation::bind_reference",
-          "typed",
-          {
-            "ast_expression": 1,
-            "ast_function_declaration": 1
-          }
-        ],
         [
           "Preparation::borrows_mutably",
           "typed",
@@ -23157,6 +23175,23 @@
           {
             "ast_local_binding": 1,
             "ast_node": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/arguments.php",
+      "category": "producer",
+      "reason": "Track the declared source slot, readonly provenance and conflicting unique borrows through references.",
+      "contract": "specs/native_reference_safety.md",
+      "fixture": "compiler/tests/reference_parameters_native.py",
+      "sites": [
+        [
+          "Preparation_Arguments::bind_reference",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_function_declaration": 1
           }
         ]
       ]
@@ -37390,24 +37425,33 @@
       "fixture": "compiler/tests/writable_projection_loop.py",
       "sites": [
         [
-          "Preparation_Calls::bind_arguments",
+          "Preparation_Calls::call",
+          "static",
+          {
+            "ast_writable_element": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/arguments.php",
+      "category": "contract",
+      "reason": "Require a single active element for a projected argument or inline method receiver. A field reference requires a direct free function because a method qualifier can invalidate the collection.",
+      "contract": "specs/collection_traversal.md",
+      "fixture": "compiler/tests/writable_projection_loop.py",
+      "sites": [
+        [
+          "Preparation_Arguments::bind_arguments",
           "dispatch",
           {
             "ast_method_owner": 1
           }
         ],
         [
-          "Preparation_Calls::bind_arguments",
+          "Preparation_Arguments::bind_arguments",
           "static",
           {
             "ast_writable_element": 2
-          }
-        ],
-        [
-          "Preparation_Calls::call",
-          "static",
-          {
-            "ast_writable_element": 1
           }
         ]
       ]

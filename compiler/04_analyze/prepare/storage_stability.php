@@ -47,10 +47,8 @@ final class Storage_Stability
 	public function defaults(ast_invocation_expression $call, ast_function_declaration $target): bool
 	{
 		if (count($call->arguments) === count($target->parameters)) return true;
-		// Named binding appends omitted slots after the written argument prefix.
-		$supplied = array_slice($call->named->slots ?? array_keys($call->arguments), 0, count($call->arguments));
 		foreach ($target->parameters as $slot => $parameter) {
-			if (in_array($slot, $supplied, true)) continue;
+			if ($call->written_index($slot) !== null) continue;
 			$value = $parameter->effective_default();
 			if ($value === null || !$this->value($value) || !$this->conversion($parameter->default_conversion())) return false;
 		}
