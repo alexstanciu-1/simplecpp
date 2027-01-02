@@ -158,7 +158,7 @@ final class prepared_entry
 	public function body(): ?ast_function_body
 	{
 		$this->require_prepared();
-		return $this->file->main()?->body();
+		return $this->file->main()?->prepared_body($this->target);
 	}
 }
 

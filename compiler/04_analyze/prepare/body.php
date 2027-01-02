@@ -85,12 +85,13 @@ trait Preparation_Body
 		}
 		Scoped_Byte_View::prepare($syntax);
 		Last_Use_Transfer::prepare($syntax);
-		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
-			$target);
 		if ($generic) {
 			$summary = $contract ? Generic_Routes::attempt(static fn() => $contract->summary($syntax->parent), $this->generic_failure) : null;
 			$syntax->parent->summarize_generic($summary, $this->generic_failure);
 		}
+		// Complete pending work only after the last occurrence and its requirements have settled.
+		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
+			$target);
 	}
 
 	/**

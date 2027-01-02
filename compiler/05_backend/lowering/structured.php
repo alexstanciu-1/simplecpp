@@ -210,7 +210,26 @@ final class structured_unit
 	/** Include nested worker and closure calls in the consuming source. */
 	public function collect_shared(scalar_function $body): void
 	{
+		$this->validate_plan($body);
 		$this->requirements->body($body);
+		$this->collect_plan($body);
+	}
+
+	/** Reject unfinished definitions and stale contracts before any unit consumes their dependencies. */
+	public function validate_plan(Physical_Plan $body, ?scalar_signature $contract = null): void
+	{
+		if ($contract !== null && $contract !== $body->signature) throw new \LogicException('Mismatched physical signature');
+		if (!isset($body->return_kind)) throw new \LogicException('Unfinished physical body');
+		foreach ($body->shared_calls as $call) {
+			if ($call->shared === null || count($call->bindings) !== count($call->shared->projections())) {
+				throw new \LogicException('Incomplete physical descriptor bindings');
+			}
+		}
+	}
+
+	/** Consume descriptor dependencies through the same view for every body form. */
+	private function collect_plan(Physical_Plan $body): void
+	{
 		$parameters = $body->shared_calls ? ($body->signature->shared?->projections() ?? $body->lexical_projections) : [];
 		$layouts_interned = false;
 		foreach ($body->shared_calls as $call) {

@@ -33,6 +33,7 @@ $call = new scalar_signature('inner', [], null, true);
 $call->forward_providers($inner, ['d1', 'read1', $word, null]);
 $body = new scalar_function($caller);
 $body->define(scalar_opcode::call, [], $call);
+$body->return_kind = scalar_return::absent;
 $unit = new structured_unit();
 $unit->collect_shared($body);
 if ($call->bindings[2] !== $word || !isset($unit->descriptors['element_i64'], $unit->shared_imports['inner'])

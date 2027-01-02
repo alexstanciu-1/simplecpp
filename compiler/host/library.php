@@ -382,7 +382,9 @@ final class Library_Build
 				$throw = $path === $value_errors?->key ? 'scpp_sdk_value_error' : null;
 				$exception = $throw === null ? null : 'scpp_sdk_exception_value_error';
 				if ($session->runtime_2) {
-					$contents = (new Llvm2_Renderer(trusted_sparse: $sparse, archive: true))->render($unit, $path);
+					$renderer = new Llvm2_Renderer(trusted_sparse: $sparse, archive: true);
+					$contents = $renderer->render($unit, $path);
+					$manifest = $renderer->requirements;
 				} else {
 					$emitter = $this->llvm
 						? new Scalar_Llvm(true, $throw ?? ($runtime_guards ? 'scpp_sdk_runtime_guard' : 'scpp_cleanup_throw'),
@@ -391,14 +393,15 @@ final class Library_Build
 					$emitter->unit($unit);
 					$contents = $this->llvm ? $emitter->finish($session->optimization) : $emitter->finish();
 					if ($this->llvm && $emitter->runtime_calls) throw new \RuntimeException('Unsupported LLVM library adapter');
+					$manifest = $unit->requirements;
 				}
 				$base = hash('sha256', $path);
 				$source = $base . ($this->llvm ? '.ll' : '.cpp');
 				$bytes_emitted += strlen($contents);
 				self::write("$dir/$source", $contents);
 				$objects["$base.o"] = $source;
-				$unit->requirements->validate($sparse === null ? $session->services : $session->services + [Llvm2_Sparse_Provider::SERVICE=>'private-archive'], $path);
-				$requirements += $unit->requirements->all();
+				$manifest->validate($sparse === null ? $session->services : $session->services + [Llvm2_Sparse_Provider::SERVICE=>'private-archive'], $path);
+				$requirements += $manifest->all();
 			}
 			if ($worker_host) {
 				$host_path = "$dir/" . hash('sha256', $worker_source) . '.ll';

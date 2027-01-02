@@ -139,6 +139,12 @@ final class MigrationPending extends Stage_Label
 {
 }
 
+/** Verified action transfer. The enclosing declaration can still have pending work. */
+#[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_FUNCTION)]
+final class Migrated extends Stage_Label
+{
+}
+
 /** Stable action name independent of the current method spelling. */
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_FUNCTION)]
 final class Action extends Stage_Label

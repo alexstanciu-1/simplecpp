@@ -1,4 +1,4 @@
-"""Generate the Stage 2 inventory from declarations without loading the compiler."""
+"""Generate the stage inventory from declarations without loading the compiler."""
 import argparse
 import collections
 import json
@@ -46,7 +46,7 @@ def label(text, vocab, where):
     name, args = match.groups()
     if name == 'Legacy' and args is None:
         return name, True
-    if name in ('Action', 'MigrationPending'):
+    if name in ('Action', 'MigrationPending', 'Migrated'):
         pattern = r"'([a-z][a-z0-9_]*)'" if name == 'Action' else r"'(M0[1-9]|M1[0-5])'"
         value = re.fullmatch(pattern, args or '')
         if value:
@@ -112,7 +112,7 @@ def inventory():
             for where, owner, method, attrs in declarations(tokens, vocab, path):
                 keys = set(attrs)
                 top = not method or not owner
-                allowed = {'Legacy', 'MigrationPending'} | (OWNER if top else set()) | (ACTION if method else set())
+                allowed = {'Legacy', 'MigrationPending', 'Migrated'} | (OWNER if top else set()) | (ACTION if method else set())
                 if keys - allowed or (top and not OWNER <= keys):
                     raise ValueError(f'{where} invalid owner attributes {keys}')
                 if top:
@@ -122,7 +122,12 @@ def inventory():
                         raise ValueError(f'{where} wrong stage or responsibility {defaults}')
                 if (keys & ACTION or not owner) and not ACTION <= keys:
                     raise ValueError(f'{where} action requires name, input and output')
-                yield dict(location=where, owner=owner, method=method, **(defaults | attrs))
+                facts = defaults | attrs
+                if 'Migrated' in keys:
+                    if not ACTION <= keys or 'Legacy' in keys or ('MigrationPending' in keys and owner):
+                        raise ValueError(f'{where} conflicting action migration status')
+                    facts.pop('MigrationPending')
+                yield dict(location=where, owner=owner, method=method, **facts)
             if defaults is None:
                 raise ValueError(f'{path} missing stage declaration')
         if php.wait() or paths:
@@ -158,13 +163,20 @@ def main():
     parser.add_argument('--inventory', action='store_true', help='emit all declarations and inherited facts as JSON')
     parser.add_argument('--actions', action='store_true', help='group declared actions by name and stage as JSON')
     parser.add_argument('--sdk', type=Path, help='verify compiled trait composition in the staged SDK')
+    parser.add_argument('--progress', action='store_true', help='count verified and pending actions by migration slice')
     args = parser.parse_args()
     rows = list(inventory())
     actions = check(rows)
     if args.sdk:
         subprocess.run([PHP, ROOT / 'tests/stage_wiring.php', args.sdk / 'compiler'],
                        input=json.dumps(rows), stdout=sys.stderr, text=True, check=True)
-    if args.inventory or args.actions:
+    if args.progress:
+        for i in range(1, 16):
+            step = f'M{i:02}'
+            counts = [sum('Action' in row and row.get(key) == step for row in rows)
+                      for key in ('Migrated', 'MigrationPending')]
+            print(step, counts[0], 'verified,', counts[1], 'pending')
+    elif args.inventory or args.actions:
         print(json.dumps(rows if args.inventory else actions, indent=2, sort_keys=True))
     else:
         for stage in STAGES:

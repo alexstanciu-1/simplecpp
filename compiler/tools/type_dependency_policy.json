@@ -3637,14 +3637,14 @@
             ]
         },
         {
-            "file": "compiler/05_backend/emit_llvm_2/renderer.php",
+            "file": "compiler/05_backend/emit_llvm_2/instructions.php",
             "category": "physical",
             "reason": "Render lowered opcodes, callable tags and slot layout, including global cleanup and required private table grants.",
             "contract": "compiler/05_backend/lowering/descriptor.php",
             "fixture": "compiler/tests/physical_descriptors.php",
             "sites": [
                 [
-                    "Llvm2_Renderer::operation",
+                    "Llvm2_Instructions::operation",
                     "name",
                     {
                         "i64": 2,
@@ -3657,7 +3657,7 @@
                     }
                 ],
                 [
-                    "Llvm2_Renderer::operation",
+                    "Llvm2_Instructions::operation",
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_tables": 1

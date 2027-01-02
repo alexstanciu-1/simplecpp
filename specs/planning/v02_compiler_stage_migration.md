@@ -1,0 +1,55 @@
+# Stage 3 · Compiler responsibility migration
+
+Doc Status: planning
+
+Start from `2dc092627` on `codex/compiler-stage-skeleton`. Follow the
+[Stage 2 map](v02_compiler_stage_skeleton.md) across all three directories.
+Use Runtime 2 and LLVM 2 only. Library restructuring and the native port
+remain separate.
+
+## Procedure
+
+Three workers own semantic preparation, physical implementation and LLVM
+encoding. Integrate their changes in subject order. Trace each decision from
+its source occurrence to its last consumer. Verify the existing implementation
+after mechanical movement, then move the decision to its intended owner,
+remove the duplicate and verify the integrated increment before committing.
+Retain existing entry points when they are already the right boundary.
+
+A prepared body publishes one generation of occurrence facts. Lowering uses
+these facts for concrete and shared calls, binding missing physical information
+through descriptors. Preserve explicit specialization, source evaluation
+order, aliasing and cleanup. Avoid extra body traversal and generation-global
+mutable caches. The renderer encodes the supplied plan and verifies consistency.
+
+| Step | Decision boundary | Additional evidence |
+|---|---|---|
+| M01 | Body readiness, plan publication, service validation | Failed generation and recovery |
+| M02 | Semantic types and physical layout | Fixed and symbolic payloads |
+| M03 | Operation capabilities, descriptors and providers | Conversion and provider guards |
+| M04 | Binding demands and implementation conventions | Multiple binders and explicit controls |
+| M05 | Function declarations, signature mapping and ABI | Reordering and omitted places |
+| M06 | Selected expressions, conversion and arithmetic | Widening and short circuit |
+| M07 | Writable destinations, selection and replacement | Single evaluation and invalidation |
+| M08 | Ownership, resource planning and cleanup | Overlap, widths, rollback and frame limit |
+| M09 | Calls, argument delivery and results | By-value isolation and forwarding |
+| M10 | Control regions and branches | Inactive arms and loop edges |
+| M11 | Returns, failure, throw and cancellation | Pending result cleanup |
+| M12 | Collection access and iteration | Keys, presence and mutation |
+| M13 | Closures and environments | Capture and callable delivery |
+| M14 | Task, generator and worker contracts | Suspension and frame ownership |
+| M15 | Consolidation and qualification | Inventories, SDK defaults, shared and storage suites |
+
+## Verification
+
+Through M14 use local focused probes. The starting baseline passes 60
+signature observations and the ordinary, shared and explicitly specialized
+Unit program with matching LLVM module hashes. Nine frame edits matched fresh
+builds. Preserve these controls, verify new targeted cases and rerun style,
+stage wiring and strict dependency checks. Record any intentional IR changes
+separately. Reserve long matrices and sustained measurements for dev002 at
+M15. Do not claim a migrated subject from a label alone.
+
+### M01 Validate prepared bodies and physical plans before publication
+
+Preparation settles shared requirements before acknowledging completion. A checked accessor returns the same occurrence after readiness and target checks. Lowering validates signatures and descriptors, publishes private readers with their bodies and collects child services once. LLVM uses a private module manifest. Publication rejection, target recovery, all-flavor incremental preparation, mixed providers and nine retained edits passed, alongside the baseline. Use check_stages.py --progress for verified actions. Pending owner metadata remains visible until its whole scope has been reviewed.

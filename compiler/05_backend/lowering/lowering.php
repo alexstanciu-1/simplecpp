@@ -42,6 +42,36 @@ interface Physical_Plan
 		get;
 	}
 
+	/** A complete body has chosen how control leaves its final block. */
+	public scalar_return $return_kind
+	{
+		get;
+	}
+
+	/** @var scalar_signature[] Descriptor-bearing calls in this body. */
+	public array $shared_calls /** list<scalar_signature> */
+	{
+		get;
+	}
+
+	/** @var scalar_function[] Child definitions in lexical order. */
+	public array $closures /** list<scalar_function> */
+	{
+		get;
+	}
+
+	/** @var lowered_layout[] Embedded layouts in dependency order. */
+	public array $layouts /** array<string,lowered_layout> */
+	{
+		get;
+	}
+
+	/** @var physical_projection[] Captured descriptor bindings. */
+	public array $lexical_projections /** array<string,physical_projection> */
+	{
+		get;
+	}
+
 	/** @var scalar_place[] Borrowed frame slots in allocation order. */
 	public array $places /** list<scalar_place> */
 	{

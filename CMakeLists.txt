@@ -591,6 +591,8 @@ if(BUILD_TESTING)
   add_test(NAME compiler_stage_inventory COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_stages.py)
   if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_stage_publication_llvm2 COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/stage_publication.php ${runtime2_sdk}/current/compiler)
     add_test(NAME compiler_stage_wiring_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_stages.py --sdk ${runtime2_sdk}/current)
   endif()

@@ -10170,6 +10170,13 @@
           {
             "ast_function_body": 1
           }
+        ],
+        [
+          "ast_function_declaration::prepared_body",
+          "typed",
+          {
+            "ast_function_body": 1
+          }
         ]
       ]
     },
@@ -27116,14 +27123,14 @@
       ]
     },
     {
-      "file": "compiler/05_backend/emit_llvm_2/renderer.php",
+      "file": "compiler/05_backend/emit_llvm_2/instructions.php",
       "category": "producer",
       "reason": "Render the prepared iteration position of a lowered operation.",
       "contract": "specs/collection_traversal.md",
       "fixture": "compiler/tests/mt_segments_native.py",
       "sites": [
         [
-          "Llvm2_Renderer::operation",
+          "Llvm2_Instructions::operation",
           "context",
           {
             "position": 1

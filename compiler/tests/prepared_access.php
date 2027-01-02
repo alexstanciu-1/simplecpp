@@ -81,4 +81,36 @@ PHS;
 prepare_access($qualified);
 reject_access($qualified . 'pick()::$items[]=3;', 'Append requires writable local storage');
 
+// A failed retarget leaves the same syntax pending until the next successful preparation.
+$file = (new Source_Frontend())->parse(new source_file('exit', 'int value=32768; return value;', flavor::cpp));
+$main = $file->main();
+$target = new entry_target(31);
+$narrow = new entry_target(15);
+$work = new preparation_work();
+$main->attach_preparation_work($work, 'entry');
+$entry = (new Preparation())->prepare($file, $target);
+$return = $entry->body()->statements[1];
+try {
+	$main->prepared_body($narrow);
+	throw new \RuntimeException('Accepted a mismatched entry target');
+} catch (\LogicException) {
+}
+try {
+	(new Preparation())->prepare($file, $narrow);
+	throw new \RuntimeException('Expected entry conversion failure');
+} catch (diagnostic) {
+}
+if ($work->pending_count() !== 1) throw new \RuntimeException('Failed entry was acknowledged');
+foreach ([fn() => $entry->body(), fn() => $main->prepared_body()] as $read) {
+	try {
+		$read();
+		throw new \RuntimeException('Failed preparation published occurrences');
+	} catch (\LogicException) {
+	}
+}
+$recovered = (new Preparation())->prepare($file, $target);
+if ($work->pending_count() || $recovered->body()->statements[1] !== $return || $return->value->constant() !== 32768) {
+	throw new \RuntimeException('Recovery lost the original occurrence');
+}
+
 echo "Prepared access checks passed\n";

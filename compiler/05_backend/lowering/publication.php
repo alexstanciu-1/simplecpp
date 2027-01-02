@@ -456,6 +456,7 @@ final class Lowering_Publication
 	 * Materialize a callable definition from the current prepared generation.
 	 * Stage 3: publish a body and its private reader under the same generation.
 	 */
+	#[Migrated('M01')]
 	#[Action('lower_implementation')]
 	#[Consumes(Contract::SEMANTIC_FACTS)]
 	#[Produces(Contract::PHYSICAL_PLAN)]
@@ -465,9 +466,10 @@ final class Lowering_Publication
 		if ($symbol->abstract) throw new \LogicException("Abstract method $key has no body");
 		if (!isset($symbol->body)) {
 			$fn = $this->pending[$path][$key];
-			$symbol->body = $this->worker($this->units[$path]->requirements)
+			$body = $this->worker($this->units[$path]->requirements)
 				->body($fn, $this->destination_plans[$path][$fn->name()] ?? null,
 					startup_globals: $fn->is_implicit_entry ? $this->startup_globals : []);
+			$this->units[$path]->validate_plan($body, $symbol->contract);
 			if (($reader = $this->layouts->private_readers[spl_object_id($fn)] ?? null) !== null) {
 				$companion = new structured_function_symbol($reader);
 				$companion->body = $fn->body()->reads_parameter_without_copy($fn->parameters[0], $fn->parameters[1] ?? null)
@@ -476,6 +478,7 @@ final class Lowering_Publication
 				$this->units[$path]->collect_shared($companion->body);
 				$this->units[$path]->symbols['reader:' . $key] = $companion;
 			}
+			$symbol->body = $body;
 		}
 		return $symbol->body;
 	}
@@ -633,9 +636,11 @@ final class Lowering_Publication
 						->element_body($this->shared[$name], $this->shared);
 					$body_requirements[$name] = $requirements;
 				}
-				$unit->operations[$name] = $lowered_bodies[$name];
+				$body = $lowered_bodies[$name];
+				if ($body->signature->shared !== $plan) throw new \LogicException('Mismatched shared definition');
+				$unit->collect_shared($body);
+				$unit->operations[$name] = $body;
 				$unit->requirements->merge($body_requirements[$name]);
-				$unit->collect_shared($unit->operations[$name]);
 				if (isset($unit->algorithms[$name]) && ($bindings = Sparse_Provider_Loop::bindings($plan, $unit->operations[$name]))) {
 					$unit->provider_loops[$name] = $bindings;
 				}
@@ -667,8 +672,10 @@ final class Lowering_Publication
 				if (!$layout?->managed_value || $layout->nullable_element()) continue;
 				foreach ([physical_operation::acquire, physical_operation::retire] as $operation) {
 					$binding = Physical_Resolver::resolve($operation, physical_target::record, $name, child: $layout);
-					$_unit->record_providers[$name][] = (new Scalar_Function_Lowering([], $this->layouts))
+					$provider = (new Scalar_Function_Lowering([], $this->layouts))
 						->record_provider($_unit->provider_layouts, $name, $binding);
+					$_unit->validate_plan($provider);
+					$_unit->record_providers[$name][] = $provider;
 				}
 			}
 		}

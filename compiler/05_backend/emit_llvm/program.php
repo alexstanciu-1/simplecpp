@@ -30,10 +30,10 @@ final class llvm_source_output
 	{
 		if ($runtime_2) {
 			require_once __DIR__ . '/../emit_llvm_2/renderer.php';
-			$this->requirements = $unit->requirements;
-			$emitter = new Llvm2_Renderer(trusted_sparse: isset($this->requirements->all()[Llvm2_Sparse_Provider::SERVICE]) ? $sparse : null,
+			$emitter = new Llvm2_Renderer(trusted_sparse: isset($unit->requirements->all()[Llvm2_Sparse_Provider::SERVICE]) ? $sparse : null,
 				publish_stdout: $publish_stdout);
 			$this->text = $emitter->render($unit, $source);
+			$this->requirements = $emitter->requirements;
 			$this->cursor_uses = $emitter->cursor_uses;
 			$this->parts = $this->provider_calls = $this->helper_calls = [];
 			$this->source_path = false;

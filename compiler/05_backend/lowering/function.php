@@ -192,8 +192,7 @@ final class Scalar_Function_Lowering
 		array $startup_globals = []): scalar_function
 	{
 		$this->destination = $destination;
-		$body = $fn->body();
-		$body->require_prepared();
+		$body = $fn->prepared_body();
 		$this->function = new scalar_function($signature ?? $this->signatures[spl_object_id($fn)]);
 		foreach ($startup_globals as $global) {
 			$layout = $global->collection_layout();

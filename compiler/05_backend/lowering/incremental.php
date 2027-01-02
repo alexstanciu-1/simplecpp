@@ -17,6 +17,7 @@ trait Lowering_Incremental
 	 * Request one body from this exact prepared generation.
 	 * Stage 3: check generation readiness before reusing either body form.
 	 */
+	#[Migrated('M01')]
 	#[Action('request_body')]
 	#[Consumes(Contract::SEMANTIC_FACTS)]
 	#[Produces(Contract::PHYSICAL_PLAN)]

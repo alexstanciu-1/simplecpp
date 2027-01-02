@@ -1511,6 +1511,18 @@ class ast_function_declaration extends ast_node implements ast_record_member, de
 		return $this->body ?? throw new \LogicException('Function body is not complete');
 	}
 
+	/** Borrow this generation's original occurrences after admission, including symbolic bodies.
+	 * An entry reader also checks the target used to settle its exit conversions. */
+	public function prepared_body(?entry_target $target = null): ast_function_body
+	{
+		$body = $this->body();
+		$body->require_prepared();
+		if ($target !== null && !$body->is_prepared($target)) {
+			throw new \LogicException('Entry preparation target changed');
+		}
+		return $body;
+	}
+
 	/** Start a new sequential analysis run; incremental reader quiescence is not implemented here. */
 	public function reset_preparation(): void
 	{
