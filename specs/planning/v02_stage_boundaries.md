@@ -55,3 +55,9 @@ capture, nullable and builder paths alongside explicit assignments.
 The baseline passed the focused gate. Unequal widths used 1,032 + 1,016
 bytes, mixed byte delivery retained a shared definition and the inferred
 callback kept the named synchronous target diagnostic.
+
+## C07.2 Centralize receiver observation and worker eligibility in preparation
+
+Collection_Roles::verify_observation checks both the authored declaration and the settled receiver effect. Mt_Rules interprets parameter modes, callable sources, local transfer evidence and the ordinary dispatch fact from replay. The shared graph still propagates exclusions.
+
+The focused gate, direct and forwarded mutations followed by restoration in both provider profiles, worker environment and retained effect edits passed. The retained sequence includes scalar copies, a runtime call, rejection and recovery.

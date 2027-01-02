@@ -26,7 +26,7 @@ final class operation_requirements
 	/** PROPERTIES */
 	private ?native_index_storage_type $vector_output = null;
 	private bool $whole = false;
-	private bool $worker_values = true;
+	private bool $ordinary_calls = false;
 	/** @var array<int,true> Body-local ordinals whose complete row lives in a descriptor snapshot. */
 	private array $row_snapshots = [];
 	private int $cost = 0;
@@ -75,11 +75,6 @@ final class operation_requirements
 	public function count_statement(): void
 	{
 		++$this->cost;
-	}
-
-	public function exclude_worker(): void
-	{
-		$this->worker_values = false;
 	}
 
 	public function storage(int $position /** uint32 */): void

@@ -69,7 +69,7 @@ anchors = {
     'method.installed': 'if ($family->installed)',
     'method.nested': '$ancestors[$origin->name()] = $key',
     'graph.import': 'if ($fn instanceof library_generic',
-    'graph.observation': 'Collection_Roles::source_observation',
+    'graph.observation': 'Collection_Roles::verify_observation',
     'export.root': 'foreach ($roots as $export)',
     'lowering.locals': '$projected_local =',
     'lowering.method': '$owner->generic_method_source()',

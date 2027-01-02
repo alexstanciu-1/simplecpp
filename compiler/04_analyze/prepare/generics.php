@@ -1291,12 +1291,7 @@ final class Generic_Record_Methods
 	{
 		foreach ($this->templates() as $method) {
 			if ($method->parent->generic_origin->installed) continue;
-			$family = $method->parent->generic_origin;
-			if (($method->generic_summary?->record?->mutates_receiver ?? true)
-				&& (Collection_Roles::source_observation($family, $method->short_name)
-					|| Collection_Roles::sparse_traversal_observation($family, $method->short_name))) {
-				throw new diagnostic($method->source(), $method->byte_start(), 'Expected a read-only collection operation');
-			}
+			Collection_Roles::verify_observation($method, $method->generic_summary?->record?->mutates_receiver ?? true);
 			$method->generic_method_origin->bind_shared_body($method);
 		}
 	}

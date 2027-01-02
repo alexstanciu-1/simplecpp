@@ -40,6 +40,7 @@ trait Signature_Requirements
 		if ($this->saved_return && !$ordinary && !$this->record?->initializes_owner() && !$fn->return_type_def()->has_scalar_storage_effects()
 			&& $fn->return_type_def()->return_behavior() !== return_behavior::no_value)
 			return Generic_Routes::unavailable($fn, 'element.pending_result', __METHOD__, __LINE__);
+		$worker = Mt_Rules::shared_values($fn, $this->ordinary_calls, $this->record !== null, $this->vector_output !== null);
 		$writes = $this->writes;
 		$destinations = [];
 		foreach ($fn->parameters as $i => $p) {
@@ -91,7 +92,7 @@ trait Signature_Requirements
 			$this->record->reserve_snapshots($places, $this->scratch->staged_iteration && $fn->return_type_def()->return_behavior() === return_behavior::no_value);
 			$index = array_search($fn->return_type_def(), $this->binders, true);
 			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
-				is_int($index) ? $index : null, false, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
+				is_int($index) ? $index : null, $worker, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
 				collection: match (true) {
 					$table => generic_collection_projection::table,
 					$this->collection instanceof sparse_buffer_type_definition => generic_collection_projection::sparse,
@@ -125,7 +126,7 @@ trait Signature_Requirements
 			// A single binder used only for copies can retain the ordinary Element convention.
 			$single = !$shapes && !$this->edges && $result !== false && array_all($this->required, static fn($i) => $i === $result);
 			$plan = new shared_generic_plan($fn->name(), $inputs, $result === false ? null : $result,
-				$this->worker_values && array_all($fn->parameters, static fn($p) => $p->mode === passing_mode::value), $shapes,
+				$worker, $shapes,
 				$this->required, $this->scratch->slots, $this->edges, $this->cost, storage_only: !$this->replacement, fixed_result: $result === false, replacement: $this->replacement, writes: $writes, whole: !$single, destinations: $destinations, relay_slots: $this->relay_slots, ranges: $ranges);
 			$this->scratch->prepare_named_staging($fn, $plan, $this->binders);
 			return $plan;
@@ -136,7 +137,6 @@ trait Signature_Requirements
 		if ($result === false && $table && $type === $this->collection->collection_element()) $result = count($binders) + 1;
 		if ($result === false || !$type->supports_value_copy()) return Generic_Routes::unavailable($fn, 'element.copy_binding', __METHOD__, __LINE__);
 		$inputs = $callbacks = [];
-		$worker = $this->worker_values;
 		foreach ($fn->parameters as $index => $p) {
 			$callback = $p->type_def();
 			if ($callback instanceof callback_type_definition) {
@@ -153,12 +153,10 @@ trait Signature_Requirements
 			}
 			if ($this->collection && $p->type_def() === $this->collection && $p->mode !== passing_mode::value) {
 				$inputs[] = count($binders);
-				$worker = false;
 				continue;
 			}
 			if ($p->mode === passing_mode::reference
 				&& $p->type_def() !== $type && !self::has_callback($fn)) return Generic_Routes::unavailable($p, 'element.reference_parameter', __METHOD__, __LINE__);
-			if ($p->mode !== passing_mode::value) $worker = false;
 			$slot = array_search($p->type_def(), $binders, true);
 			// A fixed text key travels by address, just like a symbolic key. Scalar controls stay words.
 			if ($slot === false && $table
@@ -179,7 +177,7 @@ trait Signature_Requirements
 				return Generic_Routes::unavailable($fn->parameters[$i], 'element.callback_result', __METHOD__, __LINE__);
 			$kind = $this->collection ? ($this->scratch->slots === 0 ? generic_collection_projection::header : generic_collection_projection::dense) : null;
 			return new shared_generic_plan($fn->name(), $inputs, $this->vector_output ? count($binders) : ($fixed ? null : $slot),
-				false, [], fixed_result: $fixed, required: $this->required, edges: $this->edges, cost: $this->cost, collection: $kind, callbacks: $callbacks, vector_output: $this->vector_output !== null, ranges: $ranges);
+				$worker, [], fixed_result: $fixed, required: $this->required, edges: $this->edges, cost: $this->cost, collection: $kind, callbacks: $callbacks, vector_output: $this->vector_output !== null, ranges: $ranges);
 		}
 		// Header operations never materialize an element. Isolated stores can still use a retained slot provider.
 		$observation = !$this->slot_access && !$this->scratch->slots && !in_array($result, $inputs, true) && $fn->return_type_def() !== $type;

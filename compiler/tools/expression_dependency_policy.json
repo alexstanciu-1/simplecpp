@@ -26127,7 +26127,7 @@
           "Shared_Generics::demand",
           "context",
           {
-            "parent": 2
+            "parent": 1
           }
         ],
         [
@@ -39847,7 +39847,7 @@
           "Generic_Record_Methods::verify_templates",
           "context",
           {
-            "parent": 2
+            "parent": 1
           }
         ]
       ]
@@ -41064,6 +41064,52 @@
           {
             "ast_collection_expression": 1,
             "ast_instance_field": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/collection_roles.php",
+      "category": "contract",
+      "reason": "Preparation validates receiver observations and worker eligibility using the declaring function and bound local.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/collection_publication.php",
+      "sites": [
+        [
+          "Collection_Roles::verify_observation",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "Collection_Roles::verify_observation",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/mt_safety.php",
+      "category": "contract",
+      "reason": "Preparation validates receiver observations and worker eligibility using the declaring function and bound local.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/collection_publication.php",
+      "sites": [
+        [
+          "Mt_Rules::shared_local",
+          "typed",
+          {
+            "ast_local_declaration": 1
+          }
+        ],
+        [
+          "Mt_Rules::shared_values",
+          "typed",
+          {
+            "ast_function_declaration": 1
           }
         ]
       ]

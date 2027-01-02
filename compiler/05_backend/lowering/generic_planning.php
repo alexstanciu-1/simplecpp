@@ -149,12 +149,7 @@ final class Shared_Generics
 		} while ($changed);
 		// Forwarding a mutating operation must not weaken a source provider's observation promise.
 		foreach ($owners as $name => $owner) {
-			$family = $owner->generic_method_origin ? $owner->parent->generic_origin : null;
-			if ($family && $pending[$name]->record?->mutates_receiver
-				&& (Collection_Roles::source_observation($family, $owner->short_name)
-					|| Collection_Roles::sparse_traversal_observation($family, $owner->short_name))) {
-				throw new diagnostic($owner->source(), $owner->byte_start(), 'Expected a read-only collection operation');
-			}
+			Collection_Roles::verify_observation($owner, $pending[$name]->record?->mutates_receiver ?? false);
 		}
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
 		$root->check_ranges($origin, $binding);

@@ -128,6 +128,17 @@ final class Collection_Roles
 		$family->bind_collection($name, $types->collection_access[$name]);
 	}
 
+	/** Recheck the same promise when a forwarded receiver acquires a transitive write. */
+	public static function verify_observation(ast_function_declaration $method, bool $mutates): void
+	{
+		if (!$mutates || !$method->generic_method_origin) return;
+		$family = $method->parent->generic_origin;
+		if (self::source_observation($family, $method->short_name)
+			|| self::sparse_traversal_observation($family, $method->short_name)) {
+			throw new diagnostic($method->source(), $method->byte_start(), 'Expected a read-only collection operation');
+		}
+	}
+
 	/** Validate promised effects again once the abstract body has been prepared. */
 	public static function source_observation(ast_generic_record_declaration $family, string $name): bool
 	{

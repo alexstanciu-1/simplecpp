@@ -158,7 +158,7 @@ trait Call_Requirements
 		if ($value->ordinary_storage()) return true;
 		if (($value instanceof ast_call_expression && $value->ordinary_dispatch())
 			|| ($value instanceof ast_construction_expression && !Generic_Capabilities::symbolic($value->type_def()))) {
-			$this->worker_values = false;
+			$this->ordinary_calls = true;
 			$arguments = $value instanceof ast_call_expression && $value->runtime_binding() ? $value->runtime_operands() : $value->arguments;
 			foreach ($arguments as $argument) if (!$this->delivery($argument)) return false;
 			return true;
@@ -169,7 +169,7 @@ trait Call_Requirements
 			|| ($value->runtime_binding() && !$value->runtime_binding()->is_reference(0)
 				&& $value->receiver->type_def() instanceof native_field_value
 				&& !Generic_Capabilities::symbolic($value->receiver->type_def()) && self::local_storage($value->type_def())))) {
-			$this->worker_values = false;
+			$this->ordinary_calls = true;
 			if (!$this->input($value->receiver)) return false;
 			foreach ($value->arguments as $argument) if (!$this->delivery($argument)) return false;
 			return true;

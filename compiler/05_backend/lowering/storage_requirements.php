@@ -54,10 +54,7 @@ trait Storage_Requirements
 	{
 		if ($s::class !== ast_local_declaration::class) return false;
 		if ($s->initializer instanceof ast_lambda_expression && $s->initializer->entry_providers) return true;
-		if ($s->ordinary_storage) {
-			if (!Mt_Rules::worker_local($s)) $this->worker_values = false;
-			return true;
-		}
+		if ($s->ordinary_storage) return true;
 		if ($payload = self::projected_payload($s->type_def())) {
 			$this->owner_use($payload);
 			if (!$this->record || !$this->record->owner($payload, $this->binders)) return false;

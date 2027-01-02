@@ -34,7 +34,6 @@ final class Demand_Replay
 	/** Lexical marks are nested even when an inner statement has no direct storage demands. */
 	private static function apply(ast_function_declaration $fn, body_demands $demands, operation_requirements $contract, ?string &$failure): bool
 	{
-		if ($demands->excludes_worker) $contract->exclude_worker();
 		$blocks /** list<uint32> */ = [];
 		$temporaries /** list<uint32> */ = [];
 		$lambdas /** list<ast_lambda_expression> */ = [];

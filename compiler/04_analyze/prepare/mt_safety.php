@@ -160,6 +160,23 @@ final class Mt_Rules
 			&& self::borrowed_vector_text($local->initializer);
 	}
 
+	/** Symbolic value copies follow the caller's substituted scalar contract. */
+	public static function shared_local(ast_local_declaration $local): bool
+	{
+		return $local->type_def() instanceof generic_parameter_type || self::worker_local($local);
+	}
+
+	/** Ordinary calls lack a transitive shared guarantee. Projected records and vector builders
+	 * also require services beyond value transfer. Check actual types at the worker call. */
+	public static function shared_values(ast_function_declaration $function, bool $ordinary_calls, bool $projected, bool $vector_output): bool
+	{
+		if ($ordinary_calls || $projected || $vector_output || $function->body()->demands()->excludes_worker) return false;
+		foreach ($function->parameters as $parameter) {
+			if ($parameter->mode !== passing_mode::value || $parameter->type_def() instanceof callable_signature_source) return false;
+		}
+		return true;
+	}
+
 	public static function worker_local(ast_local_declaration $local): bool
 	{
 		return thread_access::transferable($local->type_def())

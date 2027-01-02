@@ -54,6 +54,29 @@ if (!Collection_Roles::standard($strings, Generic_Capabilities::ELEMENT_ACCESS)
 	throw new \RuntimeException('Authored vector changed the selected access grants');
 }
 
+// An observer must remain read-only after following calls on the same receiver.
+$observed = $profile['requirements'];
+$observed['vector']['operations'] = ['capacity'=>['int']];
+$observed['vector']['projection']['observe'] = ['capacity'];
+foreach ([null, '$this->items->clear()', '$this->clear()', null] as $mutation) {
+	$types = new type_availability();
+	$types->bind_source_collections(['bindings'=>$profile['bindings'], 'requirements'=>$observed], false);
+	$text = $mutation === null ? $vector : str_replace('return $this->items->capacity();', $mutation . '; return 0;', $vector);
+	$frontend = new Source_Frontend();
+	$symbols = new Symbol_Publication();
+	$files = [
+		'vector'=>$frontend->collect(new source_file('vector.phs', $text, flavor::php), $symbols, $types->with_buffer_operations(true, 'vector')),
+		'entry'=>$frontend->collect(new source_file('entry.phs', '$v vector<int>=[];return $v->capacity();', flavor::php), $symbols, $types),
+	];
+	try {
+		Program_Preparation::prepare('entry', $files, new entry_target(31), $symbols->publish($files));
+	} catch (diagnostic|diagnostic_group $error) {
+		if ($mutation === null || !str_contains($error->getMessage(), 'Expected a read-only collection operation')) throw $error;
+		continue;
+	}
+	if ($mutation !== null) throw new \RuntimeException("Accepted mutating observer $mutation");
+}
+
 $cli = runtime_functions::resolve($arguments);
 if ($cli instanceof runtime_factory) {
 	// A standalone Runtime 2 catalog supplies the argument factory without the SDK overload group.
@@ -102,4 +125,5 @@ if (Collection_IO::select($strings, $group, $arity, $active) !== $binding
 	|| Collection_IO::select($strings, $group, $arity, $source) !== null) {
 	throw new \RuntimeException('Published overload escaped its exact application or provider');
 }
+
 echo "Collection ABI and authored publication passed\n";

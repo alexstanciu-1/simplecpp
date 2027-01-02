@@ -80,7 +80,7 @@ final class body_demands
 		if ($this->published) throw new \LogicException('Cannot extend published body demands');
 		$this->kinds[] = $kind;
 		$this->sites[] = $site;
-		if ($kind->excludes_worker()) $this->excludes_worker = true;
+		if ($kind->excludes_worker() || ($kind === demand_kind::local && !Mt_Rules::shared_local($site))) $this->excludes_worker = true;
 	}
 
 	public function publish(?ast_call_expression $terminal_write): void

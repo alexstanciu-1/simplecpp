@@ -27,6 +27,8 @@ PHS;
 $plain = str_replace('BODY', '', $model);
 $text = str_replace('BODY', '$label="a managed string beyond inline capacity";', $model);
 $cleanup = str_replace('BODY', '$row Slot;', $model);
+$scalar = str_replace('BODY', '$copy=$x; $n=2;', $model);
+$observer = str_replace('BODY', '$n=strlen("abc");', $model);
 $output = str_replace('BODY', 'echo 1;', $model);
 $callback = str_replace('BODY', '$f=fn(int $i):int=>$i+1; $n=$f(2);', $model);
 $invalid = str_replace('$i+1', '$missing+1', $callback);
@@ -50,6 +52,9 @@ $changes = [
 	[$plain, $worker, null],
 	[$callback, $worker, $reject],
 	[$plain, $worker, null],
+	[$scalar, $worker, null],
+	[$observer, $worker, $reject],
+	[$scalar, $worker, null],
 	[$output, $worker, $reject],
 	[$plain, $worker, null],
 ];
