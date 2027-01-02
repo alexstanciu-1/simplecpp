@@ -254,6 +254,13 @@ final class Physical_Storage
 		return $slot === null ? null : new physical_binder($type, $slot);
 	}
 
+	/** Preserve an explicit width even when it aliases the default word. */
+	public static function enum_storage(type_definition $backing, bool $fixed,
+		int $minimum /** int64 */, int $maximum /** int64 */): type_definition
+	{
+		return $fixed ? $backing : type_registry::compact_enum_storage($minimum, $maximum);
+	}
+
 	/** Dense string-backed enums carry an ordinal. Fields use the prepared compact storage. */
 	private static function enum_slot(enum_type_definition $type, bool $field): ?type_definition
 	{

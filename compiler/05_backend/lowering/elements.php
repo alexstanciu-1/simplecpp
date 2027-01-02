@@ -50,9 +50,9 @@ final class lowered_element_layout extends lowered_slot_layout
 		}
 		$collection = generic_collection_layout::tryFrom($word);
 		$this->native = $word === 'string' ? self::TEXT_TYPE : $collection?->cpp();
-		$bytes = $collection?->stride() ?? ($word === 'string' ? self::TEXT_STRIDE : self::width($word));
-		parent::__construct(new physical_geometry($bytes, $word === 'string' ? self::TEXT_ALIGNMENT : min(8, $bytes)));
-		$this->copy = $this->native ? $word : self::physical_copy($bytes);
+		$bytes = $collection?->stride();
+		parent::__construct($bytes === null ? self::scalar_geometry($word) : new physical_geometry($bytes, min(8, $bytes)));
+		$this->copy = $this->native ? $word : self::physical_copy($this->geometry->size);
 		// Full unsigned words are opaque Element slots outside the shared Integer domain.
 		[$this->low, $this->high] = $this->native || in_array($word, ['f64', 'u64'], true)
 			? [0, 0] : Lowered_Declarations::integer_bounds($word);

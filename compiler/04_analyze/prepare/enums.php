@@ -14,9 +14,10 @@ namespace scpp\compiler;
 final class Enum_Preparation
 {
 	/**
-	 * Validate values once and select the smallest representation covering both extrema.
+	 * Validate cases once and publish their range and any explicit width constraint.
 	 * Stage 3. Publish enum identities before ordinary and generic case references resolve.
 	 */
+	#[Migrated('M02')]
 	#[Action('enum_declaration')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_TYPE)]
@@ -69,12 +70,8 @@ final class Enum_Preparation
 			$minimum = min($minimum, $value);
 			$maximum = max($maximum, $value);
 		}
-		$storage = $backing;
-		// An explicit fixed width keeps that width even when it resolves to the same type as int.
-		if ($text || $written === null || $written->name === 'int') {
-			$storage = type_registry::compact_enum_storage($minimum, $maximum);
-		}
-		$enum->definition->settle($backing, $storage);
+		$fixed = !$text && $written !== null && $written->name !== 'int';
+		$enum->definition->settle($backing, $fixed, $minimum, $maximum);
 	}
 
 	/** Resolve an exact PHS case path against the watched nominal declaration. */

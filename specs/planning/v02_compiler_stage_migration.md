@@ -53,3 +53,7 @@ M15. Do not claim a migrated subject from a label alone.
 ### M01 Validate prepared bodies and physical plans before publication
 
 Preparation settles shared requirements before acknowledging completion. A checked accessor returns the same occurrence after readiness and target checks. Lowering validates signatures and descriptors, publishes private readers with their bodies and collects child services once. LLVM uses a private module manifest. Publication rejection, target recovery, all-flavor incremental preparation, mixed providers and nine retained edits passed, alongside the baseline. Use check_stages.py --progress for verified actions. Pending owner metadata remains visible until its whole scope has been reviewed.
+
+### M02 Share physical geometry and defer enum storage selection
+
+Validated extrema and explicit width constraints stay with the enum. Physical_Storage resolves compact tags. Carrier descriptors reuse selected storage, and frame, union and copy layouts use common geometry. LLVM spells narrow and fixed slots from that contract. Signed, unsigned, text and implicit width probes, retained member edits and baseline checks passed.

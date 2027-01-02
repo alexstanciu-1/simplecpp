@@ -1262,12 +1262,11 @@ final class Lowered_Declarations
 			}
 			return $product->geometry();
 		}
-		if (str_starts_with($kind, 'bytes_')) return new physical_geometry((int)substr($kind, 6), 1);
+		if (($extent = lowered_slot_layout::fixed_extent($kind)) !== null) return new physical_geometry($extent, 1);
 		if ($kind !== 'bool' && !in_array($kind, lowered_layout::DIRECT_WORDS, true)) {
 			throw new \LogicException("Unexpected restricted union storage: $kind");
 		}
-		$width = $kind === 'bool' ? 1 : lowered_slot_layout::width($kind);
-		return new physical_geometry($width, $width);
+		return lowered_slot_layout::scalar_geometry($kind);
 	}
 
 	/**

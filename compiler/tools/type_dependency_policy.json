@@ -16794,6 +16794,13 @@
                     }
                 ],
                 [
+                    "carrier_storage::direct_slot",
+                    "hint",
+                    {
+                        "carrier_type_definition": 1
+                    }
+                ],
+                [
                     "carrier_storage::of",
                     "instanceof",
                     {
@@ -17527,7 +17534,7 @@
                     "Lowered_Declarations::union_storage",
                     "name",
                     {
-                        "bool": 2
+                        "bool": 1
                     }
                 ],
                 [

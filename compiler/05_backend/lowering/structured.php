@@ -49,6 +49,16 @@ class lowered_slot_layout
 	}
 
 	/** STATIC METHODS */
+	public static function narrow_bits(string $slot): ?int /** uint8 */
+	{
+		return in_array($slot, lowered_layout::NARROW_WORDS, true) ? self::width($slot) * 8 : null;
+	}
+
+	public static function fixed_extent(string $slot): ?int /** uint32 */
+	{
+		return preg_match('/^bytes_([0-9]+)$/D', $slot, $size) ? (int)$size[1] : null;
+	}
+
 	/**
 	 * Compose the frame slot from the same words and canonical text used by the inline layout.
 	 * @param list<string> $fields Lowered field types in declaration order.
@@ -57,13 +67,19 @@ class lowered_slot_layout
 	{
 		$layout = new physical_layout_builder();
 		foreach ($fields as $field) {
-			match ($field) {
-				'i64', 'f64' => $layout->append(8, 8),
-				'string' => $layout->append(self::TEXT_STRIDE, self::TEXT_ALIGNMENT),
-				default => throw new \LogicException("Unqualified cooperative record field $field"),
-			};
+			if (!in_array($field, ['i64', 'f64', 'string'], true)) throw new \LogicException("Unqualified cooperative record field $field");
+			$slot = self::scalar_geometry($field);
+			$layout->append($slot->stride, $slot->alignment);
 		}
 		return new self($layout->geometry());
+	}
+
+	/** Direct fields and descriptor copies share the same natural size and alignment. */
+	public static function scalar_geometry(string $word): physical_geometry
+	{
+		if ($word === 'string') return new physical_geometry(self::TEXT_STRIDE, self::TEXT_ALIGNMENT);
+		$width = $word === 'bool' ? 1 : self::width($word);
+		return new physical_geometry($width, $width);
 	}
 
 	public static function width(string $word): int

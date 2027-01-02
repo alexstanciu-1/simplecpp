@@ -49,4 +49,13 @@ if ($renderer->requirements === $unit->requirements || $unit->requirements->all(
 reject_publication(fn() => $renderer->render($unit, 'main.phs'), 'Expected a fresh LLVM unit renderer');
 $prepared->files['main.phs']->begin_preparation();
 reject_publication(fn() => $publication->finish(), 'Source preparation is not complete');
+
+// A backing choice constrains the semantic value range while physical tags can compact independently.
+foreach ([['', 0, 255, 'uint8'], ['', 0, 256, 'uint16'], ['', -129, 127, 'int16'],
+	[':int', 0, 1, 'uint8'], [':string', '"x"', '"y"', 'uint8']] as [$suffix, $a, $b, $expected]) {
+	$source = "enum Kind$suffix { case A=$a; case B=$b; } return 0;";
+	$entry = (new Source_Frontend())->prepare(new source_file('range.phs', $source, flavor::php), new entry_target(31));
+	$type = $entry->file->declarations['class:Kind']->definition;
+	if ($type->storage()->name !== $expected) throw new \RuntimeException("Expected $expected tag for $source");
+}
 echo "Stage publication checks passed\n";

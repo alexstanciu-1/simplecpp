@@ -16,7 +16,7 @@ final class enum_type_links
 	public ?\WeakReference $try_from_value = null;
 }
 
-/** Nominal enum identity; storage and backing facts are shared by every occurrence of this declaration. */
+/** Nominal enum identity; case ranges and backing facts are shared by every occurrence of this declaration. */
 final class enum_type_definition extends type_definition implements nullable_provider
 {
 	use copyable_value_type;
@@ -50,8 +50,12 @@ final class enum_type_definition extends type_definition implements nullable_pro
 	/** PREP FACTS */
 	/** Prepared fact: null until all cases validate. The source backing can differ from compact native storage. */
 	private ?type_definition $backing = null;
-	/** Prepared fact: canonical native storage; null until validation succeeds. */
-	private ?type_definition $storage = null;
+	/** Prepared fact: validated minimum, including ordinal positions for text. Read only after backing settles. */
+	private int $minimum /** int64 */;
+	/** Prepared fact: upper bound of all validated case values or text ordinals. */
+	private int $maximum /** int64 */;
+	/** Prepared fact: an explicit integer width constrains every physical use of this declaration. */
+	private bool $fixed_width;
 	/** Prepared fact: immutable enum_value signature, published at the declaration gate before body readers. */
 	private ?runtime_function $value_function = null;
 	/** Prepared fact: immutable case-name binding; shared across call sites. */
@@ -83,13 +87,13 @@ final class enum_type_definition extends type_definition implements nullable_pro
 
 	public function storage(): type_definition
 	{
-		return $this->storage ?? throw new \LogicException('Enum storage is not prepared');
+		$backing = $this->backing();
+		return Physical_Storage::enum_storage($backing, $this->fixed_width, $this->minimum, $this->maximum);
 	}
 
 	/** Publish canonical references and immutable helper signatures after every case succeeds. */
-	public function settle(type_definition $backing, type_definition $storage): void
+	public function settle(type_definition $backing, bool $fixed_width, int $minimum /** int64 */, int $maximum /** int64 */): void
 	{
-		$this->backing = $backing;
 		$this->value_function = new runtime_function('enum_value', [$this], $backing,
 			$backing->scalar_kind() === value_kind::string ? 'scpp_enum_value_' . Cpp_Identifier::qualified_path($this->name)
 				: 'static_cast<' . $backing->cpp_type() . '>', $backing->cpp_headers()[0]);
@@ -98,22 +102,27 @@ final class enum_type_definition extends type_definition implements nullable_pro
 		$links->try_from_value = null;
 		$this->name_function = new runtime_function('enum_name', [$this], type_string::instance(),
 			'scpp_enum_name_' . Cpp_Identifier::qualified_path($this->name), type_string::instance()->cpp_headers()[0]);
-		$this->storage = $storage;
+		$this->fixed_width = $fixed_width;
+		$this->minimum = $minimum;
+		$this->maximum = $maximum;
+		$this->backing = $backing;
 	}
 
 	public function constant_dispatch(): ?constant_dispatch
 	{
-		return $this->storage()->constant_dispatch() === constant_dispatch::integer_switch ? constant_dispatch::enum_switch : null;
+		// Every accepted backing has distinct signed-word values or dense text ordinals.
+		$this->backing();
+		return constant_dispatch::enum_switch;
 	}
 
 	public function invalidate_storage(): void
 	{
-		$this->storage = null;
+		$this->backing = null;
 	}
 
 	public function prepared(): bool
 	{
-		return $this->storage !== null;
+		return $this->backing !== null;
 	}
 
 	/** Signed-word-backed cases can initialize namespace storage without ownership work. */

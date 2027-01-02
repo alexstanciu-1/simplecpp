@@ -192,13 +192,20 @@ enum carrier_storage
 	 * A direct slot stores either the split value or the managed nullable text itself.
 	 * Stage 3: preserve split and managed layouts when sharing carrier operations.
 	 */
+	#[Migrated('M02')]
 	#[Action('carrier_storage')]
 	#[Consumes(Contract::SEMANTIC_TYPE)]
 	#[Produces(Contract::PHYSICAL_TYPE)]
 	public static function direct_name(type_definition $type): ?string
 	{
 		if (!$type instanceof carrier_type_definition) return null;
-		return match (self::of($type)) {
+		return self::of($type)?->direct_slot($type);
+	}
+
+	/** Reuse the selected representation when publishing the carrier descriptor. */
+	public function direct_slot(carrier_type_definition $type): ?string
+	{
+		return match ($this) {
 			self::nullable_text => 'nullable_string',
 			self::split => self::word_layout($type),
 			default => null,
@@ -263,7 +270,7 @@ final class lowered_carrier_descriptor
 	public function __construct(carrier_type_definition $type)
 	{
 		$this->storage = carrier_storage::of($type);
-		$this->direct = carrier_storage::direct_name($type);
+		$this->direct = $this->storage?->direct_slot($type);
 		$this->aggregate = $this->storage === carrier_storage::aggregate ? Lowered_Declarations::optional_record_name($type) : null;
 		$this->native_input = match ($this->direct) {
 			'ir_nullable_bool_t' => 'nullable_bool_t',
