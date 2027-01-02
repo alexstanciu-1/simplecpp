@@ -437,6 +437,13 @@ final class ast_generic_record_declaration extends ast_record_declaration
 			|| $this->root()->source()->path !== $previous->root()->source()->path
 			|| !$this->root()->same_import_bindings($previous->root())
 			|| $this->contract_syntax() !== $previous->contract_syntax()) return false;
+		// Publication precedes role binding. Compare the selected owner's grants before reusing its layout identity.
+		$types = $this->root()->type_availability;
+		$prior = $previous->root()->type_availability;
+		$family = $types->source_collection;
+		if ($family !== $prior->source_collection || ($family !== null
+			&& (($types->collection_access[$family] ?? null) !== ($prior->collection_access[$family] ?? null)
+				|| ($types->collection_projections[$family] ?? null) !== ($prior->collection_projections[$family] ?? null)))) return false;
 		$this->abstract_arguments = $previous->abstract_arguments;
 		$this->specializations = $previous->specializations;
 		$this->weak_caches = $previous->weak_caches;

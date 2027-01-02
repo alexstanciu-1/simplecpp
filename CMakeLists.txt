@@ -586,7 +586,10 @@ if(BUILD_TESTING)
   add_test(NAME compiler_physical_description COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_description.php)
   add_test(NAME compiler_physical_nullable_storage COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_nullable_storage.php)
   add_test(NAME compiler_physical_abi COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_abi.php)
-  add_test(NAME compiler_physical_descriptors COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_descriptors.php)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_physical_descriptors COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_descriptors.php ${runtime2_sdk}/current/compiler)
+  endif()
   add_test(NAME compiler_physical_resolver COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_resolver.php)
   add_test(NAME compiler_stage_boundaries COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/stage_boundaries.py)
@@ -716,10 +719,20 @@ if(BUILD_TESTING)
     add_test(NAME compiler_shared_owner_arguments_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_owner_arguments.py
       --sdk ${runtime2_sdk}/current --case extracted --mode shared)
+    foreach(case context composition invalid)
+      add_test(NAME compiler_phase_b_${case}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/differential.py ${runtime2_sdk}/current ${case})
+    endforeach()
+    add_test(NAME compiler_phase_b_grant_edits_llvm2 COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/grant_edits.php ${runtime2_sdk}/current)
     foreach(case adapter_managed adapter_element adapter_forwarding)
       add_test(NAME compiler_phase_b_${case}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/${case}.py ${runtime2_sdk}/current)
     endforeach()
+    add_test(NAME compiler_phase_b_physical_calls COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/physical_calls.php)
+    add_test(NAME compiler_phase_b_environment_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/closure_lifetime.py ${runtime2_sdk}/current vector)
     add_test(NAME compiler_phase_b_adapter_binding COMMAND ${PHP_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/adapter_binding.php)
     add_test(NAME compiler_phase_b_carrier_binding COMMAND ${PHP_EXECUTABLE}
@@ -2310,7 +2323,27 @@ if(BUILD_TESTING)
           ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/fixed_frame.py ${runtime2_sdk}/current --${layout})
         set_tests_properties(compiler_phase_b_fixed_${layout}_llvm2 PROPERTIES LABELS on_demand)
       endforeach()
-      foreach(check adapter_arguments fixed_frame frame_lifetime frame_backing carrier_lifetime carrier_edits carrier_inference carrier_choices checked_generic nullable_integer carrier_constraints integer_carriers borrows borrow_binders ownership indexed owner_safety boundaries controls traversal traversal_counts)
+      foreach(case scalar owner throw vector composed borrow partial)
+        foreach(mode shared ordinary specialized)
+          if((case STREQUAL "borrow" OR case STREQUAL "partial") AND NOT mode STREQUAL "shared")
+            continue()
+          endif()
+          add_test(NAME compiler_phase_b_escape_${case}_${mode}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/closure_lifetime.py ${runtime2_sdk}/current ${case} --mode ${mode})
+          set_tests_properties(compiler_phase_b_escape_${case}_${mode}_llvm2 PROPERTIES LABELS on_demand)
+        endforeach()
+      endforeach()
+      foreach(mode direct relay)
+        set(forward_option)
+        if(mode STREQUAL "relay")
+          set(forward_option --forward)
+        endif()
+        add_test(NAME compiler_phase_b_installed_${mode}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+          ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/installed_copy.py ${runtime2_sdk}/current
+          struct class nested vector hash container negative ${forward_option})
+        set_tests_properties(compiler_phase_b_installed_${mode}_llvm2 PROPERTIES LABELS on_demand)
+      endforeach()
+      foreach(check session installed_ranges collection_identity adapter_arguments fixed_frame frame_lifetime frame_backing carrier_lifetime carrier_edits carrier_inference carrier_choices checked_generic nullable_integer carrier_constraints integer_carriers borrows borrow_binders ownership indexed owner_safety boundaries controls traversal traversal_counts)
         add_test(NAME compiler_phase_b_${check}_matrix_llvm2 COMMAND ${Python3_EXECUTABLE} -B
           ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/${check}.py ${runtime2_sdk}/current)
         set_tests_properties(compiler_phase_b_${check}_matrix_llvm2 PROPERTIES LABELS on_demand)

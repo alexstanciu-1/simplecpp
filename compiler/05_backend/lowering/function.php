@@ -939,7 +939,7 @@ final class Scalar_Function_Lowering
 				&& in_array($statement->initialization() & value_conversion::OPERATION_MASK, [value_conversion::decimal_text, value_conversion::decimal_literal], true)) {
 				$this->initialize($statement, $this->from_string($statement->type_def(), $statement->initializer, $statement->initialization()));
 			} elseif ($statement::class === ast_local_declaration::class && $statement->type_def()->signed_word_scalar()
-				&& self::word_scalar($statement->initializer->type_def())
+				&& (self::word_scalar($statement->initializer->type_def()) || $this->integer_element($statement->initializer->type_def()))
 				&& in_array($statement->initialization(), [value_conversion::boolean_integer, value_conversion::integer_widen, value_conversion::integer_proven,
 					value_conversion::floating_integer_proven, value_conversion::floating_integer_checked], true)) {
 				$this->initialize($statement, $this->word_operand($statement->type_def(), $statement->initializer, $statement->initialization()));

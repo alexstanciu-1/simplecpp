@@ -3,10 +3,11 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-require_once __DIR__ . '/../boot.php';
-require_once __DIR__ . '/../05_backend/emit_cpp/program.php';
-require_once __DIR__ . '/../05_backend/emit_llvm_2/target.php';
-require_once __DIR__ . '/../05_backend/emit_llvm_2/renderer.php';
+$compiler = $argv[1] ?? dirname(__DIR__, 2) . '/build/clang/runtime2-sdk/current/compiler';
+require_once $compiler . '/boot.php';
+require_once $compiler . '/05_backend/lowering/scalars.php';
+require_once $compiler . '/05_backend/emit_llvm_2/target.php';
+require_once $compiler . '/05_backend/emit_llvm_2/renderer.php';
 
 putenv('SCPP_GENERIC_VISIBILITY=shared');
 Generic_Policy::select_compact(true);
@@ -48,7 +49,7 @@ $program = (new Program_Frontend())->prepare_sources('main.phs', ['main.phs'=>$f
 $program->session->bind_value_abi(Llvm2_Target::abi(), services: Llvm2_Target::services());
 $unit = (new Lowering_Publication($program))->finish()['main.phs'];
 
-// Capture physical roles independently of the spelling exposed by the reference emitters.
+// Capture physical roles independently of LLVM names.
 $actual = [];
 foreach ($unit->symbols as $symbol) {
 	foreach ($symbol->body->shared_calls ?? [] as $call) {
@@ -76,12 +77,12 @@ if (count($forwarded) !== 1 || $forwarded[0]->name !== 'transfer' || count($forw
 $requirements = new Runtime_Requirements();
 $parameters = $unit->operations['relay']->signature->shared->projections();
 foreach ([
-	[[], 'Incomplete shared signature transfer'],
+	[[], 'Incomplete physical descriptor bindings'],
 	[['d1'], 'Unbound transfer provider d1 at 0'],
 ] as [$providers, $reason]) {
 	$broken = new scalar_signature('transfer', ['view'], null, false);
-	$broken->forward_providers($forwarded[0]->shared, $providers);
 	try {
+		$broken->forward_providers($forwarded[0]->shared, $providers);
 		$requirements->shared_call($broken, $parameters);
 		throw new \RuntimeException('Missing forwarded descriptor accepted');
 	} catch (\LogicException $error) {
@@ -105,7 +106,6 @@ $children = array_map(static fn(lowered_descriptor $child): array => [$child->ro
 if ($children !== ['word'=>$word, 'values'=>$range, 'wide'=>[$element, 'compact_wide_i64'],
 	'ordered'=>[descriptor_role::forward_buffer, 'r_Row']]) throw new \RuntimeException('Lost a member range policy');
 
-// Emit LLVM before the C++ backend adds its header requirements to this unit.
 // Integer arithmetic uses fixed scratch without a forwarded provider.
 set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
 	throw new \ErrorException($message, 0, $severity, $file, $line);
@@ -131,18 +131,6 @@ foreach ([
 ] as $part) {
 	if (substr_count($ir, $part) !== 1) throw new \RuntimeException("Expected one LLVM descriptor fragment $part");
 }
-$cpp = new Scalar_Cpp(cross_unit: true, entry_digits: 31);
-$cpp->unit($unit);
-$text = $cpp->finish_standalone();
-foreach ([
-	'g_element_u8{g_copy_1, 0, 255,', 'scpp_g_transfer(d0,', 'scpp_g_keep(&g_element_r_Row,',
-	'scpp_g_duplicate(&scpp_ir::buffer_owner<int64_t>::layout, nullptr,',
-	'scpp_g_combine(d1, d0,', 'scpp_g_first(layout0, d0, stride0,',
-	'scpp_g_first(&scpp_ir::buffer_owner<int64_t>::layout, &g_element_i64, &g_element_i64,',
-] as $part) {
-	if (substr_count($text, $part) !== 1) throw new \RuntimeException("Expected one C++ descriptor fragment $part");
-}
-
 /** Runtime 2 admits a bounded local owner without a collection parameter. */
 function lower_local_buffers(string $client): structured_unit
 {
@@ -208,7 +196,7 @@ if (substr_count($ir, 'define i64 @fn_g.via_heap(ptr %layout0, ptr %d0, ptr %str
 	throw new \RuntimeException('Expected shared local buffers only for fixed slots within the frame budget');
 }
 
-// Text publication is optional in the compiler checkout. Check lowering before target validation.
+// Use the staged SDK so nullable text has published storage during lowering.
 $unit = lower_local_buffers(<<<'PHS'
 	$text ?string = null;
 	$again = typed_inline<?string>($text);

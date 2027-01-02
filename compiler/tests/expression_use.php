@@ -190,7 +190,9 @@ foreach ([false, true] as $repeat) {
 	check_use($return->value->type_def() === $borrow->condition->type_def() && $entry->body()->expression_visits === $visits,
 		'Repeated preparation changed the read type or visit count');
 }
-reject_use('$x = 1; $items vector<int> = [2]; edit(true ? $x : $items[0]);', 'reference argument requires stable');
+// The selected word slot supports a scoped reference even though it cannot lend an unrestricted address.
+prepare_use('$x = 1; $items vector<int> = [2]; edit(true ? $x : $items[0]);');
+reject_use('$x = 1; $items hash<int,string> = ["k"=>2]; edit(true ? $x : $items["k"]);', 'reference argument requires');
 reject_use('$x = 1; (true ? $x : val()) = 3;', 'writable destination');
 
 foreach (expression_use::cases() as $use) {

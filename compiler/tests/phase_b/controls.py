@@ -20,6 +20,8 @@ echo lookup<string>($table,"key");
 
 
 def main(sdk: Path) -> None:
+    reject_case(sdk, "function add<T,U>(T $x,U $y):int where T:Integer,U:Integer {return $x+$y;}",
+                "Unsupported binary operands")
     reject_case(sdk, INVALID_KEY, 'must satisfy HashKey: K (missing hash key policy)')
     ir = run_case(sdk, FORWARD, '4|260')
     for name in ('twice', 'relay'):

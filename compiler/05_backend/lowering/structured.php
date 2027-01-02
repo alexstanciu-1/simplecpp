@@ -285,10 +285,14 @@ final class structured_unit
 	{
 		if ($contract !== null && $contract !== $body->signature) throw new \LogicException('Mismatched physical signature');
 		if (!isset($body->return_kind)) throw new \LogicException('Unfinished physical body');
+		foreach ($body->signatures as $entry) $entry->validate_transport();
+		$parameters = $body->signature->shared ? $body->signature->projections : $body->lexical_projections;
 		foreach ($body->shared_calls as $call) {
 			if ($call->shared === null || count($call->bindings) !== count($call->projections)) {
 				throw new \LogicException('Incomplete physical descriptor bindings');
 			}
+			$call->validate_transport();
+			$this->requirements->shared_call($call, $parameters);
 			if (array_keys($call->specializations) !== array_keys($call->shared->specializations))
 				throw new \LogicException('Mismatched specialized target order');
 			foreach ($call->specializations as $key => $place) {
@@ -297,13 +301,17 @@ final class structured_unit
 					foreach (array_values($body->signature->shared->specializations) as $index => $source) {
 						if ($place->name === "adapter$index" && $source->name === $requirement->name
 							&& $source->inputs === $requirement->inputs && $source->transport === $requirement->transport
-							&& $source->strings === $requirement->strings) continue 2;
+							&& $source->strings === $requirement->strings) {
+							$call->validate_target($key, $source->key());
+							continue 2;
+						}
 					}
 					throw new \LogicException('Unbound forwarded adapter');
 				}
 				$entry = $body->signatures[$place->name] ?? null;
 				if ($place->type !== 'function' || !$entry || $entry->shared || $entry->void || $entry->async)
 					throw new \LogicException('Unbound specialized definition');
+				$call->validate_target($key, $entry->name);
 				if ($requirement->transport === adapter_transport::element) {
 					$width = $call->adapter_widths[$key] ?? null;
 					if ($entry->inputs !== ['value'] || $entry->output !== ($width ? 'i64' : 'string')
@@ -327,7 +335,6 @@ final class structured_unit
 		$parameters = $body->shared_calls ? ($body->signature->shared ? $body->signature->projections : $body->lexical_projections) : [];
 		$layouts_interned = false;
 		foreach ($body->shared_calls as $call) {
-			$this->requirements->shared_call($call, $parameters);
 			if ($this->visibility?->inline_call($call->forwarded ? $body->signature->shared : null, $call->shared)) {
 				$this->inline_calls[spl_object_id($body)][spl_object_id($call)] = true;
 			}

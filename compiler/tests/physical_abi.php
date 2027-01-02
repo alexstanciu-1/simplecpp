@@ -22,7 +22,7 @@ $measure = function (lowered_layout $record, ?lowered_layout $child = null): low
 	if ($child !== null) $this->records[$child->name] = $child;
 	$bindings = new Physical_Elements();
 	$bindings->layouts($this->records);
-	$this->elements = $bindings->slots;
+	$this->elements = $bindings;
 	return $this->geometry($record->name);
 };
 $actual->require_range($layouts, type: $type);

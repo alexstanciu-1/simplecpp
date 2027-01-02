@@ -106,7 +106,7 @@ final class generic_call_edge
 		$this->closed = $call instanceof generic_call_binding && $call->closed();
 		$this->binding = Generic_Policy::projected_locals() && $call instanceof generic_call_binding ? $call : null;
 		$this->target = $call instanceof generic_call_binding ? $call->name()
-			: ($call->generic_method_origin ?? $call->generic_origin)->name();
+			: ($call->generic_method_origin ?? $call->generic_origin)->name(shared: true);
 		$header = $call instanceof generic_call_binding ? $call->generic_family->declaration() : $call;
 		foreach ($site->arguments as $i => $argument) {
 			if (!$argument instanceof ast_name_expression || !Collection_Roles::mask($argument->type_def())) continue;

@@ -276,6 +276,16 @@ final class scalar_instruction implements lowered_operation
 		if (($op === scalar_opcode::call) && ($callee === null)) {
 			throw new \LogicException('Missing physical call signature');
 		}
+		if ($op === scalar_opcode::call) {
+			if (!array_is_list($arguments) || count($arguments) !== count($callee->input_sources))
+				throw new \LogicException('Mismatched physical operand count');
+			foreach ($callee->address_inputs as $index => $address) {
+				if ($address && is_int($arguments[$index] ?? 0)) throw new \LogicException('Missing physical input address');
+			}
+			if ($result === '' && ($callee->result_transport === physical_result_transport::indirect
+				|| $callee->result_transport === physical_result_transport::compact_indirect || $callee->direct_task_staging()))
+				throw new \LogicException('Missing indirect result operand');
+		}
 		if (($op === scalar_opcode::call) && ($indirect !== null))
 		{
 			if ($callee->shared) {
@@ -607,6 +617,18 @@ final class scalar_signature
 	public private(set) ?scalar_place $fresh_result = null;
 	/** @var list<?lowered_descriptor> Optional providers retain their position even when absent. */
 	public private(set) array $bindings = [];
+	/** @var array<string,?string> Resolved provider identities by demand before positional delivery. */
+	private array $providers = [];
+	/** @var list<string> Value, borrow and snapshot modes selected for this binding. */
+	private array $modes;
+	/** @var list<array{int|string,?string}> Direct source and hidden parameter mapping. */
+	private array $sources;
+	/** @var array{string,bool,bool,?string} Shared result payload and ownership before call-site placement. */
+	private array $delivery;
+	/** @var array<string,string> The enclosing requirement key or direct definition selected at substitution. */
+	private array $targets = [];
+	/** @var array<string,array{int,bool}> Concrete element adapter representation by demand. */
+	private array $widths = [];
 	/** @var array<int,string> Physical callback adapters by input position. */
 	public private(set) array $adapters = [];
 	/** The enclosing symbolic body handles argument delivery. Each provider has its own binding. */
@@ -636,8 +658,9 @@ final class scalar_signature
 		public private(set) bool $staged_task_owner = false, public private(set) bool $staged_task_collection = false, bool $authored_int_pack = false)
 	{
 		$this->name = $name;
-		$this->inputs = $inputs;
+		$this->modes = $this->inputs = $inputs;
 		foreach (array_keys($inputs) as $position) $this->input_sources[] = [$position, null];
+		$this->sources = $this->input_sources;
 		$this->return_origin = $return_origin;
 		$this->void = $void;
 		$this->parameter_types = $parameter_types;
@@ -679,6 +702,7 @@ final class scalar_signature
 			if ($extra < 0 || $extra > 2) throw new \LogicException('Unmapped ordinary parameter');
 			if ($extra === 2) $this->input_sources[$count] = ['control', null];
 			if ($extra) $this->input_sources[$count + $extra - 1] = ['this', null];
+			$this->sources = $this->input_sources;
 			return;
 		}
 		$omitted = array_fill(0, $count, 'no projected place');
@@ -713,6 +737,7 @@ final class scalar_signature
 			if ($index < 0 || $index >= $arity) throw new \LogicException('Missing closure reference input');
 			$this->input_sources[$arity + $captures + $i] = ['destination', (string)$index];
 		}
+		$this->sources = $this->input_sources;
 	}
 
 	/** Bind fresh result construction to the supplied slot, cloning the projection before changing it. */
@@ -808,16 +833,77 @@ final class scalar_signature
 		$this->forwarded = true;
 		$this->bindings = array_map(static fn(string|lowered_descriptor|null $provider): ?lowered_descriptor =>
 			$provider === null ? null : lowered_descriptor::operand($provider), $providers);
+		$this->index_providers();
+	}
+
+	/** Keep the resolved demand independent of the operand order used by the encoder. */
+	private function index_providers(): void
+	{
+		if (count($this->projections) !== count($this->bindings)) throw new \LogicException('Incomplete physical descriptor bindings');
+		$this->providers = array_combine(array_keys($this->projections), array_map(
+			static fn(?lowered_descriptor $provider): ?string => $provider?->name, $this->bindings));
+		$this->delivery = [$this->output, $this->void, $this->managed_output, $this->owner_result_payload];
+	}
+
+	/** Check the selected delivery independently of the encoded operand list. */
+	public function validate_transport(): void
+	{
+		if ($this->result_transport !== physical_result_transport::select($this))
+			throw new \LogicException('Mismatched physical result transport');
+		if (count($this->inputs) !== count($this->address_inputs) || count($this->inputs) !== count($this->input_sources))
+			throw new \LogicException('Mismatched physical input count');
+		foreach ($this->inputs as $index => $mode) {
+			if (($this->address_inputs[$index] ?? null) !== ($this->shared !== null || $this->address_input($index)))
+				throw new \LogicException('Mismatched physical input address');
+		}
+		if ($this->inputs !== $this->modes) throw new \LogicException('Mismatched physical input ownership');
+		if ($this->input_sources !== ($this->shared?->record?->places ?? $this->sources))
+			throw new \LogicException('Mismatched physical source mapping');
+		if (!$this->shared) return;
+		$plan = $this->shared;
+		if (count($plan->inputs) !== count($this->inputs)) throw new \LogicException('Mismatched shared arity');
+		if ($this->delivery !== [$this->output, $this->void, $this->managed_output, $this->owner_result_payload])
+			throw new \LogicException('Mismatched physical result ownership');
+		$demands = $plan->projections();
+		if (array_keys($this->projections) !== array_keys($demands) || $this->projections != $demands)
+			throw new \LogicException('Mismatched physical projection order');
+		if (array_keys($this->providers) !== array_keys($demands) || !array_is_list($this->bindings))
+			throw new \LogicException('Mismatched physical provider order');
+		foreach (array_keys($demands) as $index => $name) {
+			$provider = $this->bindings[$index];
+			if ($this->providers[$name] !== $provider?->name)
+				throw new \LogicException('Mismatched physical provider identity');
+			if ($provider?->delivery !== null || $provider?->scratch !== null)
+				throw new \LogicException('Premature descriptor delivery');
+		}
+		if (array_keys($this->widths) !== array_keys($this->adapter_widths))
+			throw new \LogicException('Mismatched specialized target width');
+		if ($this->fresh_result && $this->fresh_result->type !== $this->output)
+			throw new \LogicException('Mismatched fresh result storage');
+	}
+
+	/** Forwarded binders may be substituted in a different order than their callee. */
+	public function validate_target(string $key, string $identity): void
+	{
+		if (($this->targets[$key] ?? null) !== $identity) throw new \LogicException('Mismatched specialized target identity');
+		$width = $this->adapter_widths[$key] ?? null;
+		if (($this->widths[$key] ?? null) !== ($width ? [$width->bits, $width->signed] : null))
+			throw new \LogicException('Mismatched specialized target width');
 	}
 
 	/** A shared signature can be reused by several invocations at the same binding. */
-	public function add_specialization(typed_adapter_requirement $requirement, scalar_place $target, ?lowered_integer_width $width = null): void
+	public function add_specialization(typed_adapter_requirement $requirement, scalar_place $target, ?lowered_integer_width $width = null,
+		?typed_adapter_requirement $mapped = null): void
 	{
 		$key = $requirement->key();
 		if (isset($this->specializations[$key]) && $this->specializations[$key] != $target)
 			throw new \LogicException('Conflicting specialized targets');
 		$this->specializations[$key] = $target;
-		if ($width) $this->adapter_widths[$key] = $width;
+		$this->targets[$key] = $mapped?->key() ?? $target->name;
+		if ($width) {
+			$this->widths[$key] = [$width->bits, $width->signed];
+			$this->adapter_widths[$key] = $width;
+		}
 	}
 
 	public function forward_element(shared_generic_plan $plan): void
@@ -901,6 +987,7 @@ final class scalar_signature
 				$bound->bindings[$position] = new lowered_descriptor(descriptor_role::element, 'i64');
 			}
 		}
+		if ($bound !== $this) $bound->index_providers();
 		return $bound;
 	}
 
@@ -912,6 +999,7 @@ final class scalar_signature
 		}
 	}
 
+	/** Resolve each provider in projection order and retain the binding for validation. */
 	private function bind_providers(shared_generic_plan $plan, ast_function_declaration|generic_call_binding $header,
 		?type_definition $forward_element = null): void
 	{
@@ -920,6 +1008,7 @@ final class scalar_signature
 			$forward = $reference->kind === generic_projection::buffer && $type === $forward_element;
 			$this->bind_projection(projection_binding::resolve(Generic_Requirements::bind($plan, $reference, $type), $forward));
 		}
+		$this->index_providers();
 	}
 
 	/** Apply only the result facts carried by this projection. Other providers may follow it. */
@@ -1127,7 +1216,8 @@ final class scalar_function implements Physical_Plan
 	/** @param array<string,physical_projection> $lexical_projections */
 	public function __construct(scalar_signature $signature,
 		public private(set) array $lexical_projections /** map<string,physical_projection> */ = [],
-		public private(set) ?record_projection $lexical_storage = null)
+		public private(set) ?record_projection $lexical_storage = null,
+		public private(set) ?scalar_place $projection_source = null)
 	{
 		$this->signature = $signature;
 	}
@@ -1242,6 +1332,9 @@ final class scalar_function implements Physical_Plan
 		$step = new scalar_instruction($op, $result, $arguments, $callee, $indirect, $drop,
 			($op === scalar_opcode::call) && isset($this->staged_storage[$result]), $width);
 		if ($callee?->shared !== null) {
+			if ($callee->uses_element_result() && ($callee->void !== ($destination === null)
+				|| ($callee->fresh_result && $callee->fresh_result !== $destination)))
+				throw new \LogicException('Mismatched hidden result operand');
 			$this->bind_shared_callbacks($step);
 			$this->shared_calls[] = $callee;
 		}

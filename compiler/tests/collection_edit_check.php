@@ -13,7 +13,8 @@ if ($sdk) {
 	require "$sdk/compiler/host/llvm_build.php";
 	require "$sdk/compiler/host/library.php";
 	$facts = "$sdk/compiler/metadata/linux-x86_64.json";
-	$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O0']], default_collections: true);
+	$config = native_toolchain_configuration::scalar_target(['cxx'=>'clang', 'flags'=>['-O0'],
+		'runtime_sources'=>$runtime_sources ?? []], default_collections: !isset($runtime_sources));
 	$config->bind_sdk($facts, "$work/native");
 	$target = Native_Target::load($facts);
 }
@@ -21,6 +22,7 @@ $app = "$work/app";
 mkdir($app);
 $module = ['name'=>'app', 'entry'=>'main.phs', 'general_api'=>true, 'sources'=>['types.phs', 'main.phs']];
 if (isset($runtime_modules)) $module['dependencies']['runtime']['modules'] = $runtime_modules;
+if (isset($installed_dependencies)) $module['dependencies'] = $installed_dependencies;
 file_put_contents("$app/module.json", json_encode($module, JSON_THROW_ON_ERROR));
 $compile = static function (Incremental_Project $project, string $out) use ($app, $sdk, $config, $facts): array {
 	if (!$sdk) return $project->run();
@@ -37,6 +39,7 @@ $resident = new Incremental_Project($app, $out, $target);
 $last = $caller = null;
 $stamp = time();
 foreach ($changes as $i => [$model, $body, $expected]) {
+	if (isset($before_edit)) $before_edit($i);
 	foreach (['types'=>$model, 'main'=>$body] as $name => $text) {
 		$file = "$app/$name.phs";
 		if (is_file($file) && file_get_contents($file) === $text) continue;

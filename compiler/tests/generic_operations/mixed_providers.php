@@ -51,9 +51,12 @@ if (($delivery->delivery_element !== 'd1') || $delivery->staged_result || !$copy
 	|| ($copy->delivery_element !== null) || $replace->staged_result) {
 	throw new \RuntimeException('Incorrect projected delivery or rollback');
 }
+$staged = lowered_element::transfer($acquisitions, physical_operation::acquire, $stage, $source, 'read1');
+if (!$staged->staged_result || $staged->delivery_element !== 'd1')
+	throw new \RuntimeException('Staged delivery lost its acquisition or companion');
 try {
-	lowered_element::transfer($acquisitions, physical_operation::acquire, $stage, $source, 'read1');
-	throw new \RuntimeException('Delivery callback accepted a staged acquisition');
+	lowered_element::transfer($acquisitions, physical_operation::replace, $stage, $source, 'read1');
+	throw new \RuntimeException('Delivery callback accepted replacement');
 }
 catch (\LogicException $failure) {
 	if ($failure->getMessage() !== 'Unqualified projected delivery') throw $failure;

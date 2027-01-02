@@ -86,7 +86,7 @@ trait Signature_Requirements
 			}
 			$this->record->reserve_snapshots($places, $this->scratch->staged_iteration && $fn->return_type_def()->return_behavior() === return_behavior::no_value);
 			$index = array_search($fn->return_type_def(), $this->binders, true);
-			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(), array_fill(0, count($this->record->places), 0),
+			return new shared_generic_plan(($fn->generic_method_origin ?? $fn)->name(shared: true), array_fill(0, count($this->record->places), 0),
 				is_int($index) ? $index : null, $worker, [], edges: $this->edges, cost: $this->cost, replacement: $this->replacement, writes: $writes, destinations: $destinations,
 				collection: match (true) {
 					$table => generic_collection_projection::table,

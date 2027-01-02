@@ -283,7 +283,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public function name(): string
 	{
 		$fn = $this->generic_family->declaration();
-		return ($fn->generic_method_origin ?? $fn)->name();
+		return ($fn->generic_method_origin ?? $fn)->name(shared: true);
 	}
 
 	public function parameter_type(int $index): type_definition
@@ -1177,7 +1177,7 @@ final class Generic_Record_Methods
 		$result = [];
 		foreach ($this->templates as $key => $_) {
 			$method = $this->methods[$key]->target->declaration();
-			$result[$method->generic_method_origin->name()] = $method;
+			$result[$method->generic_method_origin->name(shared: true)] = $method;
 		}
 		return $result;
 	}

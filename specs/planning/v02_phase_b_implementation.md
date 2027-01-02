@@ -50,68 +50,68 @@ The reviewed Phase B requirements supply the identifiers and source rules. Only 
 
 | ID | Source rule | Disposition |
 |---|---|---|
-| B01.A | Adding an unused generic parameter to an eligible function preserves concrete behavior. | Open |
-| B01.B | Concrete operations remain independent of unrelated generic work in the same body. | Open |
-| B01.C | Determine legality locally from concrete facts or declared and derived capabilities, even for an uncalled body. | Open |
-| B02.A | Two operands of the same Integer binder calculate in T for addition. Restore its width before any enclosing conversion. | Open |
-| B02.B | Adding T and the canonical int word in either order calculates in int. Apply the declared return or destination conversion afterwards. | Open |
-| B02.C | Independent Integer binders provide no common addition domain. | Open |
-| B02.D | Propagate conversion requirements through generic forwarding. | Open |
-| B03.A | Use known concrete representations inside generic functions. | Open |
-| B03.B | Select the implementation per operation and operand, including mixed expressions. | Open |
-| B03.C | Apply the same rule to collection access, result delivery and lifetime. | Open |
-| B04.A | Use common semantic preparation for ordinary, shared and mixed bodies. | Open |
-| B04.B | Prepare each unchanged generic body once while its semantic dependencies remain valid. | Open |
-| B04.C | Propagate transitive requirements through recorded dependencies and binder mappings. | Open |
-| B04.D | Settle the physical convention from recorded occurrences without a second semantic traversal. | Open |
-| B05.A | Preserve written argument order while binding named arguments and defaults to declared parameters. | Open |
-| B05.B | Represent an omitted physical input explicitly. | Open |
-| B05.C | Preserve evaluation and lifetime for unused arguments. | Open |
-| B05.D | Forward values and their required descriptors according to the callee's binder mapping. | Open |
-| B05.E | Allow one source parameter to supply multiple physical inputs. | Open |
-| B06.A | Accept equivalent local and inline producers. | Open |
-| B06.B | Deliver indexed, field and nested projected values directly. | Open |
-| B06.C | Preserve lazy selection through delivery. | Open |
-| B06.D | Permit direct assignment to a compatible destination. | Open |
-| B06.E | Compose nested calls within applicable resource limits. | Open |
-| B06.F | Justify restrictions by source semantics, ownership, stability or resource limits. | Open |
-| B07.A | Preserve value semantics for inline records and their managed fields. | Focused pass BP01.4, full qualification pending |
-| B07.B | Preserve shared object identity when copying a handle. | Focused pass BP01.4, full qualification pending |
-| B07.C | Preserve writable references and safe self-assignment. | Focused pass BP01.4, full qualification pending |
-| B07.D | Establish the returned value's lifetime before releasing its source. | Focused pass BP01.4, full qualification pending |
-| B07.E | Clean up partially evaluated calls and exceptional exits. | Focused pass BP01.4, full qualification pending |
-| B07.F | Preserve the exact borrowed location through its last use. Accept stable borrows and reject invalidation or unresolved safety. | Focused pass BP01.4, full qualification pending |
-| B07.G | Preserve replacement semantics through destructor re-entry. | Focused pass BP01.4, full qualification pending |
+| B01.A | Adding an unused generic parameter to an eligible function preserves concrete behavior. | Pass · differential context · int and string |
+| B01.B | Concrete operations remain independent of unrelated generic work in the same body. | Pass · differential context · carry keeps direct addition |
+| B01.C | Determine legality locally from concrete facts or declared and derived capabilities, even for an uncalled body. | Pass · differential invalid · uncalled specialized and called shared |
+| B02.A | Two operands of the same Integer binder calculate in T for addition. Restore its width before any enclosing conversion. | Pass · integer_output · narrow wrap before display |
+| B02.B | Adding T and the canonical int word in either order calculates in int. Apply the declared return or destination conversion afterwards. | Pass · shared_mixed_add and generated left/right operand audit |
+| B02.C | Independent Integer binders provide no common addition domain. | Pass · controls · independent binder denial |
+| B02.D | Propagate conversion requirements through generic forwarding. | Pass · controls and adapter_forwarding · 4 and 260 |
+| B03.A | Use known concrete representations inside generic functions. | Pass · differential context · direct i64 |
+| B03.B | Select the implementation per operation and operand, including mixed expressions. | Pass · shared_mixed_add and shared_casts |
+| B03.C | Apply the same rule to collection access, result delivery and lifetime. | Pass · shared_carrier_locals and shared_collection_carriers |
+| B04.A | Use common semantic preparation for ordinary, shared and mixed bodies. | Pass · differential invalid and integer audit |
+| B04.B | Prepare each unchanged generic body once while its semantic dependencies remain valid. | Pass · traversal_counts · unchanged relay |
+| B04.C | Propagate transitive requirements through recorded dependencies and binder mappings. | Pass · carrier_inference and adapter_forwarding |
+| B04.D | Settle the physical convention from recorded occurrences without a second semantic traversal. | Pass · traversal_counts · sealed generations and declines |
+| B05.A | Preserve written argument order while binding named arguments and defaults to declared parameters. | Pass · adapter_arguments · 124 and 121 |
+| B05.B | Represent an omitted physical input explicitly. | Pass · shared_input_mapping · omitted positions |
+| B05.C | Preserve evaluation and lifetime for unused arguments. | Pass · shared_input_lifetimes and terminal audit |
+| B05.D | Forward values and their required descriptors according to the callee's binder mapping. | Pass · adapter_forwarding · permuted and repeated binders |
+| B05.E | Allow one source parameter to supply multiple physical inputs. | Pass · shared_input_mapping and shared_parameters |
+| B06.A | Accept equivalent local and inline producers. | Pass · differential composition and shared_owner_arguments |
+| B06.B | Deliver indexed, field and nested projected values directly. | Pass · shared_selected_delivery and shared_row_delivery |
+| B06.C | Preserve lazy selection through delivery. | Pass · differential composition · eager control differs |
+| B06.D | Permit direct assignment to a compatible destination. | Pass · shared_update_delivery and indexed |
+| B06.E | Compose nested calls within applicable resource limits. | Pass · shared_frame_scaling and shared_comparisons |
+| B06.F | Justify restrictions by source semantics, ownership, stability or resource limits. | Qualified · session retains a managed result lifetime restriction, see below |
+| B07.A | Preserve value semantics for inline records and their managed fields. | Pass · ownership · inline Row |
+| B07.B | Preserve shared object identity when copying a handle. | Pass · ownership · shared Node |
+| B07.C | Preserve writable references and safe self-assignment. | Pass · ownership · long string |
+| B07.D | Establish the returned value's lifetime before releasing its source. | Pass · ownership · selected Item |
+| B07.E | Clean up partially evaluated calls and exceptional exits. | Pass · ownership · later throw |
+| B07.F | Preserve the exact borrowed location through its last use. Accept stable borrows and reject invalidation or unresolved safety. | Pass · indexed and owner_safety · clear denied |
+| B07.G | Preserve replacement semantics through destructor re-entry. | Pass · replacement and hash staging failures |
 | B08.A | Preserve element semantics through collection access, local storage and return. | Focused pass · carrier_lifetime.py managed Item vector and saved owner |
 | B08.B | Check nested collection capabilities recursively. | Focused pass · carrier_lifetime.py nested vectors |
 | B08.C | Support nullable payloads over eligible binders across locals, arguments, returns and forwarding. | Focused pass · nullable_integer.py seven widths and carrier_edits.py |
 | B08.D | Support checked results over eligible binders with independent success and error states. | Focused pass · checked_generic.py and carrier_lifetime.py |
 | B08.E | Require key capabilities independently from value storage. | Focused pass · controls.py and carrier_inference.py rejected missing HashKey |
-| B09.A | Reuse temporary storage across completed sequential operations. | Open |
-| B09.B | Provide independent storage for simultaneous snapshots. | Open |
-| B09.C | Reuse storage across disjoint lexical scopes after cleanup. | Open |
-| B09.D | Charge aligned physical widths jointly, including fixed costs. | Open |
-| B09.E | Preserve live storage on normal and exceptional paths. | Open |
-| B09.F | v0.2 option D, subject to performance qualification. Keep shared scratch on the stack through 2,048 bytes. Use one heap allocation per invocation when additional backing is required. | Open |
-| B10.A | Share authored generic implementations by default. | Open |
-| B10.B | Honor an eligible declaration's explicit `#[Specialize]` request. | Open |
-| B10.C | Preserve semantic admission and behavior across implementation policies. | Open |
-| B10.D | Never silently specialize when shared implementation selection fails. | Open |
-| B10.E | Keep optimizer visibility budgeted and independent of semantic admission. Qualify generic performance and investigate extending visibility to ordinary functions and methods in v0.2. | Open |
-| B10.F | v0.2 option B. Treat `#[Specialize]` as a contractual requirement. Supply a typed call adapter when a shared caller forwards a symbolic binding to a specialized callee. | Open |
-| B11.A | Preserve the published generic contract across source and installed libraries. | Open |
-| B11.B | Accept eligible consumer-defined types unknown when the library was built. | Open |
-| B11.C | Invalidate calls when semantic requirements change. | Open |
-| B11.D | Track physical and propagated requirements independently of signature text. | Open |
-| B11.E | Reconcile specialization and optimizer visibility after edits. | Open |
-| B11.F | Recover coherently from failed builds. | Open |
-| B12.A | Diagnose invalid source operations at the relevant expression or declaration. | Open |
-| B12.B | Distinguish unavailable concrete SDK support from invalid source. | Open |
-| B12.C | Supply generic implementations for advertised compositions. | Open |
-| B12.D | Establish physical implementation availability before emission. | Open |
-| B12.E | Treat failures after successful physical qualification as compiler defects. | Open |
-| B12.F | Automatically compare checking and building under identical source, target, SDK and policy inputs. | Open |
-| B12.G | Generate and execute an implementation completeness audit from advertised capabilities. | Open |
+| B09.A | Reuse temporary storage across completed sequential operations. | Pass · shared_frame_scaling · sequential |
+| B09.B | Provide independent storage for simultaneous snapshots. | Pass · shared_frame_intervals · overlap |
+| B09.C | Reuse storage across disjoint lexical scopes after cleanup. | Pass · shared_frame_intervals · lexical |
+| B09.D | Charge aligned physical widths jointly, including fixed costs. | Pass · shared_frame_widths and fixed_frame |
+| B09.E | Preserve live storage on normal and exceptional paths. | Pass · frame_lifetime and hash rollback |
+| B09.F | v0.2 option D, subject to performance qualification. Keep shared scratch on the stack through 2,048 bytes. Use one heap allocation per invocation when additional backing is required. | Pass · frame_backing and BQ06 · threshold |
+| B10.A | Share authored generic implementations by default. | Pass · policy and shared_signatures |
+| B10.B | Honor an eligible declaration's explicit `#[Specialize]` request. | Pass · policy and adapter_element |
+| B10.C | Preserve semantic admission and behavior across implementation policies. | Pass · shared_comparisons · eligible bindings |
+| B10.D | Never silently specialize when shared implementation selection fails. | Pass · policy · rejected implementations |
+| B10.E | Keep optimizer visibility budgeted and independent of semantic admission. Qualify generic performance and investigate extending visibility to ordinary functions and methods in v0.2. | Pass · BQ06 · visibility comparison |
+| B10.F | v0.2 option B. Treat `#[Specialize]` as a contractual requirement. Supply a typed call adapter when a shared caller forwards a symbolic binding to a specialized callee. | Qualified · forwarded adapters, see BP04.3 limits |
+| B11.A | Preserve the published generic contract across source and installed libraries. | Pass · installed_copy · relocated archive |
+| B11.B | Accept eligible consumer-defined types unknown when the library was built. | Pass · installed_copy · six consumer shapes |
+| B11.C | Invalidate calls when semantic requirements change. | Pass · installed_ranges and grant_edits |
+| B11.D | Track physical and propagated requirements independently of signature text. | Pass · shared_call_edits and carrier_edits |
+| B11.E | Reconcile specialization and optimizer visibility after edits. | Pass · adapter edits and policy |
+| B11.F | Recover coherently from failed builds. | Pass · collection_identity and installed_ranges |
+| B12.A | Diagnose invalid source operations at the relevant expression or declaration. | Pass · differential invalid · exact operation location |
+| B12.B | Distinguish unavailable concrete SDK support from invalid source. | Pass · audit · optional provider and missing module |
+| B12.C | Supply generic implementations for advertised compositions. | Qualified · active generated families only, see scope |
+| B12.D | Establish physical implementation availability before emission. | Qualified · physical bindings, see validation scope |
+| B12.E | Treat failures after successful physical qualification as compiler defects. | Qualified · typed widening repaired, see limitations |
+| B12.F | Automatically compare checking and building under identical source, target, SDK and policy inputs. | Pass · audit · identical target and profile |
+| B12.G | Generate and execute an implementation completeness audit from advertised capabilities. | Pass · audit · generated operations with independent required sets |
 
 ## B00 replay
 
@@ -206,3 +206,82 @@ The original 130 probe produced 4|260, one shared calculate and two specialized 
 ## BP04.4 · Relinking and implementation policy
 
 Changing the marker alone, rejecting a body edit, repairing it, dropping one and both concrete demands, restoring them and returning to shared implementation matched fresh compilation. The retained runner verified the distinct successful LLVM units and the fixture checked actual definitions. Equal-width substitutions and distinct declaration identities used three separately forwarded targets. Policy checks now count compact bridges independently from typed definitions, preserve the uncalled case, and retain the unsupported specialized method target diagnostic. The sixty original controls and strict scans passed.
+
+## BQ01–05 · Differential evidence
+
+Fixture names in the ledger refer to compiler/tests/phase_b and compiler/tests/generic_operations. The generated examples compare eligible shapes. A negative source case does not count as a working provider. The eligibility tests use concrete declarations, shared definitions and explicit specialization. The mutation controls compare stored state and aliases independently of return values.
+
+- **BQ01–02.** The same update compiles to direct i64 addition with no descriptor for the unused binder. The independent copy adds one. Named and inline calls both traced `M2KK2D2|M3KK3D3`. Evaluating both arms eagerly changed creation and retirement. An uncalled specialized body still rejected addition on Element alone at the operator.
+- **BQ03.** traversal_counts.py tracks preparation, sealing, binding and graph visits independently. See BP01.4 for the retained graph cost. The proof covers the instrumented workloads.
+- **BQ04.** The installed registry supplies active widths and operation roles. audit.py checks those against independent operation names, required bindings and results. The concrete numeric intersection includes strict identity. The symbolic source contract requires the same binder, so four mixed identity cases are intentional denials. A genuine check/build mismatch was `function f<T>(T $x):void where T:Integer {$w int=$x;echo $w;}`. Lowering now honors the prepared widening for a word delivered through an Integer descriptor. integer_output.py verifies signed values and unsigned maxima for all seven providers.
+- **BQ05.** An application RuntimeVector shadowed the private SDK alias in the shared method index. Colliding owners now use their source symbol identity. collection_identity.py observed 0, 77, a missing method, 77 and 0, with canonical vector value 31 throughout. Reusing an unchanged declaration after withdrawing a grant also preserved stale permissions. Reuse now compares the provider family, access grants and projection facts. Both element access and writable iteration recover on the unchanged caller.
+- **Installed consumers.** installed_copy.py published once per route, relocated the archive and removed provider source. Struct, class, nested record, vector, hash and container consumers passed direct and forwarded delivery against the original archive hashes and subsequent source controls. A stale interface and an ineligible unique owner were rejected. installed_ranges.py changed the published range 7 → 200 → 7 with fresh parity and removed the final demand. Focused nested ownership passed local Valgrind. The dev002 account lacked Valgrind on PATH.
+
+### Scope of the storage proof
+
+session.py exercises a shared session, name index and string-bearing rows. Both forms of `$s->rows[$i]->revision += change(2)` yield 5 with the original row still 2. A producer which clears the aliased collection is unsafe. The inline `first<Row>($s->rows)->revision` on that same RHS still lacks a proof. The current direct-call summary covers scalar effects and cannot prove retirement of a managed generic result or a const collection reference. Saving the projected integer before selection yields 4 and preserves the original 2. The direct computation also works in a detached integer accumulator. This is a conservative proof boundary, separate from backing retention across structural mutation.
+
+Two old negative fixtures assumed scoped vector elements were always unstable. expression_use.php and composed_selection_edits.php now admit an exact word slot. Keyed access without a scoped provider stays negative. indexed.py executed both arms and printed K23 with only one reached key. mixed_providers.php now requires staging and the correct delivery companion together. A replacement through that acquisition callback remains invalid.
+
+### Pre-encoding call verification
+
+The original validator accepted a changed result route, input address mode or source index when descriptor counts still matched. Signature construction now keeps the selected source order and passing modes, resolved provider identity, result ownership, adapter width and substituted target key. Destination adaptation updates the binding only on the adapted copy. Call construction checks actual operand lists and hidden destinations. structured_unit validates the committed facts and provider roles before collecting dependencies. No new source traversal is involved.
+
+physical_calls.php accepts the valid plan and rejects 23 one-fact corruptions, including reversed same-width adapters and changed descriptor roles. destination_identity.php checks rejection at instruction construction and independently injects the malformed operands after lowering to exercise the encoder guard. The original sixty signature controls are unchanged. This verification covers the compiler's structured call operations. An LLVM pointer type by itself cannot establish source aliasing or ownership.
+
+### Escaping closures
+
+A returned closure capturing both T and a vector of T originally passed checking and failed in owned_closure with an unavailable closures service. The new path uses the prepared collection arguments and owner projections for an independent snapshot. The environment owns its copied payload. Only immutable operation tables are retained. The closure worker loads them from its environment parameter before sizing descriptor-dependent scratch. This ordering matters for a managed element read.
+
+closure_lifetime.py copies the callable, passes it through a relay, saves it on a holder and calls it after the creator exits. The Integer and shared-object vector controls printed F1010 and F66D1. Independent scalar, owner and rethrow probes printed F55, F33D1 and F3CstopD1. A borrowed vector could not escape. The two-string construction exercised nine separate allocation failures with the rollback harness. Focused Valgrind runs included shared vector and managed-vector captures and the partial construction control. This scope covers owned, zero-argument word observers. It does not grant arbitrary captures or escaping references.
+
+### Reproducing qualification
+
+The reference is ef8009f98. The final candidate is the commit containing this qualification record, based on 1f1acfd83. The dev002 evidence directory is phase-b.mr0XSd84 under the qualification account. The installed registry digest was 7362ff49a5c4bb8830c025b3246270e758c51265640938c22d2abfe8311a7f1e. PHP 8.5.12 ran with Xdebug off on Linux x86-64. The supported targets were scpp_runtime2_sdk and scpp_compiler_publication using the default preset with the installed standard library. The generator audit used a separate SDK copy with the JSON pull reader published. The input seed was fixed-5-2, with Debug unless the fixture requests Release.
+
+```sh
+php compiler/tests/phase_b/physical_calls.php
+python3 -B compiler/tests/phase_b/audit.py "$audit_sdk" "$new_results" --full
+python3 -B compiler/tests/phase_b/visibility_profile.py --sdk "$sdk" --out "$new_profiles" --samples 3
+```
+
+The audit writes each source, module, check and build transcript, verified output and definition evidence under the new results directory. A missing required operation, unrecognized new operation, profile mismatch, unexpected diagnostic, wrong implementation mode or failed execution fails the audit. The operation matrix covers the named Phase B promises. Additional SDK families still require independent witnesses when their contracts change.
+
+## BQ06 · Cost and recommendation
+
+Three independent Release projects per row, each with seven timed executions after warm-up, on dev002. The table gives medians across the three projects and the range of their process medians, including startup. Scalar probes perform approximately one million updates. The many profile uses 100 callers. Frame probes use 50,002 invocations. Cold build and comment-only caller edits include the CLI. Peak is the cold process RSS. Text and executable sizes are bytes. A separately instrumented binary counts only frame allocations and verifies matching frees. The last column reports a remaining named helper call in optimized main. These are shared-host observations, with some isolated test reruns overlapping measurement.
+
+| Profile | Run ms | Cold ms | Edit ms | Peak KiB | Text | File | Run range ms | Frame allocs | Call |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| twice-visible | 0.805 | 556.547 | 368.722 | 87040 | 1605 | 16040 | 0.792–0.879 | – | no |
+| twice-hidden | 4.215 | 584.769 | 377.733 | 87040 | 11218 | 20800 | 4.080–5.032 | – | yes |
+| twice-explicit | 2.452 | 573.625 | 378.02 | 88576 | 10792 | 20656 | 2.313–2.849 | – | yes |
+| twice-concrete | 2.2 | 573.501 | 369.723 | 87040 | 10792 | 20544 | 2.200–3.573 | – | yes |
+| many-visible | 0.539 | 790.62 | 429.953 | 90368 | 3082 | 19736 | 0.519–0.557 | – | no |
+| many-hidden | 6.024 | 798.993 | 431.118 | 90368 | 23943 | 40872 | 5.801–7.284 | – | yes |
+| many-explicit | 1.799 | 775.765 | 427.584 | 90368 | 19831 | 36632 | 1.763–2.176 | – | yes |
+| many-concrete | 1.724 | 756.967 | 421.742 | 90368 | 19831 | 36520 | 1.704–1.860 | – | yes |
+| 2048-visible | 5.081 | 632.425 | 372.723 | 87552 | 15627 | 25504 | 4.924–5.581 | 0 | yes |
+| 2048-hidden | 5.383 | 619.433 | 384.586 | 87552 | 15627 | 25504 | 5.353–7.112 | 0 | yes |
+| 2048-explicit | 4.979 | 611.392 | 375.478 | 87296 | 13889 | 25048 | 4.792–5.549 | 0 | yes |
+| 2048-concrete | 5.349 | 601.294 | 380.851 | 87040 | 13889 | 24824 | 5.029–5.542 | 0 | yes |
+| 2056-visible | 6.647 | 618.075 | 369.545 | 87552 | 15627 | 25504 | 6.198–7.224 | 50002 | yes |
+| 2056-hidden | 6.412 | 627.409 | 369.759 | 87552 | 15627 | 25504 | 6.388–6.413 | 50002 | yes |
+| 2056-explicit | 5.046 | 612.294 | 386.598 | 87552 | 13873 | 25048 | 5.016–6.239 | 0 | yes |
+| 2056-concrete | 5.119 | 612.303 | 382.392 | 87296 | 13873 | 24824 | 4.451–6.256 | 0 | yes |
+| twice-local | 0.751 | 549.299 | 363.176 | 87040 | 1526 | 16072 | 0.669–0.825 | – | no |
+| twice-method | 2.194 | 561.884 | 368.9 | 87040 | 10824 | 20568 | 2.004–2.833 | – | yes |
+| twice-method_local | 0.756 | 543.679 | 375.446 | 87040 | 1528 | 16104 | 0.686–0.757 | – | no |
+
+Retain the 2,048-byte inclusive threshold. The dynamic case pays for sizing and for overflow when needed. The visible 2,056-byte workload took 1.566 ms more than the exact fit over 50,002 calls. The eight extra payload bytes also change copy work. A static fit does not need runtime sizing of a descriptor cohort. The threshold concerns shared scratch only and gives no bound on total native stack use.
+
+Keep budgeted generic visibility. The optimized visible scalar body removed the helper call in both the one-caller and many-caller cases. A colocated ordinary function and method each removed a call and had lower median process time than their separate-unit counterparts. These are proxies. Defer extending cross-unit visibility to ordinary functions and methods until a dedicated change can verify size budgets, dependency tracking and invalidation on helper edits. No source rule relies on visibility.
+
+The five preparation medians were 0.655, 0.692, 0.661, 0.661 and 0.667 ms. The median of medians rose from 0.656 to 0.661 ms and peak bytes rose from 21,831,832 to 22,139,024. The baseline and final simple visibility_cost.py profiles produced identical executable sizes per mode. The measurements do not establish an application-wide speedup.
+
+## Qualification decision
+
+- The final compiler passed 176 SDK defaults, 33 additional compiler checks and 107 on-demand Phase B, shared and storage tests on dev002. All 25 isolation reruns passed. Seven existing policy and projection tests remained above three seconds in isolation. No existing tests were moved out of the default set. Scripts and logs are under final/, q3tests.log, q3extra.log, q3demand.log and q3isolated.log.
+- The generated audit completed 87 successful executions with 438 verified LLVM units and eight expected denials. No registry gaps or untested cases remained within that inventory. See q3results/report.json, q3results/inventory.json and profiles3.jsonl on dev002. The original sixty signature comparisons and the two strict dependency scans passed. The staged SDK and PHP publication were rebuilt locally and the five focused ABI, descriptor, environment, call and destination checks passed.
+- The repository-wide build could not build the retired C++ emitter and the previous SDK target. One still calls lowered_exit with the old constructor and the other requested unavailable libc++ headers. An unfiltered `ctest --preset default -j24` after building the supported targets recorded 297 passes, 977 failures and 28 tests that could not run. 824 failure transcripts mentioned emit_cpp. No test named with llvm2 or phase_b failed in that run. The two physical fixtures still using the old element table or combined C++ and LLVM harness were subsequently migrated to the current table and staged LLVM-only SDK. Both passed separately on dev002 and locally. The unfiltered run was not repeated after those fixture edits. This is not a green repository-wide qualification.
+- All 62 criteria have dispositions above. The managed inline projection proof, unsupported adapter targets, carrier publication boundaries and unguarded provider limits are retained restrictions. Phase B evidence should be reviewed against those boundaries before declaring broader compiler readiness.

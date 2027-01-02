@@ -140,6 +140,17 @@ trait Llvm2_Control
 			// Bind the global once so ordinary reads and writes share the same place.
 			$text .= "  %$name = getelementptr $type, ptr @r2.$name, i64 0\n";
 		}
+		// Captured descriptors must dominate scratch sizes computed in the entry block.
+		if ($fn->projection_source && $fn->lexical_projections) {
+			$source = $fn->projection_source;
+			$environment = $fn->layouts[$source->type];
+			$type = $this->record_type($environment);
+			foreach ($fn->lexical_projections as $name => $projection) {
+				$index = $environment->indices[$name];
+				$text .= "  %$name.slot = getelementptr $type, ptr %$source->name, i32 0, i32 $index\n"
+					. "  %$name = load ptr, ptr %$name.slot\n";
+			}
+		}
 		$frame = $fn->scratch_frame;
 		if ($frame !== null) $text .= $this->reusable_scratch($fn, $frame);
 		foreach ($direct_task ? [] : $fn->places as $place) {

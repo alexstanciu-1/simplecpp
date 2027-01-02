@@ -30,6 +30,15 @@ catch (Exception $e) {{ echo $e->get_message(), $alias[0], "|", $v[1]; }}
 
 
 def main(sdk):
+    run_case(sdk, """
+function key(): int { echo "K"; return 0; }
+function increment(int &$n): void { ++$n; }
+$v vector<int> = [2];
+$x = 1;
+increment(false ? $x : $v[key()]);
+increment(true ? $x : $v[key()]);
+echo $x, $v[0];
+""", 'K23')
     for mode in MODES:
         run_case(sdk, indexed(mode), 'K11|Kstop12|20')
     reject_case(sdk, """

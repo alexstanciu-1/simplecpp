@@ -167,10 +167,13 @@ if (!preg_match('/store i64 7, ptr (%\w+).*?call i64 @fn_forward\(ptr \1\).*?loa
 $forward = $unit->symbols['func:forward']->body;
 $call = $forward->instructions[0];
 foreach ([
-	[[23, 2=>$call->arguments[1]], 'Inconsistent physical operands write_ref'],
-	[[23, 0], 'Invalid physical operand 1 for write_ref'],
-] as [$arguments, $reason]) {
-	$forward->instructions[0] = new scalar_instruction(scalar_opcode::call, $call->result, $arguments, $call->callee);
+	[[23, 2=>$call->arguments[1]], 'Mismatched physical operand count', 'Inconsistent physical operands write_ref'],
+	[[23, 0], 'Missing physical input address', 'Invalid physical operand 1 for write_ref'],
+] as [$arguments, $early, $reason]) {
+	reject_destination(fn() => new scalar_instruction(scalar_opcode::call, $call->result, $arguments, $call->callee), $early);
+	// Inject the same damage after lowering to exercise the final encoder check independently.
+	$forward->instructions[0] = clone $call;
+	(new \ReflectionProperty($call, 'arguments'))->setValue($forward->instructions[0], $arguments);
 	reject_destination(fn() => (new Llvm2_Renderer())->render($unit, 'main.phs'), $reason);
 }
 

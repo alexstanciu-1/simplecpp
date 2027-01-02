@@ -1416,11 +1416,19 @@ class ast_function_declaration extends ast_node implements named_argument_signat
 			&& self::has_symbolic_argument($this->parent->generic_arguments));
 	}
 
-	/** Qualified callable identity for diagnostics and indexes; member names belong to their declaring type. */
-	public function name(): string
+	/** Shared algorithms distinguish application owners shadowing private SDK collection names.
+	 * Diagnostics and source indexes retain the authored qualified name. */
+	public function name(bool $shared = false): string
 	{
-		return ($this->parent ?? null) instanceof ast_method_owner
-			? $this->parent->name() . '::' . $this->short_name : $this->namespace_name();
+		if (!(($this->parent ?? null) instanceof ast_method_owner)) return $this->namespace_name();
+		$owner = $this->parent;
+		$name = $owner->name();
+		if ($shared) {
+			$types = $owner->root()->type_availability;
+			$family = array_search($name, $types->standard_collections, true);
+			if ($family !== false && $owner->symbol_key() !== $types->collection_symbol($family)) $name = $owner->symbol_key();
+		}
+		return $name . '::' . $this->short_name;
 	}
 
 	public function duplicate_category(): declaration_duplicate_category

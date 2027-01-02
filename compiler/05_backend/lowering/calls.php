@@ -200,7 +200,7 @@ trait Scalar_Calls
 	{
 		$index = 0;
 		foreach ($signature->shared->specializations as $requirement) {
-			$width = null;
+			$width = $mapped = null;
 			if ($target->specializations) {
 				$entry = $target->specializations[$index++];
 				$child = $this->signatures[spl_object_id($entry->declaration())];
@@ -215,7 +215,7 @@ trait Scalar_Calls
 				$mapped = $requirement->forward($arguments) ?? throw new \LogicException('Unmapped specialized call');
 				$place = $this->adapter_place($mapped);
 			}
-			$signature->add_specialization($requirement, $place, $width);
+			$signature->add_specialization($requirement, $place, $width, $mapped);
 		}
 	}
 
