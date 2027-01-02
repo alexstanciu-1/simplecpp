@@ -141,6 +141,7 @@ final class structured_unit
 	/** @var array<string,lowered_cursor_frame_plan> Plans published before LLVM cursor storage is emitted. */
 	public array $cursor_plans = [];
 	public private(set) Runtime_Requirements $requirements;
+	public private(set) Physical_Elements $elements;
 	/** @var array<string,shared_generic_plan> Source-owned generic algorithms. */
 	public array $algorithms = [];
 	/** @var string[][] Canonical provider bindings for bounded source-owned loops only. */
@@ -164,6 +165,9 @@ final class structured_unit
 	public function __construct(public private(set) ?generic_visibility $visibility = null, public private(set) ?array $primitives = null, ?array $services = null)
 	{
 		$this->requirements = new Runtime_Requirements($services);
+		$this->elements = new Physical_Elements();
+		// Target text helpers use these ranges even in a unit with no explicit buffer declaration.
+		foreach (['u8', 'string', 'i64'] as $slot) $this->elements->bind($slot, []);
 	}
 
 	/** METHODS */
@@ -228,6 +232,7 @@ final class structured_unit
 	{
 		$this->validate_plan($body);
 		$this->requirements->body($body);
+		$this->elements->body($body);
 		$this->collect_plan($body);
 	}
 
@@ -256,6 +261,7 @@ final class structured_unit
 					$this->provider_layouts += $body->layouts;
 					$layouts_interned = true;
 				}
+				$this->elements->bind($binding->slot, $body->layouts);
 				$this->descriptor($binding);
 			}
 			$this->shared_imports[$call->shared->link_name] = [$call->shared->projections(), count($call->inputs)];

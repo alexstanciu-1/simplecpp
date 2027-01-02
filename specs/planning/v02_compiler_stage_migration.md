@@ -57,3 +57,7 @@ Preparation settles shared requirements before acknowledging completion. A check
 ### M02 Share physical geometry and defer enum storage selection
 
 Validated extrema and explicit width constraints stay with the enum. Physical_Storage resolves compact tags. Carrier descriptors reuse selected storage, and frame, union and copy layouts use common geometry. LLVM spells narrow and fixed slots from that contract. Signed, unsigned, text and implicit width probes, retained member edits and baseline checks passed.
+
+### M03 Bind comparison and lifetime providers before LLVM translation
+
+Preparation records an exact comparison domain. Lowering binds hash and equality widths, native lifetime fallibility and per-unit element providers with local destructor overrides. The renderer consumes those bindings. The physical ABI and resolver, mixed providers, eight retained cast publications and baseline passed. The private worker environment reported a boxed provider mismatch, so the complete resolver test was rerun successfully in the integrated checkout.

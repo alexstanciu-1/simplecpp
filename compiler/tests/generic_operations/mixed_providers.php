@@ -27,6 +27,14 @@ foreach (['word'=>'i64', 'bool'=>'u8'] as $name => $slot) {
 	if ($physical->role !== descriptor_role::element || $physical->slot !== $slot)
 		throw new \RuntimeException("Missing fixed storage provider for $name");
 }
+// A single comparison domain supplies both hashing and equality at the selected width.
+foreach ([[type_int64::instance(), 'word'], [type_uint8::instance(), '8'], [type_int16::instance(), '16']] as [$type, $slot]) {
+	foreach ([generic_projection::hashing, generic_projection::equality] as $kind) {
+		$demand = Generic_Requirements::bind($outer, new physical_projection(1, $kind), $type);
+		if ($demand->comparison !== exact_equality::integer || projection_binding::resolve($demand)->descriptor->slot !== $slot)
+			throw new \RuntimeException("Wrong comparison width for $type->name");
+	}
+}
 $caller = new scalar_signature('outer', [], null, true);
 $caller->forward_element($outer);
 $call = new scalar_signature('inner', [], null, true);

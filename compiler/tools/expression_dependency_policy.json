@@ -39862,6 +39862,22 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/record_values.php",
+      "category": "producer",
+      "reason": "Preserve provider fallibility on the physical lifetime instruction used by cleanup.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/physical_resolver.php",
+      "sites": [
+        [
+          "lowered_field_lifetime::__construct",
+          "effects",
+          {
+            "may_throw": 1
+          }
+        ]
+      ]
     }
   ]
 }

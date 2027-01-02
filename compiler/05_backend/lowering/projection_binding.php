@@ -59,7 +59,7 @@ final class projection_binding
 		}
 		return match ($projection) {
 			generic_projection::member => self::member($type, $reference->member),
-			generic_projection::hashing => self::provider(descriptor_role::key_hash, generic_call_binding::equality_provider($type)),
+			generic_projection::hashing => self::provider(descriptor_role::key_hash, self::equality_provider($demand)),
 			generic_projection::equality => self::equality($demand, $type),
 			generic_projection::presence => self::provider(descriptor_role::presence, Element_Provider::presence($type)),
 			generic_projection::initialize => $type instanceof record_type_definition
@@ -80,7 +80,7 @@ final class projection_binding
 			generic_projection::stride => self::element($demand, $type, false),
 			generic_projection::delivery, generic_projection::element => $projection === generic_projection::delivery
 				&& Resolved_Value::shared_payload($type)?->required === $type ? self::provider(descriptor_role::required, 'shared')
-				: self::element($demand, $type instanceof enum_type_definition ? $type->storage() : $type, $demand->result),
+				: self::element($demand, self::element_storage($type), $demand->result),
 			// Exact closed words already have a complete LLVM lifetime provider.
 			generic_projection::storage => Physical_Storage::direct_field_word($type)
 				? self::element($demand, $type, false) : self::storage($type),
@@ -111,9 +111,33 @@ final class projection_binding
 		return new self(new lowered_descriptor($role, $slot));
 	}
 
+	private static function element_storage(type_definition $type): type_definition
+	{
+		return $type instanceof enum_type_definition ? $type->storage() : $type;
+	}
+
+	/** Hashing and comparison use the same provider width for each bound domain. */
+	private static function equality_provider(projection_requirement $demand): string
+	{
+		$domain = $demand->comparison ?? throw new \LogicException('Unqualified comparison');
+		if ($domain === exact_equality::integer) {
+			$type = $demand->type;
+			$storage = self::element_storage($type);
+			$bits = 8 * Physical_Storage::integer_stride($storage);
+			return $bits === 64 ? 'word' : (string)$bits;
+		}
+		return match ($domain) {
+			exact_equality::text => 'text',
+			exact_equality::identity => 'word',
+			exact_equality::boolean => '8',
+			exact_equality::floating => 'f64',
+			exact_equality::optional => 'optional',
+		};
+	}
+
 	private static function equality(projection_requirement $demand, type_definition $type): self
 	{
-		$kind = generic_call_binding::equality_provider($type);
+		$kind = self::equality_provider($demand);
 		if ($demand->sparse_equality && $kind === 'word') return self::provider(descriptor_role::key_equal, 'word');
 		return self::provider(descriptor_role::equality, $kind === 'optional' ? carrier_storage::direct_name($type) : $kind);
 	}

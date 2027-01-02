@@ -20,6 +20,9 @@ $measure = function (lowered_layout $record, ?lowered_layout $child = null): low
 	$this->requirements = new Runtime_Requirements(['buffer-element:u8'=>'llvm', 'buffer-element:i64'=>'llvm', 'composed-elements'=>'llvm']);
 	$this->records = [$record->name=>$record];
 	if ($child !== null) $this->records[$child->name] = $child;
+	$bindings = new Physical_Elements();
+	$bindings->layouts($this->records);
+	$this->elements = $bindings->slots;
 	return $this->geometry($record->name);
 };
 $actual->require_range($layouts, type: $type);

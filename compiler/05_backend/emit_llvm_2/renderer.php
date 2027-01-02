@@ -145,6 +145,7 @@ final class Llvm2_Renderer
 		$this->requirements->merge($unit->requirements);
 		$this->descriptors = $unit->descriptors;
 		$this->records = $unit->provider_layouts;
+		$this->elements = $unit->elements->slots;
 		$this->cursor_plans = $unit->cursor_plans;
 		if ($unit->record_providers) {
 			throw new \RuntimeException('runtime_2 unsupported record descriptor provider');

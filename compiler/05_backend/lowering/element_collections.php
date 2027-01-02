@@ -451,7 +451,7 @@ trait Element_Collections
 			if (!$shared && $element instanceof native_snapshot_value && $destination) {
 				$slot = $this->function->temporary_place($destination->type);
 				$this->sequence_op(sequence_action::select, $type, $base, $slot, $index);
-				$this->function->instructions[] = new lowered_field_lifetime($destination, field_lifetime::copy_new, $slot, standalone: true);
+				$this->function->instructions[] = new lowered_field_lifetime($destination, physical_operation::acquire, $slot, standalone: true);
 				return $destination;
 			}
 			if ($shared && $element->signed_word_scalar()) {

@@ -665,7 +665,7 @@ trait Lowered_Closures
 			$adapter->instructions[] = new lowered_region();
 			$result = $adapter->place($target->output);
 			$adapter->instructions[] = match (true) {
-				$native_result => new lowered_field_lifetime($result, field_lifetime::start, standalone: true),
+				$native_result => new lowered_field_lifetime($result, physical_operation::initialize, standalone: true),
 				$renderer => new lowered_string_result($result),
 				default => new lowered_owner_write($result, owner_opcode::empty, null, null, true),
 			};

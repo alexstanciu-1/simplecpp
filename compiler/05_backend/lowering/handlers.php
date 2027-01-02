@@ -220,7 +220,7 @@ trait Lowered_Handlers
 		elseif ($kind === scalar_return::result && (lowered_hash_storage::tryFrom($frame->saved->type) !== null || lowered_weak_hash::tryFrom($frame->saved->type) !== null)) $this->function->define(scalar_opcode::collection_assign, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->record_table !== null) $this->function->define(scalar_opcode::hash_take, [$frame->saved, $value]);
 		elseif ($kind === scalar_return::result && $this->function->signature->constructs_native_result()) {
-			$this->function->instructions[] = new lowered_field_lifetime($frame->saved, field_lifetime::move, $value);
+			$this->function->instructions[] = new lowered_field_lifetime($frame->saved, physical_operation::commit, $value);
 		}
 		elseif ($kind === scalar_return::result) $this->function->define($this->function->signature->boxed_result() ? scalar_opcode::box_assign : scalar_opcode::error_assign, [$frame->saved, $value]);
 		elseif ($kind !== scalar_return::absent) {

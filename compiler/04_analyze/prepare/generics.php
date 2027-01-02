@@ -363,7 +363,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($plan->vector_output && $this->generic_arguments[0] instanceof record_type_definition) return false;
 		if ($plan->vector_output && !in_array(generic_collection_layout::of($this->output),
 			[generic_collection_layout::vector, generic_collection_layout::vector_bool], true)) return false;
-		if (!$plan->record && $plan->equality && self::equality_provider($this->generic_arguments[$plan->result]) === null) return false;
+		if (!$plan->record && $plan->equality && exact_equality::of($this->generic_arguments[$plan->result]) === null) return false;
 		if (!$plan->whole || !$plan->shapes) {
 			if ($plan->collection === generic_collection_projection::table) {
 				if (!self::table_policy($this->parameters[0])) return false;
@@ -543,22 +543,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (!$slots && !isset($uses['insert'])) return true;
 		if (isset($uses['replace'])) return vector_storage_kind::replaceable($element);
 		return vector_storage_kind::transferable($element);
-	}
-
-	/** Only representations with established exact equality use this projection. */
-	public static function equality_provider(type_definition $type): ?string
-	{
-		if ($type->scalar_kind() === value_kind::string) return 'text';
-		if (Resolved_Value::storage_mode($type) === value_storage_mode::shared) return 'word';
-		if ($type->scalar_kind() === value_kind::boolean) return '8';
-		if ($type->scalar_kind() === value_kind::floating) return 'f64';
-		if (value_projection::resolve($type) === value_projection::nullable && Physical_Storage::normalized_word_slot($type->operand_payload())) return 'optional';
-		if ($type instanceof enum_type_definition) $type = $type->storage();
-		if ($type->integer_value_bits() !== null) {
-			$bits = 8 * Physical_Storage::integer_stride($type);
-			return $bits === 64 ? 'word' : (string)$bits;
-		}
-		return null;
 	}
 
 	/** Use the native key policy only for layouts with published entry and traversal operations. */

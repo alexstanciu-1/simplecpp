@@ -125,6 +125,7 @@ final class Physical_Resolver
 	 * An ABI operand can describe a member, a native slot or an ordered descriptor parameter.
 	 * Stage 3: bind storage and failure behavior before either path emits instructions.
 	 */
+	#[Migrated('M03')]
 	#[Action('resolve_operation')]
 	#[Consumes(Contract::SEMANTIC_OPERATION)]
 	#[Produces(Contract::PHYSICAL_OPERATION)]

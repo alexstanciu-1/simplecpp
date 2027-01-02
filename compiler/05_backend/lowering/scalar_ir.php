@@ -874,6 +874,8 @@ final class scalar_function implements Physical_Plan
 	/** @var array<string,int> Constants embedded by this body. */
 	public array $constants = [];
 
+	/** @var physical_element_binding[] Nullable copies requiring local destructor entries. */
+	public private(set) array $private_elements /** array<string,physical_element_binding> */ = [];
 	/** @var array<string,lowered_destructor> Directly used default-constructed nontrivial records. */
 	public array $destructors = [];
 	public bool $structured_control = false;
@@ -892,6 +894,17 @@ final class scalar_function implements Physical_Plan
 	}
 
 	/** METHODS */
+	/** Bind nullable payload drops to this body after its destructor table is complete. */
+	public function bind_private_elements(): void
+	{
+		if (!$this->destructors) return;
+		foreach ($this->layouts as $name => $record) {
+			if ($record->nullable_inline_element && isset($this->destructors[$record->fields['payload']])) {
+				$this->private_elements[$name] ??= Physical_Resolver::element($name, $this->layouts, $this->destructors);
+			}
+		}
+	}
+
 	public function row_mark(): int
 	{
 		return count($this->row_stack);

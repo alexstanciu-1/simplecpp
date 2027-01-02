@@ -22,11 +22,15 @@ trait Llvm2_Composition
 	/** @var array<string,string> Constant descriptor to statically known range operation family. */
 	private array $operations_by_descriptor = [];
 
-	/** Destructor availability belongs to the function currently being emitted. */
+	/** @var physical_element_binding[] Direct and descriptor-backed physical slots. */
+	private array $elements /** array<string,physical_element_binding> */;
+
+	/** A private drop entry overrides the unit binding only inside its declaring body. */
 	private function element_binding(string $slot): physical_element_binding
 	{
 		if ($slot === 'string_parts_builder') $this->parts_builder_layout();
-		return Physical_Resolver::element($slot, $this->records, $this->function->destructors ?? []);
+		return $this->function->private_elements[$slot] ?? $this->elements[$slot]
+			?? throw new \LogicException("Missing physical element binding $slot");
 	}
 
 	private function descriptor_types(): void

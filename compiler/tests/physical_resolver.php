@@ -20,7 +20,7 @@ function check_resolution(physical_operation $operation, physical_target $target
 	$to = new scalar_place('dst', $kind);
 	$from = new scalar_place('src', $kind);
 	$step = match (true) {
-		$primitive instanceof field_lifetime => new lowered_field_lifetime($to, $primitive, $from),
+		$primitive instanceof field_lifetime => new lowered_field_lifetime($to, $binding, $from),
 		$primitive instanceof owner_opcode => new lowered_owner_write($to, $primitive, $from, null, false),
 		$primitive instanceof sequence_assignment => new lowered_sequence_assignment($primitive, 'i64', $to, $from),
 		$primitive instanceof string_transfer => new lowered_string_transfer($primitive, $to, $from),

@@ -58,15 +58,34 @@ enum field_lifetime
 #[MigrationPending('M08')]
 final class lowered_field_lifetime implements lowered_operation
 {
-	public function __construct(public private(set) scalar_place $slot, public private(set) field_lifetime $operation,
-		public private(set) ?scalar_place $source = null, public private(set) bool $standalone = false)
+	/** PROPERTIES */
+	public private(set) scalar_place $slot;
+	public private(set) field_lifetime $operation;
+	public private(set) ?scalar_place $source;
+	public private(set) bool $standalone;
+	private bool $fallible;
+
+	/** CONSTRUCTOR */
+	/** Reservation installs a guard without invoking a provider. */
+	public function __construct(scalar_place $slot, physical_binding|physical_operation|null $binding,
+		?scalar_place $source = null, bool $standalone = false)
 	{
+		$this->slot = $slot;
+		$this->source = $source;
+		$this->standalone = $standalone;
+		if ($binding instanceof physical_operation) $binding = Physical_Resolver::resolve($binding, physical_target::native, $slot->type);
+		if ($binding !== null && ($binding->kind !== $slot->type || !$binding->primitive instanceof field_lifetime)) {
+			throw new \LogicException('Mismatched native lifetime provider');
+		}
+		$this->operation = $binding?->primitive ?? field_lifetime::reserve;
+		$this->fallible = $binding?->may_throw ?? false;
 	}
 
+	/** METHODS */
 	/** Only acquisition operations can propagate a provider failure. */
 	public function may_throw(): bool
 	{
-		return Physical_Resolver::field_may_throw($this->slot->type, $this->operation);
+		return $this->fallible;
 	}
 }
 
@@ -174,7 +193,7 @@ trait Lowered_Record_Values
 			if ($initialize) $this->function->instructions[] = match (true) {
 				isset($layout->root_exception_fields[$field]),
 				$layout->checked_result_service !== null && $field === 'error' => new lowered_empty_field($member),
-				field_lifetime::guarded($kind) => new lowered_field_lifetime($member, field_lifetime::reserve),
+				field_lifetime::guarded($kind) => new lowered_field_lifetime($member, null),
 				in_array($kind, ['shared', 'weak', 'unique'], true) => new lowered_empty_field($member),
 				default => new lowered_member_init($member),
 			};
@@ -192,7 +211,7 @@ trait Lowered_Record_Values
 			source_kind: $value->type, replace_guard: $transfer === field_lifetime::replace);
 		$primitive = $binding->primitive;
 		if ($primitive instanceof field_lifetime) {
-			$this->function->instructions[] = new lowered_field_lifetime($destination, $primitive, $value);
+			$this->function->instructions[] = new lowered_field_lifetime($destination, $binding, $value);
 		} elseif ($primitive instanceof scalar_opcode) {
 			$this->function->define($primitive, [$destination, $value]);
 		} else throw new \LogicException('Invalid field snapshot binding');
@@ -285,7 +304,7 @@ trait Lowered_Record_Values
 			child: $this->function->layouts[$kind] ?? null, table: isset($this->function->record_tables[$kind]), move_strings: $move_strings);
 		$primitive = $binding->primitive;
 		if ($primitive instanceof field_lifetime) {
-			$this->function->instructions[] = new lowered_field_lifetime($to, $primitive, $from);
+			$this->function->instructions[] = new lowered_field_lifetime($to, $binding, $from);
 		} elseif ($primitive instanceof owner_opcode) {
 			$this->function->instructions[] = new lowered_owner_write($to, $primitive, $from, null, false);
 		} elseif ($primitive instanceof scalar_opcode) {

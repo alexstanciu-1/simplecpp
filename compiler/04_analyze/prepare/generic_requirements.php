@@ -16,7 +16,7 @@ final class projection_requirement
 	public function __construct(public private(set) physical_projection $reference,
 		public private(set) type_definition $type, public private(set) bool $result,
 		public private(set) bool $whole_storage, public private(set) bool $members,
-		public private(set) bool $sparse_equality)
+		public private(set) bool $sparse_equality, public private(set) ?exact_equality $comparison)
 	{
 	}
 }
@@ -63,7 +63,11 @@ final class Generic_Requirements
 		$delivery = !$plan->fixed_result && $reference->destination === null
 			&& ($reference->slot === $result || $reference->slot === 'result');
 		return new projection_requirement($reference, $type, $delivery, $plan->storage_only,
-			$plan->record?->has_members($reference->slot) ?? false, $plan->record?->has_sparse() ?? false);
+			$plan->record?->has_members($reference->slot) ?? false, $plan->record?->has_sparse() ?? false,
+			match ($reference->kind) {
+				generic_projection::hashing, generic_projection::equality => exact_equality::of($type),
+				default => null,
+			});
 	}
 
 	/** @return array<string,physical_projection> Stable descriptor names in binder order. */

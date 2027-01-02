@@ -64,3 +64,32 @@ final class Semantic_Operations
 		return $compound && $result !== $left ? null : $result;
 	}
 }
+
+/** The value relationship required by a bound exact comparison or hash key.
+ * Width and descriptor naming belong to the physical consumer. */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES)]
+#[MigrationPending('M03')]
+enum exact_equality
+{
+	case text;
+	case identity;
+	case boolean;
+	case floating;
+	case optional;
+	case integer;
+
+	/** Null denotes a value without an applicable exact comparison contract. */
+	public static function of(type_definition $type): ?self
+	{
+		if ($type->scalar_kind() === value_kind::string) return self::text;
+		if (Resolved_Value::storage_mode($type) === value_storage_mode::shared) return self::identity;
+		if ($type->scalar_kind() === value_kind::boolean) return self::boolean;
+		if ($type->scalar_kind() === value_kind::floating) return self::floating;
+		if (value_projection::resolve($type) === value_projection::nullable
+			&& Physical_Storage::normalized_word_slot($type->operand_payload())) return self::optional;
+		if ($type instanceof enum_type_definition || $type->integer_value_bits() !== null) return self::integer;
+		return null;
+	}
+}

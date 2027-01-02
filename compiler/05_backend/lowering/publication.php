@@ -387,6 +387,7 @@ final class Lowering_Publication
 					if ($global->collection_layout() !== null) {
 						$unit->requirements->layouts($global->layouts);
 						$unit->provider_layouts += $global->layouts;
+					$unit->elements->layouts($global->layouts);
 					}
 					if ($global->initializer !== null) $this->initializers[$path][$key] = $decl->initializer->record_call;
 				} elseif ($decl instanceof ast_member_table_constant) {

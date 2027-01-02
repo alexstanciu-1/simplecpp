@@ -178,3 +178,58 @@ final class physical_element_binding
 		};
 	}
 }
+
+/** Bind each physical slot once for the publishing unit and its private body drop entries. */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::DESCRIPTORS, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
+final class Physical_Elements
+{
+	/** @var physical_element_binding[] Indexed by canonical physical slot within this generation. */
+	public private(set) array $slots /** array<string,physical_element_binding> */ = [];
+
+	/** @param lowered_layout[] $records Layouts already selected by the consuming body. */
+	public function bind(string $slot, array $records /** array<string,lowered_layout> */): void
+	{
+		if (isset($this->slots[$slot]) && ($this->slots[$slot]->record !== null || !isset($records[$slot]))) return;
+		if ($slot === 'string_parts_builder' && !isset($records[$slot])) {
+			$owner = library_value::parts_builder->fields()['parts'];
+			$records[$slot] = new lowered_layout($slot, ['parts'=>'sequence', 'length'=>'i64'],
+				sequence_elements: ['parts'=>new compact_buffer($owner)], managed_value: true, composed_range: true);
+		}
+		$this->slots[$slot] = Physical_Resolver::element($slot, $records, []);
+		$child = compact_buffer::dense_child($slot);
+		if ($child !== null) $this->bind($child, $records);
+	}
+
+	/** @param lowered_layout[] $records The transitive closure includes recursive buffer members. */
+	public function layouts(array $records /** array<string,lowered_layout> */): void
+	{
+		foreach ($records as $name => $record) {
+			$this->bind($name, $records);
+			foreach ($record->fields as $field => $kind) {
+				$owner = $record->buffer_slot($field);
+				if ($owner === null) {
+					$this->bind($kind, $records);
+					continue;
+				}
+				$this->bind("compact_$owner", $records);
+			}
+		}
+	}
+
+	/** A private nullable copy may have a body-specific destructor unavailable to other consumers. */
+	public function body(scalar_function $body): void
+	{
+		$this->layouts($body->layouts);
+		foreach ($body->places as $place) {
+			if ($place->buffer !== null) $this->bind(compact_buffer::child($place->buffer), $body->layouts);
+		}
+		foreach ($body->signature->buffers as $owner) $this->bind(compact_buffer::child($owner), $body->layouts);
+		foreach ($body->signatures as $signature) {
+			foreach ($signature->buffers as $owner) $this->bind(compact_buffer::child($owner), $body->layouts);
+		}
+		$body->bind_private_elements();
+	}
+}

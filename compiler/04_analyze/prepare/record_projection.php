@@ -819,9 +819,9 @@ final class record_projection
 			generic_projection::member => isset($this->members[$slot]) && $projection->member !== null,
 			generic_projection::initialize => Element_Provider::initialize($type),
 			generic_projection::table, generic_projection::entry => generic_call_binding::table_policy($type) !== null,
-			generic_projection::hashing => generic_call_binding::equality_provider($type) !== null,
+			generic_projection::hashing => exact_equality::of($type) !== null,
 			generic_projection::presence => Element_Provider::presence($type) !== null,
-			generic_projection::equality => generic_call_binding::equality_provider($type) !== null && Physical_Storage::fits_snapshot($type),
+			generic_projection::equality => exact_equality::of($type) !== null && Physical_Storage::fits_snapshot($type),
 			generic_projection::buffer, generic_projection::inline_buffer, generic_projection::inline_codec,
 			generic_projection::transfer => Element_Provider::range($type),
 			generic_projection::delivery, generic_projection::element, generic_projection::storage, generic_projection::stride =>

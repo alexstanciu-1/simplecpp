@@ -476,7 +476,7 @@ trait Lowered_Records
 				if (isset($values[$field->short_name])) {
 					$this->commit_field($place, $values[$field->short_name], field_lifetime::move_new);
 				} elseif (field_lifetime::guarded($place->type)) {
-					$this->function->instructions[] = new lowered_field_lifetime($place, field_lifetime::start);
+					$this->function->instructions[] = new lowered_field_lifetime($place, physical_operation::initialize);
 				}
 				continue;
 			}
