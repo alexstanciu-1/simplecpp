@@ -26970,22 +26970,6 @@
       ]
     },
     {
-      "file": "compiler/05_backend/emit_llvm/structured.php",
-      "category": "producer",
-      "reason": "A structured continue unwinds to the depth of its update label.",
-      "contract": "compiler/docs/direct_lowering.md",
-      "fixture": "compiler/tests/lowered_ir_structured.py",
-      "sites": [
-        [
-          "Llvm_Structured::instructions",
-          "context",
-          {
-            "depth": 1
-          }
-        ]
-      ]
-    },
-    {
       "file": "compiler/05_backend/emit_llvm/fields.php",
       "category": "producer",
       "reason": "Use the lowered field operation throw flag to select the unwind edge.",
@@ -27933,13 +27917,6 @@
           {
             "ast_payload_enum_declaration": 1,
             "ast_payload_pattern": 2
-          }
-        ],
-        [
-          "Lowered_Selection::write_match",
-          "static",
-          {
-            "ast_match_expression": 1
           }
         ],
         [
@@ -39923,6 +39900,45 @@
           {
             "ast_call_expression": 1,
             "ast_new_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/match.php",
+      "category": "contract",
+      "reason": "The prepared match retains its fallback arm. Lowering constructs the loop header and latch at the selected depth.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/prepared_access.php",
+      "sites": [
+        [
+          "ast_match_expression",
+          "typed",
+          {
+            "ast_match_arm": 1
+          }
+        ],
+        [
+          "ast_match_expression::settle_dispatch",
+          "typed",
+          {
+            "ast_match_arm": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/structured.php",
+      "category": "contract",
+      "reason": "The prepared match retains its fallback arm. Lowering constructs the loop header and latch at the selected depth.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/prepared_access.php",
+      "sites": [
+        [
+          "structured_for::__construct",
+          "context",
+          {
+            "depth": 1
           }
         ]
       ]

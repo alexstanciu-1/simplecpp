@@ -357,6 +357,7 @@ final class Preparation
 			$missing = array_map(fn(ast_payload_enum_case $case): string => $enum->name() . '::' . $case->name, $remaining);
 			throw new diagnostic($match->source(), $match->byte_start(), 'Non-exhaustive match, missing enum cases: ' . implode(', ', $missing));
 		}
+		$match->settle_dispatch($default, false);
 		$match->settle_result($result ?? return_behavior::discarded(false), $use === expression_use::condition && $result !== null);
 	}
 

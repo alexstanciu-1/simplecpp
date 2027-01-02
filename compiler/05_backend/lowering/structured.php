@@ -160,6 +160,9 @@ final class structured_unit
 	/** @var array[] Consumer-specific inline requests keyed by caller and bound signature identity. */
 	public private(set) array $inline_calls /** array<int,array<int,true>> */ = [];
 
+	/** @var bool[] Body hints for optimizer-visible definitions in this unit. */
+	public private(set) array $inline_hints /** array<string,true> */ = [];
+
 	/** CONSTRUCTOR */
 	/**
 	 * @param array[]|null $primitives Installed physical primitive roles and symbol index.
@@ -230,11 +233,25 @@ final class structured_unit
 		$this->descriptors[$kind] = $layout ?? true;
 	}
 
+	/** Only a small projected insertion with a compact non-inline buffer qualifies. */
+	private function inline_hint(scalar_function $fn): bool
+	{
+		$plan = $fn->signature->shared;
+		// Expose checked compact append to LLVM's existing inline cost model.
+		return $plan?->record && !$plan->edges
+			&& array_keys($plan->uses) === ['insert']
+			&& $plan->visibility_cost(true) <= generic_visibility::FIELD_COST
+			&& array_any($fn->instructions, static fn($step): bool => $step instanceof collection_leaf
+				&& $step->op === 'append' && $step->buffer !== null
+				&& !$step->receiver->wide_header && $step->receiver->inline_slots === 0);
+	}
+
 	/** Include nested worker and closure calls in the consuming source. */
 	public function collect_shared(scalar_function $body): void
 	{
 		$this->validate_plan($body);
 		$body->plan_frame();
+		if ($this->inline_hint($body)) $this->inline_hints[$body->signature->link_identity()] = true;
 		$this->requirements->body($body);
 		$this->elements->body($body);
 		$this->collect_plan($body);
@@ -420,9 +437,47 @@ final class structured_for
 	public array $body = [];
 	public bool $needs_update_label = false;
 
-	public function __construct(public readonly lowered_label $update, public readonly scalar_place $index,
-		public readonly int|scalar_place $initial, public readonly int|scalar_place $limit)
+	/** @var object[] Initial value and bound reads, followed by the resolved test and body label. */
+	public private(set) array $header /** list<object> */ = [];
+	/** @var object[] Continue target, increment and back edge, followed by the exit label. */
+	public private(set) array $latch /** list<object> */ = [];
+	public private(set) lowered_label $update;
+	public private(set) scalar_place $index;
+	public private(set) int|scalar_place $initial /** int64|scalar_place */;
+	public private(set) int|scalar_place $limit /** int64|scalar_place */;
+
+	/** Construct the loop edges with the original index, bound and continue depth. */
+	public function __construct(lowered_label $update, scalar_place $index,
+		int|scalar_place $initial /** int64|scalar_place */, int|scalar_place $limit /** int64|scalar_place */)
 	{
+		$this->update = $update;
+		$this->index = $index;
+		$this->initial = $initial;
+		$this->limit = $limit;
+		$id = $this->update->name;
+		$depth = $this->update->depth;
+		$test = new lowered_label($id . '.test', $depth);
+		$body = new lowered_label($id . '.body', $depth);
+		$end = new lowered_label($id . '.end', $depth);
+		if ($initial instanceof scalar_place) {
+			$this->header[] = new scalar_load($id . '.init', $initial);
+			$initial = $id . '.init';
+		}
+		$this->header[] = new scalar_store($this->index, $initial);
+		$this->header[] = $test;
+		$this->header[] = new scalar_load($id . '.i', $this->index);
+		if ($limit instanceof scalar_place) {
+			$this->header[] = new scalar_load($id . '.limit', $limit);
+			$limit = $id . '.limit';
+		}
+		$this->header[] = new lowered_branch('slt', $id . '.i', $limit, $body, $end);
+		$this->header[] = $body;
+		$this->latch[] = $this->update;
+		$this->latch[] = new scalar_load($id . '.old', $this->index);
+		$this->latch[] = new scalar_instruction(scalar_opcode::add, $id . '.next', [$id . '.old', 1], null);
+		$this->latch[] = new scalar_store($this->index, $id . '.next');
+		$this->latch[] = new lowered_jump($test);
+		$this->latch[] = $end;
 	}
 }
 
@@ -557,40 +612,38 @@ trait Structured_Lowering
 	private function part(string $role, \Closure $lower): void
 	{
 		$this->function->structured_control = true;
-		$parent = $this->function->instructions;
-		$this->function->instructions = [];
-		$lower();
-		$part = new structured_region($role, $this->function->instructions);
-		$this->function->instructions = $parent;
-		$this->function->instructions[] = $part;
+		$steps = $this->capture_steps($lower);
+		$this->function->instructions[] = new structured_region($role, $steps);
 	}
 
 	/** Capture a lexical body independently of its parent's instruction buffer. @return object[] */
 	private function structured_body(ast_block $block): array
 	{
+		return $this->capture_steps(fn() => $this->scoped(fn() => $this->block_statements($block)));
+	}
+
+	/** @return object[] Instructions emitted by this region alone. */
+	private function capture_steps(\Closure $lower): array /** list<object> */
+	{
 		$parent = $this->function->instructions;
 		$this->function->instructions = [];
-		$this->scoped(fn() => $this->block_statements($block));
-		$body = $this->function->instructions;
-		$this->function->instructions = $parent;
-		return $body;
+		try {
+			$lower();
+			return $this->function->instructions;
+		} finally {
+			$this->function->instructions = $parent;
+		}
 	}
 
 	/** Build the existing checked control edges within each operand, retaining lazy grouping for emission. @return object[] */
 	private function predicate_steps(ast_expression $e, lowered_label $yes, lowered_label $no): array
 	{
 		if ($e instanceof ast_binary_expression && in_array($e->operator, [binary_operator::logical_and, binary_operator::logical_or], true)) {
-			$and = $e->operator === binary_operator::logical_and;
-			$rhs = $this->label('rhs');
-			return [new structured_logical($and, $this->predicate_steps($e->left, $and ? $rhs : $yes, $and ? $no : $rhs),
+			[$rhs, $left_yes, $left_no] = $this->lazy_edges($e->operator, $yes, $no);
+			return [new structured_logical($left_yes === $rhs, $this->predicate_steps($e->left, $left_yes, $left_no),
 				$this->predicate_steps($e->right, $yes, $no), $rhs, $yes, $no)];
 		}
-		$parent = $this->function->instructions;
-		$this->function->instructions = [];
-		$this->condition($e, $yes, $no);
-		$steps = $this->function->instructions;
-		$this->function->instructions = $parent;
-		return $steps;
+		return $this->capture_steps(fn() => $this->condition($e, $yes, $no));
 	}
 
 	/** Preserve a one-arm conditional when the comparison or lazy predicate has an explicit spelling. */

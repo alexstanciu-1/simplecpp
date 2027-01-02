@@ -126,6 +126,7 @@ trait Preparation_Expressions
 				if ($default->result->completion() !== return_behavior::no_continuation) $storage_join = self::join_storage($storage_join, $this->unavailable);
 			}
 			$this->unavailable = $storage_join;
+			$syntax->settle_dispatch($default, $conditional);
 			$syntax->settle_result($result ?? return_behavior::discarded(false), $use === expression_use::condition && $result !== null);
 			return;
 		}

@@ -126,6 +126,10 @@ final class ast_match_expression extends ast_selection_expression
 	public private(set) array $arms /** list<ast_match_arm> */;
 
 	/** PREP FACTS */
+	/** Prepared fact: non-owning final selection after all tests fail. Null until exhaustiveness is proved. */
+	public private(set) ?ast_match_arm $fallback = null;
+	/** Prepared fact: literal true admits ordered condition tests instead of constant comparisons. */
+	public private(set) bool $ordered_conditions = false;
 	/** Prepared fact: an operand suspends in the enclosing coroutine. */
 	public bool $suspends = false;
 
@@ -140,12 +144,27 @@ final class ast_match_expression extends ast_selection_expression
 	}
 
 	/** METHODS */
+	/** Without a written default, exhaustiveness proves the remaining arm. */
+	public function settle_dispatch(?ast_match_arm $default, bool $ordered_conditions): void
+	{
+		$this->fallback = $default ?? $this->arms[array_key_last($this->arms)];
+		$this->ordered_conditions = $ordered_conditions;
+	}
+
+	public function reset_preparation(): void
+	{
+		parent::reset_preparation();
+		$this->fallback = null;
+		$this->ordered_conditions = false;
+		$this->suspends = false;
+	}
+
 	/** Only scalar comparisons and effect-proven results can preserve an enclosing slot. */
 	public function observe_storage(Storage_Stability $proof): bool
 	{
 		if (!$this->type_def || $this->suspends || $this->subject->type_def()->scalar_kind() === null || !$this->subject->observe_storage($proof)
 			|| $this->type_def()->scalar_kind() === null) return false;
-		$conditions = self::is_condition_subject($this->subject);
+		$conditions = $this->ordered_conditions;
 		foreach ($this->arms as $arm) {
 			foreach ($arm->labels as $label) {
 				if ($conditions ? !$proof->condition($label) : !$proof->value($label)) return false;

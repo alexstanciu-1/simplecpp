@@ -85,3 +85,7 @@ The cleanup walk maintains a lexical live prefix. Scratch_Planning computes widt
 ### M09 Settle ordered input staging and inline requests before emission
 
 A single read-borrow query maps stable operand positions to const inputs. Both record call paths stage the same way. Hidden control comes from the signature. The consuming unit publishes inline requests. Seven delivery edits matched fresh builds and ten LLVM units verified.
+
+### M10 Publish match selection and construct loop edges in lowering
+
+Match dispatch follows the prepared fallback occurrence, with a stale-arm guard. Structured loops carry their own header and latch. Flat and structured short circuit share successors. Verified effect edits and default-first condition ordering 124|4. Inline hints are bound on unit collection.

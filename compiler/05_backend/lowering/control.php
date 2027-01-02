@@ -57,23 +57,25 @@ trait Lowered_Control
 	/** Keep scalar temporaries through their final use; elide the region for a guard-free expression. */
 	private function scalar_initializer(ast_local_declaration $binding): void
 	{
-		$before = $this->function->instructions;
-		$this->function->instructions = [];
 		$guards = $this->next_guard;
-		$this->scoped(function () use ($binding, $guards) {
+		$expression = $this->capture_steps(fn() => $this->scoped(function () use ($binding, $guards) {
 			$value = $this->value($binding->initializer);
 			// A temporary defined inside a retained initializer region cannot name the local outside it.
 			if (is_string($value) && ($this->next_guard !== $guards || $this->function->region->allocates_pack)) {
 				$this->locals[spl_object_id($binding)] ??= $this->function->place(Lowered_Declarations::addressable_word($binding->type_def()) ?? 'i64');
 			}
 			$this->initialize($binding, $value);
-		});
-		$expression = $this->function->instructions;
-		$this->function->instructions = $before;
-		unset($before);
+		}));
 		$owns = $guards !== $this->next_guard || $expression[0]->allocates_pack;
 		$end = count($expression) - (int)!$owns;
 		for ($i = (int)!$owns; $i < $end; ++$i) $this->function->instructions[] = $expression[$i];
+	}
+
+	/** @return lowered_label[] Right operand entry and the two left operand successors. */
+	private function lazy_edges(binary_operator $operator, lowered_label $yes, lowered_label $no): array /** array{lowered_label,lowered_label,lowered_label} */
+	{
+		$rhs = $this->label('rhs');
+		return $operator === binary_operator::logical_and ? [$rhs, $rhs, $no] : [$rhs, $yes, $rhs];
 	}
 
 	/** Returning from a nested region exits the function directly. */
@@ -105,6 +107,7 @@ trait Lowered_Control
 	 * Dispatch control statements independently of scalar storage and calls.
 	 * Stage 3: select the same branch and loop edges for both representations.
 	 */
+	#[Migrated('M10')]
 	#[Action('control_statement')]
 	#[Consumes(Contract::SEMANTIC_CONTROL)]
 	#[Produces(Contract::PHYSICAL_CONTROL)]

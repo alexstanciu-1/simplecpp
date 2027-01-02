@@ -115,15 +115,7 @@ trait Llvm2_Control
 			$hidden || $fn->signature->async => 'hidden ',
 			default => '',
 		};
-		$plan = $fn->signature->shared;
-		// Expose checked compact append to LLVM's existing inline cost model.
-		$hint = $linkage === 'available_externally ' && $plan?->record && !$plan->edges
-			&& array_keys($plan->uses) === ['insert']
-			&& $plan->visibility_cost(true) <= generic_visibility::FIELD_COST
-			&& array_any($fn->instructions, static fn($step): bool => $step instanceof collection_leaf
-				&& $step->op === 'append' && $step->buffer !== null
-				&& !$step->receiver->wide_header && $step->receiver->inline_slots === 0)
-			? ' inlinehint' : '';
+		$hint = $visible && isset($this->inline_hints[$fn->signature->link_identity()]) ? ' inlinehint' : '';
 		$direct_task = $fn->task_frame !== null;
 		$text = $direct_task ? $this->word_frame_begin() : "define $linkage" . $this->signature($fn->signature) . "$hint {\nentry:\n";
 		if ($this->entry) {

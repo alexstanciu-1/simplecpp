@@ -300,9 +300,8 @@ trait Lowered_Selection
 			return;
 		}
 		if ($e instanceof ast_binary_expression && $e->operator->lazy()) {
-			$rhs = $this->label('rhs');
-			$and = $e->operator === binary_operator::logical_and;
-			$this->condition($e->left, $and ? $rhs : $yes, $and ? $no : $rhs);
+			[$rhs, $left_yes, $left_no] = $this->lazy_edges($e->operator, $yes, $no);
+			$this->condition($e->left, $left_yes, $left_no);
 			$this->function->instructions[] = $rhs;
 			$this->condition($e->right, $yes, $no);
 			return;
@@ -524,21 +523,20 @@ trait Lowered_Selection
 	 * Compare the subject once and evaluate only the matching result.
 	 * Stage 3: deliver only the chosen arm to concrete or projected storage.
 	 */
+	#[Migrated('M10')]
 	#[Action('match_value')]
 	#[Consumes(Contract::SEMANTIC_VALUE)]
 	#[Produces(Contract::PHYSICAL_VALUE)]
 	private function write_match(ast_match_expression $e, lowered_label $end, \Closure $write): void
 	{
-		$conditional = ast_match_expression::is_condition_subject($e->subject);
+		$conditional = $e->ordered_conditions;
 		$targets = [];
-		$fallback = null;
+		$fallback = $e->fallback ?? throw new \LogicException('Unprepared match dispatch');
 		foreach ($e->arms as $i => $arm) {
 			$targets[$i] = $this->label($arm->labels ? 'match' : 'match_default');
-			if (!$arm->labels) $fallback = $i;
+			if ($arm === $fallback) $default = $targets[$i];
 		}
-		// Preparation proves the remaining cases select the last arm of a default-free match.
-		$fallback ??= array_key_last($e->arms);
-		$default = $targets[$fallback];
+		if (!isset($default)) throw new \LogicException('Match fallback belongs to a different occurrence');
 		$type = $e->subject->type_def();
 		$value = null;
 		if ($type instanceof record_type_definition && $type->declaration instanceof ast_payload_enum_declaration) {
@@ -551,7 +549,7 @@ trait Lowered_Selection
 				$subject = $this->function->load($this->function->field($value, 'case_tag'));
 			} else $subject = $conditional ? 1 : $this->selection_subject($e->subject, count($e->arms) > 1 ? $default : null);
 			foreach ($e->arms as $i => $arm) {
-				if ($i === $fallback) continue;
+				if ($arm === $fallback) continue;
 				foreach ($arm->labels as $label) {
 					$no = $this->label('check');
 					if ($conditional) $this->condition($label, $targets[$i], $no);

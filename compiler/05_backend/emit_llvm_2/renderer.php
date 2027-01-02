@@ -124,6 +124,8 @@ final class Llvm2_Renderer
 	/** Encoding may add target dependencies. Keep them out of the lowered unit. */
 	public private(set) Runtime_Requirements $requirements;
 	/** @var array[] Bound call sites for this unit only. */
+	private array $inline_hints /** array<string,true> */;
+	/** @var array[] Bound call sites for this unit only. */
 	private array $inline_calls /** array<int,array<int,true>> */;
 
 	/** CONSTRUCTOR */
@@ -159,6 +161,7 @@ final class Llvm2_Renderer
 		$defined = [];
 		$owned_globals = [];
 		$this->inline_calls = $unit->inline_calls;
+		$this->inline_hints = $unit->inline_hints;
 		foreach ($unit->operations as $name => $body) {
 			$defined[$body->signature->link_identity()] = true;
 			$text .= $this->body($body, !isset($unit->algorithms[$name]));
