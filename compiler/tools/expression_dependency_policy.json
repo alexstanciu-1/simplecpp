@@ -19677,13 +19677,6 @@
           }
         ],
         [
-          "generic_call_binding::callback_provider",
-          "access",
-          {
-            "reference_origin": 1
-          }
-        ],
-        [
           "generic_call_binding::substitute",
           "access",
           {
@@ -28499,8 +28492,7 @@
           "Scalar_Calls::callback_operand",
           "access",
           {
-            "local_binding": 1,
-            "reference_origin": 1
+            "local_binding": 1
           }
         ],
         [
@@ -38478,13 +38470,6 @@
       "sites": [
         [
           "Signature_Requirements::summary",
-          "access",
-          {
-            "reference_origin": 1
-          }
-        ],
-        [
-          "Signature_Requirements::summary",
           "context",
           {
             "parent": 1
@@ -41110,6 +41095,22 @@
           "typed",
           {
             "ast_function_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/types/callback.php",
+      "category": "contract",
+      "reason": "Bind the admitted lambda to a target service. Use its unary signature for direct and projected adapters.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/physical_roles.php",
+      "sites": [
+        [
+          "callback_type_definition::unary_value_result",
+          "access",
+          {
+            "reference_origin": 1
           }
         ]
       ]

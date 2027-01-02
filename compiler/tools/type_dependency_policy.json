@@ -16411,13 +16411,6 @@
                     }
                 ],
                 [
-                    "Scalar_Calls::callback_operand",
-                    "static-call",
-                    {
-                        "callback_type_definition::byte_predicate": 1
-                    }
-                ],
-                [
                     "Scalar_Calls::ordered_rule_arguments",
                     "instanceof",
                     {
@@ -21877,13 +21870,6 @@
                     }
                 ],
                 [
-                    "generic_call_binding::callback_provider",
-                    "hint",
-                    {
-                        "callback_type_definition": 1
-                    }
-                ],
-                [
                     "generic_call_binding::method",
                     "hint",
                     {
@@ -25182,6 +25168,45 @@
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_tables": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/callables.php",
+            "category": "physical",
+            "reason": "Bind the admitted lambda to a target service. Use its unary signature for direct and projected adapters.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/physical_roles.php",
+            "sites": [
+                [
+                    "Lowered_Callables::lambda_entry",
+                    "hint",
+                    {
+                        "lambda_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowered_Callables::lambda_entry",
+                    "static-call",
+                    {
+                        "callback_type_definition::byte_predicate": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/generic_requirements.php",
+            "category": "physical",
+            "reason": "Bind the admitted lambda to a target service. Use its unary signature for direct and projected adapters.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/physical_roles.php",
+            "sites": [
+                [
+                    "Generic_Requirements::callback_provider",
+                    "hint",
+                    {
+                        "callback_type_definition": 1
                     }
                 ]
             ]

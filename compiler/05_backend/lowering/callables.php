@@ -3,6 +3,18 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+/** Runtime entry available for an already admitted lambda used as a callback. */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::PROVIDERS)]
+#[MigrationPending('M05')]
+enum callback_entry
+{
+	case lexical;
+	case word;
+	case named_required;
+}
+
 /**
  * Map a prepared function pointer to its return and positional value or borrow contracts.
  * Stage 3: bind the same return and borrow modes for direct and projected function pointers.
@@ -16,6 +28,17 @@ final class Lowered_Callables
 	public const string SYNCHRONOUS_NAMED = 'synchronous-named-callables';
 	public const string COLLECTION_READER = 'owned-collection-readers';
 	public const string SYNCHRONOUS_CALLBACK = 'synchronous-named-callbacks';
+
+	/** The named service also accepts a direct word entry and the lexical byte predicate. */
+	public static function lambda_entry(lambda_type_definition $type, ?scalar_signature $contract, ?Runtime_Requirements $requirements): callback_entry
+	{
+		if (!$contract?->synchronous_named_callback || !$requirements?->provides(self::SYNCHRONOUS_CALLBACK)) return callback_entry::lexical;
+		$signature = $type->signature;
+		if ($type->admits_pointer() && !$type->has_defaults && $signature->unary_value_result()
+			&& $signature->result->signed_word_scalar() && $signature->inputs[0]->signed_word_scalar()
+			&& $signature->input_mode(0) === passing_mode::value) return callback_entry::word;
+		return $signature->matches(callback_type_definition::byte_predicate()) ? callback_entry::lexical : callback_entry::named_required;
+	}
 
 	/** An owned environment can retain one verified record or one canonical vector of shared handles. */
 	public static function owned_managed_capture(ast_lambda_expression $expression): bool

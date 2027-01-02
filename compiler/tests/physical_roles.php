@@ -6,6 +6,7 @@ namespace scpp\compiler;
 require_once __DIR__ . '/../boot.php';
 require_once __DIR__ . '/../types/library_record.php';
 require_once __DIR__ . '/../05_backend/lowering/requirements.php';
+require_once __DIR__ . '/../05_backend/lowering/scalars.php';
 require_once __DIR__ . '/../04_analyze/prepare/collection_io.php';
 require_once __DIR__ . '/../04_analyze/prepare/authored_roles.php';
 
@@ -134,4 +135,39 @@ foreach (library_constraint_profile::cases() as $profile) {
 		throw new \RuntimeException('Archive constraints must encode a single declared promise');
 	}
 }
+
+/** Hold the callable signature fixed while varying service availability and entry obligations. */
+function check_callback_entries(): void
+{
+	// Holding the source signature fixed, vary only the target service and the requested entry.
+	$word = type_int64::instance();
+	$byte = type_uint8::instance();
+	$named = new scalar_signature('callback', ['value'], null, false, synchronous_named_callback: true);
+	$services = new Runtime_Requirements([Lowered_Callables::SYNCHRONOUS_CALLBACK=>'test']);
+	foreach ([
+		[new callback_type_definition($word, [$word]), callback_entry::word],
+		[new callback_type_definition($word, [$byte]), callback_entry::named_required],
+		[callback_type_definition::byte_predicate(), callback_entry::lexical],
+	] as [$signature, $entry]) {
+		$lambda = new lambda_type_definition($signature, false);
+		if (!$lambda->admits_pointer() || Lowered_Callables::lambda_entry($lambda, $named, $services) !== $entry
+			|| Lowered_Callables::lambda_entry($lambda, $named, new Runtime_Requirements([])) !== callback_entry::lexical
+			|| Lowered_Callables::lambda_entry($lambda, null, $services) !== callback_entry::lexical) {
+			throw new \RuntimeException('Callback service selection changed the admitted callable');
+		}
+	}
+	if (!Generic_Requirements::callback_provider(new callback_type_definition($word, [$byte]))
+		|| Generic_Requirements::callback_provider(new callback_type_definition($word, [$word, $word]))) {
+		throw new \RuntimeException('Shared adapters require one supported input');
+	}
+	$single = new callback_type_definition($word, [$word]);
+	foreach ([new lambda_type_definition($single, false, borrows_receiver: true),
+		new lambda_type_definition($single, false, has_defaults: true)] as $lambda) {
+		if (Lowered_Callables::lambda_entry($lambda, $named, $services) !== callback_entry::named_required) {
+			throw new \RuntimeException('A direct word entry lost its environment or defaults');
+		}
+	}
+}
+
+check_callback_entries();
 echo "Physical roles passed\n";

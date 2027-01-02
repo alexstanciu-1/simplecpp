@@ -423,7 +423,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		foreach ($fn->parameters as $parameter) {
 			$type = $this->substitute($binders, $parameter->type_def(), $symbols, $dependencies);
 			if (!$type) return Generic_Routes::unavailable($parameter, 'binding.parameter_substitution', __METHOD__, __LINE__);
-			if ($type instanceof callback_type_definition && Generic_Capabilities::symbolic($parameter->type_def()) && !self::callback_provider($type))
+			if ($type instanceof callback_type_definition && Generic_Capabilities::symbolic($parameter->type_def()) && !Generic_Requirements::callback_provider($type))
 				return Generic_Routes::unavailable($parameter, 'binding.callback_provider', __METHOD__, __LINE__);
 			$this->parameters[] = $type;
 		}
@@ -476,7 +476,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$input = $p->type_def();
 			if ($ordinary && $input instanceof callback_type_definition) {
 				$concrete = $binding->substitute($binders, $input, $symbols, $dependencies);
-				if (!$concrete || !self::callback_provider($concrete)) return Generic_Routes::unavailable($p, 'binding.callback_provider', __METHOD__, __LINE__);
+				if (!$concrete || !Generic_Requirements::callback_provider($concrete)) return Generic_Routes::unavailable($p, 'binding.callback_provider', __METHOD__, __LINE__);
 				$binding->parameters[] = $concrete;
 				continue;
 			}
@@ -513,24 +513,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::borrow($output))) return Generic_Routes::unavailable($fn, 'binding.result_copy', __METHOD__, __LINE__);
 		$binding->output = $output;
 		return $binding;
-	}
-
-	/** One synchronous input, with an addressable borrow or a private value snapshot. */
-	public static function callback_provider(callback_type_definition $type): bool
-	{
-		if ($type->reference_origin !== null || $type->variadic_slot !== null || count($type->inputs) !== 1
-			|| (!Physical_Storage::direct_field_word($type->result) && !Physical_Storage::byte_member($type->result)
-				&& !$type->result instanceof generic_parameter_type)) return false;
-		$input = $type->inputs[0];
-		if ($input instanceof generic_parameter_type) return true;
-		return match ($type->input_mode(0)) {
-			passing_mode::reference => Physical_Storage::normalized_word_slot($input),
-			passing_mode::readonly_reference => Physical_Storage::normalized_word_slot($input)
-				|| (native_index_layout::of($input) === native_index_layout::dense && vector_storage_kind::of($input) !== null),
-			passing_mode::value => Physical_Storage::direct_field_word($input) || Physical_Storage::byte_member($input)
-				|| Resolved_Value::storage_mode($input) === value_storage_mode::shared,
-			default => false,
-		};
 	}
 
 	/** A vector can widen a compact tag on delivery. Other elements need a compatible physical transfer.

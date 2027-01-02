@@ -83,6 +83,12 @@ final class callback_type_definition extends type_definition implements argument
 		return $this->variadic_slot;
 	}
 
+	/** A single fixed input with no returned reference. The input itself may be borrowed. */
+	public function unary_value_result(): bool
+	{
+		return $this->reference_origin === null && $this->variadic_slot === null && count($this->inputs) === 1;
+	}
+
 	public function accepts_argument_count(int $supplied /** uint32 */): bool
 	{
 		return $this->variadic_slot === null ? $supplied === count($this->inputs) : $supplied >= $this->variadic_slot;

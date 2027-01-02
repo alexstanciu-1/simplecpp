@@ -140,8 +140,8 @@ trait Signature_Requirements
 		foreach ($fn->parameters as $index => $p) {
 			$callback = $p->type_def();
 			if ($callback instanceof callback_type_definition) {
-				if ($p->mode !== passing_mode::value || count($callback->inputs) !== 1 || $callback->reference_origin !== null
-					|| $callback->variadic_slot !== null || (!$callback->result instanceof generic_parameter_type && !$callback->result->signed_word_scalar()))
+				if ($p->mode !== passing_mode::value || !$callback->unary_value_result()
+					|| (!$callback->result instanceof generic_parameter_type && !$callback->result->signed_word_scalar()))
 					return Generic_Routes::unavailable($p, 'element.callback_signature', __METHOD__, __LINE__);
 				$borrow = $callback->input_mode(0) !== passing_mode::value;
 				if ($borrow && $this->collection ? $callback->inputs[0] !== $this->collection

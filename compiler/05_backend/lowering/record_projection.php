@@ -537,7 +537,7 @@ final class record_projection
 			}
 			if ($type instanceof callback_type_definition) {
 				// The adapter carries one exact symbolic input and writes a scalar result.
-				if ($p->mode !== passing_mode::value || !generic_call_binding::callback_provider($type)
+				if ($p->mode !== passing_mode::value || !Generic_Requirements::callback_provider($type)
 					|| !$type->inputs[0] instanceof generic_parameter_type || !$type->result->signed_word_scalar()) return false;
 				$this->add_place($i, null, 'adapter');
 				continue;

@@ -61,3 +61,9 @@ callback kept the named synchronous target diagnostic.
 Collection_Roles::verify_observation checks both the authored declaration and the settled receiver effect. Mt_Rules interprets parameter modes, callable sources, local transfer evidence and the ordinary dispatch fact from replay. The shared graph still propagates exclusions.
 
 The focused gate, direct and forwarded mutations followed by restoration in both provider profiles, worker environment and retained effect edits passed. The retained sequence includes scalar copies, a runtime call, rejection and recovery.
+
+## C07.3 Separate callable entry contracts from adapter and service selection
+
+callback_type_definition::unary_value_result owns the common signature fact. Generic_Requirements selects transport for concrete and symbolic adapters. Lowered_Callables::lambda_entry classifies named service requirements independently of lexical source validity. The service diagnostic remains at the requesting occurrence.
+
+Adapter discard passed in all three modes. Inferred input, mode mismatch and capture retained distinct diagnostics. Service absence, defaults and receiver loans passed direct checks. All 17 retained callable edits matched fresh compilation and 12 distinct LLVM units verified. The focused gate passed.

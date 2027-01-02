@@ -31,6 +31,24 @@ final class projection_requirement
 #[MigrationPending('M04')]
 final class Generic_Requirements
 {
+	/** One synchronous input, with an addressable borrow or a private value snapshot. */
+	public static function callback_provider(callback_type_definition $type): bool
+	{
+		if (!$type->unary_value_result()
+			|| (!Physical_Storage::direct_field_word($type->result) && !Physical_Storage::byte_member($type->result)
+				&& !$type->result instanceof generic_parameter_type)) return false;
+		$input = $type->inputs[0];
+		if ($input instanceof generic_parameter_type) return true;
+		return match ($type->input_mode(0)) {
+			passing_mode::reference => Physical_Storage::normalized_word_slot($input),
+			passing_mode::readonly_reference => Physical_Storage::normalized_word_slot($input)
+				|| (native_index_layout::of($input) === native_index_layout::dense && vector_storage_kind::of($input) !== null),
+			passing_mode::value => Physical_Storage::direct_field_word($input) || Physical_Storage::byte_member($input)
+				|| Resolved_Value::storage_mode($input) === value_storage_mode::shared,
+			default => false,
+		};
+	}
+
 	/** Resolve a declaration path or a free collection role against this application. */
 	public static function source(shared_generic_plan $plan, ast_function_declaration|generic_call_binding $header,
 		physical_projection $reference): type_definition
