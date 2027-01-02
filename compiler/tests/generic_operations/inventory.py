@@ -61,7 +61,7 @@ anchors = {
     'provider.frame': 'fits_inline_argument($argument)',
     'provider.collection': 'if ($plan->collection === generic_collection_projection::table)',
     'provider.element': 'self::copies($actuals, $plan->frame->replacement_snapshots)',
-    'provider.whole': 'foreach ($plan->value_projections() as $reference)',
+    'provider.whole': 'generic_copy::of($type) === null',
     'function.reachable': '$waiting = $this->shared_callers',
     'function.nested': '$ancestors[$item->family_key] = $key',
     'function.retirement': 'foreach ($this->published as $key => $previous)',

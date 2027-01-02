@@ -38,3 +38,7 @@ Expanded signal coverage from 83 to 103 preparation sites. Lowering has 50 and L
 ## C08.2 Separate binding grants from physical supply checks
 
 Generic_Requirements::supplies now consumes the settled plan and binding without publishing a plan. The four-field Element control qualifies for a live borrow and declines the missing copy provider. The projected writable and exact-frame controls passed with the common checks. The legacy dual-emitter fixture follows the moved API and was linted only.
+
+## C08.3 Bind declarations once and qualify the settled operation demands
+
+Free functions and methods now share bind_application. Twelve duplicate route sites retired. Signature preparation still owns unsupported modes and the callback entry check stays at substitution. Lowering maps passed values, results and demanded projections independently. The same wide input passed by borrow and failed when copied. Five mixed Integer edits matched fresh compilation. Nine new ordered-input, result and managed-row comparisons passed both before and after the change.

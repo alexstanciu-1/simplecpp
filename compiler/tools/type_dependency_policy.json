@@ -21893,14 +21893,6 @@
             "fixture": "compiler/tests/generic_operations/keyed.py",
             "sites": [
                 [
-                    "generic_call_binding::bind",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 1,
-                        "callback_type_definition": 1
-                    }
-                ],
-                [
                     "generic_call_binding::bind_temporaries",
                     "instanceof",
                     {

@@ -42,6 +42,7 @@ struct Wide {public int $a; public int $b; public int $c; public int $d;}
 function pass(Wide $a):Wide {return $a;}
 function observe<A>(const A &$a):int where A:Element {return 1;}
 function borrow<A,B>(const A &$a,B $b):B where A:Element,B:Element {return $b;}
+function copied<A,B>(A $a,B $b):B where A:Element,B:Element {return $b;}
 function store<T>(T &$a,T $b):T where T:Element {$a=$b;return $a;}
 function saved<T>(T $a,T $b):T where T:Element {$a=$b;$a=$b;return $a;}
 function staged<T>(T $a):T where T:Element {$x=$a;$y=$x;return $y;}
@@ -65,6 +66,18 @@ $copy = new shared_generic_plan('observe', [0], 0, false, [], fixed_result: true
 if (!Generic_Capabilities::supports_element($wide) || !$binding || !Generic_Requirements::supplies($observe, $binding)
 	|| Generic_Requirements::supplies($copy, $binding) || $binding->shared_plan !== null) {
 	throw new \RuntimeException('A semantic grant implied a physical copy or qualification published a plan');
+}
+
+// Keep the concrete types, provider order and result identical while changing only the first input mode.
+$word = type_int64::instance();
+foreach (['borrow'=>true, 'copied'=>false] as $name => $expected) {
+	$family = $symbols->entry("func:$name");
+	$binding = generic_call_binding::bind($family, $family->declaration(), [$wide, $word]);
+	$plan = new shared_generic_plan($name, [0, 1], 1, false, [], [1], whole: true);
+	if (!$binding || $binding->parameter_type(0) !== $wide || $binding->return_type_def() !== $word
+		|| Generic_Requirements::supplies($plan, $binding) !== $expected) {
+		throw new \RuntimeException("Wrong independent snapshot demand for $name");
+	}
 }
 
 $store = required_plan($symbols, 'store');

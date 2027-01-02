@@ -363,8 +363,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		return $changed;
 	}
 
-	/** Resolve canonical applied types once for method and free collection signatures. */
-	private function bind_application(ast_function_declaration $fn, scope $symbols, Dependency_Watches $dependencies): ?self
+	/** Substitute in declaration order. The settled plan determines which applied positions need storage. */
+	private function bind_application(ast_function_declaration $fn, ?scope $symbols, ?Dependency_Watches $dependencies): ?self
 	{
 		$binders = record_projection::binders($fn);
 		foreach ($fn->parameters as $parameter) {
@@ -397,69 +397,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public static function bind(symbol_entry $family, ast_function_declaration $fn, array $arguments, ?scope $symbols = null, ?Dependency_Watches $dependencies = null): ?self
 	{
 		if ($fn->returns_reference || $fn->is_async || $fn->variadic_slot() !== null) return Generic_Routes::unavailable($fn, 'binding.signature', __METHOD__, __LINE__);
-		$binders = array_values($fn->generic_arguments);
-		$binding = new self($family, $arguments);
 		require_once __DIR__ . '/shared_generics.php';
-		if ($symbols && $dependencies && (Collection_Roles::mask($fn->return_type_def())
-			|| operation_requirements::projected_payload($fn->return_type_def())
-			|| array_any($fn->parameters, static fn($p) => $p->effective_default() !== null
-				|| record_projection::row($p->type_def()) !== null || record_projection::fixed_reference($p) !== null
-				|| (Resolved_Value::record_layout($p->type_def()) === $p->type_def() && $p->type_def()->application)))) {
-			return $binding->bind_application($fn, $symbols, $dependencies);
-		}
-		$collection = operation_requirements::receiver($fn);
-		$reference = operation_requirements::has_destination($fn);
-		$ordinary = ($collection || ($reference && $fn->return_type_def()->return_behavior() === return_behavior::no_value) || Physical_Storage::direct_field_word($fn->return_type_def()) || in_array($fn->return_type_def(), $binders, true))
-			&& (array_all($arguments, Element_Provider::borrow(...))
-				|| ($collection instanceof buffer_type_definition && Generic_Policy::compact_buffers()
-					&& array_all($arguments, Element_Provider::range(...))));
-		$receiver = ($fn->parameters[0] ?? null)?->type_def();
-		$vector = count($binders) === 1 && native_index_layout::of($receiver) === native_index_layout::dense && $receiver->collection_element() === $binders[0];
-		// Header observations borrow the receiver. Its element never crosses the call boundary.
-		if (!$vector && !$ordinary) foreach ($arguments as $type) if (!Generic_Requirements::addressable($type)) return Generic_Routes::unavailable($fn, 'binding.argument_storage', __METHOD__, __LINE__);
-		foreach ($fn->parameters as $i => $p) {
-			if (($p->mode === passing_mode::reference && !($ordinary && $reference && $p->type_def() instanceof generic_parameter_type)
-				&& !($vector && $i === 0) && !($collection && $p->type_def() === $collection)) || $p->effective_default() !== null) return Generic_Routes::unavailable($p, 'binding.parameter_mode', __METHOD__, __LINE__);
-			$input = $p->type_def();
-			if ($ordinary && $input instanceof callback_type_definition) {
-				$concrete = $binding->substitute($binders, $input, $symbols, $dependencies);
-				if (!$concrete || !Generic_Requirements::callback_provider($concrete)) return Generic_Routes::unavailable($p, 'binding.callback_provider', __METHOD__, __LINE__);
-				$binding->parameters[] = $concrete;
-				continue;
-			}
-			if ($collection && $input === $collection) {
-				$concrete = $binding->substitute($binders, $input, $symbols, $dependencies);
-				if (!$concrete || (native_index_layout::of($concrete) === native_index_layout::dense && !vector_storage_kind::of($concrete))) return Generic_Routes::unavailable($p, 'binding.collection_provider', __METHOD__, __LINE__);
-				$binding->parameters[] = $concrete;
-				continue;
-			}
-			$key = native_index_layout::of($collection) === native_index_layout::table && $input === $collection->collection_key();
-			if ($ordinary && ($input instanceof generic_parameter_type || ($p->mode === passing_mode::value
-				&& ($key || Physical_Storage::direct_field_word($input))))) {
-				$binding->parameters[] = $binding->substitute($binders, $input, $symbols, $dependencies);
-				continue;
-			}
-			if (!$input instanceof generic_parameter_type && !Generic_Capabilities::symbolic($input)
-				&& !($vector && $input->signed_word_scalar())) return Generic_Routes::unavailable($p, 'binding.parameter_type', __METHOD__, __LINE__);
-			$type = $binding->substitute($binders, $input, $symbols, $dependencies);
-			if ($type === null) return Generic_Routes::unavailable($p, 'binding.parameter_substitution', __METHOD__, __LINE__);
-			if ($vector && $i === 0) {
-				if (vector_storage_kind::of($type) === null && !Generic_Requirements::addressable($type)) return Generic_Routes::unavailable($p, 'binding.dense_storage', __METHOD__, __LINE__);
-			} elseif (!Generic_Requirements::addressable($type) && !($vector && $input === $binders[0] && $p->mode === passing_mode::value
-				&& vector_storage_kind::transferable($type))) return Generic_Routes::unavailable($p, 'binding.parameter_storage', __METHOD__, __LINE__);
-			if ($p->mode === passing_mode::value && self::collection($type) && !Generic_Requirements::copy_provider($type)
-				&& !($vector && $i > 0 && $input === $binders[0] && $fn->parameters[0]->mode === passing_mode::reference)) return Generic_Routes::unavailable($p, 'binding.collection_copy', __METHOD__, __LINE__);
-			$binding->parameters[] = $type;
-		}
-		$result = $fn->return_type_def();
-		$fixed = ($vector || $collection || $reference) && ($result->scalar_kind() === value_kind::boolean || $result->return_behavior() === return_behavior::no_value)
-			|| ($ordinary && ($result->scalar_kind() === value_kind::boolean || (value_projection::resolve($result) === value_projection::nullable && $result->operand_payload()->signed_word_scalar())));
-		if (!$fixed && !(native_index_layout::of($collection) === native_index_layout::table && $result === $collection->collection_element()) && !$result->signed_word_scalar() && !Generic_Capabilities::symbolic($result)) return Generic_Routes::unavailable($fn, 'binding.result_type', __METHOD__, __LINE__);
-		$output = $binding->substitute($binders, $result, $symbols, $dependencies);
-		if ($output === null || (!$ordinary && !$fixed && !Generic_Requirements::addressable($output) && !($vector && $output->scalar_kind() === value_kind::boolean))) return Generic_Routes::unavailable($fn, 'binding.result_storage', __METHOD__, __LINE__);
-		if (self::collection($output) && !Generic_Requirements::copy_provider($output) && !($ordinary && Element_Provider::borrow($output))) return Generic_Routes::unavailable($fn, 'binding.result_copy', __METHOD__, __LINE__);
-		$binding->output = $output;
-		return $binding;
+		$binding = new self($family, $arguments);
+		return $binding->bind_application($fn, $symbols, $dependencies);
 	}
 
 	/** A vector can widen a compact tag on delivery. Other elements need a compatible physical transfer.

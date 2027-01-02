@@ -115,6 +115,7 @@ final class Generic_Requirements
 	public static function supplies(shared_generic_plan $plan, generic_call_binding $binding): bool
 	{
 		$actuals = self::actuals($plan, $binding);
+		if ($actuals === null) return false;
 		// One shared activation can own several simultaneous snapshots. If their
 		// maximum charge exceeds the shared frame, reject this descriptor binding.
 		foreach ($actuals as $argument) {
@@ -124,7 +125,11 @@ final class Generic_Requirements
 		if ($plan->vector_output && $binding->generic_arguments[0] instanceof record_type_definition) return false;
 		if ($plan->vector_output && !in_array(generic_collection_layout::of($binding->return_type_def()),
 			[generic_collection_layout::vector, generic_collection_layout::vector_bool], true)) return false;
-		if (!$plan->record && $plan->equality && exact_equality::of($binding->generic_arguments[$plan->result]) === null) return false;
+		if ($plan->equality) {
+			$slot = $plan->collection === generic_collection_projection::table ? 0 : $plan->result;
+			$comparison = new physical_projection($slot, generic_projection::equality);
+			if (exact_equality::of(self::source($plan, $binding, $comparison)) === null) return false;
+		}
 		if (!$plan->whole || !$plan->shapes) {
 			if ($plan->collection === generic_collection_projection::table) {
 				if (!self::table_policy($binding->parameter_type(0))) return false;
@@ -144,29 +149,11 @@ final class Generic_Requirements
 			if ($plan->storage_only) return array_all($actuals, Element_Provider::borrow(...));
 			return self::copies($actuals, $plan->frame->replacement_snapshots);
 		}
-		// A borrowed container can copy its retained storage without exposing any element.
-		if (!generic_call_binding::collection($binding->return_type_def()) && array_any($actuals, static fn($type): bool => !self::addressable($type))) return false;
-		// An intermediate composed binding may have no independent descriptor at the call boundary.
-		foreach ($plan->value_projections() as $reference) {
-			if ($reference->kind !== generic_projection::storage) continue;
-			$slot = $reference->slot;
-			if (!isset($binding->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
-			$type = self::source($plan, $binding, $reference);
-			if (!self::copy_provider($type)) return false;
+		// Borrowed composed inputs are opaque until a copy or result needs their storage.
+		foreach ($actuals as $type) {
+			if (!Generic_Capabilities::symbolic($type) && generic_copy::of($type) === null) return false;
 		}
 		return true;
-	}
-
-	/** Borrowed collection addresses are opaque. Preserve specialization outside the qualified providers. */
-	public static function addressable(type_definition $type): bool
-	{
-		return self::copy_provider($type) || (native_index_layout::of($type) === native_index_layout::dense
-			&& native_index_layout::of($type->collection_element()) === native_index_layout::dense && self::copy_provider($type->collection_element()));
-	}
-
-	public static function copy_provider(type_definition $type): bool
-	{
-		return Generic_Capabilities::symbolic($type) || generic_copy::of($type) !== null;
 	}
 
 	/** An absent slot must be inert before the fallback constructs a new value in place. */
@@ -324,17 +311,32 @@ final class Generic_Requirements
 		return $ordered;
 	}
 
-	/** Only positions used by the physical signature can require a provider.
-	 * Collection inputs and composed positions have their own projection recipes.
-	 * @return array<int,type_definition> */
-	public static function actuals(shared_generic_plan $plan, generic_call_binding $binding): array
+	/** A by-value input needs independent storage. A borrowed input needs a descriptor
+	 * only when a local or forwarded operation projects it. Keep declaration slots apart
+	 * from table roles, even when two binders have the same concrete type.
+	 * @return list<type_definition>|null A composed position can lack a source at this boundary. */
+	private static function actuals(shared_generic_plan $plan, generic_call_binding $binding): ?array
 	{
 		$arguments = $binding->generic_arguments;
-		if ($plan->collection || $plan->record || $plan->shapes) return $arguments;
-		$slots = [];
-		foreach ($plan->inputs as $slot) if (isset($arguments[$slot])) $slots[$slot] = true;
-		foreach (self::ordered($plan) as $reference) $slots[$reference->slot] = true;
-		if (!$plan->fixed_result && $plan->result !== null) $slots[$plan->result] = true;
-		return array_intersect_key($arguments, $slots);
+		$parameters = $binding->generic_family->declaration()->parameters;
+		$actuals = [];
+		foreach ($plan->inputs as $index => $slot) {
+			if ($slot < 0 || isset($plan->callbacks[$index]) || $parameters[$index]->mode !== passing_mode::value) continue;
+			$actuals[$slot] = $binding->parameter_type($index);
+		}
+		$table = $plan->collection === generic_collection_projection::table;
+		if (!$plan->fixed_result && !$plan->vector_output && $plan->result !== null) {
+			$actuals[$plan->result] = $binding->return_type_def();
+		}
+		foreach ($plan->projections() as $reference) {
+			if ($reference->kind !== generic_projection::element && $reference->kind !== generic_projection::storage) continue;
+			$slot = $reference->slot;
+			if ($plan->vector_output && $slot === $plan->result) continue;
+			if (!$table && !isset($arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return null;
+			$type = self::source($plan, $binding, $reference);
+			if ($table) $actuals[] = $type;
+			else $actuals[$slot] = $type;
+		}
+		return array_values($actuals);
 	}
 }
