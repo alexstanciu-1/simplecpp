@@ -74,7 +74,8 @@ final class Collection_Roles
 		$canonical = static fn(?string $type): type_definition|string|null => $type === null || isset($family->generic_parameters[$type])
 			? $type : (type_registry::resolve($type) ?? $type);
 		$expected = array_map(static fn($type) => $canonical(is_int($type) ? $args[$type] : $type), $signature);
-		if (!$target || $target->generic_parameters || array_map($canonical, $actual) !== $expected) {
+		if (!$target || $target->is_private || $target->is_protected || $target->is_static || $target->is_async
+			|| $target->returns_reference || $target->generic_parameters || array_map($canonical, $actual) !== $expected) {
 			throw new diagnostic($family->source(), $family->byte_start(), "Invalid or missing $name method: $method");
 		}
 	}
@@ -116,7 +117,7 @@ final class Collection_Roles
 			}
 		}
 		foreach ($family->methods as $method) {
-			if ($method->is_static || $method->is_private || $method->returns_reference || $method->is_async) {
+			if ($method->is_static || $method->is_private || $method->is_protected || $method->returns_reference || $method->is_async) {
 				throw new diagnostic($method->source(), $method->byte_start(), 'Expected public synchronous value method');
 			}
 			foreach ($method->parameters as $parameter) {

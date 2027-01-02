@@ -253,6 +253,7 @@ final class type_availability
 	/** @param array<string,mixed> $profile */
 	public function bind_standard_collections(array $profile, bool $explicit): void
 	{
+		collection_contract::validate($profile);
 		$bindings = $profile['bindings'];
 		if (!$bindings || $this->standard_collections) throw new \LogicException('Expected one standard collection provider');
 		$this->segment_storage = $profile['segment_storage'] ?? false;
@@ -1688,6 +1689,7 @@ final class type_availability
 	/** Source providers share the collection contract without publishing native entry points. @param array<string,mixed> $profile */
 	public function bind_source_collections(array $profile, bool $explicit): void
 	{
+		collection_contract::validate($profile);
 		if ($this->standard_collections) throw new \LogicException('Expected one standard collection provider');
 		$this->private_collection_symbols = true;
 		foreach (array_keys($profile['bindings']) as $family) {

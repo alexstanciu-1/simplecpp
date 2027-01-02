@@ -827,7 +827,7 @@ if(BUILD_TESTING)
     add_test(NAME compiler_generic_semantic_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/semantic.py --sdk ${runtime2_sdk}/current)
   endif()
-  foreach(check requirements scratch sparse_context mixed_providers environment shared_layouts collection_contract collection_encoding)
+  foreach(check requirements scratch sparse_context mixed_providers environment shared_layouts collection_contract collection_encoding collection_publication)
     add_test(NAME compiler_shared_${check} COMMAND ${PHP_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/${check}.php)
   endforeach()

@@ -70,3 +70,19 @@ symbolic executions, shared keyed traversal, four malformed IR inputs,
 stage, dependency, inventory, visit, signature, graph edit and IR hash
 controls passed. The local harness now finishes SDK synchronization before
 launching parallel probes to avoid an input-change retry.
+
+## C05.3 Reconcile role signatures before publishing collection providers
+
+Both installed and source availability check supplemental methods against
+the generated adoption slots before granting storage. Invalid method kinds
+cannot satisfy authored roles. Collection_IO owns overload and arity publication.
+Native signature and output consistency moved to types/collection_abi.php
+because SDK ingress must run independently of lowering. The existing generator
+already supplies the slot map and the host checks private projection grants.
+Neither requires a new schema.
+
+Checkout metadata verified native publication, conflicts, exact overloads,
+a fixture export and alias withdrawal. The staged SDK publishes an argument
+factory instead and correctly rejects its use as a native function. Source
+grants, failed publication recovery, method signatures, provider tests,
+keyed execution, missing entries, IR, signatures and strict gates passed.

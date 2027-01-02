@@ -47,3 +47,21 @@ if ($list?->key !== type_int64::instance() || $list->element !== type_string::in
 	throw new \RuntimeException('Expected independent list capabilities');
 }
 echo "Collection contract checks passed\n";
+
+$profile = ['bindings'=>['vector'=>'Pages'], 'requirements'=>['vector'=>[
+	'element_access'=>false, 'writable_iteration'=>false, 'projection'=>['values'=>'items'],
+	'operations'=>['replace'=>['void', 'int', 0]],
+]]];
+$availability = new type_availability();
+$bad = $profile;
+$bad['requirements']['vector']['operations']['replace'] = ['void', 0, 'int'];
+foreach (['bind_source_collections', 'bind_standard_collections'] as $bind) {
+	try {
+		$availability->$bind($bad, false);
+		throw new \LogicException('Conflicting role signature accepted');
+	} catch (\RuntimeException $error) {
+		if ($error->getMessage() !== 'Conflicting collection operation: Pages::replace') throw $error;
+	}
+}
+$availability->bind_source_collections($profile, false);
+if ($availability->collection_access['vector'] !== 0) throw new \RuntimeException('Method supplied private access');

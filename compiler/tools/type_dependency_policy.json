@@ -21471,34 +21471,6 @@
                     {
                         "aggregate_result_type_definition::of": 1
                     }
-                ],
-                [
-                    "Collection_IO::operations",
-                    "static-call",
-                    {
-                        "type_vector_string::instance": 1
-                    }
-                ],
-                [
-                    "collection_abi::rule_writer",
-                    "instanceof",
-                    {
-                        "type_mixed": 1
-                    }
-                ],
-                [
-                    "collection_abi::signature",
-                    "static-call",
-                    {
-                        "type_bool::instance": 2,
-                        "type_float64::instance": 1,
-                        "type_int64::instance": 7,
-                        "type_nullable_string::instance": 1,
-                        "type_result_bool_t::instance": 1,
-                        "type_result_or_false_int64::instance": 2,
-                        "type_string::instance": 1,
-                        "type_vector_string::instance": 1
-                    }
                 ]
             ]
         },
@@ -25097,6 +25069,60 @@
                     "registry",
                     {
                         "type_registry::integer": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/types/collection_abi.php",
+            "category": "external-abi",
+            "reason": "Match the generated call signature, passing modes and return carrier before projecting the verified installed writer or reader.",
+            "contract": "specs/compiler_entry_v0_2.md",
+            "fixture": "compiler/tests/generic_operations/collection_publication.php",
+            "sites": [
+                [
+                    "collection_transport_validation::accept",
+                    "static-call",
+                    {
+                        "type_vector_string::instance": 1
+                    }
+                ],
+                [
+                    "collection_abi::rule_writer",
+                    "instanceof",
+                    {
+                        "type_mixed": 1
+                    }
+                ],
+                [
+                    "collection_abi::signature",
+                    "static-call",
+                    {
+                        "type_bool::instance": 2,
+                        "type_float64::instance": 1,
+                        "type_int64::instance": 7,
+                        "type_nullable_string::instance": 1,
+                        "type_result_bool_t::instance": 1,
+                        "type_result_or_false_int64::instance": 2,
+                        "type_string::instance": 1,
+                        "type_vector_string::instance": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/collection_contract.php",
+            "category": "registration",
+            "reason": "Reconcile supplemental provider methods with the declared standard role and its bound signature before publication.",
+            "contract": "compiler/docs/collection_methods.md",
+            "fixture": "compiler/tests/generic_operations/collection_contract.php",
+            "sites": [
+                [
+                    "collection_contract::validate",
+                    "registry",
+                    {
+                        "type_registry::collection_roles": 1,
+                        "type_registry::standard_collections": 1
                     }
                 ]
             ]

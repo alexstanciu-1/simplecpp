@@ -30,10 +30,12 @@ enum collection_operation: int /** uint32 */
 #[MigrationPending('M12')]
 final class collection_contract
 {
+	/** PROPERTIES */
 	public private(set) type_definition $element;
 	public private(set) ?type_definition $key;
 	private int $operations /** uint32 */;
 
+	/** CONSTRUCTOR */
 	public function __construct(type_definition $element, ?type_definition $key, int $operations /** uint32 */)
 	{
 		$this->element = $element;
@@ -41,8 +43,36 @@ final class collection_contract
 		$this->operations = $operations;
 	}
 
+	/** METHODS */
 	public function supports(collection_operation $operation): bool
 	{
 		return ($this->operations & $operation->value) !== 0;
+	}
+
+	/** STATIC METHODS */
+	/**
+	 * A supplemental operation may repeat a role method only with the same bound signature.
+	 * Validate at publication, before either source or installed providers grant private access.
+	 * @param array<string,mixed> $profile
+	 */
+	public static function validate(array $profile): void
+	{
+		foreach ($profile['bindings'] as $family => $name) {
+			$roles = type_registry::STANDARD_COLLECTIONS[$family]['roles'] ?? null;
+			$contract = $profile['requirements'][$family] ?? null;
+			if (!$roles || !is_array($contract['operations'] ?? null) || !is_bool($contract['element_access'] ?? null)
+				|| !is_bool($contract['writable_iteration'] ?? null)) {
+				throw new \RuntimeException("Invalid collection publication: $name");
+			}
+			foreach ($roles as $role => $slots) {
+				foreach (type_registry::COLLECTION_ROLES[$role][1] as $method => $signature) {
+					if (!array_key_exists($method, $contract['operations'])) continue;
+					$bound = array_map(static fn($slot) => is_int($slot) ? $slots[$slot] : $slot, $signature);
+					if ($contract['operations'][$method] !== $bound) {
+						throw new \RuntimeException("Conflicting collection operation: $name::$method");
+					}
+				}
+			}
+		}
 	}
 }
