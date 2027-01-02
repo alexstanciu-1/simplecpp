@@ -180,8 +180,7 @@ trait Lowered_Field_Places
 		$fields = [];
 		$offsets = Physical_Storage::owner_offsets($type) ?? throw new \LogicException('Unqualified owner projection');
 		foreach ($offsets as $name => $offset) {
-			$address = $fields[$name] = $this->function->temporary_place('element');
-			$this->function->instructions[] = new lowered_owner_member($owner, $offset, $address);
+			$fields[$name] = $this->function->member_place($owner, $offset);
 		}
 		return $fields;
 	}
@@ -194,8 +193,8 @@ trait Lowered_Field_Places
 		$fields = [];
 		foreach ($type->declaration->fields as $name => $field) {
 			$member = $this->member_input($record->member_provider($slot, $name));
-			$address = $fields[$name] = $this->function->temporary_place('element');
-			$this->function->instructions[] = new lowered_owner_member($row, $member, $address, $this->descriptor_for($field->type_def()));
+			$fields[$name] = $this->function->member_place($row, $member,
+				read_descriptor: $this->descriptor_for($field->type_def()));
 		}
 		return $fields;
 	}
@@ -273,11 +272,9 @@ trait Lowered_Field_Places
 		// The row offset varies with substitution. Closed leaves keep their ordinary access width.
 		$type = $field->type_def();
 		$storage = $type->signed_word_scalar() ? 'i64' : (Lowered_Declarations::owned_text_storage($type) ?? 'element');
-		$address = $this->function->temporary_place($storage);
 		$slot = Physical_Storage::binding_position($base->type_def(), $this->binders);
 		$member = $this->member_input(($this->function->signature->shared?->record ?? $this->lexical_storage)->member_provider($slot, $field->field));
-		$this->function->instructions[] = new lowered_owner_member($row, $member, $address, $write ? null : $this->descriptor_for($field->type_def()));
-		return $address;
+		return $this->function->member_place($row, $member, $storage, $write ? null : $this->descriptor_for($type));
 	}
 
 	/** Preparation proved that the RHS preserves the selected inline slot.
@@ -413,8 +410,7 @@ trait Lowered_Field_Places
 		$this->scoped(function () use ($row, $slot, $record, $type, $source) {
 			foreach ($type->declaration->fields as $name => $field) {
 				$member = $this->member_input($record->member_provider($slot, $name));
-				$address = $this->function->temporary_place('element');
-				$this->function->instructions[] = new lowered_owner_member($row, $member, $address);
+				$address = $this->function->member_place($row, $member);
 				$target = new scalar_place($address->name, 'element', aggregate: $row);
 				$d = $this->descriptor_for($field->type_def());
 				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $target, $source[$name], $d, member: $member);

@@ -4,8 +4,8 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /**
- * Resolve a selected base subobject without reevaluating its receiver.
- * Stage 3: use the same base chain for concrete and applied layouts.
+ * Project base subobjects and members without reevaluating the selected receiver.
+ * Stage 3: preserve the selected owner for fixed and forwarded offsets.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::DESTINATIONS)]
@@ -25,5 +25,17 @@ trait Lowering_Destinations
 	{
 		while ($place->type !== $owner) $place = $this->field($place, lowered_layout::BASE);
 		return $place;
+	}
+
+	/**
+	 * A fixed byte offset fits the owner frame. A forwarded offset names its physical input.
+	 * Only reads that need descriptor adjustment supply a read descriptor.
+	 */
+	public function member_place(scalar_place $owner, int|string $offset /** uint32|string */,
+		string $storage = 'element', ?string $read_descriptor = null): scalar_place
+	{
+		$address = $this->temporary_place($storage);
+		$this->instructions[] = new lowered_owner_member($owner, $offset, $address, $read_descriptor);
+		return $address;
 	}
 }

@@ -374,7 +374,7 @@ trait Preparation_Expressions
 				&& ($syntax->parent instanceof ast_index_compound || $syntax->parent instanceof ast_condition_assignment)
 				&& $syntax->parent->operator === binary_operator::coalesce;
 			$this->value($syntax->receiver, $initializing, use: $continue ? $use : expression_use::value);
-			$owner = self::indexed_field($syntax->receiver)?->record_field_root();
+			$owner = Storage_Origin::indexed_field($syntax->receiver)?->record_field_root();
 			if ($owner?->field_access === record_access::checked_unique && !$this->stable_operand($syntax->index)) {
 				$this->with_unique_borrow($owner->receiver, $syntax, fn() => $this->prepare_index_read($syntax, $initializing, $use));
 			} else $this->prepare_index_read($syntax, $initializing, $use);

@@ -25,7 +25,11 @@ trait Llvm2_Storage
 			throw new \LogicException('Unqualified shared scratch frame');
 		}
 		$text = '';
+		$remaining = $frame->reused;
 		foreach ($frame->groups as $backing => [$widths, $members]) {
+			if ((count($members) < 2) || !$widths) {
+				throw new \LogicException("Invalid scratch group $backing");
+			}
 			$base = "%scratch.$backing";
 			$width = in_array(null, $widths, true) ? (string)Generic_Capabilities::SLOT_BYTES : '0';
 			foreach ($widths as $i => $descriptor) {
@@ -41,13 +45,29 @@ trait Llvm2_Storage
 			}
 			$text .= "  $base = alloca i8, i64 $width, align 8\n";
 			foreach ($members as $name => $descriptor) {
-				if (($fn->scratch_backing[$name] ?? null) !== $backing || ($frame->reused[$name] ?? null) !== $backing
-					|| ($fn->forwarded_storage[$name] ?? null) !== $descriptor || isset($fn->staged_storage[$name])) {
+				if (($fn->scratch_backing[$name] ?? null) !== $backing || ($remaining[$name] ?? null) !== $backing
+					|| !isset($fn->forwarded_storage[$name]) || ($fn->forwarded_storage[$name] !== $descriptor)
+					|| isset($fn->staged_storage[$name]) || isset($fn->projected_storage[$name]) || isset($frame->slots[$name])) {
 					throw new \LogicException("Stale scratch backing $name");
 				}
+				unset($remaining[$name]);
 				$text .= "  %$name = getelementptr i8, ptr $base, i64 0\n";
 			}
 		}
+		if ($remaining) {
+			throw new \LogicException('Unbound reusable scratch slot');
+		}
 		return $text;
+	}
+
+	/** A consuming commit requires independent storage. Borrowed replacements may alias their destination. */
+	private static function require_independent_commit(?scratch_frame $frame, scalar_place $target, scalar_place $source): void
+	{
+		$to = ($target->aggregate ?? $target)->name;
+		$from = ($source->aggregate ?? $source)->name;
+		if (($target->name === $source->name) || ($target->name === $from) || ($source->name === $to)
+			|| (($to !== $from) && isset($frame->reused[$to]) && ($frame->reused[$to] === ($frame->reused[$from] ?? null)))) {
+			throw new \LogicException('Aliased descriptor commit storage');
+		}
 	}
 }

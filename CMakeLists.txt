@@ -810,6 +810,8 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_nested_statements.py --sdk ${runtime2_sdk}/current --case for_field)
     add_test(NAME compiler_storage_wrapper_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_effect_baseline.py --sdk ${runtime2_sdk}/current --case wrapper)
+    add_test(NAME compiler_destination_identity COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/destination_identity.php)
     add_test(NAME compiler_storage_hazards COMMAND ${PHP_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_hazards.php)
     add_test(NAME compiler_storage_observers COMMAND ${Python3_EXECUTABLE} -B

@@ -249,6 +249,16 @@ final class ast_closure_capture extends ast_local_declaration
 		$this->row_slots = [];
 		$this->owner_slots = [];
 	}
+
+	/** STATIC METHODS */
+	/** Follow settled reference captures to their source. A by-value capture owns a distinct slot. */
+	public static function source_binding(?ast_local_binding $binding): ?ast_local_binding
+	{
+		while ($binding instanceof self && $binding->by_reference) {
+			$binding = $binding->initializer->local_def();
+		}
+		return $binding;
+	}
 }
 
 /** Owns the signature and body while its enclosing function owns incremental preparation. */

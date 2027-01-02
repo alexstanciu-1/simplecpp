@@ -29,6 +29,11 @@ function resets():void {
 function &expose(int &$slot):int {return $slot;}
 function copySlot(int &$slot):int {return $slot;}
 function &forward(int &$slot):int {return expose($slot);}
+function origins(int &$first, int &$second, int $copy):void {
+    $alias =& $first;
+    $ref =& forward($alias);
+    $read=function() use (&$ref):int {return $ref;};
+}
 function plain():int {return 1;}
 function indirect():int {$f=fn(int $v):int=>$v; return $f(1);}
 function beforeCall():int {$f=fn(int $v):int=>$v; return $f(plain());}
@@ -49,7 +54,24 @@ $files = [
 	'entry'=>$frontend->collect(new source_file('hazards.phs', $source, flavor::php), $publication, $types),
 ];
 $entry = Program_Preparation::prepare('entry', $files, new entry_target(31), $publication->publish($files))->entry;
-foreach ($entry->file->functions() as $function) $bodies[$function->name()] = $function->body()->statements;
+foreach ($entry->file->functions() as $function) {
+	$bodies[$function->name()] = $function->body()->statements;
+	if ($function->name() === 'origins') [$first, $second, $copy] = $function->parameters;
+}
+
+[$alias, $ref, $read] = $bodies['origins'];
+$closure = $read->initializer;
+$capture = $closure->captures[0];
+if (Storage_Origin::frame($alias->initializer) !== $first || Storage_Origin::frame($ref->initializer) !== $first
+	|| Storage_Origin::frame($closure->body->statements[0]->value) !== $capture
+	|| ast_closure_capture::source_binding($capture) !== $first) {
+	throw new \RuntimeException('Expected aliases to preserve the caller slot and a capture to keep its own frame binding');
+}
+if (Storage_Origin::relation($first, $capture) !== storage_relation::same
+	|| Storage_Origin::relation($first, $second) !== storage_relation::may_alias
+	|| Storage_Origin::relation($second, $copy) !== storage_relation::disjoint) {
+	throw new \RuntimeException('Expected distinct storage relations for captures, reference inputs and value inputs');
+}
 
 [$items, $replace, $append, $owner, $release, $optional, $absence, $scalar, $reset, $increment, $owned, $retire] = $bodies['resets'];
 // The installed Runtime 2 collection publishes a separate retirement recipe.

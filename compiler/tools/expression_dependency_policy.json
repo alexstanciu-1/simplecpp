@@ -1377,8 +1377,7 @@
           "Preparation::branch_write",
           "access",
           {
-            "field_access": 1,
-            "local_binding": 1
+            "field_access": 1
           }
         ],
         [
@@ -1406,7 +1405,6 @@
             "ast_field_assignment": 2,
             "ast_field_expression": 1,
             "ast_index_expression": 1,
-            "ast_name_expression": 1,
             "ast_update_statement": 1
           }
         ],
@@ -1511,25 +1509,6 @@
           {
             "ast_index_assignment": 1,
             "ast_index_expression": 1
-          }
-        ],
-        [
-          "Preparation::selected_fields",
-          "dispatch",
-          {
-            "ast_assignment_statement": 1,
-            "ast_field_assignment": 1,
-            "ast_field_expression": 2,
-            "ast_property_compound": 1,
-            "ast_property_update": 1,
-            "ast_update_statement": 1
-          }
-        ],
-        [
-          "Preparation::selected_fields",
-          "typed",
-          {
-            "ast_expression": 1
           }
         ]
       ]
@@ -1844,22 +1823,6 @@
       "fixture": "compiler/tests/composed_writes.py",
       "sites": [
         [
-          "Preparation::indexed_field",
-          "dispatch",
-          {
-            "ast_field_expression": 1,
-            "ast_index_expression": 1
-          }
-        ],
-        [
-          "Preparation::indexed_field",
-          "typed",
-          {
-            "ast_expression": 1,
-            "ast_field_expression": 1
-          }
-        ],
-        [
           "Preparation::prepare_index_assignment",
           "access",
           {
@@ -1922,16 +1885,6 @@
           "static",
           {
             "ast_index_expression": 1
-          }
-        ],
-        [
-          "Preparation::selected_fields",
-          "dispatch",
-          {
-            "ast_index_assignment": 2,
-            "ast_index_compound": 1,
-            "ast_index_expression": 1,
-            "ast_index_update": 1
           }
         ],
         [
@@ -7888,13 +7841,6 @@
           "typed",
           {
             "ast_produced_binding": 1
-          }
-        ],
-        [
-          "ast_writable_element::origin",
-          "dispatch",
-          {
-            "ast_closure_capture": 1
           }
         ],
         [
@@ -22335,20 +22281,6 @@
       "fixture": "compiler/tests/expression_access_paths.py",
       "sites": [
         [
-          "Preparation::branch_write",
-          "access",
-          {
-            "reference_origin": 1
-          }
-        ],
-        [
-          "Preparation::branch_write",
-          "dispatch",
-          {
-            "ast_call_expression": 1
-          }
-        ],
-        [
           "Preparation::branched_destination",
           "dispatch",
           {
@@ -22942,14 +22874,6 @@
       "fixture": "compiler/tests/reference_parameters_native.py",
       "sites": [
         [
-          "Preparation::borrows_mutably",
-          "dispatch",
-          {
-            "ast_closure_capture": 1,
-            "ast_parameter_declaration": 1
-          }
-        ],
-        [
           "Preparation::check_repeated_consumption",
           "context",
           {
@@ -23107,13 +23031,6 @@
       "contract": "specs/native_reference_safety.md",
       "fixture": "compiler/tests/reference_parameters_native.py",
       "sites": [
-        [
-          "Preparation::borrows_mutably",
-          "typed",
-          {
-            "ast_local_binding": 1
-          }
-        ],
         [
           "Preparation::check_repeated_consumption",
           "typed",
@@ -25957,7 +25874,7 @@
           "Readonly_Access::readonly_origin",
           "dispatch",
           {
-            "ast_closure_capture": 2,
+            "ast_closure_capture": 1,
             "ast_foreach_statement": 1,
             "ast_inline_job": 2,
             "ast_lambda_expression": 1,
@@ -40375,6 +40292,192 @@
         ],
         [
           "Lowering_Arguments::projected_value_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/blocks.php",
+      "category": "contract",
+      "reason": "Resolve settled storage bindings and selected fields without evaluating the source again.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/storage_hazards.php",
+      "sites": [
+        [
+          "ast_writable_element::origin",
+          "static",
+          {
+            "ast_closure_capture": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/functions.php",
+      "category": "contract",
+      "reason": "Resolve settled storage bindings and selected fields without evaluating the source again.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/storage_hazards.php",
+      "sites": [
+        [
+          "ast_closure_capture::source_binding",
+          "typed",
+          {
+            "ast_local_binding": 2
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/iteration.php",
+      "category": "contract",
+      "reason": "Resolve settled storage bindings and selected fields without evaluating the source again.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/storage_hazards.php",
+      "sites": [
+        [
+          "Preparation_Iteration::guard_iteration_source",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/readonly.php",
+      "category": "contract",
+      "reason": "Resolve settled storage bindings and selected fields without evaluating the source again.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/storage_hazards.php",
+      "sites": [
+        [
+          "Readonly_Access::readonly_origin",
+          "static",
+          {
+            "ast_closure_capture": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_origin.php",
+      "category": "contract",
+      "reason": "Resolve settled storage bindings and selected fields without evaluating the source again.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/storage_hazards.php",
+      "sites": [
+        [
+          "Storage_Origin::borrows_mutably",
+          "dispatch",
+          {
+            "ast_closure_capture": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Storage_Origin::borrows_mutably",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Storage_Origin::frame",
+          "access",
+          {
+            "local_binding": 1,
+            "reference_origin": 1
+          }
+        ],
+        [
+          "Storage_Origin::frame",
+          "dispatch",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Storage_Origin::frame",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Storage_Origin::indexed_field",
+          "dispatch",
+          {
+            "ast_field_expression": 1,
+            "ast_index_expression": 1
+          }
+        ],
+        [
+          "Storage_Origin::indexed_field",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "Storage_Origin::owns_slot",
+          "dispatch",
+          {
+            "ast_closure_capture": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Storage_Origin::owns_slot",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ],
+        [
+          "Storage_Origin::owns_slot",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Storage_Origin::relation",
+          "static",
+          {
+            "ast_closure_capture": 2
+          }
+        ],
+        [
+          "Storage_Origin::relation",
+          "typed",
+          {
+            "ast_local_binding": 2
+          }
+        ],
+        [
+          "Storage_Origin::selected_fields",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_field_expression": 2,
+            "ast_index_assignment": 2,
+            "ast_index_compound": 1,
+            "ast_index_expression": 1,
+            "ast_index_update": 1,
+            "ast_property_compound": 1,
+            "ast_property_update": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Storage_Origin::selected_fields",
           "typed",
           {
             "ast_expression": 1

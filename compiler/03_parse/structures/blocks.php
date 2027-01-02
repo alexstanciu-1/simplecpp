@@ -226,9 +226,7 @@ final class ast_writable_element extends ast_produced_binding
 	/** A reference capture retains the selected slot's access restrictions. */
 	public static function origin(?ast_local_binding $binding): ?self
 	{
-		while ($binding instanceof ast_closure_capture && $binding->by_reference) {
-			$binding = $binding->initializer->local_def();
-		}
+		$binding = ast_closure_capture::source_binding($binding);
 		return $binding instanceof self ? $binding : null;
 	}
 }

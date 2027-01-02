@@ -51,3 +51,15 @@ the keyed post-increment printed K2|3 and the alias invalidation failed during
 preparation without IR in each mode. Verified successful modules and actual
 definition counts. Stage, dependency, signature, retained graph, visit count
 and Unit IR controls matched C03.
+
+## C04.2 storage origins
+
+Storage_Origin queries settled leaves and compares frame bindings, preserving
+the distinct provenance of reference captures. Relations concern slots only.
+Four row member projections now use member_place. LLVM verification rejects
+known consuming aliases and inconsistent scratch groups while permitting
+borrowed self-replacement. No runtime pointer comparison was added.
+
+Three origin comparisons printed I7|28|1 with verified definitions and IR.
+Capture, reference-return, writable edit recovery, malformed plan, stage,
+strict dependency, signature, visit and Unit IR checks passed.

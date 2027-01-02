@@ -185,7 +185,7 @@ trait Preparation_Assignments
 			if (!$target->access->can_replace()) throw new diagnostic($target->source(), $target->byte_start(), 'Assignment requires a writable destination');
 			$type = $target->type_def();
 			// Branched operations returned above. This continuation has one original destination.
-			$field = self::selected_fields($target)->current();
+			$field = Storage_Origin::selected_fields($target)->current();
 			$root = $field?->record_field_root();
 			$destination = $write->calculates_value() ? null : $type;
 			if ($root?->field_access === record_access::checked_unique && !$this->stable_operand($value)) {

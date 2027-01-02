@@ -24,9 +24,7 @@ final class Readonly_Access
 	/** Borrowed capture chains preserve the owning binding's access mode. */
 	public static function readonly_origin(?ast_local_binding $binding): ?ast_local_binding
 	{
-		while ($binding instanceof ast_closure_capture && $binding->by_reference) {
-			$binding = $binding->initializer->local_def();
-		}
+		$binding = ast_closure_capture::source_binding($binding);
 		if ($binding instanceof ast_produced_binding && $binding->parent instanceof ast_foreach_statement) {
 			$loop = $binding->parent;
 			$type = $loop->source_value->type_def();

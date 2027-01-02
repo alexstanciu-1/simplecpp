@@ -907,7 +907,7 @@ final class Preparation
 			|| ($receiver instanceof ast_name_expression && $prepared_root === null && !($binding instanceof ast_local_binding)))) {
 			throw new diagnostic($receiver->source(), $receiver->byte_start(), 'Computed member assignment requires a dynamic local, writable instance field or named static property');
 		}
-		$owner = self::indexed_field($receiver)?->record_field_root();
+		$owner = Storage_Origin::indexed_field($receiver)?->record_field_root();
 		if ($owner?->field_access === record_access::checked_unique
 			&& (!$this->stable_operand($statement->index) || !$this->stable_operand($statement->value))) {
 			$this->with_unique_borrow($owner->receiver, $statement,
@@ -952,7 +952,7 @@ final class Preparation
 	{
 		$receiver = $statement->target->receiver;
 		$prepared_root = $this->prepare_index_mutation($statement, $initializing);
-		$owner = self::indexed_field($receiver)?->record_field_root();
+		$owner = Storage_Origin::indexed_field($receiver)?->record_field_root();
 		if ($owner?->field_access === record_access::checked_unique && !$this->stable_operand($statement->value)) {
 			$this->with_unique_borrow($owner->receiver, $statement,
 				fn() => $this->prepare_index_calculation($statement, $prepared_root, $initializing));
@@ -1022,7 +1022,7 @@ final class Preparation
 			$value = $conditional && $prepared === null ? $statement->value : $this->saved_operand($target, $target->type_def());
 			$store = new ast_collection_call($target->start, $target->end, $method, token_kind::member, [$key, $value], $receiver);
 			$store->attach($statement);
-			$owner = self::indexed_field($receiver)?->record_field_root();
+			$owner = Storage_Origin::indexed_field($receiver)?->record_field_root();
 			if ($owner?->field_access === record_access::checked_unique && $conditional && $prepared === null && !$this->stable_operand($value)) {
 				$this->with_unique_borrow($owner->receiver, $statement, fn() => $this->call($store));
 			} else $this->call($store);
@@ -1941,14 +1941,14 @@ final class Preparation
 		if ($syntax !== null) {
 			$destination = $common && !$outer->calculates_value() ? $result : null;
 			$prepare = fn() => $this->value($syntax->value, $initializing, destination: $destination);
-			foreach (self::selected_fields($selection) as $field) {
+			foreach (Storage_Origin::selected_fields($selection) as $field) {
 				$root = $field->record_field_root();
 				if ($root->field_access === record_access::checked_unique && !$this->stable_operand($syntax->value)) {
 					$prepare = fn() => $this->with_unique_borrow($root->receiver, $outer, $prepare);
 				}
 			}
 			$prepare();
-			foreach (self::selected_fields($selection) as $field) {
+			foreach (Storage_Origin::selected_fields($selection) as $field) {
 				if ($field->record_field_root()->field_access === record_access::checked_shared) {
 					$field->select_write_destination(field_write_selection::retain_before_rhs);
 				}
@@ -1958,7 +1958,7 @@ final class Preparation
 			$type = $types[$id];
 			$operations[$id] = $this->branch_write($outer, $syntax, $leaf, $type, $continued);
 			if ($syntax !== null) {
-				foreach (self::selected_fields($leaf) as $field) {
+				foreach (Storage_Origin::selected_fields($leaf) as $field) {
 					$this->require_inline_rhs($field, $syntax->value, $operations[$id]->conversion(),
 						$syntax->operator === null ? storage_interval::store : storage_interval::read_modify_write);
 				}
@@ -1982,8 +1982,7 @@ final class Preparation
 	private function branch_write(ast_update_statement|ast_assignment_statement $outer, ?ast_condition_assignment $syntax,
 		ast_expression $leaf, type_definition $type, bool $continued): ast_statement
 	{
-		$local = $leaf instanceof ast_call_expression ? $leaf->reference_origin()
-			: ($leaf instanceof ast_name_expression ? $leaf->local_binding() : null);
+		$local = Storage_Origin::frame($leaf);
 		$operator = $outer->operator;
 		if ($local !== null) {
 			Readonly_Access::require_writable($leaf, $local);
@@ -3790,13 +3789,6 @@ final class Preparation
 			&& $row instanceof inserting_index_store_type && native_index_layout::of($row) === native_index_layout::table;
 	}
 
-	/** Return the field whose receiver must stay live while a chain of keys is evaluated. */
-	private static function indexed_field(ast_expression $receiver): ?ast_field_expression
-	{
-		while ($receiver instanceof ast_index_expression) $receiver = $receiver->receiver;
-		return $receiver instanceof ast_field_expression ? $receiver : null;
-	}
-
 	/** Selection operators keep their lazy evaluation while the consumer supplies a destination operation. */
 	private static function destination_selection(ast_expression $target): bool
 	{
@@ -3816,29 +3808,6 @@ final class Preparation
 			yield from self::destination_leaves($target->left, true);
 			yield from self::destination_leaves($target->right, $present);
 		} else yield (int)$present => $target;
-	}
-
-	/** @return \Generator<int,ast_field_expression> Include fields selected before a continued write in an arm. */
-	private static function selected_fields(ast_expression $target): \Generator
-	{
-		foreach (self::destination_leaves($target) as $leaf) {
-			if ($leaf instanceof ast_field_expression) yield $leaf;
-			elseif ($leaf instanceof ast_index_expression) {
-				if (($field = self::indexed_field($leaf->receiver)) !== null) yield $field;
-			} elseif ($leaf instanceof prepared_mutation) {
-				$write = $leaf->mutation();
-				if ($write instanceof ast_index_assignment || $write instanceof ast_index_update || $write instanceof ast_index_compound) {
-					$receiver = $write instanceof ast_index_assignment ? $write->receiver : $write->target->receiver;
-					if (($field = self::indexed_field($receiver)) !== null) yield $field;
-					continue;
-				}
-				if ($write instanceof ast_field_assignment || $write instanceof ast_property_update || $write instanceof ast_property_compound) {
-					if ($write->target instanceof ast_field_expression) yield $write->target;
-				} elseif (($write instanceof ast_assignment_statement || $write instanceof ast_update_statement) && $write->selected !== null) {
-					yield from self::selected_fields($write->selected);
-				}
-			}
-		}
 	}
 
 	/** A subsequent write visits the same alternatives as its prefix or assignment producer. */
@@ -4570,12 +4539,6 @@ final class Preparation
 				throw new diagnostic($site->source(), $site->byte_start(), ($json ? 'No JSON decoder for ' : 'No structural decoder for ') . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');
 			}
 		}
-	}
-
-	private static function borrows_mutably(ast_local_binding $binding): bool
-	{
-		return ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::reference)
-			|| ($binding instanceof ast_closure_capture && $binding->by_reference);
 	}
 
 	/** @return array{array<int,true>,array<int,true>} Guaranteed assignments on the false and true edges. */

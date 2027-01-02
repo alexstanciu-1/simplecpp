@@ -250,10 +250,11 @@ trait Preparation_Iteration
 	private function guard_iteration_source(ast_local_binding $source, statement_return_target $function): void
 	{
 		$this->iterated_collections[$source->storage_id()] = true;
-		if (!self::borrows_mutably($source)) return;
+		if (!Storage_Origin::borrows_mutably($source)) return;
 		$inputs = $function instanceof ast_lambda_expression ? [...$function->parameters, ...$function->captures] : $function->parameters;
 		foreach ($inputs as $peer) {
-			if (self::borrows_mutably($peer) && $peer->type_def() === $source->type_def()) {
+			if ($peer instanceof ast_parameter_declaration && $peer->mode === passing_mode::readonly_reference) continue;
+			if (Storage_Origin::relation($source, $peer) !== storage_relation::disjoint && $peer->type_def() === $source->type_def()) {
 				$this->iterated_collections[$peer->storage_id()] = true;
 			}
 		}

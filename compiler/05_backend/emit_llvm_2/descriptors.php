@@ -536,6 +536,7 @@ IR;
 	/** A disjoint, fully acquired temporary changes owners once without another fallible copy. */
 	private function commit_element(scalar_place $target, scalar_place $source, lowered_descriptor $binding, string $id): string
 	{
+		self::require_independent_commit($this->function->scratch_frame, $target, $source);
 		$to = self::operand($target);
 		$from = self::operand($source);
 		$provider = "%$binding->name";
