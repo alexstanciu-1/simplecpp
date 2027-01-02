@@ -255,7 +255,7 @@ trait Lowered_Selection
 						$left = $this->branch_owner_comparison($link, $next, $no, $left, $next !== $yes);
 					} elseif ($link->numeric_execution === numeric_execution::predicate) {
 						$left = $this->branch_numeric_comparison($link, $next, $no, $left);
-					} elseif ($link->byte_comparison !== null) {
+					} elseif ($link->byte_comparison) {
 						$left ??= $this->materialize_string($link->left, $link->left_conversion);
 						$right = $this->materialize_string($link->right, $link->right_conversion);
 						$word = $this->function->define(scalar_opcode::string_compare, [$left, $right]);

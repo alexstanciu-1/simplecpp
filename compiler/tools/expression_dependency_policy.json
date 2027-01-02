@@ -9021,33 +9021,6 @@
     },
     {
       "file": "compiler/03_parse/structures/expressions.php",
-      "category": "optimization",
-      "reason": "Only exact literal bytes and unconverted local reads can skip acquisition. Other comparisons snapshot the left operand and other concatenations use sequential evaluation.",
-      "contract": "specs/expression_evaluation.md",
-      "fixture": "compiler/tests/strings.php",
-      "sites": [
-        [
-          "ast_binary_expression::settle_binary",
-          "dispatch",
-          {
-            "ast_local_binding": 2,
-            "ast_name_expression": 2,
-            "ast_string_expression": 2
-          }
-        ],
-        [
-          "ast_binary_expression::static_join",
-          "dispatch",
-          {
-            "ast_local_binding": 1,
-            "ast_name_expression": 1,
-            "ast_string_expression": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/03_parse/structures/expressions.php",
       "category": "producer",
       "reason": "Share the middle operand of a comparison chain without attaching a second owner and retain the selected membership probe.",
       "contract": "specs/expression_evaluation.md",
@@ -30134,13 +30107,6 @@
       "sites": [
         [
           "Lowered_String_Output::append_operand",
-          "dispatch",
-          {
-            "ast_string_expression": 1
-          }
-        ],
-        [
-          "Lowered_String_Output::append_operand",
           "typed",
           {
             "ast_expression": 1
@@ -30158,13 +30124,6 @@
           "typed",
           {
             "ast_assignment_statement": 1
-          }
-        ],
-        [
-          "Lowered_String_Output::join_input",
-          "dispatch",
-          {
-            "ast_string_expression": 1
           }
         ],
         [
@@ -39875,6 +39834,38 @@
           "effects",
           {
             "may_throw": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/03_parse/structures/common.php",
+      "category": "producer",
+      "reason": "A settled local binding identifies a direct read of the local itself.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/strings.php",
+      "sites": [
+        [
+          "ast_name_expression::direct_local_read",
+          "dispatch",
+          {
+            "ast_local_binding": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/strings.php",
+      "category": "optimization",
+      "reason": "Join only operands with settled static bytes or direct local reads.",
+      "contract": "specs/expression_evaluation.md",
+      "fixture": "compiler/tests/strings.php",
+      "sites": [
+        [
+          "Lowered_String_Output::static_join",
+          "typed",
+          {
+            "ast_expression": 2
           }
         ]
       ]

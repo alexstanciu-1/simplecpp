@@ -228,6 +228,11 @@ class ast_name_expression extends ast_storage_root implements ast_take_output
 		return $origin !== null && $proof->effect(storage_effect::read, $origin);
 	}
 
+	public function direct_local_read(): bool
+	{
+		return $this->declaration() instanceof ast_local_binding;
+	}
+
 	public function reference_origin(): ?ast_local_binding
 	{
 		return $this->access->can_borrow(true) ? $this->local_binding() : null;

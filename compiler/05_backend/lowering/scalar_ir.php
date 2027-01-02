@@ -369,17 +369,24 @@ final class scalar_place
 #[Subject(Subject::EXPRESSIONS)]
 #[Responsibilities(Responsibility::STORAGE, Responsibility::REPRESENTATIONS)]
 #[MigrationPending('M06')]
-final readonly class scalar_load implements lowered_operation
+final class scalar_load implements lowered_operation
 {
-	public string $result;
-	public scalar_place $place;
+	/** PROPERTIES */
+	public private(set) string $result;
+	public private(set) ?int $narrow_bits /** uint8 */;
+	public private(set) bool $sign_extend;
+	public private(set) scalar_place $place;
 
+	/** CONSTRUCTOR */
 	public function __construct(string $result, scalar_place $place)
 	{
 		$this->result = $result;
 		$this->place = $place;
+		$this->narrow_bits = lowered_slot_layout::narrow_bits($place->type);
+		$this->sign_extend = $this->narrow_bits !== null && $place->type[0] === 'i';
 	}
 
+	/** METHODS */
 	public function may_throw(): bool
 	{
 		return false;

@@ -311,8 +311,8 @@ trait Llvm2_Control
 				} elseif (isset($this->records[$step->place->type])) {
 					$type = $this->record_type($this->records[$step->place->type]);
 					$text .= "  %$step->result = load $type, ptr %{$step->place->name}\n";
-				} elseif (($width = self::narrow($step->place->type)) !== null) {
-					$text .= self::integer_widen($step, $width);
+				} elseif ($step->narrow_bits !== null) {
+					$text .= self::integer_widen($step);
 				} else $text .= "  %$step->result = load i64, ptr %{$step->place->name}\n";
 			} elseif ($step instanceof scalar_instruction) {
 				$text .= $this->instruction($step);

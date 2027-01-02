@@ -517,12 +517,15 @@ trait Llvm2_Instructions
 	}
 
 	/** Stage 3 M06 use the same signed or unsigned extension for ordinary and generic loads. */
+	#[Migrated('M06')]
 	#[Action('integer_widen')]
 	#[Consumes(Contract::PHYSICAL_CONVERSION)]
 	#[Produces(Contract::LLVM_IR)]
-	private static function integer_widen(scalar_load $step, string $width): string
+	private static function integer_widen(scalar_load $step): string
 	{
-		$extend = $step->place->type[0] === 'i' ? 'sext' : 'zext';
+		$width = 'i' . $step->narrow_bits;
+		if ($width !== self::narrow($step->place->type)) throw new \LogicException('Mismatched integer load width');
+		$extend = $step->sign_extend ? 'sext' : 'zext';
 		return "  %$step->result.raw = load $width, ptr %{$step->place->name}\n  %$step->result = $extend $width %$step->result.raw to i64\n";
 	}
 }

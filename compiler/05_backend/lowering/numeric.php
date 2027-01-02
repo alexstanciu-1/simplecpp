@@ -127,7 +127,7 @@ trait Lowered_Numeric
 	private function integer_instruction(scalar_opcode $op, type_definition $type, int|string $word /** int64|string */): string
 	{
 		$binding = Physical_Resolver::integer_cast($op, $type);
-		return $this->function->define($binding->primitive, [$word, $binding->bits, (int)$binding->signed]);
+		return $this->apply_integer_width($binding, $binding->primitive, $word);
 	}
 
 	/** Check the declared domain before storing at the possibly wider caller stride. */
@@ -323,11 +323,10 @@ trait Lowered_Numeric
 	/** Width-preserving updates wrap where compound write-back would check the range. */
 	private function preserve_width(type_definition $type, string $word, ?scalar_place &$normalized = null): string
 	{
-		if ($descriptor = $this->integer_projection($type)) {
-			$binding = Physical_Resolver::integer_cast(scalar_opcode::truncate_integer, $type, $descriptor);
-			return $this->restore_element_word($binding->primitive, $descriptor, $word, $normalized);
-		}
-		return Lowered_Declarations::subword_integer($type) ? $this->integer_instruction(scalar_opcode::truncate_integer, $type, $word) : $word;
+		$descriptor = $this->integer_projection($type);
+		if ($descriptor === null && !Lowered_Declarations::subword_integer($type)) return $word;
+		$binding = Physical_Resolver::integer_cast(scalar_opcode::truncate_integer, $type, $descriptor);
+		return $this->apply_integer_width($binding, $binding->primitive, $word, $normalized);
 	}
 
 	/** Calculate the new value while preserving its integer width or floating representation. */
@@ -370,6 +369,7 @@ trait Lowered_Numeric
 	 * Evaluate operands once in order and emit the prepared word instruction or numeric adapter.
 	 * Stage 3: bind concrete and projected arithmetic after operand conversion.
 	 */
+	#[Migrated('M06')]
 	#[Action('numeric_binary')]
 	#[Consumes(Contract::SEMANTIC_OPERATION)]
 	#[Produces(Contract::PHYSICAL_OPERATION)]
@@ -413,15 +413,17 @@ trait Lowered_Numeric
 				: $this->function->define($op, [$left, $right]);
 		}
 		if ($binding->restore === null) return $value;
-		if ($binding->restore === scalar_opcode::truncate_integer) {
-			return $this->function->define($binding->restore, [$value, $binding->bits, (int)$binding->signed]);
-		}
-		return $this->restore_element_word($binding->restore, $binding->descriptor, $value);
+		return $this->apply_integer_width($binding, $binding->restore, $value);
 	}
 
-	/** Narrow and re-extend before a surrounding expression observes this result. */
-	private function restore_element_word(element_action $operation, lowered_descriptor $descriptor, string $value, ?scalar_place &$slot = null): string
+	/** Apply one resolved width to an already evaluated update or arithmetic result. */
+	private function apply_integer_width(physical_integer_binding $binding, scalar_opcode|element_action $operation,
+		int|string $value /** int64|string */, ?scalar_place &$slot = null): string
 	{
+		if ($operation instanceof scalar_opcode) {
+			return $this->function->define($operation, [$value, $binding->bits, (int)$binding->signed]);
+		}
+		$descriptor = $binding->descriptor ?? throw new \LogicException('Unbound integer width');
 		$word = $this->function->place();
 		$this->function->store($word, $value);
 		$slot = $this->function->place('element');

@@ -69,3 +69,7 @@ Removed the prepared physical input cache and replaced slot-bearing copy provide
 ### M05 Publish source mappings and result transport on bound signatures
 
 Lowering maps ordinary inputs and hidden operands, projected places and justified omissions. Output descriptors bind at signature construction. LLVM uses the bound address and result modes. The vector-first unused input case emitted only p0 and printed 2|1 with verified LLVM. Seven delivery edits matched fresh compilation across ten modules. Baselines passed.
+
+### M06 Resolve string delivery and integer width in lowering
+
+Prepared expressions publish byte operations, direct local reads and static bytes. Lowering selects joins and snapshots, applies shared and fixed widths and publishes extension facts. Verified effect edits, prepared access, all baseline hashes and replacement output 11111|new!newold.

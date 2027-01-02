@@ -577,7 +577,8 @@ trait Lowered_String_Output
 		} elseif ($expr instanceof ast_binary_expression && $expr->string_append
 			&& in_array($expr->left_conversion, [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true)
 			&& in_array($expr->right_conversion, [value_conversion::identity, value_conversion::EXTRACT | value_conversion::identity], true)) {
-			if ($expr->string_append === string_construction::join) {
+			if ($expr->left_conversion === value_conversion::identity && $expr->right_conversion === value_conversion::identity
+				&& self::static_join($expr->left, $expr->right)) {
 				$left = $this->join_input($expr->left);
 				$init = new lowered_string_bytes($place, $this->join_input($expr->right), $left);
 			} else {
@@ -597,21 +598,33 @@ trait Lowered_String_Output
 		$this->guard_native_slot($place);
 	}
 
+	/** Only a literal and a side-effect-free local or another literal can share one acquisition. */
+	private static function static_join(ast_expression $left, ast_expression $right): bool
+	{
+		$first = $left->static_bytes(value_conversion::identity) !== null;
+		$second = $right->static_bytes(value_conversion::identity) !== null;
+		return ($first && ($second || $right->direct_local_read())) || ($second && $left->direct_local_read());
+	}
+
 	/** Stabilize both string payloads in evaluation order before comparing their bytes. */
 	private function compare_strings(ast_binary_expression $expr): int|string
 	{
-		$plan = $expr->byte_comparison;
-		if ($plan === byte_comparison::literal_pair) return strcmp($expr->left->bytes(), $expr->right->bytes()) <=> 0;
-		if ($plan === byte_comparison::literal_left || $plan === byte_comparison::literal_right) {
-			$first = $plan === byte_comparison::literal_left;
+		$left_bytes = $expr->left->static_bytes($expr->left_conversion);
+		$right_bytes = $expr->right->static_bytes($expr->right_conversion);
+		if ($left_bytes !== null && $right_bytes !== null) return strcmp($left_bytes, $right_bytes) <=> 0;
+		if ($left_bytes !== null || $right_bytes !== null) {
+			$first = $left_bytes !== null;
 			$owner = $first ? $this->string_operator_operand($expr->right, $expr->right_conversion)
 				: $this->string_operator_operand($expr->left, $expr->left_conversion);
-			$bytes = ($first ? $expr->left : $expr->right)->bytes();
+			$bytes = $left_bytes ?? $right_bytes;
 			$result = $this->function->fresh_word();
 			$this->function->instructions[] = new lowered_literal_comparison($result, $owner, $bytes, $first, $expr->operator->ordering());
 			return $result;
 		}
-		if ($expr->byte_comparison === byte_comparison::borrow_left && $expr->left_conversion === value_conversion::identity) {
+		// Both reads must be stable. A call can replace the selected owner even when it returns a reference.
+		if (($expr->left_conversion | $expr->right_conversion) === value_conversion::identity
+			&& $expr->left->direct_local_read()
+			&& $expr->right->direct_local_read()) {
 			$left = $this->reference($expr->left);
 		} else {
 			$left = $this->function->place('string');
@@ -761,13 +774,13 @@ trait Lowered_String_Output
 	/** Preparation admits only identity literals and stable locals for a fresh join. */
 	private function join_input(ast_expression $input): string|scalar_place
 	{
-		return $input instanceof ast_string_expression ? $input->bytes() : $this->reference($input);
+		return $input->static_bytes(value_conversion::identity) ?? $this->reference($input);
 	}
 
 	/** Destination selection and write-back stay with the caller. */
 	private function append_operand(scalar_place $target, ast_expression $input, int $conversion = value_conversion::identity): void
 	{
-		if ($input instanceof ast_string_expression && ($bytes = $input->static_bytes($conversion)) !== null) {
+		if (($bytes = $input->static_bytes($conversion)) !== null) {
 			if ($bytes !== '') $this->function->instructions[] = new lowered_string_bytes($target, $bytes);
 			return;
 		}

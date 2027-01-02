@@ -196,23 +196,6 @@ final class prepared_peer_equality
 	}
 }
 
-/** How to preserve the converted left bytes until the right operand is ready. */
-enum byte_comparison
-{
-	case borrow_left;
-	case snapshot_left;
-	case literal_left;
-	case literal_right;
-	case literal_pair;
-}
-
-/** Fresh text may join two stable spans or build the left value before reading the suffix. */
-enum string_construction
-{
-	case sequential;
-	case join;
-}
-
 /** Shared execution strategies for prepared numeric binary operations. */
 enum numeric_execution
 {
@@ -255,9 +238,9 @@ class ast_binary_expression extends ast_expression
 	/** Prepared fact: selected numeric execution; null for operations owned by another path. */
 	public private(set) ?numeric_execution $numeric_execution = null;
 	/** Prepared fact: compare the byte sequences of the approved operand payloads. */
-	public private(set) ?byte_comparison $byte_comparison = null;
-	/** Prepared fact: selected text construction, absent for other binary expressions. */
-	public private(set) ?string_construction $string_append = null;
+	public private(set) bool $byte_comparison = false;
+	/** Prepared fact: the selected operation concatenates text. */
+	public private(set) bool $string_append = false;
 	/** Prepared fact: fixed comparison outcome that still requires both operands to be evaluated. */
 	public private(set) ?bool $fixed_comparison = null;
 	/** Prepared fact: presence or owner identity comparison strategy; null for other comparisons. */
@@ -345,41 +328,11 @@ class ast_binary_expression extends ast_expression
 			}
 		}
 		if ($kind === value_kind::boolean && !($conversions & value_conversion::EXTRACT)) $this->settle_scalar_equality();
-		$this->byte_comparison = null;
-		if ($folded === null && $peer_equality === null
+		$this->byte_comparison = $folded === null && $peer_equality === null
 			&& $this->execution_type->uses_byte_comparison($this->operator)
 			&& $this->left->value_type() === $this->execution_type
-			&& $this->right->value_type() === $this->execution_type) {
-			// A direct local read or literal cannot write through an alias. Calls and
-			// converted or guarded reads keep the snapshot even if they return a reference.
-			$stable = $conversions === value_conversion::identity
-				&& $this->left instanceof ast_name_expression && $this->left->declaration() instanceof ast_local_binding
-				&& $this->right instanceof ast_name_expression && $this->right->declaration() instanceof ast_local_binding;
-			$l = $this->left instanceof ast_string_expression && $this->left->static_bytes($this->left_conversion) !== null;
-			$r = $this->right instanceof ast_string_expression && $this->right->static_bytes($this->right_conversion) !== null;
-			$this->byte_comparison = match (true) {
-				$l && $r => byte_comparison::literal_pair,
-				$l => byte_comparison::literal_left,
-				$r => byte_comparison::literal_right,
-				$stable => byte_comparison::borrow_left,
-				default => byte_comparison::snapshot_left,
-			};
-		}
-		$this->string_append = $this->execution_type->uses_string_append($this->operator)
-			? ($this->static_join() ? string_construction::join : string_construction::sequential) : null;
-	}
-
-	/** Only a literal and a side-effect-free local or another literal can share one acquisition. */
-	private function static_join(): bool
-	{
-		if ($this->left_conversion !== value_conversion::identity
-			|| $this->right_conversion !== value_conversion::identity) return false;
-		$literal = false;
-		foreach ([$this->left, $this->right] as $input) {
-			if ($input instanceof ast_string_expression && $input->static_bytes(value_conversion::identity) !== null) $literal = true;
-			elseif (!$input instanceof ast_name_expression || !$input->declaration() instanceof ast_local_binding) return false;
-		}
-		return $literal;
+			&& $this->right->value_type() === $this->execution_type;
+		$this->string_append = $this->execution_type->uses_string_append($this->operator);
 	}
 
 	/** Same-domain scalar equality uses a direct predicate. Distinct strict identities can have a fixed outcome. */
@@ -419,8 +372,8 @@ class ast_binary_expression extends ast_expression
 		$this->execution_type = null;
 		$this->numeric_execution = null;
 		$this->result_kinds = 0;
-		$this->byte_comparison = null;
-		$this->string_append = null;
+		$this->byte_comparison = false;
+		$this->string_append = false;
 		$this->fixed_comparison = null;
 		$this->owner_comparison = null;
 		$this->peer_equality = null;

@@ -145,7 +145,7 @@ final class Iteration_Observation
 		if ($e instanceof ast_cast_expression || $e instanceof ast_not_expression || $e instanceof ast_unary_expression)
 			return self::scalar($e->operand, $item);
 		if ($e::class === ast_binary_expression::class) {
-			if ($e->byte_comparison !== null) return self::text($e->left, $item) && self::text($e->right, $item);
+			if ($e->byte_comparison) return self::text($e->left, $item) && self::text($e->right, $item);
 			return self::scalar($e->left, $item) && self::scalar($e->right, $item);
 		}
 		if ($e::class === ast_index_expression::class)

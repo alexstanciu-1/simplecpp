@@ -704,6 +704,18 @@ abstract class ast_expression extends ast_node implements ast_closure_body
 		return false;
 	}
 
+	/** Return bytes only for an effect-free, statically available value with the requested conversion. */
+	public function static_bytes(int $conversion /** uint16 */): ?string
+	{
+		return null;
+	}
+
+	/** A direct local read performs no invocation, conversion or guarded projection. */
+	public function direct_local_read(): bool
+	{
+		return false;
+	}
+
 	/** A known result alone says nothing about operand effects, failure or retirement. */
 	public function is_effect_free_literal(): bool
 	{
