@@ -1090,11 +1090,19 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
             $handleHeaders[$optional] = $runtime['resource_carriers'][$optional]['header'];
         }
     }
+    // An open Integer can use the word writer only when every active member publishes it.
+    $integerOutput = isset($output[$wordProvider]);
+    foreach ($definitions as $name => $definition) {
+        if ($definition['strategy'] === 'integer' && ($output[$name]['transport'] ?? null) !== 'integer') {
+            $integerOutput = false;
+        }
+    }
     $files['types/registry.php'] = strtr(readFile(__DIR__ . '/../templates/core/type_registry.php.tpl'), [
         '@precompiled_optionals@' => var_export($precompiled, true),
         '@optional_table_value@' => var_export($tableValue, true),
         '@collection_headers@' => var_export($collectionHeaders, true),
         ...$integerFamily,
+        '@integer_php_output@' => var_export($integerOutput, true),
         '@constraint_mask@' => (string)array_sum($genericFlags),
         '@capability_flags@' => var_export($capabilities, true),
         '@collection_transport@' => var_export(compilerCollectionTransport($catalog, $definitions, $registeredTypes), true),

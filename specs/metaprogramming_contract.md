@@ -256,6 +256,10 @@ Unary signs and complement preserve T. A condition tests for nonzero.
 Default initialization supplies zero. Prefix and postfix updates publish
 the width-restored result and yield the new and old values respectively.
 
+In PHS, direct output of an Integer uses the integer writer when every
+active provider publishes that transport. Apply operand width restoration
+before formatting. Element by itself grants no output operation.
+
 Conversion from T to the integer word is exact. Explicit conversion from
 the word to T, including a typed destination or return, checks the range
 before commit. A scoped type parameter can name a cast target. A constant

@@ -14557,6 +14557,29 @@
         {
             "file": "compiler/types/carrier.php",
             "category": "declaration",
+            "reason": "Open Integer wrappers inherit the nullable or checked protocol while retaining the exact payload binder until substitution.",
+            "contract": "specs/carrier_slice.md",
+            "fixture": "compiler/tests/phase_b/carrier_binding.php",
+            "sites": [
+                [
+                    "symbolic_nullable_type",
+                    "hint",
+                    {
+                        "application_optional_type": 1
+                    }
+                ],
+                [
+                    "symbolic_result_type",
+                    "hint",
+                    {
+                        "result_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/types/carrier.php",
+            "category": "declaration",
             "reason": "The nullable_owner_collection_type declaration inherits its payload and discriminant from the registered carrier base.",
             "contract": "specs/carrier_slice.md",
             "fixture": "compiler/tests/carrier_types.php",

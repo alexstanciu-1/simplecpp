@@ -150,3 +150,13 @@ The default SDK build and four registered Phase B smoke tests passed. The retain
 The active numeric SDK lacked checked int8 and int16. The metadata publisher now derives eligible word slots from active arithmetic definitions and verified target precision. The generated registry supplies the payload and service. Lowering uses the canonical payload for conversion and one error-owner drop for the tagged result. Individual service identities remain observable.
 
 The published SDK passed integer_carriers.py for int8, int16, int32, int64, uint8, uint16 and uint32. Each verified nullable presence, absence, success zero, checked relay, failed take preserving 7, and boundary values. The compatibility uint64 exclusion remains. Ordinary result parameters still require explicit extraction under type_use_modifiers.md, checked for int and int16. The unsigned result qualification passed Debug and Release, including prior destinations on failure. The boundaries, strict scans, SDK publication, 60 signatures and inventories passed.
+
+## BP02.2 · Semantic formation and substitution
+
+Each Integer binder owns canonical nullable and checked applications. Rebinding resolves the same family on the mapped payload, including permuted relay arguments. Shared physical delivery is checked separately in BP02.3. The source rule still prohibits ordinary checked parameters, nullable-of-result, repeated nullable and result-of-result. Successful result-of-nullable remains distinct from error. The installed descriptor interface still rejects wrapped exports, including explicit Integer contracts. Broader export ABI support requires separate qualification.
+
+carrier_binding.php preserved canonical identity across substitution. carrier_constraints.py checked inferred arguments, weak capabilities, nested wrappers and explicit execution. carrier_edits.php matched fresh results on twelve edits including invalidation, deletion and recovery. An installed module removal and repair matched fresh diagnostics but reparsed consumer syntax. That does not establish fine-grained grant invalidation.
+
+The generator now intersects actual PHS output transports for Integer. All seven active members selected the integer writer. integer_output.py verified direct and width-restored arithmetic output through one shared body. Element alone failed. Generated inventory format version 8 covers the word slot table and output guarantee.
+
+Private structural inference moves to BP02.3 alongside the layout witness. Until that witness is validated at each binding, formation requires the explicit Integer guarantee.

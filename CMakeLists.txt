@@ -716,6 +716,10 @@ if(BUILD_TESTING)
     add_test(NAME compiler_shared_owner_arguments_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_owner_arguments.py
       --sdk ${runtime2_sdk}/current --case extracted --mode shared)
+    add_test(NAME compiler_phase_b_carrier_binding COMMAND ${PHP_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/carrier_binding.php ${runtime2_sdk}/current)
+    add_test(NAME compiler_phase_b_integer_output_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/integer_output.py ${runtime2_sdk}/current)
     foreach(case F2 F4C F5)
       add_test(NAME compiler_phase_b_borrow_${case}_llvm2 COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/borrows.py ${runtime2_sdk}/current --case ${case} --mode shared)
@@ -2295,7 +2299,7 @@ if(BUILD_TESTING)
   option(SCPP_ON_DEMAND_TESTS "Register exhaustive regression matrices" OFF)
   if(SCPP_ON_DEMAND_TESTS)
     if(TARGET scpp_runtime2_sdk)
-      foreach(check integer_carriers borrows borrow_binders ownership indexed owner_safety boundaries controls traversal traversal_counts)
+      foreach(check carrier_constraints integer_carriers borrows borrow_binders ownership indexed owner_safety boundaries controls traversal traversal_counts)
         add_test(NAME compiler_phase_b_${check}_matrix_llvm2 COMMAND ${Python3_EXECUTABLE} -B
           ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/${check}.py ${runtime2_sdk}/current)
         set_tests_properties(compiler_phase_b_${check}_matrix_llvm2 PROPERTIES LABELS on_demand)

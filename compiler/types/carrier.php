@@ -534,6 +534,51 @@ abstract class application_optional_type extends nullable_type_definition
 	}
 }
 
+/** No representation is selected until the binding supplies its Integer payload. */
+final class symbolic_nullable_type extends application_optional_type implements ordinary_presence_type
+{
+	public function __construct(generic_parameter_type $payload)
+	{
+		parent::__construct($payload);
+	}
+}
+
+/** An open checked result retains the same success and error alternatives as its concrete binding. */
+final class symbolic_result_type extends result_type_definition
+{
+	use checked_payload_operators;
+
+	public function __construct(generic_parameter_type $payload)
+	{
+		parent::__construct('result', $payload);
+	}
+
+	public function implicit_extraction(): bool
+	{
+		return true;
+	}
+
+	public function sentinel_factory(string $state): ?string
+	{
+		return null;
+	}
+
+	public function cpp_type(): string
+	{
+		throw new \LogicException('An open result has no native representation');
+	}
+
+	public function lower_cpp_extract(string $value): string
+	{
+		throw new \LogicException('An open result has no native representation');
+	}
+
+	public function lower_cpp_presence(string $value): string
+	{
+		throw new \LogicException('An open result has no native representation');
+	}
+}
+
 /** A published optional collection shares the ordinary presence and extraction
  * contract. Only its payload identity, permissions and native binding vary.
  */

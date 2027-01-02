@@ -73,8 +73,7 @@ def main(sdk: Path):
     # Matching diagnostics pin open gaps until each becomes an execution test.
     for checked in (False, True):
         run_case(sdk, carrier('vector<T>', checked=checked), '0')
-        wrapper = 'result<T>' if checked else 'nullable<T>'
-        reject_case(sdk, carrier('T', checked=checked), f'Unavailable runtime specialization: {wrapper}')
+        reject_case(sdk, carrier('T', checked=checked), 'element.record_signature')
     run_case(sdk, carrier('int16', checked=False), '0')
     run_case(sdk, carrier('int16', checked=True), '0')
     reject_case(sdk, ADAPTER, 'Shared generic call requires a physical adapter for specialized target: twice')
@@ -88,10 +87,10 @@ def main(sdk: Path):
         run_case(sdk, local, 'kept')
 
     for expression, expected in (('$x', '130'), ('$x + $y', '4')):
-        run_case(sdk, output('ordinary', expression), expected)
-        for mode in ('shared', 'specialized'):
-            reject_case(sdk, output(mode, expression),
-                        'Echo requires a printable scalar or Stringable value; received T')
+        for mode in ('ordinary', 'shared', 'specialized'):
+            run_case(sdk, output(mode, expression), expected)
+    reject_case(sdk, output('shared', '$x').replace('Integer', 'Element'),
+                'Echo requires a printable scalar or Stringable value')
     for mode in ('ordinary', 'shared', 'specialized'):
         run_case(sdk, output(mode, '(int)($x + $y)'), '4')
 

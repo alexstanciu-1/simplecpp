@@ -502,6 +502,14 @@ final class Type_Resolution
 		} elseif (Resolved_Value::owner_mode($target) !== null && Resolved_Value::required_shared_payload($target) === null) {
 			throw new diagnostic($syntax->source(), $syntax->byte_start(), 'An explicit record handle cannot be nullable');
 		}
+		if ($target instanceof generic_parameter_type) {
+			return $target->nullable_type() ?? throw new diagnostic($child->source(), $child->byte_start(),
+				'No nullable payload guarantee for type parameter ' . $target->name);
+		}
+		if ($target->result_protocol() || Resolved_Value::optional_payload($target)) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(),
+				'Unavailable runtime specialization: ' . $syntax->spelling() . ' (nullable cannot wrap another nullable or a result)');
+		}
 		return self::nullable_value($target) ?? throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Unavailable runtime specialization: ' . $syntax->spelling());
 	}
 
@@ -845,10 +853,19 @@ final class Type_Resolution
 			}
 			return $sparse ? new sparse_buffer_type_definition($element) : $element->buffer_type($wide, $inline);
 		}
+		$result_family = in_array($family, ['result', 'result_or_bool', 'result_or_false'], true);
+		if ($result_family && $element->result_protocol() !== null) {
+			throw new diagnostic($syntax->source(), $syntax->byte_start(),
+				'Unavailable runtime specialization: ' . $syntax->spelling() . ' (a result cannot wrap another result)');
+		}
 		if (in_array($family, ['result_or_false', 'result_or_bool'], true) && Resolved_Value::payload($element)?->scalar_kind() === value_kind::boolean) {
 			throw new diagnostic($child->source(), $child->byte_start(), 'Boolean payload overlaps the result sentinel. Use result<bool>');
 		}
 		if ($family === 'result') {
+			if ($element instanceof generic_parameter_type) {
+				return $element->checked_type() ?? throw new diagnostic($child->source(), $child->byte_start(),
+					'No result payload guarantee for type parameter ' . $element->name);
+			}
 			$record = Resolved_Value::declared_record($element);
 			$availability = $syntax->root()->type_availability;
 			if ($record !== null && $record->default_type() === $element && $record->declaration->is_data
@@ -896,13 +913,13 @@ final class Type_Resolution
 		}
 		$authored_collection = self::collection_result($family, $element, $syntax);
 		$authored_boxed_sentinel = aggregate_result_type_definition::authored_boxed_sentinel($family, $element);
-		if (in_array($family, ['result', 'result_or_bool', 'result_or_false'], true)
+		if ($result_family
 			&& (type_registry::HAS_AGGREGATE_RESULTS || $authored_record || $authored_owner || $authored_checked_class || $authored_unique || $authored_collection || $authored_boxed_sentinel
 				|| aggregate_result_type_definition::authored_inline_record_sentinel($family, $element) !== null
 				|| aggregate_result_type_definition::supports_word_enum($family, $element)
 				|| (defined(type_registry::class . '::AUTHORED_AGGREGATE_RESULTS')
 					&& isset(type_registry::AUTHORED_AGGREGATE_RESULTS[$family . '<' . $element->name . '>'])))
-			&& $element->result_protocol() === null && ($authored_boxed_sentinel || aggregate_result_type_definition::eligible($element))
+			&& ($authored_boxed_sentinel || aggregate_result_type_definition::eligible($element))
 			&& ($authored_collection || self::published_collection_carrier($family, $element))) {
 			$record = Resolved_Value::payload($element);
 			if ($record instanceof record_type_definition) {

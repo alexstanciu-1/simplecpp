@@ -14,13 +14,15 @@ require_once __DIR__ . '/generic_routes.php';
 #[Subject(Subject::GENERICS)]
 #[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
 #[MigrationPending('M04')]
-final class generic_parameter_type extends type_definition
+final class generic_parameter_type extends type_definition implements nullable_provider
 {
 	use stored_value_type;
 	use hash_family_cache;
 
 	/** PROPERTIES */
 	private ?type_definition $positional = null;
+	private ?symbolic_nullable_type $optional = null;
+	private ?symbolic_result_type $checked = null;
 	private int $flags /** uint32 */;
 
 	/** CONSTRUCTOR */
@@ -117,6 +119,23 @@ final class generic_parameter_type extends type_definition
 	public function supports_scalar_condition(): bool
 	{
 		return $this->promises(Generic_Capabilities::INTEGER) && type_registry::INTEGER_CONDITION;
+	}
+
+	public function text_output(flavor $flavor): ?text_output_transport
+	{
+		return $flavor === flavor::php && $this->promises(Generic_Capabilities::INTEGER) && type_registry::INTEGER_PHP_OUTPUT
+			? text_output_transport::integer : null;
+	}
+
+	/** A carrier belongs to its exact binder. Substitution selects the active provider. */
+	public function nullable_type(): ?type_definition
+	{
+		return $this->promises(Generic_Capabilities::INTEGER) ? ($this->optional ??= new symbolic_nullable_type($this)) : null;
+	}
+
+	public function checked_type(): ?type_definition
+	{
+		return $this->promises(Generic_Capabilities::INTEGER) ? ($this->checked ??= new symbolic_result_type($this)) : null;
 	}
 
 	public function collection_type(string $family, ?type_definition $key): ?type_definition
@@ -263,6 +282,14 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		if ($type instanceof generic_parameter_type) {
 			$index = array_search($type, $binders, true);
 			return $index === false ? null : $this->generic_arguments[$index];
+		}
+		if ($type instanceof symbolic_nullable_type || $type instanceof symbolic_result_type) {
+			$payload = $this->substitute($binders, $type->payload_type, $symbols, $dependencies);
+			if (!$payload || !Generic_Capabilities::supports_integer($payload)) return null;
+			if ($payload instanceof generic_parameter_type) {
+				return $type instanceof symbolic_nullable_type ? $payload->nullable_type() : $payload->checked_type();
+			}
+			return type_registry::specialize($type->family, $payload);
 		}
 		if ($type instanceof carrier_type_definition && ($open = operation_requirements::projected_payload($type))) {
 			$payload = $this->substitute($binders, $open, $symbols, $dependencies);

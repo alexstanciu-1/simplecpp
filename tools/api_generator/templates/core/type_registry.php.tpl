@@ -31,6 +31,7 @@ final class type_registry
 	public const array INTEGER_UNARY = [@integer_unary@];
 	public const array INTEGER_UPDATES = [@integer_updates@];
 	public const bool INTEGER_CONDITION = @integer_condition@;
+	public const bool INTEGER_PHP_OUTPUT = @integer_php_output@;
 	public const array COLLECTION_TRANSPORT = @collection_transport@;
 	public const array COLLECTION_ROLES = @collection_roles@;
 	public const array STANDARD_COLLECTIONS = @standard_collections@;
