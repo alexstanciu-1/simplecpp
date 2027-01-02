@@ -61,15 +61,44 @@ $probe::commit(null, $member, new scalar_place('sibling', aggregate: $left));
 // A borrowed replacement may select the same address for both operands.
 Generic_Policy::select_compact(true);
 Generic_Policy::select_projected_locals(true);
-$source = 'function store<T>(T $a):T where T:Element {$x=$a;$x=$x;return $x;} return store<int>(7);';
+$source = <<<'PHS'
+function ident<T>(T $a):T where T:Element {return $a;}
+function store<T>(T $a):T where T:Element {$x=$a;$x=$x;$x=ident<T>($a);return $x;}
+return store<int>(7);
+PHS;
 $unit = destination_unit($source);
+$body = $unit->operations['store'];
+
+// Exercise both physical commit forms with narrow stages and normalized word destinations.
+$word = $body->place();
+$unit->elements->bind('i8', []);
+$unit->elements->bind('u16', []);
+$signed = $body->place('i8');
+$unsigned = $body->place('u16');
+$field = new lowered_field_commit($word, $signed, new lowered_descriptor(descriptor_role::element, 'i8'));
+$element = lowered_element::transfer(physical_operation::commit, $word, $unsigned,
+	new lowered_descriptor(descriptor_role::element, 'u16'));
+if (($field->commit_word?->bits !== 8) || !$field->commit_word->signed
+	|| ($element->commit_word?->bits !== 16) || $element->commit_word->signed) {
+	throw new \RuntimeException('Expected signed and unsigned commit widths before emission');
+}
+array_unshift($body->instructions, new scalar_store($signed, -1), $field, new scalar_store($unsigned, 65535), $element);
 $text = (new Llvm2_Renderer())->render($unit, 'main.phs');
 if (!preg_match('/call i1 %[^ (]+\(ptr %\w+, ptr (%\w+), ptr \1\)/', $text)) {
 	throw new \RuntimeException('Borrowed self-assignment lost its destination');
 }
 
+// The generic replacement consumes an independent stage and retires the displaced value through its descriptor.
+$exchange = '/call void @element\.exchange\(ptr %\w+, ptr (%\w+), i64 %[\w.]+\)\s+'
+	. '(%[\w.]+) = getelementptr %physical, ptr (%\w+), i32 0, i32 3\s+'
+	. '(%[\w.]+) = load ptr, ptr \2\s+call void \4\(ptr \3, ptr \1, i64 1\)/';
+if (!preg_match('/(%[\w.]+) = sext i8 %[\w.]+ to i64\s+store i64 \1, ptr %' . $word->name . '\b/', $text)
+	|| !preg_match('/(%[\w.]+) = zext i16 %[\w.]+ to i64\s+store i64 \1, ptr %' . $word->name . '\b/', $text)
+	|| (substr_count($text, 'call void @element.exchange(') !== 1) || !preg_match($exchange, $text)) {
+	throw new \RuntimeException('Expected two normalized stores and one exchange followed by retirement');
+}
+
 // The same operands cannot form a consuming commit.
-$body = $unit->operations['store'];
 $slot = $body->places[0];
 array_unshift($body->instructions, lowered_element::transfer(physical_operation::commit, $slot, $slot));
 reject_destination(fn() => (new Llvm2_Renderer())->render($unit, 'main.phs'), $aliased);

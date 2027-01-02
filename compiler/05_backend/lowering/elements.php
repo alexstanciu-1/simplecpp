@@ -193,6 +193,8 @@ final class lowered_element implements lowered_operation
 	public private(set) bool $address_of_source;
 	public private(set) ?string $storage;
 	public private(set) ?physical_binding $binding;
+	/** Owned extension width for a normalized commit. Null for exchange and for non-commit operations. */
+	public private(set) ?lowered_integer_width $commit_word;
 
 	/** CONSTRUCTOR */
 	/** Transfers carry the resolved effect. Scalar conversions retain their own checked operation. */
@@ -211,6 +213,8 @@ final class lowered_element implements lowered_operation
 		$this->to = $to;
 		$this->from = $from;
 		$this->provider = lowered_descriptor::operand($descriptor);
+		$this->commit_word = $this->binding?->operation === physical_operation::commit
+			? Physical_Resolver::commit_word($to, $this->provider) : null;
 		$this->destination_parameter = $destination_parameter;
 		$this->address_of_source = $address_of_source;
 		$this->storage = $storage;
@@ -249,6 +253,8 @@ final class lowered_field_commit implements lowered_operation
 	public private(set) scalar_place $source;
 	public private(set) string $provider;
 	public private(set) lowered_descriptor $binding;
+	/** Owned extension width for a normalized commit. Null selects exchange and retirement. */
+	public private(set) ?lowered_integer_width $commit_word;
 	private bool $fallible;
 
 	/** CONSTRUCTOR */
@@ -260,6 +266,7 @@ final class lowered_field_commit implements lowered_operation
 		$this->target = $target;
 		$this->source = $source;
 		$this->provider = $binding->kind;
+		$this->commit_word = Physical_Resolver::commit_word($target, $provider);
 		$this->fallible = $binding->may_throw;
 	}
 

@@ -534,21 +534,18 @@ IR;
 	}
 
 	/** A disjoint, fully acquired temporary changes owners once without another fallible copy. */
-	private function commit_element(scalar_place $target, scalar_place $source, lowered_descriptor $binding, string $id): string
+	private function commit_element(scalar_place $target, scalar_place $source, lowered_descriptor $binding,
+		?lowered_integer_width $word, string $id): string
 	{
 		self::require_independent_commit($this->function->scratch_frame, $target, $source);
 		$to = self::operand($target);
 		$from = self::operand($source);
-		$provider = "%$binding->name";
-		if ($binding->role === descriptor_role::element) {
-			$provider = $this->physical_descriptor($binding);
-			$slot = $binding->slot;
-			// A projected flag occupies one byte in scratch and a normalized word in a record.
-			if ($target->type === 'i64' && ($width = self::narrow($slot)) !== null) {
-				$extend = $slot[0] === 'i' ? 'sext' : 'zext';
-				return "  $id.raw = load $width, ptr $from\n  $id.value = $extend $width $id.raw to i64\n"
-					. "  store i64 $id.value, ptr $to\n";
-			}
+		$provider = $binding->role === descriptor_role::element ? $this->physical_descriptor($binding) : "%$binding->name";
+		if ($word !== null) {
+			$width = 'i' . $word->bits;
+			$extend = $word->signed ? 'sext' : 'zext';
+			return "  $id.raw = load $width, ptr $from\n  $id.value = $extend $width $id.raw to i64\n"
+				. "  store i64 $id.value, ptr $to\n";
 		}
 		$exchange = $this->exchange_element();
 		return "  $id.width = load i64, ptr $provider\n"
@@ -582,7 +579,9 @@ IR;
 		if ($step->action === element_action::checked) return $this->checked_element($step, $id);
 		$binding = $step->provider;
 		$op = $step->binding->operation;
-		if ($op === physical_operation::commit) return $this->commit_element($step->to, $step->from, $binding, $id);
+		if ($op === physical_operation::commit) {
+			return $this->commit_element($step->to, $step->from, $binding, $step->commit_word, $id);
+		}
 		$providers = $this->function->signature->projections;
 		if (($providers[$d]->kind ?? null) === generic_projection::delivery) {
 			$element = $this->function->signature->companions[$d] ?? null;

@@ -206,51 +206,64 @@ trait Storage_Requirements
 
 	/**
 	 * Both expression results and discarded writes consume the prepared destination.
-	 * Stage 3. Derive generic storage demands from ordinary write facts before physical placement.
+	 * Each provider publishes its own storage and delivery demands before physical placement.
 	 */
+	#[Migrated('M08')]
 	#[Action('storage_write')]
 	#[Consumes(Contract::SEMANTIC_DESTINATION)]
 	#[Produces(Contract::PHYSICAL_DESTINATION)]
 	public function write_operation(ast_storage_write|ast_field_assignment|ast_index_assignment $s): bool
 	{
-		if ($s instanceof ast_field_assignment || $s instanceof ast_property_compound || $s instanceof ast_property_update)
-			return $this->field_write($s);
-		if ($s instanceof ast_index_assignment) return $this->index_write($s);
-		if ($s instanceof ast_index_compound || $s instanceof ast_index_update) return $this->indexed_update($s);
-		if (isset($s->selected)) {
-			$selection = $s->selected;
-			if (!$this->input($selection)) return false;
-			if (isset($s->branches) && !$selection instanceof prepared_mutation) {
-				foreach (Semantic_Destination::leaves($selection) as $leaf) {
-					if ($leaf instanceof ast_index_expression) {
-						if (!$this->write_operation($s->branches->operation($leaf))) return false;
-						continue;
-					}
-					if ($leaf instanceof ast_field_expression) {
-						if (!$leaf->ordinary_storage() && !($this->record && $this->projected_member($leaf, write: true))) return false;
-						continue;
-					}
-					if (!$leaf instanceof ast_name_expression || !($local = $leaf->local_binding()) instanceof ast_local_binding)
-						return Generic_Routes::decline($leaf, 'element.destination_provider', __METHOD__, __LINE__);
-					if ($local instanceof ast_parameter_declaration) $this->write_parameter($local);
-				}
-			}
-			$this->replacement = true;
-			if ($s instanceof ast_update_statement) return true;
-			$this->scratch->reserve();
-			return $this->delivery($s->value);
-		}
-		if ($s::class === ast_assignment_statement::class) return $this->assignment_operation($s);
-		if ($s::class === ast_update_statement::class && !$s->branches) {
-			$local = $s->local_def();
-			$type = $local->type_def();
-			if ($local->ordinary_storage() || Physical_Storage::direct_field_word($type)) return true;
-			if (!$this->whole && $type instanceof generic_parameter_type && $type->supports_update($s->operator)) {
+		return match (Semantic_Destination::provider($s)) {
+			destination_provider::field => $this->field_write($s),
+			destination_provider::index => $this->indexed_write($s),
+			destination_provider::selected => $this->selected_write($s),
+			destination_provider::local => Semantic_Destination::operation($s) === destination_operation::update
+				? $this->local_update($s) : $this->assignment_operation($s),
+			destination_provider::unsupported => false,
+		};
+	}
+
+	/** An indexed replacement can insert. A calculation also needs the prepared lookup. */
+	private function indexed_write(ast_index_assignment|ast_index_compound|ast_index_update $s): bool
+	{
+		return Semantic_Destination::operation($s) === destination_operation::replace
+			? $this->index_write($s) : $this->indexed_update($s);
+	}
+
+	/** The selector is an input once. Continued steps need delivery without another provider acquisition. */
+	private function selected_write(ast_assignment_statement|ast_update_statement $s): bool
+	{
+		if (!$this->input($s->selected)) return false;
+		foreach (Semantic_Destination::initial_operations($s) as $leaf => $operation) {
+			$provider = Semantic_Destination::provider($operation);
+			if ($provider === destination_provider::index) {
+				if (!$this->indexed_write($operation)) return false;
+			} elseif ($provider === destination_provider::field) {
+				if (!$leaf->ordinary_storage() && !($this->record && $this->projected_member($leaf, write: true))) return false;
+			} else {
+				if (!$leaf instanceof ast_name_expression || !($local = $leaf->local_binding()) instanceof ast_local_binding)
+					return Generic_Routes::decline($leaf, 'element.destination_provider', __METHOD__, __LINE__);
 				if ($local instanceof ast_parameter_declaration) $this->write_parameter($local);
-				$this->replacement = true;
-				$this->storage(array_search($type, $this->binders, true));
-				return true;
 			}
+		}
+		$this->replacement = true;
+		if (Semantic_Destination::operation($s) === destination_operation::update) return true;
+		$this->scratch->reserve();
+		return $this->delivery($s->value);
+	}
+
+	/** A symbolic local update requires its binder's storage and update capability. */
+	private function local_update(ast_update_statement $s): bool
+	{
+		$local = $s->local_def();
+		$type = $local->type_def();
+		if ($local->ordinary_storage() || Physical_Storage::direct_field_word($type)) return true;
+		if (!$this->whole && $type instanceof generic_parameter_type && $type->supports_update($s->operator)) {
+			if ($local instanceof ast_parameter_declaration) $this->write_parameter($local);
+			$this->replacement = true;
+			$this->storage(array_search($type, $this->binders, true));
+			return true;
 		}
 		return false;
 	}

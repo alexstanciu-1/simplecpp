@@ -101,13 +101,6 @@
           {
             "coalescing_write": 1
           }
-        ],
-        [
-          "Storage_Requirements::write_operation",
-          "dispatch",
-          {
-            "ast_index_expression": 1
-          }
         ]
       ]
     },
@@ -1103,23 +1096,6 @@
       "fixture": "compiler/tests/composed_writes.py",
       "sites": [
         [
-          "Lowered_Control::apply_slot_mutation",
-          "dispatch",
-          {
-            "ast_field_assignment": 1,
-            "ast_update_statement": 1
-          }
-        ],
-        [
-          "Lowered_Control::apply_slot_mutation",
-          "typed",
-          {
-            "ast_assignment_statement": 1,
-            "ast_field_assignment": 1,
-            "ast_update_statement": 1
-          }
-        ],
-        [
           "Lowered_Control::discard_mutation",
           "access",
           {
@@ -1162,15 +1138,6 @@
           "typed",
           {
             "ast_expression": 1
-          }
-        ],
-        [
-          "Lowered_Control::mutation_word",
-          "dispatch",
-          {
-            "ast_index_assignment": 2,
-            "ast_index_compound": 1,
-            "ast_index_update": 1
           }
         ],
         [
@@ -1402,10 +1369,9 @@
           "Preparation::branch_write",
           "dispatch",
           {
-            "ast_field_assignment": 2,
+            "ast_field_assignment": 1,
             "ast_field_expression": 1,
-            "ast_index_expression": 1,
-            "ast_update_statement": 1
+            "ast_index_expression": 1
           }
         ],
         [
@@ -1496,16 +1462,6 @@
           "typed",
           {
             "ast_index_expression": 1
-          }
-        ],
-        [
-          "Lowered_Collections::selected_index_word",
-          "dispatch",
-          {
-            "ast_assignment_statement": 1,
-            "ast_index_assignment": 1,
-            "ast_index_compound": 2,
-            "ast_index_update": 1
           }
         ],
         [
@@ -1904,13 +1860,6 @@
           {
             "ast_index_expression": 1
           }
-        ],
-        [
-          "Lowered_Collections::selected_index_word",
-          "dispatch",
-          {
-            "ast_update_statement": 1
-          }
         ]
       ]
     },
@@ -2134,22 +2083,6 @@
           "typed",
           {
             "ast_expression": 2
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/05_backend/lowering/control.php",
-      "category": "producer",
-      "reason": "Carry the original binding through updates that continue a writable expression.",
-      "contract": "specs/expression_evaluation.md",
-      "fixture": "compiler/tests/generic_operations/selection.py",
-      "sites": [
-        [
-          "Lowered_Control::apply_slot_mutation",
-          "typed",
-          {
-            "ast_local_binding": 1
           }
         ]
       ]
@@ -27118,20 +27051,6 @@
           {
             "ast_update_statement": 1
           }
-        ],
-        [
-          "Lowered_Control::update_slot",
-          "context",
-          {
-            "postfix": 1
-          }
-        ],
-        [
-          "Lowered_Control::update_slot",
-          "typed",
-          {
-            "ast_update_statement": 1
-          }
         ]
       ]
     },
@@ -27471,13 +27390,6 @@
           "typed",
           {
             "ast_update_statement": 1
-          }
-        ],
-        [
-          "Lowered_Numeric::scalar_compound",
-          "typed",
-          {
-            "ast_assignment_statement": 1
           }
         ],
         [
@@ -33452,8 +33364,7 @@
           "dispatch",
           {
             "ast_index_compound": 3,
-            "ast_index_expression": 1,
-            "ast_index_update": 1
+            "ast_index_expression": 1
           }
         ],
         [
@@ -33592,21 +33503,6 @@
       "contract": "specs/collection_traversal.md",
       "fixture": "compiler/tests/indexed_owner_target.py",
       "sites": [
-        [
-          "Lowered_Collections::indexed_integer_result",
-          "dispatch",
-          {
-            "ast_index_update": 1
-          }
-        ],
-        [
-          "Lowered_Collections::indexed_integer_result",
-          "typed",
-          {
-            "ast_index_compound": 1,
-            "ast_index_update": 1
-          }
-        ],
         [
           "Lowered_Collections::indexed_mutation",
           "access",
@@ -38667,38 +38563,6 @@
             "ast_local_declaration": 1,
             "ast_name_expression": 1
           }
-        ],
-        [
-          "Storage_Requirements::write_operation",
-          "access",
-          {
-            "local_binding": 1
-          }
-        ],
-        [
-          "Storage_Requirements::write_operation",
-          "dispatch",
-          {
-            "ast_field_assignment": 1,
-            "ast_field_expression": 1,
-            "ast_index_assignment": 1,
-            "ast_index_compound": 1,
-            "ast_index_update": 1,
-            "ast_local_binding": 1,
-            "ast_name_expression": 1,
-            "ast_parameter_declaration": 2,
-            "ast_property_compound": 1,
-            "ast_property_update": 1,
-            "ast_update_statement": 1
-          }
-        ],
-        [
-          "Storage_Requirements::write_operation",
-          "static",
-          {
-            "ast_assignment_statement": 1,
-            "ast_update_statement": 1
-          }
         ]
       ]
     },
@@ -40656,6 +40520,216 @@
           "typed",
           {
             "ast_field_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/semantic_destination.php",
+      "category": "contract",
+      "reason": "Resolve prepared mutation operations and their physical widths before destination publication.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Semantic_Destination::initial_operations",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Semantic_Destination::operation",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Semantic_Destination::operation",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_index_assignment": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Semantic_Destination::provider",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1,
+            "ast_index_update": 1,
+            "ast_property_compound": 1,
+            "ast_property_update": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Semantic_Destination::provider",
+          "typed",
+          {
+            "ast_field_assignment": 1,
+            "ast_index_assignment": 1,
+            "ast_storage_write": 1
+          }
+        ],
+        [
+          "Semantic_Destination::settle_selected",
+          "dispatch",
+          {
+            "ast_field_assignment": 1
+          }
+        ],
+        [
+          "Semantic_Destination::settle_selected",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_local_binding": 1,
+            "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collections.php",
+      "category": "contract",
+      "reason": "Resolve prepared mutation operations and their physical widths before destination publication.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Lowered_Collections::conditional_index_word",
+          "typed",
+          {
+            "ast_index_compound": 1,
+            "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/physical_destination.php",
+      "category": "contract",
+      "reason": "Resolve prepared mutation operations and their physical widths before destination publication.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Lowered_Physical_Destination::apply_slot_mutation",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_local_binding": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Lowered_Physical_Destination::changed_word",
+          "dispatch",
+          {
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Lowered_Physical_Destination::changed_word",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Lowered_Physical_Destination::commit_slot_steps",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Lowered_Physical_Destination::scalar_compound",
+          "typed",
+          {
+            "ast_assignment_statement": 1
+          }
+        ],
+        [
+          "Lowered_Physical_Destination::update_slot",
+          "context",
+          {
+            "postfix": 1
+          }
+        ],
+        [
+          "Lowered_Physical_Destination::update_slot",
+          "typed",
+          {
+            "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/storage_requirements.php",
+      "category": "contract",
+      "reason": "Resolve prepared mutation operations and their physical widths before destination publication.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Storage_Requirements::indexed_write",
+          "typed",
+          {
+            "ast_index_assignment": 1,
+            "ast_index_compound": 1,
+            "ast_index_update": 1
+          }
+        ],
+        [
+          "Storage_Requirements::local_update",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Storage_Requirements::local_update",
+          "typed",
+          {
+            "ast_update_statement": 1
+          }
+        ],
+        [
+          "Storage_Requirements::selected_write",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Storage_Requirements::selected_write",
+          "dispatch",
+          {
+            "ast_local_binding": 1,
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Storage_Requirements::selected_write",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_update_statement": 1
           }
         ]
       ]

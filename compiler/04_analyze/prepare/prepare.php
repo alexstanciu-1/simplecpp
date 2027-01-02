@@ -1955,7 +1955,7 @@ final class Preparation
 			if ($syntax !== null) {
 				foreach (Storage_Origin::selected_fields($leaf) as $field) {
 					$this->require_inline_rhs($field, $syntax->value, $operations[$id]->conversion(),
-						$syntax->operator === null ? storage_interval::store : storage_interval::read_modify_write);
+						Semantic_Destination::operation($outer)->interval());
 				}
 			}
 			if ($consumed && $result !== $type) {
@@ -2013,18 +2013,7 @@ final class Preparation
 			} else $write = new ast_assignment_statement($outer->start, $outer->end, $name, $syntax->value,
 				assignment_intent::existing_binding, $operator, $syntax, $local === null ? $leaf : null);
 		}
-		if ($write instanceof ast_update_statement) {
-			$write->require_update_type($type);
-			if ($local !== null) $write->settle_update($local);
-		} elseif ($operator === null) {
-			$conversion = $type->prepare_conversion($syntax->value, conversion_context::assignment);
-			if ($write instanceof ast_field_assignment) {
-				$write->conversion = $conversion;
-				$write->select_replacement(replacement_mode::prepare($type, $syntax->value, $conversion));
-			} else $write->settle_selected($type, $conversion);
-		} elseif ($operator === binary_operator::coalesce) $write->prepare_coalescing_assignment($type, $local);
-		elseif ($local !== null) $write->prepare_local_compound($local);
-		else $write->prepare_storage_compound($type, direct: true);
+		Semantic_Destination::settle_selected($write, $type, $local);
 		return $write;
 	}
 

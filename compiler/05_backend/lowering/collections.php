@@ -593,60 +593,70 @@ trait Lowered_Collections
 		array $steps /** list<ast_assignment_statement|ast_update_statement> */, \Closure $deliver, ?lowered_label $missing = null,
 		?lowered_label $false = null, ?\Closure $after = null): void
 	{
-		$conditional = $write instanceof ast_index_compound && $write->operator === binary_operator::coalesce;
-		if ($conditional) $this->begin_flow();
-		$plain = $write instanceof ast_index_assignment;
+		$operation = Semantic_Destination::operation($write);
+		if ($operation === destination_operation::coalesce) {
+			$this->begin_flow();
+		}
 		$element = $entry->type_def();
-		$store = $plain ? $write->collection_call : $write->store_call;
+		$store = $operation === destination_operation::replace ? $write->collection_call : $write->store_call;
 		[$read, $commit] = $this->indexed_word_destination($entry, $store, $write->prepared_root);
-		$observed = null;
+		$value = null;
 		if (($missing !== null) || ($false !== null)) {
-			$observed = $read($missing);
-			if ($false !== null) $this->branch_absent($observed, $false);
-		}
-		if ($plain) {
-			$value = $this->word_operand($element, $write->value, $store?->conversion(1) ?? $write->conversion());
-			$commit($value, $observed !== null);
-		} elseif ($conditional && $observed !== null) {
-			$value = $observed;
-		} elseif ($conditional && $entry->position_probe === null && native_index_layout::of($entry->receiver->member_type()) !== native_index_layout::table) {
-			$value = $read();
-		} elseif ($conditional) {
-			// The fallback may relocate storage. Keep the saved selectors, never an interior address.
-			$absent = $this->label('absent');
-			$done = $this->label('selected');
-			$selected = $this->function->place();
-			$this->scoped(fn() => $this->function->store($selected, $read($absent)));
-			$this->jump($done);
-			$this->function->instructions[] = $absent;
-			$this->scoped(function () use ($write, $element, $selected, $commit) {
-				$item = $this->word_operand($element, $write->value, $write->conversion());
-				$commit($item, false);
-				$this->function->store($selected, $item);
-			});
-			$this->jump($done);
-			$this->function->instructions[] = $done;
-			$value = $this->function->load($selected);
-		} else {
-			$old = $observed ?? $read();
-			$value = $this->indexed_integer_result($write, $old, $element);
-			$commit($value, $write instanceof ast_index_compound);
-		}
-		$result = $write instanceof ast_index_update && $write->postfix ? $old : $value;
-		if ($after !== null) $after(0, $value);
-		if ($steps) {
-			$slot = $this->function->place();
-			$this->function->store($slot, $value);
-			foreach ($steps as $index => $step) {
-				if ($store && ($step instanceof ast_update_statement || $step->operator !== null)) $this->function->store($slot, $read());
-				$result = $this->apply_slot_mutation($step, $slot, $element);
-				$value = $this->function->load($slot);
-				// A continuation always replaces its selected entry, even for an outer plain assignment.
-				$commit($value, $step instanceof ast_assignment_statement);
-				if ($after !== null) $after($index + 1, $value);
+			$value = $read($missing);
+			if ($false !== null) {
+				$this->branch_absent($value, $false);
 			}
 		}
-		$deliver($result);
+		foreach ([$write, ...$steps] as $index => $step)
+		{
+			if ($index > 0) {
+				$operation = Semantic_Destination::operation($step);
+			}
+			if ($operation === destination_operation::replace) {
+				// Only the initial untested assignment may insert. A continuation replaces an existing entry.
+				$conversion = $index === 0 ? ($store?->conversion(1) ?? $step->conversion()) : $step->conversion();
+				$item = $this->word_operand($element, $step->value, $conversion);
+				$commit($item, $value !== null);
+				$value = $item;
+			}
+			elseif ($operation === destination_operation::coalesce) {
+				$value ??= $this->conditional_index_word($entry, $step, $read, $commit);
+			}
+			else {
+				// A provider may expose a changed value after commit. Reuse its saved key for the next read.
+				$old = (($index > 0) && ($store !== null)) ? $read() : ($value ?? $read());
+				$value = $this->changed_word($step, $old, $element);
+				$commit($value, $operation === destination_operation::compound);
+			}
+			if ($after !== null) {
+				$after($index, $value);
+			}
+		}
+		$deliver((($operation === destination_operation::update) && $step->postfix) ? $old : $value);
+	}
+
+	/** A dense slot always supplies a value. Only a missing key evaluates and inserts the fallback. */
+	private function conditional_index_word(ast_index_expression $entry, ast_index_compound $write,
+		\Closure $read, \Closure $commit): int|string /** int64|string */
+	{
+		if (($entry->position_probe === null)
+			&& (native_index_layout::of($entry->receiver->member_type()) !== native_index_layout::table)) {
+			return $read();
+		}
+		$absent = $this->label('absent');
+		$done = $this->label('selected');
+		$selected = $this->function->place();
+		$this->scoped(fn() => $this->function->store($selected, $read($absent)));
+		$this->jump($done);
+		$this->function->instructions[] = $absent;
+		$this->scoped(function () use ($write, $entry, $selected, $commit) {
+			$item = $this->word_operand($entry->type_def(), $write->value, $write->conversion());
+			$commit($item, false);
+			$this->function->store($selected, $item);
+		});
+		$this->jump($done);
+		$this->function->instructions[] = $done;
+		return $this->function->load($selected);
 	}
 
 	/**
@@ -1170,13 +1180,7 @@ trait Lowered_Collections
 		} else {
 			$slot = $this->function->place();
 			$this->numeric_recipe($recipe, $args, $slot, $float);
-			if ($site instanceof ast_index_update) {
-				$old = $this->function->load($slot);
-				$item = $this->numeric_update($site, $old, $value_type);
-			} else {
-				$this->scalar_compound($site, $slot, $value_type);
-				$item = $this->function->load($slot);
-			}
+			$item = $this->changed_word($site, $this->function->load($slot), $value_type);
 			$kind = $float ? 'float64_bits' : 'exact_int';
 		}
 		$read = $type->lower_cpp_mutation_read($target->index, 'payload', 'key');
@@ -1263,7 +1267,7 @@ trait Lowered_Collections
 			$old = $this->function->define($hash_leaf ? scalar_opcode::hash_at : scalar_opcode::vector_at, [$select(), $index]);
 			// A checked integer vector slot always contains a value, including zero.
 			if (!$hash_leaf && $site instanceof ast_index_compound && $site->operator === binary_operator::coalesce) return;
-			$value = $this->indexed_integer_result($site, $old, $site->target->type_def());
+			$value = $this->changed_word($site, $old, $site->target->type_def());
 		} elseif (self::integer_vector_hash($leaf)) {
 			$value = $this->function->place('vector');
 			$this->initialize_vector($value, $site->value);
@@ -1430,16 +1434,6 @@ trait Lowered_Collections
 		if ($coalesce) return;
 		$this->append_operand($item, $site->value, $site->conversion());
 		$this->function->define(scalar_opcode::vector_set, [$table, $key, $item]);
-	}
-
-	/** Apply the scalar operation in scratch storage, independent of the selected collection place. */
-	private function indexed_integer_result(ast_index_compound|ast_index_update $site, int|string $old, type_definition $element): string
-	{
-		if ($site instanceof ast_index_update) return $this->numeric_update($site, $old, $element);
-		$slot = $this->function->place();
-		$this->function->store($slot, $old);
-		$this->scalar_compound($site, $slot, $element);
-		return $this->function->load($slot);
 	}
 
 	/** Keep the old value and key alive across the RHS, then check presence again before setting. */

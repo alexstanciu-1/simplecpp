@@ -58,7 +58,7 @@ trait Preparation_Assignments
 			if (!$selected instanceof prepared_mutation || !$selected->access->can_replace()) {
 				throw new diagnostic($selected->source(), $selected->byte_start(), 'Update requires a writable destination');
 			}
-			$statement->require_update_type($selected->type_def());
+			Semantic_Destination::settle_selected($statement, $selected->type_def());
 			return;
 		}
 		$local = $this->assignment_local($statement, $statement->name);
@@ -194,12 +194,9 @@ trait Preparation_Assignments
 			if ($root !== null) {
 				if ($root->field_access === record_access::checked_shared) $field->select_write_destination(field_write_selection::retain_before_rhs);
 			}
-			if ($operator === null) $write->settle_selected($type, $type->prepare_conversion($value, conversion_context::assignment));
-			elseif ($operator === binary_operator::coalesce) $write->prepare_coalescing_assignment($type);
-			else $write->prepare_storage_compound($type, direct: true);
+			Semantic_Destination::settle_selected($write, $type);
 			$conversion = $write->conversion();
-			if ($field !== null) $this->require_inline_rhs($field, $value, $conversion,
-				$operator === null ? storage_interval::store : storage_interval::read_modify_write);
+			if ($field !== null) $this->require_inline_rhs($field, $value, $conversion, Semantic_Destination::operation($write)->interval());
 		} else throw new diagnostic($target->source(), $target->byte_start(), 'Assignment requires a writable destination');
 		if ($use->consumes_assignment_result() && !$target->type_def()->supports_value_copy()) {
 			throw new diagnostic($target->source(), $target->byte_start(), 'Assignment result requires copyable storage');

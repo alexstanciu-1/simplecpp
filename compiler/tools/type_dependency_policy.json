@@ -3424,22 +3424,6 @@
             ]
         },
         {
-            "file": "compiler/05_backend/emit_llvm_2/descriptors.php",
-            "category": "physical",
-            "reason": "Bind callback frame tags and the word commit slot in the shared calling convention.",
-            "contract": "compiler/05_backend/lowering/descriptor.php",
-            "fixture": "compiler/tests/physical_descriptors.php",
-            "sites": [
-                [
-                    "Llvm2_Descriptors::commit_element",
-                    "name",
-                    {
-                        "i64": 1
-                    }
-                ]
-            ]
-        },
-        {
             "file": "compiler/05_backend/emit_llvm_2/generators.php",
             "category": "physical",
             "reason": "Frame capture and yield recipes distinguish text ownership, unique transfer and the byte slot.",
@@ -17159,22 +17143,6 @@
             ]
         },
         {
-            "file": "compiler/05_backend/lowering/control.php",
-            "category": "physical",
-            "reason": "Use the direct carrier layout for the prepared update and its original or committed word.",
-            "contract": "specs/expression_evaluation.md",
-            "fixture": "compiler/tests/composed_writes.py",
-            "sites": [
-                [
-                    "Lowered_Control::update_slot",
-                    "instanceof",
-                    {
-                        "carrier_type_definition": 1
-                    }
-                ]
-            ]
-        },
-        {
             "file": "compiler/05_backend/lowering/declarations.php",
             "category": "physical",
             "reason": "Compute concrete field offsets, nested buffer geometry and record layouts for the prepared storage declaration.",
@@ -25065,6 +25033,38 @@
                     {
                         "callback": 1,
                         "method": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/physical_destination.php",
+            "category": "physical",
+            "reason": "Resolve prepared mutation operations and their physical widths before destination publication.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+            "sites": [
+                [
+                    "Lowered_Physical_Destination::update_slot",
+                    "instanceof",
+                    {
+                        "carrier_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/physical_resolver.php",
+            "category": "physical",
+            "reason": "Resolve prepared mutation operations and their physical widths before destination publication.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+            "sites": [
+                [
+                    "Physical_Resolver::commit_word",
+                    "name",
+                    {
+                        "i64": 1
                     }
                 ]
             ]

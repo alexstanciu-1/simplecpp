@@ -187,26 +187,6 @@ trait Lowered_Numeric
 		}
 	}
 
-	/** Read the selected place, apply the compound operator and write it back. */
-	private function scalar_compound(ast_assignment_statement $site, scalar_place $slot, type_definition $target): void
-	{
-		$carrier = null;
-		if ($site->left_conversion() & value_conversion::EXTRACT) {
-			if (!lowered_layout::carrier_layout_name($slot->type) || !($site->write_back() & value_conversion::WRAP)) {
-				Scalar_Lowering::unsupported($site);
-			}
-			$carrier = $slot;
-			$slot = $this->function->field($carrier, 'payload');
-			$target = $target->payload_type;
-		}
-		$old = $carrier === null ? $this->function->load($slot) : $this->checked_payload($carrier);
-		$execution = $site->execution_type();
-		$write_back = $carrier === null ? $site->write_back() : $site->write_back() & ~value_conversion::WRAP;
-		$result = $this->compound_word($site, $target, $old);
-		$this->function->store($slot, $this->convert_word($target, $execution, $write_back, $result));
-		if ($carrier !== null) $this->function->store($this->function->field($carrier, 'present'), 1);
-	}
-
 	/** The destination has been selected and read. Evaluate the RHS once before the separate write-back. */
 	private function compound_word(ast_assignment_statement $site, type_definition $target, int|string $old): string
 	{

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 require_once __DIR__ . '/selection.php';
+require_once __DIR__ . '/physical_destination.php';
 require_once __DIR__ . '/discard_storage.php';
 
 /**
@@ -17,6 +18,7 @@ require_once __DIR__ . '/discard_storage.php';
 trait Lowered_Control
 {
 	use Lowered_Selection;
+	use Lowered_Physical_Destination;
 	use Lowered_Effects;
 
 	private bool $has_flow = false;
@@ -161,30 +163,6 @@ trait Lowered_Control
 		});
 	}
 
-	/** Apply one prepared operation. Only a postfix step delivers the pre-store snapshot. */
-	private function apply_slot_mutation(ast_assignment_statement|ast_field_assignment|ast_update_statement $write,
-		scalar_place $slot, type_definition $type, ?ast_local_binding $local = null, ?string $member = null): int|string
-	{
-		if ($local !== null) {
-			$destination = $this->destination_provider($local);
-			return $this->integer_mutation($write, $slot, $type, $destination ?? $this->iteration_destination($local), $destination !== null);
-		}
-		if ($this->integer_element($type)) return $this->integer_mutation($write, $slot, $type, null, false, $member);
-		if ($write instanceof ast_update_statement) return $this->update_slot($write, $slot, $type);
-		$field = $write instanceof ast_field_assignment;
-		$operator = $field ? null : $write->operator;
-		if ($operator === binary_operator::coalesce) {
-			$this->write_absent_carrier($slot, fn() => $this->write_direct_carrier($slot, $write->value, $write->conversion()));
-		} elseif ($operator !== null) {
-			$this->scalar_compound($write, $slot, $type);
-		} else {
-			$conversion = $write->conversion();
-			if (lowered_layout::carrier_layout_name($slot->type)) $this->commit_direct_carrier($slot, $write->value, $conversion);
-			else $this->function->store($slot, $this->word_operand($type, $write->value, $conversion));
-		}
-		return $this->function->load($slot);
-	}
-
 	/** A discarded first write uses the statement path. A continuation must preserve the initial selection. */
 	private function discard_mutation(ast_expression $expression): void
 	{
@@ -279,20 +257,15 @@ trait Lowered_Control
 		$expression = $base;
 		if ($continuation) $steps = [...$steps, ...$continuation];
 		if (isset($write->branches)) return $this->selected_mutation($write, $steps, $consume, $after);
-		if ($write instanceof ast_index_assignment || $write instanceof ast_index_update || $write instanceof ast_index_compound) {
-			$target = $write instanceof ast_index_assignment ? $expression->target : $write->target;
+		if (Semantic_Destination::provider($write) === destination_provider::index) {
+			$target = Semantic_Destination::operation($write) === destination_operation::replace ? $expression->target : $write->target;
 			return $this->indexed_write_value($write, $steps, $consume, $target, $after);
 		}
 		if ($write::class === ast_update_statement::class && !$steps) return $this->update_local($write);
 		$type = $expression->type_def();
 		$apply = function (scalar_place $slot, ?string $member = null) use ($write, $steps, $type, $after) {
 			$local = !isset($write->target) && $this->integer_element($type) ? $write->local_def() : null;
-			$result = $this->apply_slot_mutation($write, $slot, $type, $local, $member);
-			foreach ($steps as $index => $step) {
-				if ($after !== null) $after($index, $result);
-				$result = $this->apply_slot_mutation($step, $slot, $type, $local, $member);
-			}
-			return $result;
+			return $this->commit_slot_steps($slot, $type, [$write, ...$steps], $after, local: $local, member: $member);
 		};
 		if ($write::class === ast_assignment_statement::class) return $apply($this->reference($expression->target));
 		if ($write::class === ast_update_statement::class) {
@@ -317,17 +290,6 @@ trait Lowered_Control
 		$slot = $this->function->place(Lowered_Declarations::addressable_word($type) ?? 'i64');
 		$this->function->store($slot, $initial);
 		return $slot;
-	}
-
-	/** A step preserves the storage width and snapshots the whole optional for postfix use. */
-	private function update_slot(ast_update_statement $s, scalar_place $slot, type_definition $type): string
-	{
-		$carrier = $type instanceof carrier_type_definition;
-		$old = $carrier ? $this->checked_payload($slot) : $this->function->load($slot);
-		$previous = $s->postfix ? ($carrier ? $this->function->load($slot) : $old) : null;
-		$new = $this->numeric_update($s, $old, $carrier ? $type->payload_type : $type);
-		$this->function->store($carrier ? $this->function->field($slot, 'payload') : $slot, $new);
-		return $previous ?? ($carrier ? $this->function->load($slot) : $new);
 	}
 
 	/** Publish the new local value once and select the snapshot required by prefix or postfix use. */

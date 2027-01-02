@@ -711,15 +711,8 @@ trait Lowered_Selection
 		// Compatible locals can share the entire RHS after joining their addresses.
 		if (($common = $branches->common_slot) !== null && !$this->integer_element($common->type_def())) {
 			$slot = $this->selected_reference($first->selected);
-			$type = $common->type_def();
-			$value = 0;
-			foreach ([$first, ...$steps] as $index => $step) {
-				if ($after !== null && $index > 0) $after($index - 1, $value);
-				$operation = $step->branches?->operation($common) ?? $step;
-				if (!$consume && $this->discard_managed_step($slot, $operation, $type)) continue;
-				$value = $this->apply_slot_mutation($operation, $slot, $type);
-			}
-			return $value;
+			$writes = array_map(fn($step) => $step->branches?->operation($common) ?? $step, [$first, ...$steps]);
+			return $this->commit_slot_steps($slot, $common->type_def(), $writes, $after, discard: !$consume);
 		}
 		$result = $consume ? $this->function->place($this->carrier_name($last->type) ?? 'i64') : null;
 		$this->visit_destination($first->selected, function (ast_expression $leaf, ?lowered_label $missing, ?lowered_label $false)
@@ -759,14 +752,8 @@ trait Lowered_Selection
 				}
 				$slot = $this->function->field($slot, 'payload');
 			}
-			$word = 0;
-			foreach ([$write, ...$tail] as $index => $step) {
-				if ($after !== null && $index > 0) $after($index - 1, $word);
-				if ($result === null && $this->discard_managed_step($slot, $step, $type)) continue;
-				$local = $this->integer_element($type) && $leaf instanceof ast_name_expression ? $leaf->local_binding() : null;
-				$word = $this->apply_slot_mutation($step, $slot, $type, $local, $member);
-			}
-			$deliver($word);
+			$local = $this->integer_element($type) && ($leaf instanceof ast_name_expression) ? $leaf->local_binding() : null;
+			$deliver($this->commit_slot_steps($slot, $type, [$write, ...$tail], $after, $result === null, $local, $member));
 		});
 		return $result === null ? 0 : $this->function->load($result);
 	}

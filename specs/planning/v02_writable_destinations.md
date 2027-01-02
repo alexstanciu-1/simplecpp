@@ -116,3 +116,22 @@ or unwind. Both branches of rebind and throwing match passed in three modes,
 including destructor order and stored mutation. Both shared cases passed
 Valgrind. Nested match, coalescing, Elvis, managed and reselected destinations,
 reference-mode edits, verified IR, strict scans, signature and Unit gates passed.
+
+## C04.6 physical destinations
+
+Semantic_Destination classifies the current operation and provider.
+Storage_Requirements consumes each original selection once and reuses the
+prepared write for its leaf. Lowered_Physical_Destination owns slot steps
+and checked numeric results. Indexed providers keep their saved receiver,
+key, insertion and revalidation rules. Numeric continuations no longer
+need a synthetic scratch slot just to compute a value.
+
+Physical_Resolver chooses normalization for a narrow staged element going
+into a word. Both commit forms pass width and signedness to LLVM. Other
+commits exchange and retire. Dynamic member adjustment remains conditional.
+
+Nine comparisons verified chaining, existing-key conditional insertion and
+inline fields. Shared replacement, missing-after-erase, failed RHS and lazy
+insertion passed, along with reselect, edit recovery, descriptor IR checks,
+Valgrind on the commit fixture, stage, signature, visit and Unit IR gates.
+Three newly separated requirement methods are tracked by the inventory.

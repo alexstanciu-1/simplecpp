@@ -214,6 +214,16 @@ final class Physical_Resolver
 			$range === null ? physical_primitive::release : physical_primitive::release_private, private_range: $range);
 	}
 
+	/** A narrow stage normalizes into a word field. Other commits exchange storage and retire the displaced value. */
+	public static function commit_word(scalar_place $target, lowered_descriptor $provider): ?lowered_integer_width
+	{
+		if (($provider->role !== descriptor_role::element) || ($target->type !== 'i64')) {
+			return null;
+		}
+		$bits = lowered_slot_layout::narrow_bits($provider->slot);
+		return $bits === null ? null : new lowered_integer_width($bits, $provider->slot[0] === 'i');
+	}
+
 	/** A symbolic copy can fail even when some callers bind trivial providers. */
 	private static function descriptor(physical_operation $operation, string $kind, bool $word, ?string $range): physical_binding
 	{

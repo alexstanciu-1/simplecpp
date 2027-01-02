@@ -138,6 +138,29 @@ CASES = (
             return $s->n;
         ''', 'XTD1C9D11|XD1TC9D11'),
     ], main='echo probe<int>(2),"|",probe<int>(0);'),
+    *comparisons('update', '''
+        function key():string {echo "K";return "x";}
+        function delta():int {echo "R";return 3;}
+    ''', [
+        Probe('chain', '''
+            $prior=(int)(($items[key()]+=delta())++);
+            echo $prior,":";
+            return (int)$items["x"];
+        ''', 'KR5:6|6'),
+        Probe('present', '''
+            $prior=(int)(($items[key()]??=(T)delta())++);
+            echo $prior,":";
+            return (int)$items["x"];
+        ''', 'K2:3|3'),
+    ], parameters='hash<T,string> &$items',
+       main='$a hash<int,string>=["x"=>2];echo probe<int>($a),"|",$a["x"];'),
+    *comparisons('update', MODEL, [
+        Probe('inline', SETUP + '''
+            $prior=(($s->rows[index()]->n+=(int)$z*2)++);
+            echo $prior,":";
+            return $alias->rows[0]->n;
+        ''', 'I5:6'),
+    ]),
     *comparisons('keyed', 'function key():string {echo "K";return "x";} ', [
         Probe('previous', 'return (int)($items[key()]++);', 'K2|3'),
     ], parameters='hash<T,string> &$items',
