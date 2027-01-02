@@ -505,8 +505,10 @@ trait Scalar_Calls
 				if ($destination === null && $closure->entry->record_result) return $this->record_source($site);
 				if ($destination === null && $closure->entry->string_result()) return $this->string_operand($site);
 				if ($destination === null && $closure->entry->owner_result()) return $this->owner_snapshot(builtin_drop::from($closure->entry->output), $site);
-				$args = [...$this->arguments($site, $closure->contract, false), ...$closure->captures];
-				foreach ($closure->reference_slots as $index) $args[] = new scalar_place($this->argument_destination($site, $index));
+				$args = $this->arguments($site, $closure->contract, false);
+				$destinations = [];
+				foreach ($closure->reference_slots as $index) $destinations[] = new scalar_place($this->argument_destination($site, $index));
+				$args = $closure->operands($args, $destinations);
 				$result = $this->function->define(scalar_opcode::call, $args, $closure->entry, $destination);
 				return $closure->contract->return_origin !== null ? new scalar_place($result, $closure->entry->output) : $result;
 			}

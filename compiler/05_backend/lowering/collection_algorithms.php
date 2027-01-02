@@ -301,11 +301,11 @@ trait Lowered_Collection_Algorithms
 			// A filter stores the visited value even if its predicate changes the private parameter.
 			if ($snapshot) $this->function->define(scalar_opcode::collection_assign, [$snapshot, $item]);
 			if (self::string_hash($fn->return_type_def())) {
-				$text = $this->mapped_text($callback->entry, [$value, ...$callback->captures]);
+				$text = $this->mapped_text($callback->entry, $callback->operands([$value]));
 				$this->set_text_entry($fn->return_type_def(), $out, $key->type === 'string' ? $key : $this->function->load($key), $text);
 				return;
 			}
-			$answer = $this->function->define(scalar_opcode::call, [$snapshot ?? $value, ...$callback->captures], $callback->entry);
+			$answer = $this->function->define(scalar_opcode::call, $callback->operands([$snapshot ?? $value]), $callback->entry);
 			if ($fn->filter) {
 				$keep = $this->label('keep');
 				$this->function->instructions[] = new lowered_branch('ne', $answer, 0, $keep, $test);

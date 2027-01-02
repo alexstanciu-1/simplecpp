@@ -648,6 +648,17 @@ final class scalar_signature
 		};
 	}
 
+	/** @param int[] $references Source positions that need distinct destination descriptors. */
+	public function map_environment(int $arity /** uint32 */, int $captures /** uint32 */, array $references /** list<uint32> */): void
+	{
+		if ($arity + $captures + count($references) !== count($this->inputs)) throw new \LogicException('Invalid closure environment');
+		for ($i = 0; $i < $captures; ++$i) $this->input_sources[$arity + $i] = ['capture', (string)$i];
+		foreach ($references as $i => $index) {
+			if ($index < 0 || $index >= $arity) throw new \LogicException('Missing closure reference input');
+			$this->input_sources[$arity + $captures + $i] = ['destination', (string)$index];
+		}
+	}
+
 	/** Bind fresh result construction to the supplied slot, cloning the projection before changing it. */
 	public function construct_into(scalar_place $place): void
 	{
@@ -974,6 +985,8 @@ final class scalar_function implements Physical_Plan
 	/** @var list<scalar_signature> Shared calls consume private descriptors instead of typed imports. */
 	public private(set) array $shared_calls = [];
 	private int $next_value = 0;
+	/** @var bool[] Capture-free callback entries referenced by this body's shared calls. */
+	private array $callback_targets /** array<string,true> */ = [];
 	/** @var list<scalar_function> Nested callable definitions owned by this body. */
 	public array $closures = [];
 	/** @var list<scalar_place> */
@@ -1058,6 +1071,13 @@ final class scalar_function implements Physical_Plan
 		$this->scratch_frame ??= Scratch_Planning::frame($this);
 	}
 
+	/** A referenced capture-free callback participates in the same lexical publication as an ordinary entry. */
+	public function publishes_closure(scalar_signature $entry): bool
+	{
+		return $entry->caller_vector_segment || $entry->lexical_owner_closure || $entry->synchronous_named_callable
+			|| $entry->internal_helper || isset($this->callback_targets[$entry->name]);
+	}
+
 	public function row_mark(): int
 	{
 		return count($this->row_stack);
@@ -1129,7 +1149,16 @@ final class scalar_function implements Physical_Plan
 		if ($this->region !== null && ($op === scalar_opcode::pack || $op === scalar_opcode::pack_copy || $op === scalar_opcode::vector_pack)) $this->region->allocates_pack = true;
 		$this->instructions[] = new scalar_instruction($op, $result, $arguments, $callee, $indirect,
 			in_array($op, [scalar_opcode::hash_set, scalar_opcode::hash_insert_record], true) && in_array($arguments[0]->type, ['hash_record', 'hash_record_string'], true) ? ($this->destructors[$arguments[2]->type] ?? null) : null);
-		if ($callee?->shared !== null) $this->shared_calls[] = $callee;
+		if ($callee?->shared !== null) {
+			foreach ($callee->adapters as $index => $_) {
+				$argument = $arguments[$index] ?? null;
+				if ($argument instanceof scalar_place && $argument->type === 'function') {
+					$entry = $this->signatures[$argument->name] ?? throw new \LogicException('Unbound physical callback');
+					$this->callback_targets[$entry->name] = true;
+				}
+			}
+			$this->shared_calls[] = $callee;
+		}
 		elseif ($callee !== null && $indirect === null) $this->signatures[$callee->name] = $callee;
 		return $result;
 	}

@@ -18,6 +18,7 @@ trait Llvm2_Callables
 	 * Lexical captures travel as private call operands in the unit that holds them. @param array<string,true> $defined
 	 * Stage 3 M13 emit nested bodies once across ordinary and generic callers.
 	 */
+	#[Migrated('M13')]
 	#[Action('closure_bodies')]
 	#[Consumes(Contract::PHYSICAL_CLOSURE)]
 	#[Produces(Contract::LLVM_IR)]
@@ -25,10 +26,9 @@ trait Llvm2_Callables
 	{
 		$text = '';
 		foreach ($fn->closures as $closure) {
-			if (!$closure->signature->caller_vector_segment && !$closure->signature->lexical_owner_closure
-				&& !$closure->signature->synchronous_named_callable && !$closure->signature->internal_helper
-				&& !isset($this->shared_callback_targets[$closure->signature->name])) continue;
-			$defined[$closure->signature->name] = true;
+			$identity = $closure->signature->link_identity();
+			if (!$fn->publishes_closure($closure->signature) || isset($defined[$identity])) continue;
+			$defined[$identity] = true;
 			$text .= $this->body($closure, internal: true) . $this->closure_bodies($closure, $defined);
 		}
 		return $text;
@@ -55,6 +55,6 @@ trait Llvm2_Callables
 	#[Produces(Contract::LLVM_IR)]
 	private function function_address(scalar_signature $s): string
 	{
-		return ($this->provider ? '@r2.' : '@fn_') . $s->name;
+		return ($this->provider ? '@r2.' : '@fn_') . $s->link_identity();
 	}
 }

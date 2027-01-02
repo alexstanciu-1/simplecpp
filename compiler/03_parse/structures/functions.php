@@ -256,11 +256,11 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 	/** Prepared by-value snapshots for a qualified owned regex callable. */
 	public private(set) bool $regex_capture_snapshot = false;
 
-	/** Prepared lexical transport for direct invocation or a synchronous collection callback. */
+	/** Prepared capture permission for a synchronous collection callback. */
 	public private(set) bool $lexical_capture_call = false;
 
-	/** Prepared direct invocation of a qualified inferred collection reader. */
-	public private(set) bool $direct_collection_call = false;
+	/** At least one resolved call invokes this exact local lambda. */
+	public private(set) bool $local_invocation = false;
 
 	/** @var int[] Prepared enclosing storage IDs that invocation may write. */
 	public private(set) array $borrowed_writes /** list<uint32> */ = [];
@@ -347,10 +347,10 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		$this->lexical_capture_call = true;
 	}
 
-	/** Keep this inferred callable on its existing lexical call path. */
-	public function settle_direct_collection_call(): void
+	/** Record the use independently of its eventual capture and entry convention. */
+	public function settle_local_invocation(): void
 	{
-		$this->direct_collection_call = true;
+		$this->local_invocation = true;
 	}
 
 	/** Clear callable-use grants and conversion facts before preparing the body again. */
@@ -362,7 +362,7 @@ final class ast_lambda_expression extends ast_expression implements statement_re
 		$this->borrowed_writes = [];
 		$this->regex_capture_snapshot = false;
 		$this->lexical_capture_call = false;
-		$this->direct_collection_call = false;
+		$this->local_invocation = false;
 		$this->conversion = value_conversion::identity;
 	}
 }

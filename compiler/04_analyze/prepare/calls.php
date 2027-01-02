@@ -106,23 +106,7 @@ trait Preparation_Calls
 				ordinary: $this->requirements && $binding->ordinary_storage());
 			if ($target instanceof ast_lambda_expression) {
 				$this->dependencies?->closure_call($this->enclosing_lambda ?? $this->owner, $target);
-				if (Generic_Policy::projected_locals() && $call->qualifier === call_qualifier::local
-					&& $signature->variadic_slot === null && $signature->reference_origin === null
-					&& Type_Resolution::lexical_value_transport($signature->result)
-					&& array_all($signature->inputs, Type_Resolution::lexical_value_transport(...))
-					&& Type_Resolution::lexical_capture_transport($target)) {
-					$target->settle_lexical_capture_call();
-				}
-				if (Generic_Policy::projected_locals() && $call->source()->flavor === flavor::php
-					&& $call->qualifier === call_qualifier::local && $binding instanceof ast_local_declaration
-					&& $binding->type_reference === null && !$type->has_capture && !$type->has_defaults
-					&& $signature->result->signed_word_scalar() && $signature->reference_origin === null
-					&& $signature->variadic_slot === null && count($signature->inputs) === 1
-					&& $signature->input_mode(0) === passing_mode::value
-					&& ($input = library_collection::authored($signature->inputs[0])) !== null
-					&& $input->collection_key() === null && $input->collection_element()->signed_word_scalar()) {
-					$target->settle_direct_collection_call();
-				}
+				if ($call->qualifier === call_qualifier::local) $target->settle_local_invocation();
 			} elseif (!($type instanceof callback_view_type)) $this->dependencies?->invocation($this->owner, $this->enclosing_lambda ?? $this->owner, $type);
 			if ($target instanceof ast_lambda_expression && $target->borrowed_writes !== []) {
 				$this->invalidate_references($call, $target->borrowed_writes);

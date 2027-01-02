@@ -1608,9 +1608,9 @@
             "scope": "Preparation_Calls::call",
             "rule": "static-call",
             "reference": "library_collection::authored",
-            "count": 2,
+            "count": 1,
             "category": "external-abi",
-            "reason": "The direct callback input and installed fields member receiver each require the selected library origin and exact associated arguments, even without a native collection type.",
+            "reason": "The installed fields member receiver requires the selected library origin and exact associated arguments, even without a native collection type.",
             "contract": "specs/native_abi.md",
             "fixture": "compiler/tests/provider_contracts.php"
         },
@@ -24883,6 +24883,38 @@
                     "instanceof",
                     {
                         "buffer_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/callables.php",
+            "category": "physical",
+            "reason": "A direct local invocation supplies the settled callable signature. Lowering validates capture ABI, authored collection delivery and referenced callback places.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/shared_callbacks.py",
+            "sites": [
+                [
+                    "Lowered_Closures::direct_collection_entry",
+                    "static-call",
+                    {
+                        "library_collection::authored": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/scalar_ir.php",
+            "category": "physical",
+            "reason": "A direct local invocation supplies the settled callable signature. Lowering validates capture ABI, authored collection delivery and referenced callback places.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/shared_callbacks.py",
+            "sites": [
+                [
+                    "scalar_function::define",
+                    "name",
+                    {
+                        "function": 1
                     }
                 ]
             ]

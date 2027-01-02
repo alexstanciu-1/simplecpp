@@ -265,11 +265,43 @@ final class Lowered_Callables
 #[MigrationPending('M13')]
 final class lowered_closure
 {
-	/** @param list<int|string|scalar_place> $captures
-	 * @param list<int> $reference_slots */
-	public function __construct(public private(set) scalar_signature $entry, public private(set) scalar_signature $contract,
-		public private(set) array $captures, public private(set) array $reference_slots = [])
+	/** PROPERTIES */
+	public private(set) scalar_signature $entry;
+	public private(set) scalar_signature $contract;
+	/** @var array Captured operands in physical order. */
+	public private(set) array $captures /** list<int|string|scalar_place> */;
+	/** @var int[] Writable source positions requiring an invocation-local descriptor. */
+	public private(set) array $reference_slots /** list<uint32> */;
+
+	/** CONSTRUCTOR */
+	/**
+	 * @param array $captures Captured operands in physical order.
+	 * @param int[] $reference_slots Writable source positions.
+	 */
+	public function __construct(scalar_signature $entry, scalar_signature $contract,
+		array $captures /** list<int|string|scalar_place> */, array $reference_slots /** list<uint32> */ = [])
 	{
+		if ($entry !== $contract) $entry->map_environment(count($contract->inputs), count($captures), $reference_slots);
+		$this->entry = $entry;
+		$this->contract = $contract;
+		$this->captures = $captures;
+		$this->reference_slots = $reference_slots;
+	}
+
+	/** METHODS */
+	/**
+	 * Append captured values only after every written argument has been evaluated.
+	 * @param array $arguments Ordered source arguments.
+	 * @param scalar_place[] $destinations Invocation-local writable descriptors.
+	 * @return array
+	 */
+	public function operands(array $arguments /** list<int|string|scalar_place> */,
+		array $destinations /** list<scalar_place> */ = []): array /** list<int|string|scalar_place> */
+	{
+		if (count($arguments) !== count($this->contract->inputs) || count($destinations) !== count($this->reference_slots)) {
+			throw new \LogicException('Unbound closure operands');
+		}
+		return [...$arguments, ...$this->captures, ...$destinations];
 	}
 }
 
@@ -340,15 +372,44 @@ trait Lowered_Closures
 		return $this->hash_snapshot($type, $drop ?? Scalar_Lowering::unsupported($capture), $source);
 	}
 
+	/** Select capture transport once for all direct uses of the same lexical entry. */
+	private static function lexical_entry(ast_lambda_expression $lambda): bool
+	{
+		if ($lambda->lexical_capture_call) return true;
+		if (!$lambda->local_invocation || !Generic_Policy::projected_locals()) return false;
+		$signature = $lambda->type_def()->signature;
+		return $signature->variadic_slot === null && $signature->reference_origin === null
+			&& Type_Resolution::lexical_value_transport($signature->result)
+			&& array_all($signature->inputs, Type_Resolution::lexical_value_transport(...))
+			&& Type_Resolution::lexical_capture_transport($lambda);
+	}
+
+	/** A capture-free inferred collection reader can share the synchronous owner entry. */
+	private static function direct_collection_entry(ast_lambda_expression $lambda): bool
+	{
+		if (!$lambda->local_invocation || !Generic_Policy::projected_locals()
+			|| $lambda->source()->flavor !== flavor::php || !$lambda->inferred_local()) return false;
+		$type = $lambda->type_def();
+		$signature = $type->signature;
+		return !$type->has_capture && !$type->has_defaults
+			&& $signature->result->signed_word_scalar() && $signature->reference_origin === null
+			&& $signature->variadic_slot === null && count($signature->inputs) === 1
+			&& $signature->input_mode(0) === passing_mode::value
+			&& ($input = library_collection::authored($signature->inputs[0])) !== null
+			&& $input->collection_key() === null && $input->collection_element()->signed_word_scalar();
+	}
+
 	/**
 	 * Snapshot value captures and select the original slot for each lexical borrow.
 	 * Stage 3: capture concrete and projected bindings with the same borrow origins.
 	 */
+	#[Migrated('M13')]
 	#[Action('closure')]
 	#[Consumes(Contract::SEMANTIC_CLOSURE)]
 	#[Produces(Contract::PHYSICAL_CLOSURE)]
 	private function closure(ast_lambda_expression $e, bool $bound_pointer_callback = false): lowered_closure
 	{
+		$lexical_entry = self::lexical_entry($e);
 		$contract = Lowered_Callables::signature($e->type_def()->signature, $e, closure: true, local_closure: true);
 		$inputs = $contract->inputs;
 		$types = $contract->parameter_types;
@@ -406,7 +467,7 @@ trait Lowered_Closures
 			}
 			// A prepared foreach borrow retains its selected record slot, including through nested reference captures.
 			if (Lowered_Declarations::managed_record($type) || $type instanceof native_index_storage_type
-				|| ($type instanceof record_type_definition && ($e->lexical_capture_call || ast_writable_element::origin($capture) !== null))) {
+				|| ($type instanceof record_type_definition && ($lexical_entry || ast_writable_element::origin($capture) !== null))) {
 				$slot = match (true) {
 					$capture->by_reference => $this->reference($capture->initializer),
 					$type instanceof record_type_definition => $this->snapshot_record($type, $capture->initializer),
@@ -452,7 +513,7 @@ trait Lowered_Closures
 		$pointer_callback_entry = $bound_pointer_callback && !$type->has_capture && !$type->has_defaults;
 		$lexical_owner_closure = $this->requirements?->provides('lexical-owner-closures')
 			&& !$type->borrows_receiver
-			&& ($owner_slots || $providers || $e->direct_collection_call || $e->lexical_capture_call || $e->regex_capture_snapshot
+			&& ($owner_slots || $providers || $lexical_entry || self::direct_collection_entry($e) || $e->regex_capture_snapshot
 				|| $pointer_callback_entry || self::lexical_owner_slots($e, $contract, $captures));
 		$worker = new self($this->signatures, $this->declarations, requirements: $lexical_owner_closure ? $this->requirements : null);
 		$worker->shared_owners = $this->shared_owners;

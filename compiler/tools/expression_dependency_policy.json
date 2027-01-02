@@ -21716,8 +21716,7 @@
           "access",
           {
             "local_binding": 5,
-            "member_borrow": 1,
-            "reference_origin": 2
+            "member_borrow": 1
           }
         ],
         [
@@ -21733,7 +21732,7 @@
           "Preparation_Calls::call",
           "context",
           {
-            "flavor": 13,
+            "flavor": 12,
             "member_separator": 10,
             "origin": 1,
             "parent": 6
@@ -21752,7 +21751,6 @@
             "ast_function_declaration": 7,
             "ast_index_expression": 4,
             "ast_lambda_expression": 2,
-            "ast_local_declaration": 1,
             "ast_method_owner": 1,
             "ast_name_expression": 4,
             "ast_named_call": 6,
@@ -40020,6 +40018,50 @@
           "typed",
           {
             "ast_append_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/callables.php",
+      "category": "contract",
+      "reason": "A direct local invocation supplies the settled callable signature. Lowering validates capture ABI, authored collection delivery and referenced callback places.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_callbacks.py",
+      "sites": [
+        [
+          "Lowered_Closures::direct_collection_entry",
+          "access",
+          {
+            "reference_origin": 1
+          }
+        ],
+        [
+          "Lowered_Closures::direct_collection_entry",
+          "context",
+          {
+            "flavor": 1
+          }
+        ],
+        [
+          "Lowered_Closures::direct_collection_entry",
+          "typed",
+          {
+            "ast_lambda_expression": 1
+          }
+        ],
+        [
+          "Lowered_Closures::lexical_entry",
+          "access",
+          {
+            "reference_origin": 1
+          }
+        ],
+        [
+          "Lowered_Closures::lexical_entry",
+          "typed",
+          {
+            "ast_lambda_expression": 1
           }
         ]
       ]

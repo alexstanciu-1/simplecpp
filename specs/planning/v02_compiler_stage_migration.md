@@ -97,3 +97,7 @@ The finalizer records jump reasons and saved return transitions. Cleanup edges r
 ### M12 Bind append layouts and share checked collection offsets
 
 Preparation proves producer independence and lowering selects spare storage, map offsets and transfer resets. Dense-list non-probes retain checked access. Collection edits and fresh.phs passed. A synthetic opaque then complete inline owner revealed stale leaf bindings. Rebinding preserves the qualified leaf when subsequent bodies lack its layout.
+
+### M13 Publish closure input origins and invocation-specific descriptors
+
+Preparation records lexical invocation. Lowering maps environment and reference operands separately and publishes captured callback targets. LLVM deduplicates entries. Seventeen callable edits matched fresh compilation and twelve LLVM units verified. Captured-reference and inferred reader probe printed 8.

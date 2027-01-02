@@ -836,7 +836,7 @@ trait Lowered_Sequences
 				$input = $type->element_type instanceof record_type_definition ? $this->function->load($item) : $this->callback_row_copy($type->element_type, $item);
 				if ($site->runtime_binding()->filter) {
 					$private = $this->callback_row_copy($type->element_type, $input);
-					$answer = $this->function->define(scalar_opcode::call, [$private, ...$callback->captures], $callback->entry);
+					$answer = $this->function->define(scalar_opcode::call, $callback->operands([$private]), $callback->entry);
 					$keep = $this->label('keep');
 					$next = $this->label('next');
 					$this->function->instructions[] = new lowered_branch('ne', $answer, 0, $keep, $next);
@@ -847,11 +847,11 @@ trait Lowered_Sequences
 					return;
 				}
 				if ($result->type === 'vector') {
-					$value = $this->function->define(scalar_opcode::call, [$input, ...$callback->captures], $callback->entry);
+					$value = $this->function->define(scalar_opcode::call, $callback->operands([$input]), $callback->entry);
 					$this->function->define(scalar_opcode::vector_append, [$result, $value]);
 					return;
 				}
-				$text = $this->mapped_text($callback->entry, [$input, ...$callback->captures]);
+				$text = $this->mapped_text($callback->entry, $callback->operands([$input]));
 				$this->function->define(scalar_opcode::vector_append, [$result, $text]);
 			});
 			$this->function->store($position, $this->function->define(scalar_opcode::add, [$index, 1]));
@@ -879,7 +879,7 @@ trait Lowered_Sequences
 		$this->function->instructions[] = $body;
 		$this->scoped(function () use ($callback, $item, $type, $result) {
 			$record = $this->function->place($this->sequence_type($type));
-			$this->function->store($record, $this->function->define(scalar_opcode::call, [$this->function->load($item), ...$callback->captures], $callback->entry));
+			$this->function->store($record, $this->function->define(scalar_opcode::call, $callback->operands([$this->function->load($item)]), $callback->entry));
 			$drop = $this->declarations->destructors[$type->element_type->declaration->name()] ?? null;
 			if ($drop !== null) {
 				$this->function->instructions[] = new lowered_cleanup_local($drop, $record);
@@ -930,7 +930,7 @@ trait Lowered_Sequences
 			$done = $this->label('exhausted');
 			$this->function->instructions[] = $visit;
 			if ($snapshot) $this->function->instructions[] = new lowered_nullable_string_write($snapshot, $item);
-			$accepted = $this->function->define(scalar_opcode::call, [$snapshot ?? $this->function->load($item), ...$callback->captures], $callback->entry);
+			$accepted = $this->function->define(scalar_opcode::call, $callback->operands([$snapshot ?? $this->function->load($item)]), $callback->entry);
 			$this->function->instructions[] = new lowered_branch('ne', $accepted, 0, $keep, $next);
 			$this->function->instructions[] = $keep;
 			$this->scoped(fn() => $this->sequence_op(sequence_action::append, $type, $result, $item));

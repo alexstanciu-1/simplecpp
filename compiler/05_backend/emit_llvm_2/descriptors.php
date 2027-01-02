@@ -16,8 +16,6 @@ trait Llvm2_Descriptors
 	/** @var list<int> Physical strides of the admitted Integer domains. */
 	private const array INTEGER_STRIDES = [1, 2, 4, 8];
 
-	/** @var array<string,true> Capture-free entries referenced by a shared callback frame. */
-	private array $shared_callback_targets = [];
 	private string $callback_places = '';
 
 	/**
@@ -99,7 +97,6 @@ trait Llvm2_Descriptors
 			if ($argument->type === 'function') {
 				$entry = $this->function->signatures[$argument->name];
 				$this->imports[$entry->link_identity()] = $entry;
-				$this->shared_callback_targets[$entry->name] = true;
 				$target = $this->function_address($entry);
 			}
 			$frame = "$label.callback.$index";
