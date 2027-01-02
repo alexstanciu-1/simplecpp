@@ -94,9 +94,7 @@ trait Lowered_Field_Places
 	{
 		if ($type instanceof callback_type_definition) return $this->callback_operand($value, Lowered_Callables::signature($type, $value));
 		if ($type instanceof nullable_record_type_definition) {
-			return $mode === passing_mode::value
-				? $this->optional_record_argument($type, $value, $conversion)
-				: $this->optional_record_operand($value)->storage;
+			return $this->nullable_input($type, $value, $conversion, $mode === passing_mode::value);
 		}
 		if ($mode !== passing_mode::value && $value->access->can_borrow(true)) return $this->reference($value);
 		if ($mode === passing_mode::reference) Scalar_Lowering::unsupported($value);
@@ -165,8 +163,7 @@ trait Lowered_Field_Places
 		$this->function->forwarded_storage[$slot->name] = $d;
 		if ($initializer?->projection === projected_delivery::owner || $initializer?->projection === projected_delivery::local_owner) $this->element_construct($slot, $initializer, $type);
 		else $this->function->instructions[] = new lowered_owner_construct($slot, owner: $type);
-		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
-		++$this->next_guard;
+		$this->guard_element($slot, $d);
 		if ($initializer instanceof ast_collection_literal && $initializer->record_call?->initializers) {
 			$fields = $this->owner_fields($type, $slot);
 			foreach ($initializer->record_call->initializers as $call) {
@@ -345,8 +342,7 @@ trait Lowered_Field_Places
 		$d = $this->descriptor_for($type);
 		$this->function->forwarded_storage[$to->name] = $d;
 		$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $from, $d);
-		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $to);
-		++$this->next_guard;
+		$this->guard_element($to, $d);
 		$this->function->allow_scratch_reuse($to);
 		return $to;
 	}
@@ -361,8 +357,7 @@ trait Lowered_Field_Places
 			$result = $this->stage_fields($source, array_keys($fields));
 			foreach ($result as $place) {
 				$d = $this->function->forwarded_storage[$place->name];
-				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $place);
-				++$this->next_guard;
+				$this->guard_element($place, $d);
 			}
 		} elseif ($call = $source->record_call ?? null) {
 			$names = array_keys($fields);
@@ -392,8 +387,7 @@ trait Lowered_Field_Places
 		$this->function->forwarded_storage[$row->name] = $descriptor;
 		$this->function->begin_row($row, $descriptor);
 		$this->construct_row($row, $argument);
-		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $row);
-		++$this->next_guard;
+		$this->guard_element($row, $descriptor);
 		return $row;
 	}
 
@@ -424,8 +418,7 @@ trait Lowered_Field_Places
 				$target = new scalar_place($address->name, 'element', aggregate: $row);
 				$d = $this->descriptor_for($field->type_def());
 				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $target, $source[$name], $d, member: $member);
-				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $target);
-				++$this->next_guard;
+				$this->guard_element($target, $d);
 			}
 		}, $row);
 	}
@@ -450,8 +443,7 @@ trait Lowered_Field_Places
 				$d = $this->descriptor_for($fields[$name]->type_def());
 				$slot = new scalar_place($target->name, 'element', aggregate: $result);
 				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $slot, $source[$name], $d, destination_parameter: true);
-				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $slot);
-				++$this->next_guard;
+				$this->guard_element($slot, $d);
 			}
 		}, $result);
 	}

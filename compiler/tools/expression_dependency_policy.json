@@ -41,22 +41,6 @@
       ]
     },
     {
-      "file": "compiler/05_backend/lowering/calls.php",
-      "category": "producer",
-      "reason": "Read omitted operands from the lexical declaration. A projected Integer default uses the bound entry descriptor and concrete defaults use their declared conversion.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_callable_defaults.py",
-      "sites": [
-        [
-          "Scalar_Calls::arguments",
-          "dispatch",
-          {
-            "ast_lambda_expression": 2
-          }
-        ]
-      ]
-    },
-    {
       "file": "compiler/05_backend/lowering/scalars.php",
       "category": "producer",
       "reason": "Preserve literal bytes for an identity-converted string default so omitted calls construct their own managed text value.",
@@ -28661,7 +28645,7 @@
           "Scalar_Calls::arguments",
           "access",
           {
-            "local_binding": 2
+            "local_binding": 1
           }
         ],
         [
@@ -28671,10 +28655,8 @@
             "ast_call_expression": 4,
             "ast_collection_position": 1,
             "ast_field_expression": 1,
-            "ast_function_declaration": 6,
-            "ast_local_declaration": 1,
-            "ast_name_expression": 4,
-            "ast_new_expression": 1
+            "ast_function_declaration": 2,
+            "ast_name_expression": 1
           }
         ],
         [
@@ -40274,6 +40256,119 @@
           "typed",
           {
             "ast_invocation_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/arguments.php",
+      "category": "contract",
+      "reason": "Preserve typed physical layouts, borrowed aliases, default construction and exact ownership while separating operand delivery from physical order.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_call_resolution.py",
+      "sites": [
+        [
+          "Lowering_Arguments::carrier_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::declared_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::fixed_argument",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::generic_input",
+          "dispatch",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::generic_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::library_input",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::library_input",
+          "dispatch",
+          {
+            "ast_local_declaration": 1,
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::library_input",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::native_input",
+          "dispatch",
+          {
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::native_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::nullable_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::order_arguments",
+          "dispatch",
+          {
+            "ast_function_declaration": 3,
+            "ast_lambda_expression": 2,
+            "ast_new_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::order_arguments",
+          "typed",
+          {
+            "ast_invocation_expression": 1,
+            "ast_lambda_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::projected_value_input",
+          "typed",
+          {
+            "ast_expression": 1
           }
         ]
       ]

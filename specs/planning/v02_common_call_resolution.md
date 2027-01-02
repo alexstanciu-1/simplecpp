@@ -71,3 +71,7 @@ Fixed published signatures and source declarations now supply input type and acc
 ### C02.5 Reuse prepared formal slots and mapped physical views
 
 Sixteen lowering files now consume shared slot or parameter queries. The definition and forwarded signature use the same validated view count. Constructor default tails and whole-field lists still use the full permutation. Named methods, inferred inputs, a shared relay and all baseline checks passed. Extended the inventory phase grammar to admit the eight C02 steps.
+
+### C02.6 Separate ordered capture, owner guards and physical delivery
+
+The original argument loop now delegates layout-specific delivery, staging and default ordering. Ordinary and projected captures share staging and nullable delivery. Element snapshots use one guard registration helper. Four verified executables passed Valgrind with all leak kinds checked. Observed row alias 4|D46|6D6, later failure M1Xstop|4D4, callee exception BD6stop|4D4 and repeated vector 32|2. The checked conversion fault retired the original exactly once. The baseline gate passed.

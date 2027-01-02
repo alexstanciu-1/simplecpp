@@ -16322,34 +16322,21 @@
                     "Scalar_Calls::arguments",
                     "instanceof",
                     {
-                        "boxed_type_definition": 1,
-                        "callback_type_definition": 1,
-                        "carrier_type_definition": 4,
-                        "enum_type_definition": 1,
                         "generator_type_definition": 1,
-                        "hash_type_definition": 1,
-                        "inline_box_type_definition": 3,
                         "lambda_type_definition": 1,
-                        "nullable_record_type_definition": 2,
-                        "owned_callable_type": 2,
-                        "record_type_definition": 6,
-                        "type_nullable_string": 1
+                        "nullable_record_type_definition": 1,
+                        "owned_callable_type": 1,
+                        "record_type_definition": 3
                     }
                 ],
                 [
                     "Scalar_Calls::arguments",
                     "name",
                     {
-                        "bool": 1,
                         "callback_view": 2,
                         "element": 1,
-                        "exception": 1,
-                        "nullable_string": 5,
                         "segment": 1,
-                        "sequence": 1,
-                        "string": 2,
-                        "vector": 1,
-                        "vector_string": 1
+                        "string": 1
                     }
                 ],
                 [
@@ -24948,6 +24935,143 @@
                     "instanceof",
                     {
                         "callback_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/arguments.php",
+            "category": "physical",
+            "reason": "Preserve typed physical layouts, borrowed aliases, default construction and exact ownership while separating operand delivery from physical order.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/shared_call_resolution.py",
+            "sites": [
+                [
+                    "Lowering_Arguments::carrier_input",
+                    "instanceof",
+                    {
+                        "carrier_type_definition": 2,
+                        "inline_box_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::carrier_input",
+                    "name",
+                    {
+                        "nullable_string": 5
+                    }
+                ],
+                [
+                    "Lowering_Arguments::declared_input",
+                    "instanceof",
+                    {
+                        "boxed_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::declared_input",
+                    "name",
+                    {
+                        "sequence": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::fixed_argument",
+                    "hint",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::fixed_argument",
+                    "instanceof",
+                    {
+                        "carrier_type_definition": 1,
+                        "enum_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::fixed_argument",
+                    "name",
+                    {
+                        "exception": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::generic_input",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1,
+                        "hash_type_definition": 1,
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::library_input",
+                    "instanceof",
+                    {
+                        "carrier_type_definition": 1,
+                        "inline_box_type_definition": 1,
+                        "owned_callable_type": 1,
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::native_input",
+                    "hint",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::native_input",
+                    "instanceof",
+                    {
+                        "inline_box_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::native_input",
+                    "name",
+                    {
+                        "vector": 1,
+                        "vector_string": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::nullable_input",
+                    "hint",
+                    {
+                        "nullable_record_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::order_arguments",
+                    "instanceof",
+                    {
+                        "type_nullable_string": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::order_arguments",
+                    "name",
+                    {
+                        "bool": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::projected_value_input",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Lowering_Arguments::projected_value_input",
+                    "instanceof",
+                    {
+                        "nullable_record_type_definition": 1,
+                        "record_type_definition": 1
                     }
                 ]
             ]

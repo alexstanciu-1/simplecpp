@@ -422,8 +422,7 @@ trait Lowered_Elements
 			$this->locals[$id] = $copy;
 			if ($integer) continue;
 			$this->function->forwarded_storage[$copy->name] = $descriptor;
-			$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $copy);
-			++$this->next_guard;
+			$this->guard_element($copy, $descriptor);
 		}
 	}
 
@@ -504,8 +503,7 @@ trait Lowered_Elements
 			$slot = $escape ?? $this->function->place('element');
 			$this->scoped(function () use ($slot, $type, $write, $descriptor, $commit) {
 				$this->element_construct($slot, $write->value, $type);
-				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $slot);
-				++$this->next_guard;
+				$this->guard_element($slot, $descriptor);
 				$commit($slot);
 			}, $escape);
 		}
@@ -558,13 +556,19 @@ trait Lowered_Elements
 			$this->element_construct($temp, $value, $type);
 			if ($receiver_copy) {
 				// Transfer the checked copy into the local before leaving this scope.
-				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $temp);
-				++$this->next_guard;
+				$this->guard_element($temp, $descriptor);
 				$this->function->allow_scratch_reuse($temp);
 			}
 			if ($storage) $temp = $this->slot_input($temp, $type, $storage);
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::commit, $target, $temp, $provider, $destination !== null);
 		}, $receiver_copy ? $temp : null);
+	}
+
+	/** Register a completed acquisition for normal and failure exits, preserving any private discard range. */
+	private function guard_element(scalar_place $slot, lowered_descriptor|string $descriptor, ?string $range = null): void
+	{
+		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor, $range), $slot);
+		++$this->next_guard;
 	}
 
 	/** Arm managed cleanup only after acquisition succeeds. */
@@ -614,8 +618,7 @@ trait Lowered_Elements
 		if ($forwarding && $plan?->record && Physical_Storage::symbolic($target, $this->binders) !== null) {
 			$range = $this->projection_name($target, generic_projection::buffer);
 		}
-		$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor, $range), $slot);
-		++$this->next_guard;
+		$this->guard_element($slot, $descriptor, $range);
 		return $vector_slot && !$retained ? $this->slot_input($slot, $target, staged_word: $staged_word) : $slot;
 	}
 

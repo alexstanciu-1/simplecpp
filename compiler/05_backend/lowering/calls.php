@@ -1192,45 +1192,13 @@ trait Scalar_Calls
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			$parameter_type = $rule_readers[$slot]->parameters[0] ?? ($target instanceof library_function
 				? $target->parameters[$slot] : ($parameter ? ($binding ?? $target)->parameter_type($slot) : null));
-			if ($target instanceof library_function && $parameter_type instanceof inline_box_type_definition) {
-				$args[$slot] = $signature->inputs[$slot] === 'snapshot'
-					? $this->boxed_input($parameter_type, $operand, $conversion) : $this->reference($operand);
-				continue;
-			}
-			// Scoped references select their original slot before any later argument can rebind its owner.
-			if ($target instanceof library_function && $parameter_type instanceof native_snapshot_value && in_array($signature->inputs[$slot] ?? null, ['view', 'place'], true)) {
-				$args[$slot] = $this->collection_place($operand);
-				continue;
-			}
-			if ($target instanceof library_function && $parameter_type instanceof owned_callable_type) {
-				// The importer only admits the regex callable type for its verified archive slot.
-				if ($operand instanceof ast_name_expression && ($lexical_type = $operand->type_def()) instanceof lexical_callable_source) {
-					$regex = $alias ? Library_Regex_Callback::slot('runtime-regex', $target->name(), $slot, true) : null;
-					$lexical_binding = $operand->local_binding();
-					if ($regex === null || Library_Regex_Callback::signature_identity($lexical_type->invocation_signature()) !== $regex
-						|| !$lexical_binding instanceof ast_local_declaration || !($initializer = $lexical_type->saved_initializer($lexical_binding))
-						|| ($initializer->type_def()->has_capture && !$initializer->regex_capture_snapshot)) Scalar_Lowering::unsupported($operand);
+			if ($target instanceof library_function) {
+				$actual = $this->library_input($site, $target, $signature, $slot, $parameter_type, $operand, $conversion,
+					$i, $i === array_key_last($operands));
+				if ($actual !== null) {
+					$args[$slot] = $actual;
+					continue;
 				}
-				$args[$slot] = $this->owner_snapshot(builtin_drop::shared, $operand, $conversion);
-				continue;
-			}
-			if ($target instanceof library_function && isset($signature->callbacks[$slot])) {
-				$args[$slot] = $this->callback_operand($operand, $signature->callbacks[$slot]);
-				continue;
-			}
-			// Flavor aliases pass values to a synchronous reader. Preserve each value before later effects.
-			if ($alias && $signature->inputs[$slot] !== 'place' && !$parameter_type instanceof carrier_type_definition) {
-				$input = $parameter_type;
-				$stable = $i === array_key_last($operands) || self::reader_borrow($site, $i);
-				if ($input instanceof record_type_definition) {
-					if ($conversion & value_conversion::EXTRACT) {
-						$owner = $this->checked_record_payload($operand);
-						$args[$slot] = $stable ? $owner : $this->stage_record($owner);
-					} else $args[$slot] = $stable ? $this->record_source($operand) : $this->snapshot_record($input, $operand);
-				} elseif ($type === 'string') {
-					$args[$slot] = $this->reader_string($operand, $conversion, $stable);
-				} else $args[$slot] = $this->word_operand($input, $operand, $conversion);
-				continue;
 			}
 			// A later argument may rebind the owner. Select and retain before choosing the call convention.
 			if ($operand->access === expression_access::scoped_element) {
@@ -1247,95 +1215,15 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($target instanceof generic_call_binding) {
-				$input = $target->parameter_type($slot);
-				if ($this->requirements?->provides('composed-elements') && $signature->shared !== null
-					&& !$target->receiver && !$signature->forwarded && $signature->inputs[$slot] === 'value'
-					&& !isset($signature->shared->writes[$slot]) && $conversion === value_conversion::identity
-					&& $input instanceof record_type_definition && Lowered_Declarations::nested_drop_value($input)) {
-					// Acquire the parameter through the same range callback that retires a completed prefix.
-					$from = $this->record_source($operand);
-					$copy = $this->function->place($from->type);
-					$descriptor = new lowered_descriptor(descriptor_role::element, $copy->type);
-					$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $copy, $from, $descriptor);
-					$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($descriptor), $copy);
-					++$this->next_guard;
-					$args[$slot] = $copy;
-					continue;
-				}
-				if ($input instanceof callback_type_definition) {
-					$args[$slot] = $this->callback_operand($operand, bound_shared: isset($signature->adapters[$slot]));
-					continue;
-				}
-				if ($signature->forwarded && $this->function->signature->shared->whole && $signature->shared->inputs[$slot] !== -1) {
-					$args[$slot] = $signature->inputs[$slot] === 'view' ? $this->reference($operand) : $this->element_acquire($operand);
-					continue;
-				}
-				if ($signature->forwarded && generic_call_binding::collection($input)) {
-					$args[$slot] = $this->reference($operand);
-					continue;
-				}
-				if ($signature->forwarded && $signature->shared->collection === generic_collection_projection::table
-					&& $input === $target->parameter_type(0)->key_type && $signature->inputs[$slot] === 'value') {
-					$args[$slot] = $this->element_acquire($operand, 'd1');
-					continue;
-				}
-				if ($input instanceof generic_parameter_type) {
-					// A callee that writes an Integer parameter takes its own private copy.
-					if ($this->integer_element($input)
-						&& !$this->function->signature->shared->record && !$this->function->signature->shared->whole
-						&& count($operands) === 1 && !$signature->shared->destinations) {
-						$operand = self::moved_source($operand) ?? $operand;
-					}
-					$args[$slot] = $operand instanceof ast_name_expression && ($signature->inputs[$slot] === 'view' || ($this->integer_element($input) && !$signature->shared->destinations))
-						? $this->reference($operand) : $this->element_acquire($operand);
-					continue;
-				}
-				// This is the committed generic argument after callback and open-binder delivery.
-				// Only a directly bound slot can require its own address or by-value snapshot.
-				$plan = $target->shared_plan;
-				$collection = generic_call_binding::collection($input);
-				$bound_input = !$target->receiver && $plan && !$plan->record && (!$plan->whole || !$plan->shapes)
-					&& ($plan->inputs[$slot] ?? -1) >= 0 && !$collection && $input->scalar_kind() !== value_kind::string;
-				if ($bound_input && $signature->inputs[$slot] === 'view') {
-					$optional = Element_Provider::nullable_reserved_element($input) || Element_Provider::nullable_inline_element($input);
-					$args[$slot] = $optional ? $this->optional_record_operand($operand)->storage : $this->reference($operand);
-					continue;
-				}
-				if ($signature->inputs[$slot] === 'value' && $input instanceof hash_type_definition && ($table = self::table_drop($input))) {
-					$args[$slot] = $this->hash_snapshot($input, $table, $operand);
-					continue;
-				}
-				if (($bound_input && $input instanceof native_snapshot_value) || ($signature->inputs[$slot] === 'value' && self::collection_slot($input) !== null)) {
-					$args[$slot] = $this->native_snapshot($input, $operand, $conversion);
-					continue;
-				}
-				if ($bound_input || $collection) {
-					$args[$slot] = $signature->inputs[$slot] === 'value'
-						? $this->physical_input($input, $operand, $conversion) : $this->collection_place($operand);
+				$actual = $this->generic_input($target, $signature, $slot, $operand, $conversion, count($operands) === 1);
+				if ($actual !== null) {
+					$args[$slot] = $actual;
 					continue;
 				}
 			}
 			if ($signature->projected && ($binding ? $target : $target->shared_body)->parameters[$slot]->type_def() instanceof generic_parameter_type
 				&& $parameter->mode === passing_mode::value && !$parameter_type instanceof native_module_value && $parameter_type?->scalar_kind() !== value_kind::string) {
-				$owner = $binding?->receiver;
-				if (Lowered_Declarations::collection_record($owner) && $parameter_type instanceof nullable_record_type_definition) {
-					$layout = $this->optional_record_layout($parameter_type, $operand);
-					if ($layout->reserved_owner !== null) {
-						// The backing encodes absence. Arm cleanup before acquiring the argument.
-						$optional = $this->new_optional_record($layout);
-						$this->initialize_optional_record($optional, $operand, $conversion);
-						$args[$slot] = $optional->storage;
-					} else {
-						// Private split transport owns member resources without arming payload retirement.
-						$storage = $this->record_layout_slot($layout);
-						$this->function->store($this->function->field($storage, 'present'), 0);
-						$this->initialize_optional_record($storage, $operand, $conversion);
-						$args[$slot] = $storage;
-					}
-				} elseif ($parameter_type instanceof record_type_definition && $owner && isset(Collection_Roles::of($owner)['List'])
-					&& ($parameter_type->storage_facts() & Value_Storage::AUTHORED_DROP_MASK)) {
-					$args[$slot] = $this->snapshot_record($parameter_type, $operand);
-				} else $args[$slot] = $this->physical_input($parameter_type, $operand, $conversion);
+				$args[$slot] = $this->projected_value_input($binding?->receiver, $parameter_type, $operand, $conversion);
 				continue;
 			}
 			if ($parameter_type instanceof generator_type_definition) {
@@ -1343,9 +1231,7 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($parameter_type instanceof nullable_record_type_definition) {
-				$args[$slot] = $signature->inputs[$slot] === 'snapshot'
-					? $this->optional_record_argument($parameter_type, $operand, $conversion)
-					: $this->optional_record_operand($operand)->storage;
+				$args[$slot] = $this->nullable_input($parameter_type, $operand, $conversion, $signature->inputs[$slot] === 'snapshot');
 				continue;
 			}
 			if ($type === 'string' && ($tail === null || $slot < $tail)) {
@@ -1367,49 +1253,12 @@ trait Scalar_Calls
 				else Scalar_Lowering::unsupported($operand);
 				continue;
 			}
-			if ($parameter !== null && isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$type])) {
-				if ($parameter->mode === passing_mode::value) {
-					$args[$slot] = $this->native_value_slot($type);
-					$this->function->define(scalar_opcode::error_assign, [$args[$slot], $this->optional_operand($operand, $type, $conversion)]);
-				} else $args[$slot] = $this->collection_place($operand);
-				continue;
-			}
-			if ($parameter !== null && (vector_storage_kind::tryFrom($type)?->native_slot()
-				|| self::published_text_collection($parameter_type) || $parameter_type instanceof native_snapshot_value
-				|| self::native_scalar_result($parameter_type))) {
-				if ($parameter->mode === passing_mode::value) {
-					$args[$slot] = $this->native_snapshot($parameter_type, $operand, $conversion);
-				} else $args[$slot] = $this->collection_place($operand);
-				continue;
-			}
-			if ($parameter !== null && in_array($type, lowered_layout::APPLICATION_HASH_MEMBERS, true)) {
-				if ($parameter->mode === passing_mode::value) {
-					$args[$slot] = $this->function->place($type);
-					$this->initialize_hash($args[$slot], builtin_drop::from($type), $operand);
-				} else $args[$slot] = $this->collection_place($operand);
-				continue;
-			}
-			if ($parameter !== null && $type === 'sequence') {
-				$args[$slot] = $parameter->mode === passing_mode::value ? $this->owned_sequence_value($parameter_type, $operand) : $this->reference($operand);
-				continue;
-			}
-			if ($parameter !== null && ($kind = self::record_hash($parameter_type)) !== null) {
-				if ($parameter->mode !== passing_mode::value) {
-					$args[$slot] = $this->reference($operand);
+			if ($parameter !== null) {
+				$actual = $this->declared_input($parameter_type, $parameter->mode, $type, $operand, $conversion);
+				if ($actual !== null) {
+					$args[$slot] = $actual;
 					continue;
 				}
-				$args[$slot] = $this->hash_snapshot($parameter_type, $kind, $operand);
-				continue;
-			}
-			if ($parameter !== null && ($hash = self::word_hash_storage($parameter_type)) !== null) {
-				if ($parameter->mode === passing_mode::value) {
-					$args[$slot] = $this->hash_snapshot($parameter_type, $hash, $operand);
-				} else $args[$slot] = $this->collection_place($operand);
-				continue;
-			}
-			if ($parameter !== null && $parameter_type instanceof boxed_type_definition) {
-				$args[$slot] = $parameter->mode === passing_mode::value ? $this->boxed_input($parameter_type, $operand, $conversion) : $this->reference($operand);
-				continue;
 			}
 			if ($signature->projected && str_starts_with($type, 'r_') && $signature->inputs[$slot] === 'value') {
 				$args[$slot] = $this->function->place($type);
@@ -1418,11 +1267,8 @@ trait Scalar_Calls
 			}
 			if (str_starts_with($type, 'r_') && ($signature->inputs[$slot] ?? null) === 'snapshot') {
 				$record = $parameter_type ?? $operand->type_def();
-				if ($last_effect !== null && $this->observable_staging_copy($record)) {
-					$staged_records[$slot] = [$record, $this->snapshot_record($record, $operand)];
-					continue;
-				}
-				$args[$slot] = $this->snapshot_record($record, $operand);
+				$args[$slot] = $this->stage_input($staged_records, $slot, $record,
+					$this->snapshot_record($record, $operand), $last_effect);
 				continue;
 			}
 			if (($conversion & value_conversion::EXTRACT) && ($record = $parameter_type) instanceof record_type_definition
@@ -1432,118 +1278,12 @@ trait Scalar_Calls
 				$args[$slot] = $this->function->load($place);
 				continue;
 			}
-			if ($parameter === null && ($signature->inputs[$slot] ?? null) === 'snapshot'
-				&& ($table = self::native_integer_hash($operand->type_def())) !== null && $type === $table->value) {
-				$args[$slot] = $this->hash_snapshot($operand->type_def(), $table, $operand);
-				continue;
-			}
-			if ($type === 'vector' && ($signature->inputs[$slot] ?? null) === 'snapshot') {
-				$args[$slot] = $this->function->place('vector');
-				$this->initialize_vector($args[$slot], $operand);
-				continue;
-			}
-			if ($type === 'vector_string' && ($conversion === value_conversion::identity
-				|| ($signature->inputs[$slot] === 'snapshot' && self::native_extract($operand->value_type(), $operand, $conversion) && vector_storage_kind::of($operand->value_type()) === vector_storage_kind::strings))) {
-				$args[$slot] = $signature->inputs[$slot] === 'snapshot' || $signature->inputs[$slot] === 'value'
-					? $this->string_vector_operand($operand, true) : $this->reference($operand);
-				continue;
-			}
-			if ($conversion === value_conversion::boxed_nullable_argument && lowered_carrier_descriptor::boxed_argument($type)
-				&& $parameter_type instanceof carrier_type_definition
-				&& ($boxed = $operand->type_def()) instanceof inline_box_type_definition) {
-				if ($type === 'nullable_string') $args[$slot] = $this->boxed_nullable_text_argument($operand, $boxed);
-				else {
-					$out = $this->boxed_nullable_word_argument($operand, $boxed, $parameter_type->payload_type, $type);
-					$args[$slot] = $signature->inputs[$slot] === 'view' ? $out : $this->function->load($out);
-				}
-				continue;
-			}
-			if ($conversion === value_conversion::boxed_nullable_argument && lowered_carrier_descriptor::boxed_argument($type)) {
-				$recipe = $parameter_type->cpp_conversion_adapter($conversion, $operand->type_def()) ?? Scalar_Lowering::unsupported($operand);
-				$box = $this->box_operand($operand);
-				if ($type === 'nullable_string') $out = $this->native_value_slot($type);
-				else {
-					$this->carrier_layout($type);
-					$out = $this->function->place($type);
-				}
-				$this->numeric_recipe($recipe, [new lowered_runtime_argument($box->type, $box)], $out);
-				$args[$slot] = $type === 'nullable_string' || $signature->inputs[$slot] === 'view' ? $out : $this->function->load($out);
-				continue;
-			}
-			if ($alias && $parameter_type instanceof carrier_type_definition) {
-				// A single exact readonly operand has no later argument effects. Borrow its existing carrier or the one expression temporary.
-				$storage = carrier_storage::of($parameter_type);
-				if (count($operands) === 1 && $target->is_const_reference($slot) && $conversion === value_conversion::identity
-					&& $operand->type_def() === $parameter_type && ($storage === carrier_storage::nullable_text || $storage === carrier_storage::split)) {
-					$args[$slot] = $this->evaluate_carrier($operand, $storage)->place();
-					continue;
-				}
-				// Builtin inputs are values. Materialize the converted value before later argument effects.
-				$out = $type === 'nullable_string' ? $this->native_value_slot($type) : $this->function->place($type);
-				$this->write_direct_carrier($out, $operand, $conversion);
-				$args[$slot] = $out;
-				continue;
-			}
-			if ($type === 'nullable_string' || (($signature->inputs[$slot] ?? null) === 'value' && lowered_layout::carrier_layout_name($type))) {
-				$args[$slot] = in_array($signature->inputs[$slot], ['snapshot', 'value'], true)
-					? $this->carrier_snapshot($type, $operand, $conversion) : $this->reference($operand);
-				continue;
-			}
-			if (($callback?->inputs[$slot] ?? null) instanceof inline_box_type_definition && $conversion === value_conversion::identity
-				&& $signature->inputs[$slot] === 'snapshot') {
-				$args[$slot] = $this->boxed_input($callback->inputs[$slot], $operand);
-				continue;
-			}
-			if (($signature->inputs[$slot] ?? null) === 'snapshot') {
-				$native = $parameter_type;
-				if ($native === null) {
-					$native = $operand->type_def();
-					if (!($native instanceof native_snapshot_value) || self::native_value_name($native) !== $type) Scalar_Lowering::unsupported($operand);
-				}
-				if ($operand instanceof ast_name_expression && $conversion === value_conversion::identity) {
-					$args[$slot] = $this->opaque_slot($native, $this->reference($operand));
-				} else {
-					$args[$slot] = $this->native_snapshot($native, $operand, $conversion);
-				}
-				continue;
-			}
-			$required = $target instanceof generic_call_binding ? $target->parameter_type($slot) : ($parameter_type ?? ($callback->inputs[$slot] ?? null));
-			$mode = $target instanceof generic_call_binding ? $target->generic_family->declaration()->parameters[$slot]->mode : ($parameter?->mode ?? $callback?->input_mode($slot));
-			$integer_input = $required === null ? null : Lowered_Declarations::integer_word_storage($required);
-			if ($required !== null && $slot !== $tail && $mode === passing_mode::value && (self::word_scalar($required)
-				|| ($integer_input === 'u64' && $conversion === value_conversion::identity)
-				|| ($required instanceof enum_type_definition && Lowered_Declarations::integer($required))
-				|| ($integer_input === 'i64' && (self::word_scalar($operand->type_def())
-					|| (($conversion & value_conversion::EXTRACT) && $operand->type_def() instanceof carrier_type_definition))))) {
-				$args[$slot] = $this->word_operand($required, $operand, $conversion);
-				continue;
-			}
-			if (isset(type_registry::BOXED_STORAGE[$type]) && $conversion === value_conversion::identity) {
-				$args[$slot] = $this->boxed_input($operand->type_def(), $operand);
-				continue;
-			}
-			if ($parameter !== null && self::string_hash($parameter_type) && in_array($signature->inputs[$slot], ['place', 'view'], true)) {
-				$args[$slot] = $this->collection_place($operand);
-				continue;
-			}
-			if (Lowered_Callables::capture_row($type) && $conversion === value_conversion::identity) {
-				$args[$slot] = $copy = $this->opaque_slot($operand->type_def());
-				$this->write_native_value($copy, $operand->type_def(), $operand, $conversion);
-				continue;
-			}
-			if ($type === 'exception') {
-				$src = $this->error_value($operand, $type, $conversion);
-				if ($signature->inputs[$slot] === 'value') {
-					$args[$slot] = $this->native_value_slot($type);
-					$this->function->define(scalar_opcode::error_assign, [$args[$slot], $src]);
-				} else $args[$slot] = $src;
-				continue;
-			}
-			if (isset($signature->owner_payloads[$slot]) && $signature->inputs[$slot] === 'value'
-				&& ($tail === null || $slot < $tail)) {
-				$kind = builtin_drop::from($type);
-				if (!$this->owner_argument_conversion($kind, $signature->owner_payloads[$slot], $conversion)) Scalar_Lowering::unsupported($operand);
-				$args[$slot] = $this->owner_snapshot($kind, $operand, $conversion);
+			$actual = $this->native_input($signature, $slot, $parameter_type, $operand, $conversion,
+				$alias ? $target : null, count($operands) === 1, $callback, $parameter !== null)
+				?? $this->fixed_argument($signature, $slot, $parameter_type, $operand, $conversion, $target,
+					$parameter, $callback, $tail);
+			if ($actual !== null) {
+				$args[$slot] = $actual;
 				continue;
 			}
 			if ($conversion !== value_conversion::identity) Scalar_Lowering::unsupported($operand);
@@ -1575,39 +1315,7 @@ trait Scalar_Calls
 		}
 		if ($tail !== null && !isset($args[$tail])) $args[$tail] = $this->function->define(scalar_opcode::pack, $elements);
 		$default_source = $callable instanceof lambda_type_definition ? $site->callable_binding()->initializer : $target;
-		$ordered = [];
-		$count = count($signature->inputs) - (int)$has_receiver - (int)($has_receiver && $signature->receiver_control_input());
-		for ($i = 0; $i < $count; ++$i) {
-			if (isset($args[$i])) {
-				$actual = $args[$i];
-				// Concrete reference parameters access the original address. A wider load or store
-				// would reach adjacent storage. Shared bodies already select their own descriptor.
-				if ($actual instanceof scalar_place && !$signature->shared && !$signature->projected
-					&& in_array($signature->inputs[$i], ['place', 'view'], true)
-					&& in_array($actual->type, ['bool', ...lowered_layout::NARROW_WORDS], true)
-					&& ($signature->parameter_types[$i] ?? 'i64') === 'i64') {
-					throw new diagnostic($site->source(), $site->byte_start(), "Unavailable reference storage conversion from $actual->type to i64");
-				}
-				$ordered[] = $actual;
-			} elseif ($default_source instanceof ast_lambda_expression && isset($default_source->entry_providers[$i])) {
-				$parameter = $default_source->parameters[$i];
-				$ordered[] = $this->element_acquire($parameter->effective_default(), target: $parameter->type_def());
-			} elseif ($signature->projected?->shared->record && $target instanceof ast_function_declaration) {
-				$ordered[] = $this->projected_default($target->parameters[$i], $signature->projected->shared->record, $i);
-			} elseif (($default_source instanceof ast_function_declaration || $default_source instanceof ast_lambda_expression)
-				&& ($default = ($parameter = $default_source->parameters[$i])->effective_default()) instanceof ast_new_expression) {
-				$ordered[] = $this->shared_argument($default, $parameter->default_conversion());
-			} elseif (($signature->parameter_types[$i] ?? null) === 'nullable_string' && carrier_storage::reserved_layout('nullable_string') !== null
-				&& array_key_exists($i, $signature->defaults) && $signature->defaults[$i] === null) {
-				$ordered[] = $this->native_value_slot('nullable_string');
-			} elseif (isset(lowered_layout::OPTIONAL_COLLECTION_WORDS[$kind = $signature->parameter_types[$i] ?? '']) && array_key_exists($i, $signature->defaults) && $signature->defaults[$i] === null) {
-				$ordered[] = $this->native_value_slot($kind);
-			} elseif ($target instanceof ast_function_declaration && (self::native_nullable_handle_signature($target->parameters[$i]->type_def()) || self::nullable_native_vector($target->parameters[$i]->type_def()) || self::nullable_hash($target->parameters[$i]->type_def()) || $target->parameters[$i]->type_def() instanceof type_nullable_string) && array_key_exists($i, $signature->defaults) && $signature->defaults[$i] === null) {
-				$ordered[] = $this->opaque_slot($target->parameters[$i]->type_def());
-			} elseif (array_key_exists($i, $signature->defaults)) $ordered[] = $this->default_operand($signature, $i, $target instanceof ast_function_declaration ? $target->parameters[$i] : null);
-			else Scalar_Lowering::unsupported($site);
-		}
-		return $ordered;
+		return $this->order_arguments($site, $signature, $has_receiver, $args, $default_source);
 	}
 
 	/** Supply private storage for a source call that omits its count. */
