@@ -216,7 +216,7 @@ final class Scalar_Function_Lowering
 		if ($signature?->shared && !$signature->shared->fixed_result && !$signature->shared->optional
 			&& Physical_Storage::symbolic($result, $this->binders)?->element()
 			&& !$this->integer_element($result) && $body instanceof ast_function_body) {
-			$this->result_local = Last_Use_Transfer::fresh_result($body);
+			$this->result_local = $body->returned_local(immediate: true);
 		}
 		if (!$fn->is_implicit_entry && !$fn->returns_reference && (Lowered_Declarations::integer_word_storage($result) !== null
 			|| self::word_scalar($result) || Lowered_Declarations::integer($result) || $result->scalar_kind() === value_kind::null)) $this->word_result = $result;

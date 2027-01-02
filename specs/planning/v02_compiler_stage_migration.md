@@ -77,3 +77,7 @@ Prepared expressions publish byte operations, direct local reads and static byte
 ### M07 Stage complete rows once before replacement and argument delivery
 
 A common rollback scope acquires split fields. Lowering establishes deferred locals from declaration state and publishes store width and owner extent. Eight field edits matched fresh compilation with ten verified LLVM units. The renderer still encodes the builder layout key.
+
+### M08 Plan scratch backing and joint descriptor charges before LLVM encoding
+
+The cleanup walk maintains a lexical live prefix. Scratch_Planning computes widths, reservation groups and the 2048-byte check. LLVM verifies identities and the bound. Final local identity and transfer are queried on prepared occurrences. Sibling and overlapping guards passed. Seven width edits matched fresh builds with ten verified LLVM units.

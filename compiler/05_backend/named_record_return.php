@@ -11,10 +11,6 @@ function named_record_return(ast_function_body $body, bool $has_subobject_drops 
 	$type = $fn->return_type_def();
 	if (Resolved_Value::record_layout($type) !== $type
 		|| (!$has_subobject_drops && $type->declaration->method('__destruct') === null)) return null;
-	$last = $body->statements[array_key_last($body->statements)] ?? null;
-	if (!$last instanceof ast_return_statement || !$last->value instanceof ast_name_expression
-		|| $last->conversion() !== value_conversion::identity) return null;
-	$local = $last->value->local_binding();
-	return $local !== null && $local::class === ast_local_declaration::class && $local->type_def() === $type
-		&& in_array($local, $body->statements, true) ? $local : null;
+	$local = $body->returned_local();
+	return $local?->type_def() === $type ? $local : null;
 }

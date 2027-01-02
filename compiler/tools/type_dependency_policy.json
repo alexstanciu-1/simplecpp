@@ -24846,6 +24846,22 @@
                     }
                 ]
             ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/scratch_frame.php",
+            "category": "physical",
+            "reason": "Only descriptor element places require shared backing.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/stage_publication.php",
+            "sites": [
+                [
+                    "Scratch_Planning::frame",
+                    "name",
+                    {
+                        "element": 1
+                    }
+                ]
+            ]
         }
     ]
 }

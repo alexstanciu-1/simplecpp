@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /**
- * Account for backing reservations before allocating scratch.
+ * Encode prequalified scratch reservations and validate their member identities.
  * Stage 3 M08 take physical scratch extents from lowering for both conventions.
  */
 #[Stage(Stage::LLVM_2)]
@@ -14,33 +14,19 @@ namespace scpp\compiler;
 trait Llvm2_Storage
 {
 	/** METHODS */
-	/**
-	 * Reserve each qualified backing at the widest member's physical size.
-	 * @param array<int|string,int> $remaining
-	 * @return array{string,array<string,true>,int}
-	 * Stage 3 M08 share physical backing limits across ordinary and generic reservations.
-	 */
+	/** Emit each planned allocation once, then alias its lifetime-disjoint members. */
+	#[Migrated('M08')]
 	#[Action('reusable_scratch')]
 	#[Consumes(Contract::PHYSICAL_DESTINATION)]
 	#[Produces(Contract::LLVM_IR)]
-	private function reusable_scratch(scalar_function $fn, array &$remaining): array
+	private function reusable_scratch(scalar_function $fn, scratch_frame $frame): string
 	{
-		$groups = [];
-		$record = $fn->signature->shared?->record;
-		foreach ($fn->scratch_backing as $name => $backing) {
-			$descriptor = $fn->forwarded_storage[$name] ?? null;
-			if (!$record || $descriptor === null || isset($fn->staged_storage[$name])) continue;
-			$limit = $fn->scratch_bytes($descriptor);
-			$groups[$backing][$name] = [$limit > Generic_Capabilities::SLOT_BYTES ? $descriptor : null,
-				max(Generic_Capabilities::SLOT_BYTES, $limit), $descriptor];
+		if (($fn->signature->shared || $fn->lexical_storage) && $frame->reserved > Generic_Capabilities::FRAME_BYTES) {
+			throw new \LogicException('Unqualified shared scratch frame');
 		}
 		$text = '';
-		$reused = [];
-		$reserved = 0;
-		foreach ($groups as $backing => $members) {
-			if (count($members) < 2) continue;
+		foreach ($frame->groups as $backing => [$widths, $members]) {
 			$base = "%scratch.$backing";
-			$widths = array_unique(array_column($members, 0));
 			$width = in_array(null, $widths, true) ? (string)Generic_Capabilities::SLOT_BYTES : '0';
 			foreach ($widths as $i => $descriptor) {
 				if ($descriptor === null) continue;
@@ -54,35 +40,13 @@ trait Llvm2_Storage
 				}
 			}
 			$text .= "  $base = alloca i8, i64 $width, align 8\n";
-			foreach ($members as $name => $_) {
+			foreach ($members as $name) {
+				if (($fn->scratch_backing[$name] ?? null) !== $backing || ($frame->reused[$name] ?? null) !== $backing) {
+					throw new \LogicException("Stale scratch backing $name");
+				}
 				$text .= "  %$name = getelementptr i8, ptr $base, i64 0\n";
-				$reused[$name] = true;
 			}
-			$charges = [];
-			foreach ($members as [, $limit, $descriptor]) {
-				$charges[$descriptor ?? ''] ??= self::backing_charge($record, $remaining, $descriptor, $limit);
-			}
-			$reserved += max($charges);
 		}
-		return [$text, $reused, $reserved];
-	}
-
-	/**
-	 * Debit a descriptor at most once per backing. The joint portion is already
-	 * bounded for every binding. Any excess occurrence pays its full independent limit.
-	 * @param array<int|string,int> $remaining
-	 * Stage 3 M08 debit ordinary and generic backing budgets once per binding.
-	 */
-	#[Action('backing_charge')]
-	#[Consumes(Contract::PHYSICAL_DESTINATION)]
-	#[Produces(Contract::LLVM_IR)]
-	private static function backing_charge(?record_projection $record, array &$remaining, ?string $descriptor, int $limit): int
-	{
-		if ($remaining && $descriptor !== null && ($provider = $record->providers[$descriptor] ?? null)
-			&& ($remaining[$provider->slot] ?? 0) > 0) {
-			--$remaining[$provider->slot];
-			return 0;
-		}
-		return $limit;
+		return $text;
 	}
 }

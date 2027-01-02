@@ -13,27 +13,6 @@ namespace scpp\compiler;
 #[MigrationPending('M08')]
 final class Last_Use_Transfer
 {
-	/** A private source can transfer if its type supports the ordinary move contract. */
-	public static function private_return(ast_return_statement $statement): bool
-	{
-		return $statement->parent instanceof ast_function_body
-			&& ($statement->parent->statements[array_key_last($statement->parent->statements)] ?? null) === $statement
-			&& self::fresh_result($statement->parent)?->type_def() instanceof private_value_transfer_type;
-	}
-
-	/** The local is unobserved between initialization and its sole use as the result.
-	 * This proof only permits destination reuse after ordinary preparation has succeeded. */
-	public static function fresh_result(ast_function_body $body): ?ast_local_declaration
-	{
-		$last = count($body->statements) - 1;
-		$return = $body->statements[$last] ?? null;
-		$source = $body->statements[$last - 1] ?? null;
-		if (!$return instanceof ast_return_statement || !$return->value instanceof ast_name_expression
-			|| $return->conversion() !== value_conversion::identity || !$source || $source::class !== ast_local_declaration::class
-			|| !$return->value->refers_to($source)) return null;
-		return $source;
-	}
-
 	/**
 	 * Only eligible assignments require use checks; no additional expression facts survive preparation.
 	 * Stage 3. Use one last-use proof for ordinary and generic transfers before selecting storage.

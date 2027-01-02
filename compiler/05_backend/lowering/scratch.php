@@ -33,4 +33,16 @@ trait Lowering_Scratch
 			$this->scoped_scratch[$slot->name] = true;
 		}
 	}
+
+	/** @param string[] $assignments Reusable backing names by guarded slot. */
+	public function publish_scratch(array $assignments /** array<string,string> */): void
+	{
+		foreach ($assignments as $name => $backing) {
+			if (!isset($this->scoped_scratch[$name], $this->scoped_scratch[$backing])
+				|| isset($this->scratch_backing[$name]) || isset($this->staged_storage[$name])) {
+				throw new \LogicException('Unqualified scratch assignment');
+			}
+		}
+		$this->scratch_backing += $assignments;
+	}
 }

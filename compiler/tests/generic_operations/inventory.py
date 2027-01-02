@@ -21,7 +21,7 @@ anchors = {
     'scratch.replace_whole': '$this->function->begin_row($temp, $descriptor)',
     'scratch.replace_fields': '$this->function->begin_row($fresh, $descriptor)',
     'scratch.row_scope': '$this->function->row_mark()',
-    'scratch.cleanup': '$function->scratch_backing +=',
+    'scratch.cleanup': '$function->publish_scratch(',
     'scratch.forward': 'foreach ($child->record?->frames',
     'scratch.binding': 'foreach ($this->frames as',
     'llvm.joint': '$record->joint_bytes',
@@ -77,7 +77,7 @@ anchors = {
     'lowering.reuse': '$unit->requirements->merge(',
     'lowering.environment': '$this->worker($requirements)',
     'lowering.staging': 'if ($plan?->staged_scratch || $staged_iteration)',
-    'llvm.scratch': '[$scratch, $reused, $reserved] =',
+    'llvm.scratch': '$reserved += max($charges)',
     'llvm.iteration': 'if ($record?->staged_iteration)',
     'llvm.indirect': 'runtime_2 shared indirect call',
 }

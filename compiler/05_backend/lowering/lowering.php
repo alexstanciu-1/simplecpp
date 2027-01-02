@@ -84,6 +84,12 @@ interface Physical_Plan
 		get;
 	}
 
+	/** Settled backing widths and budget after cleanup. */
+	public ?scratch_frame $scratch_frame
+	{
+		get;
+	}
+
 	/** Borrowed lexical control root when the body has structured regions. */
 	public ?lowered_region $region
 	{

@@ -287,7 +287,7 @@ trait Lowered_Returns
 			$borrowed = $this->borrowed_string($source, $conversion);
 			$this->function->return_value = $borrowed ? $this->reference($source) : $this->materialize_string($source, $conversion);
 			// A materialized expression has private storage. A saved or suspended return uses its existing protocol.
-			$this->function->return_kind = $direct && (!$borrowed || Last_Use_Transfer::private_return($statement))
+			$this->function->return_kind = $direct && (!$borrowed || $statement->transfers_private_result())
 				? scalar_return::string_transfer : scalar_return::string;
 			return;
 		}

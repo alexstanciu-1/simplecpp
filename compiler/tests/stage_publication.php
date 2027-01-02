@@ -58,4 +58,20 @@ foreach ([['', 0, 255, 'uint8'], ['', 0, 256, 'uint16'], ['', -129, 127, 'int16'
 	$type = $entry->file->declarations['class:Kind']->definition;
 	if ($type->storage()->name !== $expected) throw new \RuntimeException("Expected $expected tag for $source");
 }
+$fn = new scalar_function(new scalar_signature('guarded', [], null, true));
+$fn->return_kind = scalar_return::absent;
+foreach (['enter', 'a', 'enter', 'b', 'leave', 'c', 'leave', 'enter', 'd', 'leave'] as $name) {
+	if ($name === 'enter') $fn->instructions[] = new lowered_region();
+	elseif ($name === 'leave') $fn->instructions[] = lowered_scope::leave;
+	else {
+		$place = $fn->place('element');
+		$fn->forwarded_storage[$place->name] = 'd0';
+		$fn->instructions[] = lowered_element::transfer(physical_operation::acquire, $place, new scalar_place('src', 'element'));
+		$fn->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop('d0'), $place);
+		$fn->allow_scratch_reuse($place);
+	}
+}
+(new Cleanup_Planner())->finish($fn);
+if ($fn->scratch_backing !== ['s0'=>'s0', 's1'=>'s1', 's2'=>'s1', 's3'=>'s0']) throw new \RuntimeException('Guard lifetime overlap');
+
 echo "Stage publication checks passed\n";

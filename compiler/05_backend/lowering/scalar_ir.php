@@ -6,6 +6,7 @@ namespace scpp\compiler;
 require_once __DIR__ . '/delivery.php';
 
 require_once __DIR__ . '/scratch.php';
+require_once __DIR__ . '/scratch_frame.php';
 
 require_once __DIR__ . '/construction.php';
 
@@ -964,7 +965,7 @@ final class scalar_function implements Physical_Plan
 	/** @var array<string,true> Non-escaping element temporaries consumed within their cleanup region. */
 	public private(set) array $scoped_scratch = [];
 	/** @var array<string,string> Element slots assigned reusable backing by the cleanup planner. */
-	public array $scratch_backing = [];
+	public private(set) array $scratch_backing = [];
 	/** @var list<scalar_place> Trivial storage returned only after widening to an independent word. */
 	private array $free_words = [];
 	/** @var array<string,list<string>> Independent row backing names per descriptor. */
@@ -1002,6 +1003,8 @@ final class scalar_function implements Physical_Plan
 	public private(set) array $private_elements /** array<string,physical_element_binding> */ = [];
 	/** @var array<string,lowered_destructor> Directly used default-constructed nontrivial records. */
 	public array $destructors = [];
+	/** Settled after cleanup. Synthetic storage-free target helpers need no frame. */
+	public private(set) ?scratch_frame $scratch_frame = null;
 	public bool $structured_control = false;
 	public ?lowered_region $region = null;
 	public private(set) ?lowered_task_frame_plan $task_frame = null;
@@ -1027,6 +1030,12 @@ final class scalar_function implements Physical_Plan
 				$this->private_elements[$name] ??= Physical_Resolver::element($name, $this->layouts, $this->destructors);
 			}
 		}
+	}
+
+	/** A shared definition can be published by several consuming units. */
+	public function plan_frame(): void
+	{
+		$this->scratch_frame ??= Scratch_Planning::frame($this);
 	}
 
 	public function row_mark(): int

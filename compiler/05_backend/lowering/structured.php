@@ -231,6 +231,7 @@ final class structured_unit
 	public function collect_shared(scalar_function $body): void
 	{
 		$this->validate_plan($body);
+		$body->plan_frame();
 		$this->requirements->body($body);
 		$this->elements->body($body);
 		$this->collect_plan($body);

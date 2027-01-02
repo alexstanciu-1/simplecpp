@@ -564,6 +564,11 @@ final class Cleanup_Planner
 	private array $scoped_scratch = [];
 	/** @var array<string,string> Backing place for each already visited scratch guard. */
 	private array $scratch_backing = [];
+	/** @var string[] First backing at each simultaneous guard depth. */
+	private array $scratch_pool /** list<string> */ = [];
+	/** @var int[] Live scratch prefix at each lexical region entry. */
+	private array $scratch_marks /** list<uint32> */ = [];
+	private int $scratch_depth /** uint32 */ = 0;
 
 	/** A transfer within the current region leaves all its guards live. */
 	private function destination(int $depth): ?lowered_live_guard
@@ -583,7 +588,7 @@ final class Cleanup_Planner
 	{
 		$this->scoped_scratch = $function->scoped_scratch;
 		$function->instructions = $this->body($function->instructions);
-		$function->scratch_backing += $this->scratch_backing;
+		$function->publish_scratch($this->scratch_backing);
 		if ($this->live === null || $function->return_kind === scalar_return::unreachable) return;
 		$exit = new lowered_exit($function->return_kind, $function->return_value ?? 0);
 		$function->instructions[] = $this->body([$exit])[0];
@@ -591,20 +596,11 @@ final class Cleanup_Planner
 		unset($function->return_value);
 	}
 
-	/** A prior scratch slot is reusable only after its region's guards have retired. */
-	private function assign_scratch(string $name, ?lowered_live_guard $live): void
+	/** A guarded scratch reservation expires only when its enclosing lexical region retires. */
+	private function assign_scratch(string $name): void
 	{
-		$busy = [];
-		for ($guard = $live; $guard !== null; $guard = $guard->previous) {
-			$backing = $this->scratch_backing[$guard->local->name] ?? null;
-			if ($backing !== null) $busy[$backing] = true;
-		}
-		foreach ($this->scratch_backing as $backing) {
-			if (isset($busy[$backing])) continue;
-			$this->scratch_backing[$name] = $backing;
-			return;
-		}
-		$this->scratch_backing[$name] = $name;
+		$depth = $this->scratch_depth++;
+		$this->scratch_backing[$name] = $this->scratch_pool[$depth] ??= $name;
 	}
 
 	/** @param object[] $steps @return object[] Attach obligations at the execution point where the edge originates. */
@@ -626,9 +622,12 @@ final class Cleanup_Planner
 				if ($step->enter) $this->handlers[] = $step->handler;
 				else array_pop($this->handlers);
 			}
-			elseif ($step instanceof lowered_region) $this->regions[] = $live;
+			elseif ($step instanceof lowered_region) {
+				$this->regions[] = $live;
+				if ($this->scoped_scratch) $this->scratch_marks[] = $this->scratch_depth;
+			}
 			elseif ($step instanceof lowered_cleanup_local) {
-				if ($this->regions && isset($this->scoped_scratch[$step->name])) $this->assign_scratch($step->name, $live);
+				if ($this->regions && isset($this->scoped_scratch[$step->name])) $this->assign_scratch($step->name);
 				$this->live = new lowered_live_guard($step, $live);
 			}
 			elseif ($step === lowered_scope::leave || $step instanceof lowered_scope_publish_record) {
@@ -637,6 +636,7 @@ final class Cleanup_Planner
 					$steps[$i] = $step = lowered_scope::leave;
 				}
 				$this->live = $stop = array_pop($this->regions);
+				if ($this->scoped_scratch) $this->scratch_depth = array_pop($this->scratch_marks);
 			}
 			elseif ($step instanceof structured_continue) $stop = $this->destination($step->update->depth);
 			elseif ($step instanceof lowered_jump) $stop = $this->destination($step->target->depth);

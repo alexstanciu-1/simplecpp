@@ -1119,6 +1119,21 @@ final class ast_function_body extends ast_statement_block implements dependency_
 		$this->preparation_work?->complete($this->dependency_source_key(), $this);
 	}
 
+	/** Borrow a direct identity return from this lexical body. The immediate form
+	 * excludes intervening observers between construction and the final read. */
+	public function returned_local(bool $immediate = false): ?ast_local_declaration
+	{
+		$this->require_prepared();
+		$last = count($this->statements) - 1;
+		$return = $this->statements[$last] ?? null;
+		if (!$return instanceof ast_return_statement || !$return->value instanceof ast_name_expression
+			|| $return->conversion() !== value_conversion::identity) return null;
+		$local = $return->value->local_binding();
+		if (!$local || $local::class !== ast_local_declaration::class) return null;
+		if ($immediate) return ($this->statements[$last - 1] ?? null) === $local ? $local : null;
+		return $local->parent === $this ? $local : null;
+	}
+
 	/** Query the prepared operation only when lowering this body's private collection-reader entry. */
 	public function reads_parameter_without_copy(ast_parameter_declaration $parameter, ?ast_parameter_declaration $key): bool
 	{
@@ -1692,6 +1707,14 @@ final class ast_return_statement extends ast_statement
 	}
 
 	/** METHODS */
+	/** A private source can transfer only at its own direct final return. */
+	public function transfers_private_result(): bool
+	{
+		$body = $this->parent;
+		return $body instanceof ast_function_body && ($body->statements[array_key_last($body->statements)] ?? null) === $this
+			&& $body->returned_local(immediate: true)?->type_def() instanceof private_value_transfer_type;
+	}
+
 	public function settle_conversion(int $conversion /** uint16 */, bool $returns_slot = false): void
 	{
 		if ($this->conversion !== null) {

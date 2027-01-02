@@ -144,31 +144,20 @@ trait Llvm2_Control
 			// Bind the global once so ordinary reads and writes share the same place.
 			$text .= "  %$name = getelementptr $type, ptr @r2.$name, i64 0\n";
 		}
-		$record = $plan?->record;
-		$remaining = $record?->joint ?? [];
-		[$scratch, $reused, $reserved] = $this->reusable_scratch($fn, $remaining);
-		$text .= $scratch;
-		$iteration_limit = null;
-		if ($record?->staged_iteration) {
-			$count = count($fn->staged_storage);
-			if ($count !== 4 || $count > $record->scratch_places) throw new \LogicException('Unqualified shared iteration scratch');
-			$fixed = ($record->scratch_places - $count) * Generic_Capabilities::SLOT_BYTES;
-			$iteration_limit = intdiv(Generic_Capabilities::FRAME_BYTES - $fixed, $count) & -8;
-		}
+		$frame = $fn->scratch_frame;
+		if ($frame !== null) $text .= $this->reusable_scratch($fn, $frame);
 		foreach ($direct_task ? [] : $fn->places as $place) {
-			if (isset($reused[$place->name])) continue;
+			if (isset($frame->reused[$place->name])) continue;
 			if ($layout = $fn->projected_storage[$place->name] ?? null) {
 				$type = $this->record_type($fn->layouts[$layout]);
 				$text .= "  %$place->name = alloca $type, align 8\n";
 				continue;
 			}
 			if ($place->type === 'element') {
-				$id = $fn->forwarded_storage[$place->name] ?? null;
-				$limit = $fn->scratch_bytes($id);
-				$staged = isset($fn->staged_storage[$place->name]);
-				if ($staged && $iteration_limit !== null) $limit = $iteration_limit;
-				$limit = max(Generic_Capabilities::SLOT_BYTES, $limit);
-				$reserved += self::backing_charge($record, $remaining, $id, $limit);
+				[$id, $limit, $staged, $dynamic] = $frame->slots[$place->name] ?? throw new \LogicException('Unplanned scratch slot');
+				if ($id !== ($fn->forwarded_storage[$place->name] ?? null) || $staged !== isset($fn->staged_storage[$place->name])) {
+					throw new \LogicException("Stale scratch slot $place->name");
+				}
 				if ($staged) {
 					$slot = "%$place->name";
 					$text .= "  $slot.width = load i64, ptr %$id, align 8\n"
@@ -177,7 +166,7 @@ trait Llvm2_Control
 						. "  $slot.backing = alloca i8, i64 $slot.stackwidth, align 8\n";
 					continue;
 				}
-				if ($limit > Generic_Capabilities::SLOT_BYTES) {
+				if ($dynamic) {
 					// Caller qualification bounds the physical stride. Reserve once outside any source loop.
 					$text .= "  %$place->name.width = load i64, ptr %$id, align 8\n";
 					$text .= "  %$place->name = alloca i8, i64 %$place->name.width, align 8\n";
@@ -221,15 +210,6 @@ trait Llvm2_Control
 				default => $this->record_type($fn->layouts[$place->type] ?? throw new \RuntimeException("runtime_2 missing storage $place->type")),
 			};
 			$text .= "  %$place->name = alloca $type, align 8\n";
-		}
-		// A normalized Integer can use a fixed place instead of a descriptor.
-		// Only consumed multiplicities draw on the binding's joint allowance.
-		if ($record && $remaining !== $record->joint)
-			$reserved += $record->joint_bytes - array_sum($remaining) * Generic_Capabilities::SLOT_BYTES;
-		if (($plan || $fn->lexical_storage) && $reserved > Generic_Capabilities::FRAME_BYTES) {
-			throw new \LogicException("Internal shared scratch plan mismatch in {$fn->signature->name}: "
-				. "lowered backing requires $reserved bytes, budget " . Generic_Capabilities::FRAME_BYTES
-				. " bytes after cleanup-region reuse");
 		}
 		$prologue = $text . $this->each_batch_places($fn->instructions);
 		$text = '';
