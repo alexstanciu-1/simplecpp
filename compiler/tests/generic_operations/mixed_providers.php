@@ -37,6 +37,28 @@ foreach ([[type_int64::instance(), 'word'], [type_uint8::instance(), '8'], [type
 }
 $caller = new scalar_signature('outer', [], null, true);
 $caller->forward_element($outer);
+// Bind the forwarded delivery companion and overflow rollback before planning the physical frame.
+$acquisitions = new scalar_function($caller);
+$source = new scalar_place('src', 'element');
+$direct = $acquisitions->place('element');
+$stage = $acquisitions->place('element');
+$acquisitions->forwarded_storage[$stage->name] = 'd1';
+$acquisitions->reserve_staged_storage($stage);
+$delivery = lowered_element::transfer($acquisitions, physical_operation::acquire, $direct, $source, 'read1');
+$copy = lowered_element::transfer($acquisitions, physical_operation::acquire, $stage, $source, 'd1');
+$replace = lowered_element::transfer($acquisitions, physical_operation::replace, $stage, $source, 'd1');
+if (($delivery->delivery_element !== 'd1') || $delivery->staged_result || !$copy->staged_result
+	|| ($copy->delivery_element !== null) || $replace->staged_result) {
+	throw new \RuntimeException('Incorrect projected delivery or rollback');
+}
+try {
+	lowered_element::transfer($acquisitions, physical_operation::acquire, $stage, $source, 'read1');
+	throw new \RuntimeException('Delivery callback accepted a staged acquisition');
+}
+catch (\LogicException $failure) {
+	if ($failure->getMessage() !== 'Unqualified projected delivery') throw $failure;
+}
+
 $call = new scalar_signature('inner', [], null, true);
 $call->forward_providers($inner, ['d1', 'read1', $word, null]);
 $body = new scalar_function($caller);

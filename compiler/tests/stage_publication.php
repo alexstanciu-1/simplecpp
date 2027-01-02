@@ -30,6 +30,22 @@ $unit->elements->bind($owner, []);
 if (!$unit->elements->slots[$owner]->private_discard || $unit->elements->slots['r_Row']->record !== $rows['r_Row']) {
 	throw new \RuntimeException('Incomplete inline owner publication');
 }
+// The same row can be nested directly, forwarded in a map or carried by a sparse owner.
+$unit->elements->bind('compact_r_Row', $rows);
+$tagged = new lowered_layout('r_Tagged', ['case_tag'=>'i64', 'label'=>'string'], managed_value: true,
+	composed_range: true, active_cases: ['label'=>[1, 2]]);
+$rows['r_Tagged'] = $tagged;
+$rows['r_Map'] = new lowered_layout('r_Map', ['values'=>'sequence', 'slots'=>'sequence'],
+	sequence_elements: ['values'=>new compact_buffer('forward_r_Row'), 'slots'=>new compact_buffer('r_Row', true)]);
+$unit->elements->layouts($rows);
+$members = $unit->elements->slots['r_Map']->members;
+$cases = $unit->elements->slots['r_Tagged']->members;
+if (($unit->elements->slots['compact_r_Row']->child->name !== 'element_r_Row')
+	|| ($members['values']->role !== descriptor_role::forward_buffer)
+	|| ($members['slots']->name !== $unit->elements->ranges['r_Row']->descriptor->name)
+	|| ($cases['case_tag']->name !== 'element_i64') || ($cases['label']->name !== 'element_string')) {
+	throw new \RuntimeException('Missing lowered child or range descriptor');
+}
 $signature = new scalar_signature('probe', [], null, false);
 $body = new scalar_function($signature);
 reject_publication(fn() => $unit->collect_shared($body), 'Unfinished physical body');
@@ -115,7 +131,7 @@ foreach (['enter', 'a', 'enter', 'b', 'leave', 'c', 'leave', 'enter', 'd', 'leav
 	else {
 		$place = $fn->place('element');
 		$fn->forwarded_storage[$place->name] = 'd0';
-		$fn->instructions[] = lowered_element::transfer(physical_operation::acquire, $place, new scalar_place('src', 'element'));
+		$fn->instructions[] = lowered_element::transfer($fn, physical_operation::acquire, $place, new scalar_place('src', 'element'));
 		$fn->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop('d0'), $place);
 		$fn->allow_scratch_reuse($place);
 	}

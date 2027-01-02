@@ -144,7 +144,7 @@ trait Llvm2_Composition
 			$life = $this->owner_element_ops($binding->kind === physical_element_kind::weak);
 		} elseif ($binding->kind === physical_element_kind::dense_owner) {
 			$life = '@compound';
-			$child = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, compact_buffer::child($binding->owner)));
+			$child = $this->physical_descriptor($binding->child);
 			$fields[] = "%member { i64 0, ptr $child, i1 true }";
 		} else {
 			$life = '@compound';
@@ -154,7 +154,7 @@ trait Llvm2_Composition
 				$life = $this->authored_compound_ops($drop, $type);
 			}
 			$this->globals[$name] = '';
-			foreach ($r->descriptor_fields() as $field => $provider) {
+			foreach ($binding->members as $field => $provider) {
 				$child = $this->physical_descriptor($provider);
 				$dense = $provider->role === descriptor_role::element ? 'false' : 'true';
 				$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 {$r->indices[$field]}) to i64)";
@@ -170,8 +170,9 @@ trait Llvm2_Composition
 	}
 
 	/** Bind each tag to existing compound operations over only that case's prepared fields. */
-	private function tagged_composite(lowered_layout $record, lowered_slot_layout $layout): string
+	private function tagged_composite(physical_element_binding $binding, lowered_slot_layout $layout): string
 	{
+		$record = $binding->record;
 		$name = "@physical.$record->name";
 		if (isset($this->globals[$name])) return $name;
 		$this->descriptor_types();
@@ -179,9 +180,9 @@ trait Llvm2_Composition
 		$type = $this->record_type($record);
 		$tag = $record->indices['case_tag'];
 		$rows = [];
-		$tag_field = $this->tagged_member($type, $tag, 'i64');
+		$tag_field = $this->tagged_member($type, $tag, $binding->members['case_tag']);
 		foreach ($record->active_cases as $field => $tags) {
-			$member = $this->tagged_member($type, $record->indices[$field], $record->fields[$field]);
+			$member = $this->tagged_member($type, $record->indices[$field], $binding->members[$field]);
 			foreach ($tags as $case) $rows[$case][] = $member;
 		}
 		$this->tagged_case_descriptor("$name.empty", $layout, [$tag_field]);
@@ -245,9 +246,9 @@ IR;
 	}
 
 	/** The case descriptor stores offsets in the complete enum slot. */
-	private function tagged_member(string $type, int $index, string $kind): string
+	private function tagged_member(string $type, int $index /** uint32 */, lowered_descriptor $operand): string
 	{
-		$child = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $kind));
+		$child = $this->physical_descriptor($operand);
 		$offset = "ptrtoint (ptr getelementptr ($type, ptr null, i32 0, i32 $index) to i64)";
 		return "%member { i64 $offset, ptr $child, i1 false }";
 	}

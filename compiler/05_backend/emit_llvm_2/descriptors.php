@@ -172,7 +172,7 @@ IR;
 			$discard = "call void $life.discard(ptr null, ptr %base, i64 %count)";
 		} elseif ($element->forward_service === Runtime_Requirements::AUTHORED_HASH_RANGE) {
 			$this->requirements->need(Runtime_Requirements::AUTHORED_HASH_RANGE);
-			$ordinary = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $slot));
+			$ordinary = $this->physical_descriptor($element->descriptor);
 			$retire = $this->bound_call($ordinary, physical_operation::retire);
 			$discard = "call void @compound.discard(ptr $ordinary, ptr %base, i64 %count)";
 			$life = $stem;
@@ -272,7 +272,7 @@ IR;
 		if (!$layout->geometry->fits_shared_storage($binding->scratch)) throw new \RuntimeException("runtime_2 unsupported scratch $id");
 		$element = $this->element_binding($slot);
 		if ($role === descriptor_role::forward_buffer) return $this->forward_descriptor($element, $layout);
-		if ($element->kind === physical_element_kind::tagged) return $this->tagged_composite($element->record, $layout);
+		if ($element->kind === physical_element_kind::tagged) return $this->tagged_composite($element, $layout);
 		if ($element->composed) return $this->composite($element, $layout);
 		$this->requirements->need($element->service);
 		$width = $layout->stride;
@@ -424,7 +424,11 @@ IR;
 			$life = $this->element_ops($this->element_binding($binding->slot));
 			return $life ? "  call void {$this->bound_call($life, physical_operation::retire)}ptr %$name, i64 1)\n" : '';
 		}
-		$descriptor = $binding->name;
+		return $this->retire_parameter($binding->name, $name, $id);
+	}
+
+	private function retire_parameter(string $descriptor, string $name, string $id): string
+	{
 		return self::callback($descriptor, $id, physical_operation::retire) . "  call void $id.fn(ptr %$descriptor, ptr %$name, i64 1)\n";
 	}
 
@@ -519,11 +523,11 @@ IR;
 		if ($op === physical_operation::commit) {
 			return $this->commit_element($step->to, $step->from, $binding, $step->commit_word, $id);
 		}
-		$providers = $this->function->signature->projections;
-		if (($providers[$d]->kind ?? null) === generic_projection::delivery) {
-			$element = $this->function->signature->companions[$d] ?? null;
-			if ($op !== physical_operation::acquire || $this->function->scratch_frame?->staged($step->to->name)
-				|| $element === null) throw new \LogicException('Unqualified projected delivery');
+		if ($op === physical_operation::acquire) {
+			$this->verify_acquisition($step->to, $step->staged_result);
+		}
+		if ($step->delivery_element !== null) {
+			$element = $step->delivery_element;
 			return $this->sparse_status($id, "call i64 %$d(ptr %$element, ptr $to, ptr $from)");
 		}
 		$count = $op === physical_operation::acquire ? ', i64 1' : '';
@@ -533,7 +537,7 @@ IR;
 			return "  $id.ok = call i1 {$call}ptr $to, ptr $from$count)\n" . $this->guard("$id.ok", 'allocation_failed');
 		}
 		$before = $after = '';
-		if ($op === physical_operation::acquire && $this->function->scratch_frame?->staged($step->to->name)) {
+		if ($step->staged_result) {
 			$stage = $this->scratch_storage();
 			$before = $this->acquire_scratch($to, $stage);
 			$after = "  $id.failed = select i1 $id.ok, ptr null, ptr $to\n"

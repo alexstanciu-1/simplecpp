@@ -473,7 +473,7 @@ trait Lowered_Closures
 					$slot = $this->copy_leaf($slot, $type);
 				} else {
 					$copy = $this->function->place('element');
-					$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $copy, $slot, $descriptor, word: true);
+					$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $copy, $slot, $descriptor, word: true);
 					$slot = $copy;
 				}
 				$types[count($inputs)] = 'element';
@@ -1075,7 +1075,7 @@ trait Lowered_Closures
 				$source = $lexical === null ? $this->reference($capture->initializer) : $lexical->captures[$i];
 				if (!$source instanceof scalar_place) Scalar_Lowering::unsupported($capture);
 				if ($capture->provider->integer()) $this->function->store($field, 0);
-				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $field, $source, $descriptor, word: $capture->provider->integer());
+				$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $field, $source, $descriptor, word: $capture->provider->integer());
 				$this->function->instructions[] = new lowered_capture_descriptor($this->function->field($payload, 'descriptor_' . $i), $descriptor, false);
 			} elseif ($lexical !== null) {
 				$this->copy_lexical_capture($capture, $field, $lexical->captures[$i], isset($records[$i]), $sequence_elements['capture_' . $i] ?? null);

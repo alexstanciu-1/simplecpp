@@ -1255,7 +1255,7 @@ trait Lowered_Carriers
 			$type = $operand->source->type_def();
 			if ($payload = $this->projected_payloads[$slot->storage->type] ?? null) {
 				// Even a fresh take destination holds a guarded empty owner until success.
-				$this->function->instructions[] = lowered_element::transfer(physical_operation::replace,
+				$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::replace,
 					$out, $slot->payload, $this->descriptor_for($payload));
 				return;
 			}

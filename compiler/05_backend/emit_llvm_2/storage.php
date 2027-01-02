@@ -60,6 +60,14 @@ trait Llvm2_Storage
 		return $text;
 	}
 
+	/** The final frame must still contain the independent reservation selected at acquisition. */
+	private function verify_acquisition(scalar_place $place, bool $staged): void
+	{
+		if ($staged !== ($this->function->scratch_frame?->staged($place->name) ?? false)) {
+			throw new \LogicException('Stale element scratch reservation');
+		}
+	}
+
 	/** A consuming commit requires independent storage. Borrowed replacements may alias their destination. */
 	private static function require_independent_commit(?scratch_frame $frame, scalar_place $target, scalar_place $source): void
 	{

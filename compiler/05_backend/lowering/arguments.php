@@ -159,7 +159,7 @@ trait Lowering_Arguments
 			$from = $this->record_source($operand);
 			$copy = $this->function->place($from->type);
 			$descriptor = new lowered_descriptor(descriptor_role::element, $copy->type);
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $copy, $from, $descriptor);
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $copy, $from, $descriptor);
 			$this->guard_element($copy, $descriptor);
 			return $copy;
 		}

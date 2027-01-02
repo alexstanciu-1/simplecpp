@@ -31,7 +31,7 @@ trait Llvm2_Buffers
 		if ($this->element_binding($slot)->kind === physical_element_kind::tagged_text) return "$ops.drop";
 		$name = "$ops.discard";
 		if (isset($this->globals[$name]) || $this->elements->ranges[compact_buffer::provider($key)]->descriptor->role === descriptor_role::forward_buffer) return $name;
-		$descriptor = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $slot));
+		$descriptor = $this->physical_descriptor($this->element_binding($slot)->descriptor);
 		$this->compound_ops();
 		$this->globals[$name] = <<<IR
 define internal void $name(ptr %buffer) {
@@ -614,7 +614,7 @@ IR;
 			case 'erase':
 				$v .= "  $id.valid = icmp ult i64 $i, $id.size\n" . $this->checked("$id.valid", 'buffer_index_out_of_range')
 					. self::address("$id.to", "$id.data", $i, $d, $stride);
-				if ($d) $v .= $this->retire(new lowered_descriptor(descriptor_role::parameter, $step->buffer), substr($id, 1) . '.to', $id);
+				if ($d) $v .= $this->retire_parameter($step->buffer, substr($id, 1) . '.to', $id);
 				elseif ($lifetime) $v .= "  call void {$this->bound_call($lifetime, physical_operation::retire)}ptr $id.to, i64 1)\n";
 				$width = $d ? "$id.to.width" : $stride;
 				$this->globals['memmove'] = "declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
@@ -785,8 +785,8 @@ IR;
 		$label = substr($id, 1);
 		$index = self::operand($step->index);
 		$output = self::operand($step->output);
-		$staged = $this->function->scratch_frame?->staged($step->output->name) ?? false;
-		$scratch = $staged ? $this->scratch_storage() : null;
+		$this->verify_acquisition($step->output, $step->staged_result);
+		$scratch = $step->staged_result ? $this->scratch_storage() : null;
 		$failure = self::diagnostic('allocation_failed');
 		$text = $this->view($step->receiver, $id, "%$layout")
 			. "  $id.valid = icmp ult i64 $index, $id.size\n"

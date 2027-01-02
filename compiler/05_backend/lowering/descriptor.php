@@ -180,6 +180,12 @@ enum physical_element_kind
 #[MigrationPending('M03')]
 final class physical_element_binding
 {
+	/** Owned ordinary operand, including the fallback used by forwarded range operations. */
+	public private(set) lowered_descriptor $descriptor;
+	/** Owned child operand for an erased dense owner. */
+	public private(set) ?lowered_descriptor $child;
+	/** @var lowered_descriptor[] Owned field operands in physical layout order. */
+	public private(set) array $members /** array<string,lowered_descriptor> */;
 	public private(set) string $slot;
 	public private(set) ?lowered_layout $record;
 	public private(set) physical_element_kind $kind;
@@ -200,6 +206,7 @@ final class physical_element_binding
 		bool $authored_forward = false)
 	{
 		$this->slot = $slot;
+		$this->descriptor = new lowered_descriptor(descriptor_role::element, $slot);
 		$this->record = $record;
 		$this->kind = $kind;
 		$this->owner = $owner;
@@ -220,6 +227,12 @@ final class physical_element_binding
 			physical_element_kind::compound, physical_element_kind::strong, physical_element_kind::weak => true,
 			physical_element_kind::dense_owner => compact_buffer::erased_owner($this->owner),
 			default => false,
+		};
+		$this->child = ($owner !== null) && $this->composed
+			? new lowered_descriptor(descriptor_role::element, compact_buffer::child($owner)) : null;
+		$this->members = match ($kind) {
+			physical_element_kind::compound, physical_element_kind::tagged => iterator_to_array($record->descriptor_fields()),
+			default => [],
 		};
 	}
 }
@@ -257,6 +270,8 @@ final class Physical_Elements
 
 	/** Owned intrinsic plans also serve erased text projections, captures and cursor staging. */
 	public private(set) physical_owner_transfers $text;
+	/** The same intrinsic text equality serves direct text and boxed table operations. */
+	public private(set) lowered_descriptor $text_equality;
 	private physical_owner_transfers $builder;
 	private physical_owner_transfers $parts;
 
@@ -270,6 +285,7 @@ final class Physical_Elements
 	public function __construct()
 	{
 		$this->text = new physical_owner_transfers(physical_transfer_layout::text, null);
+		$this->text_equality = new lowered_descriptor(descriptor_role::equality, 'text');
 		$this->builder = new physical_owner_transfers(physical_transfer_layout::builder, library_value::bytes_builder->fields()['bytes']);
 		$this->parts = new physical_owner_transfers(physical_transfer_layout::parts, library_value::parts_builder->fields()['parts']);
 	}

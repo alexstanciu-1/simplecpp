@@ -193,6 +193,10 @@ final class lowered_element implements lowered_operation
 	public private(set) bool $address_of_source;
 	public private(set) ?string $storage;
 	public private(set) ?physical_binding $binding;
+	/** A projected delivery callback receives its companion element instead of a range count. */
+	public private(set) ?string $delivery_element = null;
+	/** A failed acquisition releases only the unpublished scratch allocation. */
+	public private(set) bool $staged_result = false;
 	/** Owned extension width for a normalized commit. Null for exchange and for non-commit operations. */
 	public private(set) ?lowered_integer_width $commit_word;
 
@@ -228,13 +232,26 @@ final class lowered_element implements lowered_operation
 
 	/** STATIC METHODS */
 	/** Bind the operation after the caller has evaluated and selected both addresses. */
-	public static function transfer(physical_operation $operation, scalar_place $to, scalar_place $from,
+	public static function transfer(scalar_function $body, physical_operation $operation, scalar_place $to, scalar_place $from,
 		lowered_descriptor|string $descriptor = 'd0', bool $destination_parameter = false, bool $address_of_source = false,
 		?string $storage = null, bool $word = false, ?string $member = null): self
 	{
 		$provider = lowered_descriptor::operand($descriptor);
 		$binding = Physical_Resolver::resolve($operation, physical_target::descriptor, $provider->name, word: $word);
-		return new self($binding, $to, $from, $provider, $destination_parameter, $address_of_source, $storage, $member);
+		$step = new self($binding, $to, $from, $provider, $destination_parameter, $address_of_source, $storage, $member);
+		if ($provider->role !== descriptor_role::parameter) {
+			return $step;
+		}
+		$step->staged_result = ($step->action === element_action::copy) && isset($body->staged_storage[$to->name]);
+		if (($body->signature->projections[$provider->name]->kind ?? null) === generic_projection::delivery)
+		{
+			if (($step->action !== element_action::copy) || $step->staged_result) {
+				throw new \LogicException('Unqualified projected delivery');
+			}
+			$step->delivery_element = $body->signature->companions[$provider->name]
+				?? throw new \LogicException('Missing projected delivery element');
+		}
+		return $step;
 	}
 }
 
@@ -424,7 +441,7 @@ trait Lowered_Elements
 			$descriptor = $this->element_descriptor($p->type_def());
 			$copy = $this->function->place('element');
 			$integer = Physical_Storage::symbolic($p->type_def(), $this->binders)?->integer() ?? false;
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire,
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire,
 				$copy, $this->locals[$id], $descriptor, word: $integer);
 			$this->locals[$id] = $copy;
 			if ($integer) continue;
@@ -527,7 +544,7 @@ trait Lowered_Elements
 		$storage = $destination ?? $this->iteration_destination($local);
 		$this->commit_element_steps([$write], $type, $result, function (scalar_place $result) use ($type, $target, $descriptor, $storage, $destination) {
 			$source = $storage ? $this->slot_input($result, $type, $storage) : $result;
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace,
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::replace,
 				$target, $source, $storage ?? $descriptor, $destination !== null);
 		});
 	}
@@ -549,7 +566,7 @@ trait Lowered_Elements
 		if ($value instanceof ast_name_expression && $value->type_def() === $type) {
 			$source = $this->reference($value);
 			if ($storage) $source = $this->slot_input($source, $type, $storage);
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $target, $source, $provider, $destination !== null);
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::replace, $target, $source, $provider, $destination !== null);
 			return;
 		}
 		$temp = $this->function->place('element');
@@ -567,7 +584,7 @@ trait Lowered_Elements
 				$this->function->allow_scratch_reuse($temp);
 			}
 			if ($storage) $temp = $this->slot_input($temp, $type, $storage);
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::commit, $target, $temp, $provider, $destination !== null);
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::commit, $target, $temp, $provider, $destination !== null);
 		}, $receiver_copy ? $temp : null);
 	}
 
@@ -639,7 +656,7 @@ trait Lowered_Elements
 		}
 		else {
 			$from = $this->reference($value);
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire,
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire,
 				$slot, $from, $descriptor, address_of_source: $from->type === 'i64');
 		}
 		if ($trivial) {
@@ -670,7 +687,7 @@ trait Lowered_Elements
 	{
 		if (($payload = operation_requirements::projected_payload($value->checked_result ?? $value->type_def())) && $target === $payload) {
 			$from = $this->checked_record_payload($value);
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $from, $this->descriptor_for($payload));
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $to, $from, $this->descriptor_for($payload));
 			return;
 		}
 		if ($value instanceof ast_selection_expression) {
@@ -687,7 +704,7 @@ trait Lowered_Elements
 			$this->begin_flow();
 			$operand = $this->evaluate_carrier($value->left);
 			$this->short_selection($this->carrier_success($operand), function () use ($to, $operand, $payload) {
-				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire,
+				$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire,
 					$to, $operand->slot->payload, $this->descriptor_for($payload));
 			}, fn() => $this->element_construct($to, $value->right, $target));
 			return;
@@ -701,7 +718,7 @@ trait Lowered_Elements
 			return;
 		}
 		if (($value instanceof ast_probe_word) && ($value->op === '__runtime_sparse_read')) {
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to,
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $to,
 				$this->sparse_slot($value), $this->element_descriptor($value->type_def()));
 			return;
 		}
@@ -724,10 +741,11 @@ trait Lowered_Elements
 			$layout = $this->buffer_layout($type, $policy->inline > 0);
 			if (($this->body_projections[$layout]->kind ?? null) === generic_projection::inline_buffer) {
 				$this->function->instructions[] = new collection_leaf('read_inline_buffer', $base, $index,
-					output: $to, stride: $this->element_descriptor($type), buffer: $layout);
+					output: $to, stride: $this->element_descriptor($type), buffer: $layout,
+					staged_result: isset($this->function->staged_storage[$to->name]));
 			} else {
 				$slot = $this->checked_buffer_slot($base, $index, $type, $layout);
-				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $slot, $this->element_descriptor($type));
+				$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $to, $slot, $this->element_descriptor($type));
 			}
 		} elseif ($this->function->signature->shared?->vector_output && native_index_layout::of($value->type_def()) === native_index_layout::dense) {
 			$this->function->instructions[] = new lowered_owner_construct($to, $this->reference($value));
@@ -739,10 +757,10 @@ trait Lowered_Elements
 			$signature = $this->published_direct_signature($value);
 			$this->scoped(fn() => $this->bound_call($value, $signature, $to));
 		} elseif ($value instanceof ast_name_expression && ($this->function->signature->shared?->whole || $this->function->signature->shared?->callbacks)) {
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $this->reference($value),
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $to, $this->reference($value),
 				$this->descriptor_for($value->type_def()));
 		} elseif ($value instanceof ast_name_expression && Physical_Storage::symbolic($value->type_def(), $this->binders) !== null) {
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to,
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $to,
 				$this->locals[spl_object_id($value->local_binding())], word: $this->integer_element($value->type_def()));
 		} else {
 			$target ??= $this->result_binder() ?? throw new \LogicException('Missing shared element target');
@@ -831,7 +849,7 @@ trait Lowered_Elements
 				$fresh = $this->function->place('element');
 				$this->checked_integer_store($type, $fresh, $value);
 			}
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $slot, $fresh,
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::replace, $slot, $fresh,
 				$this->element_descriptor($type), member: $member);
 		}
 		return $update && $site->postfix ? $old : $value;

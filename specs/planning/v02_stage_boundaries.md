@@ -85,3 +85,9 @@ The focused gate and scratch tests passed. Exact fit used 2,048 bytes. One share
 The unit binds copy and relocation plans per physical owner and classifies byte, bound and forwarded range acquisition. Repeated publication reuses the plan. A late scalar overlay refreshes the earlier opaque move. Synthetic text, builder and parts operations use the same published transfer contract. Target text keys and target-dependent extents stay in LLVM.
 
 The focused gate, managed copy, extracted isolation, throw and retry, late-layout publication and nine Valgrind checks passed. They cover re-entry, self replacement, alias failure, unwinding, rollback, repeated inputs and a cancelled string result.
+
+## C07.7 Bind child descriptors, delivery companions and rollback on lowered operations
+
+Physical element bindings publish child and member descriptors. Physical_Elements supplies text equality and range operands. Acquisitions carry the staged flag and delivery companion, with a final frame agreement check in LLVM. The unit rejects a delivery callback combined with staged acquisition.
+
+The focused gate, destination identity, staged calls, managed copy, throw/retry and a throwing interval with two backings (48 bytes) passed. Nested nullable inline buffers, a nullable hash and a three-case text range matched C06 byte for byte with verified LLVM. Nine frame edits matched fresh builds and nine distinct modules verified.

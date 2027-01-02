@@ -71,7 +71,7 @@ trait Llvm2_Nullable
 			$type = $projected ? $this->record_type($payload) : $this->buffer_type($key);
 			if (count($layout['members']) > 1) {
 				$type = $this->record_type($payload);
-				$compound = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $payload->name));
+				$compound = $this->physical_descriptor($this->element_binding($payload->name)->descriptor);
 			}
 			$align = $layout['alignment'];
 			$size = $layout['size'];
@@ -141,7 +141,7 @@ IR;
 			// A pending return needs only initialization, presence and guarded retirement.
 			$this->globals['memcpy'] = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)\n";
 			$context = ', ptr %descriptor';
-			$drop_old = $this->retire(lowered_descriptor::operand('descriptor'), 'old', '%retire.vector');
+			$drop_old = $this->retire_parameter('descriptor', 'old', '%retire.vector');
 		} elseif ($compound === null) {
 			$ops = $this->buffer_ops($key);
 			$copy = $this->owner_copy($key, $ops);
@@ -282,7 +282,7 @@ IR;
 			throw new \LogicException('Unqualified inline nullable descriptor');
 		}
 		$type = $this->record_type($record);
-		$descriptor = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $payload));
+		$descriptor = $this->physical_descriptor($this->element_binding($payload)->descriptor);
 		$retire = $this->bound_call($descriptor, physical_operation::retire);
 		$authored = $this->element_binding($record->name)->private_discard;
 		$release = $authored ? "$name.release" : "$name.drop";

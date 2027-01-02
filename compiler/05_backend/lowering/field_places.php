@@ -286,7 +286,7 @@ trait Lowered_Field_Places
 		$type = $write->target->type_def();
 		$descriptor = $this->element_descriptor($type);
 		$this->commit_element_steps([$write, ...$steps], $type, $result, function (scalar_place $slot) use ($target, $descriptor, $member) {
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $target, $slot, $descriptor, destination_parameter: $member === null, member: $member);
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::replace, $target, $slot, $descriptor, destination_parameter: $member === null, member: $member);
 		});
 	}
 
@@ -329,7 +329,7 @@ trait Lowered_Field_Places
 		if ($value instanceof ast_field_expression && $value->type_def() instanceof generic_parameter_type) {
 			$descriptor = $this->projection_name($value->type_def(), generic_projection::delivery) ?? $descriptor;
 		}
-		$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $from, $descriptor, address_of_source: $address);
+		$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $to, $from, $descriptor, address_of_source: $address);
 	}
 
 	/** Start the copied field lifetime and register its cleanup after success. */
@@ -338,7 +338,7 @@ trait Lowered_Field_Places
 		$to = $this->function->place('element');
 		$d = $this->descriptor_for($type);
 		$this->function->forwarded_storage[$to->name] = $d;
-		$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $to, $from, $d);
+		$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $to, $from, $d);
 		$this->guard_element($to, $d);
 		$this->function->allow_scratch_reuse($to);
 		return $to;
@@ -413,7 +413,7 @@ trait Lowered_Field_Places
 				$address = $this->function->member_place($row, $member);
 				$target = new scalar_place($address->name, 'element', aggregate: $row);
 				$d = $this->descriptor_for($field->type_def());
-				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $target, $source[$name], $d, member: $member);
+				$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $target, $source[$name], $d, member: $member);
 				$this->guard_element($target, $d);
 			}
 		}, $row);
@@ -438,7 +438,7 @@ trait Lowered_Field_Places
 			foreach ($out as $name => $target) {
 				$d = $this->descriptor_for($fields[$name]->type_def());
 				$slot = new scalar_place($target->name, 'element', aggregate: $result);
-				$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $slot, $source[$name], $d, destination_parameter: true);
+				$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $slot, $source[$name], $d, destination_parameter: true);
 				$this->guard_element($slot, $d);
 			}
 		}, $result);

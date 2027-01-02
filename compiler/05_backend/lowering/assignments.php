@@ -27,7 +27,7 @@ trait Lowering_Assignments
 		$fresh = $this->stage_fields($source, array_keys($target));
 		foreach ($fresh as $name => $place) {
 			$d = $this->function->forwarded_storage[$place->name];
-			$this->function->instructions[] = lowered_element::transfer(physical_operation::commit, $target[$name], $place, $d);
+			$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::commit, $target[$name], $place, $d);
 		}
 	}
 

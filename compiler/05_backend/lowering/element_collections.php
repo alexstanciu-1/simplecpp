@@ -86,6 +86,8 @@ final class collection_leaf implements lowered_operation
 	/** PROPERTIES */
 	/** A pure header operation needs no descriptor on a projected owner without inline slots. */
 	public private(set) bool $omit_descriptor;
+	/** An inline read may need to release private overflow storage on either failing callback. */
+	public private(set) bool $staged_result;
 	public private(set) ?scalar_place $window = null;
 	public private(set) ?int $member /** uint32 */;
 
@@ -96,8 +98,9 @@ final class collection_leaf implements lowered_operation
 		public private(set) ?scalar_place $slot = null, public private(set) string $stride = 'd0',
 		public private(set) ?string $policy = null, public private(set) ?scalar_place $word = null,
 		public private(set) ?string $buffer = null, public private(set) ?string $delivery = null,
-		?int $member /** uint32 */ = null, public private(set) bool $header_only = false)
+		?int $member /** uint32 */ = null, public private(set) bool $header_only = false, bool $staged_result = false)
 	{
+		$this->staged_result = $staged_result;
 		$this->omit_descriptor = !$receiver->inline_slots && in_array($op,
 			['group_masks', 'count', 'capacity', 'buffer_spare', 'buffer_index', 'buffer_map', 'buffer_list'], true);
 		$this->member = $member;
@@ -276,7 +279,7 @@ trait Element_Collections
 		$slot = $this->function->temporary_place('element');
 		$this->function->instructions[] = new collection_leaf('slot', $base, $this->value($e->index), slot: $slot,
 			stride: $this->slot_stride($e->type_def()));
-		$this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $out, $slot,
+		$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $out, $slot,
 			$copy ?? $this->element_descriptor($e->type_def()));
 	}
 
@@ -337,7 +340,7 @@ trait Element_Collections
 		$stride = $this->slot_stride($element);
 		$slot = $this->function->temporary_place('element');
 		$this->function->instructions[] = new collection_leaf('slot', $base, $index, slot: $slot, stride: $stride);
-		$this->function->instructions[] = lowered_element::transfer(physical_operation::replace, $slot, $input, $stride);
+		$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::replace, $slot, $input, $stride);
 	}
 
 	/** Observe a weak slot without acquiring a strong owner. */
@@ -543,7 +546,7 @@ trait Element_Collections
 			if ($s->mode !== iteration_delivery::borrowed_write) {
 				$item = $snapshot ?? $this->function->place('element');
 				$provider = $this->element_descriptor($s->value->type_def());
-				if (!$snapshot) $this->function->instructions[] = lowered_element::transfer(physical_operation::acquire, $item, $slot, $provider);
+				if (!$snapshot) $this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::acquire, $item, $slot, $provider);
 				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($provider), $item);
 				++$this->next_guard;
 			}

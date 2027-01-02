@@ -455,7 +455,7 @@ define internal void @boxed.key.finish(ptr %payload, i1 %complete) {
 
 IR;
 		if ($owned) {
-			$equal = $this->key_operation(new lowered_descriptor(descriptor_role::equality, 'text'));
+			$equal = $this->key_operation($this->elements->text_equality);
 			$comparison = <<<IR
 length:
   %payload = getelementptr %control, ptr %owner, i32 1

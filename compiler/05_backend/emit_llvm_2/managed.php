@@ -61,7 +61,7 @@ IR;
 				physical_element_kind::dense_owner => $element->composed ? null : $element->owner,
 				default => null,
 			};
-			if ($key === null) return $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $slot));
+			if ($key === null) return $this->physical_descriptor($element->descriptor);
 			$ops = $this->buffer_ops($key);
 			$copy = $this->owner_copy($key, $ops);
 			$width = compact_buffer::bytes($key);

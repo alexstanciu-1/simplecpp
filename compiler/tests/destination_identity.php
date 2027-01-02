@@ -76,7 +76,7 @@ $unit->elements->bind('u16', []);
 $signed = $body->place('i8');
 $unsigned = $body->place('u16');
 $field = new lowered_field_commit($word, $signed, new lowered_descriptor(descriptor_role::element, 'i8'));
-$element = lowered_element::transfer(physical_operation::commit, $word, $unsigned,
+$element = lowered_element::transfer($body, physical_operation::commit, $word, $unsigned,
 	new lowered_descriptor(descriptor_role::element, 'u16'));
 if (($field->commit_word?->bits !== 8) || !$field->commit_word->signed
 	|| ($element->commit_word?->bits !== 16) || $element->commit_word->signed) {
@@ -100,7 +100,7 @@ if (!preg_match('/(%[\w.]+) = sext i8 %[\w.]+ to i64\s+store i64 \1, ptr %' . $w
 
 // The same operands cannot form a consuming commit.
 $slot = $body->places[0];
-array_unshift($body->instructions, lowered_element::transfer(physical_operation::commit, $slot, $slot));
+array_unshift($body->instructions, lowered_element::transfer($body, physical_operation::commit, $slot, $slot));
 reject_destination(fn() => (new Llvm2_Renderer())->render($unit, 'main.phs'), $aliased);
 
 // Distinct writable parameters can designate the same live control slot at runtime.

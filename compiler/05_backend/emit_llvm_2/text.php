@@ -412,7 +412,7 @@ IR;
 			}
 			$this->globals[$table] = "$table = private constant [" . count($keys) . " x {ptr, i64}] [" . implode(', ', $keys) . "]\n";
 		}
-		$equal = $this->key_operation(new lowered_descriptor(descriptor_role::equality, 'text'));
+		$equal = $this->key_operation($this->elements->text_equality);
 		$this->globals['enum.lookup'] ??= <<<IR
 define internal i64 @enum.lookup(ptr %input, ptr %keys, i64 %count) {
 entry:

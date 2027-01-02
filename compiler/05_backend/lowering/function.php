@@ -593,7 +593,7 @@ final class Scalar_Function_Lowering
 						$mark = $this->function->row_mark();
 						$this->function->begin_row($fresh, $descriptor);
 						$this->scoped(fn() => $this->deliver_fields($statement->value, $this->row_fields($fresh, $type)));
-						$this->function->instructions[] = lowered_element::transfer(physical_operation::commit, $this->locals[$id], $fresh, $descriptor);
+						$this->function->instructions[] = lowered_element::transfer($this->function, physical_operation::commit, $this->locals[$id], $fresh, $descriptor);
 						$this->function->end_rows($mark);
 					}
 					continue;
