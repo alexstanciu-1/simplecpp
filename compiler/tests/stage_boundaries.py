@@ -34,6 +34,10 @@ def probe(stage, expression, expected=None):
 
 
 probe('PREPARATION', 'shared_scratch /* size */ ::FRAME_BYTES', 'shared_scratch::frame_bytes')
+probe('PREPARATION', 'generic_collection_layout::of($result)', 'generic_collection_layout::of')
+probe('PREPARATION', 'vector_storage_kind::transferable($value)', 'vector_storage_kind::transferable')
+probe('PREPARATION', 'generic_copy::of($actual)', 'generic_copy::of')
+probe('PREPARATION', 'Generic_Requirements::callback_provider($signature)')
 probe('PREPARATION', 'Physical_Storage::binding_position($x, $types)', 'physical_storage::binding_position')
 probe('LOWERING', 'Collection_Roles::source_observation($family, $name)', 'collection_roles::source_observation')
 probe('LOWERING', 'Mt_Rules::worker_local($local)', 'mt_rules::worker_local')

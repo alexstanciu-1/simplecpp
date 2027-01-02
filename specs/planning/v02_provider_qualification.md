@@ -54,3 +54,7 @@ Physical_Storage owns addressability, fixed and managed slots, range alignment, 
 ## C08.6 Validate live element access against both collection publications
 
 Collection_Roles::inline_write requires exact element identity, access and replacement. Intrinsic providers publish the live slot through their write contract. Method providers also need matching owner, field projections and consumer permission. bind_collection replaces both private permission bits together and keeps public adoptions. Withdrawing access while retaining writable iteration now fails, and repair matches fresh preparation. Contract and collection edit checks passed along with authored updates and denied reference access.
+
+## C08.7 Guard provider boundaries and compare ordinary and shared delivery
+
+All nine executions passed with LLVM verification and expected definition counts. The new default case mutates a vector after an unrelated byte argument and checks the caller. The matrix also exercises an independent result binder and a borrowed row with a managed sibling. Stage checks now reject layout, vector adapter and copy classifier decisions in preparation. Using the expanded C08.1 scan, preparation went from 103 to 55 references, lowering stayed at 50 and LLVM 2 stayed at 43. The 48 removed references were in generics.php and element_provider.php.

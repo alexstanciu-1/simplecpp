@@ -73,6 +73,19 @@ def spill(element):
 
 
 CASES = (
+    *comparisons('providers', '', [
+        Probe('second_receiver', '$a[0]++;return (int)$a[0]+(int)$z;', '7|5'),
+    ], parameters='U $z,vector<T> &$a', binders=('U','T'), constraints='U:Integer,T:Integer',
+       type_arguments=('byte','int'), main='$a vector<int>=[4];echo probe<byte,int>((byte)2,$a),"|",$a[0];'),
+    *comparisons('providers', '', [
+        Probe('second_result', 'return [$z];', '7'),
+    ], parameters='U $unused,T $z', binders=('U','T'), constraints='U:Element,T:Integer',
+       type_arguments=('string','int'), result='vector<T>',
+       main='$a=probe<string,int>("label",7);echo $a[0];'),
+    *comparisons('providers', 'data struct Row<X> {public X $value;public string $tag;}', [
+        Probe('managed_sibling', 'echo $a[0]->tag;return (int)$a[0]->value;', 'R7'),
+    ], parameters='const vector<Row<T>> &$a,T $z',
+       main='$r Row<int>={value:7,tag:"R"};$a vector<Row<int>>=[$r];echo probe<int>($a,2);'),
     # A symbolic read and a fixed owner can share an element width without sharing a descriptor.
     *comparisons('mixed', '', [
         Probe('mixed_' + element, spill(element) + 'echo $c->capacity(),"|";return $source->read_initialized(0);',

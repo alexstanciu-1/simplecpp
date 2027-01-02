@@ -157,7 +157,8 @@ RETIRED = {
 
 def check_decisions(sites):
     for stage, path, owner, method, ref, line in sites:
-        if ref in RETIRED[stage] or (stage == 'PREPARATION' and ref.startswith('shared_scratch::')):
+        if ref in RETIRED[stage] or (stage == 'PREPARATION' and ref.startswith((
+                'shared_scratch::', 'generic_collection_layout::', 'vector_storage_kind::', 'generic_copy::'))):
             raise ValueError(f'{path}:{line} {owner}::{method} reintroduced {ref} in {stage}')
 
 
