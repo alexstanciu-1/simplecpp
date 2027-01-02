@@ -1897,10 +1897,7 @@ trait Lowered_Collections
 			return;
 		}
 		$weak = $this->projected_slot($owner, $s->source_value, $index, 'buffer_list');
-		$value = $this->function->place('shared');
-		$this->function->instructions[] = new lowered_owner_write($value, owner_opcode::lock, $weak, null, true);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $value);
-		++$this->next_guard;
+		$value = $this->lock_weak_slot($weak);
 		$this->branch_absent($this->function->define(scalar_opcode::owner_present, [$value]), $next);
 		$this->locals[spl_object_id($s->value)] = $value;
 		if ($s->delivery) $this->statements([$s->delivery]);

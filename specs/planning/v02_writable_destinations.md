@@ -63,3 +63,18 @@ borrowed self-replacement. No runtime pointer comparison was added.
 Three origin comparisons printed I7|28|1 with verified definitions and IR.
 Capture, reference-return, writable edit recovery, malformed plan, stage,
 strict dependency, signature, visit and Unit IR checks passed.
+
+## C04.3 survival intervals
+
+Each transient proof carries its selected occurrence, interval and live
+requirements. Identity drives retention, backing drives interior proof and
+the iteration interval permits in-place changes to the current payload.
+A separate proof covers each protected selector. Unknown hazards still fail.
+Lowering shares cleanup registration for initialized owners, weak locks
+and checked receiver snapshots, including suspended method and field uses.
+
+The retained receiver printed KRD5S2D22 and the throwing path KXD2C2D22 in
+all three modes. Invalidating inline aliases still failed before emission.
+Owner IR ordering, weak-key values, hazards, strict scans, retained graph,
+signature, stage and Unit IR gates passed. A standalone aliased owner run
+returned 7 with one allocation, one free and zero Valgrind errors.

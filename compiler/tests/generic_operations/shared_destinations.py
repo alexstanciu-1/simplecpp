@@ -12,6 +12,23 @@ function offset():int {echo "R";return 3;}
 function erase(Session $s):int {$s->rows=[];return 0;}
 """
 SETUP = '$s=new Session();$x Slot;$s->rows[]=$x;$alias=$s;'
+OWNER = """
+class Node {
+    public int $n=2;
+    public function __destruct() {echo "D",$this->n;}
+}
+function selectIndex():int {echo "K";return 0;}
+function failNode(vector<Node> &$v):int {
+    echo "X";
+    $v[0]=new Node();
+    throw new Exception("stop");
+}
+function replaceNode(vector<Node> &$v):int {
+    echo "R";
+    $v[0]=new Node();
+    return 3;
+}
+"""
 CASES = (
     *comparisons('storage', MODEL, [
         Probe('selected', SETUP + '''
@@ -33,6 +50,20 @@ CASES = (
             $s->rows[0]->n=erase($alias);
             return 0;
         ''', '', source_error='survives the right-hand side'),
+    ]),
+    *comparisons('retention', OWNER, [
+        Probe('unwind', '''
+            $v vector<Node>=[new Node()];
+            try {$v[selectIndex()]->n+=failNode($v);}
+            catch (Exception $e) {echo "C",$v[0]->n;}
+            return (int)$z;
+        ''', 'KXD2C2D22'),
+        Probe('retained', '''
+            $v vector<Node>=[new Node()];
+            $v[selectIndex()]->n+=replaceNode($v);
+            echo "S",$v[0]->n;
+            return (int)$z;
+        ''', 'KRD5S2D22'),
     ]),
     *comparisons('keyed', 'function key():string {echo "K";return "x";} ', [
         Probe('previous', 'return (int)($items[key()]++);', 'K2|3'),

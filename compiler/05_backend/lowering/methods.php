@@ -104,8 +104,7 @@ trait Lowered_Methods
 			$signature->return_origin === null ? $signature->output : 'ref_' . $signature->output);
 		$this->scoped(function () use ($result, $destination, $site, $signature, $receiver, $owner, $method) {
 			if ($site->reproject_suspended_receiver) {
-				$handle = $this->owner_snapshot(builtin_drop::shared, $receiver);
-				$this->function->instructions[] = new lowered_owner_require($handle);
+				$handle = $this->owner_snapshot(builtin_drop::shared, $receiver, require_present: true);
 				$arguments = $this->arguments($site, $signature, true);
 				$record = $receiver->member_type()->receiver_record();
 				$payload = $this->function->require_owner($handle, $this->declarations->layout($record, $this->function, true));
@@ -169,8 +168,7 @@ trait Lowered_Methods
 				$this->function->instructions[] = new lowered_owner_write($tmp, owner_opcode::allocate, null, null, true,
 					$initial, $this->allocated_type($type), constructing: $tracks_completion);
 			}
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($tmp->type), $tmp);
-			++$this->next_guard;
+			$this->guard_owner_slot($tmp);
 			$receiver = $this->function->require_owner($tmp, $layout);
 			$observed = $type->needs_construction_control();
 			if ($observed && !$tracks_completion) {

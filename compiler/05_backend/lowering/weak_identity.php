@@ -61,8 +61,7 @@ trait Lowered_Weak_Identity
 		$layout = $this->weak_payload_layout($type);
 		$owner = $this->function->place('shared');
 		$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::allocate, null, null, true, default_layout: $layout);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
-		++$this->next_guard;
+		$this->guard_owner_slot($owner);
 		$field = $this->function->field($this->function->require_owner($owner, $layout), 'value');
 		if ($type->value_binding() === weak_value_binding::text) {
 			$this->function->instructions[] = new lowered_string_transfer(string_transfer::replace, $field, $this->string_operand($argument, $conversion));

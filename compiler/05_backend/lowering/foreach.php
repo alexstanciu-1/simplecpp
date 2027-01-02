@@ -145,8 +145,7 @@ trait Lowered_Foreach
 			if ($s->key !== null) $args[] = $this->locals[spl_object_id($s->key)] = $this->function->place('shared');
 			foreach (array_slice($args, 2) as $slot) if ($slot->type === 'shared') {
 				$this->function->instructions[] = new lowered_owner_write($slot, owner_opcode::empty, null, null, true);
-				$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $slot);
-				++$this->next_guard;
+				$this->guard_owner_slot($slot);
 			}
 			$ready = $this->function->define(scalar_opcode::hash_next_live, $args);
 			$body = $this->label('item');

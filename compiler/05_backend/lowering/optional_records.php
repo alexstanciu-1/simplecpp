@@ -762,8 +762,7 @@ trait Lowered_Optional_Records
 		$owner = $this->function->place('shared');
 		$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::allocate, null, null, true,
 			allocated_type: $this->allocated_type($type), default_layout: $layout);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
-		++$this->next_guard;
+		$this->guard_owner_slot($owner);
 		$receiver = $this->function->require_owner($owner, $layout);
 		$initialize($receiver);
 		if (($drop = $this->declarations->destructors[$type->name] ?? null) !== null) {

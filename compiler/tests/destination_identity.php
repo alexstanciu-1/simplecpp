@@ -31,6 +31,15 @@ function reject_destination(\Closure $check, string $reason): void
 	throw new \RuntimeException("Expected $reason");
 }
 
+/** Prepare the same PHS unit used by the physical-plan and emitted instruction checks. */
+function destination_unit(string $source): structured_unit
+{
+	$file = new source_file('main.phs', $source, flavor::php);
+	$prepared = (new Program_Frontend())->prepare_sources('main.phs', ['main.phs'=>$file], new entry_target(31));
+	$prepared->session->bind_value_abi(Llvm2_Target::abi(), services: Llvm2_Target::services());
+	return (new Lowering_Publication($prepared))->finish()['main.phs'];
+}
+
 $probe = new Destination_Identity_Probe();
 $fn = new scalar_function(new scalar_signature('probe', [], null, true));
 $left = $fn->place('element');
@@ -53,10 +62,7 @@ $probe::commit(null, $member, new scalar_place('sibling', aggregate: $left));
 Generic_Policy::select_compact(true);
 Generic_Policy::select_projected_locals(true);
 $source = 'function store<T>(T $a):T where T:Element {$x=$a;$x=$x;return $x;} return store<int>(7);';
-$file = new source_file('main.phs', $source, flavor::php);
-$prepared = (new Program_Frontend())->prepare_sources('main.phs', ['main.phs'=>$file], new entry_target(31));
-$prepared->session->bind_value_abi(Llvm2_Target::abi(), services: Llvm2_Target::services());
-$unit = (new Lowering_Publication($prepared))->finish()['main.phs'];
+$unit = destination_unit($source);
 $text = (new Llvm2_Renderer())->render($unit, 'main.phs');
 if (!preg_match('/call i1 %[^ (]+\(ptr %\w+, ptr (%\w+), ptr \1\)/', $text)) {
 	throw new \RuntimeException('Borrowed self-assignment lost its destination');
@@ -67,4 +73,40 @@ $body = $unit->operations['store'];
 $slot = $body->places[0];
 array_unshift($body->instructions, lowered_element::transfer(physical_operation::commit, $slot, $slot));
 reject_destination(fn() => (new Llvm2_Renderer())->render($unit, 'main.phs'), $aliased);
+// Distinct writable parameters can designate the same live control slot at runtime.
+$source = <<<'PHS'
+class Box {public int $n=7;}
+function change(Box &$a, Box &$b):Box {
+	$x=$a;
+	$y=$b;
+	$a=$b;
+	return $x;
+}
+$a=new Box();
+$result=change($a,$a);
+return $result->n;
+PHS;
+$owners = (new Llvm2_Renderer())->render(destination_unit($source), 'main.phs');
+if (!preg_match('/call i64 @fn_change\(ptr %\w+, ptr (%\w+), ptr \1\)/', $owners)
+	|| !preg_match('/^define [^\n]* @fn_change\([^\n]*\n(.*?)^}/ms', $owners, $matches)) {
+	throw new \RuntimeException('Expected aliased owner arguments and a shared owner body');
+}
+$body = $matches[1];
+$publish = '/(%[\w.]+) = load ptr, ptr %p1\s+call void @retain\(ptr \1\)\s+'
+	. '(%[\w.]+) = load ptr, ptr %p0\s+store ptr \1, ptr %p0\s+call void @release\(ptr \2\)/';
+if (!preg_match($publish, $body)) {
+	throw new \RuntimeException('Expected retain, publication and displaced owner release in order');
+}
+
+// Preserve the returned control across every cleanup, then deliver that same control.
+$return = '/(%[\w.]+) = load ptr, ptr (%\w+)\s+call void @retain\(ptr \1\)\s+'
+	. '((?:(%[\w.]+) = load ptr, ptr %\w+\s+call void @release\(ptr \4\)\s+)+)store ptr \1, ptr %out/';
+if (!preg_match($return, $body, $result)) {
+	throw new \RuntimeException('Expected the result to stay live across cleanup');
+}
+preg_match_all('/call void @retain\(ptr (%[\w.]+)\)\s+store ptr \1, ptr (%\w+)/', $body, $saved);
+preg_match_all('/load ptr, ptr (%\w+)/', $result[3], $dropped);
+if ((count($saved[2]) < 2) || ($dropped[1] !== array_reverse($saved[2])) || ($dropped[1][0] !== $result[2])) {
+	throw new \RuntimeException('Expected reverse owner cleanup including the saved return slot');
+}
 echo "Destination identity checks passed\n";

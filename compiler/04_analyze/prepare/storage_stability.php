@@ -15,6 +15,7 @@ final class Storage_Stability
 {
 	/** PROPERTIES */
 	public private(set) ?storage_effect $conflict = null;
+	public private(set) int $live /** uint8 */;
 
 	/** @var ast_call_expression[] Obligations of this proof only, discarded on failure. */
 	public private(set) array $calls /** list<ast_call_expression> */ = [];
@@ -27,6 +28,7 @@ final class Storage_Stability
 		private ?ast_function_declaration $scalar_family = null
 	)
 	{
+		$this->live = Storage_Dependency::during($interval, $protected);
 	}
 
 	/** METHODS */
@@ -87,12 +89,13 @@ final class Storage_Stability
 		if ($effect === storage_effect::read) return true;
 		if ($effect === storage_effect::write && $binding !== null) {
 			if ($this->interval === storage_interval::invocation && $this->protected === null
-				&& $binding instanceof ast_parameter_declaration && self::plain($binding->type_def())) return true;
-			if ($this->interval === storage_interval::iteration && $this->protected instanceof ast_writable_element
-				&& ($binding === $this->protected || $binding === $this->protected->parent->key)) return true;
-			if (($this->protected !== null || $this->interval === storage_interval::invocation)
-				&& $binding::class === ast_local_declaration::class && $binding !== $this->protected
+				&& ($binding instanceof ast_parameter_declaration || $binding::class === ast_local_declaration::class)
 				&& self::plain($binding->type_def())) return true;
+			if ($this->interval === storage_interval::iteration && $this->protected instanceof ast_writable_element) {
+				if ($binding === $this->protected->parent->key) return true;
+				if ($binding === $this->protected && !($this->live & Storage_Dependency::PAYLOAD)) return true;
+			}
+			if ($this->protected !== null && Storage_Dependency::disjoint($this->protected, $binding)) return true;
 		}
 		$this->conflict = $effect;
 		return false;

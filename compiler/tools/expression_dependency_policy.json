@@ -40484,6 +40484,66 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_dependency.php",
+      "category": "contract",
+      "reason": "Derive identity and live interior obligations from the selected occurrence and its storage interval.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/storage_hazards.php",
+      "sites": [
+        [
+          "Storage_Dependency::disjoint",
+          "dispatch",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Storage_Dependency::disjoint",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ],
+        [
+          "Storage_Dependency::disjoint",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_local_binding": 2
+          }
+        ],
+        [
+          "Storage_Dependency::during",
+          "dispatch",
+          {
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "Storage_Dependency::during",
+          "typed",
+          {
+            "ast_expression": 1,
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Storage_Dependency::field",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Storage_Dependency::field",
+          "typed",
+          {
+            "ast_field_expression": 1
+          }
+        ]
+      ]
     }
   ]
 }

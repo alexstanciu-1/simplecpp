@@ -2722,8 +2722,7 @@ trait Lowered_Cursors
 		$this->initialize_record($initial, $argument);
 		$held = $this->function->place('shared');
 		$this->function->instructions[] = new lowered_owner_write($held, owner_opcode::allocate, null, null, true, $initial);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $held);
-		++$this->next_guard;
+		$this->guard_owner_slot($held);
 		return $held;
 	}
 
@@ -2801,8 +2800,7 @@ trait Lowered_Cursors
 		$this->register_owned_layout($layout);
 		$owner = $this->function->place('shared');
 		$this->function->instructions[] = new lowered_owner_write($owner, owner_opcode::allocate, null, null, true, default_layout: $layout);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $owner);
-		++$this->next_guard;
+		$this->guard_owner_slot($owner);
 		$this->copy_record($this->function->require_owner($owner, $layout), $stage, physical_operation::commit, move_strings: true, heap: true);
 		return $owner;
 	}

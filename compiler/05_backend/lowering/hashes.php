@@ -423,10 +423,7 @@ trait Lowered_Hashes
 		$values = $this->function->field($owner, $lookup->values->short_name);
 		$weak = $this->function->temporary_place($this->sequence_type($type));
 		$this->sequence_op(sequence_action::select, $type, $values, $weak, $index);
-		$selected = $this->function->place('shared');
-		$this->function->instructions[] = new lowered_owner_write($selected, owner_opcode::lock, $weak, null, true);
-		$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $selected);
-		++$this->next_guard;
+		$selected = $this->lock_weak_slot($weak);
 		$expired = $this->label('expired');
 		$deliver = $this->label('deliver_lock');
 		$this->function->instructions[] = new lowered_branch('eq', $this->function->define(scalar_opcode::owner_present, [$selected]), 0, $expired, $deliver);
@@ -1352,8 +1349,7 @@ trait Lowered_Hashes
 		$key = $this->function->place($key_kind);
 		if ($key->type === 'shared' && ($s->key !== null || $s->keys_only)) {
 			$this->function->instructions[] = new lowered_owner_write($key, owner_opcode::empty, null, null, true);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::shared, $key);
-			++$this->next_guard;
+			$this->guard_owner_slot($key);
 		}
 		if ($key->type === 'string') {
 			$this->function->instructions[] = new lowered_string_init($key, '');
@@ -1391,8 +1387,7 @@ trait Lowered_Hashes
 		}
 		if (in_array($out->type, ['shared', 'weak'], true) && !$borrow) {
 			$this->function->instructions[] = new lowered_owner_write($out, owner_opcode::empty, null, null, true);
-			$this->function->instructions[] = new lowered_cleanup_local(builtin_drop::from($out->type), $out);
-			++$this->next_guard;
+			$this->guard_owner_slot($out);
 		}
 		if (!$borrow && ($nested_element !== null || $out->type === 'vector' || $out->type === 'hash_int64')) {
 			if ($out->type === 'sequence') $this->sequence_op(sequence_action::initialize, $value_type, $out);

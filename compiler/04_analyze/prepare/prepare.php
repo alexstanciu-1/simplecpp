@@ -827,7 +827,7 @@ final class Preparation
 		} elseif ($statement->target instanceof ast_field_expression && $statement->target->field_access !== null) {
 			$receiver = $statement->target->record_field_root()->field_access;
 			$proof = new Storage_Stability(storage_interval::store, $statement->target);
-			$retain = $receiver === record_access::checked_shared
+			$retain = ($proof->live & Storage_Dependency::IDENTITY)
 				&& ($before !== $this->suspension_count || !$proof->observe($statement->value)
 					|| !$proof->conversion($statement->conversion()));
 			if ($type->scalar_kind() !== null) {
@@ -3721,7 +3721,7 @@ final class Preparation
 	private function require_inline_rhs(ast_field_expression $target, ast_expression $rhs, int $conversion /** uint16 */,
 		storage_interval $interval = storage_interval::store): void
 	{
-		if (!$target->writes_inline_element()) return;
+		if (!(Storage_Dependency::field($target) & Storage_Dependency::BACKING)) return;
 		$proof = new Storage_Stability($interval, $target, $this->dependencies !== null);
 		if ($proof->observe($rhs) && $proof->conversion($conversion)) {
 			$proof->publish($this->owner, $this->dependencies);

@@ -12,6 +12,13 @@ Generic_Policy::select_compact(true);
 $source = <<<'PHS'
 struct Point {public int $x;}
 class Owner {public int $x;}
+class Rows {public vector<Point> $items;}
+function selected(Rows $rows, Owner $owner):void {
+    $owner->x=1;
+    $rows->items[0]->x=1;
+    $rows->items[0]->x+=2;
+    foreach ($rows->items as &$point) {$point->x++;}
+}
 function resets():void {
     $items vector<int>=[1];
     clean($items);
@@ -34,6 +41,7 @@ function origins(int &$first, int &$second, int $copy):void {
     $ref =& forward($alias);
     $read=function() use (&$ref):int {return $ref;};
 }
+function named():int {$x=1; $other=2; return $x;}
 function plain():int {return 1;}
 function indirect():int {$f=fn(int $v):int=>$v; return $f(1);}
 function beforeCall():int {$f=fn(int $v):int=>$v; return $f(plain());}
@@ -81,6 +89,30 @@ if ($retire->local_def() !== $owned || $retire->intent !== $owner_reset
 	|| $release->local_def() !== $owner || $release->intent !== reset_intent::release
 	|| $absence->intent !== reset_intent::absence || $reset->intent !== reset_intent::restore_default) {
 	throw new \RuntimeException('Expected distinct collection, owner and scalar reset contracts');
+}
+
+[$slot, $other, $result] = $bodies['named'];
+$named = new Storage_Stability(storage_interval::store, $result->value);
+if (!$named->effect(storage_effect::write, $other) || $named->effect(storage_effect::write, $slot)
+	|| $named->conflict !== storage_effect::write) {
+	throw new \RuntimeException('Expected a prepared name to protect its own frame slot');
+}
+
+[$direct, $interior, $update, $loop] = $bodies['selected'];
+$identity = new Storage_Stability(storage_interval::store, $direct->target);
+$store = new Storage_Stability(storage_interval::store, $interior->target);
+$modify = new Storage_Stability(storage_interval::read_modify_write, $update->target);
+$iteration = new Storage_Stability(storage_interval::iteration, $loop->value);
+$element = Storage_Dependency::BACKING | Storage_Dependency::PRESENCE | Storage_Dependency::ADDRESS;
+if ($identity->live !== Storage_Dependency::IDENTITY || $store->live !== $element
+	|| $modify->live !== ($element | Storage_Dependency::PAYLOAD) || $iteration->live !== $element) {
+	throw new \RuntimeException('Expected separate receiver, element and payload obligations');
+}
+if (!$iteration->observe($loop->body) || $iteration->observe($append) || $iteration->conflict !== storage_effect::structural_change
+	|| $identity->observe($release) || $identity->conflict !== storage_effect::release
+	|| $store->observe($replace) || $store->conflict !== storage_effect::replace
+	|| $modify->observe($absence) || $modify->conflict !== storage_effect::unknown) {
+	throw new \RuntimeException('Expected only the current iteration payload to be writable across the protected interval');
 }
 
 // Every subsequent observation is another real operation. Neither a known
