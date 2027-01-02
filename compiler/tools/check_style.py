@@ -139,14 +139,25 @@ def audit_groups(path: str, tokens: list[list], pairs: dict[int, int]) -> list[s
     return errors
 
 
+def before_declaration(tokens, pairs, index):
+    """Skip declaration modifiers and complete attribute groups, preserving PHPDoc checks."""
+    i = index - 1
+    while i >= 0:
+        if tokens[i][0] in MODIFIERS:
+            i -= 1
+        elif tokens[i][1] == ']' and tokens[pairs[i]][0] == 'T_ATTRIBUTE':
+            i = pairs[i] - 1
+        else:
+            break
+    return i
+
+
 def audit_phpdoc(path: str, tokens: list[list], pairs: dict[int, int]) -> list[str]:
     """Require IDE-facing tags for collection/resource contracts; local inference is reviewed manually."""
     errors = []
 
     def document(start: int) -> str:
-        previous = start - 1
-        while previous >= 0 and tokens[previous][0] in MODIFIERS:
-            previous -= 1
+        previous = before_declaration(tokens, pairs, start)
         return tokens[previous][1] if previous >= 0 and tokens[previous][0] == 'T_DOC_COMMENT' else ''
 
     def require(doc: str, tag: str, line: int, name: str = '') -> None:
@@ -198,7 +209,7 @@ def audit(path: str, tokens: list[list]) -> list[str]:
     ignored = set()
     start = 0
     for i, (kind, text, gap, line) in enumerate(tokens):
-        if text in ('(', '[', '{'):
+        if kind == 'T_ATTRIBUTE' or text in ('(', '[', '{'):
             stack.append(i)
             header = tokens[start:i]
             if text == '{' and any(t[0] == 'T_USE' for t in header) and not any(
@@ -229,18 +240,14 @@ def audit(path: str, tokens: list[list]) -> list[str]:
             if '\n' not in tokens[end][2]:
                 errors.append(f'{path}:{line}: named function opening brace must be on its own line')
             body_lines = {t[3] for t in tokens[end + 1:pairs[end]] if t[0] not in COMMENTS}
-            preceding = i - 1
-            while tokens[preceding][0] in MODIFIERS:
-                preceding -= 1
+            preceding = before_declaration(tokens, pairs, i)
             if len(body_lines) > 5 and (tokens[preceding][0] != 'T_DOC_COMMENT'
                                       or tokens[preceding][1] in MARKERS):
                 errors.append(f'{path}:{line}: function longer than five lines needs a purpose doc comment')
         if kind in ('T_CLASS', 'T_INTERFACE', 'T_TRAIT', 'T_ENUM'):
             if i and tokens[i - 1][1] == '::':
                 continue
-            preceding = i - 1
-            while tokens[preceding][0] in MODIFIERS:
-                preceding -= 1
+            preceding = before_declaration(tokens, pairs, i)
             if tokens[preceding][0] != 'T_DOC_COMMENT':
                 errors.append(f'{path}:{line}: type declaration needs a role doc comment')
         if kind == 'T_DOC_COMMENT' and i and '\n' not in gap and not tokens[i - 1][1].endswith('\n'):
