@@ -1117,10 +1117,10 @@ trait Scalar_Calls
 		$count = 0;
 		$last = null;
 		foreach ($site->arguments as $i => $operand) {
-			$slot = $site->named->slots[$i] ?? $i;
+			$slot = $site->formal_slot($i);
 			$parameter = $target->parameters[$slot] ?? null;
 			if ($parameter === null || $parameter->mode !== passing_mode::value) continue;
-			$type = $binding?->parameter_type($slot) ?? $parameter->type_def();
+			$type = ($binding ?? $target)->parameter_type($slot);
 			if ($this->observable_staging_copy($type)) $has_record = true;
 			if (inert_literal_argument($operand, $type, $site->conversion($i))) continue;
 			++$count;
@@ -1181,7 +1181,7 @@ trait Scalar_Calls
 				continue;
 			}
 			$this->stage_before_operand($staged_records, $args, $i, $last_effect, $operand);
-			$slot = $site->named->slots[$i] ?? $i;
+			$slot = $site->formal_slot($i);
 			$conversion = $i === $pack_slot ? value_conversion::identity : $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			if ($callback && $type === 'element' && $signature->inputs[$slot] === 'view') {
@@ -1191,7 +1191,7 @@ trait Scalar_Calls
 			}
 			$parameter = $target instanceof ast_function_declaration ? ($target->parameters[$slot] ?? null) : null;
 			$parameter_type = $rule_readers[$slot]->parameters[0] ?? ($target instanceof library_function
-				? $target->parameters[$slot] : ($binding?->parameter_type($slot) ?? $parameter?->type_def()));
+				? $target->parameters[$slot] : ($parameter ? ($binding ?? $target)->parameter_type($slot) : null));
 			if ($target instanceof library_function && $parameter_type instanceof inline_box_type_definition) {
 				$args[$slot] = $signature->inputs[$slot] === 'snapshot'
 					? $this->boxed_input($parameter_type, $operand, $conversion) : $this->reference($operand);

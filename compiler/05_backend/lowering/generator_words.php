@@ -418,7 +418,7 @@ trait Generator_Words
 		$signature = Scalar_Lowering::signature($target);
 		$args = [];
 		foreach ($e->arguments as $i => $arg) {
-			$slot = $e->named->slots[$i] ?? $i;
+			$slot = $e->formal_slot($i);
 			if ($target->parameters[$slot]->mode !== passing_mode::value || $e->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($e);
 			$args[$slot] = $this->word_expression($arg, $capture);
 		}

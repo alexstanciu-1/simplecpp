@@ -130,7 +130,7 @@ final class Scalar_Lowering
 		$authored_int_pack = false;
 		$defaults = $default_symbols = [];
 		foreach ($projected_inputs ? [] : $fn->parameters as $i => $p) {
-			$type = $binding?->parameter_type($i) ?? $p->type_def();
+			$type = ($binding ?? $fn)->parameter_type($i);
 			$integer_input = Lowered_Declarations::integer_word_storage($type);
 			if ($type instanceof generator_type_definition) {
 				$parameter_types[$i] = 'cursor_frame';

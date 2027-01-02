@@ -497,8 +497,7 @@ trait Lowered_Field_Places
 			} elseif ($reference->table_input()) {
 				$parameter = $plan->record ? $slot : 0;
 				if (is_int($parameter)) {
-					$written = isset($site->named) ? array_search($parameter, $site->named->slots, true) : $parameter;
-					if ($written === false) throw new \LogicException('Unbound table input');
+					$written = $site->written_index($parameter) ?? throw new \LogicException('Unbound table input');
 					$policy = $this->table_policy($site->arguments[$written]);
 				} else $policy = $this->function->signature->shared->record->tables[$parameter];
 				$providers[] = $kind === generic_projection::table ? $policy : "entry_$policy";
@@ -528,14 +527,14 @@ trait Lowered_Field_Places
 		if ($receiver !== null) $ordered['this'] = $receiver;
 		elseif ($site->receiver) $ordered['this'] = $this->field_source($site->receiver);
 		foreach ($site->arguments as $i => $argument) {
-			$slot = $site->named->slots[$i] ?? $i;
+			$slot = $site->formal_slot($i);
 			if (isset($saved[$i])) {
 				$ordered[$slot] = $saved[$i];
 				continue;
 			}
 			$this->stage_before_operand($staged_records, $ordered, $i, $last_effect, $argument);
 			$parameter = $owner->parameters[$slot];
-			$input = $fn instanceof generic_call_binding ? $fn->parameter_type($slot) : $fn->parameters[$slot]->type_def();
+			$input = $fn->parameter_type($slot);
 			if ($plan->record?->ordinary_input($slot)) {
 				$ordered[$slot] = $this->capture_ordinary_input($staged_records, $slot, $input,
 					$parameter->mode, $argument, $site->conversion($i), $last_effect);
@@ -621,7 +620,7 @@ trait Lowered_Field_Places
 			ksort($ordered);
 			$inputs = array_values($ordered);
 		}
-		$signature = $ordinary ?? new scalar_signature($plan->name, array_fill(0, count($inputs), 'view'), null, $to === null, output: $to?->type ?? 'i64');
+		$signature = $ordinary ?? new scalar_signature($plan->name, Scalar_Lowering::input_views($plan), null, $to === null, output: $to?->type ?? 'i64');
 		if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
 		$signature->forward_providers($plan, $providers);
 		if ($plan->record) $signature->map_formals(count($owner->parameters));

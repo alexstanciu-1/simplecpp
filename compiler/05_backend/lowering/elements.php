@@ -440,7 +440,8 @@ trait Lowered_Elements
 	/** Forward the actual write policy without reevaluating a named argument. */
 	private function argument_destination(ast_call_expression $site, int $index /** uint32 */): string
 	{
-		$argument = $site->arguments[isset($site->named) ? array_search($index, $site->named->slots, true) : $index];
+		$written = $site->written_index($index) ?? throw new \LogicException('Unbound destination input');
+		$argument = $site->arguments[$written];
 		$local = $argument instanceof ast_name_expression ? $argument->local_binding() : null;
 		$source = $local ? $this->destination_provider($local) : null;
 		return $source ?? $this->iteration_destination($local) ?? $this->element_descriptor($argument->type_def());

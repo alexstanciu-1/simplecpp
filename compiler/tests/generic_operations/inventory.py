@@ -44,7 +44,7 @@ anchors = {
     'summary.initializer': 'demand_kind::initializer, $declaration)',
     'summary.literal': '$literal->publish_inputs()',
     'summary.handlers': 'if ($s->suspending_handlers)',
-    'summary.ordinary_argument': "record_projection::fixed_reference($fn->parameters[$slot]) === 'ordinary'",
+    'summary.ordinary_argument': "record_projection::fixed_reference($formal) === 'ordinary'",
     'summary.ordinary_write': '$this->record && $p->ordinary_storage()',
     'record.fixed_input': "$fixed === 'closed' || $fixed === 'ordinary'",
     'lowering.ordinary_argument': '->capture_ordinary_input(',

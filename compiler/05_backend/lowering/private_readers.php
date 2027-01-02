@@ -57,15 +57,13 @@ final class Lowered_Private_Readers
 	public static function operands(ast_call_expression $site, ast_function_declaration $fn): ?array
 	{
 		if (!$site->has_direct_signature() || $site->receiver !== null || ($site->unpacked ?? false)) return null;
-		$slots = isset($site->named) ? array_slice($site->named->slots, 0, count($site->arguments)) : array_keys($site->arguments);
-		$positions = array_flip($slots);
-		$collection = $positions[0] ?? null;
+		$collection = $site->written_index(0);
 		if ($collection === null) return null;
 		$argument = $site->arguments[$collection];
 		if (!self::local_read($argument, collection: true) || $site->conversion($collection) !== value_conversion::identity
 			|| $argument->type_def() !== $fn->parameters[0]->type_def()) return null;
 
-		$key = $positions[1] ?? null;
+		$key = $site->written_index(1);
 		if (isset($fn->parameters[1])) {
 			$parameter = $fn->parameters[1];
 			$value = $key === null ? $parameter->default_value : $site->arguments[$key];

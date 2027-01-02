@@ -104,7 +104,7 @@ trait Lowered_Weak_Identity
 			$table = $this->collection_place($site->receiver);
 			$operands = [];
 			foreach ($site->arguments as $written => $argument) {
-				$position = $site->named->slots[$written] ?? $written;
+				$position = $site->formal_slot($written);
 				$conversion = $site->conversion($position + 1);
 				$operands[$position] = match (true) {
 					$position === 0, $type->value_binding() === weak_value_binding::owner => $this->owner_snapshot(builtin_drop::shared, $argument, $conversion),

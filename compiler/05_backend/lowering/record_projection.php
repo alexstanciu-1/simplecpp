@@ -1090,7 +1090,7 @@ final class record_projection
 
 	private static function input(ast_function_declaration|generic_call_binding $header, int|string $slot): type_definition
 	{
-		if (is_int($slot)) return $header instanceof generic_call_binding ? $header->parameter_type($slot) : $header->parameters[$slot]->type_def();
+		if (is_int($slot)) return $header->parameter_type($slot);
 		$receiver = $header instanceof generic_call_binding ? $header->receiver->declaration : $header->parent;
 		return $receiver->fields[$slot]->type_def();
 	}

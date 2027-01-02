@@ -33,7 +33,7 @@ trait Call_Requirements
 		if (count($value->arguments) !== count($parameters)) return Generic_Routes::decline($value, 'element.storage_arity', __METHOD__, __LINE__);
 		// An open owner needs a complete acquisition even when the result is a fixed word.
 		foreach ($value->arguments as $i => $argument) {
-			$j = $value->named->slots[$i] ?? $i;
+			$j = $value->formal_slot($i);
 			if ($parameters[$j]->mode !== passing_mode::value || !Physical_Storage::owner_offsets($argument->type_def())) continue;
 			if (!$this->collection && !$this->vector_output && !self::local_storage($argument->type_def()))
 				$this->require_projection();
@@ -42,7 +42,7 @@ trait Call_Requirements
 		}
 		$inputs = [];
 		foreach ($value->arguments as $i => $argument) {
-			$j = $value->named->slots[$i] ?? $i;
+			$j = $value->formal_slot($i);
 			if ($call->closed() || ($parameters[$j]->mode === passing_mode::value && Physical_Storage::direct_field_word($parameters[$j]->type_def())
 				&& $argument->type_def() === $parameters[$j]->type_def() && $value->conversion($i) === value_conversion::identity)) {
 				if (!$this->input($argument)) return false;
@@ -180,7 +180,7 @@ trait Call_Requirements
 			&& ($type = $binding->type_def()) instanceof lexical_callable_source && ($entry = $type->saved_initializer($binding))?->entry_providers) {
 			$signature = $type->invocation_signature();
 			foreach ($value->arguments as $i => $argument) {
-				$slot = $value->named->slots[$i] ?? $i;
+				$slot = $value->formal_slot($i);
 				if ($provider = $entry->entry_providers[$slot] ?? null) {
 					$mode = $signature->input_mode($slot);
 					if ($mode === passing_mode::value && $provider->integer() && $value->conversion($i) === value_conversion::integer_checked) {
@@ -260,28 +260,28 @@ trait Call_Requirements
 			&& count($value->arguments) === 1 && $this->element instanceof generic_parameter_type
 			&& $this->element->promises(Generic_Capabilities::INTEGER);
 		foreach ($value->arguments as $i => $argument) {
-			$slot = $value->named->slots[$i] ?? $i;
+			$slot = $value->formal_slot($i);
 			$type = $target->parameter_type($slot);
+			$mode = $fn->parameters[$slot]->mode;
 			$local = $argument instanceof ast_name_expression ? $argument->local_binding() : null;
 			$parameter = $local instanceof ast_parameter_declaration;
 			if ($parameter && $type instanceof pointer_callable_source && $type->matches($argument->type_def())
 				&& $value->conversion($i) === value_conversion::identity) continue;
 			if ($type !== $argument->type_def() || $value->conversion($i) !== value_conversion::identity)
 				return Generic_Routes::decline($argument, 'element.argument_conversion', __METHOD__, __LINE__);
-			if ($direct_integer && $type === $this->element && $fn->parameters[$slot]->mode === passing_mode::value) {
+			if ($direct_integer && $type === $this->element && $mode === passing_mode::value) {
 				$source = $argument instanceof ast_ownership_expression && $argument->transfer === move_postcondition::unavailable
 					? $argument->operand : $argument;
 				// With one argument there is no later call-site effect to snapshot around.
 				if ($source instanceof ast_name_expression && $this->input($source)) continue;
 			}
 			if ($forward && $type === $this->collection) {
-				$mode = $fn->parameters[$slot]->mode;
 				if (!$this->receiver_name($argument) || ($mode !== passing_mode::readonly_reference
 					&& $mode !== passing_mode::reference))
 					return Generic_Routes::decline($argument, 'element.forward_receiver', __METHOD__, __LINE__);
 				continue;
 			}
-			if ($fn->parameters[$slot]->mode === passing_mode::reference) {
+			if ($mode === passing_mode::reference) {
 				$private = $local instanceof ast_local_declaration;
 				if (!$this->collection && Physical_Storage::direct_field_word($type) && record_projection::fixed_reference($fn->parameters[$slot]) !== null
 					&& ($private || ($parameter && $local->mode === passing_mode::value))) continue;
@@ -293,19 +293,19 @@ trait Call_Requirements
 			}
 			if (!$forward && $type !== $this->element && $type instanceof generic_parameter_type
 				&& $parameter
-				&& $fn->parameters[$slot]->mode === passing_mode::readonly_reference) continue;
+				&& $mode === passing_mode::readonly_reference) continue;
 			if ($forward && ($this->collection instanceof buffer_type_definition || native_index_layout::of($this->collection) === native_index_layout::dense)
 				&& $fn->parameters[$slot]->type_def() === $type && $type->signed_word_scalar()
-				&& $fn->parameters[$slot]->mode === passing_mode::value && $this->index($argument)) continue;
+				&& $mode === passing_mode::value && $this->index($argument)) continue;
 			// A fixed control argument has no element descriptor, including on recursive edges.
 			if (!$this->collection && Physical_Storage::direct_field_word($type) && $fn->parameters[$slot]->type_def() === $type
-				&& $fn->parameters[$slot]->mode === passing_mode::value) {
+				&& $mode === passing_mode::value) {
 				if (!$this->input($argument)) return false;
 				continue;
 			}
 			if ($type === $forwarded_key) {
 				if (!$this->index($argument)) return Generic_Routes::decline($argument, 'element.forward_key', __METHOD__, __LINE__);
-				if ($fn->parameters[$slot]->mode === passing_mode::value) $this->key_snapshot = true;
+				if ($mode === passing_mode::value) $this->key_snapshot = true;
 			} else {
 				if ($type !== $this->element && self::has_callback($fn) && $type instanceof generic_parameter_type
 					&& $parameter
@@ -316,7 +316,7 @@ trait Call_Requirements
 					if (!$this->input($argument)) return false;
 				}
 			}
-			if ($fn->parameters[$slot]->mode === passing_mode::value && $type instanceof generic_parameter_type) {
+			if ($mode === passing_mode::value && $type instanceof generic_parameter_type) {
 				$position = Physical_Storage::binding_position($type, $this->binders);
 				if (is_int($position)) $this->relay($position);
 			}
@@ -345,13 +345,14 @@ trait Call_Requirements
 				if (!$this->record->owner($type, $this->binders)) return Generic_Routes::decline($value, 'element.receiver_owner', __METHOD__, __LINE__);
 				$this->scratch->reserve(count($type->declaration->fields));
 			}
+			$fn = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target;
 			$forward = false;
 			$container = null;
 			$tables = [];
 			if ($this->collection) {
 				foreach ($call->arguments as $i => $argument) {
-					$slot = $call->named->slots[$i] ?? $i;
-					$param = $target instanceof generic_call_binding ? $target->parameter_type($slot) : $target->parameters[$slot]->type_def();
+					$slot = $call->formal_slot($i);
+					$param = $target->parameter_type($slot);
 					if ($param !== $argument->type_def() || !$this->receiver_name($argument)) continue;
 					$forward = true;
 					$container = native_index_layout::of($param) === native_index_layout::table ? $param : null;
@@ -377,34 +378,35 @@ trait Call_Requirements
 			$split = $row = false;
 			if ($value instanceof ast_call_expression) {
 				$this->record->field_use($arg, $this->binders);
-				$fn = $target instanceof generic_call_binding ? $target->generic_family->declaration() : $target;
-				$slot = $call->named->slots[$i] ?? $i;
-				if (record_projection::fixed_reference($fn->parameters[$slot]) === 'ordinary') {
+				$slot = $call->formal_slot($i);
+				$formal = $fn->parameters[$slot];
+				$mode = $formal->mode;
+				if (record_projection::fixed_reference($formal) === 'ordinary') {
 					if (!$this->delivery($arg)) return false;
 					continue;
 				}
 				// An open adapter is already bound by the caller. Only forward an exact input frame.
-				if ($fn->parameters[$slot]->type_def() instanceof callback_type_definition) {
+				if ($formal->type_def() instanceof callback_type_definition) {
 					if (!$arg instanceof ast_name_expression || !$arg->local_binding() instanceof ast_parameter_declaration
 						|| !Generic_Capabilities::symbolic($arg->type_def()) || $call->conversion($i) !== value_conversion::identity)
 						return Generic_Routes::decline($arg, 'element.callback_argument', __METHOD__, __LINE__);
 					continue;
 				}
-				if ($fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof generic_parameter_type) {
+				if ($mode === passing_mode::value && $arg->type_def() instanceof generic_parameter_type) {
 					$position = Physical_Storage::binding_position($arg->type_def(), $this->binders);
 					if ($position === null) return Generic_Routes::decline($arg, 'element.argument_binding', __METHOD__, __LINE__);
 					$this->record->snapshot($position);
 				}
 				if (Collection_Roles::mask($arg->type_def()) && Collection_Roles::mask($call->type_def())
-					&& $fn->parameters[$slot]->mode !== passing_mode::value) {
+					&& $mode !== passing_mode::value) {
 					if (!$arg instanceof ast_name_expression) return Generic_Routes::decline($arg, 'element.borrowed_owner', __METHOD__, __LINE__);
 					if (($input = $arg->local_binding()) instanceof ast_parameter_declaration) $this->record->read_owner($input);
 				}
 				// A whole local owner and an acquired row have contiguous storage. Independent field places do not.
 				$whole = false;
-				if ($arg->type_def() instanceof record_type_definition && $fn->parameters[$slot]->type_def() instanceof generic_parameter_type) {
+				if ($arg->type_def() instanceof record_type_definition && $formal->type_def() instanceof generic_parameter_type) {
 					$local = $arg instanceof ast_name_expression ? $arg->local_binding() : null;
-					$copy = $fn->parameters[$slot]->mode === passing_mode::value;
+					$copy = $mode === passing_mode::value;
 					$whole = ($local instanceof ast_local_declaration && !$local->ordinary_storage
 						&& (isset($this->row_snapshots[$local->storage_id()]) || Physical_Storage::owner_offsets($arg->type_def())))
 						|| ($copy && record_projection::whole_row($arg))
@@ -420,7 +422,7 @@ trait Call_Requirements
 				}
 				if (!$whole && !$this->row_delivery($arg)) return false;
 				// An owning call needs a whole snapshot. Independent addresses alone cannot supply it.
-				if (!$whole && $fn->parameters[$slot]->mode === passing_mode::value && $arg->type_def() instanceof record_type_definition) {
+				if (!$whole && $mode === passing_mode::value && $arg->type_def() instanceof record_type_definition) {
 					if (Physical_Storage::owner_offsets($arg->type_def())) {
 						if ($call->conversion($i) !== value_conversion::identity || !$this->owner_argument($arg, $arg->type_def()))
 							return Generic_Routes::decline($arg, 'element.owning_argument', __METHOD__, __LINE__);
@@ -428,12 +430,12 @@ trait Call_Requirements
 					}
 					$split = !record_projection::whole_row($arg);
 				}
-				if ($fn->parameters[$slot]->mode === passing_mode::reference && $arg instanceof ast_field_expression
+				if ($mode === passing_mode::reference && $arg instanceof ast_field_expression
 					&& $arg->receiver instanceof ast_this_expression) $this->record->write_receiver();
-				if ($fn->parameters[$slot]->mode === passing_mode::reference && $arg->type_def() instanceof generic_parameter_type
+				if ($mode === passing_mode::reference && $arg->type_def() instanceof generic_parameter_type
 					&& $arg instanceof ast_name_expression && $arg->local_binding() instanceof ast_parameter_declaration)
 					$this->write_parameter($arg->local_binding());
-				if ($fn->parameters[$slot]->mode === passing_mode::value && $arg instanceof ast_ownership_expression
+				if ($mode === passing_mode::value && $arg instanceof ast_ownership_expression
 					&& $arg->transfer === move_postcondition::unavailable && $arg->type_def() instanceof generic_parameter_type
 					&& $arg->type_def()->promises(Generic_Capabilities::INTEGER)) $arg = $arg->operand;
 			}

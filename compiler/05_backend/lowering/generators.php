@@ -1107,7 +1107,7 @@ final class lowered_generator
 		foreach ($call->arguments as $written => $argument) {
 			if (!$argument instanceof ast_ownership_expression || $argument->transfer !== move_postcondition::empty_owner
 				|| !$argument->operand instanceof ast_name_expression || $argument->operand->local_binding() !== $capture) continue;
-			$index = $call->named->slots[$written] ?? $written;
+			$index = $call->formal_slot($written);
 			$owner = $callee->parameters[$index];
 			$suffix = $callee->parameters[1 - $index];
 			return $owner->mode === passing_mode::value && $owner->type_def() === $capture->type_def()

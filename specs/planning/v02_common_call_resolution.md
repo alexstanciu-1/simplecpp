@@ -67,3 +67,7 @@ Moved value, reference and pack binding into Preparation_Arguments. Inference, p
 ### C02.4 Share published and authored argument preparation
 
 Fixed published signatures and source declarations now supply input type and accepted arity. Contextual preparation shares callback and expression-use rules. Provider-specific overloads, retained slots and synthetic receivers keep their own checks. Named str_repeat and its missing-argument diagnostic passed in all three modes. Focused constructor, lambda, source variadic and typed callback checks passed. Variadic typed callbacks remain restricted at type resolution as on the baseline.
+
+### C02.5 Reuse prepared formal slots and mapped physical views
+
+Sixteen lowering files now consume shared slot or parameter queries. The definition and forwarded signature use the same validated view count. Constructor default tails and whole-field lists still use the full permutation. Named methods, inferred inputs, a shared relay and all baseline checks passed. Extended the inventory phase grammar to admit the eight C02 steps.

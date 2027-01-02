@@ -152,7 +152,7 @@ trait Generator_Records
 		if (count($constructor->parameters) !== count($source->arguments)) Scalar_Lowering::unsupported($source);
 		$arguments = [];
 		foreach ($source->arguments as $i => $argument) {
-			$slot = $source->named->slots[$i] ?? $i;
+			$slot = $source->formal_slot($i);
 			$p = $constructor->parameters[$slot];
 			if (!$p->type_def()->signed_word_scalar() || $p->mode !== passing_mode::value
 				|| $source->conversion($i) !== value_conversion::identity) Scalar_Lowering::unsupported($argument);

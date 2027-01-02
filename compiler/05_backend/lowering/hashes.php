@@ -468,7 +468,7 @@ trait Lowered_Hashes
 		$operands = $call->runtime_operands($fn);
 		$args = [];
 		foreach ($operands as $i => $operand) {
-			$parameter = $call->named->slots[$i] ?? $i;
+			$parameter = $call->formal_slot($i);
 			if ($parameter === 0) {
 				$table = $this->hash_lookup_receiver($operand);
 				$args[0] = new lowered_runtime_argument(substr($fn->parameters[0]->cpp_type(), strlen('scpp::')), $table);

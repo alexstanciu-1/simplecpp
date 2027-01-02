@@ -764,7 +764,7 @@ trait Lowered_Sequences
 	private function record_transform_operands(ast_call_expression $site, int $source_index): array
 	{
 		foreach ($site->arguments as $i => $argument) {
-			if (($site->named->slots[$i] ?? $i) !== $source_index) {
+			if ($site->formal_slot($i) !== $source_index) {
 				$callback = $this->transform_closure($argument) ?? Scalar_Lowering::unsupported($argument);
 			} elseif ($argument instanceof ast_field_expression && Resolved_Value::storage_mode($argument->receiver->type_def()) === value_storage_mode::shared) {
 				$source = $this->record_field_place($argument, retain_shared: true);

@@ -326,7 +326,7 @@ trait Lowered_Runtime_Calls
 	private static function reader_borrow(ast_call_expression|ast_new_expression $site, int $written /** uint32 */): bool
 	{
 		return $site instanceof ast_call_expression && ($site->stable_reads & (1 << $written)) !== 0
-			&& $site->runtime_binding()->is_const_reference($site->named->slots[$written] ?? $written);
+			&& $site->runtime_binding()->is_const_reference($site->formal_slot($written));
 	}
 
 	/** Complete the checked conversion, or snapshot an earlier borrow, before later operands run. */
@@ -397,7 +397,7 @@ trait Lowered_Runtime_Calls
 		}
 		$operands = $site instanceof ast_call_expression ? $site->runtime_operands($fn) : $site->arguments;
 		foreach ($operands as $i => $argument) {
-			$slot = $site->named->slots[$i] ?? $i;
+			$slot = $site->formal_slot($i);
 			if (!isset($fn->parameters[$slot]) || $slot >= count($operands)) return null;
 			$type = $fn->parameters[$slot];
 			if ($fn instanceof regex_callback_function && native_index_layout::of($type) === native_index_layout::table && $type->collection_element() === $fn->callback && $site->conversion($i) === value_conversion::identity) continue;
@@ -539,7 +539,7 @@ trait Lowered_Runtime_Calls
 		$args = [];
 		$operands = $site instanceof ast_call_expression ? $site->runtime_operands($fn) : $site->arguments;
 		foreach ($operands as $i => $argument) {
-			$slot = $site->named->slots[$i] ?? $i;
+			$slot = $site->formal_slot($i);
 			$type = $fn->parameters[$slot];
 			if ($slot === 0 && $fn->service_name === 'filesystem-scan-bridge' && $type instanceof record_type_definition) {
 				$prefix = $this->collection_prefix($this->reference($argument), $type);

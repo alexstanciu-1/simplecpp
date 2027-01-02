@@ -327,7 +327,7 @@ trait Lowered_Records
 		$construction = $call ?? $source;
 		$fields = $call === null ? array_values($type->declaration->fields) : $type->declaration->data_constructor->parameters;
 		foreach ($construction->arguments as $i => $argument) {
-			$slot = $construction->named->slots[$i] ?? $i;
+			$slot = $construction->formal_slot($i);
 			$field = $fields[$slot];
 			$field_type = $field->type_def();
 			$storage = $this->function->layouts['r_' . Lowered_Declarations::symbol($field->parent->name())]->fields[$field->short_name] ?? null;
