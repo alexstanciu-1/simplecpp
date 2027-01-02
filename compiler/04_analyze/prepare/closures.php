@@ -106,8 +106,6 @@ trait Preparation_Closures
 			$conversion = $capture->by_reference ? value_conversion::identity : $this->prepare_local_initialization($capture, $capture_type);
 			$capture->settle_type($capture_type, constant_evaluation::unavailable, true, $conversion);
 			$this->demands?->record(demand_kind::capture, $capture);
-			$capture->bind_provider($origin instanceof ast_closure_capture ? $origin->provider
-				: $this->requirements?->capture_provider($capture_type));
 			if ($capture->by_reference) {
 				// Different capture names can borrow the same slot through local aliases.
 				$this->require_collection_available($capture, $origin);
@@ -134,18 +132,6 @@ trait Preparation_Closures
 		// A lexical body contributes call edges to its enclosing shared definition.
 		$scope->demands = $this->demands;
 		$this->demands?->record(demand_kind::lambda_entry, $lambda);
-		$entry = [];
-		if ($this->requirements) {
-			foreach ($inputs + ['result'=>$result] as $index => $type) {
-				if ($provider = $this->requirements->capture_provider($type)) $entry[$index] = $provider;
-			}
-			$lambda->bind_entry($entry);
-		}
-		$projected = $this->requirements && ($entry || array_any($lambda->captures,
-			static fn($capture) => Generic_Capabilities::symbolic($capture->type_def())));
-		if ($projected) {
-			$scope->requirements = $this->requirements;
-		}
 		$scope->regex_box_locals = $result->scalar_kind() === value_kind::string && count($inputs) === 1
 			&& $modes === [] && !$lambda->returns_reference && $variadic === null
 			&& Library_Regex_Callback::row_identity($inputs[0]) === Library_Regex_Callback::BOXED
@@ -181,15 +167,9 @@ trait Preparation_Closures
 			}
 		}
 		$this->demands?->record(demand_kind::lambda_exit, $lambda);
-		if ($projected && !$scope->requirements) {
-			$this->requirements = null;
-			$this->generic_failure ??= $scope->generic_failure;
-		}
 		$this->statement_visits += $scope->statement_visits;
 		$this->expression_visits += $scope->expression_visits;
 		$this->name_lookups += $scope->name_lookups;
-		if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->environment($lambda), $this->generic_failure))
-			$this->requirements = null;
 	}
 
 	/** Watch both missing and existing targets without inspecting their bodies. */

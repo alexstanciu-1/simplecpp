@@ -21195,7 +21195,7 @@
           "Preparation_Body::function_body",
           "context",
           {
-            "parent": 10
+            "parent": 8
           }
         ],
         [
@@ -21343,13 +21343,6 @@
         [
           "Preparation::keyed_collection",
           "typed",
-          {
-            "ast_keyed_collection_expression": 1
-          }
-        ],
-        [
-          "Preparation::literal",
-          "dispatch",
           {
             "ast_keyed_collection_expression": 1
           }
@@ -23850,7 +23843,7 @@
           "dispatch",
           {
             "ast_block": 1,
-            "ast_closure_capture": 3,
+            "ast_closure_capture": 2,
             "ast_expression": 1,
             "ast_inline_job": 1,
             "ast_local_declaration": 1
@@ -37712,17 +37705,6 @@
       "fixture": "compiler/tests/generic_operations/shared_calls.py"
     },
     {
-      "file": "compiler/03_parse/structures/functions.php",
-      "scope": "ast_call_expression::settle_callable_call",
-      "rule": "dispatch",
-      "reference": "ast_local_declaration",
-      "count": 1,
-      "category": "contract",
-      "reason": "Collect the prepared callable environment and bind closed arguments to ordinary storage.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_callbacks.py"
-    },
-    {
       "file": "compiler/03_parse/structures/blocks.php",
       "scope": "ast_produced_binding::ordinary_storage",
       "rule": "dispatch",
@@ -38472,38 +38454,6 @@
           "context",
           {
             "parent": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/statements.php",
-      "category": "contract",
-      "reason": "Publish the selected physical operation and limit scratch reuse to the declaring body.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_control.py",
-      "sites": [
-        [
-          "Preparation_Statements::sequence",
-          "context",
-          {
-            "parent": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/prepare.php",
-      "category": "producer",
-      "reason": "Publish the selected physical operation and limit scratch reuse to the declaring body.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_control.py",
-      "sites": [
-        [
-          "Preparation::require_operation",
-          "typed",
-          {
-            "ast_statement": 1
           }
         ]
       ]
@@ -40074,17 +40024,84 @@
       "fixture": "compiler/tests/generic_operations/requirements.php",
       "sites": [
         [
-          "Semantic_Requirements::legacy_input",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
           "body_demands::record",
           "typed",
           {
             "ast_node": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/demand_replay.php",
+      "category": "contract",
+      "reason": "Use the settled demand occurrence for physical delivery, distinguishing lexical captures and keyed literal inputs.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/requirements.php",
+      "sites": [
+        [
+          "Demand_Replay::apply",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "Demand_Replay::apply",
+          "dispatch",
+          {
+            "ast_closure_capture": 1
+          }
+        ],
+        [
+          "Demand_Replay::apply",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Demand_Replay::bind",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Demand_Replay::initializer",
+          "typed",
+          {
+            "ast_local_declaration": 1
+          }
+        ],
+        [
+          "Demand_Replay::literal",
+          "dispatch",
+          {
+            "ast_keyed_collection_expression": 1
+          }
+        ],
+        [
+          "Demand_Replay::literal",
+          "typed",
+          {
+            "ast_collection_literal": 1
+          }
+        ],
+        [
+          "Demand_Replay::operation",
+          "typed",
+          {
+            "ast_function_declaration": 1,
+            "ast_lambda_expression": 1,
+            "ast_node": 1
+          }
+        ],
+        [
+          "Demand_Replay::projected_entry",
+          "typed",
+          {
+            "ast_lambda_expression": 1
           }
         ]
       ]

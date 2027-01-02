@@ -145,8 +145,6 @@ final class Preparation
 	/** Guarded argument reads in the current expression, indexed by slot with the first read position. @var int[] */
 	private array $guard_reads /** array<uint32,uint32> */ = [];
 	private ?body_demands $demands = null;
-	private ?operation_requirements $requirements = null;
-	private ?string $generic_failure = null;
 	private int $statement_visits /** uint32 */ = 0;
 	private int $expression_visits /** uint32 */ = 0;
 	private int $name_lookups /** uint32 */ = 0;
@@ -190,17 +188,6 @@ final class Preparation
 	public function prepare(ast_file_node $file, entry_target $target): prepared_entry
 	{
 		return Program_Preparation::prepare('entry', ['entry' => $file], $target)->entry;
-	}
-
-	/** A missing storage convention retires the shared candidate without interrupting source checks.
-	 * Pass null where the operation has no shared representation. */
-	private function require_operation(ast_statement $statement, string $context, ?\Closure $publish): void
-	{
-		if ($publish && Generic_Routes::attempt($publish, $this->generic_failure)) return;
-		if (!$publish || $this->generic_failure === null)
-			Generic_Routes::attempt(fn() => Generic_Routes::unavailable($statement, 'element.unbound_operation',
-				__METHOD__, __LINE__, $context), $this->generic_failure);
-		$this->requirements = null;
 	}
 
 	/** Consume only the nonlocal transfers arriving at this lexical destination. */
@@ -1253,11 +1240,6 @@ final class Preparation
 		if ($declaration->type_reference !== null) self::prepare_owned_regex_captures($declaration->initializer, $type);
 		$declaration->settle_type($type, $type->evaluate_constant($conversion, $declaration->initializer), true, $conversion);
 		$this->demands?->record(demand_kind::initializer, $declaration);
-		$this->requirements?->conversion($declaration->initializer, $conversion, $type);
-		if ($this->requirements && operation_requirements::local_storage($type)) {
-			$declaration->use_ordinary_storage();
-			if ($declaration->ordinary_storage) $this->legacy_input($declaration->initializer, delivery: true);
-		}
 		$this->local_frames[count($this->local_frames) - 1][$name] = $declaration;
 		if ($deferred) $this->unavailable[$declaration->storage_id()] = unavailable_storage::uninitialized;
 		if ($declaration->initializer instanceof ast_take_expression) $this->track_take_status($declaration, $declaration->initializer);
@@ -1652,21 +1634,11 @@ final class Preparation
 		} else $this->value($element, $initializing, destination: $destination);
 	}
 
-	/** A fixed owner uses ordinary construction even if its keys or values need descriptors. */
+	/** Record the complete literal after its keys, values and conversions have settled. */
 	private function literal(ast_collection_literal $syntax, ?type_definition $type, ?string $initializing, ?ast_expression $prepared_key = null): void
 	{
 		$this->prepare_literal($syntax, $type, $initializing, $prepared_key);
 		$this->demands?->record(demand_kind::literal, $syntax);
-		if (!$this->requirements || !operation_requirements::local_storage($syntax->type_def())) return;
-		if ($syntax instanceof ast_keyed_collection_expression) {
-			foreach ($syntax->entries as $entry) {
-				$this->legacy_input($entry->key, delivery: true);
-				$this->legacy_input($entry->value, delivery: true);
-			}
-		} else {
-			foreach ($syntax->elements as $element) $this->legacy_input($element, delivery: true);
-		}
-		if ($this->requirements) $syntax->publish_inputs();
 	}
 
 	/** Resolve a contextual construction target before applying PHP/JS defaults. */
@@ -3130,7 +3102,6 @@ final class Preparation
 		if ($prepared !== null) $this->require_inferred_arguments($call, $template, $arguments[0], $from_vector);
 		$call->settle_function($target, $conversions);
 		$this->demands?->record(demand_kind::owner_result, $call);
-		$this->requirements?->owner_use($call->type_def());
 	}
 
 	/** Prepare the first argument independently so binding can reuse the same expression facts. */

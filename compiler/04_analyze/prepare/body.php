@@ -54,11 +54,7 @@ trait Preparation_Body
 			throw new diagnostic_group($errors);
 		}
 		$generic = $syntax->parent->is_symbolic_generic();
-		if ($generic) {
-			require_once __DIR__ . '/shared_generics.php';
-			$this->demands = new body_demands();
-			$this->requirements = Generic_Routes::attempt(static fn() => operation_requirements::begin($syntax->parent), $this->generic_failure);
-		}
+		if ($generic) $this->demands = new body_demands();
 		try {
 			if ($syntax->lexical_root()->type_availability->byte_operations) $this->observation_calls = [];
 			$this->body($syntax->statements, $syntax->source(),
@@ -77,8 +73,6 @@ trait Preparation_Body
 		} finally {
 			$demands = $this->demands;
 			$this->demands = null;
-			$contract = $this->requirements;
-			$this->requirements = null;
 			$this->bound_slots = null;
 			$this->position_indexes = [];
 			$this->observation_calls = null;
@@ -89,13 +83,12 @@ trait Preparation_Body
 		}
 		Scoped_Byte_View::prepare($syntax);
 		Last_Use_Transfer::prepare($syntax);
-		if ($generic) {
-			$summary = $contract ? Generic_Routes::attempt(static fn() => $contract->summary($syntax->parent), $this->generic_failure) : null;
-			$syntax->parent->summarize_generic($summary, $this->generic_failure);
-		}
-		// Complete pending work only after the last occurrence and its requirements have settled.
 		$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
 			$target, $demands);
+		if ($generic) {
+			require_once __DIR__ . '/../../05_backend/lowering/demand_replay.php';
+			Demand_Replay::bind($syntax->parent, $syntax->demands());
+		}
 	}
 
 	/**

@@ -617,12 +617,19 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	}
 
 	/** @param int[] $conversions */
-	public function settle_callable_call(?ast_local_binding $parameter, callback_type_definition $signature, array $conversions /** list<uint16> */, bool $ordinary = false): void
+	public function settle_callable_call(?ast_local_binding $parameter, callback_type_definition $signature, array $conversions /** list<uint16> */): void
 	{
 		$this->settle_value($signature->result, null);
 		$this->function_symbol = $parameter;
-		$this->ordinary_dispatch = $ordinary || ($parameter instanceof ast_local_declaration && $parameter->ordinary_storage());
+		$this->ordinary_dispatch = false;
 		$this->conversions = $conversions;
+	}
+
+	/** The local's transport is known only after its initialization demand has been bound. */
+	public function bind_callable_dispatch(): void
+	{
+		$binding = $this->callable_binding() ?? throw new \LogicException('Unsettled local callable');
+		$this->ordinary_dispatch = $binding->ordinary_storage();
 	}
 
 	public function borrow_iteration(ast_writable_element $element): void

@@ -63,3 +63,7 @@ Moved eight physical owners while retaining the existing invocation timing. Exte
 ### C01.3 Publish ordered demands with each symbolic body
 
 Recorded the same settled occurrences alongside the old collector for comparison. Publication seals the sequence, reset detaches it, and ordinary bodies allocate no sequence. The new identity and write-after-publication tests passed. Baseline visit counts, signatures, verified IR, graph edits and inventories matched.
+
+### C01.4 Bind published operations in occurrence order
+
+Removed the parallel collector and all producer-side convention calls. Lowering consumes sealed operations, including lexical boundaries, without a second syntax walk. The baseline gate and retained capture edits passed. The temporary per-body invocation moves to the joined barrier next.

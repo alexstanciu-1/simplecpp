@@ -31,7 +31,7 @@ RECEIVER = re.compile(r'(\$?\w+)(?:\[[^]]+\])?$')
 DECL = re.compile(r'^(?:(?:abstract|final) )?(?:class|enum|trait|interface) (\w+)')
 METHOD = re.compile(r'^\s*(?:(?:public|private|protected|static|final|abstract) )*function (\w+)\(')
 PROPERTY = re.compile(r'\b(?:private|public private\(set\)) \??\w+ \$(\w+)')
-PRODUCERS = {'operation_requirements', 'Signature_Requirements', 'Storage_Requirements', 'Input_Requirements', 'Call_Requirements', 'shared_scratch'}
+PRODUCERS = {'Demand_Replay', 'operation_requirements', 'Signature_Requirements', 'Storage_Requirements', 'Input_Requirements', 'Call_Requirements', 'shared_scratch'}
 PRODUCER_USE = re.compile(r'\b(?:' + '|'.join(sorted(PRODUCERS)) + r')(?:::\w+)?\b')
 DISPATCH = re.compile(r'(?:\$requirements|->requirements|\$scratch|->scratch)\??->(\w+)\(')
 STATEMENT = re.compile(r"->require_operation\(\$statement, '([^']+)', (?:null|fn\(\) => \$this->requirements->(\w+)\()")
@@ -159,6 +159,12 @@ def discover(root=ROOT):
             if scope.endswith('::publish_use'):
                 for operation in re.findall(r'\$inputs->(\w+)\(', line):
                     add('dispatch', operation)
+            if owner == 'Demand_Replay':
+                for operation in re.findall(r'\$contract->(\w+)\(', line):
+                    add('dispatch', operation)
+            if owner in preparation:
+                for demand in re.findall(r'demand_kind::(\w+)', line):
+                    add('publication', demand)
             if owner in preparation and '$contract->summary(' in line:
                 add('publication', 'summary')
             if owner in preparation or owner in PRODUCERS:

@@ -81,9 +81,7 @@ final class body_demands
 
 /**
  * Publish requirements while visiting the selected operation, preserving its exact source occurrence.
- * Stage 3. Keep ordinary facts on the prepared node. Lowering should bind unresolved providers from the
- * same occurrence, keeping the order of effects and the distinction between a borrow and a snapshot.
- * The current optional collector still chooses shared conventions. Move that decision in M04.
+ * Lowering binds providers after successful publication of the complete sequence.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::OPERATIONS)]
@@ -91,23 +89,12 @@ final class body_demands
 #[MigrationPending('M04')]
 trait Semantic_Requirements
 {
-	/** Publish a settled input once. A missing provider retires only the shared
-	 * candidate. Source checking and the independent lifetime proofs continue. */
+	/** Preserve the use even when a previous occurrence has no implementation. */
 	#[Action('publish_input')]
 	#[Consumes(Contract::SEMANTIC_FACTS)]
 	#[Produces(Contract::SEMANTIC_OPERATION)]
 	private function publish_input(ast_expression $value, bool $output = false, bool $delivery = false): void
 	{
 		$this->demands?->record($output ? demand_kind::output : ($delivery ? demand_kind::delivery : demand_kind::input), $value);
-		$this->legacy_input($value, $output, $delivery);
-	}
-
-	private function legacy_input(ast_expression $value, bool $output = false, bool $delivery = false): void
-	{
-		if (!$this->requirements) return;
-		if ($output) $this->requirements->exclude_worker();
-		if (!Generic_Routes::attempt(fn() => $delivery ? $this->requirements->delivery($value)
-			: $this->requirements->input($value), $this->generic_failure))
-			$this->requirements = null;
 	}
 }
