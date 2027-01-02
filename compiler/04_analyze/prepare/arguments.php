@@ -18,6 +18,7 @@ trait Preparation_Arguments
 	 * Stage 3. Preserve named argument order and borrow checks when binding substituted signatures.
 	 * @return int[]
 	 */
+	#[Migrated('M09')]
 	#[Action('bind_arguments')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CALL)]

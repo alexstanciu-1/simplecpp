@@ -78,7 +78,7 @@ trait Preparation_Closures
 				}
 			}
 			$parameter->settle_type($type);
-			if ($index !== $variadic && ($optional || $parameter->default_value !== null)) {
+			if ($index !== $variadic && ($optional || !$lambda->requires_fixed_argument($index))) {
 				Function_Preparation::parameter_default($parameter, $this->symbols, $this->owner, $this->dependencies);
 				$optional = true;
 			}

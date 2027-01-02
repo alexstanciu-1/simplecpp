@@ -27,6 +27,15 @@ before asking [lowering](../../05_backend/lowering/generic_planning.php) to
 settle pending demands. Validate authored read-only receiver contracts after
 this join and before requesting exports. Keep installed contracts intact.
 
+[Argument binding](arguments.php) consumes the selected declaration or
+callable signature. Ask it for arity, passing mode and fixed defaults.
+Use the binding for substituted input types. Keep conversions indexed by
+written occurrence. The invocation's `formal_slot()` maps written positions
+to parameters. Its `written_index()` excludes omitted defaults. Keep the
+complete permutation for construction and default enumeration. A published
+provider can have synthetic receiver operands. [Runtime calls](runtime_calls.php)
+select its overload before applying the common checks.
+
 ## Before moving a decision
 
 1. Trace the consumer of the fact and its invalidation watch. Retain the

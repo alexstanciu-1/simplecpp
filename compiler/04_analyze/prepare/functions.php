@@ -115,6 +115,7 @@ trait Preparation_Function_Signatures
 	 * Settle ordinary callable syntax. Trait hook type dependencies belong to the consuming record contract.
 	 * Stage 3. Resolve binder and concrete types before applying one callable admission policy.
 	 */
+	#[Migrated('M05')]
 	#[Action('function_signature')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_SIGNATURE)]
@@ -153,7 +154,7 @@ trait Preparation_Function_Signatures
 		}
 		$optional = false;
 		$first_parameter_unavailable = false;
-		foreach ($declaration->parameters as $parameter) {
+		foreach ($declaration->parameters as $index => $parameter) {
 			if ($types_only && ($parameter instanceof ast_field_parameter || !self::signature_layouts_ready($parameter->type_reference, $symbols))) {
 				if ($parameter === $declaration->parameters[0]) $first_parameter_unavailable = true;
 				continue;
@@ -293,10 +294,11 @@ trait Preparation_Function_Signatures
 				}
 				$parameter->settle_type($parameter_type);
 				if ($types_only) continue;
-				if ($declaration->generic_parameters && $parameter->effective_default() !== null && Generic_Capabilities::symbolic($parameter_type)) {
+				$has_default = !$declaration->requires_fixed_argument($index);
+				if ($declaration->generic_parameters && $has_default && Generic_Capabilities::symbolic($parameter_type)) {
 					throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Generic parameter defaults require a closed type');
 				}
-				if (($optional || $parameter->effective_default() !== null) && !($parameter->type_reference instanceof ast_variadic_type_reference)) {
+				if (($optional || $has_default) && !($parameter->type_reference instanceof ast_variadic_type_reference)) {
 					if ($parameter instanceof ast_field_parameter && $parameter->default_value === null && $field->initializer !== null) {
 						$parameter->settle_default($field->conversion);
 					} elseif ($parameter instanceof ast_field_parameter && ($parameter->default_value instanceof ast_collection_expression || $parameter->default_value instanceof ast_keyed_collection_expression)) {

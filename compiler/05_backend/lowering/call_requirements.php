@@ -149,6 +149,7 @@ trait Call_Requirements
 	 * Use the settled callable signature and argument modes to bind the call site.
 	 * Stage 3. Derive generic call edges from the same receiver and argument facts as ordinary calls.
 	 */
+	#[Migrated('M09')]
 	#[Action('call_requirements')]
 	#[Consumes(Contract::SEMANTIC_CALL)]
 	#[Produces(Contract::PHYSICAL_CALL)]

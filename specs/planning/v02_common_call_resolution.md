@@ -79,3 +79,86 @@ The original argument loop now delegates layout-specific delivery, staging and d
 ### C02.7 Bind indirect targets, callback adapters and staged rollback in lowering
 
 Lowering reserves staged storage before construction and arms cleanup after success. LLVM checks the final frame and encodes the bound target. The string relay passed all three modes. Its first failure edge released the reserved output once, while the direct return left caller output untouched. Valgrind passed. Seventeen callable edits matched fresh builds and 12 distinct modules verified. Invalid physical instructions fail before rendering. The baseline gate passed.
+
+### C02.8 Audit and qualification
+
+The inventory now records 150 verified actions and 18 pending. The six
+completed actions are function_signature, preparation call, bind_arguments,
+runtime_call, call_requirements and emission call. The original C01
+signature and module evidence stayed identical at every increment.
+The stage check covered 3,500 declarations and methods. Both dependency
+scans passed across 517 PHP units and templates, with 256 static decisions,
+174 route reasons and 1,797 live contract sites accounted for.
+
+#### Boundary review
+
+The semantic call is a view of existing occurrences. The small interfaces
+in [abstract.php](../../compiler/03_parse/structures/abstract.php) let a
+declaration supply source modes and defaults while its generic binding
+supplies substituted types. Function and lambda declaration checks use
+the same default query as callers. Preparation preserves written operand
+order, including the argument that supplied inference.
+
+```php
+$slot = $call->formal_slot($index);
+if ($variadic !== null && $slot >= $variadic) $slot = $variadic;
+$type = $inputs->parameter_type($slot);
+```
+
+[Lowering](../../compiler/05_backend/lowering/arguments.php) keeps source
+positions, physical places and extra service operands separate. The main
+argument loop shrank from about 470 lines to 178. Eleven sites share the
+element guard helper. Staged scratch must already be reserved when the
+call instruction is built.
+
+```php
+$step = new scalar_instruction($op, $result, $arguments, $callee, $indirect, $drop,
+	($op === scalar_opcode::call) && isset($this->staged_storage[$result]));
+```
+
+[LLVM calls](../../compiler/05_backend/emit_llvm_2/calls.php) consume
+`load_target` and `staged_result`. They still encode adapter addresses,
+result extraction, the failure branch and final scratch agreement.
+
+Provider restrictions remain explicit. Runtime overload selection can
+inspect a synthetic receiver and retained slot contracts before common
+argument preparation. Typed callbacks require positional arguments.
+Shared indirect calls require a qualified adapter. Narrow references
+cannot bind to wider storage. The existing diagnostic for typed variadic
+callbacks was reproduced with an integer tail on the starting SDK. This
+pass does not expand that language surface.
+
+#### Verification
+
+The local gate passed at every increment. Eleven extra focused probes
+checked arity diagnostics, variadic input, named lambda calls, published
+string calls, class construction and data fields omitted before required
+fields. Prepared access, physical ABI, provider resolution and physical
+qualification passed. Five Valgrind checks covered the traces above.
+The final local and dev002 staging manifests matched for 4,873 files
+before guide and evidence updates. On dev002 all 153 Runtime 2 SDK
+defaults passed in 16.19 seconds and 16 supplementary checks passed in
+1.60 seconds at 24 jobs. This selection excludes retired backends and
+unrelated targets.
+
+All 53 on-demand shared and storage tests passed in 221.92 seconds.
+The new matrix covers seven cases in three modes. All 16 slow defaults
+passed in isolation. Seven remained above three seconds as in C01.
+Generic policy took 3.71 seconds, projection effects 6.48, methods 6.24,
+ensure 3.89, generics 3.53, loop 4.86 and roots 4.10. No thresholds changed.
+
+Five preparation probes reported medians of 0.636–0.657 ms and a process
+peak of 21,724,888 bytes. The C01 range was 0.643–0.661 ms and 21,709,072
+bytes. These small fresh relay measurements do not establish an overall
+performance change.
+
+#### Changes since 096909f48
+
+Paired lines within zero-context hunks count as changes. Compiler tooling
+includes the two policy files. Documentation includes inventory locations.
+
+| Area | Added | Changed | Removed |
+|---|---:|---:|---:|
+| Compiler and tooling | 1,269 | 232 | 709 |
+| Tests and registration | 54 | 3 | 0 |
+| Documentation and inventories | 210 | 369 | 0 |

@@ -14,6 +14,12 @@ intrinsics and target primitives. Verify that every physical input, storage
 use and call agrees with its definition. Encode both direct and descriptor
 operations from the supplied data.
 
+[Calls](calls.php) encode the instruction's selected indirect target and
+staged result. Assert that the scratch frame agrees with the instruction.
+Release uninitialized backing on the failure edge. Publish the result on
+the success edge. [Callback adapters](descriptors.php) encode positions
+bound in lowering using the same operand encoder as ordinary calls.
+
 ## Before moving a decision
 
 1. Identify the physical decision that still occurs in emission. For

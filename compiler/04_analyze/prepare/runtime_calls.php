@@ -17,6 +17,7 @@ trait Preparation_Runtime_Calls
 	 * Validate supplied runtime arguments against their generated signature.
 	 * Stage 3. Use shared argument admission for ordinary and generic runtime targets.
 	 */
+	#[Migrated('M15')]
 	#[Action('runtime_call')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CALL)]

@@ -17,6 +17,7 @@ trait Preparation_Calls
 	 * Resolve only the published signature, then validate and convert arguments in source order.
 	 * Stage 3. Converge ordinary and generic calls on one resolved target and argument contract.
 	 */
+	#[Migrated('M09')]
 	#[Action('call')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CALL)]

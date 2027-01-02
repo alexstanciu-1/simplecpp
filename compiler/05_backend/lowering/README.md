@@ -32,6 +32,14 @@ descriptor order and result transport. [Scratch planning](scratch_frame.php)
 charges backing after cleanup proves which intervals are disjoint. A unit
 owns its global startup bodies, retirement order and inline requests.
 
+[Call requirements](call_requirements.php) and [call delivery](calls.php)
+use the prepared source permutation. [Arguments](arguments.php) captures
+written operands, handles by-value snapshots and fills defaults in physical
+order. Keep borrowed addresses live through the last callee use. Reserve
+staged output before constructing it. Arm an owner guard only after success.
+The [call instruction](scalar_ir.php) qualifies the indirect target and
+records the failure rollback obligation.
+
 ## Before moving a decision
 
 1. Compare ordinary, shared and explicitly specialized outputs and actual
