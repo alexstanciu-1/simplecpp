@@ -1460,11 +1460,17 @@ final class Preparation
 	}
 
 	/** Each checked index must expose live storage. An indexed read or a replacement alone is insufficient. */
-	private function prepare_inline_slot(ast_index_expression $entry): bool
+	private function prepare_inline_slot(ast_index_expression $entry, bool $direct_reference = false): bool
 	{
 		$element = $entry->type_def();
 		$source = $entry->receiver;
 		$type = $source->type_def();
+		// A positional word already has the reference ABI. Never widen a compact slot or lend a method result.
+		$product = Element_Provider::writable_product($element);
+		if ($direct_reference && !$product
+			&& (!$element->signed_word_scalar() || !Collection_Roles::contract($type)?->supports(collection_operation::positional))) {
+			return false;
+		}
 		$native = native_index_layout::of($type) !== null;
 		if (!Collection_Roles::inline_write($type, $element, $entry->root()->type_availability)) {
 			if ($native || !Collection_Roles::standard($type, 0)) return false;
@@ -1475,7 +1481,7 @@ final class Preparation
 			if (!$projection || $projection->element !== $element) return false;
 			if ($projection->keys !== null) $this->prepare_projection($entry);
 		}
-		if (native_index_layout::of($element) !== native_index_layout::dense && !Element_Provider::writable_product($element)) {
+		if (!$direct_reference && !$product && native_index_layout::of($element) !== native_index_layout::dense) {
 			throw new diagnostic($entry->source(), $entry->byte_start(), 'Indexed field write requires an addressable inline struct with stable lifetime');
 		}
 		Readonly_Access::write($source, true);
@@ -2923,9 +2929,9 @@ final class Preparation
 			$field = Readonly_Access::field($argument);
 			if ($field->storage_type() !== $type || $field->type_def() !== $type || !Element_Provider::writable_leaf($type)
 				|| !Physical_Storage::exact_field_address($type)) return false;
-		} elseif (!$argument instanceof ast_index_expression || !Element_Provider::writable_product($type)) return false;
+		} elseif (!$argument instanceof ast_index_expression) return false;
 		if ($argument->type_def() !== $type) return false;
-		if ($base instanceof ast_index_expression && !$this->prepare_inline_slot($base)) return false;
+		if ($base instanceof ast_index_expression && !$this->prepare_inline_slot($base, direct_reference: $base === $argument)) return false;
 		if (!$readonly) Readonly_Access::write($argument, borrow: $live);
 		if ($argument instanceof ast_field_expression) {
 			$argument->prepare_call_borrow();

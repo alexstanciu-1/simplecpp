@@ -124,3 +124,9 @@ The two-to-100 call edit retained both generic publications. A bad body edit fol
 A concrete bridge had a signature but its shared family owned the prepared body. Projection validation now follows that binding. Scalar assignments and updates consult the current proof's conditional scalar assumptions. F2 and F2Assign each stored 11 in ordinary, shared and explicit modes. The latter uses Element and derives scalar evidence from the actual binding. The family check still conservatively requires every binder to be scalar, including an unused managed binder. Keep B01 open for this case.
 
 The F2 edit fixture matched fresh compilation through unsafe replacement, restoration, deletion and repair in each mode. The strict expression and type scans, stage composition, storage observers, retirement inventory and 60-signature baseline passed. The retirement inventory now recognizes Phase B identifiers and accounts for the B00 publication probe.
+
+## BP01.2 · Direct positional borrows
+
+prepare_inline_slot now checks the provider once for the selected slot. Direct signed machine-word positional elements use the existing scoped-element delivery when the collection grants live access and replacement. The formal and actual types must match. No widened temporary or copy-back is involved. Keyed scalar slots and compact widths still need separate evidence of compatible live addresses.
+
+F5 stored 11 in all three modes. indexed.py observed K11|Kstop12|20 in each mode, including one key evaluation per call and visible mutation after throw. A later alias clear, a second writable collection argument and an incompatible narrow slot all failed check and build. opt-18, both strict scans, stage and storage inventories, retirement and the signature controls passed.
