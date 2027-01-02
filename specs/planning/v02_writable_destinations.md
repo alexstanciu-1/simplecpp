@@ -1,0 +1,53 @@
+# C04 Writable destinations, ownership and lifetime
+
+Doc Status: planning
+
+Baseline 993defacb on codex/compiler-stage-skeleton. PHS with Runtime 2
+and LLVM 2. Preserve ordinary, shared and explicit compilation, C01 settlement,
+C02 argument maps and C03 expression uses. Reuse prepared occurrences and
+existing physical places. Keep source diagnostics in preparation, physical
+decisions in lowering and translation and consistency checks in emission.
+
+## Sequence and ownership
+
+A owns compiler/04_analyze/prepare, B owns compiler/05_backend/lowering
+and C owns compiler/05_backend/emit_llvm_2. Integration owns wiring,
+regressions, cross-stage review and one verified commit per increment.
+Consolidate existing mechanisms before moving decisions within each step.
+
+| Step | A | B | C | Gate |
+|---|---|---|---|---|
+| C04.1 | Inventory destination.php, assignments.php, storage_stability.php and borrowing.php | Trace destinations.php, assignments.php, field_places.php and selection.php | Trace mutation.php, ownership.php, cleanup.php and storage.php | Register shared_destinations.py, compare modes, definitions, effects, diagnostics and verified IR |
+| C04.2 | storage_origin.php, prepare.php and existing AST binding helpers | destinations.php and field_places.php | storage.php and verification.php | Distinguish frame slots, aliases, captures, fields, indices and writable iteration, validate storage identities |
+| C04.3 | storage_dependency.php, storage_stability.php, storage_effects.php and iteration_observation.php | physical_value.php and cleanup.php | ownership.php and cleanup.php | Protect identity, backing, presence, address and payload through nested selectors and invalidating RHS effects |
+| C04.4 | arguments.php, borrowing.php, called_methods.php, storage_stability.php and incremental.php | arguments.php, calls.php and delivery.php | calls.php, signatures.php and cleanup.php | Formal-relative effects, later arguments, escapes and body edits with compiler/compiler/dependencies.php, retained vs fresh recovery |
+| C04.5 | semantic_destination.php, assignments.php, selection.php and expressions.php | physical_selection.php, destinations.php, selection.php, selectors.php and field_places.php | instructions.php, mutation.php and verification.php | Nested lazy selections, writable results and selectors evaluated once |
+| C04.6 | assignments.php, operators.php, conversions.php and ownership.php | physical_destination.php, assignments.php, collections.php, element_collections.php, hashes.php and records.php | mutation.php, managed.php and ownership.php | Common read, borrow, construct and commit for updates, snapshots, missing keys and explicit insertion |
+| C04.7 | ownership.php, transfer.php, construction.php and borrowing.php | cleanup.php, exact_ownership.php, stored_value.php, scratch.php and scratch_frame.php | cleanup.php, ownership.php, storage.php and renderer.php | Rollback, self-assignment, destructor re-entry, finally cancellation, scratch limits and Valgrind |
+| C04.8 | Reconcile semantic classifiers | Remove redundant routes | Verify encoding boundaries | Stage and dependency audits, C01–03 controls, signature comparisons, shared and storage matrices, measurements and default suite at 24 jobs on dev002 |
+
+Keep checks focused and local through C04.7. Preserve genuine borrow and
+capability restrictions. Retaining a shared object protects its identity,
+without guaranteeing stability of its collection backing. Never repair an
+invalidated interior borrow by reselecting a key. Leave collection provider
+redesign to C05.
+
+## C04.1 baseline
+
+Preparation's Destination_Plan is a terminal append optimization. The actual
+write checks span assignments.php and prepare.php. Reference captures share
+provenance with their source, while the current frame still owns its binding.
+Storage_Stability retains the first conflict and successful call watches.
+
+Four lowered_owner_member constructions repeat row offset projection.
+selected_reference, selected_mutation and selected_snapshot repeat selection
+tests. Preserve staged rollback and distinguish replacement from a live borrow.
+LLVM descriptors.php chooses commit behavior, cleanup.php interprets some
+physical ownership facts and storage.php can conflate missing descriptor
+metadata with an explicit null. Static slots may omit forwarding. Resumable writes in generators.php select ownership separately. Dense compaction in mutation.php belongs to C05.
+
+Nine focused comparisons passed. The managed inline field printed IRlive|4,
+the keyed post-increment printed K2|3 and the alias invalidation failed during
+preparation without IR in each mode. Verified successful modules and actual
+definition counts. Stage, dependency, signature, retained graph, visit count
+and Unit IR controls matched C03.
