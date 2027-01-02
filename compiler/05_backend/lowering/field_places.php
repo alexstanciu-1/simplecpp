@@ -358,12 +358,10 @@ trait Lowered_Field_Places
 		$fields = $source->type_def()->declaration->fields;
 		$result = [];
 		if ($source instanceof ast_selection_expression || $source instanceof ast_call_expression) {
-			foreach ($fields as $name => $field) $result[$name] = $this->function->place('element');
-			$this->scoped(fn() => $this->deliver_fields($source, $result));
-			foreach ($fields as $name => $field) {
-				$d = $this->descriptor_for($field->type_def());
-				$this->function->forwarded_storage[$result[$name]->name] = $d;
-				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $result[$name]);
+			$result = $this->stage_fields($source, array_keys($fields));
+			foreach ($result as $place) {
+				$d = $this->function->forwarded_storage[$place->name];
+				$this->function->instructions[] = new lowered_cleanup_local(new lowered_descriptor_drop($d), $place);
 				++$this->next_guard;
 			}
 		} elseif ($call = $source->record_call ?? null) {

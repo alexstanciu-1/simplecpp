@@ -18,19 +18,33 @@ trait Lowering_Assignments
 	 * Stage 3: acquire the full replacement before committing ordinary or projected fields.
 	 * @param scalar_place[] $target Live slots keyed by field name.
 	 */
+	#[Migrated('M07')]
 	#[Action('replace')]
 	#[Consumes(Contract::SEMANTIC_DESTINATION)]
 	#[Produces(Contract::PHYSICAL_DESTINATION)]
 	private function replace_fields(array $target /** array<string,scalar_place> */, ast_expression $source): void
 	{
-		$fresh = [];
-		foreach ($target as $name => $place) $fresh[$name] = $this->function->place('element');
-		$this->scoped(fn() => $this->deliver_fields($source, $fresh));
+		$fresh = $this->stage_fields($source, array_keys($target));
 		foreach ($fresh as $name => $place) {
-			$type = $source->type_def()->declaration->fields[$name]->type_def();
-			$d = $this->descriptor_for($type);
-			$this->function->forwarded_storage[$place->name] = $d;
+			$d = $this->function->forwarded_storage[$place->name];
 			$this->function->instructions[] = lowered_element::transfer(physical_operation::commit, $target[$name], $place, $d);
 		}
+	}
+
+	/**
+	 * Acquire a complete row under the source's rollback scope before handing any field to its consumer.
+	 * @param string[] $fields Requested fields in physical order.
+	 * @return scalar_place[]
+	 */
+	private function stage_fields(ast_expression $source, array $fields /** list<string> */): array /** array<string,scalar_place> */
+	{
+		$fresh = [];
+		foreach ($fields as $name) $fresh[$name] = $this->function->place('element');
+		$this->scoped(fn() => $this->deliver_fields($source, $fresh));
+		$members = $source->type_def()->declaration->fields;
+		foreach ($fresh as $name => $place) {
+			$this->function->forwarded_storage[$place->name] = $this->descriptor_for($members[$name]->type_def());
+		}
+		return $fresh;
 	}
 }

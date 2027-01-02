@@ -298,10 +298,10 @@ IR;
 	 * A fallible copy grows before touching live bytes. A move transfers the entire owner.
 	 * Stage 3 M07 preserve copy and move ordering for ordinary and generic destinations.
 	 */
+	#[Migrated('M07')]
 	#[Action('replace')]
 	#[Consumes(Contract::PHYSICAL_DESTINATION)]
 	#[Produces(Contract::LLVM_IR)]
-	#[MigrationPending('M07')]
 	private function transfer(scalar_place $source, string $dst, bool $move, string $id): string
 	{
 		if ($source->sparse) {
@@ -320,12 +320,12 @@ IR;
 		$src = '%' . $source->name;
 		$label = substr($id, 1);
 		$text = "  $id.same = icmp eq ptr $src, $dst\n  br i1 $id.same, label %$label.done, label %$label.transfer\n$label.transfer:\n";
-		$parts = $source->type === 'string_parts_builder';
-		if ($move && !$parts && !$this->element_binding(compact_buffer::child($key))->trivial) {
+		$parts = $source->owner_tail_bytes !== 0;
+		if ($move && !$parts && $this->element_binding(compact_buffer::child($key))->commit_before_drop) {
 			$commit = $this->owner_commit($key, $ops);
 			$text .= "  call void $commit(ptr $dst, ptr $src)\n";
 		} elseif ($move) {
-			$bytes = compact_buffer::bytes($key) + ($parts ? 8 : 0);
+			$bytes = compact_buffer::bytes($key) + $source->owner_tail_bytes;
 			$text .= "  call void $ops.drop(ptr $dst)\n  call void @llvm.memcpy.p0.p0.i64(ptr $dst, ptr $src, i64 $bytes, i1 false)\n";
 			$text .= $parts ? $this->builder_init($source->type, $src) : "  call void $ops.init(ptr $src)\n";
 		} else {

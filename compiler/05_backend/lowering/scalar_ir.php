@@ -307,6 +307,8 @@ final class scalar_place
 {
 	/** PROPERTIES */
 	public private(set) string $name;
+	/** The parts builder moves its trailing byte count together with its private buffer. */
+	public private(set) int $owner_tail_bytes /** uint8 */;
 	public private(set) ?string $buffer = null;
 	public private(set) ?string $cursor_producer = null;
 	public private(set) bool $sparse = false;
@@ -324,6 +326,7 @@ final class scalar_place
 		public private(set) ?lowered_union_selection $union_selection = null, public private(set) ?string $owner_global_service = null,
 		public private(set) bool $collection_global = false)
 	{
+		$this->owner_tail_bytes = $type === 'string_parts_builder' ? 8 : 0;
 		$this->name = $name;
 	}
 
@@ -401,14 +404,16 @@ final class scalar_load implements lowered_operation
 #[Subject(Subject::ASSIGNMENTS)]
 #[Responsibilities(Responsibility::STORAGE)]
 #[MigrationPending('M07')]
-final readonly class scalar_store implements lowered_operation
+final class scalar_store implements lowered_operation
 {
-	public scalar_place $place;
-	public int|string $value;
+	public private(set) scalar_place $place;
+	public private(set) ?int $narrow_bits /** uint8 */;
+	public private(set) int|string $value /** int64|string */;
 
-	public function __construct(scalar_place $place, int|string $value)
+	public function __construct(scalar_place $place, int|string $value /** int64|string */)
 	{
 		$this->place = $place;
+		$this->narrow_bits = lowered_slot_layout::narrow_bits($place->type);
 		$this->value = $value;
 	}
 

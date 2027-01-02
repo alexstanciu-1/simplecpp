@@ -247,7 +247,6 @@ enum member_operation
 enum replacement_mode
 {
 	case initialize;
-	case deferred;
 	case converted;
 	case copy;
 	case consume;
@@ -267,8 +266,6 @@ enum replacement_mode
 		$read = $delivery === value_delivery::consume ? $source->operand : $source;
 		if ($identity && $local !== null && $read instanceof ast_name_expression && $read->local_binding() === $local)
 			return self::unchanged;
-		if ($local instanceof ast_local_declaration && $local->initializer instanceof ast_struct_default && $local->initializer->deferred)
-			return self::deferred;
 		return match ($delivery) {
 			value_delivery::consume => self::consume,
 			value_delivery::copy => self::copy,

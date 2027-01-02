@@ -12922,9 +12922,7 @@
           "replacement_mode::prepare",
           "dispatch",
           {
-            "ast_local_declaration": 1,
-            "ast_name_expression": 1,
-            "ast_struct_default": 1
+            "ast_name_expression": 1
           }
         ],
         [
@@ -33288,8 +33286,7 @@
           "Lowered_Records::record_local",
           "dispatch",
           {
-            "ast_call_expression": 1,
-            "ast_struct_default": 1
+            "ast_call_expression": 1
           }
         ],
         [
@@ -33297,6 +33294,21 @@
           "typed",
           {
             "ast_local_declaration": 1
+          }
+        ],
+        [
+          "Lowered_Records::deferred_local",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Lowered_Records::deferred_local",
+          "dispatch",
+          {
+            "ast_local_declaration": 1,
+            "ast_struct_default": 1
           }
         ]
       ]
@@ -35665,6 +35677,13 @@
       "sites": [
         [
           "Lowering_Assignments::replace_fields",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowering_Assignments::stage_fields",
           "typed",
           {
             "ast_expression": 1

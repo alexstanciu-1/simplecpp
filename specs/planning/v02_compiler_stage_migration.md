@@ -73,3 +73,7 @@ Lowering maps ordinary inputs and hidden operands, projected places and justifie
 ### M06 Resolve string delivery and integer width in lowering
 
 Prepared expressions publish byte operations, direct local reads and static bytes. Lowering selects joins and snapshots, applies shared and fixed widths and publishes extension facts. Verified effect edits, prepared access, all baseline hashes and replacement output 11111|new!newold.
+
+### M07 Stage complete rows once before replacement and argument delivery
+
+A common rollback scope acquires split fields. Lowering establishes deferred locals from declaration state and publishes store width and owner extent. Eight field edits matched fresh compilation with ten verified LLVM units. The renderer still encodes the builder layout key.

@@ -301,7 +301,9 @@ trait Llvm2_Control
 				} elseif (isset($this->records[$step->place->type])) {
 					$type = $this->record_type($this->records[$step->place->type]);
 					$text .= "  store $type $value, ptr %{$step->place->name}\n";
-				} elseif (($width = self::narrow($step->place->type)) !== null) {
+				} elseif ($step->narrow_bits !== null) {
+					$width = 'i' . $step->narrow_bits;
+					if ($width !== self::narrow($step->place->type)) throw new \LogicException('Mismatched integer store width');
 					$tmp = '%byte.' . $this->next++;
 					$text .= "  $tmp = trunc i64 $value to $width\n  store $width $tmp, ptr %{$step->place->name}\n";
 				} else $text .= '  store i64 ' . $value . ", ptr %{$step->place->name}\n";

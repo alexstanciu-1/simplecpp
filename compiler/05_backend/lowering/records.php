@@ -47,12 +47,19 @@ trait Lowered_Records
 		foreach ($this->pending_records[$place->name] ?? [] as $live) $this->function->store($live, 1);
 	}
 
+	/** A pending iteration slot or an alias of it is not a deferred local declaration. */
+	private static function deferred_local(ast_local_binding $local): bool
+	{
+		return $local instanceof ast_local_declaration && $local->initializer instanceof ast_struct_default
+			&& $local->initializer->deferred;
+	}
+
 	/** Arm authored cleanup only after all fields have been initialized. */
 	private function record_local(ast_local_declaration $local): void
 	{
 		$type = $local->type_def();
 		$record = $type->declaration;
-		if ($local->initializer instanceof ast_struct_default && $local->initializer->deferred) {
+		if (self::deferred_local($local)) {
 			$slot = $this->locals[spl_object_id($local)] = $this->record_slot($type);
 			$this->defer_record($type, $slot);
 			return;

@@ -3417,7 +3417,7 @@
                     "name",
                     {
                         "string": 1,
-                        "string_parts_builder": 2,
+                        "string_parts_builder": 1,
                         "text_builder": 1
                     }
                 ]
@@ -24827,6 +24827,22 @@
                     "hint",
                     {
                         "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/scalar_ir.php",
+            "category": "physical",
+            "reason": "The private parts builder layout includes an additional trailing byte count during owner transfer.",
+            "contract": "compiler/05_backend/lowering/descriptor.php",
+            "fixture": "compiler/tests/physical_collections.py",
+            "sites": [
+                [
+                    "scalar_place::__construct",
+                    "name",
+                    {
+                        "string_parts_builder": 1
                     }
                 ]
             ]

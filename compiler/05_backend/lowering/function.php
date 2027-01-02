@@ -1098,7 +1098,10 @@ final class Scalar_Function_Lowering
 					$this->function->store($place, $this->word_operand($statement->local_def()->type_def(), $statement->value, $statement->conversion()));
 					continue;
 				}
-				if ($statement->replacement === replacement_mode::deferred && $place instanceof scalar_place && isset($this->pending_records[$place->name])) {
+				// Source replacement preserves copy or consume intent. Only this invocation knows
+				// whether the selected local has pending completion guards.
+				if ($statement->operator === null && $place instanceof scalar_place && isset($this->pending_records[$place->name])
+					&& self::deferred_local($statement->local_def())) {
 					$this->establish_record($place, $statement->value, $statement->conversion());
 					continue;
 				}

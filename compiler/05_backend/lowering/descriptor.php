@@ -151,6 +151,8 @@ final class physical_element_binding
 	public private(set) bool $private_discard;
 	public private(set) string $service;
 	public private(set) string $leaf_service;
+	/** Managed elements may observe the destination during retirement, after its replacement is live. */
+	public private(set) bool $commit_before_drop;
 	public private(set) bool $trivial;
 
 	/** CONSTRUCTOR */
@@ -166,6 +168,7 @@ final class physical_element_binding
 		$this->leaf_service = $record || $kind === physical_element_kind::boxed ? 'composed-elements' : "buffer-element:$slot";
 		$this->service = $owner === null ? $this->leaf_service : 'composed-elements';
 		$this->trivial = $kind === physical_element_kind::trivial;
+		$this->commit_before_drop = !$this->trivial;
 	}
 
 	/** METHODS */
