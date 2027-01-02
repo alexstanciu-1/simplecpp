@@ -215,16 +215,18 @@ IR;
 	/** Copy a complete owner into separate storage before retiring the old destination. */
 	private function owner_copy(string $key, string $ops): string
 	{
-		$slot = compact_buffer::child($key);
-		$element = $this->element_binding($slot);
-		if ($element->trivial) return $this->byte_copy($ops, $this->geometry($slot)->stride);
-		$lifetime = $this->element_ops($element) ?? throw new \LogicException('Missing owner copy lifetime');
 		$provider = compact_buffer::provider($key);
-		$range = lowered_descriptor::range($provider);
-		if ($range->role === descriptor_role::forward_buffer && !$element->record?->nullable_inline_element) {
-			$descriptor = $this->physical_descriptor($range);
+		$range = $this->elements->ranges[$provider];
+		$slot = $range->descriptor->slot;
+		if ($range->acquisition === physical_range_acquisition::bytes) {
+			return $this->byte_copy($ops, $this->geometry($slot)->stride);
+		}
+		if ($range->acquisition === physical_range_acquisition::forwarded) {
+			$descriptor = $this->physical_descriptor($range->descriptor);
 			$acquire = "@element.$provider.acquire(ptr $descriptor, ";
-		} else {
+		}
+		else {
+			$lifetime = $this->element_ops($this->element_binding($slot)) ?? throw new \LogicException('Missing owner copy lifetime');
 			$acquire = $this->bound_call($lifetime, physical_operation::acquire);
 		}
 		$name = "$ops.copy";

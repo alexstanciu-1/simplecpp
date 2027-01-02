@@ -52,7 +52,7 @@ trait Llvm2_Instructions
 				if (!$step->capture instanceof scalar_place || $step->capture->type !== 'string') throw new \LogicException('Invalid text capture');
 				$ops = $this->text_ops();
 				return $open . "  call void $ops.init(ptr $id)\n"
-					. $this->transfer($step->capture, $id, true, "$id.move");
+					. $this->encode_transfer($this->elements->text->move, $value, $id, "$id.move");
 			}
 			if (!$owner_capture) return $open . "  store i64 $value, ptr $id\n";
 			if (!$step->capture instanceof scalar_place || $step->capture->type !== $step->contract->capture_type) {
@@ -260,7 +260,10 @@ trait Llvm2_Instructions
 			$ops = $this->buffer_ops($step->element);
 			return "  call void $ops.init(ptr %{$step->slot->name})\n";
 		}
-		if ($step instanceof lowered_sequence_assignment) return $this->transfer($step->source, self::operand($step->destination), $step->mode === sequence_assignment::move, $id);
+		if ($step instanceof lowered_sequence_assignment) {
+			$plan = $this->elements->transfers($step->source)->for_operation($step->mode);
+			return $this->encode_transfer($plan, '%' . $step->source->name, self::operand($step->destination), $id);
+		}
 		if ($step instanceof lowered_buffer_range) return $this->dense_range($step, $id);
 		if ($step instanceof append_window) return $this->append_window($step);
 		if ($step instanceof runtime_word_operation) return $this->word_operation($step, substr($id, 1));
@@ -370,7 +373,8 @@ trait Llvm2_Instructions
 		}
 		if (in_array($step->op, [scalar_opcode::error_assign, scalar_opcode::collection_assign, scalar_opcode::collection_move_replace], true)
 			&& in_array($args[0]->type, ['text_builder', 'string_parts_builder'], true)) {
-			return $this->transfer($args[1], self::operand($args[0]), $step->op === scalar_opcode::collection_move_replace, '%builder.' . $this->next++);
+			$plan = $this->elements->transfers($args[1])->for_operation($step->op);
+			return $this->encode_transfer($plan, '%' . $args[1]->name, self::operand($args[0]), '%builder.' . $this->next++);
 		}
 		if ($step->op === scalar_opcode::call) return $this->emit_call($step, $id);
 		if (($nullable = $this->nullable_instruction($step, $id)) !== null) return $nullable;

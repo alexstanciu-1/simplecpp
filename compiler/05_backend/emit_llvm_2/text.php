@@ -71,9 +71,10 @@ trait Llvm2_Text
 		$init = $this->builder_init($step->slot->type, $to);
 		return match ($step->operation) {
 			field_lifetime::start => $init,
-			field_lifetime::copy_new, field_lifetime::move_new => $init
-				. $this->transfer($step->source, $to, $step->operation === field_lifetime::move_new, $id),
-			field_lifetime::copy, field_lifetime::move => $this->transfer($step->source, $to, $step->operation === field_lifetime::move, $id),
+			field_lifetime::copy_new, field_lifetime::move_new, field_lifetime::copy, field_lifetime::move =>
+				(in_array($step->operation, [field_lifetime::copy_new, field_lifetime::move_new], true) ? $init : '')
+				. $this->encode_transfer($this->elements->transfers($step->source)->for_operation($step->operation),
+					'%' . $step->source->name, $to, $id),
 			field_lifetime::finish => "  call void $ops.drop(ptr $to)\n",
 			default => throw new \LogicException('Unqualified text builder lifetime'),
 		};
@@ -506,9 +507,7 @@ IR;
 		}
 		if ($step->op === string_transfer::append) return $this->text_call('append_text', [$dst, self::operand($step->source)]);
 		// Projected text inputs carry an erased address. The transfer establishes its exact layout.
-		$source = $step->source;
-		if ($source->type === 'element') $source = new scalar_place($source->name, 'string');
 		return ($step->op === string_transfer::copy ? $init : '')
-			. $this->transfer($source, $dst, $step->op === string_transfer::move, $id);
+			. $this->encode_transfer($this->elements->text->for_operation($step->op), '%' . $step->source->name, $dst, $id);
 	}
 }

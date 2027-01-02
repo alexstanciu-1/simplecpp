@@ -79,3 +79,9 @@ The focused gate, both keyed presence profiles, mixed providers, selected and co
 generic_call_edge publishes complete argument positions after late binding. Each cloned plan owns its shared_frame. Local reservations, staged copies, forwarded limits, aligned descriptors and replacement multiplicity remain distinct. record_projection::relay checks storage before publishing the promoted relay. The retirement inventory tracks frame producers and consumers.
 
 The focused gate and scratch tests passed. Exact fit used 2,048 bytes. One shared implementation handled 1,056 and 160 bytes and both direct and forwarded excess remained rejected. Seven retained width edits matched fresh builds with ten distinct verified modules. Five mixed Integer edits also matched.
+
+## C07.6 Publish owner transfers and range acquisition before LLVM encoding
+
+The unit binds copy and relocation plans per physical owner and classifies byte, bound and forwarded range acquisition. Repeated publication reuses the plan. A late scalar overlay refreshes the earlier opaque move. Synthetic text, builder and parts operations use the same published transfer contract. Target text keys and target-dependent extents stay in LLVM.
+
+The focused gate, managed copy, extracted isolation, throw and retry, late-layout publication and nine Valgrind checks passed. They cover re-entry, self replacement, alias failure, unwinding, rollback, repeated inputs and a cancelled string result.

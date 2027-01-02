@@ -396,9 +396,8 @@ IR;
 				if (!in_array($slot->type, ['nullable_string', 'ir_bool_text'], true)) return null;
 				$ops = $this->nullable_ops($slot->type);
 				$tmp = '%text.extract.' . $this->next++;
-				$payload = new scalar_place($slot->name, 'string');
 				return "  $tmp.live = call i1 $ops.present(ptr $b)\n"
-					. $this->guard("$tmp.live", 'carrier_no_value') . $this->transfer($payload, $a, false, $tmp);
+					. $this->guard("$tmp.live", 'carrier_no_value') . $this->encode_transfer($this->elements->text->copy, '%' . $slot->name, $a, $tmp);
 			case scalar_opcode::error_assign:
 				if (!in_array($slot->type, ['nullable_string', 'ir_bool_text'], true) && ($this->records[$slot->type]->reserved_owner ?? null) === null) return null;
 				$id = '%nullable.copy.' . $this->next++;

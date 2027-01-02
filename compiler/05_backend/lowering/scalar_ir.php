@@ -404,15 +404,6 @@ final class scalar_place
 			throw new \LogicException('Conflicting buffer storage policies');
 	}
 
-	/** A supplied target layout must agree with the buffer already selected for this place. */
-	public function transfer(string $key, bool $move, ?physical_element_binding $element): physical_buffer_transfer
-	{
-		if (($this->transfer_layout === physical_transfer_layout::buffer || $this->sparse) && $this->buffer !== $key) {
-			throw new \LogicException('Inconsistent buffer transfer layout');
-		}
-		return new physical_buffer_transfer($this->transfer_layout, $key, $move, $element);
-	}
-
 	/** The layout belongs to this typed place, never to its object bytes. */
 	public function bind_buffer(string $slot, bool $sparse = false): void
 	{

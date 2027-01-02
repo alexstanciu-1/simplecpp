@@ -103,7 +103,7 @@ trait Llvm2_Generators
 		return "  store $type zeroinitializer, ptr $frame\n"
 			. "  $id.word = getelementptr $type, ptr $frame, i32 0, i32 $word_field\n  store i64 $value, ptr $id.word\n"
 			. "  $id.text = getelementptr $type, ptr $frame, i32 0, i32 $text_field\n  call void $ops.init(ptr $id.text)\n"
-			. $this->transfer($text, "$id.text", true, "$id.move");
+			. $this->encode_transfer($this->elements->text->move, '%' . $text->name, "$id.text", "$id.move");
 	}
 
 	/** Publish controlled captures after ordinary argument evaluation has succeeded. */
@@ -139,7 +139,7 @@ trait Llvm2_Generators
 			}
 			if ($kind === 'string') {
 				$ops = $this->text_ops();
-				$text .= "  call void $ops.init(ptr $slot)\n" . $this->transfer($operand, $slot, true, "$slot.move");
+				$text .= "  call void $ops.init(ptr $slot)\n" . $this->encode_transfer($this->elements->text->move, $source, $slot, "$slot.move");
 				continue;
 			}
 			$text .= "  $slot.value = load ptr, ptr $source\n  store ptr $slot.value, ptr $slot\n  store ptr null, ptr $source\n";
@@ -518,7 +518,7 @@ IR;
 	{
 		if (($key !== null) !== ($contract->key_type !== null)) throw new \LogicException('Invalid cursor key publication');
 		if ($contract->key_type === 'string') {
-			return $this->transfer(new scalar_place('key.stage', 'string'), '%key.out', true, "%commit.key.$id");
+			return $this->encode_transfer($this->elements->text->move, '%key.stage', '%key.out', "%commit.key.$id");
 		}
 		return $key === null ? '' : "  store i64 $key, ptr %key.out\n";
 	}

@@ -245,14 +245,56 @@ enum physical_buffer_reset
 #[MigrationPending('M03')]
 final class Physical_Elements
 {
+	/** PROPERTIES */
 	/** @var physical_element_binding[] Indexed by canonical physical slot within this generation. */
 	public private(set) array $slots /** array<string,physical_element_binding> */ = [];
+
+	/** @var physical_range_binding[] Owned providers indexed independently of header geometry. */
+	public private(set) array $ranges /** array<string,physical_range_binding> */ = [];
+
+	/** @var physical_owner_transfers[] Owned plans for dense and sparse concrete owners. */
+	private array $owners /** array<string,physical_owner_transfers> */ = [];
+
+	/** Owned intrinsic plans also serve erased text projections, captures and cursor staging. */
+	public private(set) physical_owner_transfers $text;
+	private physical_owner_transfers $builder;
+	private physical_owner_transfers $parts;
 
 	/** @var physical_buffer_reset[] Selected once for each transferred slot and inline member. */
 	public private(set) array $resets /** array<string,physical_buffer_reset> */ = [];
 
 	/** @var array[] Settled operands per shared call in this consuming unit. */
 	public private(set) array $arguments /** array<int,list<?lowered_descriptor>> */ = [];
+
+	/** CONSTRUCTOR */
+	public function __construct()
+	{
+		$this->text = new physical_owner_transfers(physical_transfer_layout::text, null);
+		$this->builder = new physical_owner_transfers(physical_transfer_layout::builder, library_value::bytes_builder->fields()['bytes']);
+		$this->parts = new physical_owner_transfers(physical_transfer_layout::parts, library_value::parts_builder->fields()['parts']);
+	}
+
+	/** METHODS */
+	/** Read a plan already published for the source representation. */
+	public function transfers(scalar_place $source): physical_owner_transfers
+	{
+		return match ($source->transfer_layout) {
+			physical_transfer_layout::text => $this->text,
+			physical_transfer_layout::builder => $this->builder,
+			physical_transfer_layout::parts => $this->parts,
+			default => $this->owners[$source->transfer_layout->name . ':' . $source->buffer]
+				?? throw new \LogicException("Unbound owner transfer $source->name"),
+		};
+	}
+
+	/** Bind field projections as well as local and signature owners. @param lowered_layout[] $records */
+	public function owner(string $key, bool $sparse, array $records /** array<string,lowered_layout> */): void
+	{
+		$slot = compact_buffer::child($key);
+		$this->bind($slot, $records);
+		$layout = $sparse ? physical_transfer_layout::sparse : physical_transfer_layout::buffer;
+		$this->owners[$layout->name . ':' . $key] ??= new physical_owner_transfers($layout, $key, $sparse ? null : $this->slots[$slot]);
+	}
 
 	/** Bind the already verified projection to its caller, including a forwarded delivery companion. */
 	public function argument(scalar_signature $call, int $position /** uint32 */, physical_projection $demand, ?lowered_descriptor $input,
@@ -319,7 +361,20 @@ final class Physical_Elements
 			$records[$slot] = new lowered_layout($slot, ['parts'=>'sequence', 'length'=>'i64'],
 				sequence_elements: ['parts'=>new compact_buffer($owner)], managed_value: true, composed_range: true);
 		}
-		$this->slots[$slot] = Physical_Resolver::element($slot, $records, []);
+		$element = $this->slots[$slot] = Physical_Resolver::element($slot, $records, []);
+		// An opaque element may acquire a trivial overlay in a later consuming body.
+		if ($bound && $bound->owner_move !== $element->owner_move) {
+			foreach ($this->owners as $id => $plans) {
+				$key = $plans->move->key;
+				if ($plans->move->layout === physical_transfer_layout::buffer && compact_buffer::child($key) === $slot) {
+					$this->owners[$id] = new physical_owner_transfers(physical_transfer_layout::buffer, $key, $element);
+				}
+			}
+		}
+		$this->ranges[$slot] = new physical_range_binding($slot, $element);
+		if ($element->record) {
+			$this->ranges["forward_$slot"] = new physical_range_binding("forward_$slot", $element);
+		}
 	}
 
 	/** @param lowered_layout[] $records The transitive closure includes recursive buffer members. */
@@ -333,6 +388,7 @@ final class Physical_Elements
 					$this->bind($kind, $records);
 					continue;
 				}
+				$this->owner($owner, $record->sparse_field($field), $records);
 				$this->bind("compact_$owner", $records);
 			}
 		}
@@ -394,11 +450,11 @@ final class Physical_Elements
 	{
 		$this->layouts($body->layouts);
 		foreach ($body->places as $place) {
-			if ($place->buffer !== null) $this->bind(compact_buffer::child($place->buffer), $body->layouts);
+			if ($place->buffer !== null) $this->owner($place->buffer, $place->sparse, $body->layouts);
 		}
-		foreach ($body->signature->buffers as $owner) $this->bind(compact_buffer::child($owner), $body->layouts);
+		foreach ($body->signature->buffers as $owner) $this->owner($owner, false, $body->layouts);
 		foreach ($body->signatures as $signature) {
-			foreach ($signature->buffers as $owner) $this->bind(compact_buffer::child($owner), $body->layouts);
+			foreach ($signature->buffers as $owner) $this->owner($owner, false, $body->layouts);
 		}
 		$body->bind_private_elements($this);
 	}

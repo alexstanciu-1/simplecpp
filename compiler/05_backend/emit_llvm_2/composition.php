@@ -22,14 +22,14 @@ trait Llvm2_Composition
 	/** @var array<string,string> Constant descriptor to statically known range operation family. */
 	private array $operations_by_descriptor = [];
 
-	/** @var physical_element_binding[] Direct and descriptor-backed physical slots. */
-	private array $elements /** array<string,physical_element_binding> */;
+	/** Non-owning reference to the consuming unit's settled element and owner bindings. */
+	private Physical_Elements $elements;
 
 	/** A private drop entry overrides the unit binding only inside its declaring body. */
 	private function element_binding(string $slot): physical_element_binding
 	{
 		if ($slot === 'string_parts_builder') $this->parts_builder_layout();
-		return $this->function->private_elements[$slot] ?? $this->elements[$slot]
+		return $this->function->private_elements[$slot] ?? $this->elements->slots[$slot]
 			?? throw new \LogicException("Missing physical element binding $slot");
 	}
 

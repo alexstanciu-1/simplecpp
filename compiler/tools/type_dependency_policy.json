@@ -299,22 +299,6 @@
             ]
         },
         {
-            "file": "compiler/05_backend/emit_llvm_2/text.php",
-            "category": "physical",
-            "reason": "Materialize the exact text pointer representation before emitting a prepared transfer.",
-            "contract": "specs/native_abi.md",
-            "fixture": "compiler/tests/generic_operations/methods.py",
-            "sites": [
-                [
-                    "Llvm2_Text::text_operation",
-                    "name",
-                    {
-                        "element": 1
-                    }
-                ]
-            ]
-        },
-        {
             "file": "compiler/05_backend/emit_cpp/function.php",
             "category": "physical",
             "reason": "Recover the C++ text source from a projected address for an already selected text transfer.",

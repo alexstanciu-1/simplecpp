@@ -47,7 +47,7 @@ trait Llvm2_Control
 				. $this->drops() . $this->delivery->send('0');
 		}
 		if ($route === return_delivery::builder) {
-			return $this->builder_init($value->type, '%out') . $this->transfer($value, '%out', true, $id)
+			return $this->builder_init($value->type, '%out') . $this->encode_transfer($this->elements->transfers($value)->move, $v, '%out', $id)
 				. $this->drops() . $this->delivery->send('0');
 		}
 		if ($route === return_delivery::indirect_move || $route === return_delivery::indirect_status) {
@@ -70,11 +70,12 @@ trait Llvm2_Control
 		if ($kind === scalar_return::string_transfer || $kind === scalar_return::string) {
 			$ops = $this->text_ops();
 			return "  call void $ops.init(ptr %out)\n"
-				. $this->transfer($value, '%out', $kind === scalar_return::string_transfer, $id)
+				. $this->encode_transfer($this->elements->text->for_operation($kind), $v, '%out', $id)
 				. $this->drops() . $this->delivery->send('0');
 		}
 		if ($kind === scalar_return::sequence_transfer || $route === return_delivery::buffer_copy) {
-			return $this->transfer($value, '%out', $kind === scalar_return::sequence_transfer, $id) . $this->drops() . $this->delivery->send('0');
+			$plan = $this->elements->transfers($value)->for_operation($kind);
+			return $this->encode_transfer($plan, $v, '%out', $id) . $this->drops() . $this->delivery->send('0');
 		}
 		if ($kind === scalar_return::record_transfer) {
 			$type = $this->delivery->payload ?? throw new \LogicException('Expected direct record return');

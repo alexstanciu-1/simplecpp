@@ -30,7 +30,7 @@ trait Llvm2_Buffers
 		// These cases own only text, so discarding an internal copy has the same drop.
 		if ($this->element_binding($slot)->kind === physical_element_kind::tagged_text) return "$ops.drop";
 		$name = "$ops.discard";
-		if (isset($this->globals[$name]) || lowered_descriptor::range(compact_buffer::provider($key))->role === descriptor_role::forward_buffer) return $name;
+		if (isset($this->globals[$name]) || $this->elements->ranges[compact_buffer::provider($key)]->descriptor->role === descriptor_role::forward_buffer) return $name;
 		$descriptor = $this->physical_descriptor(new lowered_descriptor(descriptor_role::element, $slot));
 		$this->compound_ops();
 		$this->globals[$name] = <<<IR
@@ -79,7 +79,7 @@ IR;
 			$layout = $header->layout($stride, $element->alignment, $n);
 			if ($layout['size'] !== compact_buffer::bytes($key)) throw new \LogicException('Buffer layout mismatch');
 			$provider = compact_buffer::provider($key);
-			$range = lowered_descriptor::range($provider);
+			$range = $this->elements->ranges[$provider]->descriptor;
 			$lifetime = $this->element_ops($this->element_binding($range->slot));
 			if ($range->role === descriptor_role::forward_buffer) {
 				$this->physical_descriptor($range);
@@ -291,25 +291,10 @@ IR;
 		return match ($step->action) {
 			sequence_action::initialize => "  call void $ops.init(ptr %$p->name)\n",
 			sequence_action::copy => "  call void $ops.init(ptr %$p->name)\n"
-				. $this->transfer($step->item, "%$p->name", false, $id),
+				. $this->encode_transfer($this->elements->transfers($step->item)->copy, '%' . $step->item->name, "%$p->name", $id),
 			sequence_action::select => $this->view($p, $id) . "  %{$step->item->name} = getelementptr [$stride x i8], ptr $id.data, i64 $index\n",
 			default => throw new \RuntimeException("runtime_2 unsupported sequence {$step->action->name}"),
 		};
-	}
-
-	/** Resolve target-specific text keys for ordinary sources and synthetic cursor or capture places. */
-	private function transfer(scalar_place $source, string $dst, bool $move, string $id): string
-	{
-		$layout = $source->transfer_layout;
-		$key = match ($layout) {
-			physical_transfer_layout::text => $this->text_key(),
-			physical_transfer_layout::builder => $this->builder_key(),
-			physical_transfer_layout::parts => $this->parts_builder_key(),
-			physical_transfer_layout::buffer, physical_transfer_layout::sparse => $source->buffer,
-		};
-		if ($key === null) throw new \RuntimeException("runtime_2 missing transfer layout for $source->type");
-		$element = $layout->needs_element($move) ? $this->element_binding(compact_buffer::child($key)) : null;
-		return $this->encode_transfer($source->transfer($key, $move, $element), '%' . $source->name, $dst, $id);
 	}
 
 	/** Preserve the bound publication order, including self-transfer and failed acquisition. */
@@ -319,7 +304,10 @@ IR;
 	#[Produces(Contract::LLVM_IR)]
 	private function encode_transfer(physical_buffer_transfer $plan, string $src, string $dst, string $id): string
 	{
-		$key = $plan->key;
+		if (($plan->layout === physical_transfer_layout::builder) || ($plan->layout === physical_transfer_layout::parts)) {
+			$this->text_key();
+		}
+		$key = $plan->key ?? $this->text_key();
 		$action = $plan->action;
 		if ($action === physical_transfer_action::sparse_move || $action === physical_transfer_action::sparse_copy) {
 			$this->sparse_storage();
@@ -334,7 +322,7 @@ IR;
 			$commit = $this->owner_commit($key, $ops);
 			$text .= "  call void $commit(ptr $dst, ptr $src)\n";
 		} elseif ($action === physical_transfer_action::move) {
-			$bytes = $plan->bytes;
+			$bytes = $plan->bytes ?? compact_buffer::bytes($key);
 			$text .= "  call void $ops.drop(ptr $dst)\n  call void @llvm.memcpy.p0.p0.i64(ptr $dst, ptr $src, i64 $bytes, i1 false)\n";
 			$text .= $plan->parts ? $this->empty_parts_builder($src) : "  call void $ops.init(ptr $src)\n";
 		} else {

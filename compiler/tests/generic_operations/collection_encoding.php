@@ -113,19 +113,49 @@ foreach ([
 
 // Verify the relocation extent independently of the emitted instructions, including synthetic text owners.
 foreach ([
-	['string', 'u8', false, physical_transfer_action::move, 16],
+	['string', null, false, physical_transfer_action::move, null],
 	['text_builder', 'wide_u8', false, physical_transfer_action::move, 24],
-	['string_parts_builder', 'in4x80_string', false, physical_transfer_action::move, 88],
+	['string_parts_builder', 'wide_string', false, physical_transfer_action::move, 32],
 	['sequence', 'string', false, physical_transfer_action::commit, 0],
 	['sequence', 'in4x80_i64', false, physical_transfer_action::move, 80],
 	['sequence', 'i64', true, physical_transfer_action::sparse_move, 0],
 ] as [$kind, $key, $sparse, $operation, $bytes]) {
 	$source = new scalar_place('src', $kind);
-	if ($kind === 'sequence') $source->bind_buffer($key, $sparse);
-	$binding = $source->transfer_layout->needs_element(true) ? Physical_Resolver::element(compact_buffer::child($key), [], []) : null;
-	$move = $source->transfer($key, true, $binding);
-	$copy = $source->transfer($key, false, null);
-	if ($move->action !== $operation || $move->bytes !== $bytes
+	if ($kind === 'sequence') {
+		$source->bind_buffer($key, $sparse);
+		$unit->elements->owner($key, $sparse, []);
+	}
+	$plans = $unit->elements->transfers($source);
+	$move = $plans->for_operation(sequence_assignment::move);
+	$copy = $plans->for_operation(sequence_assignment::copy);
+	if ($move->key !== $key || $copy->key !== $key || $move->action !== $operation || $move->bytes !== $bytes
 		|| $copy->action !== ($sparse ? physical_transfer_action::sparse_copy : physical_transfer_action::copy)
 		|| $copy->parts !== ($kind === 'string_parts_builder')) throw new \RuntimeException("Incorrect transfer for $key");
+}
+
+// A later layout can refine an opaque element without rebinding the original owner.
+$late = new scalar_place('late', 'sequence');
+$late->bind_buffer('r_Late', false);
+$unit->elements->owner('r_Late', false, []);
+$opaque = $unit->elements->transfers($late);
+$unit->elements->owner('r_Late', false, []);
+if ($opaque !== $unit->elements->transfers($late)) throw new \RuntimeException('Duplicate owner plan');
+$overlay = new lowered_slot_layout(new physical_geometry(8, 8));
+$unit->elements->bind('r_Late', ['r_Late'=>new lowered_layout('r_Late', ['word'=>'i64'], scalar_union_slot: $overlay)]);
+if ($unit->elements->transfers($late)->move->action !== physical_transfer_action::move
+	|| $opaque->move->action !== physical_transfer_action::commit) throw new \RuntimeException('Stale opaque owner move');
+
+$rows = new lowered_layout('rows', ['value'=>'string']);
+$nullable = new lowered_layout('optional_rows', ['payload'=>'rows'], nullable_inline_element: true);
+$unit->elements->layouts(['rows'=>$rows, 'optional_rows'=>$nullable]);
+foreach ([
+	'i64'=>physical_range_acquisition::bytes,
+	'string'=>physical_range_acquisition::bound,
+	'forward_rows'=>physical_range_acquisition::forwarded,
+	'forward_optional_rows'=>physical_range_acquisition::bound,
+] as $provider => $expected) {
+	$range = $unit->elements->ranges[$provider];
+	if ($range->descriptor->range_provider() !== $provider || $range->acquisition !== $expected) {
+		throw new \RuntimeException("Incorrect acquisition for $provider");
+	}
 }
