@@ -182,6 +182,7 @@ final class Preparation
 	 * Standalone clients use the same declaration-before-body orchestration as multifile programs.
 	 * Stage 3. Keep standalone files on the same declaration barrier as generic programs.
 	 */
+	#[Migrated('M01')]
 	#[Action('prepare_file')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]
@@ -1914,7 +1915,7 @@ final class Preparation
 				throw new diagnostic($x->source(), $x->byte_start(), 'Sparse entry field mismatch');
 		}
 		if ($syntax->op === '__runtime_sparse_read') $syntax->settle_member($selected);
-		else $syntax->settle_word(0);
+		else $syntax->settle_word();
 	}
 
 	/** Prepare the shared RHS once. Conversions, calculations and write-back belong to each alternative. */
@@ -2897,7 +2898,7 @@ final class Preparation
 	 * Check the return operand once against the callable's declared result.
 	 * Stage 3. Share result conversion for ordinary and substituted signatures without revisiting the operand.
 	 */
-	#[MigrationPending('M11')]
+	#[Migrated('M11')]
 	#[Action('return_value')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_RETURN)]

@@ -10,8 +10,8 @@ namespace scpp\compiler;
 #[MigrationPending('M08')]
 final class scratch_frame
 {
-	/** @var array[] Distinct width sources and ordered members for each reused allocation. */
-	public private(set) array $groups /** array<string,array{array<int,?string>,list<string>}> */;
+	/** @var array[] Distinct width sources and member descriptors for each reused allocation. */
+	public private(set) array $groups /** array<string,array{array<int,?string>,array<string,string>}> */;
 	/** @var string[] Slot to shared backing. */
 	public private(set) array $reused /** array<string,string> */;
 	/** @var array[] Descriptor, upper bound, staged overflow and variable width by independent slot. */
@@ -23,7 +23,7 @@ final class scratch_frame
 	 * @param string[] $reused
 	 * @param array[] $slots
 	 */
-	public function __construct(array $groups /** array<string,array{array<int,?string>,list<string>}> */,
+	public function __construct(array $groups /** array<string,array{array<int,?string>,array<string,string>}> */,
 		array $reused /** array<string,string> */, array $slots /** array<string,array{?string,int,bool,bool}> */, int $reserved /** uint64 */)
 	{
 		$this->groups = $groups;
@@ -54,13 +54,14 @@ final class Scratch_Planning
 		$groups = $reused = $slots = [];
 		foreach (self::groups($fn) as $backing => $members) {
 			if (count($members) < 2) continue;
-			$charges = [];
+			$charges = $descriptors = [];
 			foreach ($members as $name => [, $limit, $descriptor]) {
 				$charges[$descriptor] ??= self::backing_charge($record, $remaining, $descriptor, $limit);
 				$reused[$name] = $backing;
+				$descriptors[$name] = $descriptor;
 			}
 			$reserved += max($charges);
-			$groups[$backing] = [array_unique(array_column($members, 0)), array_keys($members)];
+			$groups[$backing] = [array_unique(array_column($members, 0)), $descriptors];
 		}
 		$iteration_limit = null;
 		if ($record?->staged_iteration) {

@@ -311,6 +311,7 @@ trait Lowered_String_Output
 	 * Use the conversion selected for a typed destination, cast or interpolation.
 	 * Stage 3: retain the captured operand across ordinary and shared text conversion.
 	 */
+	#[Migrated('M06')]
 	#[Action('text_conversion')]
 	#[Consumes(Contract::SEMANTIC_CONVERSION)]
 	#[Produces(Contract::PHYSICAL_CONVERSION)]

@@ -289,6 +289,7 @@ trait Scalar_Calls
 	 * Consume prepared labels and defaults. Unpacking takes a private snapshot at its written position.
 	 * Stage 3: evaluate written operands once before applying concrete or projected ordering.
 	 */
+	#[Migrated('M09')]
 	#[Action('call')]
 	#[Consumes(Contract::SEMANTIC_CALL)]
 	#[Produces(Contract::PHYSICAL_CALL)]

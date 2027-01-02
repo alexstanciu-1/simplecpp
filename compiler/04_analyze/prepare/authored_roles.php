@@ -17,6 +17,7 @@ final class Authored_Roles
 	 * Stage 3. Resolve authored roles once for both concrete and binder-backed operation checks.
 	 * @return array<string,list<string>>
 	 */
+	#[Migrated('M03')]
 	#[Action('role_catalog')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OPERATION)]

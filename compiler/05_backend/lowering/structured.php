@@ -17,6 +17,7 @@ class lowered_slot_layout
 {
 	/** CONSTANTS */
 	public const array COPY_WIDTHS = ['copy_1'=>1, 'copy_2'=>2, 'copy_4'=>4];
+	public const int TEXT_CAPACITY = type_registry::STRING_PROVIDER['inline_capacity'];
 	public const int TEXT_STRIDE = type_registry::STRING_PROVIDER['size'];
 	public const int TEXT_ALIGNMENT = type_registry::STRING_PROVIDER['alignment'];
 	public const int TEXT_WORDS = type_registry::STRING_PROVIDER['words'];
@@ -138,6 +139,10 @@ final class structured_unit
 	public array $symbols = [];
 	/** @var array<string,true> Definitions whose active values retire from app entry. */
 	public array $entry_globals = [];
+	/** @var array<string,scalar_function> Text helpers in the defining unit, including no-op startup. */
+	public private(set) array $text_startups = [];
+	/** @var list<lowered_global> Definitions retired by the unit in cleanup order. */
+	public private(set) array $retired_globals = [];
 	/** @var array<string,lowered_cursor_frame_plan> Plans published before LLVM cursor storage is emitted. */
 	public array $cursor_plans = [];
 	public private(set) Runtime_Requirements $requirements;
@@ -177,6 +182,23 @@ final class structured_unit
 	}
 
 	/** METHODS */
+	/** Only selected definitions need startup bodies and a unit retirement sequence. */
+	public function plan_global_lifetimes(): void
+	{
+		$retire = [];
+		foreach ($this->symbols as $symbol) {
+			if (!$symbol instanceof lowered_global) continue;
+			if (!isset($this->entry_globals[$symbol->name])) {
+				if ($symbol->needs_retirement()) $retire[] = $symbol;
+				continue;
+			}
+			if ($symbol->text_startup === null) continue;
+			$body = $this->text_startups[$symbol->name] ??= $symbol->startup_body();
+			$this->collect_shared($body);
+		}
+		$this->retired_globals = array_reverse($retire);
+	}
+
 	/** Intern physical arguments before their parents in every consuming unit. */
 	private function descriptor(lowered_descriptor $binding): void
 	{

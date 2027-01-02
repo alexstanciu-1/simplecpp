@@ -17,6 +17,7 @@ trait Preparation_Ownership
 	 * Consume owned storage only after checking the source and its live borrows.
 	 * Stage 3. Use the same availability transitions for concrete and symbolic moves.
 	 */
+	#[Migrated('M08')]
 	#[Action('move_value')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OWNERSHIP)]
@@ -39,6 +40,7 @@ trait Preparation_Ownership
 	 * Resolve exact output slots after evaluating the input and establish the status relation.
 	 * Stage 3. Retain conditional recovery only for the matching take occurrence.
 	 */
+	#[Migrated('M08')]
 	#[Action('take_value')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OWNERSHIP)]

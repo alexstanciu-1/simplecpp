@@ -17,10 +17,10 @@ trait Lowering_Scratch
 	 * Only a single non-escaping copy can reuse storage from a retired guard.
 	 * Stage 3: apply the same non-escape proof before sharing ordinary or projected storage.
 	 */
+	#[Migrated('M08')]
 	#[Action('scratch_reuse')]
 	#[Consumes(Contract::PHYSICAL_PLAN)]
 	#[Produces(Contract::PHYSICAL_PLAN)]
-	#[MigrationPending('M08')]
 	public function allow_scratch_reuse(scalar_place $slot): void
 	{
 		$last = array_key_last($this->instructions);

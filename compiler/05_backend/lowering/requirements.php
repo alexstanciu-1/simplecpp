@@ -241,6 +241,7 @@ final class Runtime_Requirements
 	 * Gather requirements even for storage without an explicit read.
 	 * Stage 3: merge services once per selected concrete or projected body.
 	 */
+	#[Migrated('M15')]
 	#[Action('body_requirements')]
 	#[Consumes(Contract::PHYSICAL_PLAN)]
 	#[Produces(Contract::PHYSICAL_PLAN)]

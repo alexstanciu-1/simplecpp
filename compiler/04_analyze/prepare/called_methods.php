@@ -82,6 +82,7 @@ final class Called_Methods
 	 * Intern the selection and record its caller before any body is materialized.
 	 * Stage 3. Record each caller against the same interned method and called-type pair.
 	 */
+	#[Migrated('M05')]
 	#[Action('request_method')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CALL)]

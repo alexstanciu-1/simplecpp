@@ -226,6 +226,7 @@ trait Lowered_Records
 	 * Construct in local storage or assign a previously snapshotted whole value.
 	 * Stage 3: preserve partial cleanup across concrete and projected record construction.
 	 */
+	#[Migrated('M08')]
 	#[Action('initialize_record')]
 	#[Consumes(Contract::SEMANTIC_DESTINATION)]
 	#[Produces(Contract::PHYSICAL_DESTINATION)]

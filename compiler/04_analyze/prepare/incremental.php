@@ -37,6 +37,7 @@ final class Incremental_Preparation
 	 * Validate the published generation, then rebuild dirty body caches and report reuse.
 	 * Stage 3. Reuse settled ordinary and generic facts only while their watches remain valid.
 	 */
+	#[Migrated('M01')]
 	#[Action('prepare_incremental')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]

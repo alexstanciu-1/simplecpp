@@ -17,6 +17,7 @@ trait Preparation_Borrowing
 	 * Exclude transfers, aliases and suspension while evaluating a borrowed receiver's arguments or RHS.
 	 * Stage 3. Protect the selected slot through both ordinary and generic argument evaluation.
 	 */
+	#[Migrated('M08')]
 	#[Action('unique_borrow')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OWNERSHIP)]

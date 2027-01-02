@@ -346,6 +346,7 @@ trait Lowered_Runtime_Calls
 	 * Select a published operation with supported argument conversions and passing modes.
 	 * Stage 3: retain provider qualification when sharing argument adaptation.
 	 */
+	#[Migrated('M09')]
 	#[Action('runtime_call')]
 	#[Consumes(Contract::SEMANTIC_CALL)]
 	#[Produces(Contract::PHYSICAL_CALL)]

@@ -17,6 +17,7 @@ final class String_Literals
 	 * Decode a bounded literal subset; never use host interpolation or permissive C/PHP unescaping.
 	 * Stage 3. Retain byte and escape diagnostics at the original literal in both body paths.
 	 */
+	#[Migrated('M06')]
 	#[Action('decode_string')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_VALUE)]

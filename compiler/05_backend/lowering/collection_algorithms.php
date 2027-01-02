@@ -128,6 +128,7 @@ trait Lowered_Collection_Algorithms
 	 * Evaluate the source and callback once. Each visit uses ordinary argument and result lifetimes.
 	 * Stage 3: reuse the prepared scan limit and visit plan for both storage forms.
 	 */
+	#[Migrated('M12')]
 	#[Action('collection_scan')]
 	#[Consumes(Contract::SEMANTIC_COLLECTION)]
 	#[Produces(Contract::PHYSICAL_COLLECTION)]

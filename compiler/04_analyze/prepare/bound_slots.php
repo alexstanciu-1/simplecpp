@@ -54,6 +54,7 @@ final class Bound_Slots
 	 * Consult the existing occurrence indexes, then check unindexed uses in a single source-order sweep.
 	 * Stage 3. Check retained arguments against the same storage lifetimes for both call paths.
 	 */
+	#[Migrated('M08')]
 	#[Action('verify_bound_slots')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OWNERSHIP)]

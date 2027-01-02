@@ -160,7 +160,6 @@ final class Llvm2_Renderer
 		$this->verify_services($unit, $source);
 		$text = '';
 		$defined = [];
-		$owned_globals = [];
 		$this->inline_calls = $unit->inline_calls;
 		$this->inline_hints = $unit->inline_hints;
 		foreach ($unit->operations as $name => $body) {
@@ -177,16 +176,13 @@ final class Llvm2_Renderer
 			if ($symbol instanceof lowered_global) {
 				$entry_owned = isset($unit->entry_globals[$symbol->name]);
 				$this->globals[$symbol->name] = $this->global_definition($symbol, $entry_owned);
-				if ($entry_owned) {
-					if ($init = $symbol->text_startup()) {
-						$defined[$init->name] = true;
-						$text .= $this->text_global_startup($symbol, $init);
-					}
-					continue;
+				$init = $unit->text_startups[$symbol->name] ?? null;
+				if ($init?->signature !== ($entry_owned ? $symbol->text_startup : null)) {
+					throw new \LogicException('Mismatched text global startup');
 				}
-				if ($symbol->owner_global_service !== null || lowered_layout::owned_text_global_name($symbol->type)
-					|| lowered_layout::owned_dynamic_global_name($symbol->type)) {
-					$owned_globals[] = $symbol;
+				if ($init !== null) {
+					$defined[$init->signature->name] = true;
+					$text .= $this->body($init, hidden: true);
 				}
 				continue;
 			}
@@ -200,7 +196,7 @@ final class Llvm2_Renderer
 			$text .= $this->body($fn);
 			$text .= $this->closure_bodies($fn, $defined);
 		}
-		if ($owned_globals) $text .= $this->global_cleanup($owned_globals);
+		if ($unit->retired_globals) $text .= $this->global_cleanup($unit->retired_globals);
 		if ($this->publish_stdout) $this->publish_stdout_dispatch();
 		foreach (array_diff_key($this->imports, $defined) as $signature) {
 			$text .= ($signature->async ? 'declare hidden ' : 'declare ') . $this->signature($signature) . "\n";

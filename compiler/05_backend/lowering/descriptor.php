@@ -99,6 +99,7 @@ final class lowered_descriptor
 	 * Plain operands are names in the enclosing function. A concrete provider is always explicit.
 	 * Stage 3: normalize forwarded slots and concrete bindings at the operand boundary.
 	 */
+	#[Migrated('M03')]
 	#[Action('descriptor_operand')]
 	#[Consumes(Contract::SEMANTIC_OPERATION)]
 	#[Produces(Contract::PHYSICAL_OPERATION)]

@@ -100,6 +100,7 @@ trait Llvm2_Control
 	 * Consume the structured control flow and its precomputed cleanup edges.
 	 * Stage 3 M10 emit ordinary and generic blocks from the same ordered edges.
 	 */
+	#[Migrated('M10')]
 	#[Action('function_body')]
 	#[Consumes(Contract::PHYSICAL_CONTROL)]
 	#[Produces(Contract::LLVM_IR)]

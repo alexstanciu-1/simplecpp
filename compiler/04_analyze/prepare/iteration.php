@@ -17,6 +17,7 @@ trait Preparation_Iteration
 	 * Resolve produced types and ordinary assignments once; no iteration-dependent analysis or snapshots.
 	 * Stage 3. Bind ordinary and symbolic loop elements under the same source stability proof.
 	 */
+	#[Migrated('M12')]
 	#[Action('iterate')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_COLLECTION)]

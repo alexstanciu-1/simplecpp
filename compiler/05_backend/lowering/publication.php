@@ -427,11 +427,10 @@ final class Lowering_Publication
 	{
 		foreach ($this->units as $unit) {
 			if (!array_any($unit->symbols, static fn($symbol) => $symbol instanceof lowered_global
-				&& (lowered_layout::owned_text_global_name($symbol->type) || $symbol->collection_layout() !== null))) continue;
+				&& ($symbol->text_startup !== null || $symbol->collection_layout() !== null))) continue;
 			foreach ($unit->symbols as $symbol) {
 				if (!$symbol instanceof lowered_global) continue;
-				if ($symbol->owner_global_service === null && !lowered_layout::owned_text_global_name($symbol->type)
-					&& !lowered_layout::owned_dynamic_global_name($symbol->type) && $symbol->collection_layout() === null) continue;
+				if (!$symbol->needs_retirement() && $symbol->collection_layout() === null) continue;
 				$unit->entry_globals[$symbol->name] = true;
 				$this->startup_globals[] = $symbol;
 			}
@@ -628,6 +627,7 @@ final class Lowering_Publication
 		$lowered_bodies = [];
 		$body_requirements = [];
 		foreach ($units as $unit) {
+			$unit->plan_global_lifetimes();
 			// A resident preparation can discover the same methods in a different edit order.
 			if (count($unit->algorithms) > 1) ksort($unit->algorithms, SORT_STRING);
 			foreach ($unit->algorithms + ($unit->visibility?->plans ?? []) as $name => $plan) {

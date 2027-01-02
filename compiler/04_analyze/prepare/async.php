@@ -17,6 +17,7 @@ trait Preparation_Async
 	 * Only a suspension examines its parent path. Eligibility uses the facts from the ordinary binder.
 	 * Stage 3. Apply one suspension policy to ordinary and substituted producers.
 	 */
+	#[Migrated('M14')]
 	#[Action('await_context')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CONTROL)]
@@ -60,6 +61,7 @@ trait Preparation_Async
 	 * Provision a whole batch, exposing the iteration index only while preparing repeated bindings.
 	 * Stage 3. Validate worker arguments before publishing joined effects.
 	 */
+	#[Migrated('M14')]
 	#[Action('joined_batch')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CALL)]

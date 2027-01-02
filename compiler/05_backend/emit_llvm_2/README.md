@@ -16,9 +16,10 @@ operations from the supplied data.
 
 ## Before moving a decision
 
-1. Identify the physical decision that still occurs in emission. Current
-   [storage](storage.php) and [control](control.php) code includes backing
-   accounting. Move planning to lowering while retaining final checks here.
+1. Identify the physical decision that still occurs in emission. For
+   example, [storage](storage.php) encodes the supplied backing groups and
+   checks slot identity against the [lowered plan](../lowering/scratch_frame.php).
+   Keep budget calculation and cleanup analysis in lowering.
 2. Require an explicit upstream choice for ownership transfer, copy strategy,
    scratch allocation and provider selection. Preserve failure edges and
    cleanup order during translation. Keep source diagnostics in preparation.
@@ -26,5 +27,8 @@ operations from the supplied data.
    including failure and cancellation. Publish only successful units and
    retain the existing incremental dependency and retirement boundaries.
 
-See the [migration plan](../../../specs/planning/v02_compiler_stage_skeleton.md)
-for the generated inventory commands and cross-stage checks.
+Run `python3 -B compiler/tools/check_stages.py --progress` from the repository
+root. A method marked `Migrated` overrides its owner's pending default only
+for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
+for outstanding decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the cross-stage checks.

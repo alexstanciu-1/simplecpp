@@ -38,6 +38,7 @@ trait Llvm2_Callables
 	 * A named callback carries its published code address in either calling convention.
 	 * Stage 3 M13 share callback address operands across both call conventions.
 	 */
+	#[Migrated('M13')]
 	#[Action('argument_operand')]
 	#[Consumes(Contract::PHYSICAL_CALL)]
 	#[Produces(Contract::LLVM_IR)]
@@ -50,6 +51,7 @@ trait Llvm2_Callables
 	}
 
 	/** Stage 3 M13 use a single physical symbol for ordinary and generic references. */
+	#[Migrated('M13')]
 	#[Action('function_address')]
 	#[Consumes(Contract::PHYSICAL_SIGNATURE)]
 	#[Produces(Contract::LLVM_IR)]

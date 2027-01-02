@@ -185,6 +185,7 @@ final class Scalar_Function_Lowering
 	 * @param list<lowered_global> $startup_globals
 	 * Stage 3: finish shared and ordinary cleanup before publishing the frame.
 	 */
+	#[Migrated('M05')]
 	#[Action('function_body')]
 	#[Consumes(Contract::SEMANTIC_FACTS)]
 	#[Produces(Contract::PHYSICAL_PLAN)]
@@ -205,7 +206,7 @@ final class Scalar_Function_Lowering
 				if ($global->initializer !== null) $this->function->define(scalar_opcode::call, [], $global->initializer);
 				continue;
 			}
-			if ($init = $global->text_startup()) $this->function->define(scalar_opcode::call, [], $init);
+			if ($init = $global->text_startup) $this->function->define(scalar_opcode::call, [], $init);
 			$drop = $global->owner_global_service !== null ? inline_member_reset::shared : builtin_drop::from($global->type);
 			$this->function->instructions[] = new lowered_cleanup_local($drop, $place);
 			++$this->next_guard;
@@ -502,10 +503,10 @@ final class Scalar_Function_Lowering
 	 * @param ast_statement[] $statements
 	 * Stage 3: consume ordinary and projected statements in one lexical traversal.
 	 */
+	#[Migrated('M10')]
 	#[Action('statements')]
 	#[Consumes(Contract::SEMANTIC_CONTROL)]
 	#[Produces(Contract::PHYSICAL_CONTROL)]
-	#[MigrationPending('M10')]
 	private function statements(array $statements): void
 	{
 		$outer = $this->task_statement;

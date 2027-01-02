@@ -40,8 +40,9 @@ trait Llvm2_Storage
 				}
 			}
 			$text .= "  $base = alloca i8, i64 $width, align 8\n";
-			foreach ($members as $name) {
-				if (($fn->scratch_backing[$name] ?? null) !== $backing || ($frame->reused[$name] ?? null) !== $backing) {
+			foreach ($members as $name => $descriptor) {
+				if (($fn->scratch_backing[$name] ?? null) !== $backing || ($frame->reused[$name] ?? null) !== $backing
+					|| ($fn->forwarded_storage[$name] ?? null) !== $descriptor || isset($fn->staged_storage[$name])) {
 					throw new \LogicException("Stale scratch backing $name");
 				}
 				$text .= "  %$name = getelementptr i8, ptr $base, i64 0\n";

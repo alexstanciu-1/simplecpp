@@ -86,6 +86,7 @@ final class Reflection_Preparation
 	 * Stage 3. Resolve attribute registrations against published types before checking uses.
 	 * @param array<string,ast_file_node> $files
 	 */
+	#[Migrated('M02')]
 	#[Action('reflection_bind')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]
@@ -193,7 +194,7 @@ final class Reflection_Preparation
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::RUNTIME)]
 #[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
-#[MigrationPending('M15')]
+#[Migrated('M15')]
 #[Action('selector_fields_in_order')]
 #[Consumes(Contract::SOURCE)]
 #[Produces(Contract::SEMANTIC_FACTS)]

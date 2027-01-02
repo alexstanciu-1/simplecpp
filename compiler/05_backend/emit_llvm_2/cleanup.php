@@ -18,6 +18,7 @@ trait Llvm2_Cleanup
 	 * Execute exactly the cleanup range selected for this edge.
 	 * Stage 3 M08 consume one selected cleanup edge for ordinary and generic exits.
 	 */
+	#[Migrated('M08')]
 	#[Action('cleanup_edge')]
 	#[Consumes(Contract::PHYSICAL_CONTROL)]
 	#[Produces(Contract::LLVM_IR)]
@@ -31,6 +32,7 @@ trait Llvm2_Cleanup
 	 * @param iterable<lowered_cleanup_local> $actions
 	 * Stage 3 M08 preserve retirement order for ordinary and generic locals.
 	 */
+	#[Migrated('M08')]
 	#[Action('cleanup_actions')]
 	#[Consumes(Contract::PHYSICAL_OWNERSHIP)]
 	#[Produces(Contract::LLVM_IR)]
@@ -123,6 +125,7 @@ trait Llvm2_Cleanup
 	 * @param list<lowered_global> $globals
 	 * Stage 3 M08 retire ordinary and generic globals after unwinding.
 	 */
+	#[Migrated('M08')]
 	#[Action('global_cleanup')]
 	#[Consumes(Contract::PHYSICAL_OWNERSHIP)]
 	#[Produces(Contract::LLVM_IR)]
@@ -130,7 +133,7 @@ trait Llvm2_Cleanup
 	{
 		$this->globals['global_dtors'] = "@llvm.global_dtors = appending global [1 x {i32, ptr, ptr}] [{i32, ptr, ptr} {i32 65535, ptr @r2.globals.finish, ptr null}]\n";
 		$text = "define internal void @r2.globals.finish() {\n";
-		foreach (array_reverse($globals) as $global) {
+		foreach ($globals as $global) {
 			$address = "@r2.$global->name";
 			$text .= match ($global->type) {
 				'shared' => $this->reset_owner($address, '%' . $global->name),

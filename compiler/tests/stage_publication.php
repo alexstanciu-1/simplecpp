@@ -59,6 +59,24 @@ reject_publication(fn() => $renderer->render($unit, 'main.phs'), 'Expected a fre
 $prepared->files['main.phs']->begin_preparation();
 reject_publication(fn() => $publication->finish(), 'Source preparation is not complete');
 
+// Text entry and its defining unit share the helper even at the last inline byte.
+$unit = new structured_unit();
+$short = new lowered_global('short', str_repeat('x', lowered_slot_layout::TEXT_CAPACITY), 'string');
+$long = new lowered_global('long', $short->initial . 'y', 'nullable_string');
+$unit->symbols = ['short'=>$short, 'long'=>$long];
+$unit->entry_globals = ['short'=>true, 'long'=>true];
+$unit->plan_global_lifetimes();
+if ($unit->retired_globals || $unit->text_startups['short']->instructions
+	|| !$unit->text_startups['long']->instructions || $unit->text_startups['long']->signature !== $long->text_startup) {
+	throw new \RuntimeException('Incorrect text startup ownership or capacity');
+}
+$archive = new structured_unit();
+$archive->symbols = $unit->symbols;
+$archive->plan_global_lifetimes();
+if ($archive->text_startups || $archive->retired_globals !== [$long, $short]) {
+	throw new \RuntimeException('Incorrect unit retirement order');
+}
+
 // A backing choice constrains the semantic value range while physical tags can compact independently.
 foreach ([['', 0, 255, 'uint8'], ['', 0, 256, 'uint16'], ['', -129, 127, 'int16'],
 	[':int', 0, 1, 'uint8'], [':string', '"x"', '"y"', 'uint8']] as [$suffix, $a, $b, $expected]) {
@@ -67,6 +85,28 @@ foreach ([['', 0, 255, 'uint8'], ['', 0, 256, 'uint16'], ['', -129, 127, 'int16'
 	$type = $entry->file->declarations['class:Kind']->definition;
 	if ($type->storage()->name !== $expected) throw new \RuntimeException("Expected $expected tag for $source");
 }
+
+// A receiver control and address occupy physical slots after the written formals.
+$signature = new scalar_signature('method', ['value', 'view', 'place'], null, true);
+$signature->map_formals(1);
+if (!$signature->receiver_control_input() || $signature->input_sources !== [[0, null], ['control', null], ['this', null]]) {
+	throw new \RuntimeException('Hidden receiver inputs overlap source positions');
+}
+
+// The original capture is fixed at creation. A reference descriptor belongs to this invocation.
+$contract = new scalar_signature('callback', ['place'], null, true);
+$entry = new scalar_signature('lambda', ['place', 'view', 'view'], null, true);
+$input = new scalar_place('argument');
+$capture = new scalar_place('capture');
+$destination = new scalar_place('width');
+$closure = new lowered_closure($entry, $contract, [$capture], [0]);
+reject_publication(fn() => $closure->operands([$input]), 'Unbound closure operands');
+if ($closure->operands([$input], [$destination]) !== [$input, $capture, $destination]
+	|| $entry->input_sources !== [[0, null], ['capture', '0'], ['destination', '0']]) {
+	throw new \RuntimeException('Closure lost its capture or reference descriptor');
+}
+
+// Simultaneous guards require separate backing. Each sibling can reuse a retired slot.
 $fn = new scalar_function(new scalar_signature('guarded', [], null, true));
 $fn->return_kind = scalar_return::absent;
 foreach (['enter', 'a', 'enter', 'b', 'leave', 'c', 'leave', 'enter', 'd', 'leave'] as $name) {
@@ -82,5 +122,19 @@ foreach (['enter', 'a', 'enter', 'b', 'leave', 'c', 'leave', 'enter', 'd', 'leav
 }
 (new Cleanup_Planner())->finish($fn);
 if ($fn->scratch_backing !== ['s0'=>'s0', 's1'=>'s1', 's2'=>'s1', 's3'=>'s0']) throw new \RuntimeException('Guard lifetime overlap');
+
+// A suspended child follows the live local and reuses the timer’s exact cleanup guard.
+$fn = new scalar_function(new scalar_signature('guarded', [], null, true, async: true));
+$fn->return_kind = scalar_return::absent;
+$slot = $fn->place('shared');
+$guard = new lowered_cleanup_local(builtin_drop::shared, $slot);
+$timer = new scalar_instruction(scalar_opcode::timer, '', [1], null);
+$child = new scalar_instruction(scalar_opcode::await_child, '', [], new scalar_signature('child', [], null, true, async: true));
+$fn->instructions = [new lowered_region(), $guard, new structured_region('body', [$timer, $child]), lowered_scope::leave];
+(new Cleanup_Planner())->finish($fn);
+$fn->publish_task_frame();
+$plan = $fn->task_frame;
+if (array_column($plan->suspensions, 'resume') !== [1,2] || $plan->suspensions[spl_object_id($child)]['child'] !== 9
+	|| $plan->suspensions[spl_object_id($timer)]['cleanup'] !== [$guard]) throw new \RuntimeException('Suspension layout mismatch');
 
 echo "Stage publication checks passed\n";

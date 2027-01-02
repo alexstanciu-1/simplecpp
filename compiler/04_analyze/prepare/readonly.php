@@ -43,6 +43,7 @@ final class Readonly_Access
 	 * Diagnose writes at the source binding that supplies the read-only storage.
 	 * Stage 3. Diagnose the originating readonly binding for ordinary and substituted writes.
 	 */
+	#[Migrated('M07')]
 	#[Action('require_writable')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_DESTINATION)]

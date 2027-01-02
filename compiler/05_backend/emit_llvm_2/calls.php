@@ -15,7 +15,6 @@ trait Llvm2_Calls
 {
 	/** METHODS */
 	/** Stage 3 M09 share argument binding, rollback and result publication for ordinary and generic calls. */
-	#[Migrated('M09')]
 	#[Action('call')]
 	#[Consumes(Contract::PHYSICAL_CALL)]
 	#[Produces(Contract::LLVM_IR)]

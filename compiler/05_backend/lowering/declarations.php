@@ -526,6 +526,12 @@ final readonly class lowered_method_binding implements lowered_operation
 #[MigrationPending('M08')]
 final class lowered_global
 {
+	/** PROPERTIES */
+	/** Entry and the defining unit share one helper signature even for an inline literal. */
+	public private(set) ?scalar_signature $text_startup;
+	public private(set) bool $materialize_text;
+
+	/** CONSTRUCTOR */
 	/** @param list<int> $words
 	 * @param array<string,lowered_layout> $layouts */
 	public function __construct(public private(set) string $name, public private(set) int|string|null $initial,
@@ -533,8 +539,13 @@ final class lowered_global
 		public private(set) array $layouts = [], public private(set) ?scalar_signature $initializer = null,
 		public private(set) ?string $owner_global_service = null)
 	{
+		$this->text_startup = lowered_layout::owned_text_global_name($type)
+			? new scalar_signature('Q_startup_' . $name, [], null, true) : null;
+		$this->materialize_text = $this->text_startup !== null && is_string($initial)
+			&& strlen($initial) > lowered_slot_layout::TEXT_CAPACITY;
 	}
 
+	/** METHODS */
 	public function dump(): string
 	{
 		if ($this->type === 'vector') return "global.vector $this->name = [" . implode(',', $this->words) . "]\n";
@@ -548,11 +559,32 @@ final class lowered_global
 		return $this->layouts[$this->type] ?? null;
 	}
 
-	/** Internal app entry and the defining unit spell this helper from the same storage identity. */
-	public function text_startup(): ?scalar_signature
+	/** These owners retire from the unit when app entry does not assume their cleanup. */
+	public function needs_retirement(): bool
 	{
-		return lowered_layout::owned_text_global_name($this->type)
-			? new scalar_signature('Q_startup_' . $this->name, [], null, true) : null;
+		return $this->owner_global_service !== null || $this->text_startup !== null
+			|| lowered_layout::owned_dynamic_global_name($this->type);
+	}
+
+	/** The defining unit materializes a long literal, while entry owns successful activation. */
+	public function startup_body(): scalar_function
+	{
+		$fn = new scalar_function($this->text_startup ?? throw new \LogicException('Expected text global'));
+		$fn->return_kind = scalar_return::absent;
+		if ($this->materialize_text) {
+			$slot = $fn->globals[$this->name] = new scalar_place($this->name, $this->type, global: true);
+			// A present nullable uses the same canonical storage as plain text.
+			$payload = new scalar_place($slot->name, 'string', global: true);
+			$fn->instructions = [
+				new lowered_region(),
+				new lowered_member_init($payload),
+				new lowered_cleanup_local(inline_member_reset::text, $payload),
+				new lowered_string_bytes($payload, $this->initial),
+				new lowered_scope_publish_record($payload),
+			];
+			(new Cleanup_Planner())->finish($fn);
+		}
+		return $fn;
 	}
 }
 
@@ -975,6 +1007,7 @@ final class Lowered_Declarations
 	 * @param array<string,lowered_layout> $layouts Collect the transitive layouts needed by a consumer in definition order.
 	 * Stage 3: collect one dependency order for ordinary and applied layouts.
 	 */
+	#[Migrated('M02')]
 	#[Action('record_layout')]
 	#[Consumes(Contract::SEMANTIC_TYPE)]
 	#[Produces(Contract::PHYSICAL_TYPE)]

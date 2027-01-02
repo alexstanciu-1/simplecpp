@@ -17,6 +17,7 @@ trait Preparation_Operators
 	 * Settle both operands and the selected execution before publishing requirements.
 	 * Stage 3. Share promotion decisions for concrete and promised operands after lazy evaluation checks.
 	 */
+	#[Migrated('M06')]
 	#[Action('binary_operator')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OPERATION)]

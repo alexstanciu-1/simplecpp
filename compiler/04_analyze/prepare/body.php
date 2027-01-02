@@ -17,6 +17,7 @@ trait Preparation_Body
 	 * Prepare only the selected executable body, consuming already settled callable contracts.
 	 * Stage 3. Retain entry target checks when dispatching into shared body preparation.
 	 */
+	#[Migrated('M05')]
 	#[Action('prepare_entry')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]
@@ -100,6 +101,7 @@ trait Preparation_Body
 	 * Stage 3. Reset lexical state identically for ordinary and symbolic statement sequences.
 	 * @param ast_statement[] $syntax
 	 */
+	#[Migrated('M05')]
 	#[Action('body_sequence')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CONTROL)]

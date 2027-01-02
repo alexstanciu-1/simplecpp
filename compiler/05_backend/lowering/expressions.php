@@ -166,10 +166,10 @@ trait Scalar_Expressions
 	 * Use the prepared lifetime policy when a write selects its field.
 	 * Stage 3: retain selected owners across the right operand on both storage paths.
 	 */
+	#[Migrated('M07')]
 	#[Action('field_destination')]
 	#[Consumes(Contract::SEMANTIC_DESTINATION)]
 	#[Produces(Contract::PHYSICAL_DESTINATION)]
-	#[MigrationPending('M07')]
 	private function field_write_destination(ast_field_expression|ast_name_expression|ast_call_expression $field, ?string &$member = null): scalar_place
 	{
 		if ($field instanceof ast_field_expression) {
@@ -210,7 +210,9 @@ trait Scalar_Expressions
 			$byte = $this->function->place();
 			$this->function->store($byte, $this->value($tag));
 			$out = $this->function->place();
-			$this->function->instructions[] = new collection_leaf(substr($value->op, strlen('__runtime_')), $owner, $index, input: $byte, output: $out, stride: (string)$value->stride);
+			$stride = $value->op === '__runtime_group_masks' ? Physical_Storage::integer_stride($base->type_def()->element_type) : 0;
+			$this->function->instructions[] = new collection_leaf(substr($value->op, strlen('__runtime_')), $owner, $index,
+				input: $byte, output: $out, stride: (string)$stride);
 			return $this->function->load($out);
 		}
 		if ($value instanceof ast_probe_word && $value->op === '__runtime_weak_identity') {

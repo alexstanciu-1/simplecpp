@@ -17,6 +17,7 @@ final class Scoped_Byte_View
 	 * Select a stable string field for scoped byte reads.
 	 * Stage 3. Share byte-view scope proofs across concrete and symbolic indexed reads.
 	 */
+	#[Migrated('M08')]
 	#[Action('byte_view')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OWNERSHIP)]

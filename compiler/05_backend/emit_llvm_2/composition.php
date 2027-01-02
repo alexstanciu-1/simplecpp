@@ -119,6 +119,7 @@ trait Llvm2_Composition
 	 * A statically bound operation can pass its constant directly. Leaf bodies ignore context.
 	 * Stage 3 M04 emit ordinary and forwarded operations from one binding.
 	 */
+	#[Migrated('M04')]
 	#[Action('bound_call')]
 	#[Consumes(Contract::PHYSICAL_OPERATION)]
 	#[Produces(Contract::LLVM_IR)]

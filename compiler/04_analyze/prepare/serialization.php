@@ -17,6 +17,7 @@ trait Preparation_Serialization
 	 * Resolve field encoders using the active module's published overloads.
 	 * Stage 3. Resolve concrete and substituted encoder fields against the same schema.
 	 */
+	#[Migrated('M15')]
 	#[Action('record_encoder')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CALL)]
@@ -38,6 +39,7 @@ trait Preparation_Serialization
 	 * Resolve an explicit type and watch the schema used by the native reader.
 	 * Stage 3. Retain field diagnostics when sharing decoder selection across substitutions.
 	 */
+	#[Migrated('M15')]
 	#[Action('record_decoder')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CALL)]

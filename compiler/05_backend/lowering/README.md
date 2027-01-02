@@ -18,9 +18,11 @@ never cancels evaluation or cleanup. Reuse the same action for ordinary and
 shared operations with either known layout or descriptor evidence.
 
 Publish [structured_unit](structured.php) with symbols, procedures, control
-regions, operations, storage, cleanup and required services. The current unit
-still carries some generic plans. In Stage 3 consolidate residual signature
-choices from preparation and backing decisions from the LLVM renderer here.
+regions, operations, storage, cleanup and required services. The unit
+still carries some generic plans. Use the bound signature for input origins,
+descriptor order and result transport. [Scratch planning](scratch_frame.php)
+charges backing after cleanup proves which intervals are disjoint. A unit
+owns its global startup bodies, retirement order and inline requests.
 
 ## Before moving a decision
 
@@ -32,5 +34,8 @@ choices from preparation and backing decisions from the LLVM renderer here.
 3. Rebuild only affected units. Preserve prior published results on failure
    and invalidate unchanged callers when provider or signature facts change.
 
-See the [migration plan](../../../specs/planning/v02_compiler_stage_skeleton.md)
-for the generated inventory commands and cross-stage checks.
+Run `python3 -B compiler/tools/check_stages.py --progress` from the repository
+root. A method marked `Migrated` overrides its owner's pending default only
+for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
+for outstanding decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the cross-stage checks.

@@ -35,6 +35,7 @@ trait Lowered_Foreach
 	 * The chosen traversal owns its cursor, element bindings and per-iteration cleanup.
 	 * Stage 3: bind the same visit and cleanup policy to either cursor representation.
 	 */
+	#[Migrated('M12')]
 	#[Action('collection_traversal')]
 	#[Consumes(Contract::SEMANTIC_COLLECTION)]
 	#[Produces(Contract::PHYSICAL_COLLECTION)]

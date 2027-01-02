@@ -17,10 +17,10 @@ trait Lowering_Construction
 	 * A projected callee acquires into inactive storage before committing to an initialized field.
 	 * Stage 3: keep fresh storage distinct from a live field until either provider completes.
 	 */
+	#[Migrated('M08')]
 	#[Action('construct_output')]
 	#[Consumes(Contract::SEMANTIC_DESTINATION)]
 	#[Produces(Contract::PHYSICAL_DESTINATION)]
-	#[MigrationPending('M08')]
 	public function projected_output(scalar_place $slot, lowered_descriptor $provider): lowered_field_commit
 	{
 		$fresh = $this->place('element');

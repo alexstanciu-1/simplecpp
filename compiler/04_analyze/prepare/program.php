@@ -19,6 +19,7 @@ final class Program_Preparation
 	 * Stage 3. Schedule ordinary and generic bodies only after all signatures settle.
 	 * @param array<string,ast_file_node> $files
 	 */
+	#[Migrated('M01')]
 	#[Action('prepare_program')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]
@@ -137,6 +138,7 @@ final class Program_Preparation
 	 * @param array<string,ast_file_node> $files
 	 * @return ast_generic_record_declaration[]
 	 */
+	#[Migrated('M01')]
 	#[Action('declaration_contracts')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_SIGNATURE)]

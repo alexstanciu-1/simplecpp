@@ -21345,7 +21345,7 @@
                     "lowered_slot_layout",
                     "registry",
                     {
-                        "type_registry::string_provider": 4
+                        "type_registry::string_provider": 5
                     }
                 ],
                 [

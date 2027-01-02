@@ -71,6 +71,7 @@ trait Lowered_Methods
 	 * Select the prepared receiver and keep its storage alive throughout argument evaluation.
 	 * Stage 3: keep the bound receiver live until ordinary or projected arguments finish.
 	 */
+	#[Migrated('M09')]
 	#[Action('method_call')]
 	#[Consumes(Contract::SEMANTIC_CALL)]
 	#[Produces(Contract::PHYSICAL_CALL)]

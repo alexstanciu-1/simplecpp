@@ -15,6 +15,7 @@ trait Llvm2_Globals
 	 * Emit prepared startup values without a runtime constructor.
 	 * Stage 3 M08 share initializer spelling for ordinary and generic storage.
 	 */
+	#[Migrated('M08')]
 	#[Action('global_definition')]
 	#[Consumes(Contract::LOWERED_IR)]
 	#[Produces(Contract::LLVM_IR)]

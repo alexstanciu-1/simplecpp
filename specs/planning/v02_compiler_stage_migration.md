@@ -105,3 +105,114 @@ Preparation records lexical invocation. Lowering maps environment and reference 
 ### M14 Publish worker batches and suspension storage while lowering
 
 Task frame construction defers references without rescanning the entire instruction list. Lowering registers batches and uses settled segment and unique transfer facts. Two nested batches preserved order. Timer and child guards, inline worker and unique generator probes passed, each executable printing 8. Capture edits and all signature controls passed.
+
+### M15 Consolidation and action review
+
+Lowering constructs startup bodies for selected text globals, records the
+helper identity used by both units, and orders non-entry retirement. LLVM
+checks the target extent and renders that sequence. Group-mask stride is
+derived at physical use. Reused scratch members retain their descriptor
+identity so final validation rejects stale staging or forwarding.
+
+The publication fixture covers hidden controls, invocation-local reference
+descriptors, nested scratch guards, task cancellation guards, the exact
+inline text threshold and reverse retirement. Seven frame-scale edits matched
+fresh builds across ten verified modules. Two-unit tests included embedded
+NUL, nullable strings and owners printing `okD2D1`. All four normal and
+exceptional Valgrind runs passed. Visible and shared calls printed `7ok` in
+both ownership orders. Only the visible compilation requested inlining.
+
+#### Reading the inventory
+
+Run `python3 -B compiler/tools/check_stages.py --progress` for the slices or
+`--actions` for methods, contracts and current source locations. A verified
+action has a reviewed responsibility and evidence for the transferred or
+retained decision. This label applies only to the named action. Container
+defaults still identify the migration subject for unmarked helpers. A free
+function now carries a single status, just like a method. Contradictory status
+attributes fail validation.
+
+| Stage | Verified | Pending | Total |
+|---|---:|---:|---:|
+| Preparation | 59 | 24 | 83 |
+| Lowering | 54 | 3 | 57 |
+| LLVM 2 | 22 | 5 | 27 |
+| Total | 135 | 32 | 167 |
+
+The following decisions still cross boundaries or need stronger evidence.
+These are action-level follow-ups. A pending action can include correct
+semantic restrictions and a working physical implementation.
+
+| Stage | Actions | Remaining decision |
+|---|---|---|
+| Preparation | bind_requirements, count_statement, generic_demand, input_requirements, publish_input, record_requirements, signature_requirements | Separate shared eligibility, cost and physical positions from operation demands. Preserve provider diagnostics and explicit specialization. |
+| Preparation | function_signature, prepare_body | Distinguish installed JSON availability and shared convention choice from source signature checks and readiness. |
+| Preparation | expression_value, destination_writes | Keep control-group validity and alias checks. Resolve stride-dependent eligibility and direct append suppression at the physical boundary. |
+| Preparation | reserve_scratch, storage_write, branch, statement_sequence | Lexical observations still count slots and track peak demand. Lowering already owns final backing. Preserve early diagnostics and every cleanup edge before moving those estimates. |
+| Preparation | bind_arguments, call, call_requirements | Adapter availability, ordinary storage, relay slots and physical snapshots still influence admission. |
+| Preparation | borrow_element, collection_access, collection_operations | Separate fixed-slot geometry, direct coalescing lookup and installed ABI normalization from borrowing and presence. |
+| Preparation | closure, worker_safety, runtime_call | Entry providers, shared worker transport and compact rewrite ABI still influence these checks. |
+| Lowering | expression_value, exact_ownership, record_decoder | Trace nested presence fallbacks. Prove eligibility before enabling the exact-owner optimization in shared or async bodies. Publish decoded field defaults before lowering evaluates them. |
+| LLVM 2 | physical_descriptor, instruction | Child descriptors, sparse equality, rollback and some projected owner choices still consult the implementation family. |
+| LLVM 2 | call, replace, return_value | Settle indirect target form, move versus commit strategy and remaining result categories upstream. Keep primitive encoding and final validation here. |
+
+#### Example handoffs
+
+The original match occurrence owns its fallback. Lowering rejects a stale
+arm before choosing a destination.
+
+```php
+$fallback = $e->fallback ?? throw new \LogicException('Unprepared match dispatch');
+```
+
+Unit publication runs the physical checks before collecting imports. The
+cleanup planner has already recorded the live intervals by this point.
+
+```php
+$this->validate_plan($body);
+$body->plan_frame();
+```
+
+The renderer consumes the planned backing. It still checks member identity
+and the qualified bound.
+
+```php
+$frame = $fn->scratch_frame;
+if ($frame !== null) $text .= $this->reusable_scratch($fn, $frame);
+```
+
+#### Qualification
+
+The local and dev002 staging manifests matched for 4,865 files before
+documentation updates. The Runtime 2 SDK build and LLVM 2 checks ran with
+24 jobs. All 150 defaults using that SDK passed in 15.65 seconds. All 16
+supplementary inventory, policy and compiler checks passed in 1.57 seconds.
+All 51 on-demand shared and storage tests passed in 174.48 seconds.
+This selection excludes unrelated repository targets and retired backends.
+
+Locally, all 60 physical signature observations matched the baseline.
+The inferred Unit case retained the 12 LLVM module hashes across ordinary,
+shared and explicitly specialized compilation. Eight edits changing a
+nullable global across the inline boundary matched fresh compilation,
+including unchanged caller identity, no-op rebuilds and verified modules.
+The integrated checkout passed prepared access, physical ABI and physical
+resolver checks. Both dependency scans were clean across 514 PHP units and
+templates. The action inventory covered 3,468 declarations and methods.
+
+All 15 default tests rerun individually passed. The same seven as S13
+still exceeded three seconds in isolation, generic policy and projection
+effects, methods, ensure, generics, loop and roots. Their times ranged from
+3.59 to 6.49 seconds. No suites moved and no thresholds changed.
+Five preparation probes reported medians of 0.631–0.645 ms and a process
+peak of 21,663,680 bytes. These measurements cover fresh preparation only.
+
+#### Change counts from 2dc092627
+
+Paired old and new lines within each zero-context hunk count as changed.
+Planning inventories include refreshed locations.
+
+| Area | Added | Changed | Removed |
+|---|---:|---:|---:|
+| Compiler and tooling | 2,213 | 423 | 938 |
+| Tests and registration | 208 | 7 | 0 |
+| Documentation and inventories | 304 | 929 | 0 |

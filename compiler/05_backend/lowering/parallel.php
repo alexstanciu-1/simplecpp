@@ -191,6 +191,7 @@ trait Lowered_Parallel
 	 * Materialize job descriptors and join the workers before exposing their results.
 	 * Stage 3: keep direct and projected job results private until the join completes.
 	 */
+	#[Migrated('M14')]
 	#[Action('parallel_join')]
 	#[Consumes(Contract::SEMANTIC_CALL)]
 	#[Produces(Contract::PHYSICAL_CALL)]

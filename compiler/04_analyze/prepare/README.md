@@ -18,9 +18,10 @@ provider is a distinct implementation problem.
 
 [Semantic_Requirements](semantic_requirements.php) is the existing publication
 hook. Ordinary operations already carry node facts. The optional collector
-still records extra shared demands. In M04, let lowering settle the physical
-convention against the committed demands. Keep binding identity and the
-source occurrence together. Never revisit the whole body to discover them.
+still records extra shared demands and selects some implementation candidates.
+Lowering binds descriptor order and physical inputs on the selected signature.
+Keep binding identity and the source occurrence together. Never revisit the
+whole body to discover them.
 
 ## Before moving a decision
 
@@ -33,5 +34,8 @@ source occurrence together. Never revisit the whole body to discover them.
    pending. Read foreign declarations only after publication. Compare a
    body edit, failure and restoration with a fresh build.
 
-See the [migration plan](../../../specs/planning/v02_compiler_stage_skeleton.md)
-for the generated inventory commands and cross-stage checks.
+Run `python3 -B compiler/tools/check_stages.py --progress` from the repository
+root. A method marked `Migrated` overrides its owner's pending default only
+for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
+for outstanding decisions and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the cross-stage checks.

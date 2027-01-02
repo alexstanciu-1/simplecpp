@@ -39,6 +39,7 @@ final class projection_binding
 	 * Resolve a prepared obligation without modifying the signature or the declaration.
 	 * Stage 3: bind the prepared demand without revisiting generic or concrete syntax.
 	 */
+	#[Migrated('M04')]
 	#[Action('projection_binding')]
 	#[Consumes(Contract::SEMANTIC_OPERATION)]
 	#[Produces(Contract::PHYSICAL_OPERATION)]

@@ -18,6 +18,7 @@ trait Preparation_Conversions
 	 * expression for provider-specific constant proofs, diagnostics and copy checks.
 	 * Stage 3. Resolve concrete and promised integer widening here while preserving context and constant proofs.
 	 */
+	#[Migrated('M06')]
 	#[Action('integer_widen')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CONVERSION)]

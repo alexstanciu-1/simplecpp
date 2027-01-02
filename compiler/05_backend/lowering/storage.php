@@ -46,6 +46,7 @@ trait Lowered_Storage
 	 * Replace the value in its original place with the prepared reset state.
 	 * Stage 3: bind local reset to the same lifetime rules for both storage forms.
 	 */
+	#[Migrated('M08')]
 	#[Action('reset_local')]
 	#[Consumes(Contract::SEMANTIC_DESTINATION)]
 	#[Produces(Contract::PHYSICAL_DESTINATION)]

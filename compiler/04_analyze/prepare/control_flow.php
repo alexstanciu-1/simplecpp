@@ -131,6 +131,7 @@ trait Preparation_Control_Flow
 	 * Resolve one destination. Nonlocal completion becomes visible when its target is reached.
 	 * Stage 3. Preserve destination-specific exits when merging ordinary and symbolic loop checks.
 	 */
+	#[Migrated('M10')]
 	#[Action('loop_transfer')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CONTROL)]

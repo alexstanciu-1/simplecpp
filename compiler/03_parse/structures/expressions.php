@@ -486,8 +486,6 @@ final class ast_probe_word extends ast_expression
 	public private(set) array $args /** list<ast_expression> */;
 
 	/** PREP FACTS */
-	/** Prepared fact: byte stride for dense group reads, zero for other operations. */
-	public private(set) int $stride /** uint32 */ = 0;
 	/** Prepared fact: selected field ordinal. Absent for whole values and header operations. */
 	public private(set) ?int $member /** uint32 */ = null;
 	/** Prepared fact: true for a complete element operation. */
@@ -515,7 +513,6 @@ final class ast_probe_word extends ast_expression
 	public function reset_preparation(): void
 	{
 		parent::reset_preparation();
-		$this->stride = 0;
 		$this->member = null;
 		$this->whole = $this->borrowed = false;
 	}
@@ -540,9 +537,8 @@ final class ast_probe_word extends ast_expression
 		$this->settle_value($type, null);
 	}
 
-	public function settle_word(int $stride /** uint32 */): void
+	public function settle_word(): void
 	{
-		$this->stride = $stride;
 		// Packed masks and bit scans have the same canonical result as a key hash.
 		$this->settle_value(type_registry::integer(), null);
 	}

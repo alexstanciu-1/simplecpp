@@ -93,6 +93,7 @@ final class Iteration_Observation
 	 * Optional read-only iteration optimization with independent local updates.
 	 * Stage 3. Share the storage stability proof across concrete and symbolic loop sources.
 	 */
+	#[Migrated('M12')]
 	#[Action('iteration_stability')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_COLLECTION)]

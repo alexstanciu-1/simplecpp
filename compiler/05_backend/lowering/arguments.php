@@ -19,6 +19,7 @@ trait Lowering_Arguments
 	 * @param array<int,scalar_place|string|int> $args
 	 * Stage 3: complete each staged record before transferring it to either calling convention.
 	 */
+	#[Migrated('M09')]
 	#[Action('stage_arguments')]
 	#[Consumes(Contract::SEMANTIC_CALL)]
 	#[Produces(Contract::PHYSICAL_CALL)]

@@ -27,6 +27,7 @@ final class Physical_Resolver
 	 * Select a word primitive only for an admitted arithmetic domain. Floating and transport recipes stay native.
 	 * Stage 3: preserve width restoration for both applied and concrete integers.
 	 */
+	#[Migrated('M03')]
 	#[Action('integer_operation')]
 	#[Consumes(Contract::SEMANTIC_OPERATION)]
 	#[Produces(Contract::PHYSICAL_OPERATION)]

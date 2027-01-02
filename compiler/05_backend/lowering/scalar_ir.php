@@ -816,10 +816,10 @@ final class scalar_signature
 	 * Keep the published signature immutable across independent calls. @param list<scalar_place|string> $arguments
 	 * Stage 3: adapt only call-local destination bindings for direct and projected storage.
 	 */
+	#[Migrated('M04')]
 	#[Action('destination_binding')]
 	#[Consumes(Contract::SEMANTIC_DESTINATION)]
 	#[Produces(Contract::PHYSICAL_DESTINATION)]
-	#[MigrationPending('M04')]
 	public function for_destinations(array $arguments): self
 	{
 		$bound = $this;
@@ -1130,10 +1130,10 @@ final class scalar_function implements Physical_Plan
 	}
 
 	/** Stage 3: finalize live ordinary and projected slots after cleanup planning. */
+	#[Migrated('M14')]
 	#[Action('task_frame')]
 	#[Consumes(Contract::PHYSICAL_PLAN)]
 	#[Produces(Contract::PHYSICAL_PLAN)]
-	#[MigrationPending('M14')]
 	public function publish_task_frame(): void
 	{
 		if ($this->task_frame !== null) throw new \LogicException('Task frame was already planned');

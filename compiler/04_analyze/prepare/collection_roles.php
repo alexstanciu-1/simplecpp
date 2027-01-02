@@ -29,6 +29,7 @@ final class Collection_Roles
 	 * Stage 3. Resolve the same collection roles for ordinary and symbolic access.
 	 * @param list<ast_type_reference> $interfaces
 	 */
+	#[Migrated('M12')]
 	#[Action('collection_role')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_COLLECTION)]

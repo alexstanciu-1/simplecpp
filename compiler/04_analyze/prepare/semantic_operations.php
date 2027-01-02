@@ -32,6 +32,7 @@ final class Semantic_Operations
 	 * The calculation result can differ from both the execution domain and the final storage.
 	 * Stage 3. Share promotion rules for concrete operands and promised binder operations.
 	 */
+	#[Migrated('M03')]
 	#[Action('calculation')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OPERATION)]

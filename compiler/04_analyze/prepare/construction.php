@@ -17,6 +17,7 @@ trait Preparation_Construction
 	 * Inline and shared construction use the same published signature and argument checks.
 	 * Stage 3. Bind concrete and substituted constructors through the same argument checks.
 	 */
+	#[Migrated('M07')]
 	#[Action('construct')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_DESTINATION)]

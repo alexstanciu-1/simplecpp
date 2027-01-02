@@ -531,7 +531,6 @@ trait Preparation_Expressions
 					$this->requirements = null;
 				return;
 			}
-			$stride = 0;
 			foreach ($syntax->args as $i => $x) {
 				$this->value($x, $initializing);
 				$type = $x->type_def();
@@ -564,7 +563,7 @@ trait Preparation_Expressions
 					throw new diagnostic($x->source(), $x->byte_start(), 'Expected an integer representable in a word');
 				}
 			}
-			$syntax->settle_word($stride);
+			$syntax->settle_word();
 			if ($this->requirements && !Generic_Routes::attempt(fn() => $this->requirements->probe_input($syntax), $this->generic_failure))
 				$this->requirements = null;
 			return;

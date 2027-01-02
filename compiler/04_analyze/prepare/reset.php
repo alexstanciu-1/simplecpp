@@ -17,6 +17,7 @@ trait Preparation_Reset
 	 * Reset source-owned facts before a new sequential run; no foreign bodies are traversed.
 	 * Stage 3. Clear ordinary and generic declaration facts without following foreign targets.
 	 */
+	#[Migrated('M01')]
 	#[Action('reset_function')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]
@@ -30,6 +31,7 @@ trait Preparation_Reset
 	 * Reset every supported body fact before a new traversal, including expression occurrences.
 	 * Stage 3. Invalidate every owned occurrence before either body path republishes facts.
 	 */
+	#[Migrated('M01')]
 	#[Action('reset_body')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]

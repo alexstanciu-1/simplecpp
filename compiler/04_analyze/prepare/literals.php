@@ -17,6 +17,7 @@ final class Literal_Declaration_Preparation
 	 * All literal declarations are validated, including unused declarations; unchanged settled AST facts can be reused.
 	 * Stage 3. Reuse destination conversion checks when preparing globals and typed constants.
 	 */
+	#[Migrated('M02')]
 	#[Action('literal_declarations')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_VALUE)]

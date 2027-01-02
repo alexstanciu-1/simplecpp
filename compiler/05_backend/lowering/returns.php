@@ -41,6 +41,7 @@ trait Lowered_Returns
 	 * Select the return slot and transfer the result through active cleanup scopes.
 	 * Stage 3: deliver ordinary and projected results once through active cleanup scopes.
 	 */
+	#[Migrated('M11')]
 	#[Action('return_value')]
 	#[Consumes(Contract::SEMANTIC_RETURN)]
 	#[Produces(Contract::PHYSICAL_RETURN)]

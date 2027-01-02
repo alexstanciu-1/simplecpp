@@ -113,10 +113,11 @@ def inventory():
                 keys = set(attrs)
                 top = not method or not owner
                 allowed = {'Legacy', 'MigrationPending', 'Migrated'} | (OWNER if top else set()) | (ACTION if method else set())
-                if keys - allowed or (top and not OWNER <= keys):
+                required = OWNER - {'MigrationPending'} if not owner and 'Migrated' in keys else OWNER
+                if keys - allowed or (top and not required <= keys):
                     raise ValueError(f'{where} invalid owner attributes {keys}')
                 if top:
-                    defaults = {k: attrs[k] for k in OWNER}
+                    defaults = {k: attrs[k] for k in required}
                     duties = set(defaults['Responsibilities'].split(','))
                     if defaults['Stage'] != stage or duties - set(STAGES[stage][1].split()):
                         raise ValueError(f'{where} wrong stage or responsibility {defaults}')
@@ -124,9 +125,9 @@ def inventory():
                     raise ValueError(f'{where} action requires name, input and output')
                 facts = defaults | attrs
                 if 'Migrated' in keys:
-                    if not ACTION <= keys or 'Legacy' in keys or ('MigrationPending' in keys and owner):
+                    if not ACTION <= keys or 'Legacy' in keys or 'MigrationPending' in keys:
                         raise ValueError(f'{where} conflicting action migration status')
-                    facts.pop('MigrationPending')
+                    facts.pop('MigrationPending', None)
                 yield dict(location=where, owner=owner, method=method, **facts)
             if defaults is None:
                 raise ValueError(f'{path} missing stage declaration')

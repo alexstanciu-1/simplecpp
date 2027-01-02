@@ -855,6 +855,7 @@ final class lowered_generator
 	 * Split the prepared producer at value publications and record each activated local.
 	 * Stage 3: split direct and shared producers only at prepared suspension points.
 	 */
+	#[Migrated('M14')]
 	#[Action('generator_body')]
 	#[Consumes(Contract::SEMANTIC_FACTS)]
 	#[Produces(Contract::PHYSICAL_PLAN)]

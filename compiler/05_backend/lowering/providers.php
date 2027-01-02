@@ -17,6 +17,7 @@ trait Lowering_Providers
 	 * Fresh and live guarded storage have different native entry points.
 	 * Stage 3: keep fresh and live entries distinct for direct and descriptor providers.
 	 */
+	#[Migrated('M03')]
 	#[Action('native_provider')]
 	#[Consumes(Contract::SEMANTIC_OPERATION)]
 	#[Produces(Contract::PHYSICAL_OPERATION)]

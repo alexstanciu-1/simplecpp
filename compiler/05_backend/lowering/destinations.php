@@ -17,10 +17,10 @@ trait Lowering_Destinations
 	 * Project the subobject belonging to the declaring type.
 	 * Stage 3: select the same declaring subobject for direct and applied layouts.
 	 */
+	#[Migrated('M07')]
 	#[Action('base_destination')]
 	#[Consumes(Contract::SEMANTIC_DESTINATION)]
 	#[Produces(Contract::PHYSICAL_DESTINATION)]
-	#[MigrationPending('M07')]
 	public function base_place(scalar_place $place, string $owner): scalar_place
 	{
 		while ($place->type !== $owner) $place = $this->field($place, lowered_layout::BASE);

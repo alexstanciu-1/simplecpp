@@ -17,6 +17,7 @@ trait Preparation_Assignments
 	 * Resolve established storage once; generated admission precedes publication and latest-value invalidation.
 	 * Stage 3. Share replacement admission for ordinary and symbolic slots while retaining one target evaluation.
 	 */
+	#[Migrated('M07')]
 	#[Action('replace')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_DESTINATION)]
@@ -113,6 +114,7 @@ trait Preparation_Assignments
 	 * Bind one assignment through the ordinary statement preparation, without reparenting either source operand.
 	 * Stage 3. Use the same write facts for discarded and consumed assignment results.
 	 */
+	#[Migrated('M07')]
 	#[Action('assignment_value')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_VALUE)]

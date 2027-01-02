@@ -17,6 +17,7 @@ trait Preparation_Exceptions
 	 * Compose protected exits with the independent finalizer, whose abrupt exits replace pending exits.
 	 * Stage 3. Share handler reachability and finalizer joins across ordinary and symbolic bodies.
 	 */
+	#[Migrated('M11')]
 	#[Action('try_statement')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CONTROL)]
@@ -137,6 +138,7 @@ trait Preparation_Exceptions
 	 * Statement and fallback throws use the same admission and settled root conversion.
 	 * Stage 3. Check the exception operand once before marking either body path unreachable.
 	 */
+	#[Migrated('M11')]
 	#[Action('throw_value')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CONTROL)]

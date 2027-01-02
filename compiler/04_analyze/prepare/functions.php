@@ -20,6 +20,7 @@ trait Preparation_Function_Declarations
 	 * Stage 3. Keep duplicate diagnostics ahead of ordinary and generic signature resolution.
 	 * @param array<string,diagnostic> $layout_errors
 	 */
+	#[Migrated('M05')]
 	#[Action('declare_functions')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_SIGNATURE)]
@@ -357,6 +358,7 @@ trait Preparation_Function_Parameters
 	 * Validate the optional suffix and prepare a default once against its declared type.
 	 * Stage 3. Share default conversion and dependency watches across concrete and symbolic parameters.
 	 */
+	#[Migrated('M05')]
 	#[Action('parameter_default')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_SIGNATURE)]
@@ -437,6 +439,7 @@ trait Preparation_Function_Returns
 	 * A reference result borrows exactly one fixed writable parameter of the same type.
 	 * Stage 3. Require the same unique borrow origin for ordinary and substituted results.
 	 */
+	#[Migrated('M11')]
 	#[Action('reference_return_origin')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_RETURN)]
@@ -472,6 +475,7 @@ trait Preparation_Function_Bodies
 	 * Prepare only this source's bodies, reading foreign signatures but never foreign executable syntax.
 	 * Stage 3. Schedule concrete and symbolic source bodies from the same settled declaration set.
 	 */
+	#[Migrated('M05')]
 	#[Action('function_bodies')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]

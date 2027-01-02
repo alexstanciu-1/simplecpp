@@ -17,6 +17,7 @@ trait Preparation_Capabilities
 	 * Check the selected binding at its source occurrence and watch the nominal contract it relies on.
 	 * Stage 3. Check promised operations through the same admission rules as concrete operands.
 	 */
+	#[Migrated('M03')]
 	#[Action('require_capabilities')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OPERATION)]

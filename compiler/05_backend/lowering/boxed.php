@@ -467,6 +467,7 @@ trait Lowered_Boxes
 	 * Store the converted scalar payload in the selected box.
 	 * Stage 3: use prepared payload kinds for concrete and projected boxing.
 	 */
+	#[Migrated('M06')]
 	#[Action('box_scalar')]
 	#[Consumes(Contract::SEMANTIC_VALUE)]
 	#[Produces(Contract::PHYSICAL_VALUE)]

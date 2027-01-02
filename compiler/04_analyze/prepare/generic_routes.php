@@ -20,6 +20,7 @@ final class Generic_Routes
 	 * Scope a failure to one attempt. Keep the source position without retaining syntax.
 	 * Stage 3. Keep route observations scoped to the current attempt as ordinary and symbolic checks converge.
 	 */
+	#[Migrated('M04')]
 	#[Action('generic_attempt')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]

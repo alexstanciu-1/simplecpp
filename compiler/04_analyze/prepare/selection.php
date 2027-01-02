@@ -17,6 +17,7 @@ trait Preparation_Selection
 	 * Prepare each lazy arm with the initialization facts available on its own path.
 	 * Stage 3. Join ordinary and symbolic arm facts without evaluating an unselected operand.
 	 */
+	#[Migrated('M06')]
 	#[Action('conditional_value')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_VALUE)]

@@ -17,6 +17,7 @@ trait Lowering_Context
 	 * Each body owns its lowering state and shares the generation's settled declarations.
 	 * Stage 3: share declarations across ordinary and projected jobs, keeping local state private.
 	 */
+	#[Migrated('M01')]
 	#[Action('lowering_context')]
 	#[Consumes(Contract::SEMANTIC_FACTS)]
 	#[Produces(Contract::PHYSICAL_PLAN)]

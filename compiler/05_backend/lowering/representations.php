@@ -17,6 +17,7 @@ trait Lowering_Representations
 	 * Retain and take both publish the new control before retiring an occupied destination.
 	 * Stage 3: retain publication order for direct and erased handle replacement.
 	 */
+	#[Migrated('M02')]
 	#[Action('handle_representation')]
 	#[Consumes(Contract::SEMANTIC_OPERATION)]
 	#[Produces(Contract::PHYSICAL_OPERATION)]

@@ -17,6 +17,7 @@ final class Object_Access_Preparation
 	 * Resolve one target and observe both ancestry chains, including the source's inherited polymorphism.
 	 * Stage 3. Retain ancestry watches when ordinary and symbolic access checks converge.
 	 */
+	#[Migrated('M03')]
 	#[Action('object_access')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OPERATION)]

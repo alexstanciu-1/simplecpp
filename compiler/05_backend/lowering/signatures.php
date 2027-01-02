@@ -26,6 +26,7 @@ trait Lowering_Signatures
 	 * Snapshot only by-value inputs. Reference parameters retain their prepared access mode.
 	 * Stage 3: keep projected and concrete borrows distinct from by-value snapshots.
 	 */
+	#[Migrated('M05')]
 	#[Action('parameter_mode')]
 	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
 	#[Produces(Contract::PHYSICAL_SIGNATURE)]

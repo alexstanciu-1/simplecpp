@@ -865,6 +865,7 @@ final class Generic_Functions
 	 * Check the declaration contract and bind its abstract type argument.
 	 * Stage 3. Bind symbolic parameters before checking the template with ordinary signature rules.
 	 */
+	#[Migrated('M04')]
 	#[Action('settle_template')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_SIGNATURE)]

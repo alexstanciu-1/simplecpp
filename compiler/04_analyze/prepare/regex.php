@@ -17,6 +17,7 @@ trait Preparation_Regex
 	 * Supply mixed context to an unannotated lambda and resolve a declared capture row once.
 	 * Stage 3. Use ordinary callback admission for substituted regex overloads and preserve capture lifetimes.
 	 */
+	#[Migrated('M15')]
 	#[Action('regex_callback')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CALL)]

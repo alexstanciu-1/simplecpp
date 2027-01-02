@@ -18,6 +18,7 @@ final class Mt_Traversal
 	 * Stage 3. Visit the same audited syntax children for ordinary and generic worker checks.
 	 * @return ast_node[]|null
 	 */
+	#[Migrated('M14')]
 	#[Action('worker_children')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CONTROL)]

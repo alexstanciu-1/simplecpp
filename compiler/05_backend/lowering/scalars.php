@@ -59,6 +59,7 @@ final class Scalar_Lowering
 	 * Imported calls and their exported definitions share the fixed, prepared physical contract.
 	 * Stage 3: retain the fixed import and export convention for applied signatures.
 	 */
+	#[Migrated('M05')]
 	#[Action('library_signature')]
 	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
 	#[Produces(Contract::PHYSICAL_SIGNATURE)]

@@ -17,6 +17,7 @@ trait Lowered_Json_Record_Encode
 	 * Publish record visitor bodies and a checked root encoder that owns the output text.
 	 * Stage 3: share field traversal for ordinary and applied encoder invocations.
 	 */
+	#[Migrated('M15')]
 	#[Action('record_encoder')]
 	#[Consumes(Contract::SEMANTIC_CALL)]
 	#[Produces(Contract::PHYSICAL_CALL)]

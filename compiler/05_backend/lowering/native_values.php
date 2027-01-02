@@ -23,6 +23,7 @@ trait Lowered_Native_Values
 	 * Native string tables store integral keys in one lossless machine word.
 	 * Stage 3: keep applied and direct storage tied to the selected native provider.
 	 */
+	#[Migrated('M02')]
 	#[Action('native_storage')]
 	#[Consumes(Contract::SEMANTIC_TYPE)]
 	#[Produces(Contract::PHYSICAL_TYPE)]

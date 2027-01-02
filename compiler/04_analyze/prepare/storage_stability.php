@@ -34,6 +34,7 @@ final class Storage_Stability
 	 * A producer can decline a proof without knowing which hazard applies. Preserve the first known conflict.
 	 * Stage 3. Prove storage stability once per protected selection in either body path.
 	 */
+	#[Migrated('M08')]
 	#[Action('observe_storage')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OWNERSHIP)]

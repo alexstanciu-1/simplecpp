@@ -301,7 +301,6 @@ IR;
 	 * A fallible copy grows before touching live bytes. A move transfers the entire owner.
 	 * Stage 3 M07 preserve copy and move ordering for ordinary and generic destinations.
 	 */
-	#[Migrated('M07')]
 	#[Action('replace')]
 	#[Consumes(Contract::PHYSICAL_DESTINATION)]
 	#[Produces(Contract::LLVM_IR)]

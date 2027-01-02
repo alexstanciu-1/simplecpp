@@ -17,6 +17,7 @@ final class Last_Use_Transfer
 	 * Only eligible assignments require use checks; no additional expression facts survive preparation.
 	 * Stage 3. Use one last-use proof for ordinary and generic transfers before selecting storage.
 	 */
+	#[Migrated('M08')]
 	#[Action('last_use_transfer')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OWNERSHIP)]

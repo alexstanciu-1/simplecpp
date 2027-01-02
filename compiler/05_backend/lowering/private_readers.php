@@ -17,6 +17,7 @@ final class Lowered_Private_Readers
 	 * Keep the alternate entry stable across body edits that invalidate the proof.
 	 * Stage 3: reuse the public signature when no private read proof applies.
 	 */
+	#[Migrated('M05')]
 	#[Action('reader_signature')]
 	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
 	#[Produces(Contract::PHYSICAL_SIGNATURE)]

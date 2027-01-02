@@ -17,6 +17,7 @@ final class Mt_Provisioning
 	 * Resolve worker targets and range operands against settled contracts.
 	 * Stage 3. Resolve joined worker arguments from settled ordinary and substituted signatures.
 	 */
+	#[Migrated('M14')]
 	#[Action('batch_arguments')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CALL)]

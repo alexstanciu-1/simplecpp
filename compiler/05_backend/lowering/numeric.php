@@ -83,6 +83,7 @@ trait Lowered_Numeric
 	 * Apply a prepared scalar conversion to one captured word, before adapting the result to any native parameter.
 	 * Stage 3: reuse an admitted widened word for both direct and projected operands.
 	 */
+	#[Migrated('M06')]
 	#[Action('integer_widen')]
 	#[Consumes(Contract::SEMANTIC_CONVERSION)]
 	#[Produces(Contract::PHYSICAL_CONVERSION)]

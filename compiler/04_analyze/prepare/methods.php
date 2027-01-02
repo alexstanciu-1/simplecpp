@@ -17,6 +17,7 @@ final class Method_Preparation
 	 * Settle only invalidated method contracts, consuming completed signatures and observing inherited lookup.
 	 * Stage 3. Compare inherited ordinary and substituted signatures using the same settled contracts.
 	 */
+	#[Migrated('M05')]
 	#[Action('method_contract')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_SIGNATURE)]

@@ -20,6 +20,7 @@ final class Import_Preparation
 	 * Stage 3. Validate imports against settled ordinary and generic symbols before body lookup.
 	 * @param array<string,ast_file_node> $files
 	 */
+	#[Migrated('M05')]
 	#[Action('validate_imports')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]
