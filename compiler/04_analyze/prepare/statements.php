@@ -200,7 +200,7 @@ trait Preparation_Statements
 				if ($prepared_root && (Collection_Roles::mask($type) & Generic_Capabilities::ELEMENT_ACCESS)) $this->prepare_projection($statement->receiver);
 				if (Collection_Roles::mask($type) & Generic_Capabilities::APPEND) {
 					$this->collection_call($statement, $statement->receiver, 'append', [$statement->value]);
-					self::prepare_fresh_append($statement, $type);
+					self::prepare_append_producer($statement, $type);
 				} elseif (Collection_Roles::standard($type, Generic_Capabilities::MAP | Generic_Capabilities::INSERT)
 					&& $type->application->arguments[1] === type_registry::integer()) {
 					$projection = $type->collection_projection($statement->root()->type_availability);

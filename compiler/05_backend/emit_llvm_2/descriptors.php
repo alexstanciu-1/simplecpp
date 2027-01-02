@@ -594,7 +594,7 @@ IR;
 		if ($op === physical_operation::commit) return $this->commit_element($step->to, $step->from, $binding, $id);
 		$providers = $this->function->signature->projections;
 		if (($providers[$d]->kind ?? null) === generic_projection::delivery) {
-			$element = physical_projection::name_in($providers, $providers[$d]->slot, generic_projection::element);
+			$element = $this->function->signature->companions[$d] ?? null;
 			if ($op !== physical_operation::acquire || isset($this->function->staged_storage[$step->to->name])
 				|| $element === null) throw new \LogicException('Unqualified projected delivery');
 			return $this->sparse_status($id, "call i64 %$d(ptr %$element, ptr $to, ptr $from)");

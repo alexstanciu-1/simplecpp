@@ -13,6 +13,9 @@ namespace scpp\compiler;
 #[MigrationPending('M12')]
 trait Llvm2_Buffers
 {
+	/** @var physical_buffer_reset[] Qualified empty representations by element slot. */
+	private array $resets /** array<string,physical_buffer_reset> */;
+
 	private function buffer_type(?string $key): string
 	{
 		if (!$key || !$this->supports_slot(compact_buffer::child($key))) throw new \RuntimeException("runtime_2 unsupported buffer element $key");
@@ -471,6 +474,7 @@ IR;
 	 * Consume the ordered capacity and live-slot checks chosen by ordinary lowering.
 	 * Stage 3 M12 use identical ordered checks for ordinary and generic element access.
 	 */
+	#[Migrated('M12')]
 	#[Action('collection_access')]
 	#[Consumes(Contract::PHYSICAL_COLLECTION)]
 	#[Produces(Contract::LLVM_IR)]
@@ -480,7 +484,7 @@ IR;
 		$providers = $layout !== null ? $this->function->signature->projections : null;
 		$reference = $providers[$layout] ?? null;
 		if ($reference && $reference->kind === generic_projection::inline_buffer) {
-			$codec = physical_projection::name_in($providers, $reference->slot, generic_projection::inline_codec)
+			$codec = $this->function->signature->companions[$layout]
 				?? throw new \LogicException("Missing inline buffer codec for $layout");
 			if ($step->op === 'read_inline_buffer') return $this->read_projected_inline_buffer($step, $id, $layout, $codec);
 			if ($step->op === 'append' || $step->op === 'replace') {
@@ -540,17 +544,16 @@ IR;
 	/** Keep scalar fields and reset only transferred owners with known empty representations. */
 	private function buffer_delivery_reset(string $slot, string $source): ?string
 	{
-		$element = $this->element_binding($slot);
-		if ($element->kind === physical_element_kind::text) return '  call void ' . $this->text_ops() . ".init(ptr $source)\n";
-		if ($element->kind === physical_element_kind::strong || $element->kind === physical_element_kind::weak) return "  store ptr null, ptr $source\n";
-		$record = $element->record;
-		if ($element->trivial && !$record) return '';
-		if (!$record || $record->active_cases || $record->optional_payload !== null || $record->scalar_union_slot !== null || $record->union_words
-			|| $record->provider || $record->owned_base || $record->has_heap_only_subobjects()) return null;
+		$reset = $this->resets[$slot] ?? throw new \LogicException("Unplanned buffer reset $slot");
+		if ($reset === physical_buffer_reset::unavailable) return null;
+		if ($reset === physical_buffer_reset::unchanged) return '';
+		if ($reset === physical_buffer_reset::text) return '  call void ' . $this->text_ops() . ".init(ptr $source)\n";
+		if ($reset === physical_buffer_reset::handle) return "  store ptr null, ptr $source\n";
+		$record = $this->element_binding($slot)->record ?? throw new \LogicException('Expected a product reset');
 		$type = $this->record_type($record);
 		$text = '';
 		foreach ($record->physical_fields() as $field => [$kind, , $guard]) {
-			if ($guard || $record->sparse_field($field)) return null;
+			if ($guard || $record->sparse_field($field)) throw new \LogicException('Inconsistent buffer member reset');
 			$index = $record->indices[$field];
 			$member = "$source.$index";
 			$key = $record->buffer_slot($field);
@@ -566,7 +569,7 @@ IR;
 	private function ordinary_buffer_leaf(collection_leaf $step, string $id): string
 	{
 		$p = $step->receiver;
-		$d = $this->projection($p, $step->buffer, in_array($step->op, ['group_masks', 'count', 'capacity', 'buffer_spare', 'buffer_index', 'buffer_map', 'buffer_list'], true));
+		$d = $this->projection($p, $step->buffer, $step->omit_descriptor);
 		$ctx = $d ? "ptr $d, " : '';
 		$stride = $d ? 0 : ($this->geometry(compact_buffer::child($p->buffer)))->stride;
 		$bits = $stride * 8;

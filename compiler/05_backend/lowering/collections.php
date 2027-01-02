@@ -86,30 +86,50 @@ trait Lowered_Collections
 	 * Project the validated live buffer. Map position is one-based, with zero denoting a miss.
 	 * Stage 3: use the captured key once for direct and projected slot lookup.
 	 */
+	#[Migrated('M12')]
 	#[Action('collection_access')]
 	#[Consumes(Contract::SEMANTIC_COLLECTION)]
 	#[Produces(Contract::PHYSICAL_COLLECTION)]
 	private function provider_slot(scalar_place $owner, ast_index_expression $entry, int|string|scalar_place $key,
-		?lowered_label $missing = null): scalar_place
+		?lowered_label $missing = null, bool $probe_list = false): scalar_place
 	{
 		$index = $key;
 		if ($probe = $entry->position_probe) {
 			$position = $this->emit_bound_call($probe, $this->published_direct_signature($probe), null, $owner, null, null, [$key]);
-			if ($missing) {
-				$found = $this->label('found');
-				$this->function->instructions[] = new lowered_branch('eq', $position, 0, $missing, $found);
-				$this->function->instructions[] = $found;
-			}
-			$index = $this->function->define(scalar_opcode::add, [$position, -1]);
+			$index = $this->map_offset($position, $missing);
 		}
-		return $this->projected_slot($owner, $entry->receiver, $index, $probe ? 'buffer_map' : 'buffer_list');
+		return $this->projected_slot($owner, $entry->receiver, $index, $probe ? 'buffer_map' : 'buffer_list', !$probe && $probe_list ? $missing : null);
+	}
+
+	/** A map reports one-based positions. Branch on a miss before forming the zero-based offset. */
+	private function map_offset(int|string $position /** int64|string */, ?lowered_label $missing): string
+	{
+		if ($missing) {
+			$found = $this->label('found');
+			$this->function->instructions[] = new lowered_branch('eq', $position, 0, $missing, $found);
+			$this->function->instructions[] = $found;
+		}
+		return $this->function->define(scalar_opcode::add, [$position, -1]);
+	}
+
+	/** Select a trusted spare slot only for a settled independent reader and compatible buffer. */
+	private function append_field(ast_append_statement $site): ?string
+	{
+		if (!$site->independent_producer || $this->function->signature->shared || !Generic_Policy::compact_buffers()) return null;
+		$type = $site->receiver->type_def();
+		$projection = $type->collection_projection($site->root()->type_availability);
+		if (!($projection['fresh_append'] ?? false)) return null;
+		$field = $projection['values'];
+		$buffer = $type->declaration->fields[$field]->type_def();
+		if (!$buffer instanceof buffer_type_definition || $buffer->inline || $buffer->element_type !== $site->value->type_def()) return null;
+		return $field;
 	}
 
 	/** Never grow ahead of a throwing producer. The full path retains ordinary argument delivery. */
-	private function fresh_append(ast_append_statement $site, runtime_function $reader): void
+	private function fresh_append(ast_append_statement $site, runtime_function $reader, string $field): void
 	{
 		$this->begin_flow();
-		$base = $this->function->field($this->reference($site->receiver), $site->fresh_field);
+		$base = $this->function->field($this->reference($site->receiver), $field);
 		$layout = $this->buffer_layout($site->value->type_def());
 		$count = $this->function->place();
 		$limit = $this->function->place();
@@ -176,8 +196,7 @@ trait Lowered_Collections
 						: $this->nested_slot($type, $slot, $key);
 					continue;
 				}
-				$slot = $step->position_probe ? $this->provider_slot($slot, $step, $key, $missing)
-					: $this->projected_slot($slot, $step->receiver, $key, 'buffer_list', $missing);
+				$slot = $this->provider_slot($slot, $step, $key, $missing, probe_list: true);
 				if ($step !== $entry && $step->type_def() instanceof nullable_record_type_definition) {
 					$slot = $this->probe_payload($this->optional_record_parts($slot), $missing);
 				}

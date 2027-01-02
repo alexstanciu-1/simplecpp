@@ -21864,35 +21864,6 @@
           }
         ],
         [
-          "Preparation::prepare_fresh_append",
-          "access",
-          {
-            "local_binding": 1
-          }
-        ],
-        [
-          "Preparation::prepare_fresh_append",
-          "dispatch",
-          {
-            "ast_call_expression": 1,
-            "ast_name_expression": 1
-          }
-        ],
-        [
-          "Preparation::prepare_fresh_append",
-          "effects",
-          {
-            "suspending_operands": 1
-          }
-        ],
-        [
-          "Preparation::prepare_fresh_append",
-          "static",
-          {
-            "ast_local_declaration": 1
-          }
-        ],
-        [
           "Preparation::prove_loop_append_presence",
           "access",
           {
@@ -21969,13 +21940,6 @@
           "typed",
           {
             "ast_expression": 1
-          }
-        ],
-        [
-          "Preparation::prepare_fresh_append",
-          "typed",
-          {
-            "ast_append_statement": 1
           }
         ],
         [
@@ -39995,6 +39959,67 @@
           "static",
           {
             "ast_ownership_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/prepare.php",
+      "category": "contract",
+      "reason": "Preparation proves independence from the receiver. Lowering validates the spare buffer layout and producer type.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/stage_publication.php",
+      "sites": [
+        [
+          "Preparation::prepare_append_producer",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "Preparation::prepare_append_producer",
+          "dispatch",
+          {
+            "ast_call_expression": 1,
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Preparation::prepare_append_producer",
+          "effects",
+          {
+            "suspending_operands": 1
+          }
+        ],
+        [
+          "Preparation::prepare_append_producer",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ],
+        [
+          "Preparation::prepare_append_producer",
+          "typed",
+          {
+            "ast_append_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collections.php",
+      "category": "contract",
+      "reason": "Preparation proves independence from the receiver. Lowering validates the spare buffer layout and producer type.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/stage_publication.php",
+      "sites": [
+        [
+          "Lowered_Collections::append_field",
+          "typed",
+          {
+            "ast_append_statement": 1
           }
         ]
       ]

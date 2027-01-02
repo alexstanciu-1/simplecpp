@@ -21,6 +21,15 @@ function reject_publication(\Closure $check, string $reason): void
 }
 
 $unit = new structured_unit();
+// A later consumer can supply the inline owner's record layout after an opaque reference.
+$owner = 'compact_in2x24_r_Row';
+$rows = ['r_Row'=>new lowered_layout('r_Row', ['n'=>'i64'])];
+$unit->elements->bind($owner, []);
+$unit->elements->bind($owner, $rows);
+$unit->elements->bind($owner, []);
+if (!$unit->elements->slots[$owner]->private_discard || $unit->elements->slots['r_Row']->record !== $rows['r_Row']) {
+	throw new \RuntimeException('Incomplete inline owner publication');
+}
 $signature = new scalar_signature('probe', [], null, false);
 $body = new scalar_function($signature);
 reject_publication(fn() => $unit->collect_shared($body), 'Unfinished physical body');

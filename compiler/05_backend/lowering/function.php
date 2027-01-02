@@ -762,10 +762,9 @@ final class Scalar_Function_Lowering
 			}
 			if (($statement instanceof ast_index_assignment || $statement instanceof ast_append_statement) && $statement->collection_call) {
 				$call = $statement->collection_call;
-				if ($statement instanceof ast_append_statement && $statement->fresh_field !== null
-					&& !$this->function->signature->shared && Generic_Policy::compact_buffers()
+				if ($statement instanceof ast_append_statement && ($field = $this->append_field($statement)) !== null
 					&& ($reader = $this->runtime_binding($statement->value, $statement->value->type_def()))) {
-					$this->fresh_append($statement, $reader);
+					$this->fresh_append($statement, $reader, $field);
 				} elseif (operation_requirements::projected_payload($call->receiver->type_def())) {
 					// The guarded payload has descriptor-backed fields instead of a concrete receiver layout.
 					$this->scoped_call_statement($call);

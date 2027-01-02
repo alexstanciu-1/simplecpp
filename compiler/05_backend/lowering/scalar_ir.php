@@ -543,6 +543,8 @@ final class scalar_signature
 	public private(set) ?shared_generic_plan $shared = null;
 	/** @var physical_projection[] Descriptor demands in the bound convention, indexed by parameter name. */
 	public private(set) array $projections /** array<string,physical_projection> */ = [];
+	/** @var string[] Companion parameter by projected inline buffer or private delivery name. */
+	public private(set) array $companions /** array<string,string> */ = [];
 	/** Physical call after ordinary argument and receiver evaluation. */
 	public private(set) ?scalar_signature $projected = null;
 	/** Fresh result storage is inactive until this call returns normally. */
@@ -707,6 +709,18 @@ final class scalar_signature
 	{
 		if ($plan->record !== null) $this->input_sources = $plan->record->places;
 		$this->projections = $plan->projections();
+		$this->companions = [];
+		foreach ($this->projections as $name => $projection) {
+			$kind = match ($projection->kind) {
+				generic_projection::inline_buffer => generic_projection::inline_codec,
+				generic_projection::delivery => generic_projection::element,
+				default => null,
+			};
+			if ($kind !== null) {
+				$companion = physical_projection::name_in($this->projections, $projection->slot, $kind);
+				if ($companion !== null) $this->companions[$name] = $companion;
+			}
+		}
 		$this->shared = $plan;
 		$this->address_inputs = array_fill(0, count($this->input_sources), true);
 		$this->result_transport = physical_result_transport::select($this);

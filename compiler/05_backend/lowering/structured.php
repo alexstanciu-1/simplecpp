@@ -279,13 +279,15 @@ final class structured_unit
 			if ($this->visibility?->inline_call($call->forwarded ? $body->signature->shared : null, $call->shared)) {
 				$this->inline_calls[spl_object_id($body)][spl_object_id($call)] = true;
 			}
-			foreach ($call->bindings as $binding) {
+			$demands = array_values($call->projections);
+			foreach ($call->bindings as $position => $binding) {
 				if (!$binding || $binding->role === descriptor_role::parameter) continue;
 				if (!$layouts_interned) {
 					$this->provider_layouts += $body->layouts;
 					$layouts_interned = true;
 				}
 				$this->elements->bind($binding->slot, $body->layouts);
+				if ($demands[$position]->kind === generic_projection::transfer) $this->elements->reset($binding->slot);
 				$this->descriptor($binding);
 			}
 			$this->shared_imports[$call->shared->link_name] = [$call->projections, count($call->inputs)];

@@ -22822,14 +22822,6 @@
                     }
                 ],
                 [
-                    "Preparation::prepare_fresh_append",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 1,
-                        "record_type_definition": 1
-                    }
-                ],
-                [
                     "Preparation::prove_loop_append_presence",
                     "instanceof",
                     {
@@ -24859,6 +24851,38 @@
                     "name",
                     {
                         "element": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/prepare.php",
+            "category": "physical",
+            "reason": "Preparation proves independence from the receiver. Lowering validates the spare buffer layout and producer type.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/stage_publication.php",
+            "sites": [
+                [
+                    "Preparation::prepare_append_producer",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/collections.php",
+            "category": "physical",
+            "reason": "Preparation proves independence from the receiver. Lowering validates the spare buffer layout and producer type.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/stage_publication.php",
+            "sites": [
+                [
+                    "Lowered_Collections::append_field",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1
                     }
                 ]
             ]

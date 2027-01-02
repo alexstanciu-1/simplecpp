@@ -84,6 +84,8 @@ final class lowered_buffer_range implements lowered_operation
 final class collection_leaf implements lowered_operation
 {
 	/** PROPERTIES */
+	/** A pure header operation needs no descriptor on a projected owner without inline slots. */
+	public private(set) bool $omit_descriptor;
 	public private(set) ?scalar_place $window = null;
 	public private(set) ?int $member /** uint32 */;
 
@@ -96,6 +98,8 @@ final class collection_leaf implements lowered_operation
 		public private(set) ?string $buffer = null, public private(set) ?string $delivery = null,
 		?int $member /** uint32 */ = null, public private(set) bool $header_only = false)
 	{
+		$this->omit_descriptor = !$receiver->inline_slots && in_array($op,
+			['group_masks', 'count', 'capacity', 'buffer_spare', 'buffer_index', 'buffer_map', 'buffer_list'], true);
 		$this->member = $member;
 	}
 

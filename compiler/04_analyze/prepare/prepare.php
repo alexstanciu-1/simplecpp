@@ -4464,8 +4464,8 @@ final class Preparation
 		$literal->record_call->initialize_with($call);
 	}
 
-	/** A trusted spare-slot append may receive an independent result from a synchronous reader. */
-	private static function prepare_fresh_append(ast_append_statement $site, type_definition $type): void
+	/** Prove the local survives each argument and the synchronous reader without a conflicting write. */
+	private static function prepare_append_producer(ast_append_statement $site, type_definition $type): void
 	{
 		$source = $site->receiver;
 		$value = $site->value;
@@ -4475,16 +4475,11 @@ final class Preparation
 			|| !($fn = $value->runtime_binding()) || !$fn->synchronous_reader || $value->suspending_operands
 			|| !$value->type_def() instanceof private_value_transfer_type || $value->type_def()->scalar_kind() !== value_kind::string
 			|| $site->collection_call->conversion(0) !== value_conversion::identity) return;
-		$projection = $type->collection_projection($site->root()->type_availability);
-		if (!($projection['fresh_append'] ?? false)) return;
-		$field = $projection['values'];
-		$buffer = $type->declaration->fields[$field]->type_def();
-		if (!$buffer instanceof buffer_type_definition || $buffer->inline || $buffer->element_type !== $value->type_def()) return;
 		foreach ($value->arguments as $i => $arg) {
 			if ($value->conversion($i) !== value_conversion::identity || !self::inert_reader_operand($arg)
 				|| $fn->is_reference($value->named->slots[$i] ?? $i)) return;
 		}
-		$site->allow_fresh_append($field);
+		$site->prove_independent_producer();
 	}
 
 	/** An input may stay borrowed through a suffix of plain reads and prepared integer operations. */

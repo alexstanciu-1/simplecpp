@@ -317,8 +317,8 @@ final class ast_append_statement extends ast_statement
 	public private(set) ast_expression $value;
 
 	/** PREP FACTS */
-	/** Prepared fact: inactive destination, valid only under a successful capacity check. */
-	public private(set) ?string $fresh_field = null;
+	/** Prepared fact: a synchronous producer cannot mutate this local during append. */
+	public private(set) bool $independent_producer = false;
 	/** Prepared fact: the direct nullable receiver is present after evaluation of the append argument. */
 	public private(set) bool $receiver_present = false;
 	/** Prepared fact: non-owning root of a checked typed or boxed path; null for a direct receiver or after reset. */
@@ -337,9 +337,9 @@ final class ast_append_statement extends ast_statement
 	}
 
 	/** METHODS */
-	public function allow_fresh_append(string $field): void
+	public function prove_independent_producer(): void
 	{
-		$this->fresh_field = $field;
+		$this->independent_producer = true;
 	}
 
 	public function prove_receiver_presence(): void
@@ -361,7 +361,7 @@ final class ast_append_statement extends ast_statement
 	public function reset_preparation(): void
 	{
 		$this->collection_call = null;
-		$this->fresh_field = null;
+		$this->independent_producer = false;
 		$this->receiver_present = false;
 		$this->conversion = null;
 		$this->prepared_root = null;

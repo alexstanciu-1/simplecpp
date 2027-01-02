@@ -93,3 +93,7 @@ Match dispatch follows the prepared fallback occurrence, with a stale-arm guard.
 ### M11 Bind cleanup edges to protection entries and settle cursor transfers
 
 The finalizer records jump reasons and saved return transitions. Cleanup edges retain protection identity through failure. The renderer no longer rebuilds a handler table. Eight pending publications matched fresh compilation. Original move and match occurrences survived reset and repair. Cursor relay printed 8.
+
+### M12 Bind append layouts and share checked collection offsets
+
+Preparation proves producer independence and lowering selects spare storage, map offsets and transfer resets. Dense-list non-probes retain checked access. Collection edits and fresh.phs passed. A synthetic opaque then complete inline owner revealed stale leaf bindings. Rebinding preserves the qualified leaf when subsequent bodies lack its layout.

@@ -182,6 +182,20 @@ final class physical_element_binding
 	}
 }
 
+/** Empty representation to restore after a private buffer parameter has moved. */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M12')]
+enum physical_buffer_reset
+{
+	case unavailable;
+	case unchanged;
+	case text;
+	case handle;
+	case product;
+}
+
 /** Bind each physical slot once for the publishing unit and its private body drop entries. */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::OPERATIONS)]
@@ -192,18 +206,26 @@ final class Physical_Elements
 	/** @var physical_element_binding[] Indexed by canonical physical slot within this generation. */
 	public private(set) array $slots /** array<string,physical_element_binding> */ = [];
 
+	/** @var physical_buffer_reset[] Selected once for each transferred slot and inline member. */
+	public private(set) array $resets /** array<string,physical_buffer_reset> */ = [];
+
 	/** @param lowered_layout[] $records Layouts already selected by the consuming body. */
 	public function bind(string $slot, array $records /** array<string,lowered_layout> */): void
 	{
-		if (isset($this->slots[$slot]) && ($this->slots[$slot]->record !== null || !isset($records[$slot]))) return;
+		$bound = $this->slots[$slot] ?? null;
+		$child = compact_buffer::dense_child($slot);
+		if ($child !== null) $this->bind($child, $records);
+		// An earlier body can mention an owner before a later body publishes its leaf layout.
+		if ($bound && ($bound->record !== null || !isset($records[$slot]))) {
+			if ($bound->private_discard || !$records) return;
+			if ($child === null && !($bound->record?->nullable_inline_element && isset($records[$slot]))) return;
+		}
 		if ($slot === 'string_parts_builder' && !isset($records[$slot])) {
 			$owner = library_value::parts_builder->fields()['parts'];
 			$records[$slot] = new lowered_layout($slot, ['parts'=>'sequence', 'length'=>'i64'],
 				sequence_elements: ['parts'=>new compact_buffer($owner)], managed_value: true, composed_range: true);
 		}
 		$this->slots[$slot] = Physical_Resolver::element($slot, $records, []);
-		$child = compact_buffer::dense_child($slot);
-		if ($child !== null) $this->bind($child, $records);
 	}
 
 	/** @param lowered_layout[] $records The transitive closure includes recursive buffer members. */
@@ -220,6 +242,32 @@ final class Physical_Elements
 				$this->bind("compact_$owner", $records);
 			}
 		}
+	}
+
+	/** A partially qualified record must use ordinary acquisition instead of moving a private parameter. */
+	public function reset(string $slot): physical_buffer_reset
+	{
+		if (isset($this->resets[$slot])) return $this->resets[$slot];
+		$element = $this->slots[$slot];
+		$record = $element->record;
+		if ($element->kind === physical_element_kind::text) return $this->resets[$slot] = physical_buffer_reset::text;
+		if ($element->kind === physical_element_kind::strong || $element->kind === physical_element_kind::weak) {
+			return $this->resets[$slot] = physical_buffer_reset::handle;
+		}
+		if ($element->trivial && !$record) return $this->resets[$slot] = physical_buffer_reset::unchanged;
+		$this->resets[$slot] = physical_buffer_reset::unavailable;
+		if (!$record || $record->active_cases || $record->optional_payload !== null || $record->scalar_union_slot !== null
+			|| $record->union_words || $record->provider || $record->owned_base || $record->has_heap_only_subobjects()) {
+			return physical_buffer_reset::unavailable;
+		}
+		$reset = physical_buffer_reset::unchanged;
+		foreach ($record->physical_fields() as $field => [$kind, , $guard]) {
+			if ($guard || $record->sparse_field($field)) return physical_buffer_reset::unavailable;
+			$child = $record->buffer_slot($field) === null ? $this->reset($kind) : physical_buffer_reset::product;
+			if ($child === physical_buffer_reset::unavailable) return $child;
+			if ($child !== physical_buffer_reset::unchanged) $reset = physical_buffer_reset::product;
+		}
+		return $this->resets[$slot] = $reset;
 	}
 
 	/** A private nullable copy may have a body-specific destructor unavailable to other consumers. */

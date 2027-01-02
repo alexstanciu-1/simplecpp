@@ -258,7 +258,7 @@ trait Lowered_Field_Places
 					$key = $this->element_acquire($base->index, forwarding: true);
 					$this->forward_places($base->position_probe, [], $position, saved: [$key]);
 				});
-				$index = $this->function->define(scalar_opcode::add, [$this->function->load($position), -1]);
+				$index = $this->map_offset($this->function->load($position), null);
 				$row = $this->projected_slot(null, $source, $index, 'buffer_map');
 			} elseif ($write) {
 				$row = $this->function->temporary_place('element');
