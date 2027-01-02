@@ -100,7 +100,49 @@ def declarations(tokens, vocab, path):
         raise ValueError(f'{path} detached metadata')
 
 
-def inventory():
+# These are review signals. A call to a physical fact query can legitimately
+# cross a stage boundary. Track the method and line even without an Action.
+SIGNALS = {
+    'PREPARATION': {'physical_storage', 'shared_scratch', 'record_projection', 'physical_representation',
+                    'native_index_layout', 'vector_storage_kind'},
+    'LOWERING': {'collection_roles', 'mt_rules', 'diagnostic'},
+    'LLVM_2': {'lowered_descriptor', 'physical_buffer_transfer', 'physical_operation', 'descriptor_role'},
+}
+
+
+def decision_sites(stage, path, tokens):
+    owner = method = ''
+    depth = 0
+    code = [token for token in tokens if token[0] not in ('T_COMMENT', 'T_DOC_COMMENT')]
+    for i, (kind, text, _, line) in enumerate(code):
+        if text == '{':
+            depth += 1
+        elif text == '}':
+            depth -= 1
+            if depth <= 1:
+                method = ''
+            if depth == 0:
+                owner = ''
+        elif kind in KINDS and code[i-1][1] != '::':
+            owner = code[i+1][1]
+        elif kind == 'T_FUNCTION':
+            name = code[i+1 + int(code[i+1][1] == '&')]
+            if name[0] == 'T_STRING':
+                method = name[1]
+        elif kind in ('T_STRING', 'T_NAME_QUALIFIED', 'T_NAME_FULLY_QUALIFIED'):
+            symbol = text.split('\\')[-1].lower()
+            if symbol not in SIGNALS[stage]:
+                continue
+            if code[i-1][0] == 'T_NEW':
+                ref = 'new ' + symbol
+            elif code[i+1][1] == '::':
+                ref = symbol + '::' + code[i+2][1].lower()
+            else:
+                continue
+            yield (stage, str(path), owner, method, ref, line)
+
+
+def inventory(sites=None):
     vocab = vocabulary()
     paths = {path: stage for stage, (folder, _) in STAGES.items() for path in (ROOT / folder).rglob('*.php')}
     with subprocess.Popen([PHP, '-r', LEXER, '--', *sorted(paths)], stdout=subprocess.PIPE, text=True) as php:
@@ -108,6 +150,8 @@ def inventory():
             file, tokens = json.loads(record)
             stage = paths.pop(Path(file))
             path = Path(file).relative_to(ROOT)
+            if sites is not None:
+                sites.extend(decision_sites(stage, path, tokens))
             defaults = None
             for where, owner, method, attrs in declarations(tokens, vocab, path):
                 keys = set(attrs)
@@ -165,13 +209,18 @@ def main():
     parser.add_argument('--actions', action='store_true', help='group declared actions by name and stage as JSON')
     parser.add_argument('--sdk', type=Path, help='verify compiled trait composition in the staged SDK')
     parser.add_argument('--progress', action='store_true', help='count verified and pending actions by migration slice')
+    parser.add_argument('--decisions', action='store_true', help='list selected cross-stage references in all methods')
     args = parser.parse_args()
-    rows = list(inventory())
+    sites = [] if args.decisions else None
+    rows = list(inventory(sites))
     actions = check(rows)
     if args.sdk:
         subprocess.run([PHP, ROOT / 'tests/stage_wiring.php', args.sdk / 'compiler'],
                        input=json.dumps(rows), stdout=sys.stderr, text=True, check=True)
-    if args.progress:
+    if args.decisions:
+        for site in sites:
+            print(*site, sep='\t')
+    elif args.progress:
         for i in range(1, 16):
             step = f'M{i:02}'
             counts = [sum('Action' in row and row.get(key) == step for row in rows)
