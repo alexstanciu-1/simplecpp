@@ -182,15 +182,20 @@ final class generic_function_instance
 #[Subject(Subject::STORAGE)]
 #[Responsibilities(Responsibility::CAPABILITIES, Responsibility::TYPES)]
 #[MigrationPending('M04')]
-final class generic_storage_provider
+enum generic_copy
 {
-	public private(set) string $slot;
-	public private(set) bool $element;
+	case scalar;
+	case managed;
+	case text;
+	case collection;
 
-	public function __construct(string $slot, bool $element = false)
+	/** Classify the copy obligation without assigning descriptor roles or slot names. */
+	public static function of(type_definition $type): ?self
 	{
-		$this->slot = $slot;
-		$this->element = $element;
+		if (type_registry::is_numeric_scalar($type) || $type->integer_value_bits() === 64) return self::scalar;
+		if (Element_Provider::managed_slot($type) !== null) return self::managed;
+		if ($type->scalar_kind() === value_kind::string) return self::text;
+		return generic_collection_layout::of($type) !== null ? self::collection : null;
 	}
 }
 
@@ -207,9 +212,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** PROPERTIES */
 	public private(set) ?shared_generic_plan $shared_plan = null;
 	private ?symbol_entry $typed_target = null;
-	/** @var array<int,true> By-value inputs requiring physical snapshots. */
-	public private(set) array $physical_inputs = [];
-
 	/** @var list<type_definition> Bound canonical input types, including repeated nested applications. */
 	private array $parameters = [];
 	private type_definition $output;
@@ -404,12 +406,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	/** Only changes to the caller's private convention require new delivery code. */
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $typed_target): bool
 	{
-		$physical = [];
-		if (!$this->receiver && $plan && !$plan->record && (!$plan->whole || !$plan->shapes)) foreach ($plan->inputs as $i => $slot) {
-			if ($slot >= 0 && !$this->parameters[$i] instanceof callback_type_definition && !self::collection($this->parameters[$i]) && $this->parameters[$i]->scalar_kind() !== value_kind::string) $physical[$i] = true;
-		}
-		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->typed_target !== $typed_target || $physical !== $this->physical_inputs;
-		$this->physical_inputs = $physical;
+		// Substitution fixes the parameter identities for this binding. A different
+		// substitution has its own watched binding. A changed input mapping is in convention().
+		$changed = $this->shared_plan?->convention() !== $plan?->convention() || $this->typed_target !== $typed_target;
 		$this->shared_plan = $plan;
 		$this->typed_target = $typed_target;
 		return $changed;
@@ -576,19 +575,9 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			&& native_index_layout::of($type->collection_element()) === native_index_layout::dense && self::copy_provider($type->collection_element()));
 	}
 
-	/** Independent copy and drop for a closed call value. Physical word slots still require their own width. */
-	public static function storage_provider(type_definition $type): ?generic_storage_provider
-	{
-		// Exact storage and identity preserve all bits even outside the arithmetic domain.
-		if (type_registry::is_numeric_scalar($type) || $type->integer_value_bits() === 64) return new generic_storage_provider('word');
-		if ($slot = Element_Provider::managed_slot($type)) return new generic_storage_provider($slot, element: true);
-		$slot = $type->scalar_kind() === value_kind::string ? 'string' : generic_collection_layout::of($type)?->value;
-		return $slot === null ? null : new generic_storage_provider($slot);
-	}
-
 	private static function copy_provider(type_definition $type): bool
 	{
-		return Generic_Capabilities::symbolic($type) || self::storage_provider($type) !== null;
+		return Generic_Capabilities::symbolic($type) || generic_copy::of($type) !== null;
 	}
 }
 

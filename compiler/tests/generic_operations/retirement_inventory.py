@@ -187,7 +187,7 @@ def discover(root=ROOT):
                     continue
                 receiver = RECEIVER.search(line[:match.start()])
                 base = receiver[1] if receiver else ''
-                if name in ('shared', 'projected', 'forwarded', 'callbacks') and file.startswith('05_backend/') and (
+                if name in ('shared', 'projected', 'forwarded', 'callbacks', 'projections') and file.startswith('05_backend/') and (
                         base in SIGNATURE or base == '$this' and owner in signatures):
                     add('signature', name)
                 if name not in PLAN and name not in PLAN_METHODS:

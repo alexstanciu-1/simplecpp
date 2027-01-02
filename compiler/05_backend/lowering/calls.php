@@ -1291,7 +1291,13 @@ trait Scalar_Calls
 						? $this->reference($operand) : $this->element_acquire($operand);
 					continue;
 				}
-				if (isset($target->physical_inputs[$slot]) && $signature->inputs[$slot] === 'view') {
+				// This is the committed generic argument after callback and open-binder delivery.
+				// Only a directly bound slot can require its own address or by-value snapshot.
+				$plan = $target->shared_plan;
+				$collection = generic_call_binding::collection($input);
+				$bound_input = !$target->receiver && $plan && !$plan->record && (!$plan->whole || !$plan->shapes)
+					&& ($plan->inputs[$slot] ?? -1) >= 0 && !$collection && $input->scalar_kind() !== value_kind::string;
+				if ($bound_input && $signature->inputs[$slot] === 'view') {
 					$optional = Element_Provider::nullable_reserved_element($input) || Element_Provider::nullable_inline_element($input);
 					$args[$slot] = $optional ? $this->optional_record_operand($operand)->storage : $this->reference($operand);
 					continue;
@@ -1300,11 +1306,11 @@ trait Scalar_Calls
 					$args[$slot] = $this->hash_snapshot($input, $table, $operand);
 					continue;
 				}
-				if ((isset($target->physical_inputs[$slot]) && $input instanceof native_snapshot_value) || ($signature->inputs[$slot] === 'value' && self::collection_slot($input) !== null)) {
+				if (($bound_input && $input instanceof native_snapshot_value) || ($signature->inputs[$slot] === 'value' && self::collection_slot($input) !== null)) {
 					$args[$slot] = $this->native_snapshot($input, $operand, $conversion);
 					continue;
 				}
-				if (isset($target->physical_inputs[$slot]) || generic_call_binding::collection($input)) {
+				if ($bound_input || $collection) {
 					$args[$slot] = $signature->inputs[$slot] === 'value'
 						? $this->physical_input($input, $operand, $conversion) : $this->collection_place($operand);
 					continue;

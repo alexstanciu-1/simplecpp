@@ -20,24 +20,19 @@ trait Llvm2_Descriptors
 	private array $shared_callback_targets = [];
 	private string $callback_places = '';
 
-	private function identity(scalar_signature $s): string
-	{
-		return $s->shared ? $s->shared->tagged_link_name() : $s->name;
-	}
-
 	/**
 	 * @param list<int|string|scalar_place>|null $arguments
 	 * Stage 3 M04 converge shared and ordinary parameter emission on the physical signature.
 	 */
+	#[Migrated('M04')]
 	#[Action('shared_signature')]
 	#[Consumes(Contract::PHYSICAL_SIGNATURE)]
 	#[Produces(Contract::LLVM_IR)]
-	#[MigrationPending('M04')]
 	private function shared_signature(scalar_signature $s, ?array $arguments, string $out): string
 	{
 		$plan = $s->shared;
 		$args = [];
-		$projections = $plan->projections();
+		$projections = $s->projections;
 		$providers = array_keys($projections);
 		if ($arguments === null) {
 			foreach ($providers as $id) $args[] = "ptr %$id";
@@ -80,10 +75,10 @@ trait Llvm2_Descriptors
 				if ($out === '') throw new \LogicException('Missing indirect shared result');
 				array_unshift($args, "ptr %$out");
 			}
-			return $layout->type() . ' @fn_' . $this->identity($s) . '(' . implode(', ', $args) . ')';
+			return $layout->type() . ' @fn_' . $s->link_identity() . '(' . implode(', ', $args) . ')';
 		}
 		$args[] = $out === '' ? 'ptr null' : "ptr %$out";
-		return 'i64 @fn_' . $this->identity($s) . '(' . implode(', ', $args) . ')';
+		return 'i64 @fn_' . $s->link_identity() . '(' . implode(', ', $args) . ')';
 	}
 
 	/** Borrow a synchronous target through the established pair of code and adapter pointers.
@@ -100,7 +95,7 @@ trait Llvm2_Descriptors
 			$target = self::operand($argument);
 			if ($argument->type === 'function') {
 				$entry = $this->function->signatures[$argument->name];
-				$this->imports[$this->identity($entry)] = $entry;
+				$this->imports[$entry->link_identity()] = $entry;
 				$this->shared_callback_targets[$entry->name] = true;
 				$target = $this->function_address($entry);
 			}
@@ -154,7 +149,7 @@ trait Llvm2_Descriptors
 	private function bound_delivery(lowered_descriptor $input, lowered_descriptor $descriptor): string
 	{
 		if ($input->role === descriptor_role::parameter) {
-			$providers = $this->function->signature->shared?->record?->providers;
+			$providers = $this->function->signature->projections;
 			$projection = $providers[$input->name] ?? null;
 			if ($projection?->kind === generic_projection::delivery
 				&& ($providers[$descriptor->name] ?? null)?->matches($projection->slot, generic_projection::element)) return "%$input->name";
@@ -594,7 +589,7 @@ IR;
 		$binding = $step->provider;
 		$op = $step->binding->operation;
 		if ($op === physical_operation::commit) return $this->commit_element($step->to, $step->from, $binding, $id);
-		$providers = $this->function->signature->shared?->record?->providers;
+		$providers = $this->function->signature->projections;
 		if (($providers[$d]->kind ?? null) === generic_projection::delivery) {
 			$element = physical_projection::name_in($providers, $providers[$d]->slot, generic_projection::element);
 			if ($op !== physical_operation::acquire || isset($this->function->staged_storage[$step->to->name])

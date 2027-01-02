@@ -145,7 +145,7 @@ trait Llvm2_Sparse
 	/** Published sparse methods already receive the entry descriptor in their shared signature. */
 	private function sparse_projection(?string $projection): string
 	{
-		if ($projection === null || !isset($this->function->signature->shared?->projections()[$projection])) {
+		if ($projection === null || !isset($this->function->signature->projections[$projection])) {
 			throw new \LogicException('Missing prepared sparse layout projection');
 		}
 		return "%$projection";

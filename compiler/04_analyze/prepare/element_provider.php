@@ -136,7 +136,7 @@ final class Element_Provider
 	{
 		// A copy descriptor can exist without a complete Element lifetime, including on an open collection.
 		if (!Generic_Capabilities::supports_element($type)) return false;
-		if ($type instanceof generic_parameter_type || $type->scalar_kind() === value_kind::boolean || generic_call_binding::storage_provider($type) !== null) return true;
+		if ($type instanceof generic_parameter_type || $type->scalar_kind() === value_kind::boolean || generic_copy::of($type) !== null) return true;
 		if ($type instanceof native_module_value) {
 			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
 			return $profile && $profile['inert_default'] && !$profile['fallible_copy'] && $type->supports_value_copy()

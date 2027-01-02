@@ -488,6 +488,8 @@ final class scalar_signature
 	/** Published native storage for a result written using ordinary native value operations. */
 	public private(set) ?type_definition $native_result_storage;
 	public private(set) ?shared_generic_plan $shared = null;
+	/** @var physical_projection[] Descriptor demands in the bound convention, indexed by parameter name. */
+	public private(set) array $projections /** array<string,physical_projection> */ = [];
 	/** Physical call after ordinary argument and receiver evaluation. */
 	public private(set) ?scalar_signature $projected = null;
 	/** Fresh result storage is inactive until this call returns normally. */
@@ -573,7 +575,7 @@ final class scalar_signature
 				&& !$plan->record?->initializes_owner()), output: $this->output, buffers: $this->buffers,
 			owner_result_payload: $plan->ordinary_result !== null ? $this->owner_result_payload : null,
 			record_result: $plan->ordinary_result !== null && $this->record_result);
-		$physical->shared = $plan;
+		$physical->bind_convention($plan);
 		$receiver = $fn instanceof generic_call_binding ? $fn->receiver : null;
 		$values = $receiver ? compact_buffer::forward_values($receiver) : null;
 		$physical->bind_providers($plan, $fn, $values?->type_def()->element_type);
@@ -591,11 +593,30 @@ final class scalar_signature
 		$this->projected = $physical;
 	}
 
+	/** Address shared definitions by their published symbol, regardless of the caller's substitution. */
+	public function link_identity(): string
+	{
+		return $this->shared?->tagged_link_name() ?? $this->name;
+	}
+
+	/** Resolve descriptor order once against the current substitution, before attaching operands. */
+	private function bind_convention(shared_generic_plan $plan): void
+	{
+		$this->projections = $plan->projections();
+		$this->shared = $plan;
+	}
+
 	/** Strings name enclosing parameters. A closed demand uses a concrete descriptor or an absent optional provider.
 	 * @param list<string|lowered_descriptor|null> $providers */
 	public function forward_providers(shared_generic_plan $plan, array $providers): void
 	{
-		$this->shared = $plan;
+		$this->bind_convention($plan);
+		$this->bind_operands($providers);
+	}
+
+	/** @param array<string|lowered_descriptor|null> $providers */
+	private function bind_operands(array $providers /** list<string|lowered_descriptor|null> */): void
+	{
 		$this->forwarded = true;
 		$this->bindings = array_map(static fn(string|lowered_descriptor|null $provider): ?lowered_descriptor =>
 			$provider === null ? null : lowered_descriptor::operand($provider), $providers);
@@ -603,13 +624,14 @@ final class scalar_signature
 
 	public function forward_element(shared_generic_plan $plan): void
 	{
-		$this->forward_providers($plan, array_keys($plan->projections()));
+		$this->bind_convention($plan);
+		$this->bind_operands(array_keys($this->projections));
 	}
 
 	/** A result field takes its binder's value provider independently of writable parameter overrides. */
 	public function projected_binding(int|string $slot): lowered_descriptor
 	{
-		foreach (array_values($this->shared->projections()) as $position => $reference) {
+		foreach (array_values($this->projections) as $position => $reference) {
 			if ($reference->matches($slot, generic_projection::element)) {
 				return $this->bindings[$position] ?? throw new \LogicException('Missing projected element binding');
 			}
@@ -621,13 +643,13 @@ final class scalar_signature
 	 * Bind the private calling convention after semantic substitution.
 	 * Stage 3: apply the same physical signature rules to shared and ordinary calls.
 	 */
+	#[Migrated('M04')]
 	#[Action('shared_signature')]
 	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
 	#[Produces(Contract::PHYSICAL_SIGNATURE)]
-	#[MigrationPending('M04')]
 	public function bind_shared(shared_generic_plan $plan, generic_call_binding $binding): void
 	{
-		$this->shared = $plan;
+		$this->bind_convention($plan);
 		$this->bind_providers($plan, $binding);
 		if (!$plan->storage_only) {
 			foreach (array_keys($plan->inputs) as $index) $this->bind_input_member($index, $binding->parameter_type($index));
@@ -670,7 +692,7 @@ final class scalar_signature
 	public function for_destinations(array $arguments): self
 	{
 		$bound = $this;
-		foreach (array_values($this->shared->projections()) as $position => $reference) {
+		foreach (array_values($this->projections) as $position => $reference) {
 			$index = $reference->destination;
 			if ($index === null) continue;
 			$place = $arguments[$index];
@@ -695,7 +717,7 @@ final class scalar_signature
 	private function bind_providers(shared_generic_plan $plan, ast_function_declaration|generic_call_binding $header,
 		?type_definition $forward_element = null): void
 	{
-		foreach ($plan->projections() as $reference) {
+		foreach ($this->projections as $reference) {
 			$type = Generic_Requirements::source($plan, $header, $reference);
 			$forward = $reference->kind === generic_projection::buffer && $type === $forward_element;
 			$this->bind_projection(projection_binding::resolve(Generic_Requirements::bind($plan, $reference, $type), $forward));

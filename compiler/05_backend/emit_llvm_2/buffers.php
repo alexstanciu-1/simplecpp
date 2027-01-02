@@ -442,7 +442,7 @@ IR;
 	{
 		if ($place->buffer !== null) return null;
 		if ($header_only && !$place->inline_slots) return 'null';
-		if (!$name || !($this->function->signature->shared?->projections()[$name] ?? $this->function->lexical_projections[$name] ?? null)) {
+		if (!$name || !($this->function->signature->projections[$name] ?? $this->function->lexical_projections[$name] ?? null)) {
 			throw new \RuntimeException("runtime_2 missing physical buffer projection $name");
 		}
 		return "%$name";
@@ -477,7 +477,7 @@ IR;
 	private function leaf(collection_leaf $step, string $id): string
 	{
 		$layout = $step->buffer;
-		$providers = $layout !== null ? $this->function->signature->shared?->projections() : null;
+		$providers = $layout !== null ? $this->function->signature->projections : null;
 		$reference = $providers[$layout] ?? null;
 		if ($reference && $reference->kind === generic_projection::inline_buffer) {
 			$codec = physical_projection::name_in($providers, $reference->slot, generic_projection::inline_codec)

@@ -311,7 +311,7 @@ IR;
 				throw new \LogicException('Cooperative unique input requires a controlled owner slot');
 			}
 		}
-		$this->imports[$this->identity($s)] = $s;
+		$this->imports[$s->link_identity()] = $s;
 		$text = "  %$label.child = call " . $this->signature($s, $step->arguments, $step->result) . "\n"
 			. "  %$label.alloc.failed = icmp eq ptr %$label.child, null\n"
 			. "  br i1 %$label.alloc.failed, label %$label.alloc.fail, label %$label.alloc.ok\n$label.alloc.fail:\n"

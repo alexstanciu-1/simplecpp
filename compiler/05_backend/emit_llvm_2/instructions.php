@@ -285,7 +285,7 @@ trait Llvm2_Instructions
 				: "  store ptr %$step->descriptor, ptr %{$step->slot->name}\n";
 		}
 		if ($step instanceof lowered_method_binding) {
-			$this->imports[$this->identity($step->target)] = $step->target;
+			$this->imports[$step->target->link_identity()] = $step->target;
 			$target = $this->function_address($step->target);
 			return "  store ptr $target, ptr %{$step->slot->name}\n";
 		}

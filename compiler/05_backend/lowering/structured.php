@@ -242,7 +242,7 @@ final class structured_unit
 		if ($contract !== null && $contract !== $body->signature) throw new \LogicException('Mismatched physical signature');
 		if (!isset($body->return_kind)) throw new \LogicException('Unfinished physical body');
 		foreach ($body->shared_calls as $call) {
-			if ($call->shared === null || count($call->bindings) !== count($call->shared->projections())) {
+			if ($call->shared === null || count($call->bindings) !== count($call->projections)) {
 				throw new \LogicException('Incomplete physical descriptor bindings');
 			}
 		}
@@ -251,7 +251,7 @@ final class structured_unit
 	/** Consume descriptor dependencies through the same view for every body form. */
 	private function collect_plan(Physical_Plan $body): void
 	{
-		$parameters = $body->shared_calls ? ($body->signature->shared?->projections() ?? $body->lexical_projections) : [];
+		$parameters = $body->shared_calls ? ($body->signature->shared ? $body->signature->projections : $body->lexical_projections) : [];
 		$layouts_interned = false;
 		foreach ($body->shared_calls as $call) {
 			$this->requirements->shared_call($call, $parameters);
@@ -264,7 +264,7 @@ final class structured_unit
 				$this->elements->bind($binding->slot, $body->layouts);
 				$this->descriptor($binding);
 			}
-			$this->shared_imports[$call->shared->link_name] = [$call->shared->projections(), count($call->inputs)];
+			$this->shared_imports[$call->shared->link_name] = [$call->projections, count($call->inputs)];
 		}
 		foreach ($body->closures as $closure) $this->collect_shared($closure);
 	}

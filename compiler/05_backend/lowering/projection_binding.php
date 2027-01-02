@@ -146,8 +146,13 @@ final class projection_binding
 	private static function storage(type_definition $type): self
 	{
 		if (Lowered_Declarations::shared_slot($type)) return self::provider(descriptor_role::element, 'shared');
-		$provider = generic_call_binding::storage_provider($type) ?? throw new \LogicException('Unqualified shared storage');
-		return self::provider($provider->element ? descriptor_role::element : descriptor_role::storage, $provider->slot);
+		return match (generic_copy::of($type)) {
+			generic_copy::scalar => self::provider(descriptor_role::storage, 'word'),
+			generic_copy::managed => self::provider(descriptor_role::element, Element_Provider::managed_slot($type)),
+			generic_copy::text => self::provider(descriptor_role::storage, 'string'),
+			generic_copy::collection => self::provider(descriptor_role::storage, generic_collection_layout::of($type)->value),
+			null => throw new \LogicException('Unqualified shared storage'),
+		};
 	}
 
 	/** Aggregate slots retain their physical type through the result reload. */

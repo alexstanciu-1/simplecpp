@@ -374,13 +374,13 @@ trait Lowered_Elements
 	{
 		$this->shared_owners = $owners;
 		$plan = $fn->shared_plan ?? $fn->generic_summary;
-		$this->body_projections = $plan->projections();
 		$this->binders = record_projection::body_binders($fn, $plan->record) + ($plan->record?->temporaries ?? []);
 		foreach ($plan->shapes as $slot => $_) $this->binders[$slot] = $fn->parameters[array_search($slot, $plan->inputs, true)]->type_def();
 		$signature = $plan->ordinary_result !== null
 			? Scalar_Lowering::signature($fn, $this->declarations, projected_inputs: $plan)
 			: new scalar_signature($plan->name, $plan->input_views(), null, true, output: 'element');
 		$signature->forward_element($plan);
+		$this->body_projections = $signature->projections;
 		return $this->body($fn, signature: $signature);
 	}
 

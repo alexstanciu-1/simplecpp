@@ -61,3 +61,7 @@ Validated extrema and explicit width constraints stay with the enum. Physical_St
 ### M03 Bind comparison and lifetime providers before LLVM translation
 
 Preparation records an exact comparison domain. Lowering binds hash and equality widths, native lifetime fallibility and per-unit element providers with local destructor overrides. The renderer consumes those bindings. The physical ABI and resolver, mixed providers, eight retained cast publications and baseline passed. The private worker environment reported a boxed provider mismatch, so the complete resolver test was rerun successfully in the integrated checkout.
+
+### M04 Bind shared descriptor order once on the physical signature
+
+Removed the prepared physical input cache and replaced slot-bearing copy providers with copy obligations. Lowering owns argument staging and descriptor order. Consumers use bound projections and a common link identity. Shared summary eligibility still participates in preparation. Sixteen input edits matched fresh builds, twelve modules verified and all baseline checks passed.

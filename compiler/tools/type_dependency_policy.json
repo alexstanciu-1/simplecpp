@@ -22031,13 +22031,6 @@
                     }
                 ],
                 [
-                    "generic_call_binding::publish",
-                    "instanceof",
-                    {
-                        "callback_type_definition": 1
-                    }
-                ],
-                [
                     "generic_call_binding::substitute",
                     "instanceof",
                     {

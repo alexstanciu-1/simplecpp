@@ -535,7 +535,7 @@ IR;
 		}
 		$inputs = implode(', ', [...$parameters, ...$values]);
 		$arguments = implode(', ', $args);
-		$this->imports[$this->identity($worker)] = $worker;
+		$this->imports[$worker->link_identity()] = $worker;
 		$target = $this->function_address($worker);
 		$this->globals[$helper] = <<<IR
 define internal $type $helper($inputs) {

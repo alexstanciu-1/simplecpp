@@ -221,7 +221,7 @@ IR;
 			$entries = [];
 			foreach ($targets as $id => $target) {
 				$key = $this->owner_key('slot', $id);
-				$this->imports[$this->identity($target)] = $target;
+				$this->imports[$target->link_identity()] = $target;
 				$entries[] = "{ptr,ptr} {ptr $key, ptr " . $this->function_address($target) . '}';
 			}
 			$entries[] = '{ptr,ptr} zeroinitializer';

@@ -178,7 +178,7 @@ final class Runtime_Requirements
 	 * @param array<string,physical_projection> $parameters Providers declared by the enclosing body. */
 	public function shared_call(scalar_signature $call, array $parameters): void
 	{
-		$demands = array_values($call->shared->projections());
+		$demands = array_values($call->projections);
 		if (count($demands) !== count($call->bindings)) throw new \LogicException("Incomplete shared signature $call->name");
 		foreach ($demands as $position => $reference) {
 			$binding = $call->bindings[$position];

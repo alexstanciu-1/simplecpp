@@ -159,7 +159,7 @@ final class Llvm2_Renderer
 		$owned_globals = [];
 		$this->visibility = $unit->visibility;
 		foreach ($unit->operations as $name => $body) {
-			$defined[$this->identity($body->signature)] = true;
+			$defined[$body->signature->link_identity()] = true;
 			$text .= $this->body($body, !isset($unit->algorithms[$name]));
 			$text .= $this->closure_bodies($body, $defined);
 		}
@@ -191,7 +191,7 @@ final class Llvm2_Renderer
 				throw new \RuntimeException('runtime_2 unsupported symbol ' . $symbol::class);
 			}
 			$fn = $symbol->body;
-			$defined[$this->identity($fn->signature)] = true;
+			$defined[$fn->signature->link_identity()] = true;
 			$text .= $this->body($fn);
 			$text .= $this->closure_bodies($fn, $defined);
 		}

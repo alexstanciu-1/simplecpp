@@ -22,7 +22,7 @@ trait Llvm2_Calls
 	{
 		$args = $step->arguments;
 		$s = $step->callee;
-		if (!$step->indirect) $this->imports[$this->identity($s)] = $s;
+		if (!$step->indirect) $this->imports[$s->link_identity()] = $s;
 		$layout = $this->result_layout($s);
 		$label = 'call.' . $this->next++;
 		$call = "%$label";

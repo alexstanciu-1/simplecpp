@@ -45,7 +45,7 @@ trait Llvm2_Callables
 	{
 		if (!$value instanceof scalar_place || $value->type !== 'function') return self::operand($value);
 		$entry = $this->function->signatures[$value->name];
-		$this->imports[$this->identity($entry)] = $entry;
+		$this->imports[$entry->link_identity()] = $entry;
 		return $this->function_address($entry);
 	}
 
