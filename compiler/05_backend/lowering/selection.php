@@ -609,7 +609,7 @@ trait Lowered_Selection
 			$test = function (bool $present) use ($slot, $word): string {
 				$payload = $this->function->define(scalar_opcode::result_payload, [$slot, (int)$present]);
 				if ($word === null) return $this->function->define(scalar_opcode::string_truth, [new scalar_place($payload, 'string')]);
-				$conversion = $word === lowered_word_result::floating ? value_conversion::floating_boolean : value_conversion::integer_boolean;
+				$conversion = $word->payload()->scalar_kind() === value_kind::floating ? value_conversion::floating_boolean : value_conversion::integer_boolean;
 				return $this->convert_word(type_bool::instance(), $word->payload(), $conversion, $payload);
 			};
 			if ($checked) return $test(false);

@@ -39,13 +39,6 @@ try {
 	$metadata = decode(readFile(__DIR__ . '/fundamental.json'), 'compiler fundamentals');
 	$target_bytes = \scpp\compiler\Embedded_Target::bytes($embedded_target);
 	$facts = json_decode($target_bytes, true, flags: JSON_THROW_ON_ERROR);
-	$unsigned_results = ['uint8' => 8, 'uint32' => 32];
-	foreach ($unsigned_results as $payload => $bits) {
-		$scalar = $metadata->types->$payload;
-		$target = $facts['fixed_integers'][$payload];
-		requireThat($scalar->signed === false && $scalar->bits === $bits && $target['signed'] === false
-			&& $target['digits'] === $bits, "Invalid unsigned result payload $payload");
-	}
 	// Kind order determines the bit positions used by ordinary preparation.
 	$kinds = [];
 	foreach (listValue(at($metadata, 'value_kinds')) as $row) {
@@ -146,9 +139,25 @@ try {
 		'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
 		'lifecycle' => 'owned_copy_move_resets_source_to_default', 'extraction' => 'implicit_checked_one_layer_value_copy',
 	];
-	foreach (['int'=>'int64', 'int32'=>'int32', 'uint8'=>'uint8', 'uint16'=>'uint16', 'uint32'=>'uint32', 'bool'=>'bool_t', 'float'=>'float64'] as $name => $payload) {
-		// These two word results need no change to the fingerprinted target facts.
-		if (!isset($unsigned_results[$payload]) && !in_array("authored-result-$name", $facts['services'], true)) continue;
+	// Only active arithmetic providers whose full domain fits the tagged payload word qualify.
+	$checked = [];
+	if (in_array('authored-result-int', $facts['services'], true)) {
+		foreach (array_keys(object($metadata->compiler->value_types)) as $payload) {
+			$scalar = $metadata->types->$payload ?? null;
+			if ($scalar === null) continue;
+			$target = $facts['fixed_integers'][$payload] ?? null;
+			requireThat($target !== null && $scalar->signed === $target['signed']
+				&& $scalar->bits === $target['digits'] + (int)$scalar->signed, "Invalid integer result payload $payload");
+			if ($target['digits'] <= 63) $checked[] = $payload;
+		}
+	}
+	foreach (['bool'=>'bool_t', 'float'=>'float64'] as $name => $payload) {
+		if (in_array("authored-result-$name", $facts['services'], true)) $checked[] = $payload;
+	}
+	$word_results = [];
+	foreach ($checked as $payload) {
+		$service = array_search($payload, (array)$metadata->source_types, true) ?: $payload;
+		$word_results["result_$payload"] = ['payload' => $payload, 'service' => "authored-result-$service"];
 		$carriers[] = $families['result'] + [
 			'family' => 'result', 'name' => "result_$payload", 'payload' => $payload, 'header' => '',
 			'presence' => ['value' => 'has_value'], 'payload_access' => 'value', 'instance_field' => false,
@@ -218,6 +227,7 @@ try {
 		'cooperative_word_frames' => $cooperative_words,
 		'authored_string_cardinality' => $canonical_string,
 		'authored_aggregate_results' => $authored_results,
+		'word_results' => $word_results,
 		'authored_enum_results' => in_array('authored-result-enum', $facts['services'], true),
 		'authored_result_diagnostics' => true,
 		'authored_record_results' => in_array('authored-result-record', $facts['services'], true),

@@ -186,7 +186,8 @@ final class Physical_Resolver
 		}
 		if ($target === physical_target::owned) {
 			if ($operation !== physical_operation::retire) throw new \LogicException('Expected an initialized owned slot');
-			$drop = type_registry::native_destructor($kind);
+			// All tagged word payloads share the same error-owner retirement operation.
+			$drop = lowered_word_result::tryFrom($kind) ? builtin_drop::word_result : type_registry::native_destructor($kind);
 			return new physical_binding($operation, $drop ? physical_route::provider : physical_route::intrinsic,
 				$kind, $drop ?? builtin_drop::from($kind));
 		}

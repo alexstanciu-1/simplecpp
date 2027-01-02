@@ -828,10 +828,10 @@
                 "type_hash_string_string::instance": 2,
                 "type_hash_uint16_string::instance": 2,
                 "type_hash_uint8_int64::instance": 1,
-                "type_int16::instance": 1,
+                "type_int16::instance": 2,
                 "type_int32::instance": 3,
                 "type_int64::instance": 10,
-                "type_int8::instance": 1,
+                "type_int8::instance": 2,
                 "type_mixed::instance": 1,
                 "type_nullable_bool_t::instance": 1,
                 "type_nullable_float64::instance": 1,
@@ -845,8 +845,10 @@
                 "type_nullable_uint8::instance": 1,
                 "type_result_bool_t::instance": 1,
                 "type_result_float64::instance": 1,
+                "type_result_int16::instance": 1,
                 "type_result_int32::instance": 1,
                 "type_result_int64::instance": 1,
+                "type_result_int8::instance": 1,
                 "type_result_or_bool_bool_t::instance": 1,
                 "type_result_or_bool_float64::instance": 1,
                 "type_result_or_bool_int64::instance": 1,
@@ -8033,6 +8035,20 @@
                     }
                 ],
                 [
+                    "type_result_int16",
+                    "hint",
+                    {
+                        "result_type_definition": 1
+                    }
+                ],
+                [
+                    "type_result_int16::__construct",
+                    "static-call",
+                    {
+                        "type_int16::instance": 1
+                    }
+                ],
+                [
                     "type_result_int32",
                     "hint",
                     {
@@ -8058,6 +8074,20 @@
                     "static-call",
                     {
                         "type_int64::instance": 1
+                    }
+                ],
+                [
+                    "type_result_int8",
+                    "hint",
+                    {
+                        "result_type_definition": 1
+                    }
+                ],
+                [
+                    "type_result_int8::__construct",
+                    "static-call",
+                    {
+                        "type_int8::instance": 1
                     }
                 ],
                 [
@@ -8400,8 +8430,10 @@
                         "type_result_bool_t::class": 1,
                         "type_result_dynamic::class": 1,
                         "type_result_float64::class": 1,
+                        "type_result_int16::class": 1,
                         "type_result_int32::class": 1,
                         "type_result_int64::class": 1,
+                        "type_result_int8::class": 1,
                         "type_result_mixed::class": 1,
                         "type_result_or_bool_bool_t::class": 1,
                         "type_result_or_bool_float64::class": 1,
@@ -16735,19 +16767,6 @@
                     {
                         "aggregate_result_type_definition": 1,
                         "carrier_type_definition": 1
-                    }
-                ],
-                [
-                    "lowered_word_result::payload",
-                    "static-call",
-                    {
-                        "type_bool::instance": 1,
-                        "type_float64::instance": 1,
-                        "type_int32::instance": 1,
-                        "type_int64::instance": 1,
-                        "type_uint16::instance": 1,
-                        "type_uint32::instance": 1,
-                        "type_uint8::instance": 1
                     }
                 ]
             ]

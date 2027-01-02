@@ -77,9 +77,8 @@ final class Llvm2_Target
 	{
 		$services = array_fill_keys(self::facts()['services'], 'llvm');
 		$services[Runtime_Requirements::BINARY64_POWER] = 'llvm';
-		// Unsigned words reuse the published checked-result layout.
-		$services['authored-result-uint8'] = 'llvm';
-		$services['authored-result-uint32'] = 'llvm';
+		// Each published word binding uses the common tagged result layout.
+		foreach (type_registry::WORD_RESULTS as $word) $services[$word['service']] = 'llvm';
 		if (self::has_compact_inline_text()) $services[Runtime_Requirements::COMPACT_INLINE_TEXT] = 'llvm';
 		if (self::has_word_formatter(Library_Query::FLOAT_FORMAT, 'format_query_binary64')) $services[Library_Query::FLOAT_FORMAT] = 'llvm';
 		if (self::has_word_formatter(Runtime_Requirements::JSON_PUBLICATION_FLOAT, 'format_json_publication_binary64')) {

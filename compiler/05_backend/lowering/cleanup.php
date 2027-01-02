@@ -187,6 +187,7 @@ enum builtin_drop: string
 	case nullable_owner = 'nullable_owner';
 	case result_or_bool_vector_string = 'result_or_bool_vector_string';
 	case result_string = 'result_string';
+	case word_result = 'word_result';
 	case result_int64 = 'result_int64';
 	case result_int32 = 'result_int32';
 	case result_uint8 = 'result_uint8';

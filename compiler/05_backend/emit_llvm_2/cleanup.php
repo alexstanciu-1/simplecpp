@@ -95,7 +95,7 @@ trait Llvm2_Cleanup
 				$text .= "  $id = load ptr, ptr %$action->name\n  store ptr null, ptr %$action->name\n  call void $drop(ptr $id)\n";
 			} elseif ($action->destructor === builtin_drop::unique) {
 				$text .= $this->reset_owner("%$action->name", $id);
-			} elseif ($action->destructor instanceof builtin_drop && lowered_word_result::tryFrom($action->destructor->value) !== null) {
+			} elseif ($action->destructor === builtin_drop::word_result) {
 				$text .= $this->drop_word_result("%$action->name", $id);
 			} elseif ($action->destructor instanceof builtin_drop && isset(lowered_layout::INDIRECT_PAYLOADS[$action->destructor->value])) {
 				$ops = $this->indirect_result_ops($action->destructor->value);

@@ -1022,11 +1022,11 @@ trait Lowered_String_Output
 			$this->short_selection($present, function () use ($slot, $value, $word_result) {
 				$payload = $this->function->define(scalar_opcode::result_payload, [$slot, 1]);
 				if ($word_result === null) $this->function->instructions[] = new lowered_string_echo(new scalar_place($payload, 'string'));
-				elseif ($word_result === lowered_word_result::floating) {
+				elseif ($word_result->payload()->scalar_kind() === value_kind::floating) {
 					$word = $this->function->place('f64');
 					$this->function->store($word, $payload);
 					$this->native_text_output($value, text_output_transport::floating, $word_result->payload(), $word);
-				} else $this->function->define($word_result === lowered_word_result::boolean ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int, [$payload]);
+				} else $this->function->define($word_result->payload()->scalar_kind() === value_kind::boolean ? scalar_opcode::echo_php_bool : scalar_opcode::echo_int, [$payload]);
 			}, function () use ($slot) {
 				$error = $this->native_value_slot('exception');
 				$this->function->define(scalar_opcode::result_error, [$error, $slot]);

@@ -1108,6 +1108,7 @@ function renderCompiler(mixed $metadata, array $facts, ?array $runtime = null, ?
         '@all_kinds@' => (1 << count($kinds)) - 1,
         '@nullable_storage@' => var_export($intrinsics['nullable_storage'] ?? [], true),
         '@aggregate_results@' => var_export(!isset($metadata->split_carriers), true),
+        '@word_results@' => var_export($intrinsics['word_results'] ?? [], true),
         '@authored_aggregate_results@' => var_export($intrinsics['authored_aggregate_results'] ?? [], true),
         '@authored_enum_results@' => var_export($intrinsics['authored_enum_results'] ?? false, true),
         '@authored_record_results@' => var_export($intrinsics['authored_record_results'] ?? false, true),

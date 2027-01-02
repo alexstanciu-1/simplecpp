@@ -76,7 +76,7 @@ def main(sdk: Path):
         wrapper = 'result<T>' if checked else 'nullable<T>'
         reject_case(sdk, carrier('T', checked=checked), f'Unavailable runtime specialization: {wrapper}')
     run_case(sdk, carrier('int16', checked=False), '0')
-    reject_case(sdk, carrier('int16', checked=True), 'Unavailable runtime specialization: result<int16>')
+    run_case(sdk, carrier('int16', checked=True), '0')
     reject_case(sdk, ADAPTER, 'Shared generic call requires a physical adapter for specialized target: twice')
 
     run_case(sdk, IMPLICIT, 'kept')

@@ -60,68 +60,41 @@ final class lowered_nullable_string_write implements lowered_operation
 #[Subject(Subject::TYPES)]
 #[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
 #[MigrationPending('M02')]
-enum lowered_word_result: string
+final class lowered_word_result
 {
-	case integer = 'result_int64';
-	case int32 = 'result_int32';
-	case uint8 = 'result_uint8';
-	case uint16 = 'result_uint16';
-	case uint32 = 'result_uint32';
-	case boolean = 'result_bool_t';
-	case floating = 'result_float64';
+	private function __construct(public private(set) string $value, private type_definition $payload, private string $service)
+	{
+	}
 
-	/** Return the canonical scalar type for the tagged result payload. */
 	public function payload(): type_definition
 	{
-		return match ($this) {
-			self::integer => type_int64::instance(),
-			self::int32 => type_int32::instance(),
-			self::uint8 => type_uint8::instance(),
-			self::uint16 => type_uint16::instance(),
-			self::uint32 => type_uint32::instance(),
-			self::boolean => type_bool::instance(),
-			self::floating => type_float64::instance(),
-		};
+		return $this->payload;
 	}
 
-	/** Name the authored provider service for this result payload. */
 	public function service(): string
 	{
-		return match ($this) {
-			self::integer => 'authored-result-int',
-			self::int32 => 'authored-result-int32',
-			self::uint8 => 'authored-result-uint8',
-			self::uint16 => 'authored-result-uint16',
-			self::uint32 => 'authored-result-uint32',
-			self::boolean => 'authored-result-bool',
-			self::floating => 'authored-result-float',
-		};
+		return $this->service;
 	}
 
-	/** Select a supported exact-word result layout under the active generic policy. */
+	/** Only generated scalar identities have word slots. Cache the exact conversion target with its provider. */
+	public static function tryFrom(string $slot): ?self
+	{
+		$publication = type_registry::WORD_RESULTS[$slot] ?? null;
+		if ($publication === null) return null;
+		static $slots = [];
+		return $slots[$slot] ??= new self($slot,
+			type_registry::resolve(type_registry::scalar_source_spelling($publication['payload'])), $publication['service']);
+	}
+
+	/** Require the exact canonical payload published for this result slot. */
 	public static function of(type_definition $type): ?self
 	{
-		if (!$type instanceof carrier_type_definition || $type instanceof aggregate_result_type_definition || !$type->result_protocol()?->has_error_alternative()) return null;
+		if (!$type instanceof carrier_type_definition || $type instanceof aggregate_result_type_definition
+			|| !$type->result_protocol()?->has_error_alternative()) return null;
 		$payload = $type->payload_type;
-		if ($payload->signed_word_scalar()) return self::integer;
-		return Generic_Policy::projected_locals() ? self::projected_payload($payload) : null;
-	}
-
-	/** The projected result ABI has a finite set of payload slots, selected by scalar kind and physical width. */
-	public static function projected_payload(type_definition $payload): ?self
-	{
-		return match ($payload->scalar_kind()) {
-			value_kind::boolean => self::boolean,
-			value_kind::floating => self::floating,
-			value_kind::integer => match (Lowered_Declarations::integer_layout_kind($payload)) {
-				'i32' => self::int32,
-				'u8' => self::uint8,
-				'u16' => self::uint16,
-				'u32' => self::uint32,
-				default => null,
-			},
-			default => null,
-		};
+		if (!$payload->signed_word_scalar() && !Generic_Policy::projected_locals()) return null;
+		$slot = self::tryFrom('result_' . $payload->name);
+		return $slot?->payload === $payload ? $slot : null;
 	}
 }
 
@@ -154,9 +127,9 @@ enum carrier_storage
 		if (!$type instanceof carrier_type_definition) return null;
 		if (lowered_word_result::of($type) !== null) return self::result_word;
 		if (Generic_Policy::projected_locals() && $type->result_protocol()?->projection->has_sentinel()) {
-			$slot = lowered_word_result::projected_payload($type->payload_type);
-			if ($slot === lowered_word_result::floating || ($type->false_only_sentinel()
-				&& in_array($slot, [lowered_word_result::int32, lowered_word_result::uint8, lowered_word_result::uint32], true))) return self::split;
+			$payload = $type->payload_type;
+			if ($payload->scalar_kind() === value_kind::floating || ($type->false_only_sentinel()
+				&& type_registry::is_integer_provider($payload) && $payload->integer_fits_int64())) return self::split;
 		}
 		// Weak keys cannot retain old generations. Owner ancestry and use-site proofs stay outside this cache.
 		/** @var \WeakMap<carrier_type_definition,self|null> $storage */

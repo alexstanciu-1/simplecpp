@@ -1960,8 +1960,8 @@ finally {echo $held;}
         assert 'trunc i64 %call.' in ir
         build('function unsupported(result<int32> $r):void {}', name='deny_checked_int32_param',
               reject='Result parameters are unavailable')
-        build('function missing():result<int16>{return 1;}', name='deny_checked_int16_width',
-              reject='Unavailable runtime specialization: result<int16>')
+        case('checked_int16_width', 'function small16():result<int16>{return -32768;} echo (int)small16();',
+             out='-32768')
         module.pop('dependencies')
         build('echo 0;', name='deny_checked_int32_no_numeric', reject='Type int32 requires module runtime-numeric')
     finally:

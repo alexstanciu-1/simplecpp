@@ -58,6 +58,7 @@ final class type_registry
 	public const bool HAS_AGGREGATE_RESULTS = @aggregate_results@;
 	/** @var array<string,string> Service by authored result identity. Empty for the built-in scalar protocol. */
 	public const array AUTHORED_AGGREGATE_RESULTS = @authored_aggregate_results@;
+	public const array WORD_RESULTS = @word_results@;
 	public const bool AUTHORED_ENUM_RESULTS = @authored_enum_results@;
 	public const bool AUTHORED_RECORD_RESULTS = @authored_record_results@;
 	public const bool AUTHORED_COMPACT_RECORD_SENTINELS = @authored_compact_record_sentinels@;

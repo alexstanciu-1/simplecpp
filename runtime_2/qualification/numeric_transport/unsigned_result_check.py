@@ -64,7 +64,7 @@ echo (string)$checked, "|", (string)$maybe;
         ('no-numeric', '$v result<uint32> = (uint32)0;', [], b'requires module runtime-numeric'),
         ('no-boolean-byte', '$v result_or_bool<byte> = false_sentinel;', [], b'Unavailable runtime specialization'),
         ('no-boolean-word', '$v result_or_bool<uint32> = false_sentinel;', ['numeric'], b'Unavailable runtime specialization'),
-        ('no-other-checked-width', '$v result<int16> = 0;', ['numeric'], b'Unavailable runtime specialization'),
+        ('no-compatibility-word', '$v result<uint64> = 0;', ['numeric'], b'Unavailable runtime specialization'),
         ('no-other-sentinel-width', '$v result_or_false<uint16> = false_sentinel;', ['numeric'], b'Unavailable runtime specialization'),
     ):
         result = run(launcher, 'check', make_project(work, name, source, modules))
