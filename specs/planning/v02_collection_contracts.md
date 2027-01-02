@@ -86,3 +86,16 @@ a fixture export and alias withdrawal. The staged SDK publishes an argument
 factory instead and correctly rejects its use as a native function. Source
 grants, failed publication recovery, method signatures, provider tests,
 keyed execution, missing entries, IR, signatures and strict gates passed.
+
+## C05.4 Separate live element borrows from fixed snapshots
+
+Element_Provider tests the Element promise and addressable representation
+independently of fixed copy eligibility. Scalar and handle evidence is shared.
+Both generic requirements and concrete traversal consume the same prepared
+snapshot read. Staging and replacement retain their own limits.
+
+A 32-byte record was borrowed and separately copied through an indirect
+result. A fixed projected read rejected it. One-byte and 24-byte reads
+retained distinct physical descriptors. Checkout qualification covered all
+three origins and withheld grants. Staged LLVM checks, three symbolic
+comparisons, collection edits, IR, signatures and strict gates passed.

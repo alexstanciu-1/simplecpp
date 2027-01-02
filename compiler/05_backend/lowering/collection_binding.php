@@ -13,18 +13,31 @@ namespace scpp\compiler;
 #[MigrationPending('M12')]
 final class collection_binding
 {
+	/** PROPERTIES */
 	public private(set) ast_instance_field|ast_collection_call $provider;
 
+	/** CONSTRUCTOR */
 	private function __construct(ast_instance_field|ast_collection_call $provider)
 	{
 		$this->provider = $provider;
 	}
 
-	/** A prepared borrow or a reusable record output needs the live source slot. */
+	/** STATIC METHODS */
+	/** An owned visit needs an independent value. Null denotes a prepared live borrow.
+	 * Shared signatures reserve the copy before concrete output storage is selected. */
+	public static function snapshot_read(ast_foreach_statement $loop): ?ast_collection_call
+	{
+		if ($loop->mode !== iteration_delivery::owned) return null;
+		return ($loop->keys_only ? $loop->key_call : $loop->item_call)
+			?? throw new \LogicException('Unbound collection iteration read');
+	}
+
+	/** A reusable owned output copies from a checked slot and retains its own lifetime. */
 	public static function iteration(ast_foreach_statement $loop, bool $record_output): self
 	{
-		if ($loop->mode !== iteration_delivery::owned || $record_output) return new self(self::values($loop->source_value));
-		return new self($loop->keys_only ? $loop->key_call : $loop->item_call);
+		$read = self::snapshot_read($loop);
+		if ($record_output && !$read) throw new \LogicException('Borrowed iteration cannot own an output');
+		return new self($read && !$record_output ? $read : self::values($loop->source_value));
 	}
 
 	/** Fixed bytes use their intrinsic read and have no collection provider. */

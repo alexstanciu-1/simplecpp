@@ -381,11 +381,13 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 				} elseif (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === generic_collection_projection::dense)) return false;
 				if ($plan->collection === generic_collection_projection::header) return true;
 			}
+			// Storage-only calls can forward live addresses. Snapshot budgets are checked separately.
+			if ($plan->storage_only) return array_all($actuals, Element_Provider::borrow(...));
 			// Whole-value replacement stages both the incoming and displaced records.
 			// Its range descriptor supplies commit and drop without exposing any collection operation.
 			$replace = $plan->replacement_snapshots;
 			foreach ($actuals as $type) {
-				if ($plan->storage_only ? Element_Provider::borrow($type) : Element_Provider::fixed_slot($type)) continue;
+				if (Element_Provider::fixed_slot($type)) continue;
 				if ($replace === null || !Element_Provider::staged_replacement($type, $replace)) return false;
 			}
 			return true;

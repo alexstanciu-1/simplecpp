@@ -21598,7 +21598,6 @@
                     "Element_Provider::fixed_slot",
                     "instanceof",
                     {
-                        "enum_type_definition": 2,
                         "record_type_definition": 1
                     }
                 ],
@@ -21681,6 +21680,13 @@
                     "instanceof",
                     {
                         "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Element_Provider::leaf_slot",
+                    "instanceof",
+                    {
+                        "enum_type_definition": 2
                     }
                 ]
             ]

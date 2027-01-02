@@ -14,12 +14,43 @@ Generic_Policy::select_compact(true);
 Generic_Policy::select_projected_locals(true);
 $source = <<<'PHS'
 	function first<T>(const buffer<T> &$b):T { return $b->read_initialized(0); }
+	function capacity_of<T>(const buffer<T> &$b):int { return $b->capacity(); }
+	function observe<T>(const T &$value):int where T:Element { return 1; }
+	function keep<T>(const T &$value):T where T:Element { return $value; }
+	struct Small { public int $a; public int $b; public int $c; }
+	struct Large { public int $a; public int $b; public int $c; public int $d; }
+
 	$b buffer<int>;
 	$b->grow_to(1);
 	$b->construct_next(3);
 	echo first<int>($b);
-	return 0;
+	$bytes buffer<byte>;
+	$bytes->grow_to(1);
+	$bytes->construct_next((byte)255);
+	echo (int)first<byte>($bytes);
+
+	$small Small;
+	$rows buffer<Small>;
+	$rows->grow_to(1);
+	$rows->construct_next($small);
+	$saved = first<Small>($rows);
+
+	$large Large;
+	$wideRows buffer<Large>;
+	$wideRows->grow_to(1);
+	$wideRows->construct_next($large);
+	echo capacity_of<Large>($wideRows), observe<Large>($large);
+	$copy = keep<Large>($large);
 	PHS;
+$invalid_source = $source . ' $unsupported = first<Large>($wideRows); return 0;';
+try {
+	$invalid_file = new source_file('main.phs', $invalid_source, flavor::php);
+	(new Program_Frontend())->prepare_sources('main.phs', ['main.phs'=>$invalid_file], new entry_target(31));
+	throw new \RuntimeException('A large borrow supplied a fixed element slot');
+} catch (diagnostic|diagnostic_group $error) {
+	if (!str_contains($error->getMessage(), 'Unavailable descriptor for first<T=Large>')) throw $error;
+}
+$source .= ' return 0;';
 $file = new source_file('main.phs', $source, flavor::php);
 $program = (new Program_Frontend())->prepare_sources('main.phs', ['main.phs'=>$file], new entry_target(31));
 $program->session->bind_value_abi(Llvm2_Target::abi(), services: Llvm2_Target::services());
@@ -27,6 +58,31 @@ $unit = (new Lowering_Publication($program))->finish()['main.phs'];
 $ir = (new Llvm2_Renderer())->render($unit, 'main.phs');
 if (!str_contains($ir, 'define i64 @fn_g.first(ptr %layout0, ptr %d0, ptr %stride0, ptr %p0, ptr %out)')) {
 	throw new \RuntimeException('Expected separate range, value and stride projections');
+}
+
+// Borrowing the record or observing the owner header needs no descriptor. An indirect copy uses the full record.
+if (!str_contains($ir, 'define i64 @fn_g.capacity_of(ptr %p0, ptr %out)')
+	|| !str_contains($ir, 'define i64 @fn_g.observe(ptr %p0, ptr %out)')
+	|| !preg_match('/call i64 @fn_g\.observe\(ptr (%[\w.]+), ptr %/', $ir, $borrow)
+	|| !preg_match('/call i64 @fn_g\.keep\(ptr @physical\.r_Large, ptr (%[\w.]+), ptr (%[\w.]+)\)/', $ir, $copy)
+	|| $borrow[1] !== $copy[1] || $copy[1] === $copy[2]
+	|| !str_contains($ir, '@physical.r_Large = private constant %physical {i64 32, i64 8, ptr @compound.acquire')
+	|| !str_contains($ir, $copy[2] . ' = alloca %r_Large, align 8')
+	|| !preg_match('/define i64 @fn_g\.keep\([^}]+?\(ptr %d0, ptr %out, ptr %p0, i64 1\)/', $ir)) {
+	throw new \RuntimeException('Expected an address borrow and a separate descriptor-backed result');
+}
+
+// The same projected read serves one-byte and 24-byte slots, using the bound stride and acquisition callback.
+foreach (['@physical.integer.1.1.0.255', '@physical.r_Small'] as $descriptor) {
+	if (substr_count($ir, "call i64 @fn_g.first(ptr $descriptor, ptr $descriptor, ptr $descriptor,") !== 1) {
+		throw new \RuntimeException("Incorrect range, value or stride for $descriptor");
+	}
+}
+if (!str_contains($ir, '@physical.r_Small = private constant %physical {i64 24, i64 8, ptr @compound.acquire')
+	|| !preg_match('/^define i64 @fn_g\.first\(.*?^}/ms', $ir, $read)
+	|| !str_contains($read[0], 'load i64, ptr %layout0')
+	|| !str_contains($read[0], 'getelementptr %physical, ptr %d0, i32 0, i32 2')) {
+	throw new \RuntimeException('Projected element copy lost the layout or acquisition descriptor');
 }
 
 // A shared element, range and optional delivery may occupy different ABI slots for the same T.

@@ -1811,7 +1811,7 @@ trait Lowered_Collections
 	 * supplies only the source of the copy and cannot survive into the body. */
 	private function collection_record_output(ast_foreach_statement $s): scalar_place|lowered_optional_record|null
 	{
-		if ($s->mode !== iteration_delivery::owned || $s->keys_only || $s->conversion !== value_conversion::identity
+		if ($s->keys_only || !collection_binding::snapshot_read($s) || $s->conversion !== value_conversion::identity
 			|| !Lowered_Declarations::collection_record($s->source_value->member_type())) return null;
 		$type = $s->value->type_def();
 		$payload = $type instanceof nullable_record_type_definition ? $type->payload_type : $type;

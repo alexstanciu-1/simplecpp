@@ -3,6 +3,8 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/collection_binding.php';
+
 /**
  * Publish the storage and delivery obligations of settled statements and expression writes.
  * Stage 3. Derive generic storage demands from ordinary write facts before physical placement.
@@ -362,12 +364,12 @@ trait Storage_Requirements
 				if (!$this->input($s->key_call)) return false;
 			}
 			$type = $s->value->type_def();
-			if ($s->mode !== iteration_delivery::owned) {
+			if (!($read = collection_binding::snapshot_read($s))) {
 				return $this->record->require_buffer($type, $this->binders) && $this->record->require_slot($type, $this->binders)
 					|| Generic_Routes::decline($s, 'element.iteration_buffer', __METHOD__, __LINE__);
 			}
 			if (!$this->reserve_iteration_result($type)) return Generic_Routes::decline($s, 'element.iteration_item', __METHOD__, __LINE__);
-			return $this->input($s->item_call);
+			return $this->input($read);
 		}
 		if (!$this->flat_storage($s, $s->source_value) || !$this->collection) return false;
 		if (!$this->receiver_name($s->source_value)) return Generic_Routes::decline($s->source_value, 'element.iteration_receiver', __METHOD__, __LINE__);

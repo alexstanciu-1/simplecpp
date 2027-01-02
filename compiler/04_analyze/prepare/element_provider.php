@@ -59,24 +59,40 @@ final class Element_Provider
 		return $payload && Physical_Storage::direct_field_word($payload) ? 'word' : null;
 	}
 
-	/**
-	 * A borrow can address a complete provider even when no fixed temporary can hold its value.
-	 * Stage 3. Settle element borrow requirements before selecting any concrete provider.
-	 */
+	/** A live address needs the Element promise and its provider, with no private snapshot or fixed copy recipe. */
+	#[Migrated('M12')]
 	#[Action('borrow_element')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_COLLECTION)]
 	public static function borrow(type_definition $type): bool
 	{
-		if (self::fixed_slot($type)) return true;
 		if (!Generic_Capabilities::supports_element($type)) return false;
+		if ($type instanceof generic_parameter_type || $type instanceof retained_element_provider
+			|| $type instanceof record_type_definition || $type instanceof native_field_value || $type instanceof stored_callable_source) return true;
+		if (self::leaf_slot($type)) return true;
 		if (value_projection::resolve($type) === value_projection::nullable) {
 			$payload = $type->operand_payload();
 			return $type instanceof nullable_record_type_definition || $payload instanceof retained_element_provider
 				|| $payload->scalar_kind() === value_kind::string;
 		}
-		return $type instanceof record_type_definition || $type instanceof retained_element_provider
-			|| $type instanceof native_field_value || $type instanceof stored_callable_source || $type->integer_value_bits() === 64;
+		if (Physical_Storage::managed_kind($type) !== null)
+			return Physical_Storage::describe($type, physical_position::value)?->geometry->fits_shared_storage(null) === true;
+		return generic_collection_layout::of($type) !== null;
+	}
+
+	/** Scalar and handle conventions shared by direct addresses and fixed copies. */
+	private static function leaf_slot(type_definition $type): bool
+	{
+		if (Physical_Storage::normalized_word_slot($type) || $type->integer_value_bits() === 64
+			|| $type->scalar_kind() === value_kind::string) return true;
+		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
+		if (value_projection::resolve($type) === value_projection::nullable) {
+			$payload = $type->operand_payload();
+			return Physical_Storage::normalized_word_slot($payload) || $payload instanceof enum_type_definition;
+		}
+		if ($owner = Resolved_Value::record_owner($type)) return Resolved_Value::storage_mode($owner) !== value_storage_mode::unique
+			&& !$owner->payload->exception_descendant();
+		return false;
 	}
 
 	/** An inline destination replaces one scalar independently of managed siblings. */
@@ -136,19 +152,13 @@ final class Element_Provider
 	{
 		// A copy descriptor can exist without a complete Element lifetime, including on an open collection.
 		if (!Generic_Capabilities::supports_element($type)) return false;
-		if ($type instanceof generic_parameter_type || $type->scalar_kind() === value_kind::boolean || generic_copy::of($type) !== null) return true;
+		if ($type instanceof generic_parameter_type || self::leaf_slot($type) || self::managed_slot($type) !== null
+			|| generic_collection_layout::of($type) !== null) return true;
 		if ($type instanceof native_module_value) {
 			$profile = type_registry::NATIVE_STORAGE[$type->name] ?? null;
 			return $profile && $profile['inert_default'] && !$profile['fallible_copy'] && $type->supports_value_copy()
 				&& Physical_Storage::fits_snapshot($type);
 		}
-		if ($type instanceof enum_type_definition) return $type->storage()->integer_fits_int64();
-		if (value_projection::resolve($type) === value_projection::nullable) {
-			$payload = $type->operand_payload();
-			return Physical_Storage::normalized_word_slot($payload) || $payload instanceof enum_type_definition;
-		}
-		if ($owner = Resolved_Value::record_owner($type)) return Resolved_Value::storage_mode($owner) !== value_storage_mode::unique
-			&& !$owner->payload->exception_descendant();
 		if (!$type instanceof record_type_definition || $type->base() || $type->declaration->is_restricted_union
 			|| $type->declaration instanceof ast_payload_enum_declaration || $type->declaration->method('__destruct')) return false;
 		$fields = $type->declaration->fields;

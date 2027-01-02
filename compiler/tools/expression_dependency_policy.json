@@ -40857,6 +40857,23 @@
           }
         ]
       ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/collection_binding.php",
+      "category": "contract",
+      "reason": "The prepared foreach delivery supplies a live borrow or an owned read. Both signature requirements and the concrete loop consume that decision.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_collections.py",
+      "sites": [
+        [
+          "collection_binding::snapshot_read",
+          "typed",
+          {
+            "ast_collection_call": 1,
+            "ast_foreach_statement": 1
+          }
+        ]
+      ]
     }
   ]
 }
