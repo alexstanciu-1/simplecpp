@@ -1147,16 +1147,16 @@ trait Scalar_Calls
 				$this->discard_expression($operand);
 				return [];
 			}
+			$slot = $site->formal_slot($i);
 			if (isset($saved[$i])) {
-				$args[$i] = $saved[$i];
+				$args[$slot] = $saved[$i];
 				continue;
 			}
 			if ($operand instanceof ast_collection_position && $operand->append) {
-				$args[$i] = 0; // Deferred until the explicit value has been evaluated.
+				$args[$slot] = 0; // Deferred until the explicit value has been evaluated.
 				continue;
 			}
 			$this->stage_before_operand($staged_records, $args, $i, $last_effect, $operand);
-			$slot = $site->formal_slot($i);
 			$conversion = $i === $pack_slot ? value_conversion::identity : $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
 			if ($callback && $type === 'element' && $signature->inputs[$slot] === 'view') {
@@ -1175,14 +1175,15 @@ trait Scalar_Calls
 					continue;
 				}
 			}
-			// A later argument may rebind the owner. Select and retain before choosing the call convention.
-			if ($operand->access === expression_access::scoped_element) {
-				$args[$slot] = $this->assignable_place($operand, retain_shared: true);
-				continue;
-			}
-			if ($operand instanceof ast_field_expression && $operand->call_borrow) {
-				$args[$slot] = $this->collection_place($operand);
-				continue;
+			$mode = $target instanceof generic_call_binding
+				? ($target->generic_family->declaration()->parameters[$slot]->mode ?? null)
+				: ($parameter?->mode ?? $callback?->input_mode($slot));
+			if ($signature->reference_input($slot) && (($tail === null) || ($slot < $tail))) {
+				$borrowed = $this->borrowed_input($operand, $mode, $conversion);
+				if ($borrowed !== null) {
+					$args[$slot] = $borrowed;
+					continue;
+				}
 			}
 			if ($signature->projected?->shared->record?->ordinary_input($slot)) {
 				$args[$slot] = $this->capture_ordinary_input($staged_records, $slot, $parameter_type,
@@ -1256,7 +1257,7 @@ trait Scalar_Calls
 			$actual = $this->native_input($signature, $slot, $parameter_type, $operand, $conversion,
 				$alias ? $target : null, count($operands) === 1, $callback, $parameter !== null)
 				?? $this->fixed_argument($signature, $slot, $parameter_type, $operand, $conversion, $target,
-					$parameter, $callback, $tail);
+					$parameter, $callback, $tail, $mode);
 			if ($actual !== null) {
 				$args[$slot] = $actual;
 				continue;

@@ -81,13 +81,16 @@ def cases():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', required=True, type=Path)
-    parser.add_argument('--edits', action='store_true')
+    edits = parser.add_mutually_exclusive_group()
+    edits.add_argument('--edits', action='store_true')
+    edits.add_argument('--reference-edits', action='store_true')
     parser.add_argument('--case', choices=[name for name, *_ in cases()])
     args = parser.parse_args()
     os.environ['XDEBUG_MODE'] = 'off'
-    if args.edits:
+    if args.edits or args.reference_edits:
+        fixture = 'destination_call_edits.php' if args.reference_edits else 'storage_transitive_edits.php'
         with TemporaryDirectory(prefix='storage-edits-') as tmp:
-            subprocess.run(['php', Path(__file__).with_name('storage_transitive_edits.php'), tmp,
+            subprocess.run(['php', Path(__file__).with_name(fixture), tmp,
                             args.sdk.resolve()], check=True)
         raise SystemExit
     for name, source, output, error in cases():

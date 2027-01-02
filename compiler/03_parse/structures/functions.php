@@ -694,10 +694,20 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 			$family = $target->generic_family->declaration();
 			if (!$family instanceof ast_function_declaration || !Storage_Stability::scalar_binding($target, $caller)) return null;
 			$body = $family->optional_body();
-			return $body?->preserves_scalar_projection || $body?->projection_calls ? $body : null;
+			if ($body?->preserves_scalar_projection) return $body;
+		} else {
+			$body = $target instanceof ast_function_declaration ? $target->optional_body() : null;
+			if ($body?->preserves_projection) return $body;
 		}
-		$body = $target instanceof ast_function_declaration ? $target->optional_body() : null;
-		return $body?->preserves_projection || $body?->projection_calls ? $body : null;
+		if (!$body?->projection_calls) return null;
+		// An interior reference admitted directly by the call binder still requires a leaf proof.
+		// Nested edges have already checked every actual against the forwarding formal.
+		if ($caller === null) {
+			foreach ($this->arguments as $written => $argument) {
+				if (!$argument->direct_local_read() && ($family ?? $target)->input_mode($this->formal_slot($written)) !== passing_mode::value) return null;
+			}
+		}
+		return $body;
 	}
 
 	public function callable_binding(): ?ast_local_binding
@@ -1138,8 +1148,9 @@ final class ast_function_body extends ast_statement_block implements dependency_
 			foreach ($function->parameters as $parameter) {
 				if ($parameter->mode !== passing_mode::value) $candidate = true;
 			}
-			if ($candidate || $function->supports_storage_summary()) {
-				$proof = new Storage_Stability(storage_interval::invocation, track_calls: !$candidate);
+			$scalar_inputs = $function->supports_storage_summary();
+			if ($candidate || $scalar_inputs) {
+				$proof = new Storage_Stability(storage_interval::invocation, track_calls: $scalar_inputs);
 				if ($proof->observe($this)) {
 					$this->projection_calls = $proof->calls;
 					$this->preserves_projection = !$this->projection_calls;
@@ -1437,14 +1448,14 @@ class ast_function_declaration extends ast_node implements named_argument_signat
 		return $this->is_virtual || $this->is_override || $this->is_abstract;
 	}
 
-	/** Eager summaries cover direct value calls whose argument and result cleanup cannot re-enter user code. */
+	/** Scalar inputs can be forwarded. The caller must prove each reference effect against its selected storage. */
 	public function supports_storage_summary(bool $scalar_arguments = false): bool
 	{
 		if (!$this->supports_scoped_borrow() || $this->has_receiver() || $this->variadic_slot() !== null
 			|| !$this->return_type_ready() || $this->optional_body() === null) return false;
 		$family = $scalar_arguments ? $this : null;
 		foreach ($this->parameters as $parameter) {
-			if ($parameter->mode !== passing_mode::value || !Storage_Stability::plain($parameter->type_def(), $family)) return false;
+			if (!Storage_Stability::plain($parameter->type_def(), $family)) return false;
 		}
 		$result = $this->return_type_def();
 		return $result->return_behavior() === return_behavior::no_value || Storage_Stability::plain($result, $family);

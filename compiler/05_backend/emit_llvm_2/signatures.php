@@ -42,8 +42,16 @@ trait Llvm2_Signatures
 	private function signature(scalar_signature $s, ?array $arguments = null, string $out = 'out', ?string $target = null): string
 	{
 		if (count($s->input_sources) !== count($s->address_inputs)
-			|| ($arguments !== null && count($arguments) !== count($s->input_sources))) {
+			|| (($arguments !== null) && (!array_is_list($arguments) || (count($arguments) !== count($s->input_sources))))) {
 			throw new \LogicException("Inconsistent physical operands $s->name");
+		}
+		if ($arguments !== null)
+		{
+			foreach ($s->address_inputs as $i => $address) {
+				if (!isset($arguments[$i]) || ($address && is_int($arguments[$i]))) {
+					throw new \LogicException("Invalid physical operand $i for $s->name");
+				}
+			}
 		}
 		if ($s->shared) return $this->shared_signature($s, $arguments, $out);
 		foreach ($s->buffers as $key) $this->buffer_type($key);

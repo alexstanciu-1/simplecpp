@@ -68,12 +68,30 @@ final class Storage_Stability
 	{
 		if (!$this->track_calls || !$target->supports_storage_summary($binding !== null)
 			|| ($binding && !self::scalar_binding($binding, $this->scalar_family))) return $this->effect(storage_effect::unknown);
+		$inputs = $binding ?? $target;
 		foreach ($call->arguments as $index => $argument) {
-			if (!$this->value($argument) || !$this->conversion($call->conversion($index))) return false;
+			$slot = $call->formal_slot($index);
+			$mode = $target->input_mode($slot);
+			if ($mode !== passing_mode::value) {
+				if (!$this->reference_input($argument, $inputs->parameter_type($slot), $mode)) return false;
+			} elseif (!$this->value($argument) || !$this->conversion($call->conversion($index))) return false;
 		}
 		if (!$this->defaults($call, $target)) return false;
 		$this->calls[] = $call;
 		return true;
+	}
+
+	/**
+	 * A writable formal may update its whole slot. A wrapper forwards that obligation through
+	 * its own reference parameter. A selecting caller must prove the actual slot disjoint.
+	 * Omitted defaults have call-local storage and are observed separately in defaults().
+	 */
+	private function reference_input(ast_expression $argument, type_definition $type, passing_mode $mode): bool
+	{
+		$slot = $argument->reference_origin();
+		if (!$argument->direct_local_read() || $slot === null || $slot->type_def() !== $type
+			|| !self::plain($type, $this->scalar_family)) return $this->effect(storage_effect::unknown);
+		return $this->effect($mode === passing_mode::reference ? storage_effect::write : storage_effect::read, $slot);
 	}
 
 	/** Only committed proofs require coordinator validation after the callee bodies settle. */

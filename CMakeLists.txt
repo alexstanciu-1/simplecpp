@@ -804,6 +804,8 @@ if(BUILD_TESTING)
     add_test(NAME compiler_shared_result_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_signatures.py
       --sdk ${runtime2_sdk}/current --case record --mode shared)
+    add_test(NAME compiler_storage_reference_edits_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_transitive_calls.py --sdk ${runtime2_sdk}/current --reference-edits)
     add_test(NAME compiler_storage_transitive_edits_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/storage_transitive_calls.py --sdk ${runtime2_sdk}/current --edits)
     add_test(NAME compiler_storage_nested_llvm2 COMMAND ${Python3_EXECUTABLE} -B

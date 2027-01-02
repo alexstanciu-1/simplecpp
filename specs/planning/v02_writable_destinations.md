@@ -78,3 +78,23 @@ all three modes. Invalidating inline aliases still failed before emission.
 Owner IR ordering, weak-key values, hazards, strict scans, retained graph,
 signature, stage and Unit IR gates passed. A standalone aliased owner run
 returned 7 with one allocation, one free and zero Valgrind errors.
+
+## C04.4 call intervals
+
+A direct helper applied to a detached scalar reference originally failed
+the RHS proof even when the helper only incremented that scalar. Map written
+arguments to formal slots and treat mutable references as possible writes,
+readonly references as reads. Check exact named storage, scalar cleanup,
+value defaults and conversions. Follow the existing transitive edges and
+revalidate live bodies after edits. Interior borrows still require a direct
+callee guarantee. Indirect calls and recursive proof cycles remain conservative.
+
+Lowering shares exact borrowed input delivery, preserving value snapshots
+and specialized width handling. LLVM rejects missing or numeric address
+operands before encoding. The Unit control caught a local name shadowing
+the forwarded signature during development. The final IR hashes matched.
+
+Named, forwarded, throwing and branch-selected inputs passed 12 comparisons.
+The four relay edits and prior method, reference, loop and ordinary edit
+histories matched fresh compilation. Cycle, alias and later-argument negatives,
+stage, policy, inventory, visit and signature controls passed.

@@ -75,6 +75,26 @@ trait Lowering_Arguments
 		return $place;
 	}
 
+	/**
+	 * Preserve the prepared address through later arguments and the call.
+	 * Scoped projections retain their owner. Narrow and symbolic words keep their descriptor paths.
+	 */
+	private function borrowed_input(ast_expression $operand, ?passing_mode $mode, int $conversion /** uint16 */): ?scalar_place
+	{
+		if ($mode === passing_mode::value) {
+			return null;
+		}
+		if (($operand->access === expression_access::scoped_element)
+			|| (($operand instanceof ast_field_expression) && $operand->call_borrow)) {
+			return $this->assignable_place($operand, retain_shared: true);
+		}
+		if (($mode === null) || ($conversion !== value_conversion::identity)
+			|| !$operand->access->can_borrow($mode === passing_mode::readonly_reference)) {
+			return null;
+		}
+		return $operand->type_def()->signed_word_scalar() ? $this->reference($operand) : null;
+	}
+
 	/** A by-value nullable input owns a snapshot. Both reference modes observe the original storage. */
 	private function nullable_input(nullable_record_type_definition $type, ast_expression $operand,
 		int $conversion /** uint16 */, bool $copy): scalar_place
@@ -93,7 +113,7 @@ trait Lowering_Arguments
 				? $this->boxed_input($parameter_type, $operand, $conversion) : $this->reference($operand);
 		}
 		// Scoped references select their original slot before any later argument can rebind its owner.
-		if ($parameter_type instanceof native_snapshot_value && in_array($signature->inputs[$slot] ?? null, ['view', 'place'], true)) {
+		if ($parameter_type instanceof native_snapshot_value && $signature->reference_input($slot)) {
 			return $this->collection_place($operand);
 		}
 		if ($parameter_type instanceof owned_callable_type) {
@@ -304,7 +324,7 @@ trait Lowering_Arguments
 				// Concrete reference parameters access the original address. A wider load or store
 				// would reach adjacent storage. Shared bodies already select their own descriptor.
 				if ($actual instanceof scalar_place && !$signature->shared && !$signature->projected
-					&& in_array($signature->inputs[$i], ['place', 'view'], true)
+					&& $signature->reference_input($i)
 					&& in_array($actual->type, ['bool', ...lowered_layout::NARROW_WORDS], true)
 					&& ($signature->parameter_types[$i] ?? 'i64') === 'i64') {
 					throw new diagnostic($site->source(), $site->byte_start(), "Unavailable reference storage conversion from $actual->type to i64");
@@ -378,11 +398,10 @@ trait Lowering_Arguments
 	private function fixed_argument(scalar_signature $signature, int $slot /** uint32 */, ?type_definition $parameter_type,
 		ast_expression $operand, int $conversion /** uint16 */, ?callable_signature $target,
 		?ast_parameter_declaration $parameter, ?callback_type_definition $callback,
-		?int $tail /** uint32 */): scalar_place|int|string|null /** scalar_place|int64|string|null */
+		?int $tail /** uint32 */, ?passing_mode $mode): scalar_place|int|string|null /** scalar_place|int64|string|null */
 	{
 		$type = $signature->parameter_types[$slot] ?? '';
 		$required = $target instanceof generic_call_binding ? $target->parameter_type($slot) : ($parameter_type ?? ($callback->inputs[$slot] ?? null));
-		$mode = $target instanceof generic_call_binding ? $target->generic_family->declaration()->parameters[$slot]->mode : ($parameter?->mode ?? $callback?->input_mode($slot));
 		$integer_input = $required === null ? null : Lowered_Declarations::integer_word_storage($required);
 		if ($required !== null && $slot !== $tail && $mode === passing_mode::value && (self::word_scalar($required)
 			|| ($integer_input === 'u64' && $conversion === value_conversion::identity)
@@ -394,7 +413,7 @@ trait Lowering_Arguments
 		if (isset(type_registry::BOXED_STORAGE[$type]) && $conversion === value_conversion::identity) {
 			return $this->boxed_input($operand->type_def(), $operand);
 		}
-		if ($parameter !== null && self::string_hash($parameter_type) && in_array($signature->inputs[$slot], ['place', 'view'], true)) {
+		if ($parameter !== null && self::string_hash($parameter_type) && $signature->reference_input($slot)) {
 			return $this->collection_place($operand);
 		}
 		if (Lowered_Callables::capture_row($type) && $conversion === value_conversion::identity) {

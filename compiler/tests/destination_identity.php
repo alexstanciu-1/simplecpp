@@ -73,6 +73,7 @@ $body = $unit->operations['store'];
 $slot = $body->places[0];
 array_unshift($body->instructions, lowered_element::transfer(physical_operation::commit, $slot, $slot));
 reject_destination(fn() => (new Llvm2_Renderer())->render($unit, 'main.phs'), $aliased);
+
 // Distinct writable parameters can designate the same live control slot at runtime.
 $source = <<<'PHS'
 class Box {public int $n=7;}
@@ -108,5 +109,32 @@ preg_match_all('/call void @retain\(ptr (%[\w.]+)\)\s+store ptr \1, ptr (%\w+)/'
 preg_match_all('/load ptr, ptr (%\w+)/', $result[3], $dropped);
 if ((count($saved[2]) < 2) || ($dropped[1] !== array_reverse($saved[2])) || ($dropped[1][0] !== $result[2])) {
 	throw new \RuntimeException('Expected reverse owner cleanup including the saved return slot');
+}
+
+// Named arguments reverse the written order. The forwarded address must still reach the second physical input.
+$source = <<<'PHS'
+function write_ref(int $value, int &$n):void {$n=$value;}
+function forward(int &$n):void {write_ref(n:$n, value:23);}
+$n=7;
+forward($n);
+return $n;
+PHS;
+$unit = destination_unit($source);
+$references = (new Llvm2_Renderer())->render($unit, 'main.phs');
+if (!preg_match('/store i64 7, ptr (%\w+).*?call i64 @fn_forward\(ptr \1\).*?load i64, ptr \1/s', $references)
+	|| !str_contains($references, 'call i64 @fn_write_ref(i64 23, ptr %p0)')
+	|| !str_contains($references, 'store i64 %p0, ptr %p1')) {
+	throw new \RuntimeException('Expected direct reference forwarding into the original slot');
+}
+
+// Both malformed calls have the expected arity. Neither supplies the required second address.
+$forward = $unit->symbols['func:forward']->body;
+$call = $forward->instructions[0];
+foreach ([
+	[[23, 2=>$call->arguments[1]], 'Inconsistent physical operands write_ref'],
+	[[23, 0], 'Invalid physical operand 1 for write_ref'],
+] as [$arguments, $reason]) {
+	$forward->instructions[0] = new scalar_instruction(scalar_opcode::call, $call->result, $arguments, $call->callee);
+	reject_destination(fn() => (new Llvm2_Renderer())->render($unit, 'main.phs'), $reason);
 }
 echo "Destination identity checks passed\n";

@@ -30,6 +30,33 @@ function replaceNode(vector<Node> &$v):int {
 }
 """
 CASES = (
+    *comparisons('calls', MODEL + """
+        function advance(int &$counter,int $step=1):int {$counter+=$step;return $counter;}
+        function relay(int &$counter):int {return advance($counter);}
+    """, [
+        Probe('independent', SETUP + '''
+            $counter=3;
+            $s->rows[index()]->n=relay($counter);
+            echo $counter,"|";
+            return $alias->rows[0]->n;
+        ''', 'I4|4'),
+        Probe('named', SETUP + '''
+            $counter=3;
+            $s->rows[index()]->n=advance(step:2,counter:$counter);
+            echo $counter,"|";
+            return $alias->rows[0]->n;
+        ''', 'I5|5'),
+    ]),
+    *comparisons('calls', MODEL + '''
+        function throwAfter(int &$n):void {$n++;throw new Exception("stop");}
+    ''', [
+        Probe('visible', '''
+            $x Slot;$a vector<Slot>=[$x];
+            try {throwAfter($a[index()]->n);}
+            catch (Exception $e) {echo "C";}
+            return $a[0]->n;
+        ''', 'IC2'),
+    ]),
     *comparisons('storage', MODEL, [
         Probe('selected', SETUP + '''
             $s->rows[index()]->n+=offset();

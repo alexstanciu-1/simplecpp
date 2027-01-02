@@ -523,7 +523,15 @@ trait Lowered_Field_Places
 			$this->stage_before_operand($staged_records, $ordered, $i, $last_effect, $argument);
 			$parameter = $owner->parameters[$slot];
 			$input = $fn->parameter_type($slot);
-			if ($plan->record?->ordinary_input($slot)) {
+			$fixed_input = $plan->record?->ordinary_input($slot);
+			if (($owner->input_mode($slot) !== passing_mode::value) && ($fixed_input || $input->signed_word_scalar())) {
+				$borrowed = $this->borrowed_input($argument, $owner->input_mode($slot), $site->conversion($i));
+				if ($borrowed !== null) {
+					$ordered[$slot] = $borrowed;
+					continue;
+				}
+			}
+			if ($fixed_input) {
 				$ordered[$slot] = $this->capture_ordinary_input($staged_records, $slot, $input,
 					$parameter->mode, $argument, $site->conversion($i), $last_effect);
 				continue;

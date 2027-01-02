@@ -28580,7 +28580,6 @@
           {
             "ast_call_expression": 4,
             "ast_collection_position": 1,
-            "ast_field_expression": 1,
             "ast_function_declaration": 2,
             "ast_name_expression": 1
           }
@@ -40541,6 +40540,52 @@
           "typed",
           {
             "ast_field_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_stability.php",
+      "category": "contract",
+      "reason": "Check the prepared actual and source access before lending a reference for the invocation.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Storage_Stability::reference_input",
+          "access",
+          {
+            "reference_origin": 1
+          }
+        ],
+        [
+          "Storage_Stability::reference_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/arguments.php",
+      "category": "contract",
+      "reason": "Check the prepared actual and source access before lending a reference for the invocation.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Lowering_Arguments::borrowed_input",
+          "dispatch",
+          {
+            "ast_field_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::borrowed_input",
+          "typed",
+          {
+            "ast_expression": 1
           }
         ]
       ]

@@ -159,6 +159,14 @@ This guarantee concerns storage lifetime. Observable scalar effects still run
 in source order. Recheck the guarantee when the implementation changes, even
 if the signature is unchanged.
 
+A synchronous helper may also receive a reference to an independent scalar
+local. Check the actual argument against its formal parameter after named
+argument mapping. A mutable reference permits a write to that slot, including
+through a forwarding helper. The caller must establish that this write cannot
+invalidate the selected storage. An interior collection borrow still needs
+its own lifetime proof. A failed store does not roll back earlier writes
+through a reference.
+
 ## Typed hash and boxed keyed writes (2026-11-12)
 
 For a plain keyed store to a typed hash, `mixed` or `dynamic`, native C++ call-argument order applies
