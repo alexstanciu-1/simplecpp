@@ -16,11 +16,18 @@ trait Lowering_Scratch
 	/** A reservation precedes construction. The cleanup guard follows successful delivery. */
 	public function reserve_staged_storage(scalar_place $slot): void
 	{
-		if (($this->scratch_frame !== null) || !isset($this->forwarded_storage[$slot->name])
-			|| isset($this->scratch_backing[$slot->name])) {
+		if (!$this->independent_scratch($slot) || isset($this->scoped_scratch[$slot->name])) {
 			throw new \LogicException('Invalid staged scratch reservation');
 		}
 		$this->staged_storage[$slot->name] = true;
+	}
+
+	/** A staged reservation and a reusable guard both require a fresh, independent element. */
+	private function independent_scratch(scalar_place $slot): bool
+	{
+		$name = $slot->name;
+		return $slot->type === 'element' && $this->scratch_frame === null && isset($this->forwarded_storage[$name])
+			&& !isset($this->scratch_backing[$name]) && !isset($this->projected_storage[$name]) && !isset($this->staged_storage[$name]);
 	}
 
 	/**
@@ -39,8 +46,9 @@ trait Lowering_Scratch
 		if ($guard instanceof lowered_cleanup_local && $guard->receiver === $slot
 			&& $copy instanceof lowered_element && $copy->binding?->operation === physical_operation::acquire
 			&& $copy->binding->primitive === element_action::copy && $copy->to === $slot
-			&& isset($this->forwarded_storage[$slot->name]) && !isset($this->staged_storage[$slot->name])) {
-			$this->scoped_scratch[$slot->name] = true;
+			&& $this->independent_scratch($slot) && $guard->destructor instanceof lowered_descriptor_drop
+			&& $guard->destructor->descriptor === $this->forwarded_storage[$slot->name]) {
+			$this->scoped_scratch[$slot->name] = $guard;
 		}
 	}
 
@@ -49,7 +57,7 @@ trait Lowering_Scratch
 	{
 		foreach ($assignments as $name => $backing) {
 			if (!isset($this->scoped_scratch[$name], $this->scoped_scratch[$backing])
-				|| isset($this->scratch_backing[$name]) || isset($this->staged_storage[$name])) {
+				|| ($assignments[$backing] ?? null) !== $backing || !$this->independent_scratch($this->scoped_scratch[$name]->receiver)) {
 				throw new \LogicException('Unqualified scratch assignment');
 			}
 		}

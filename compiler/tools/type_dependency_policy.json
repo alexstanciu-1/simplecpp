@@ -25068,6 +25068,22 @@
                     }
                 ]
             ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/scratch.php",
+            "category": "physical",
+            "reason": "Check the physical Element reservation kind before assigning a staged or shared backing.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/scratch.php",
+            "sites": [
+                [
+                    "Lowering_Scratch::independent_scratch",
+                    "name",
+                    {
+                        "element": 1
+                    }
+                ]
+            ]
         }
     ]
 }

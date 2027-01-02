@@ -187,13 +187,8 @@ trait Preparation_Assignments
 			// Branched operations returned above. This continuation has one original destination.
 			$field = Storage_Origin::selected_fields($target)->current();
 			$root = $field?->record_field_root();
-			$destination = $write->calculates_value() ? null : $type;
-			if ($root?->field_access === record_access::checked_unique && !$this->stable_operand($value)) {
-				$this->with_unique_borrow($root->receiver, $write, fn() => $this->value($value, $initializing, destination: $destination));
-			} else $this->value($value, $initializing, destination: $destination);
-			if ($root !== null) {
-				if ($root->field_access === record_access::checked_shared) $field->select_write_destination(field_write_selection::retain_before_rhs);
-			}
+			$this->prepare_field_rhs($write, $root, $initializing, $write->calculates_value() ? null : $type);
+			if ($root?->field_access === record_access::checked_shared) $field->select_write_destination(field_write_selection::retain_before_rhs);
 			Semantic_Destination::settle_selected($write, $type);
 			$conversion = $write->conversion();
 			if ($field !== null) $this->require_inline_rhs($field, $value, $conversion, Semantic_Destination::operation($write)->interval());

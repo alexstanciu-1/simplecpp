@@ -1050,7 +1050,7 @@ final class scalar_function implements Physical_Plan
 	public array $forwarded_storage = [];
 	/** @var array<string,true> Independently acquired descriptor slots eligible for private overflow storage. */
 	public private(set) array $staged_storage = [];
-	/** @var array<string,true> Non-escaping element temporaries consumed within their cleanup region. */
+	/** @var array<string,lowered_cleanup_local> Precise acquisition guards eligible for reuse. */
 	public private(set) array $scoped_scratch = [];
 	/** @var array<string,string> Element slots assigned reusable backing by the cleanup planner. */
 	public private(set) array $scratch_backing = [];
@@ -1150,7 +1150,7 @@ final class scalar_function implements Physical_Plan
 
 	public function end_rows(int $mark): void
 	{
-		while (count($this->row_stack) > $mark) --$this->row_depth[array_pop($this->row_stack)];
+		shared_scratch::retire($this->row_stack, $this->row_depth, $mark);
 	}
 
 	public function take_word_storage(): scalar_place

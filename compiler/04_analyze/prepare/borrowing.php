@@ -13,6 +13,24 @@ namespace scpp\compiler;
 #[MigrationPending('M08')]
 trait Preparation_Borrowing
 {
+	/** A lexical alias or reference capture can invalidate the original slot's presence and take guards. */
+	private function expose_slot(ast_local_binding $binding): void
+	{
+		$id = $binding->storage_id();
+		$this->take_borrowed[$id] = true;
+		unset($this->guards[$id], $this->take_status[$id]);
+	}
+
+	/** Direct and continued field stores protect the same selected owner during an effectful RHS. */
+	private function prepare_field_rhs(ast_assignment_statement|ast_field_assignment $write, ?ast_field_expression $root,
+		?string $initializing, ?type_definition $destination): void
+	{
+		if ($root?->field_access === record_access::checked_unique && !$this->stable_operand($write->value)) {
+			$this->with_unique_borrow($root->receiver, $write,
+				fn() => $this->value($write->value, $initializing, destination: $destination));
+		} else $this->value($write->value, $initializing, destination: $destination);
+	}
+
 	/**
 	 * Exclude transfers, aliases and suspension while evaluating a borrowed receiver's arguments or RHS.
 	 * Stage 3. Protect the selected slot through both ordinary and generic argument evaluation.

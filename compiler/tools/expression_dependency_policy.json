@@ -864,7 +864,7 @@
           "Preparation::prepare_field_assignment",
           "access",
           {
-            "field_access": 3
+            "field_access": 2
           }
         ],
         [
@@ -946,7 +946,7 @@
           "Preparation_Assignments::assignment_expression",
           "access",
           {
-            "field_access": 3
+            "field_access": 2
           }
         ],
         [
@@ -24409,29 +24409,6 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/ownership.php",
-      "category": "contract",
-      "reason": "Bind move, initialization and lifetime transitions to the local storage layout and fixed frame limit.",
-      "contract": "specs/ownership_slice.md",
-      "fixture": "compiler/tests/last_use_transfer.py",
-      "sites": [
-        [
-          "Preparation_Ownership::move_value",
-          "dispatch",
-          {
-            "ast_parameter_declaration": 1
-          }
-        ],
-        [
-          "Preparation_Ownership::move_value",
-          "static",
-          {
-            "ast_local_declaration": 1
-          }
-        ]
-      ]
-    },
-    {
       "file": "compiler/04_analyze/prepare/prepare.php",
       "category": "producer",
       "reason": "Bind move, initialization and lifetime transitions to the local storage layout and fixed frame limit.",
@@ -25424,7 +25401,6 @@
             "ast_nullsafe_member": 2,
             "ast_object_access_expression": 1,
             "ast_ownership_expression": 1,
-            "ast_parameter_declaration": 1,
             "ast_payload_enum_declaration": 1,
             "ast_payload_pattern": 1,
             "ast_probe_word": 1,
@@ -25448,7 +25424,6 @@
           "static",
           {
             "ast_function_declaration": 1,
-            "ast_local_declaration": 1,
             "ast_match_expression": 1,
             "ast_named_call": 1,
             "ast_probe_word": 1
@@ -40179,15 +40154,7 @@
           "Storage_Origin::owns_slot",
           "dispatch",
           {
-            "ast_closure_capture": 1,
-            "ast_parameter_declaration": 1
-          }
-        ],
-        [
-          "Storage_Origin::owns_slot",
-          "static",
-          {
-            "ast_local_declaration": 1
+            "ast_closure_capture": 1
           }
         ],
         [
@@ -40730,6 +40697,92 @@
           {
             "ast_assignment_statement": 1,
             "ast_update_statement": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/borrowing.php",
+      "category": "contract",
+      "reason": "Keep consumption, borrow exposure and field protection with the original prepared source and its exit obligations.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Preparation_Borrowing::expose_slot",
+          "typed",
+          {
+            "ast_local_binding": 1
+          }
+        ],
+        [
+          "Preparation_Borrowing::prepare_field_rhs",
+          "access",
+          {
+            "field_access": 1
+          }
+        ],
+        [
+          "Preparation_Borrowing::prepare_field_rhs",
+          "typed",
+          {
+            "ast_assignment_statement": 1,
+            "ast_field_assignment": 1,
+            "ast_field_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/ownership.php",
+      "category": "contract",
+      "reason": "Keep consumption, borrow exposure and field protection with the original prepared source and its exit obligations.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Preparation_Ownership::record_consumption",
+          "dispatch",
+          {
+            "ast_take_expression": 1
+          }
+        ],
+        [
+          "Preparation_Ownership::record_consumption",
+          "typed",
+          {
+            "ast_local_binding": 1,
+            "ast_take_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/storage_origin.php",
+      "category": "contract",
+      "reason": "Keep consumption, borrow exposure and field protection with the original prepared source and its exit obligations.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_destinations.py",
+      "sites": [
+        [
+          "Storage_Origin::owned_input",
+          "dispatch",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Storage_Origin::owned_input",
+          "static",
+          {
+            "ast_local_declaration": 1
+          }
+        ],
+        [
+          "Storage_Origin::owned_input",
+          "typed",
+          {
+            "ast_local_binding": 1
           }
         ]
       ]

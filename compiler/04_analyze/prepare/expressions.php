@@ -162,15 +162,14 @@ trait Preparation_Expressions
 						throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Move a result only when forwarding the exact return protocol');
 					}
 					$syntax->prepare(move_postcondition::consumed_result);
-					$this->unavailable[$source->storage_id()] = $this->consumed_on_exit[$source->storage_id()] = unavailable_storage::consumed;
+					$this->record_consumption($source, unavailable_storage::consumed);
 					return;
 				}
 			}
 			if ($syntax->operation === 'move' && ($cursor = $syntax->operand->type_def()) instanceof generator_type_definition) {
 				$source = $syntax->operand instanceof ast_name_expression ? $syntax->operand->local_binding() : null;
 				if (!$destination instanceof generator_type_definition || !$cursor->matches($destination)
-					|| !(($source !== null && $source::class === ast_local_declaration::class)
-						|| ($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value))) {
+					|| !Storage_Origin::owned_input($source)) {
 					throw new diagnostic($syntax->source(), $syntax->byte_start(), 'Cursor move requires an owned named cursor and a matching cursor destination');
 				}
 				$syntax->prepare(move_postcondition::closed_cursor);

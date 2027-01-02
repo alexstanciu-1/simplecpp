@@ -135,3 +135,23 @@ inline fields. Shared replacement, missing-after-erase, failed RHS and lazy
 insertion passed, along with reselect, edit recovery, descriptor IR checks,
 Valgrind on the commit fixture, stage, signature, visit and Unit IR gates.
 Three newly separated requirement methods are tracked by the inventory.
+
+## C04.7 ownership and rollback
+
+Preparation records consumption once for normal and exceptional exits.
+The field assignment owns its identity-transfer evidence and clears it
+alongside conversion and replacement. Exact ownership now requires the
+guarded factory to transfer completion into a distinct local slot. Escapes,
+missing guards and mismatched types keep ordinary cleanup. Shared bodies
+retain descriptor-based retirement. Lowering binds private discard companions
+and validates scratch lifetime marks and backing membership. LLVM reads
+staging from the completed frame.
+
+Self-assignment and failed replacement matched in all three modes. Four
+focused Valgrind cases passed, including rebind and unwind. The staged
+1,048-byte fixture passed on success and in two local experiments forcing
+each copy to fail. All three freed their allocation. Re-entry, pending return
+cancellation, checked extraction and repeated take passed. Sequential and
+finally cases each used one 1,032-byte backing, 2,048 bytes fit and 2,064
+bytes rejected. The cap and existing staging policy are unchanged. Stage,
+inventory, signature, visit, Unit IR and strict dependency checks passed.

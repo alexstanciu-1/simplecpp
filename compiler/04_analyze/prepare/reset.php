@@ -116,10 +116,7 @@ trait Preparation_Reset
 				continue;
 			}
 			if ($statement instanceof ast_field_assignment) {
-				$statement->select_write_destination(field_write_selection::after_rhs);
-				$statement->transfer = false;
-				$statement->select_replacement(null);
-				$statement->conversion = null;
+				$statement->reset_preparation();
 				self::expression($statement->target);
 				self::expression($statement->value);
 				continue;

@@ -14,6 +14,17 @@ namespace scpp\compiler;
 trait Preparation_Ownership
 {
 	/**
+	 * A failed take can restore its own input on the corresponding normal edge.
+	 * A handler or finalizer must still account for a transfer before an abrupt exit.
+	 */
+	private function record_consumption(ast_local_binding $source, unavailable_storage|ast_take_expression $cause): void
+	{
+		$id = $source->storage_id();
+		$this->unavailable[$id] = $cause;
+		$this->consumed_on_exit[$id] = $cause instanceof ast_take_expression ? unavailable_storage::consumed : $cause;
+	}
+
+	/**
 	 * Consume owned storage only after checking the source and its live borrows.
 	 * Stage 3. Use the same availability transitions for concrete and symbolic moves.
 	 */
@@ -23,9 +34,8 @@ trait Preparation_Ownership
 	#[Produces(Contract::SEMANTIC_OWNERSHIP)]
 	private function move_value(ast_ownership_expression $move, ast_local_binding $source): void
 	{
-		$id = $source->storage_id();
-		if (($source::class !== ast_local_declaration::class && !($source instanceof ast_parameter_declaration && $source->mode === passing_mode::value))
-			|| isset($this->take_borrowed[$id]) || $move->operand->type_def() !== $source->type_def()) {
+		if (!Storage_Origin::owned_input($source) || isset($this->take_borrowed[$source->storage_id()])
+			|| $move->operand->type_def() !== $source->type_def()) {
 			throw new diagnostic($move->source(), $move->byte_start(), 'Move requires an unborrowed owned local or value parameter');
 		}
 		if (!$source->type_def()->supports_value_move())
@@ -33,7 +43,7 @@ trait Preparation_Ownership
 		$this->require_collection_available($move, $source);
 		$this->check_repeated_consumption($move, $source, 'value');
 		$move->prepare(move_postcondition::unavailable);
-		$this->unavailable[$id] = $this->consumed_on_exit[$id] = unavailable_storage::moved;
+		$this->record_consumption($source, unavailable_storage::moved);
 	}
 
 	/**
@@ -94,9 +104,7 @@ trait Preparation_Ownership
 		if ($type->consumes_payload() && $take->input instanceof ast_name_expression) {
 			$binding = $take->input->local_binding();
 			$this->check_repeated_consumption($take, $binding, 'move-only result');
-			$id = $binding->storage_id();
-			$this->unavailable[$id] = $take;
-			$this->consumed_on_exit[$id] = unavailable_storage::consumed;
+			$this->record_consumption($binding, $take);
 		}
 	}
 }

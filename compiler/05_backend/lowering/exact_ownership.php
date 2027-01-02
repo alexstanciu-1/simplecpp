@@ -50,7 +50,9 @@ final class Exact_Ownership
 	private function __construct(private scalar_function $function, private bool $private_unique)
 	{
 		foreach ($function->places as $place) {
-			if (builtin_drop::tryFrom($place->type)?->is_owner()) $this->slots[$place->name] = $place;
+			if (!$place->global && !$place->aggregate && builtin_drop::tryFrom($place->type)?->is_owner()) {
+				$this->slots[$place->name] = $place;
+			}
 		}
 	}
 
@@ -82,6 +84,7 @@ final class Exact_Ownership
 		if ($op->source) {
 			$other = $op->source->name;
 			if (($this->slots[$other] ?? null) !== $op->source) {
+				$this->boundary($other);
 				$this->blocked[$id] = true;
 				return;
 			}
@@ -103,18 +106,34 @@ final class Exact_Ownership
 	 * @param list<object> $steps */
 	private function scan(array $steps): bool
 	{
+		$guarded /** array<int,array<string,string>> */ = [];
+		$depth = 0;
 		foreach ($steps as $i => $step) {
-			if ($step instanceof lowered_owner_write) $this->write($step);
+			if ($step instanceof lowered_region) ++$depth;
+			elseif ($step === lowered_scope::leave) {
+				unset($guarded[$depth]);
+				--$depth;
+			} elseif ($step instanceof lowered_owner_write) $this->write($step);
 			elseif ($step instanceof lowered_owner_require) {
 				if ($step->callable) $this->boundary($step->owner);
 			} elseif ($step instanceof lowered_owner_constructed) {
 				$next = $steps[$i + 1] ?? null;
-				if (!$next instanceof lowered_owner_write || $next->op !== owner_opcode::take || $next->source !== $step->owner)
-					return false;
-				$this->factory[$step->owner->name] = true;
+				$id = $step->owner->name;
+				// Rollback is valid only for the guarded factory slot. Completion must move
+				// the payload immediately to a distinct slot with ordinary destruction.
+				if (($guarded[$depth][$id] ?? null) !== $step->allocated_type || isset($this->factory[$id])
+					|| !$next instanceof lowered_owner_write || $next->op !== owner_opcode::take
+					|| $next->source !== $step->owner || $next->slot === $step->owner) return false;
+				$this->factory[$id] = true;
 			} elseif ($step instanceof lowered_cleanup_local) {
-				if (!$step->destructor instanceof builtin_drop || !$step->destructor->is_owner())
-					$this->boundary($step->receiver);
+				$allocation = $steps[$i - 1] ?? null;
+				if (!$step->destructor instanceof builtin_drop || !$step->destructor->is_owner()
+					|| $step->destructor->value !== $step->receiver->type) $this->boundary($step->receiver);
+				elseif ($allocation instanceof lowered_owner_write && $allocation->op === owner_opcode::allocate
+					&& $allocation->initialize && $allocation->slot === $step->receiver && !$step->present
+					&& $allocation->allocated_type !== null) {
+					$guarded[$depth][$step->name] = $allocation->allocated_type;
+				}
 			} elseif ($step instanceof scalar_instruction) {
 				if ($step->op === scalar_opcode::owner_present) continue;
 				$this->boundary($step->result);
@@ -150,7 +169,7 @@ final class Exact_Ownership
 				$this->boundary($step->place);
 				// An address passed through a reference join uses the public handle representation.
 				if ($step instanceof scalar_store && str_starts_with($step->place->type, 'ref_')) $this->boundary($step->value);
-			} elseif (!$step instanceof lowered_projection && !$step instanceof lowered_region && !$step instanceof lowered_scope
+			} elseif (!$step instanceof lowered_projection
 				&& !$step instanceof lowered_label && !$step instanceof lowered_jump && !$step instanceof lowered_branch
 				&& !$step instanceof lowered_literal_comparison && !$step instanceof lowered_output
 				&& !$step instanceof lowered_string_init && !$step instanceof lowered_string_transfer
@@ -188,6 +207,7 @@ final class Exact_Ownership
 	 * Restrict this proof to closed local lifetimes without suspension or erased transport.
 	 * Stage 3: qualify direct and projected owner transfers before cleanup planning.
 	 */
+	#[Migrated('M08')]
 	#[Action('exact_ownership')]
 	#[Consumes(Contract::PHYSICAL_PLAN)]
 	#[Produces(Contract::PHYSICAL_PLAN)]

@@ -921,7 +921,7 @@ final class ast_field_assignment extends ast_statement
 	/** Prepared fact: destination order for writes without a field-expression strategy. */
 	public private(set) field_write_selection $write_selection = field_write_selection::after_rhs;
 	/** Prepared fact: true only for a proven terminal whole-value transfer. */
-	public bool $transfer = false;
+	public private(set) bool $transfer = false;
 	/** Prepared fact: assignment conversion, cleared before each preparation. */
 	public ?int $conversion /** uint16 */ = null;
 
@@ -948,7 +948,25 @@ final class ast_field_assignment extends ast_statement
 		$this->replacement = $mode;
 	}
 
-	/** Record destination timing during preparation or restore the default on reset. */
+	/** Only a settled identity store can acquire a last-use transfer proof. */
+	public function select_transfer(): void
+	{
+		if ($this->transfer || $this->conversion !== value_conversion::identity || $this->replacement === null) {
+			throw new \LogicException('Expected a settled identity field assignment without a prior transfer');
+		}
+		$this->transfer = true;
+	}
+
+	/** Retire the transfer proof together with the replacement and conversion it depends on. */
+	public function reset_preparation(): void
+	{
+		$this->transfer = false;
+		$this->write_selection = field_write_selection::after_rhs;
+		$this->replacement = null;
+		$this->conversion = null;
+	}
+
+	/** Record destination timing during preparation. */
 	public function select_write_destination(field_write_selection $selection): void
 	{
 		$this->write_selection = $selection;

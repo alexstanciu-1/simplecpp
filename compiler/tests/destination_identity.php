@@ -202,4 +202,41 @@ if (($edges[2]->actions() !== [$guard]) || ($edges[2]->actions(true) !== [])
 $live = new lowered_live_guard($guard, null);
 reject_destination(fn() => new lowered_cleanup_edge($both, $live, null, $live, null),
 	'Inconsistent branch cleanup at equal depth');
+
+// A concrete rollback binds the exact range. A forwarded operand reads the caller's companion at runtime.
+$row = new lowered_descriptor(descriptor_role::element, 'r_Row');
+$concrete = new lowered_descriptor_drop($row, 'forward_r_Row');
+$forwarded = new lowered_descriptor_drop('d0', 'layout0');
+if (($concrete->companion?->role !== descriptor_role::forward_buffer) || ($concrete->companion->slot !== $row->slot)
+	|| ($forwarded->companion?->role !== descriptor_role::parameter) || ($forwarded->private_range !== 'layout0')) {
+	throw new \RuntimeException('Descriptor retirement lost its private companion');
+}
+reject_destination(fn() => new lowered_descriptor_drop($row, 'r_Other'), 'Mismatched private discard range');
+
+// Two generic snapshots share the frame budget. Force this 1048-byte record beyond one stack reservation.
+$fields = '';
+for ($i = 0; $i < 130; ++$i) {
+	$fields .= 'public int $v' . $i . '=0;';
+}
+$source = 'struct Big {public int $n=7;' . $fields . '}' . <<<'PHS'
+function staged<T>(T $a):T where T:Element {$x=$a;$y=$x;return $y;}
+$a Big;
+$b=staged<Big>($a);
+return $b->n;
+PHS;
+$unit = destination_unit($source);
+$staging = (new Llvm2_Renderer())->render($unit, 'main.phs');
+$frame = $unit->operations['staged']->scratch_frame;
+if (!preg_match('/%(\w+) = call ptr @element\.scratch\(ptr %\1\.backing,/', $staging, $match)
+	|| !$frame->staged($match[1]) || ($frame->slots[$match[1]][1] >= 1048)) {
+	throw new \RuntimeException('Expected an oversized staged slot in the published frame');
+}
+$slot = '%' . $match[1];
+$rollback = '/(%[\w.]+) = select i1 %[\w.]+, ptr null, ptr ' . $slot . '\s+'
+	. 'call void @element\.scratch\.release\(ptr \1, i1 ' . $slot . '\.stack\)/';
+$release = '/call void %[\w.]+\(ptr %\w+, ptr ' . $slot . ', i64 1\)\s+'
+	. 'call void @element\.scratch\.release\(ptr ' . $slot . ', i1 ' . $slot . '\.stack\)/';
+if (!preg_match($rollback, $staging) || (preg_match_all($release, $staging) !== 2)) {
+	throw new \RuntimeException('Expected failed acquisition rollback and retirement before both backing releases');
+}
 echo "Destination identity checks passed\n";

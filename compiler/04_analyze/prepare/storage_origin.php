@@ -38,11 +38,16 @@ final class Storage_Origin
 		return storage_relation::may_alias;
 	}
 
+	/** Explicit moves require a direct local or a by-value parameter. Captures keep their own restrictions. */
+	public static function owned_input(?ast_local_binding $binding): bool
+	{
+		return ($binding !== null && $binding::class === ast_local_declaration::class)
+			|| ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::value);
+	}
+
 	private static function owns_slot(ast_local_binding $binding): bool
 	{
-		return $binding::class === ast_local_declaration::class
-			|| ($binding instanceof ast_parameter_declaration && $binding->mode === passing_mode::value)
-			|| ($binding instanceof ast_closure_capture && !$binding->by_reference);
+		return self::owned_input($binding) || ($binding instanceof ast_closure_capture && !$binding->by_reference);
 	}
 
 	public static function borrows_mutably(ast_local_binding $binding): bool

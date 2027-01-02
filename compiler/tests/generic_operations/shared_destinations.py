@@ -161,6 +161,25 @@ CASES = (
             return $alias->rows[0]->n;
         ''', 'I5:6'),
     ]),
+    *comparisons('lifetime', BORROW + '''
+        function updated():Cell {$x=new Cell();$x->n=7;return $x;}
+        function failed():Cell {$x=updated();throw new Exception("stop");}
+    ''', [
+        Probe('rollback', '''
+            $a=new Cell();$b=new Cell();$b->n=2;
+            try {((int)$z>0 ? $a : $b)=failed();}
+            catch (Exception $e) {echo "C",$a->n,$b->n;}
+            finally {echo "F";}
+            return 10*$a->n+$b->n;
+        ''', 'D7C12FD2D112'),
+        Probe('self', '''
+            $a=new Cell();$b=new Cell();$b->n=2;
+            $saved=(((int)$z>0 ? $a : $b)=$a);
+            $a=updated();
+            echo $saved->n,"|";
+            return $a->n;
+        ''', '1|D1D2D77'),
+    ]),
     *comparisons('keyed', 'function key():string {echo "K";return "x";} ', [
         Probe('previous', 'return (int)($items[key()]++);', 'K2|3'),
     ], parameters='hash<T,string> &$items',

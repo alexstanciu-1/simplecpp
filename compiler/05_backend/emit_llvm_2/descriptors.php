@@ -498,11 +498,15 @@ IR;
 	/** A forwarded acquisition owns physical resources without publishing another source value. */
 	private function release_element_scratch(lowered_cleanup_local $action, lowered_descriptor $binding, string $id): string
 	{
-		$range = $action->destructor->private_range;
+		$companion = $action->destructor->companion;
 		$ordinary = $this->retire($binding, $action->name, $id);
-		if ($range === null) return $ordinary;
-		if ($action->activate_result) {
-			$companion = lowered_descriptor::range($range);
+		if ($companion === null) return $ordinary;
+		$range = $action->destructor->private_range;
+		$concrete = $companion->role !== descriptor_role::parameter;
+		if ($action->activate_result !== $concrete) {
+			throw new \LogicException('Mismatched descriptor cleanup origin');
+		}
+		if ($concrete) {
 			if ($companion->role === descriptor_role::forward_buffer) {
 				$this->physical_descriptor($companion);
 				return "  call void @element.$range.discard_one(ptr %$action->name)\n";
@@ -585,7 +589,7 @@ IR;
 		$providers = $this->function->signature->projections;
 		if (($providers[$d]->kind ?? null) === generic_projection::delivery) {
 			$element = $this->function->signature->companions[$d] ?? null;
-			if ($op !== physical_operation::acquire || isset($this->function->staged_storage[$step->to->name])
+			if ($op !== physical_operation::acquire || $this->function->scratch_frame?->staged($step->to->name)
 				|| $element === null) throw new \LogicException('Unqualified projected delivery');
 			return $this->sparse_status($id, "call i64 %$d(ptr %$element, ptr $to, ptr $from)");
 		}
@@ -596,7 +600,7 @@ IR;
 			return "  $id.ok = call i1 {$call}ptr $to, ptr $from$count)\n" . $this->guard("$id.ok", 'allocation_failed');
 		}
 		$before = $after = '';
-		if ($op === physical_operation::acquire && isset($this->function->staged_storage[$step->to->name])) {
+		if ($op === physical_operation::acquire && $this->function->scratch_frame?->staged($step->to->name)) {
 			$stage = $this->scratch_storage();
 			$before = $this->acquire_scratch($to, $stage);
 			$after = "  $id.failed = select i1 $id.ok, ptr null, ptr $to\n"

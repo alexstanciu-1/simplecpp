@@ -42,13 +42,15 @@ final class shared_scratch
 	private ?int $terminal_fields /** uint32 */ = null;
 
 	/** METHODS */
-	/** Stage 3. Charge the requested slots to the current live prefix. */
+	/** Stage 3. Retiring a guard frees its backing for reuse without refunding the frame charge. */
+	#[Migrated('M08')]
 	#[Action('reserve_scratch')]
 	#[Consumes(Contract::PHYSICAL_PLAN)]
 	#[Produces(Contract::PHYSICAL_PLAN)]
 	public function reserve(int $count /** uint64 */ = 1): void
 	{
 		if ($count < 0) throw new \InvalidArgumentException('Negative scratch reservation');
+		if ($count > PHP_INT_MAX - $this->slots) throw new \OverflowException('Scratch reservation overflow');
 		$this->slots += $count;
 	}
 
@@ -78,12 +80,12 @@ final class shared_scratch
 
 	public function end_temporaries(int $mark): void
 	{
-		while (count($this->temporaries) > $mark) --$this->live[array_pop($this->temporaries)];
+		self::retire($this->temporaries, $this->live, $mark);
 	}
 
 	public function end_block(int $mark): void
 	{
-		while (count($this->locals) > $mark) --$this->live[array_pop($this->locals)];
+		self::retire($this->locals, $this->live, $mark);
 	}
 
 	/** Consume a completed top-level statement without revisiting the body at signature publication.
@@ -152,6 +154,17 @@ final class shared_scratch
 	}
 
 	/** STATIC METHODS */
+	/**
+	 * Restore a valid prefix of copy or row reservations without refunding the peak frame charge.
+	 * @param list<int|string> $stack
+	 * @param array<int|string,int> $live
+	 */
+	public static function retire(array &$stack, array &$live, int $mark /** uint32 */): void
+	{
+		if ($mark < 0 || $mark > count($stack)) throw new \LogicException('Invalid scratch lifetime mark');
+		while (count($stack) > $mark) --$live[array_pop($stack)];
+	}
+
 	/** A selected row has two owned results and two identity snapshots inside the sink call.
 	 * @param array<int|string,type_definition> $binders */
 	private static function can_stage_owned_map_row(ast_foreach_statement $loop, array $binders): bool

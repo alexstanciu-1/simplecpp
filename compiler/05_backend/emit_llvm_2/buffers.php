@@ -775,7 +775,7 @@ IR;
 		$label = substr($id, 1);
 		$index = self::operand($step->index);
 		$output = self::operand($step->output);
-		$staged = isset($this->function->staged_storage[$step->output->name]);
+		$staged = $this->function->scratch_frame?->staged($step->output->name) ?? false;
 		$scratch = $staged ? $this->scratch_storage() : null;
 		$failure = self::diagnostic('allocation_failed');
 		$text = $this->view($step->receiver, $id, "%$layout")

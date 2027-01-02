@@ -39,8 +39,8 @@ final class Last_Use_Transfer
 		if (!($return instanceof ast_return_statement) || !($return->value instanceof ast_name_expression)
 			|| $return->conversion() !== value_conversion::identity || !$return->value->refers_to($result)) return;
 		$source = $write->value->local_binding();
-		if ($source instanceof ast_local_declaration && $source !== $result) {
-			$write->transfer = self::private_uses($body, $write, $source, $result);
+		if ($source instanceof ast_local_declaration && $source !== $result && self::private_uses($body, $write, $source, $result)) {
+			$write->select_transfer();
 		}
 	}
 
@@ -70,7 +70,7 @@ final class Last_Use_Transfer
 			}
 		}
 		self::exclude_observed_parameters($body, $candidates);
-		foreach ($candidates as $read) $read->parent->transfer = true;
+		foreach ($candidates as $read) $read->parent->select_transfer();
 	}
 
 	/** Only a terminal operation on a private by-value input may request physical delivery. */

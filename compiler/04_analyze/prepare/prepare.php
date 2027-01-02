@@ -810,11 +810,7 @@ final class Preparation
 			$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::typed_destination);
 		} else {
 			$root = $statement->target instanceof ast_field_expression ? $statement->target->record_field_root() : null;
-			if ($root?->field_access === record_access::checked_unique
-				&& !$this->stable_operand($statement->value)) {
-				$this->with_unique_borrow($root->receiver, $statement,
-					fn() => $this->value($statement->value, $initializing, destination: $type));
-			} else $this->value($statement->value, $initializing, destination: $type);
+			$this->prepare_field_rhs($statement, $root, $initializing, $type);
 			if ($before !== $this->suspension_count && $statement->target instanceof ast_field_expression) $this->retain_member_place($statement->target->receiver);
 			if ($type instanceof class_union_type_definition) $this->watch_union_source($statement->value);
 			$statement->conversion = $type->prepare_conversion($statement->value, conversion_context::assignment);
@@ -1136,8 +1132,7 @@ final class Preparation
 			throw new diagnostic($source, $target->byte_start(), 'A local result cannot be aliased');
 		}
 		$this->require_storage_available($target, $origin);
-		$this->take_borrowed[$origin->storage_id()] = true;
-		unset($this->guards[$origin->storage_id()], $this->take_status[$origin->storage_id()]);
+		$this->expose_slot($origin);
 		$type = $origin->type_def();
 		if ($declaration->type_reference !== null) {
 			$written = Type_Resolution::local($declaration->type_reference, $this->symbols, $this->owner, $this->dependencies);
@@ -2166,8 +2161,7 @@ final class Preparation
 			$this->require_take_ready($syntax, $binding);
 			$this->require_storage_available($syntax, $binding);
 			if ($syntax->parent instanceof ast_closure_capture && $syntax->parent->by_reference) {
-				$this->take_borrowed[$binding->storage_id()] = true;
-				unset($this->guards[$binding->storage_id()], $this->take_status[$binding->storage_id()]);
+				$this->expose_slot($binding);
 			}
 			$type = $binding->type_def();
 			if ($type instanceof lambda_type_definition && $type->has_borrow && $binding->initializer->borrows_selected_element()) {

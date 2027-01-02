@@ -292,7 +292,11 @@ final class lowered_descriptor_drop
 	public string $descriptor {
 		get => $this->provider->name;
 	}
-	public private(set) ?string $private_range;
+	/** Owned range binding for private discard. A parameter supplies its companion at runtime. */
+	public private(set) ?lowered_descriptor $companion;
+	public ?string $private_range {
+		get => $this->companion?->range_provider() ?? $this->companion?->name;
+	}
 
 	/** The cleanup retains the same concrete or forwarded operand as the acquisition. */
 	public function __construct(lowered_descriptor|string $descriptor, ?string $private_range = null)
@@ -300,7 +304,18 @@ final class lowered_descriptor_drop
 		$this->provider = lowered_descriptor::operand($descriptor);
 		$operation = $private_range === null ? physical_operation::retire : physical_operation::discard;
 		$binding = Physical_Resolver::resolve($operation, physical_target::descriptor, $this->provider->name, private_range: $private_range);
-		$this->private_range = $binding->private_range;
+		if ($binding->private_range === null) {
+			$this->companion = null;
+		}
+		elseif ($this->provider->role === descriptor_role::element) {
+			$this->companion = lowered_descriptor::range($binding->private_range);
+			if ($this->companion->slot !== $this->provider->slot) {
+				throw new \LogicException('Mismatched private discard range');
+			}
+		}
+		else {
+			$this->companion = lowered_descriptor::operand($binding->private_range);
+		}
 	}
 }
 
@@ -576,7 +591,7 @@ final class Cleanup_Planner
 	private array $regions = [];
 	/** @var list<lowered_protection> Innermost exceptional successor retains its enclosing scope. */
 	private array $handlers = [];
-	/** @var array<string,true> Eligibility from the bounded synchronous lowering operation. */
+	/** @var array<string,lowered_cleanup_local> Exact guards of non-escaping copies. */
 	private array $scoped_scratch = [];
 	/** @var array<string,string> Backing place for each already visited scratch guard. */
 	private array $scratch_backing = [];
@@ -616,6 +631,7 @@ final class Cleanup_Planner
 	/** A guarded scratch reservation expires only when its enclosing lexical region retires. */
 	private function assign_scratch(string $name): void
 	{
+		if (isset($this->scratch_backing[$name])) throw new \LogicException('Repeated scratch acquisition guard');
 		$depth = $this->scratch_depth++;
 		$this->scratch_backing[$name] = $this->scratch_pool[$depth] ??= $name;
 	}
@@ -644,7 +660,7 @@ final class Cleanup_Planner
 				if ($this->scoped_scratch) $this->scratch_marks[] = $this->scratch_depth;
 			}
 			elseif ($step instanceof lowered_cleanup_local) {
-				if ($this->regions && isset($this->scoped_scratch[$step->name])) $this->assign_scratch($step->name);
+				if ($this->regions && ($this->scoped_scratch[$step->name] ?? null) === $step) $this->assign_scratch($step->name);
 				$this->live = new lowered_live_guard($step, $live);
 			}
 			elseif ($step === lowered_scope::leave || $step instanceof lowered_scope_publish_record) {

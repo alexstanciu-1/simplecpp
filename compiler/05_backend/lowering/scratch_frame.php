@@ -10,6 +10,7 @@ namespace scpp\compiler;
 #[MigrationPending('M08')]
 final class scratch_frame
 {
+	/** PROPERTIES */
 	/** @var array[] Distinct width sources and member descriptors for each reused allocation. */
 	public private(set) array $groups /** array<string,array{array<int,?string>,array<string,string>}> */;
 	/** @var string[] Slot to shared backing. */
@@ -18,6 +19,7 @@ final class scratch_frame
 	public private(set) array $slots /** array<string,array{?string,int,bool,bool}> */;
 	public private(set) int $reserved /** uint64 */;
 
+	/** CONSTRUCTOR */
 	/**
 	 * @param array[] $groups
 	 * @param string[] $reused
@@ -30,6 +32,13 @@ final class scratch_frame
 		$this->reused = $reused;
 		$this->slots = $slots;
 		$this->reserved = $reserved;
+	}
+
+	/** METHODS */
+	/** Only an independent reservation may need rollback before its value is initialized. */
+	public function staged(string $name): bool
+	{
+		return $this->slots[$name][2] ?? false;
 	}
 }
 
@@ -82,6 +91,7 @@ final class Scratch_Planning
 			$slots[$name] = [$id, $limit, $staged, $dynamic];
 			$reserved += self::backing_charge($record, $remaining, $id, $limit);
 		}
+		if (array_diff_key($fn->staged_storage, $slots)) throw new \LogicException('Unpublished staged scratch reservation');
 		// A normalized Integer can use a fixed place instead of a descriptor.
 		// Only consumed multiplicities draw on the binding's joint allowance.
 		if ($record && $remaining !== $record->joint)

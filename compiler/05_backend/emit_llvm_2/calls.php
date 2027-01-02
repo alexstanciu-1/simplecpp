@@ -54,7 +54,7 @@ trait Llvm2_Calls
 			$publish = "  store {i64, i64} $call, ptr $id\n";
 		}
 		$rollback = '';
-		if ($step->staged_result !== ($this->function->scratch_frame->slots[$step->result][2] ?? false)) {
+		if ($step->staged_result !== ($this->function->scratch_frame?->staged($step->result) ?? false)) {
 			throw new \LogicException('Stale call scratch reservation');
 		}
 		if ($step->staged_result) {
