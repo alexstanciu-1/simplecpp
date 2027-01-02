@@ -188,12 +188,10 @@ trait Lowered_Selection
 		} elseif ($e instanceof ast_binary_expression && $e->condition_only) {
 			$this->begin_flow();
 			$this->scoped(fn() => $this->coalescing_effects($e, $yes, $no));
-		} elseif ($this->compares_elements($e)) {
+		} elseif ($this->compares_elements($e) && $e->numeric_execution !== numeric_execution::predicate) {
+			// Integer binders use the same prepared predicate and operand promotions as concrete words.
 			$this->scoped(function () use ($e, $yes, $no) {
-				if ($e->left->type_def()->promises(Generic_Capabilities::INTEGER)) {
-					$left = $this->value($e->left);
-					$this->function->instructions[] = new lowered_branch(self::predicate($e->operator), $left, $this->value($e->right), $yes, $no);
-				} else $this->function->instructions[] = new lowered_branch('ne', $this->element_comparison($e), 0, $yes, $no);
+				$this->function->instructions[] = new lowered_branch('ne', $this->element_comparison($e), 0, $yes, $no);
 			});
 		} elseif ($e->has_projected_sentinel()) {
 			$this->scoped(fn() => $this->active_result($e, fn() => $this->payload_condition($e, $yes, $no),

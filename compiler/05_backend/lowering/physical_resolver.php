@@ -31,34 +31,47 @@ final class Physical_Resolver
 	#[Action('integer_operation')]
 	#[Consumes(Contract::SEMANTIC_OPERATION)]
 	#[Produces(Contract::PHYSICAL_OPERATION)]
-	public static function integer(binary_operator $op, type_definition $execution, ?lowered_descriptor $descriptor = null,
-		bool $shared_word = false): ?physical_integer_binding
+	public static function integer(binary_operator|unary_operator|update_operator $op, type_definition $execution,
+		?lowered_descriptor $descriptor = null): ?physical_integer_binding
 	{
-		$strategy = type_registry::integer_operation($op);
-		if (!$strategy) return null;
+		// A step can use a binary primitive without requiring that binary operation on the source type.
+		$primitive_op = match ($op) {
+			unary_operator::positive => null,
+			unary_operator::negative, update_operator::decrement => binary_operator::subtract,
+			unary_operator::bit_not => binary_operator::bit_xor,
+			update_operator::increment => binary_operator::add,
+			default => $op,
+		};
+		if (!$primitive_op || !($strategy = type_registry::integer_operation($primitive_op))) return null;
 		if ($execution instanceof generic_parameter_type) {
-			if (!$execution->integer_operation($op)) return null;
+			$available = match (true) {
+				$op instanceof unary_operator => $execution->unary_result($op) === $execution,
+				$op instanceof update_operator => $execution->supports_update($op),
+				default => $execution->integer_operation($op),
+			};
+			if (!$available) return null;
 			if ($descriptor?->role !== descriptor_role::parameter) throw new \LogicException('Missing Integer execution projection');
 		} elseif ($descriptor || !$execution->integer_fits_int64() || !type_registry::is_numeric_scalar($execution)) return null;
 		$restore = self::restores_width($execution, $descriptor);
-		// A projected multiplication and a uint32 product can exceed signed i64 before width restoration.
-		$wrap = $shared_word || $descriptor !== null;
+		// A signed word keeps native overflow semantics in every body. A projected domain can require wrapping.
+		$wrap = $descriptor !== null;
 		$primitive = match ($strategy) {
-			integer_strategy::arithmetic => match ($op) {
+			integer_strategy::arithmetic => match ($primitive_op) {
 				binary_operator::add => $wrap ? scalar_opcode::wrapping_add : scalar_opcode::add,
 				binary_operator::subtract => $wrap ? scalar_opcode::wrapping_subtract : scalar_opcode::subtract,
+				// A uint32 product can exceed signed i64 before width restoration.
 				binary_operator::multiply => $wrap || $restore ? scalar_opcode::wrapping_multiply : scalar_opcode::multiply,
 			},
-			integer_strategy::bitwise => match ($op) {
+			integer_strategy::bitwise => match ($primitive_op) {
 				binary_operator::bit_and => scalar_opcode::bit_and,
 				binary_operator::bit_or => scalar_opcode::bit_or,
 				binary_operator::bit_xor => scalar_opcode::bit_xor,
 			},
-			integer_strategy::quotient => $op,
-			integer_strategy::shift => $op === binary_operator::shift_left ? scalar_opcode::shift_left : scalar_opcode::shift_right,
+			integer_strategy::quotient => $primitive_op,
+			integer_strategy::shift => $primitive_op === binary_operator::shift_left ? scalar_opcode::shift_left : scalar_opcode::shift_right,
 		};
 		// Native shifts restore their own width. A projected left shift can discard high bits.
-		if ($strategy === integer_strategy::shift) $restore = $descriptor !== null && $op === binary_operator::shift_left;
+		if ($strategy === integer_strategy::shift) $restore = $descriptor !== null && $primitive_op === binary_operator::shift_left;
 		return new physical_integer_binding($primitive, $execution, $descriptor,
 			$restore ? self::cast_primitive(scalar_opcode::truncate_integer, $descriptor) : null);
 	}

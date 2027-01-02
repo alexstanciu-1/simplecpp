@@ -317,28 +317,22 @@ trait Lowered_Numeric
 			// Negation flips only the sign, preserving zero and the NaN payload.
 			return $this->function->define(scalar_opcode::bit_xor, [$value, PHP_INT_MIN]);
 		}
-		$result = match ($site->operator) {
-			unary_operator::negative => $this->function->define($this->integer_element($type)
-				? scalar_opcode::wrapping_subtract : scalar_opcode::subtract, [0, $value]),
-			unary_operator::bit_not => $this->function->define(scalar_opcode::bit_xor, [$value, -1]),
-		};
-		return $this->preserve_width($type, $result);
+		$binding = Physical_Resolver::integer($site->operator, $type, $this->integer_projection($type))
+			?? throw new \LogicException('Missing integer unary primitive');
+		return $site->operator === unary_operator::negative
+			? $this->integer_calculation($binding, 0, $value)
+			: $this->integer_calculation($binding, $value, -1);
 	}
 
-	/** Width-preserving updates wrap where compound write-back would check the range. */
-	private function preserve_width(type_definition $type, string $word, ?scalar_place &$normalized = null): string
+	/** A projected update can reuse the normalized result directly for field replacement. */
+	private function numeric_update(ast_update_statement $site, int|string $old /** int64|string */, type_definition $type,
+		?scalar_place &$normalized = null): string
 	{
-		$descriptor = $this->integer_projection($type);
-		if (!Physical_Resolver::restores_width($type, $descriptor)) return $word;
-		$binding = Physical_Resolver::integer_cast(scalar_opcode::truncate_integer, $type, $descriptor);
-		return $this->apply_integer_width($binding, $binding->primitive, $word, $normalized);
-	}
-
-	/** Calculate the new value while preserving its integer width or floating representation. */
-	private function numeric_update(ast_update_statement $site, int|string $old, type_definition $type, ?scalar_place &$normalized = null): string
-	{
-		if ($type->scalar_kind() !== value_kind::floating)
-			return $this->preserve_width($type, $this->updated_word($site->operator, $old), $normalized);
+		if ($type->scalar_kind() !== value_kind::floating) {
+			$binding = Physical_Resolver::integer($site->operator, $type, $this->integer_projection($type))
+				?? throw new \LogicException('Missing integer update primitive');
+			return $this->integer_calculation($binding, $old, 1, $normalized);
+		}
 		$op = $site->operator === update_operator::increment ? binary_operator::add : binary_operator::subtract;
 		return $this->numeric_operation($op, $type,
 			new lowered_runtime_argument('float64_bits', $old), new lowered_runtime_argument('float64_bits', self::float_bits(1.0)));
@@ -396,15 +390,15 @@ trait Lowered_Numeric
 	{
 		$op = $site->operator;
 		if (!$left instanceof lowered_runtime_argument && !$right instanceof lowered_runtime_argument) {
-			$binding = Physical_Resolver::integer($op, $execution, $this->integer_projection($execution),
-				$this->function->signature->shared !== null && $execution->signed_word_scalar());
+			$binding = Physical_Resolver::integer($op, $execution, $this->integer_projection($execution));
 			if ($binding) return $this->integer_calculation($binding, $left, $right);
 		}
 		return $this->numeric_operation($op, $execution, $left, $right, $site, $left_type, $right_type);
 	}
 
 	/** Restore the prepared execution width before an enclosing conversion or arithmetic operation. */
-	private function integer_calculation(physical_integer_binding $binding, int|string $left, int|string $right): string
+	private function integer_calculation(physical_integer_binding $binding, int|string $left /** int64|string */,
+		int|string $right /** int64|string */, ?scalar_place &$normalized = null): string
 	{
 		$op = $binding->primitive;
 		if ($op === scalar_opcode::shift_left || $op === scalar_opcode::shift_right) {
@@ -418,7 +412,7 @@ trait Lowered_Numeric
 				: $this->function->define($op, [$left, $right]);
 		}
 		if ($binding->restore === null) return $value;
-		return $this->apply_integer_width($binding, $binding->restore, $value);
+		return $this->apply_integer_width($binding, $binding->restore, $value, $normalized);
 	}
 
 	/** Apply one resolved width to an already evaluated update or arithmetic result. */

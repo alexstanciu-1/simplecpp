@@ -152,13 +152,24 @@ $parameter = new generic_parameter_type('T', Generic_Capabilities::INTEGER);
 $second = new lowered_descriptor(descriptor_role::parameter, 'd1');
 foreach ([
 	[$word, binary_operator::add, scalar_opcode::add, 64, true, null],
+	[$word, binary_operator::subtract, scalar_opcode::subtract, 64, true, null],
+	[$word, binary_operator::multiply, scalar_opcode::multiply, 64, true, null],
+	[$word, unary_operator::negative, scalar_opcode::subtract, 64, true, null],
+	[$word, update_operator::increment, scalar_opcode::add, 64, true, null],
+	[$byte, update_operator::decrement, scalar_opcode::subtract, 8, false, scalar_opcode::truncate_integer],
 	[$byte, binary_operator::bit_xor, scalar_opcode::bit_xor, 8, false, scalar_opcode::truncate_integer],
 	[$short, binary_operator::shift_right, scalar_opcode::shift_right, 16, true, null],
 	[type_uint32::instance(), binary_operator::multiply, scalar_opcode::wrapping_multiply, 32, false, scalar_opcode::truncate_integer],
 	[$short, binary_operator::divide, binary_operator::divide, 16, true, scalar_opcode::truncate_integer],
 	[$parameter, binary_operator::shift_left, scalar_opcode::shift_left, null, null, element_action::truncate],
 	[$parameter, binary_operator::shift_right, scalar_opcode::shift_right, null, null, null],
+	[$parameter, binary_operator::add, scalar_opcode::wrapping_add, null, null, element_action::truncate],
 	[$parameter, binary_operator::subtract, scalar_opcode::wrapping_subtract, null, null, element_action::truncate],
+	[$parameter, binary_operator::multiply, scalar_opcode::wrapping_multiply, null, null, element_action::truncate],
+	[$parameter, unary_operator::negative, scalar_opcode::wrapping_subtract, null, null, element_action::truncate],
+	[$parameter, unary_operator::bit_not, scalar_opcode::bit_xor, null, null, element_action::truncate],
+	[$parameter, update_operator::increment, scalar_opcode::wrapping_add, null, null, element_action::truncate],
+	[$parameter, update_operator::decrement, scalar_opcode::wrapping_subtract, null, null, element_action::truncate],
 	[$parameter, binary_operator::remainder, binary_operator::remainder, null, null, element_action::truncate],
 ] as [$type, $op, $primitive, $bits, $signed, $restore]) {
 	$projection = $type === $parameter ? $second : null;
@@ -170,9 +181,8 @@ foreach ([
 }
 $checked = Physical_Resolver::integer_cast(scalar_opcode::checked_integer, $parameter, $second);
 if ($checked->primitive !== element_action::checked || $checked->descriptor !== $second
-	|| Physical_Resolver::integer_cast(scalar_opcode::checked_integer, $short)->primitive !== scalar_opcode::checked_integer
-	|| Physical_Resolver::integer(binary_operator::add, $word, shared_word: true)->primitive !== scalar_opcode::wrapping_add) {
-	throw new \RuntimeException('Integer conversion and shared word calculation must retain their own domains');
+	|| Physical_Resolver::integer_cast(scalar_opcode::checked_integer, $short)->primitive !== scalar_opcode::checked_integer) {
+	throw new \RuntimeException('Integer conversion must retain the target domain');
 }
 // A mixed sum executes at word width. Check only the delivered result against its own destination.
 $fixed = Physical_Resolver::integer_conversion(value_conversion::integer_checked, $word, $short);
@@ -192,6 +202,8 @@ try {
 }
 $element = new generic_parameter_type('U', Generic_Capabilities::ELEMENT);
 if (Physical_Resolver::integer(binary_operator::add, $element, $second)
+	|| Physical_Resolver::integer(unary_operator::negative, $element, $second)
+	|| Physical_Resolver::integer(update_operator::increment, $element, $second)
 	|| Physical_Resolver::integer(binary_operator::shift_left, $element, $second)
 	|| Physical_Resolver::integer(binary_operator::add, type_uint64::instance())
 	|| Physical_Resolver::integer(binary_operator::add, type_float64::instance())) {

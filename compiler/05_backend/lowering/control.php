@@ -347,11 +347,6 @@ trait Lowered_Control
 		return $s->postfix ? $place : $result;
 	}
 
-	private function updated_word(update_operator $operator, int|string $old): string
-	{
-		return $this->function->define($operator === update_operator::increment ? scalar_opcode::add : scalar_opcode::subtract, [$old, 1]);
-	}
-
 	/** Only an unselected condition continues to the next arm. */
 	private function if_chain(ast_if_statement $s): void
 	{

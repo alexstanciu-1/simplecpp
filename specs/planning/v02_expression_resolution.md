@@ -72,3 +72,20 @@ word and managed text. Snapshot output ended in 255|0|new and passed Valgrind.
 The horizontal peers fixture printed Rok in both visibility modes, including
 an RHS mutating an optional left operand. All eight modules verified. Both
 strict scans, retained graph edits, signatures and Unit hashes passed.
+
+### C03.4 Select arithmetic by execution domain
+
+A fixed sum of two marked words used plain add only in the enclosing shared
+function. The new IR assertion failed on that baseline. The resolver now
+uses the execution domain for binary, unary and update primitives and keeps
+each operation's own capability. Fixed signed words retain the native
+overflow contract. Projected arithmetic uses plain arithmetic before width
+restoration. Integer comparisons follow the prepared numeric predicate.
+The 12 Unit modules were compared to C02.8. The only instruction differences
+were add and mul nsw flags, including removal of nsw for a projected update.
+This is the reviewed baseline for subsequent steps. No signature changed.
+All 27 value, integer and operation comparisons passed, including shifts,
+out-of-range faults and inactive effects. Signed and unsigned predicates,
+Equatable, comparison chains, mixed narrowing, both strict scans, retained
+graph edits and resolver checks passed. The function-wide arithmetic
+decision was retired from the inventory.

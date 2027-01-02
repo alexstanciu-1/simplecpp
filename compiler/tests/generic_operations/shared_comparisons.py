@@ -64,7 +64,7 @@ def check(folder, sdk, case, *, probe_only=False):
     return definitions(folder, case, probe_only=probe_only)
 
 
-def main(cases=CASES, *, probe_only=False):
+def main(cases=CASES, *, probe_only=False, inspect_ir=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', required=True, type=Path, help='Staged Runtime 2 SDK directory')
     parser.add_argument('--group', choices=sorted({case.group for case in cases}))
@@ -82,6 +82,8 @@ def main(cases=CASES, *, probe_only=False):
         print(case.group, case.name, case.mode, flush=True)
         with TemporaryDirectory(prefix='shared-comparison-') as tmp:
             shared, specialized = check(Path(tmp), args.sdk.resolve(), case, probe_only=probe_only)
+            if inspect_ir is not None and case.reason is None:
+                inspect_ir(Path(tmp), case)
             if probe_only:
                 stage = 'executed' if case.reason is None else f'prepare {case.reason}'
                 if case.runtime_fault is not None:
