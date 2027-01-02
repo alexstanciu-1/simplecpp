@@ -111,6 +111,64 @@ final class generic_call_edge
 #[MigrationPending('M04')]
 final class Generic_Requirements
 {
+	/** A transitive by-value copy can need more than the direct borrow. */
+	public static function supplies(shared_generic_plan $plan, generic_call_binding $binding): bool
+	{
+		$actuals = self::actuals($plan, $binding);
+		// One shared activation can own several simultaneous snapshots. If their
+		// maximum charge exceeds the shared frame, reject this descriptor binding.
+		foreach ($actuals as $argument) {
+			if (!$plan->frame->fits_inline_argument($argument)) return false;
+		}
+		// Record member projections cannot stand in for the independent vector result.
+		if ($plan->vector_output && $binding->generic_arguments[0] instanceof record_type_definition) return false;
+		if ($plan->vector_output && !in_array(generic_collection_layout::of($binding->return_type_def()),
+			[generic_collection_layout::vector, generic_collection_layout::vector_bool], true)) return false;
+		if (!$plan->record && $plan->equality && exact_equality::of($binding->generic_arguments[$plan->result]) === null) return false;
+		if (!$plan->whole || !$plan->shapes) {
+			if ($plan->collection === generic_collection_projection::table) {
+				if (!self::table_policy($binding->parameter_type(0))) return false;
+				if (isset($plan->uses['presence']) && self::presence($binding->parameter_type(0)->collection_element()) === null) return false;
+			}
+			if ($plan->collection === generic_collection_projection::rows) return Element_Provider::fixed_slot($binding->generic_arguments[0]) && in_array(vector_storage_kind::of($binding->parameter_type(0)), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
+				&& in_array(generic_collection_layout::of($binding->parameter_type(0)->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
+			if (in_array($plan->collection, [generic_collection_projection::dense, generic_collection_projection::header], true)) {
+				// A local owner has no receiver parameter. Its result binder supplies the heap or inline range.
+				if (Generic_Policy::projected_locals() && (isset($plan->uses['buffer']) || isset($plan->uses['inline-buffer']))
+					&& !in_array(count($binding->generic_arguments), $plan->inputs, true)) {
+					if (!Element_Provider::range($binding->generic_arguments[$plan->result])) return false;
+				} elseif (!generic_call_binding::vector_operations($binding->parameter_type(0), $plan->uses, $plan->collection === generic_collection_projection::dense)) return false;
+				if ($plan->collection === generic_collection_projection::header) return true;
+			}
+			// Storage-only calls can forward live addresses. Snapshot budgets are checked separately.
+			if ($plan->storage_only) return array_all($actuals, Element_Provider::borrow(...));
+			return self::copies($actuals, $plan->frame->replacement_snapshots);
+		}
+		// A borrowed container can copy its retained storage without exposing any element.
+		if (!generic_call_binding::collection($binding->return_type_def()) && array_any($actuals, static fn($type): bool => !self::addressable($type))) return false;
+		// An intermediate composed binding may have no independent descriptor at the call boundary.
+		foreach ($plan->value_projections() as $reference) {
+			if ($reference->kind !== generic_projection::storage) continue;
+			$slot = $reference->slot;
+			if (!isset($binding->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
+			$type = self::source($plan, $binding, $reference);
+			if (!self::copy_provider($type)) return false;
+		}
+		return true;
+	}
+
+	/** Borrowed collection addresses are opaque. Preserve specialization outside the qualified providers. */
+	public static function addressable(type_definition $type): bool
+	{
+		return self::copy_provider($type) || (native_index_layout::of($type) === native_index_layout::dense
+			&& native_index_layout::of($type->collection_element()) === native_index_layout::dense && self::copy_provider($type->collection_element()));
+	}
+
+	public static function copy_provider(type_definition $type): bool
+	{
+		return Generic_Capabilities::symbolic($type) || generic_copy::of($type) !== null;
+	}
+
 	/** An absent slot must be inert before the fallback constructs a new value in place. */
 	public static function presence(type_definition $type): ?string
 	{

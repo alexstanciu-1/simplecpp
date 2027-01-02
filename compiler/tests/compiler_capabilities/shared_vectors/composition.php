@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use scpp\compiler\{diagnostic, diagnostic_group, entry_target, generic_call_binding, Module_Loader, Program_Frontend};
+use scpp\compiler\{diagnostic, diagnostic_group, entry_target, generic_call_binding, Generic_Requirements, Module_Loader, Program_Frontend};
 
 require_once __DIR__ . '/observe.php';
 
@@ -42,7 +42,7 @@ foreach ($cases as [$expected, $type, $body]) {
 				$actual = match (true) {
 					!$binding => 'signature',
 					!$fn->generic_summary => 'body',
-					!$binding->supplies($fn->generic_summary) => 'physical',
+					!Generic_Requirements::supplies($fn->generic_summary, $binding) => 'physical',
 					default => 'graph',
 				};
 			}

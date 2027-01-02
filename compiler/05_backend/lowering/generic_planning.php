@@ -161,7 +161,7 @@ final class Shared_Generics
 			$context = null;
 			if (!$root->record?->supplies($binding, $root->uses, $context))
 				return Generic_Routes::unavailable($origin, 'plan.record_provider', __METHOD__, __LINE__, $context);
-		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !$binding->supplies($root))) return Generic_Routes::unavailable($origin, 'plan.provider', __METHOD__, __LINE__);
+		} elseif (($root->record && !$origin->generic_method_origin) || ($binding && !Generic_Requirements::supplies($root, $binding))) return Generic_Routes::unavailable($origin, 'plan.provider', __METHOD__, __LINE__);
 		$this->plans += $pending;
 		$this->owners += $owners;
 		if ($this->policy !== 'shared' && $binding instanceof generic_call_binding) $this->roots[$source][$root_name] = ($this->roots[$source][$root_name] ?? 0) + 1;

@@ -21915,13 +21915,6 @@
                     }
                 ],
                 [
-                    "generic_call_binding::supplies",
-                    "instanceof",
-                    {
-                        "record_type_definition": 1
-                    }
-                ],
-                [
                     "generic_call_binding::vector_operations",
                     "instanceof",
                     {
@@ -25200,6 +25193,22 @@
                     "instanceof",
                     {
                         "buffer_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/generic_requirements.php",
+            "category": "physical",
+            "reason": "Lowering qualifies the independent result descriptor and demanded copy separately from borrowed Element storage.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/requirements.php",
+            "sites": [
+                [
+                    "Generic_Requirements::supplies",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
                     }
                 ]
             ]

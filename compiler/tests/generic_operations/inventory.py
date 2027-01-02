@@ -60,7 +60,7 @@ anchors = {
     'summary.owner': '->owner_use($site->type_def())',
     'provider.frame': 'fits_inline_argument($argument)',
     'provider.collection': 'if ($plan->collection === generic_collection_projection::table)',
-    'provider.element': 'Generic_Requirements::copies($actuals, $plan->frame->replacement_snapshots)',
+    'provider.element': 'self::copies($actuals, $plan->frame->replacement_snapshots)',
     'provider.whole': 'foreach ($plan->value_projections() as $reference)',
     'function.reachable': '$waiting = $this->shared_callers',
     'function.nested': '$ancestors[$item->family_key] = $key',

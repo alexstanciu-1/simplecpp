@@ -352,52 +352,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		return $type;
 	}
 
-	/** A transitive by-value copy can need more than the direct borrow. */
-	public function supplies(shared_generic_plan $plan): bool
-	{
-		$actuals = Generic_Requirements::actuals($plan, $this);
-		// One shared activation can own several simultaneous snapshots. If their
-		// maximum charge exceeds the shared frame, reject this descriptor binding.
-		foreach ($actuals as $argument) {
-			if (!$plan->frame->fits_inline_argument($argument)) return false;
-		}
-		// Record member projections cannot stand in for the independent vector result.
-		if ($plan->vector_output && $this->generic_arguments[0] instanceof record_type_definition) return false;
-		if ($plan->vector_output && !in_array(generic_collection_layout::of($this->output),
-			[generic_collection_layout::vector, generic_collection_layout::vector_bool], true)) return false;
-		if (!$plan->record && $plan->equality && exact_equality::of($this->generic_arguments[$plan->result]) === null) return false;
-		if (!$plan->whole || !$plan->shapes) {
-			if ($plan->collection === generic_collection_projection::table) {
-				if (!Generic_Requirements::table_policy($this->parameters[0])) return false;
-				if (isset($plan->uses['presence']) && Generic_Requirements::presence($this->parameters[0]->collection_element()) === null) return false;
-			}
-			if ($plan->collection === generic_collection_projection::rows) return Element_Provider::fixed_slot($this->generic_arguments[0]) && in_array(vector_storage_kind::of($this->parameters[0]), [vector_storage_kind::sequence, vector_storage_kind::text_rows], true)
-				&& in_array(generic_collection_layout::of($this->parameters[0]->element_type), [generic_collection_layout::vector, generic_collection_layout::vector_string, generic_collection_layout::sequence], true);
-			if (in_array($plan->collection, [generic_collection_projection::dense, generic_collection_projection::header], true)) {
-				// A local owner has no receiver parameter. Its result binder supplies the heap or inline range.
-				if (Generic_Policy::projected_locals() && (isset($plan->uses['buffer']) || isset($plan->uses['inline-buffer']))
-					&& !in_array(count($this->generic_arguments), $plan->inputs, true)) {
-					if (!Element_Provider::range($this->generic_arguments[$plan->result])) return false;
-				} elseif (!self::vector_operations($this->parameters[0], $plan->uses, $plan->collection === generic_collection_projection::dense)) return false;
-				if ($plan->collection === generic_collection_projection::header) return true;
-			}
-			// Storage-only calls can forward live addresses. Snapshot budgets are checked separately.
-			if ($plan->storage_only) return array_all($actuals, Element_Provider::borrow(...));
-			return Generic_Requirements::copies($actuals, $plan->frame->replacement_snapshots);
-		}
-		// A borrowed container can copy its retained storage without exposing any element.
-		if (!self::collection($this->output) && array_any($actuals, static fn($type): bool => !self::addressable($type))) return false;
-		// An intermediate composed binding may have no independent descriptor at the call boundary.
-		foreach ($plan->value_projections() as $reference) {
-			if ($reference->kind !== generic_projection::storage) continue;
-			$slot = $reference->slot;
-			if (!isset($this->generic_arguments[$slot]) && !in_array($slot, $plan->inputs, true)) return false;
-			$type = Generic_Requirements::source($plan, $this, $reference);
-			if (!self::copy_provider($type)) return false;
-		}
-		return true;
-	}
-
 	/** Only changes to the caller's private convention require new delivery code. */
 	public function publish(?shared_generic_plan $plan, ?symbol_entry $typed_target): bool
 	{
@@ -462,7 +416,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		$receiver = ($fn->parameters[0] ?? null)?->type_def();
 		$vector = count($binders) === 1 && native_index_layout::of($receiver) === native_index_layout::dense && $receiver->collection_element() === $binders[0];
 		// Header observations borrow the receiver. Its element never crosses the call boundary.
-		if (!$vector && !$ordinary) foreach ($arguments as $type) if (!self::addressable($type)) return Generic_Routes::unavailable($fn, 'binding.argument_storage', __METHOD__, __LINE__);
+		if (!$vector && !$ordinary) foreach ($arguments as $type) if (!Generic_Requirements::addressable($type)) return Generic_Routes::unavailable($fn, 'binding.argument_storage', __METHOD__, __LINE__);
 		foreach ($fn->parameters as $i => $p) {
 			if (($p->mode === passing_mode::reference && !($ordinary && $reference && $p->type_def() instanceof generic_parameter_type)
 				&& !($vector && $i === 0) && !($collection && $p->type_def() === $collection)) || $p->effective_default() !== null) return Generic_Routes::unavailable($p, 'binding.parameter_mode', __METHOD__, __LINE__);
@@ -490,10 +444,10 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			$type = $binding->substitute($binders, $input, $symbols, $dependencies);
 			if ($type === null) return Generic_Routes::unavailable($p, 'binding.parameter_substitution', __METHOD__, __LINE__);
 			if ($vector && $i === 0) {
-				if (vector_storage_kind::of($type) === null && !self::addressable($type)) return Generic_Routes::unavailable($p, 'binding.dense_storage', __METHOD__, __LINE__);
-			} elseif (!self::addressable($type) && !($vector && $input === $binders[0] && $p->mode === passing_mode::value
+				if (vector_storage_kind::of($type) === null && !Generic_Requirements::addressable($type)) return Generic_Routes::unavailable($p, 'binding.dense_storage', __METHOD__, __LINE__);
+			} elseif (!Generic_Requirements::addressable($type) && !($vector && $input === $binders[0] && $p->mode === passing_mode::value
 				&& vector_storage_kind::transferable($type))) return Generic_Routes::unavailable($p, 'binding.parameter_storage', __METHOD__, __LINE__);
-			if ($p->mode === passing_mode::value && self::collection($type) && !self::copy_provider($type)
+			if ($p->mode === passing_mode::value && self::collection($type) && !Generic_Requirements::copy_provider($type)
 				&& !($vector && $i > 0 && $input === $binders[0] && $fn->parameters[0]->mode === passing_mode::reference)) return Generic_Routes::unavailable($p, 'binding.collection_copy', __METHOD__, __LINE__);
 			$binding->parameters[] = $type;
 		}
@@ -502,8 +456,8 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			|| ($ordinary && ($result->scalar_kind() === value_kind::boolean || (value_projection::resolve($result) === value_projection::nullable && $result->operand_payload()->signed_word_scalar())));
 		if (!$fixed && !(native_index_layout::of($collection) === native_index_layout::table && $result === $collection->collection_element()) && !$result->signed_word_scalar() && !Generic_Capabilities::symbolic($result)) return Generic_Routes::unavailable($fn, 'binding.result_type', __METHOD__, __LINE__);
 		$output = $binding->substitute($binders, $result, $symbols, $dependencies);
-		if ($output === null || (!$ordinary && !$fixed && !self::addressable($output) && !($vector && $output->scalar_kind() === value_kind::boolean))) return Generic_Routes::unavailable($fn, 'binding.result_storage', __METHOD__, __LINE__);
-		if (self::collection($output) && !self::copy_provider($output) && !($ordinary && Element_Provider::borrow($output))) return Generic_Routes::unavailable($fn, 'binding.result_copy', __METHOD__, __LINE__);
+		if ($output === null || (!$ordinary && !$fixed && !Generic_Requirements::addressable($output) && !($vector && $output->scalar_kind() === value_kind::boolean))) return Generic_Routes::unavailable($fn, 'binding.result_storage', __METHOD__, __LINE__);
+		if (self::collection($output) && !Generic_Requirements::copy_provider($output) && !($ordinary && Element_Provider::borrow($output))) return Generic_Routes::unavailable($fn, 'binding.result_copy', __METHOD__, __LINE__);
 		$binding->output = $output;
 		return $binding;
 	}
@@ -524,18 +478,6 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 	public static function collection(type_definition $type): bool
 	{
 		return $type instanceof dense_storage_type || (native_index_layout::of($type) === native_index_layout::table && $type->supports_standard_projection());
-	}
-
-	/** Borrowed collection addresses are opaque. Preserve specialization outside the qualified providers. */
-	private static function addressable(type_definition $type): bool
-	{
-		return self::copy_provider($type) || (native_index_layout::of($type) === native_index_layout::dense
-			&& native_index_layout::of($type->collection_element()) === native_index_layout::dense && self::copy_provider($type->collection_element()));
-	}
-
-	private static function copy_provider(type_definition $type): bool
-	{
-		return Generic_Capabilities::symbolic($type) || generic_copy::of($type) !== null;
 	}
 }
 
@@ -590,7 +532,7 @@ final class Generic_Functions
 		$owner = $caller->parent;
 		$binding = Generic_Routes::attempt(static fn() => generic_call_binding::bind($family, $origin, $arguments, $symbols, $dependencies), $reason);
 		if ($origin instanceof library_generic) {
-			if (!$binding || ((!$owner->is_symbolic_generic() || $binding->closed()) && !$binding->supplies($origin->shared_plan))) {
+			if (!$binding || ((!$owner->is_symbolic_generic() || $binding->closed()) && !Generic_Requirements::supplies($origin->shared_plan, $binding))) {
 				Generic_Routes::decline($caller, 'import.provider', __METHOD__, __LINE__);
 				throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable descriptor for imported generic ' . $origin->name());
 			}

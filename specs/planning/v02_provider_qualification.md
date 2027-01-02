@@ -34,3 +34,7 @@ A static signal is an inspection lead. It does not by itself establish coupling.
 ## C08.1 Inventory physical qualification at the stage boundary
 
 Expanded signal coverage from 83 to 103 preparation sites. Lowering has 50 and LLVM 2 has 43. The new signals cover generic layout, copy and requirement references. P/generics.php::supplies chooses output layouts and assumes binder zero for a record check. Its bind path mixes substitution and feasibility. P/element_provider.php includes physical geometry. These are review targets. The byte, PagedVector and exact 2048-byte controls passed with the common local checks.
+
+## C08.2 Separate binding grants from physical supply checks
+
+Generic_Requirements::supplies now consumes the settled plan and binding without publishing a plan. The four-field Element control qualifies for a live borrow and declines the missing copy provider. The projected writable and exact-frame controls passed with the common checks. The legacy dual-emitter fixture follows the moved API and was linted only.

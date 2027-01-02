@@ -38,6 +38,8 @@ function reject_requirement(string $source, string $site, string $reason): void
 
 Generic_Policy::select_projected_locals(true);
 $symbols = prepare_requirements(<<<'PHS'
+struct Wide {public int $a; public int $b; public int $c; public int $d;}
+function pass(Wide $a):Wide {return $a;}
 function observe<A>(const A &$a):int where A:Element {return 1;}
 function borrow<A,B>(const A &$a,B $b):B where A:Element,B:Element {return $b;}
 function store<T>(T &$a,T $b):T where T:Element {$a=$b;return $a;}
@@ -53,6 +55,16 @@ if ($observe->inputs !== [0] || Generic_Requirements::ordered($observe) || $obse
 	|| $borrow->inputs !== [0, 1] || $borrow->result !== 1 || $borrow->snapshots
 	|| count($providers) !== 1 || !$providers[0]->matches(1, generic_projection::element)) {
 	throw new \RuntimeException('A borrowed address acquired a descriptor or displaced the result binder');
+}
+
+// A granted Element can be borrowed even when its four fields have no fixed copy descriptor.
+$wide = $symbols->resolve('func:pass')->return_type_def();
+$family = $symbols->entry('func:observe');
+$binding = generic_call_binding::bind($family, $family->declaration(), [$wide]);
+$copy = new shared_generic_plan('observe', [0], 0, false, [], fixed_result: true);
+if (!Generic_Capabilities::supports_element($wide) || !$binding || !Generic_Requirements::supplies($observe, $binding)
+	|| Generic_Requirements::supplies($copy, $binding) || $binding->shared_plan !== null) {
+	throw new \RuntimeException('A semantic grant implied a physical copy or qualification published a plan');
 }
 
 $store = required_plan($symbols, 'store');
