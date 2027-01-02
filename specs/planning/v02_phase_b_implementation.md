@@ -82,11 +82,11 @@ The reviewed Phase B requirements supply the identifiers and source rules. Only 
 | B07.E | Clean up partially evaluated calls and exceptional exits. | Focused pass BP01.4, full qualification pending |
 | B07.F | Preserve the exact borrowed location through its last use. Accept stable borrows and reject invalidation or unresolved safety. | Focused pass BP01.4, full qualification pending |
 | B07.G | Preserve replacement semantics through destructor re-entry. | Focused pass BP01.4, full qualification pending |
-| B08.A | Preserve element semantics through collection access, local storage and return. | Open |
-| B08.B | Check nested collection capabilities recursively. | Open |
-| B08.C | Support nullable payloads over eligible binders across locals, arguments, returns and forwarding. | Open |
-| B08.D | Support checked results over eligible binders with independent success and error states. | Open |
-| B08.E | Require key capabilities independently from value storage. | Open |
+| B08.A | Preserve element semantics through collection access, local storage and return. | Focused pass · carrier_lifetime.py managed Item vector and saved owner |
+| B08.B | Check nested collection capabilities recursively. | Focused pass · carrier_lifetime.py nested vectors |
+| B08.C | Support nullable payloads over eligible binders across locals, arguments, returns and forwarding. | Focused pass · nullable_integer.py seven widths and carrier_edits.py |
+| B08.D | Support checked results over eligible binders with independent success and error states. | Focused pass · checked_generic.py and carrier_lifetime.py |
+| B08.E | Require key capabilities independently from value storage. | Focused pass · controls.py and carrier_inference.py rejected missing HashKey |
 | B09.A | Reuse temporary storage across completed sequential operations. | Open |
 | B09.B | Provide independent storage for simultaneous snapshots. | Open |
 | B09.C | Reuse storage across disjoint lexical scopes after cleanup. | Open |
@@ -166,3 +166,7 @@ Private structural inference moves to BP02.3 alongside the layout witness. Until
 Preparation records each private carrier family once per binder and propagates it with the existing range worklist. Each binding must supply the family and a supported physical layout. Exported owners require an explicit guarantee. This infers no arithmetic, equality, output or key operations. Shared scalar delivery uses the Integer word convention and keeps the presence or error alternative independent. Exact-width locals adapt active values only. Explicit specialization continues to support ordinary managed layouts, while an inferred shared string binding reports the missing layout.
 
 The first two-binder failure arose at whole local initialization. The same prepared extraction now delivers to the indexed binder, including when a relay reverses the order. The narrow nullable control caught a second difference between direct generic bindings and instantiated shared bodies. Both now consume the projected delivery convention. Seven nullable widths, checked relay and take, prior destination on error, narrow signed and unsigned boundaries, selected conversions and lazy inactive arms passed check, build, opt-18 and execution. Private propagation, transitive negative exports, disallowed operations and twelve retained edits passed. Strict inventories and the sixty prior physical signatures agree.
+
+## BP02.4 · Cleanup and retained callers
+
+Both unchanged relay histories matched fresh builds through 7, 8, invalid 200 for int8 and restoration to 7. LLVM verification and Valgrind with all leak kinds treated as errors passed nested vector access (7), pending payload and cancellation (N0NC4294967295CbadFstop7), and managed owner forwarding (FFD7cancel77D7). The held value survived a failed replacement. Missing HashKey remained a source error. SDK export of wrapped generic signatures remains a separate interface limitation. Installed consumer checks remain in BQ.

@@ -2299,7 +2299,7 @@ if(BUILD_TESTING)
   option(SCPP_ON_DEMAND_TESTS "Register exhaustive regression matrices" OFF)
   if(SCPP_ON_DEMAND_TESTS)
     if(TARGET scpp_runtime2_sdk)
-      foreach(check carrier_inference carrier_choices checked_generic nullable_integer carrier_constraints integer_carriers borrows borrow_binders ownership indexed owner_safety boundaries controls traversal traversal_counts)
+      foreach(check carrier_lifetime carrier_edits carrier_inference carrier_choices checked_generic nullable_integer carrier_constraints integer_carriers borrows borrow_binders ownership indexed owner_safety boundaries controls traversal traversal_counts)
         add_test(NAME compiler_phase_b_${check}_matrix_llvm2 COMMAND ${Python3_EXECUTABLE} -B
           ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/phase_b/${check}.py ${runtime2_sdk}/current)
         set_tests_properties(compiler_phase_b_${check}_matrix_llvm2 PROPERTIES LABELS on_demand)
