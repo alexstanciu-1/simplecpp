@@ -7,12 +7,12 @@ require_once __DIR__ . '/requirements.php';
 
 /**
  * Physical slot dimensions are independent of normalized call words and live assignment.
- * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ * Stage 3: reuse settled stride and alignment for inline, descriptor and frame slots.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CONTROL)]
-#[Responsibilities(Responsibility::CONTROL_FLOW)]
-#[MigrationPending('M10')]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
+#[MigrationPending('M02')]
 class lowered_slot_layout
 {
 	/** CONSTANTS */
@@ -80,12 +80,12 @@ class lowered_slot_layout
 
 /**
  * Compare the active scalar in its physical layout, ignoring padding and inactive bytes.
- * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ * Stage 3: compare active payloads using the same presence and value widths for either layout.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CONTROL)]
-#[Responsibilities(Responsibility::CONTROL_FLOW)]
-#[MigrationPending('M10')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 final class lowered_equality
 {
 	public private(set) ?string $carrier;
@@ -109,12 +109,12 @@ final class lowered_equality
 
 /**
  * Unit-owned contracts are indexed by identity before any function body is lowered.
- * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ * Stage 3: intern descriptor dependencies before publishing shared and concrete unit bodies.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CONTROL)]
-#[Responsibilities(Responsibility::CONTROL_FLOW)]
-#[MigrationPending('M10')]
+#[Subject(Subject::INFRASTRUCTURE)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::DESCRIPTORS, Responsibility::RESOURCES)]
+#[MigrationPending('M01')]
 final class structured_unit
 {
 	/** PROPERTIES */
@@ -231,12 +231,12 @@ final class structured_unit
 
 /**
  * Layouts required to publish this concrete record, nested definitions first.
- * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ * Stage 3: publish nested definitions before each applied or concrete record layout.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CONTROL)]
-#[Responsibilities(Responsibility::CONTROL_FLOW)]
-#[MigrationPending('M10')]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M02')]
 final readonly class structured_record_symbol
 {
 	/** @param array<string,lowered_layout> $layouts */
@@ -252,12 +252,12 @@ final readonly class structured_record_symbol
 
 /**
  * The symbol's immutable contract is also the contract referenced by direct calls.
- * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ * Stage 3: share the published call contract with each definition and leave abstract symbols bodyless.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CONTROL)]
-#[Responsibilities(Responsibility::CONTROL_FLOW)]
-#[MigrationPending('M10')]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::SIGNATURES)]
+#[MigrationPending('M05')]
 final class structured_function_symbol
 {
 	public scalar_function $body;
@@ -269,12 +269,12 @@ final class structured_function_symbol
 
 /**
  * A fresh local with a proven reservation. No selected address escapes the loop.
- * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ * Stage 3: keep the reservation proof local to the loop and prevent element addresses from escaping.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CONTROL)]
-#[Responsibilities(Responsibility::CONTROL_FLOW)]
-#[MigrationPending('M10')]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 final class append_window implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $owner, public private(set) scalar_place $index,
@@ -380,12 +380,12 @@ final class structured_for
 
 /**
  * Evaluate the right region only on the edge selected by the left predicate.
- * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ * Stage 3: evaluate the right region only on the prepared short-circuit edge for either operand form.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CONTROL)]
+#[Subject(Subject::EXPRESSIONS)]
 #[Responsibilities(Responsibility::CONTROL_FLOW)]
-#[MigrationPending('M10')]
+#[MigrationPending('M06')]
 final readonly class structured_logical
 {
 	/** @param object[] $left @param object[] $right */
@@ -413,11 +413,11 @@ final readonly class structured_if
 
 /**
  * Continue the selected loop and leave lexical regions in innermost-first order.
- * Stage 3: preserve lexical destinations and branch order for direct and projected values.
+ * Stage 3: unwind intervening regions in order before resuming the selected loop.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::CONTROL)]
-#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::CLEANUP)]
 #[MigrationPending('M10')]
 final readonly class structured_continue
 {

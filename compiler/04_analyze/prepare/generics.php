@@ -8,7 +8,7 @@ require_once __DIR__ . '/generic_routes.php';
 
 /**
  * Symbolic element with only the operations promised by its binder.
- * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ * Stage 3. Expose only binder promises to the same operation checks that admit concrete types.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::GENERICS)]
@@ -146,11 +146,11 @@ final class generic_parameter_type extends type_definition
 
 /**
  * Stable callable slot and private implementation of one requested specialization.
- * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ * Stage 3. Preserve the callable slot across replacement of the specialization body.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::INVALIDATION)]
 #[MigrationPending('M04')]
 final class generic_function_instance
 {
@@ -176,11 +176,11 @@ final class generic_function_instance
 
 /**
  * A closed value can supply storage directly or through its managed element operations.
- * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ * Stage 3. Pass storage capabilities to lowering for direct or managed element selection.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::CAPABILITIES, Responsibility::TYPES)]
 #[MigrationPending('M04')]
 final class generic_storage_provider
 {
@@ -196,11 +196,11 @@ final class generic_storage_provider
 
 /**
  * A direct substitution borrows the family signature. Only a typed target or a record bridge needs a private declaration.
- * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ * Stage 3. Share substituted signatures with ordinary call binding before selecting a physical adapter.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES, Responsibility::CAPABILITIES)]
 #[MigrationPending('M04')]
 final class generic_call_binding implements prepared_call_target, callable_signature
 {
@@ -610,11 +610,11 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 
 /**
  * Own concrete generic instances and prepare only those demanded by current bodies.
- * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ * Stage 3. Schedule demanded instances through ordinary body preparation and retire unreachable bindings.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES, Responsibility::INVALIDATION)]
 #[MigrationPending('M04')]
 final class Generic_Functions
 {
@@ -890,7 +890,7 @@ final class Generic_Functions
 	/** STATIC METHODS */
 	/**
 	 * Check the declaration contract and bind its abstract type argument.
-	 * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+	 * Stage 3. Bind symbolic parameters before checking the template with ordinary signature rules.
 	 */
 	#[Action('settle_template')]
 	#[Consumes(Contract::SOURCE)]
@@ -946,11 +946,11 @@ final class Generic_Functions
 
 /**
  * A field may name an inline argument whose declaration appears later in the layout walk.
- * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ * Stage 3. Check a deferred inline argument after its record layout dependencies settle.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::DECLARATIONS)]
 #[MigrationPending('M04')]
 final class pending_generic_argument
 {
@@ -966,11 +966,11 @@ final class pending_generic_argument
 
 /**
  * Capability admission shared by authored generic functions and value types.
- * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ * Stage 3. Check binder promises against the operation evidence used for concrete types.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::CAPABILITIES, Responsibility::TYPES, Responsibility::DIAGNOSTICS)]
 #[MigrationPending('M04')]
 final class Generic_Capabilities
 {
@@ -1137,11 +1137,11 @@ final class Generic_Capabilities
 
 /**
  * One ordinary callable slot on a particular canonical record specialization.
- * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ * Stage 3. Keep one callable slot per method on each canonical record specialization.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
 #[MigrationPending('M04')]
 final class generic_record_method
 {
@@ -1177,11 +1177,11 @@ final class generic_record_method
 
 /**
  * Prepare receiver-bound methods using the ordinary concrete signature and body workers.
- * Stage 3. Keep binder identities and promises through admission and defer physical providers to lowering.
+ * Stage 3. Reuse ordinary method preparation when refreshing receiver-bound implementations.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES, Responsibility::INVALIDATION)]
 #[MigrationPending('M04')]
 final class Generic_Record_Methods
 {

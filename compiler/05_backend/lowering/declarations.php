@@ -7,11 +7,11 @@ require_once __DIR__ . '/stored_value.php';
 
 /**
  * A target layout observation over a lowered record declaration.
- * Stage 3: reuse settled layouts when binding concrete and descriptor storage.
+ * Stage 3: resolve field observations against the applied layout without evaluating a receiver.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS)]
 #[MigrationPending('M02')]
 final class lowered_layout_query implements lowered_operation
 {
@@ -39,12 +39,12 @@ final class lowered_layout_query implements lowered_operation
 
 /**
  * One authored destructor in the construction order of an aggregate.
- * Stage 3: reuse settled layouts when binding concrete and descriptor storage.
+ * Stage 3: preserve subobject paths and destructor order when composing aggregate cleanup.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
-#[MigrationPending('M02')]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::CLEANUP)]
+#[MigrationPending('M08')]
 final readonly class lowered_subobject_drop
 {
 	/** @param list<string> $path */
@@ -498,12 +498,12 @@ final class lowered_layout
 
 /**
  * Install the selected implementation in the concrete subobject's method slot.
- * Stage 3: reuse settled layouts when binding concrete and descriptor storage.
+ * Stage 3: install the selected method contract at the concrete subobject slot.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
-#[MigrationPending('M02')]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::PROVIDERS)]
+#[MigrationPending('M05')]
 final readonly class lowered_method_binding implements lowered_operation
 {
 	public function __construct(public scalar_place $slot, public scalar_signature $target)
@@ -518,12 +518,12 @@ final readonly class lowered_method_binding implements lowered_operation
 
 /**
  * An initialized definition in exactly one unit. Other units can import its address.
- * Stage 3: reuse settled layouts when binding concrete and descriptor storage.
+ * Stage 3: keep one defining unit and share the same address with importing bodies.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
-#[MigrationPending('M02')]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final class lowered_global
 {
 	/** @param list<int> $words
@@ -558,12 +558,12 @@ final class lowered_global
 
 /**
  * Compute the address of a concrete field without reading its contents.
- * Stage 3: reuse settled layouts when binding concrete and descriptor storage.
+ * Stage 3: form the field address without loading a value or reevaluating the base.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
-#[MigrationPending('M02')]
+#[Subject(Subject::DESTINATIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M07')]
 final readonly class lowered_projection implements lowered_operation
 {
 	public function __construct(public scalar_place $base, public lowered_layout $layout, public int $index, public string $field, public scalar_place $result, public bool $activate = false)
@@ -578,12 +578,12 @@ final readonly class lowered_projection implements lowered_operation
 
 /**
  * Start restricted-union storage in its empty state.
- * Stage 3: reuse settled layouts when binding concrete and descriptor storage.
+ * Stage 3: establish the empty union state before activating any concrete or projected arm.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
-#[MigrationPending('M02')]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::CONSTRUCTION)]
+#[MigrationPending('M08')]
 final class lowered_union_init implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $slot)
@@ -598,12 +598,12 @@ final class lowered_union_init implements lowered_operation
 
 /**
  * Initialize a raw owner field before its enclosing allocation takes responsibility.
- * Stage 3: reuse settled layouts when binding concrete and descriptor storage.
+ * Stage 3: initialize the empty handle before the allocation assumes cleanup responsibility.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
-#[MigrationPending('M02')]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CONSTRUCTION, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final readonly class lowered_empty_field implements lowered_operation
 {
 	public function __construct(public scalar_place $field)
@@ -618,12 +618,12 @@ final readonly class lowered_empty_field implements lowered_operation
 
 /**
  * Published integer case values and reusable helper bodies for one lowering generation.
- * Stage 3: reuse settled layouts when binding concrete and descriptor storage.
+ * Stage 3: reuse case helpers only within the generation that published their values.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
-#[MigrationPending('M02')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::INVALIDATION)]
+#[MigrationPending('M03')]
 final class Lowered_Integer_Enum_Lookup
 {
 	/** @var array<string,lowered_constant> */
@@ -670,11 +670,11 @@ final class Lowered_Integer_Enum_Lookup
 
 /**
  * Operand strategy for a payload slot selected during layout publication.
- * Stage 3: reuse settled layouts when binding concrete and descriptor storage.
+ * Stage 3: retain the selected operand mode when binding an applied case payload.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::ARGUMENTS)]
 #[MigrationPending('M02')]
 enum payload_enum_operand
 {
@@ -686,11 +686,11 @@ enum payload_enum_operand
 
 /**
  * Lowered field and operand contract for one position of a prepared enum case.
- * Stage 3: reuse settled layouts when binding concrete and descriptor storage.
+ * Stage 3: preserve the prepared case position together with its physical field.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
 #[MigrationPending('M02')]
 final class lowered_payload_enum_slot
 {

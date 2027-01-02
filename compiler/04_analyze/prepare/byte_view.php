@@ -91,11 +91,11 @@ final class Scoped_Byte_View
 
 /**
  * Private capability. No registry entry, storage export or writable indexing.
- * Stage 3. Share byte-view scope proofs across concrete and symbolic indexed reads.
+ * Stage 3. Retain read-only indexing and prevent private byte views from escaping their scope.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::OWNERSHIP)]
-#[Responsibilities(Responsibility::BORROWING, Responsibility::CAPABILITIES)]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
 #[MigrationPending('M08')]
 final class runtime_byte_view extends type_definition implements index_read_type
 {
@@ -130,11 +130,11 @@ final class runtime_byte_view extends type_definition implements index_read_type
 
 /**
  * Granted by the runtime build host only. All arguments have exact types.
- * Stage 3. Share byte-view scope proofs across concrete and symbolic indexed reads.
+ * Stage 3. Check exact argument types and host authorization before granting scoped byte access.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::OWNERSHIP)]
-#[Responsibilities(Responsibility::BORROWING, Responsibility::CAPABILITIES)]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES, Responsibility::BORROWING)]
 #[MigrationPending('M08')]
 final class runtime_byte_operation extends runtime_function
 {

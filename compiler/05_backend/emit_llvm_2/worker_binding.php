@@ -7,11 +7,11 @@ require_once __DIR__ . '/worker_host.php';
 
 /**
  * Bind the closed authored worker host unit to qualified host operations.
- * Stage 3 M14 consume the selected worker host operation contracts.
+ * Stage 3 M14 check frame layouts and host signatures before attaching the selected worker bridge.
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::EXECUTION)]
-#[Responsibilities(Responsibility::TARGET, Responsibility::VERIFICATION)]
+#[Responsibilities(Responsibility::VERIFICATION, Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
 #[MigrationPending('M14')]
 final class Llvm2_Worker_Binding
 {

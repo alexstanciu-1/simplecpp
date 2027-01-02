@@ -5,23 +5,29 @@ namespace scpp\compiler;
 
 // Development metadata only. The compiler does not load or inspect these attributes.
 
+/** A single label on a stage declaration or action, instantiated only by development tools. */
+abstract class Stage_Label
+{
+	public private(set) string $value;
+
+	public function __construct(string $value)
+	{
+		$this->value = $value;
+	}
+}
+
 /** Stage owning this declaration. */
 #[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_FUNCTION)]
-final class Stage
+final class Stage extends Stage_Label
 {
 	public const string PREPARATION = 'PREPARATION';
 	public const string LOWERING = 'LOWERING';
 	public const string LLVM_2 = 'LLVM_2';
-
-	/** Retain the source label for development tools. */
-	public function __construct(public private(set) string $value)
-	{
-	}
 }
 
 /** Semantic subject shared across the three stage maps. */
 #[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_FUNCTION)]
-final class Subject
+final class Subject extends Stage_Label
 {
 	public const string INFRASTRUCTURE = 'INFRASTRUCTURE';
 	public const string TYPES = 'TYPES';
@@ -42,11 +48,6 @@ final class Subject
 	public const string CLOSURES = 'CLOSURES';
 	public const string EXECUTION = 'EXECUTION';
 	public const string RUNTIME = 'RUNTIME';
-
-	/** Retain the source label for development tools. */
-	public function __construct(public private(set) string $value)
-	{
-	}
 }
 
 /** Destination responsibilities during the migration. */
@@ -134,42 +135,26 @@ final class Responsibilities
 
 /** Next migration slice for this owner or an individual method. */
 #[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD | \Attribute::TARGET_FUNCTION)]
-final class MigrationPending
+final class MigrationPending extends Stage_Label
 {
-	/** Retain the source label for development tools. */
-	public function __construct(public private(set) string $value)
-	{
-	}
 }
 
 /** Stable action name independent of the current method spelling. */
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_FUNCTION)]
-final class Action
+final class Action extends Stage_Label
 {
-	/** Retain the source label for development tools. */
-	public function __construct(public private(set) string $value)
-	{
-	}
 }
 
 /** Input contract of one action. */
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_FUNCTION)]
-final class Consumes
+final class Consumes extends Stage_Label
 {
-	/** Retain the source label for development tools. */
-	public function __construct(public private(set) string $value)
-	{
-	}
 }
 
 /** Output contract of one action. */
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_FUNCTION)]
-final class Produces
+final class Produces extends Stage_Label
 {
-	/** Retain the source label for development tools. */
-	public function __construct(public private(set) string $value)
-	{
-	}
 }
 
 /** Implementation retained until its replacement is wired. */

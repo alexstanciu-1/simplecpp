@@ -62,12 +62,12 @@ require_once __DIR__ . '/mysqli.php';
 require_once __DIR__ . '/../emit_llvm/structured.php';
 
 /**
- * One renderer per lowered source. No native adapter or fallback renderer.
- * Stage 3 M01 keep unit state here and route ordinary and generic bodies through shared actions.
+ * Assemble one LLVM module from a lowered source unit and its selected target.
+ * Stage 3 M01 keep imports and definitions local to the unit and move residual operation dispatch to subject traits.
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::INFRASTRUCTURE)]
-#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL, Responsibility::ABI)]
+#[Responsibilities(Responsibility::TARGET, Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
 #[MigrationPending('M01')]
 final class Llvm2_Renderer
 {

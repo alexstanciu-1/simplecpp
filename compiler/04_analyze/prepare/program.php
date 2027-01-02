@@ -371,11 +371,11 @@ final class Receiver_Ownership
 
 /**
  * Check the public ABI only after canonical declaration signatures have settled.
- * Stage 3. Validate exported signatures before publishing callable contracts.
+ * Stage 3. Check export eligibility after canonical ordinary and substituted signatures settle.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::FUNCTIONS)]
-#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::DIAGNOSTICS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES, Responsibility::DIAGNOSTICS)]
 #[MigrationPending('M05')]
 final class Library_Exports
 {

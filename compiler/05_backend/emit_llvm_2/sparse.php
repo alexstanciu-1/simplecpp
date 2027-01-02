@@ -5,11 +5,11 @@ namespace scpp\compiler;
 
 /**
  * Proof shared by trusted sparse units of one isolated compilation generation.
- * Stage 3 M12 preserve provider scope checks on all sparse leaf paths.
+ * Stage 3 M12 verify header offsets and row layouts once per generation and retain the exact approved units.
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[Responsibilities(Responsibility::VERIFICATION, Responsibility::ABI)]
 #[MigrationPending('M12')]
 final class llvm2_sparse_scope
 {
@@ -61,11 +61,11 @@ final class llvm2_sparse_scope
 
 /**
  * Checked physical sparse operations for verified source and archive layouts.
- * Stage 3 M12 preserve provider scope checks on all sparse leaf paths.
+ * Stage 3 M12 preserve occupancy and bounds checks when sharing leaf emission across verified sparse layouts.
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[Responsibilities(Responsibility::LLVM_TYPES, Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
 #[MigrationPending('M12')]
 trait Llvm2_Sparse
 {

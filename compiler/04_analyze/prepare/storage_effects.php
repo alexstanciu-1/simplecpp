@@ -26,11 +26,11 @@ enum storage_effect
 
 /**
  * End of the interval for which a selected address must survive.
- * Stage 3. Preserve effect order and observation intervals when unifying alias checks.
+ * Stage 3. Check that the selected address survives through the last required operation.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::STORAGE)]
-#[Responsibilities(Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::EFFECTS)]
 #[MigrationPending('M08')]
 enum storage_interval
 {

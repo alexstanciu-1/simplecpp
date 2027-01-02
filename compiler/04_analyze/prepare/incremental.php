@@ -5,7 +5,7 @@ namespace scpp\compiler;
 
 /**
  * Prepared and reused body counts for one successful preparation pass.
- * Stage 3. Count only completed bodies and preserve pending invalidations through failures.
+ * Stage 3. Report rebuilt and reused bodies only after a successful pass.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::INFRASTRUCTURE)]

@@ -40,12 +40,12 @@ final class lowered_box_plan
 
 /**
  * Private table construction from completed key and value snapshots.
- * Stage 3: retain checked payload access when sharing boxed operations.
+ * Stage 3: construct the private table after evaluating all key and value snapshots.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
-#[MigrationPending('M06')]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M12')]
 final class lowered_inline_keyed_box implements lowered_operation
 {
 	/** @param list<array{scalar_place|int|string,scalar_place}> $entries */
@@ -61,12 +61,12 @@ final class lowered_inline_keyed_box implements lowered_operation
 
 /**
  * One prepared boxed path, with stable key snapshots and private child storage.
- * Stage 3: retain checked payload access when sharing boxed operations.
+ * Stage 3: retain each captured key and child slot through the selected boxed path.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
-#[MigrationPending('M06')]
+#[Subject(Subject::DESTINATIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M07')]
 final class lowered_inline_box_path
 {
 	/**
@@ -81,11 +81,11 @@ final class lowered_inline_box_path
 
 /**
  * Read a required leaf for a calculation or test null and missing for a fallback.
- * Stage 3: retain checked payload access when sharing boxed operations.
+ * Stage 3: distinguish a required leaf read from the missing or null fallback branch.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::STORAGE)]
 #[MigrationPending('M06')]
 final class lowered_inline_box_path_read implements lowered_operation
 {
@@ -102,12 +102,12 @@ final class lowered_inline_box_path_read implements lowered_operation
 
 /**
  * Commit an assignment, checked compound, or append through the current path.
- * Stage 3: retain checked payload access when sharing boxed operations.
+ * Stage 3: commit through the selected path without repeating key evaluation.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
-#[MigrationPending('M06')]
+#[Subject(Subject::ASSIGNMENTS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M07')]
 final class lowered_inline_box_path_store implements lowered_operation
 {
 	public function __construct(public private(set) lowered_inline_box_path $path, public private(set) scalar_place $value,
@@ -123,12 +123,12 @@ final class lowered_inline_box_path_store implements lowered_operation
 
 /**
  * Calculate into private storage with a same-kind write-back.
- * Stage 3: retain checked payload access when sharing boxed operations.
+ * Stage 3: complete the checked calculation in private storage before same-kind write-back.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::CONSTRUCTION)]
-#[MigrationPending('M06')]
+#[Subject(Subject::ASSIGNMENTS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
+#[MigrationPending('M07')]
 final class lowered_inline_box_calculation implements lowered_operation
 {
 	public private(set) scalar_opcode|binary_operator|null $integer;

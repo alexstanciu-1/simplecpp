@@ -42,7 +42,7 @@ final class shared_scratch
 	private ?int $terminal_fields /** uint32 */ = null;
 
 	/** METHODS */
-	/** Stage 3. Retain overlap requirements and move concrete scratch sizing into lowering. */
+	/** Stage 3. Preserve the requested slot count when lowering takes over scratch sizing. */
 	#[Action('reserve_scratch')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]

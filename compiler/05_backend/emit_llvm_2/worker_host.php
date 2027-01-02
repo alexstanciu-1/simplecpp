@@ -12,7 +12,7 @@ require_once __DIR__ . '/target.php';
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::EXECUTION)]
-#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[Responsibilities(Responsibility::TARGET, Responsibility::ABI, Responsibility::LLVM_TYPES, Responsibility::LLVM_INSTRUCTIONS)]
 #[MigrationPending('M14')]
 final class Llvm2_Worker_Host
 {

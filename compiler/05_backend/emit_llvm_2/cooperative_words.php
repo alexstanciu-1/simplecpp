@@ -9,7 +9,7 @@ namespace scpp\compiler;
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::EXECUTION)]
-#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
 #[MigrationPending('M14')]
 trait Llvm2_Cooperative_Words
 {

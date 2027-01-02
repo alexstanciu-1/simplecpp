@@ -124,7 +124,7 @@ final class entry_target
  * Completed entry context, without a second body or function list.
  * Example: return 8; selects this file's private main and the supplied native exit target.
  * The revision check prevents an old handle from observing a later preparation run.
- * Stage 3. Keep completion and readiness facts with their current owner across body reuse.
+ * Stage 3. Check entry readiness on the owning file before exposing its main body.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::INFRASTRUCTURE)]
@@ -165,11 +165,11 @@ final class prepared_entry
 /**
  * Completed compilation inventory and selected entry; facts remain exclusively on its AST nodes.
  * Example: main calls ping from support; files retains both roots, entry selects main.
- * Stage 3. Keep completion and readiness facts with their current owner across body reuse.
+ * Stage 3. Keep the selected entry and file inventory aligned with the completed preparation generation.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::INFRASTRUCTURE)]
-#[Responsibilities(Responsibility::EVALUATION, Responsibility::INVALIDATION)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::INVALIDATION)]
 #[MigrationPending('M01')]
 final class prepared_program
 {
@@ -230,11 +230,11 @@ final class prepared_program
 /**
  * Session-lineage preparation work grouped by source key and deduplicated by body identity; no AST copies or facts.
  * Example: two changed symbols enqueue their shared consumer once; failed preparation leaves it pending.
- * Stage 3. Keep completion and readiness facts with their current owner across body reuse.
+ * Stage 3. Deduplicate pending bodies by identity and acknowledge only successful preparation.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::INFRASTRUCTURE)]
-#[Responsibilities(Responsibility::EVALUATION, Responsibility::INVALIDATION)]
+#[Responsibilities(Responsibility::INVALIDATION)]
 #[MigrationPending('M01')]
 final class preparation_work
 {

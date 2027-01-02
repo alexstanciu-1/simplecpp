@@ -5,7 +5,7 @@ namespace scpp\compiler;
 
 /**
  * Stored-value write checks stop at reference-identity boundaries, never at inline value fields.
- * Stage 3. Apply identical initialization and readonly checks to ordinary and substituted fields.
+ * Stage 3. Trace readonly writes through inline fields and stop at reference-identity boundaries.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::ASSIGNMENTS)]
@@ -41,7 +41,7 @@ final class Readonly_Access
 
 	/**
 	 * Diagnose writes at the source binding that supplies the read-only storage.
-	 * Stage 3. Apply identical initialization and readonly checks to ordinary and substituted fields.
+	 * Stage 3. Diagnose the originating readonly binding for ordinary and substituted writes.
 	 */
 	#[Action('require_writable')]
 	#[Consumes(Contract::SOURCE)]
@@ -96,11 +96,11 @@ final class Readonly_Access
 
 /**
  * Transient presence and readonly initialization of fields owned by the current constructor.
- * Stage 3. Apply identical initialization and readonly checks to ordinary and substituted fields.
+ * Stage 3. Join field initialization states at reachable constructor exits before reporting missing writes.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::ASSIGNMENTS)]
-#[Responsibilities(Responsibility::OWNERSHIP, Responsibility::DIAGNOSTICS)]
+#[Responsibilities(Responsibility::EVALUATION, Responsibility::EFFECTS, Responsibility::DIAGNOSTICS)]
 #[MigrationPending('M07')]
 final class Constructor_Initialization
 {

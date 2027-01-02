@@ -7,12 +7,12 @@ require_once __DIR__ . '/../native/carrier_recipes.php';
 
 /**
  * Selected once from the materialized source, before either backend runs.
- * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ * Stage 3: choose replacement from the captured source before publishing to a live wrapper.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
-#[MigrationPending('M02')]
+#[Subject(Subject::ASSIGNMENTS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::LIFETIME)]
+#[MigrationPending('M07')]
 enum nullable_string_write
 {
 	case clear;
@@ -22,12 +22,12 @@ enum nullable_string_write
 
 /**
  * Preserve the native wrapper and any outstanding borrows across replacement.
- * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ * Stage 3: preserve wrapper identity and outstanding borrows during text replacement.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
-#[MigrationPending('M02')]
+#[Subject(Subject::ASSIGNMENTS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M07')]
 final class lowered_nullable_string_write implements lowered_operation
 {
 	public private(set) nullable_string_write $op;
@@ -244,11 +244,11 @@ enum carrier_storage
 
 /**
  * Physical carrier facts shared by places and signatures. No use-site proofs or AST references.
- * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ * Stage 3: share carrier layout facts between signatures and slots without caching use-site proofs.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
 #[MigrationPending('M02')]
 final class lowered_carrier_descriptor
 {
@@ -290,12 +290,12 @@ final class lowered_carrier_descriptor
 
 /**
  * A borrowed lowering-time view of one evaluation. The surrounding scope owns any temporary.
- * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ * Stage 3: keep the captured operand live through checked extraction on either storage path.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
-#[MigrationPending('M02')]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::LIFETIME)]
+#[MigrationPending('M06')]
 final class lowered_carrier_operand
 {
 	public function __construct(public private(set) ast_expression $source, public private(set) carrier_storage $storage,
@@ -311,12 +311,12 @@ final class lowered_carrier_operand
 
 /**
  * Storage adapters for prepared carrier operations.
- * Stage 3: preserve carrier state and payload layout for applied and direct slots.
+ * Stage 3: apply the prepared state operation consistently to split and managed carriers.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::STORAGE)]
-#[MigrationPending('M02')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M03')]
 trait Lowered_Carriers
 {
 	/** A managed snapshot owns cleanup. A split value is passed directly in the IR. */

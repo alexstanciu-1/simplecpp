@@ -9,7 +9,7 @@ namespace scpp\compiler;
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL, Responsibility::LLVM_INTRINSICS)]
 #[MigrationPending('M12')]
 trait Llvm2_Keys
 {

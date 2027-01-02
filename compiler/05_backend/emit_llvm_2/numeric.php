@@ -5,11 +5,11 @@ namespace scpp\compiler;
 
 /**
  * Checked numeric services on normalized scalar words.
- * Stage 3 M06 share checked arithmetic and extension opcodes across bound widths.
+ * Stage 3 M06 share width restoration and checked arithmetic across ordinary and generic operands.
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::CONVERSIONS)]
-#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_INTRINSICS)]
+#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_INTRINSICS, Responsibility::LLVM_CONTROL)]
 #[MigrationPending('M06')]
 trait Llvm2_Numeric
 {

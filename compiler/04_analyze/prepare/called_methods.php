@@ -5,10 +5,10 @@ namespace scpp\compiler;
 
 /**
  * Interned (authored method, called type) pair. Both symbols survive declaration replacement.
- * Stage 3. Keep one stable target when a generic method binding refreshes its implementation.
+ * Stage 3. Retain the method and called-type symbols when replacing a private static body.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::FUNCTIONS)]
+#[Subject(Subject::CALLS)]
 #[Responsibilities(Responsibility::DECLARATIONS, Responsibility::INVALIDATION)]
 #[MigrationPending('M05')]
 final class called_method_instance implements named_callable_target
@@ -62,7 +62,7 @@ final class called_method_instance implements named_callable_target
 
 /**
  * Coordinator for private static bodies. Reachability starts at authored nonstatic bodies, so unused cycles retire together.
- * Stage 3. Keep one stable target when a generic method binding refreshes its implementation.
+ * Stage 3. Retire unreachable static method cycles only after refreshing caller edges.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::FUNCTIONS)]
@@ -80,11 +80,11 @@ final class Called_Methods
 
 	/**
 	 * Intern the selection and record its caller before any body is materialized.
-	 * Stage 3. Keep one stable target when a generic method binding refreshes its implementation.
+	 * Stage 3. Record each caller against the same interned method and called-type pair.
 	 */
 	#[Action('request_method')]
 	#[Consumes(Contract::SOURCE)]
-	#[Produces(Contract::SEMANTIC_SIGNATURE)]
+	#[Produces(Contract::SEMANTIC_CALL)]
 	public function request(dependency_watcher $caller, symbol_entry $method, symbol_entry $called): called_method_instance
 	{
 		$this->dirty = true;

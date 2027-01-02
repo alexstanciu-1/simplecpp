@@ -5,11 +5,11 @@ namespace scpp\compiler;
 
 /**
  * An authored attribute awaiting the module registration pass.
- * Stage 3. Resolve attribute registrations against published types before checking uses.
+ * Stage 3. Retain the authored application and its source file until module registrations settle.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::DIAGNOSTICS)]
+#[Responsibilities(Responsibility::DECLARATIONS)]
 #[MigrationPending('M02')]
 final class pending_attribute_use
 {
@@ -29,11 +29,11 @@ final class pending_attribute_use
 
 /**
  * Validated attribute target and named field types from the registering record.
- * Stage 3. Resolve attribute registrations against published types before checking uses.
+ * Stage 3. Reuse the registered target and field types when checking named arguments.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::DIAGNOSTICS)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
 #[MigrationPending('M02')]
 final class reflection_attribute_registration
 {
@@ -53,11 +53,11 @@ final class reflection_attribute_registration
 
 /**
  * A model selected by an attribute and the byte offset for ambiguity diagnostics.
- * Stage 3. Resolve attribute registrations against published types before checking uses.
+ * Stage 3. Keep the selected model and source offset together for ambiguity diagnostics.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::TYPES)]
-#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::DIAGNOSTICS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::DIAGNOSTICS)]
 #[MigrationPending('M02')]
 final class reflection_model_match
 {

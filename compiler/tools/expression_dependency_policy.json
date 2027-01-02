@@ -38018,14 +38018,14 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/prepare.php",
+      "file": "compiler/04_analyze/prepare/semantic_requirements.php",
       "category": "producer",
       "reason": "Publish the prepared read or delivery at its original producer, preserving source evaluation order.",
       "contract": "specs/metaprogramming_contract.md",
       "fixture": "compiler/tests/generic_operations/shared_control.py",
       "sites": [
         [
-          "Preparation::publish_input",
+          "Semantic_Requirements::publish_input",
           "typed",
           {
             "ast_expression": 1

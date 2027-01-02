@@ -5,12 +5,12 @@ namespace scpp\compiler;
 
 /**
  * Map a prepared function pointer to its return and positional value or borrow contracts.
- * Stage 3: retain capture modes across ordinary and projected invocations.
+ * Stage 3: bind the same return and borrow modes for direct and projected function pointers.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CLOSURES)]
-#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES, Responsibility::LIFETIME)]
-#[MigrationPending('M13')]
+#[Subject(Subject::FUNCTIONS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::ARGUMENTS)]
+#[MigrationPending('M05')]
 final class Lowered_Callables
 {
 	public const string SYNCHRONOUS_NAMED = 'synchronous-named-callables';
@@ -275,11 +275,11 @@ final class lowered_closure
 
 /**
  * The environment is borrowed for the synchronous call and can be forwarded unchanged.
- * Stage 3: retain capture modes across ordinary and projected invocations.
+ * Stage 3: forward the borrowed environment only within its synchronous lifetime.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::CLOSURES)]
-#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES, Responsibility::LIFETIME)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::LIFETIME)]
 #[MigrationPending('M13')]
 final readonly class lowered_callback_view implements lowered_operation
 {
@@ -295,12 +295,12 @@ final readonly class lowered_callback_view implements lowered_operation
 
 /**
  * Invoke a borrowed callable through its captured frame.
- * Stage 3: retain capture modes across ordinary and projected invocations.
+ * Stage 3: retain the borrowed frame through invocation without acquiring its captures.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CLOSURES)]
-#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::SIGNATURES, Responsibility::LIFETIME)]
-#[MigrationPending('M13')]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::LIFETIME)]
+#[MigrationPending('M09')]
 final readonly class lowered_view_invoke implements lowered_operation
 {
 	public function __construct(public scalar_place $view)

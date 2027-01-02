@@ -3,6 +3,7 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
+require_once __DIR__ . '/semantic_requirements.php';
 require_once __DIR__ . '/regex.php';
 require_once __DIR__ . '/serialization.php';
 require_once __DIR__ . '/runtime_calls.php';
@@ -74,6 +75,7 @@ enum unavailable_storage
 #[MigrationPending('M01')]
 final class Preparation
 {
+	use Semantic_Requirements;
 	use Preparation_Regex;
 	use Preparation_Serialization;
 	use Preparation_Runtime_Calls;
@@ -186,17 +188,6 @@ final class Preparation
 	public function prepare(ast_file_node $file, entry_target $target): prepared_entry
 	{
 		return Program_Preparation::prepare('entry', ['entry' => $file], $target)->entry;
-	}
-
-	/** Publish a settled input once. A missing provider retires only the shared
-	 * candidate. Source checking and the independent lifetime proofs continue. */
-	private function publish_input(ast_expression $value, bool $output = false, bool $delivery = false): void
-	{
-		if (!$this->requirements) return;
-		if ($output) $this->requirements->exclude_worker();
-		if (!Generic_Routes::attempt(fn() => $delivery ? $this->requirements->delivery($value)
-			: $this->requirements->input($value), $this->generic_failure))
-			$this->requirements = null;
 	}
 
 	/** A missing storage convention retires the shared candidate without interrupting source checks.

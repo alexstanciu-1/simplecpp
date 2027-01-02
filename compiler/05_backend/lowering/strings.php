@@ -27,12 +27,12 @@ final class lowered_literal_comparison implements lowered_operation
 
 /**
  * Output one prepared byte string with its explicit length.
- * Stage 3: keep captured text live through ordinary and projected consumption.
+ * Stage 3: pass the explicit byte length through output even when text contains zero bytes.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::LIFETIME)]
-#[MigrationPending('M06')]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M15')]
 final readonly class lowered_output implements lowered_operation
 {
 	public function __construct(public string $bytes)
@@ -47,12 +47,12 @@ final readonly class lowered_output implements lowered_operation
 
 /**
  * Construct string storage from a byte literal.
- * Stage 3: keep captured text live through ordinary and projected consumption.
+ * Stage 3: initialize fresh string storage from the exact literal bytes.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::LIFETIME)]
-#[MigrationPending('M06')]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::CONSTRUCTION)]
+#[MigrationPending('M08')]
 final readonly class lowered_string_init implements lowered_operation
 {
 	public function __construct(public scalar_place $place, public string $bytes)
@@ -67,12 +67,12 @@ final readonly class lowered_string_init implements lowered_operation
 
 /**
  * Construct the executable-relative path string for a prepared PHP source location.
- * Stage 3: keep captured text live through ordinary and projected consumption.
+ * Stage 3: construct the path from the prepared source location using executable-relative storage.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::LIFETIME)]
-#[MigrationPending('M06')]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::CONSTRUCTION)]
+#[MigrationPending('M08')]
 final readonly class lowered_source_path implements lowered_operation
 {
 	public function __construct(public scalar_place $place, public string $path)
@@ -87,11 +87,11 @@ final readonly class lowered_source_path implements lowered_operation
 
 /**
  * A static suffix mutates an owner. Two counted inputs construct fresh storage.
- * Stage 3: keep captured text live through ordinary and projected consumption.
+ * Stage 3: distinguish mutation of a live suffix destination from fresh concatenation.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::LIFETIME)]
+#[Responsibilities(Responsibility::CONSTRUCTION, Responsibility::LIFETIME)]
 #[MigrationPending('M06')]
 final class lowered_string_bytes implements lowered_operation
 {
@@ -109,12 +109,12 @@ final class lowered_string_bytes implements lowered_operation
 
 /**
  * String-to-string operations on resolved places. Only construction starts a new lifetime.
- * Stage 3: keep captured text live through ordinary and projected consumption.
+ * Stage 3: separate operations that begin a string lifetime from updates to live storage.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::LIFETIME)]
-#[MigrationPending('M06')]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M08')]
 enum string_transfer: string
 {
 	case copy = 'copy';
@@ -125,12 +125,12 @@ enum string_transfer: string
 
 /**
  * Transfer binary string contents between two resolved storage locations.
- * Stage 3: keep captured text live through ordinary and projected consumption.
+ * Stage 3: apply the selected copy or move to the already resolved source and target slots.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::LIFETIME)]
-#[MigrationPending('M06')]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::LIFETIME, Responsibility::STORAGE)]
+#[MigrationPending('M08')]
 final readonly class lowered_string_transfer implements lowered_operation
 {
 	public function __construct(public string_transfer $op, public scalar_place $destination, public scalar_place $source)
@@ -145,11 +145,11 @@ final readonly class lowered_string_transfer implements lowered_operation
 
 /**
  * Construct an owned string using the formatter selected during preparation.
- * Stage 3: keep captured text live through ordinary and projected consumption.
+ * Stage 3: construct the owned text through the formatter chosen during preparation.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::LIFETIME)]
+#[Subject(Subject::CONVERSIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::CONSTRUCTION)]
 #[MigrationPending('M06')]
 final readonly class lowered_string_format implements lowered_operation
 {
@@ -165,12 +165,12 @@ final readonly class lowered_string_format implements lowered_operation
 
 /**
  * Reserve the result across its argument evaluation scope. Its lifetime starts on successful return.
- * Stage 3: keep captured text live through ordinary and projected consumption.
+ * Stage 3: reserve the result across argument evaluation and start its lifetime on success.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::LIFETIME)]
-#[MigrationPending('M06')]
+#[Subject(Subject::RETURNS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M11')]
 final readonly class lowered_string_result implements lowered_operation
 {
 	public function __construct(public scalar_place $place)
@@ -185,12 +185,12 @@ final readonly class lowered_string_result implements lowered_operation
 
 /**
  * Read one initialized binary string for output.
- * Stage 3: keep captured text live through ordinary and projected consumption.
+ * Stage 3: keep initialized binary text live through the output call.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::EXPRESSIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::LIFETIME)]
-#[MigrationPending('M06')]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::LIFETIME)]
+#[MigrationPending('M15')]
 final readonly class lowered_string_echo implements lowered_operation
 {
 	public function __construct(public scalar_place $place)

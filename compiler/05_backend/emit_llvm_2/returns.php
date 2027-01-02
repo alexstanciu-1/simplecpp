@@ -5,11 +5,11 @@ namespace scpp\compiler;
 
 /**
  * Physical result of one authored signature. Native entry and foreign services keep their own ABI.
- * Stage 3 M11 share the selected result and failure representation across both conventions.
+ * Stage 3 M11 merge status and payload values at a common exit for ordinary and generic functions.
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::RETURNS)]
-#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_CONTROL)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_TYPES, Responsibility::LLVM_CONTROL, Responsibility::LLVM_INSTRUCTIONS)]
 #[MigrationPending('M11')]
 final class Llvm2_Return
 {
@@ -116,11 +116,11 @@ final class Llvm2_Return
 
 /**
  * Target-owned failure representation. The ordinary cleanup planner selects the actions.
- * Stage 3 M11 share the selected result and failure representation across both conventions.
+ * Stage 3 M11 route ordinary and generic failures through the selected cleanup and handler edges.
  */
 #[Stage(Stage::LLVM_2)]
-#[Subject(Subject::RETURNS)]
-#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_CONTROL)]
+#[Subject(Subject::EXCEPTIONS)]
+#[Responsibilities(Responsibility::LLVM_CONTROL, Responsibility::LLVM_INSTRUCTIONS, Responsibility::ABI)]
 #[MigrationPending('M11')]
 trait Llvm2_Failures
 {

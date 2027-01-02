@@ -19,11 +19,11 @@ require_once __DIR__ . '/projection_binding.php';
 
 /**
  * Scalar instructions produce i64 values. Direct calls can also borrow i64 places.
- * Stage 3: preserve operand roles and failure edges when sharing primitives.
+ * Stage 3: keep one primitive vocabulary and failure classification for concrete and shared instructions.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::OPERATIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION)]
 #[MigrationPending('M03')]
 enum scalar_opcode: string
 {
@@ -226,11 +226,11 @@ enum scalar_opcode: string
 
 /**
  * Register names denote earlier i64 definitions. PHP integers denote immediate i64 values.
- * Stage 3: preserve operand roles and failure edges when sharing primitives.
+ * Stage 3: preserve operand order and explicit call targets when sharing instruction construction.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::OPERATIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::ARGUMENTS)]
 #[MigrationPending('M03')]
 final readonly class scalar_instruction implements lowered_operation
 {
@@ -260,11 +260,11 @@ final readonly class scalar_instruction implements lowered_operation
 
 /**
  * An owned closure stores the static element descriptor beside the captured bytes.
- * Stage 3: retain the capture provider when sharing closure bodies.
+ * Stage 3: keep the element descriptor beside the owned bytes through capture destruction.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::CLOSURES)]
-#[Responsibilities(Responsibility::DESCRIPTORS)]
+#[Responsibilities(Responsibility::DESCRIPTORS, Responsibility::LIFETIME)]
 #[MigrationPending('M13')]
 final class lowered_capture_descriptor implements lowered_operation
 {
@@ -281,12 +281,12 @@ final class lowered_capture_descriptor implements lowered_operation
 
 /**
  * An enclosing arm that must remain active when writing through an earlier projection.
- * Stage 3: preserve operand roles and failure edges when sharing primitives.
+ * Stage 3: retain the selected arm until write-back through a previously projected place.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::OPERATIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
-#[MigrationPending('M03')]
+#[Subject(Subject::DESTINATIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
+#[MigrationPending('M07')]
 final class lowered_union_selection
 {
 	public function __construct(public private(set) scalar_place $active, public private(set) int $member,
@@ -297,11 +297,11 @@ final class lowered_union_selection
 
 /**
  * Local or borrowed i64 storage. Only loads produce values that can be used as arithmetic operands.
- * Stage 3: preserve storage identity across descriptor and direct access.
+ * Stage 3: preserve slot identity, aggregate ancestry and borrow origins across projections.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::STORAGE)]
-#[Responsibilities(Responsibility::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::REPRESENTATIONS)]
 #[MigrationPending('M08')]
 final class scalar_place
 {
@@ -363,12 +363,12 @@ final class scalar_place
 
 /**
  * Snapshot a place at this point in the instruction stream.
- * Stage 3: preserve operand roles and failure edges when sharing primitives.
+ * Stage 3: snapshot direct and projected places at the same evaluation point.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::OPERATIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
-#[MigrationPending('M03')]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M06')]
 final readonly class scalar_load implements lowered_operation
 {
 	public string $result;
@@ -388,12 +388,12 @@ final readonly class scalar_load implements lowered_operation
 
 /**
  * Publish a previously evaluated value to the selected place.
- * Stage 3: preserve operand roles and failure edges when sharing primitives.
+ * Stage 3: write the captured value to the selected place without repeating either evaluation.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::OPERATIONS)]
-#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::PHYSICAL_RESOLUTION)]
-#[MigrationPending('M03')]
+#[Subject(Subject::ASSIGNMENTS)]
+#[Responsibilities(Responsibility::STORAGE)]
+#[MigrationPending('M07')]
 final readonly class scalar_store implements lowered_operation
 {
 	public scalar_place $place;
@@ -413,11 +413,11 @@ final readonly class scalar_store implements lowered_operation
 
 /**
  * The entry boundary returns a native int. Ordinary scalar functions return i64.
- * Stage 3: retain the return convention across projected and ordinary exits.
+ * Stage 3: retain entry, borrow and value conventions when sharing exit lowering.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::RETURNS)]
-#[Responsibilities(Responsibility::CONTROL_FLOW)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::REPRESENTATIONS)]
 #[MigrationPending('M11')]
 enum scalar_return: string
 {
@@ -438,11 +438,11 @@ enum scalar_return: string
 
 /**
  * The callee and its users share the same lowered positional signature.
- * Stage 3: bind concrete and projected values to the same callable contract.
+ * Stage 3: keep caller and callee in agreement on formal modes, descriptors and result storage.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::FUNCTIONS)]
-#[Responsibilities(Responsibility::SIGNATURES)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::ARGUMENTS, Responsibility::DESCRIPTORS)]
 #[MigrationPending('M05')]
 final class scalar_signature
 {
@@ -808,11 +808,11 @@ final class scalar_signature
 
 /**
  * One function with lexical regions, explicit control edges and direct dependencies.
- * Stage 3: publish concrete and projected bodies through Physical_Plan.
+ * Stage 3: expose settled signature, slots and task frame through the same Physical_Plan view.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::FUNCTIONS)]
-#[Responsibilities(Responsibility::STORAGE, Responsibility::CONTROL_FLOW, Responsibility::RESOURCES)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::STORAGE, Responsibility::CONTROL_FLOW, Responsibility::RESOURCES)]
 #[MigrationPending('M05')]
 final class scalar_function implements Physical_Plan
 {

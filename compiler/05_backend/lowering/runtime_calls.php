@@ -9,11 +9,11 @@ require_once __DIR__ . '/collection_algorithms.php';
 
 /**
  * Resolved native passing mode with an already evaluated operand.
- * Stage 3: bind both argument forms to the published runtime convention.
+ * Stage 3: carry each captured operand with its selected native passing mode.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::CALLS)]
-#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::REPRESENTATIONS)]
 #[MigrationPending('M09')]
 final readonly class lowered_runtime_argument
 {
@@ -31,12 +31,12 @@ final readonly class lowered_runtime_argument
 
 /**
  * Operation selected at a published native API boundary.
- * Stage 3: bind both argument forms to the published runtime convention.
+ * Stage 3: bind native access only through the published API operation.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CALLS)]
-#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
-#[MigrationPending('M09')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::PHYSICAL_RESOLUTION)]
+#[MigrationPending('M03')]
 enum native_access
 {
 	case function_call;
@@ -50,12 +50,12 @@ enum native_access
 
 /**
  * Freeze the native adapter recipe while its prepared types are available.
- * Stage 3: bind both argument forms to the published runtime convention.
+ * Stage 3: preserve the selected native recipe after prepared types leave scope.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CALLS)]
-#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
-#[MigrationPending('M09')]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::SIGNATURES)]
+#[MigrationPending('M15')]
 final class lowered_native_adapter
 {
 	/** @var string[] */
@@ -103,12 +103,12 @@ final class lowered_native_adapter
 
 /**
  * Select a checked backing conversion, a nullable lookup or a text projection.
- * Stage 3: bind both argument forms to the published runtime convention.
+ * Stage 3: distinguish checked conversion, nullable lookup and text projection before emission.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CALLS)]
-#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
-#[MigrationPending('M09')]
+#[Subject(Subject::CONVERSIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION)]
+#[MigrationPending('M06')]
 enum enum_case_use
 {
 	case membership;
@@ -120,12 +120,12 @@ enum enum_case_use
 
 /**
  * Settled case constants of a nominal enum at an application-defined helper call.
- * Stage 3: bind both argument forms to the published runtime convention.
+ * Stage 3: bind the same nominal case constants for direct and projected helper calls.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::CALLS)]
-#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
-#[MigrationPending('M09')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M03')]
 final class lowered_enum_cases
 {
 	public private(set) string $name;
@@ -145,11 +145,11 @@ final class lowered_enum_cases
 /**
  * The fixed SDK entry takes the published prefix and a borrowed span of tagged arguments.
  * Retained entries point to caller storage already proven live by preparation.
- * Stage 3: bind both argument forms to the published runtime convention.
+ * Stage 3: keep the tagged span live through the fixed SDK call.
  */
 #[Stage(Stage::LOWERING)]
 #[Subject(Subject::CALLS)]
-#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::PROVIDERS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::LIFETIME)]
 #[MigrationPending('M09')]
 final class lowered_argument_pack
 {

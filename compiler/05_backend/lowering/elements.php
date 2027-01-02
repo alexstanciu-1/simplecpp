@@ -5,12 +5,12 @@ namespace scpp\compiler;
 
 /**
  * Shared physical contract for both targets.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: derive bounds and copy width from the same geometry for concrete and erased slots.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::TYPES)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M02')]
 final class lowered_element_layout extends lowered_slot_layout
 {
 	/** PROPERTIES */
@@ -89,12 +89,12 @@ final class lowered_element_layout extends lowered_slot_layout
 
 /**
  * A synchronous invocation borrows its target and constructs a result on success.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: borrow the callback through invocation and activate the result only on success.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::ARGUMENTS, Responsibility::CONSTRUCTION, Responsibility::LIFETIME)]
+#[MigrationPending('M09')]
 final class lowered_callback_invoke implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $callback, public private(set) scalar_place $input,
@@ -110,12 +110,12 @@ final class lowered_callback_invoke implements lowered_operation
 
 /**
  * Construct empty storage or transfer an independent owner into an inactive destination.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: distinguish empty initialization from relocation into an inactive owner slot.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::OWNERSHIP)]
+#[Responsibilities(Responsibility::CONSTRUCTION, Responsibility::LIFETIME)]
+#[MigrationPending('M08')]
 final class lowered_owner_construct implements lowered_operation
 {
 	/** PROPERTIES */
@@ -152,12 +152,12 @@ final class lowered_owner_construct implements lowered_operation
 
 /**
  * Physical operations available at a symbolic place.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: keep symbolic copy, replacement and integer operations aligned with direct primitives.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M03')]
 enum element_action
 {
 	case copy;
@@ -173,12 +173,12 @@ enum element_action
 
 /**
  * Physical leaves participate in ordinary lexical cleanup and exceptional edges.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: use the resolved binding for failure and cleanup on ordinary and symbolic places.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::DESCRIPTORS, Responsibility::LIFETIME)]
+#[MigrationPending('M03')]
 final class lowered_element implements lowered_operation
 {
 	/** PROPERTIES */
@@ -236,12 +236,12 @@ final class lowered_element implements lowered_operation
 
 /**
  * Publish a fully acquired independent slot through the concrete descriptor.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: consume the independently acquired slot only when committing to the live field.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::ASSIGNMENTS)]
+#[Responsibilities(Responsibility::DESCRIPTORS, Responsibility::LIFETIME)]
+#[MigrationPending('M07')]
 final class lowered_field_commit implements lowered_operation
 {
 	/** PROPERTIES */
@@ -272,12 +272,12 @@ final class lowered_field_commit implements lowered_operation
 
 /**
  * Division uses the ordinary exceptional edge and two evaluated words.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: share the checked division edge for quotient and remainder on evaluated words.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::EXPRESSIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M06')]
 final class integer_quotient implements lowered_operation
 {
 	public function __construct(public private(set) int|string $left, public private(set) int|string $right,
@@ -293,12 +293,12 @@ final class integer_quotient implements lowered_operation
 
 /**
  * Pure bit operations on already materialized words.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: reuse materialized words for the selected nonthrowing bit operation.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::REPRESENTATIONS)]
+#[MigrationPending('M03')]
 final class runtime_word_operation implements lowered_operation
 {
 	/** @param list<int|string> $args */
@@ -314,12 +314,12 @@ final class runtime_word_operation implements lowered_operation
 
 /**
  * Return one word from a live value through its prepared hash or presence provider.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: route hash and presence reads through the bound provider while the slot is live.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M03')]
 final class element_observation implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $input, public private(set) scalar_place $out,
@@ -335,12 +335,12 @@ final class element_observation implements lowered_operation
 
 /**
  * Compare two live physical operands through their common equality provider.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: compare both live operands through the same qualified equality provider.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M03')]
 final class element_comparison implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $left, public private(set) scalar_place $right,
@@ -359,12 +359,12 @@ require_once __DIR__ . '/field_places.php';
 
 /**
  * Deliver open values through the ordinary statement and cleanup paths.
- * Stage 3: bind concrete and projected elements to the same checked access protocol.
+ * Stage 3: share ordinary statement and cleanup paths when delivering open values.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::PROVIDERS, Responsibility::DESCRIPTORS, Responsibility::STORAGE)]
-#[MigrationPending('M12')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::DESCRIPTORS, Responsibility::LIFETIME)]
+#[MigrationPending('M03')]
 trait Lowered_Elements
 {
 	use Lowered_Field_Places;

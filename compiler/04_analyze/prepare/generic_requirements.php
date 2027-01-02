@@ -5,11 +5,11 @@ namespace scpp\compiler;
 
 /**
  * One substituted demand. A writable argument never selects the result representation.
- * Stage 3. Derive projected binder demands from the same resolved operations as concrete uses.
+ * Stage 3. Keep the substituted type and its writable input requirements independent of result delivery.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CAPABILITIES)]
 #[MigrationPending('M04')]
 final class projection_requirement
 {
@@ -23,11 +23,11 @@ final class projection_requirement
 
 /**
  * Derive the ordered private signature from the current graph without caching a partial child.
- * Stage 3. Derive projected binder demands from the same resolved operations as concrete uses.
+ * Stage 3. Resolve substituted requirements in declaration order before lowering assigns private signature slots.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::TYPES)]
 #[MigrationPending('M04')]
 final class Generic_Requirements
 {

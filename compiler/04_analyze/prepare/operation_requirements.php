@@ -67,10 +67,10 @@ final class operation_requirements
 	}
 
 	/** METHODS */
-	/** Stage 3. Collect binder demands from admitted operations without a second semantic traversal. */
-	#[Action('statement_requirements')]
+	/** Stage 3. Count each prepared statement once for the shared body cost estimate. */
+	#[Action('count_statement')]
 	#[Consumes(Contract::SOURCE)]
-	#[Produces(Contract::SEMANTIC_OPERATION)]
+	#[Produces(Contract::SEMANTIC_FACTS)]
 	public function count_statement(): void
 	{
 		++$this->cost;

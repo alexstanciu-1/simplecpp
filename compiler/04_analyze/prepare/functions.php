@@ -325,11 +325,11 @@ trait Preparation_Function_Signatures
 
 /**
  * Owns parameters for source callables.
- * Stage 3. Share default conversion and dependency watches across concrete and symbolic parameters.
+ * Stage 3. Share variadic type checks and default argument conversions across resolved signatures.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::FUNCTIONS)]
-#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::CONVERSIONS, Responsibility::DECLARATIONS)]
 #[MigrationPending('M05')]
 trait Preparation_Function_Parameters
 {
@@ -460,11 +460,11 @@ trait Preparation_Function_Returns
 
 /**
  * Owns bodies for source callables.
- * Stage 3. Schedule concrete and symbolic source bodies from the same settled declaration set.
+ * Stage 3. Keep body preparation local to the defining source and aggregate its diagnostics.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::FUNCTIONS)]
-#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
+#[Responsibilities(Responsibility::EVALUATION, Responsibility::DIAGNOSTICS)]
 #[MigrationPending('M05')]
 trait Preparation_Function_Bodies
 {
@@ -495,11 +495,11 @@ trait Preparation_Function_Bodies
 
 /**
  * Settles function return types before body analysis and resets source-owned facts for sequential reanalysis.
- * Stage 3. Keep the callable API stable while sharing signature checks with generic declarations.
+ * Stage 3. Keep declaration reset separate from signature settlement and body scheduling.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::FUNCTIONS)]
-#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES)]
+#[Responsibilities(Responsibility::DECLARATIONS, Responsibility::TYPES, Responsibility::INVALIDATION)]
 #[MigrationPending('M05')]
 final class Function_Preparation
 {

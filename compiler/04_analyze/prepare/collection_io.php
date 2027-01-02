@@ -5,11 +5,11 @@ namespace scpp\compiler;
 
 /**
  * Native projection kinds, including the field operations in schema 2 SDKs.
- * Stage 3. Separate published collection signatures from concrete transport selection.
+ * Stage 3. Preserve SDK projection identifiers when lowering takes over native transport selection.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::COLLECTIONS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::TYPES)]
+#[Responsibilities(Responsibility::OPERATIONS)]
 #[MigrationPending('M12')]
 enum collection_abi
 {

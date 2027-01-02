@@ -8,11 +8,11 @@ require_once __DIR__ . '/scratch_requirements.php';
 
 /**
  * Physical demands on a shared receiver. The values preserve published call fingerprints.
- * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ * Stage 3. Preserve published receiver fingerprints while lowering selects a collection representation.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[Subject(Subject::COLLECTIONS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES)]
 #[MigrationPending('M04')]
 enum generic_collection_projection: string
 {
@@ -25,11 +25,11 @@ enum generic_collection_projection: string
 
 /**
  * Preserve the original conversion site without keeping its syntax tree alive in callers.
- * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ * Stage 3. Check each substituted integer range at the original conversion site.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[Subject(Subject::CONVERSIONS)]
+#[Responsibilities(Responsibility::CONVERSIONS, Responsibility::DIAGNOSTICS)]
 #[MigrationPending('M04')]
 final class integer_range_requirement
 {
@@ -59,11 +59,11 @@ final class integer_range_requirement
 
 /**
  * Store ordered substitutions independently of the declarations owned by this generation.
- * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ * Stage 3. Forward substitutions in call order without retaining declarations from an older generation.
  */
 #[Stage(Stage::PREPARATION)]
-#[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::OPERATIONS)]
 #[MigrationPending('M04')]
 final class generic_call_edge
 {
@@ -139,11 +139,11 @@ final class generic_call_edge
 
 /**
  * Binders precede composed positions in first-use order.
- * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ * Stage 3. Preserve binder order and transitive demands when moving physical convention selection to lowering.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::CAPABILITIES)]
 #[MigrationPending('M04')]
 final class shared_generic_plan
 {
@@ -473,11 +473,11 @@ final class shared_generic_plan
 
 /**
  * Immutable after selection. No declaration or body references cross generation boundaries.
- * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ * Stage 3. Keep per-unit expansion costs separate from semantic admission of shared calls.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::OPERATIONS)]
 #[MigrationPending('M04')]
 final class generic_visibility
 {
@@ -534,11 +534,11 @@ require_once __DIR__ . '/operation_requirements.php';
 
 /**
  * Build the closed graph of shared algorithms for one preparation generation.
- * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
+ * Stage 3. Settle reachable call edges before publishing shared plans and invalidating changed callers.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::GENERICS)]
-#[Responsibilities(Responsibility::OPERATIONS, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::OPERATIONS, Responsibility::INVALIDATION)]
 #[MigrationPending('M04')]
 final class Shared_Generics
 {

@@ -5,11 +5,11 @@ namespace scpp\compiler;
 
 /**
  * Thread-confined owners and observers share one coallocated control.
- * Stage 3 M08 materialize prepared retain and release schedules from both lowering paths.
+ * Stage 3 M08 emit retain and release steps in lowered order for ordinary and generic owners.
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::OWNERSHIP)]
-#[Responsibilities(Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
+#[Responsibilities(Responsibility::LLVM_TYPES, Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
 #[MigrationPending('M08')]
 trait Llvm2_Ownership
 {

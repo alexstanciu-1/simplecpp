@@ -5,11 +5,11 @@ namespace scpp\compiler;
 
 /**
  * Materialize command-line arguments and environment lookups through the qualified host entry ABI.
- * Stage 3 M05 keep host argument and environment imports separate from authored signatures.
+ * Stage 3 M05 preserve startup byte ownership and unwind partial argument copies on failure.
  */
 #[Stage(Stage::LLVM_2)]
 #[Subject(Subject::FUNCTIONS)]
-#[Responsibilities(Responsibility::ABI, Responsibility::TARGET)]
+#[Responsibilities(Responsibility::ABI, Responsibility::TARGET, Responsibility::LLVM_INSTRUCTIONS, Responsibility::LLVM_CONTROL)]
 #[MigrationPending('M05')]
 trait Llvm2_Entry
 {

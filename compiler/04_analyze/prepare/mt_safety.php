@@ -5,11 +5,11 @@ namespace scpp\compiler;
 
 /**
  * Only a transferred scalar may become a worker value. An isolated aggregate needs a joined borrow.
- * Stage 3. Apply one transfer and isolation policy to ordinary and generic worker captures.
+ * Stage 3. Classify substituted payloads recursively before permitting scalar transfer or a joined borrow.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::EXECUTION)]
-#[Responsibilities(Responsibility::BORROWING, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::TYPES, Responsibility::OWNERSHIP, Responsibility::BORROWING)]
 #[MigrationPending('M14')]
 enum thread_access
 {
@@ -77,11 +77,11 @@ enum thread_access
 
 /**
  * Closed admission rules for operations reachable from a segment worker.
- * Stage 3. Apply one transfer and isolation policy to ordinary and generic worker captures.
+ * Stage 3. Apply worker restrictions to local accesses and expose direct callees for inspection.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::EXECUTION)]
-#[Responsibilities(Responsibility::BORROWING, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::CAPABILITIES, Responsibility::EFFECTS, Responsibility::DIAGNOSTICS)]
 #[MigrationPending('M14')]
 final class Mt_Rules
 {
@@ -172,11 +172,11 @@ final class Mt_Rules
 
 /**
  * Check each reachable body once, including mutually recursive direct helpers.
- * Stage 3. Apply one transfer and isolation policy to ordinary and generic worker captures.
+ * Stage 3. Inspect each reachable worker body once after ordinary and generic callees settle.
  */
 #[Stage(Stage::PREPARATION)]
 #[Subject(Subject::EXECUTION)]
-#[Responsibilities(Responsibility::BORROWING, Responsibility::EFFECTS)]
+#[Responsibilities(Responsibility::EFFECTS, Responsibility::DIAGNOSTICS)]
 #[MigrationPending('M14')]
 final class Mt_Safety
 {

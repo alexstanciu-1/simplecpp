@@ -5,12 +5,12 @@ namespace scpp\compiler;
 
 /**
  * Check allocation identity, or only presence for a cast with a statically compatible target.
- * Stage 3: preserve the retained owner through direct and projected member access.
+ * Stage 3: distinguish presence checks from dynamic identity checks using the prepared cast facts.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::DESTINATIONS)]
-#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
-#[MigrationPending('M07')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M03')]
 final class lowered_object_access implements lowered_operation
 {
 	public private(set) scalar_place $owner;
@@ -34,12 +34,12 @@ final class lowered_object_access implements lowered_operation
 
 /**
  * Obtain the callable in the concrete allocation's interface table.
- * Stage 3: preserve the retained owner through direct and projected member access.
+ * Stage 3: read the selected method contract from the retained allocation's interface table.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::DESTINATIONS)]
-#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
-#[MigrationPending('M07')]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::PROVIDERS)]
+#[MigrationPending('M09')]
 final readonly class lowered_interface_lookup implements lowered_operation
 {
 	public function __construct(public scalar_place $owner, public scalar_signature $contract, public scalar_place $result)
@@ -54,12 +54,12 @@ final readonly class lowered_interface_lookup implements lowered_operation
 
 /**
  * Lower object access using the runtime identities published at allocation.
- * Stage 3: preserve the retained owner through direct and projected member access.
+ * Stage 3: reuse published allocation identities for concrete and projected object views.
  */
 #[Stage(Stage::LOWERING)]
-#[Subject(Subject::DESTINATIONS)]
-#[Responsibilities(Responsibility::STORAGE, Responsibility::LIFETIME)]
-#[MigrationPending('M07')]
+#[Subject(Subject::OPERATIONS)]
+#[Responsibilities(Responsibility::PHYSICAL_RESOLUTION, Responsibility::PROVIDERS)]
+#[MigrationPending('M03')]
 trait Lowered_Object_Views
 {
 	/** Core interface declarations live in the prepared scope without a source unit. */

@@ -588,6 +588,12 @@ if(BUILD_TESTING)
   add_test(NAME compiler_physical_abi COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_abi.php)
   add_test(NAME compiler_physical_descriptors COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_descriptors.php)
   add_test(NAME compiler_physical_resolver COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/physical_resolver.php)
+  add_test(NAME compiler_stage_inventory COMMAND ${Python3_EXECUTABLE} -B
+    ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_stages.py)
+  if(TARGET scpp_runtime2_sdk)
+    add_test(NAME compiler_stage_wiring_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tools/check_stages.py --sdk ${runtime2_sdk}/current)
+  endif()
   add_test(NAME compiler_generic_inventory COMMAND ${Python3_EXECUTABLE} -B
     ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/inventory.py)
   add_test(NAME compiler_element_retirement_inventory COMMAND ${Python3_EXECUTABLE} -B
