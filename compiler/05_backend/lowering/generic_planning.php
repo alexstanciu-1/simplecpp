@@ -142,6 +142,8 @@ final class Shared_Generics
 						if ($child->collection === generic_collection_projection::dense && $edge->arguments !== [$plan->result]) return Generic_Routes::unavailable($origin, 'plan.dense_arguments', __METHOD__, __LINE__);
 						if ($plan->collection !== $child->collection && !($plan->collection === generic_collection_projection::header && $child->collection === generic_collection_projection::dense)) return Generic_Routes::unavailable($origin, 'plan.collection_projection', __METHOD__, __LINE__);
 					}
+					if ($child->specializations && !$plan->forward_specializations($child, $edge, $changed))
+						return Generic_Routes::unavailable($origin, 'plan.adapter_mapping', __METHOD__, __LINE__);
 					if ($plan->forward_ranges($child, $edge)) $changed = true;
 					if ($plan->inherit_contract($child)) $changed = true;
 				}
@@ -152,12 +154,14 @@ final class Shared_Generics
 			Collection_Roles::verify_observation($owner, $pending[$name]->record?->mutates_receiver ?? false);
 		}
 		$root = $pending[$root_name] ?? $this->plans[$root_name];
+		if ($root->specializations && (!$binding instanceof generic_call_binding || $binding->receiver))
+			throw new diagnostic($origin->source(), $origin->byte_start(), 'Unavailable specialized adapter for ' . $origin->name());
 		$root->check_ranges($origin, $binding);
 		if (!$root->record?->temporaries && $binding instanceof generic_call_binding) $binding->clear_temporaries();
 		if ($root->record?->temporaries && (!$binding instanceof generic_call_binding || !$dependencies
 			|| !$binding->bind_temporaries($root->record, $symbols, $dependencies))) return Generic_Routes::unavailable($origin, 'plan.temporary_binding', __METHOD__, __LINE__);
 		if ($binding instanceof ast_function_declaration || $binding?->receiver || ($binding && $root->record
-			&& ($root->record->frames || $root->projected_relay || $root->record->fixed_references || $root->record->temporaries || $root->record->has_members() || Collection_Roles::mask($origin->return_type_def())))) {
+			&& ($root->specializations || $root->record->frames || $root->projected_relay || $root->record->fixed_references || $root->record->temporaries || $root->record->has_members() || Collection_Roles::mask($origin->return_type_def())))) {
 			$context = null;
 			if (!$root->record?->supplies($binding, $root->uses, $context))
 				return Generic_Routes::unavailable($origin, 'plan.record_provider', __METHOD__, __LINE__, $context);

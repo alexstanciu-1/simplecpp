@@ -80,6 +80,8 @@ final class shared_generic_plan
 	public private(set) array $uses = [];
 	/** @var array<string,array> Immediate callee conventions invalidate same-arity member edits. */
 	public private(set) array $callees = [];
+	/** @var array<string,typed_adapter_requirement> Direct then inherited hidden inputs. */
+	public private(set) array $specializations = [];
 
 	/** @var array<int,array<string,carrier_requirement>> Generation-local structural requirements. */
 	public private(set) array $carriers = [];
@@ -219,6 +221,7 @@ final class shared_generic_plan
 			$this->record?->limits, $this->record?->staged_iteration, array_map(static fn($type) => $type->name, $this->record?->temporaries ?? []),
 			$this->frame->replacement_snapshots, $this->record?->fixed_references,
 			...($this->record?->frames ? ['frames'=>$this->record->frames] : []),
+			...($this->specializations ? ['adapters'=>array_keys($this->specializations)] : []),
 			...($this->ordinary_result === null ? [] : ['ordinary_result'=>$this->ordinary_result]),
 			...($this->storage_only ? ['storage_only'=>true] : []),
 			...($this->record?->has_members() ? ['members'=>true] : []),
@@ -231,6 +234,33 @@ final class shared_generic_plan
 		if (isset($edge->arguments[$slot])) return is_int($edge->arguments[$slot]) ? $edge->arguments[$slot] : null;
 		$input = array_search($slot, $this->inputs, true);
 		return $input === false ? null : ($edge->inputs[$input] ?? null);
+	}
+
+	/** @param array<string,typed_adapter_requirement> $specializations */
+	public function bind_specializations(array $specializations): void
+	{
+		$this->specializations = $specializations;
+	}
+
+	public function adapter_index(typed_adapter_requirement $adapter): int /** uint32 */
+	{
+		$index = array_search($adapter->key(), array_keys($this->specializations), true);
+		return $index === false ? throw new \LogicException('Unbound specialized call') : $index;
+	}
+
+	/** A closed call obtains its own targets at its concrete binding. */
+	public function forward_specializations(self $child, generic_call_edge $edge, bool &$changed): bool
+	{
+		if ($edge->closed) return true;
+		foreach ($child->specializations as $requirement) {
+			$mapped = $requirement->forward($edge->arguments);
+			if (!$mapped) return false;
+			$key = $mapped->key();
+			if (isset($this->specializations[$key])) continue;
+			$this->specializations[$key] = $mapped;
+			$changed = true;
+		}
+		return true;
 	}
 
 	public function bind_carriers(body_demands $demands): void

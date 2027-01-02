@@ -194,3 +194,7 @@ Fixed 2064, mixed 3096 and independent 2088 byte programs each passed allocation
 ## BP04.1 · Typed supply
 
 The call binding distinguishes direct definitions from supplied inputs. The requirement stores target identity, transport, arity and ordered binder positions independently of a lowered place. The physical resolver produces the direct or supplied operand. Activation waits for propagation and delivery. The binding test verified reversal, missing substitutions, stable keys and distinct operand roles. Physical resolver tests, shared 4|260, the HashKey denial, signatures and strict scans passed.
+
+## BP04.2 · Propagation and retirement
+
+The existing edge worklist now maps ordered target substitutions into the caller, deduplicates repeated targets and supplies ordinary specialization demands to the existing publication queue. Hidden input keys participate in the convention fingerprint. The binding test verified distinct positions, stable indices and retirement back to the original convention. The physical resolver, prior relay, strict inventories and sixty signatures passed. Source activation follows in BP04.3.

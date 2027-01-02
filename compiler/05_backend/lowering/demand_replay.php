@@ -28,6 +28,7 @@ final class Demand_Replay
 		$summary = null;
 		if ($contract && self::apply($fn, $demands, $contract, $failure))
 			$summary = Generic_Routes::attempt(static fn() => $contract->summary($fn), $failure);
+		$summary?->bind_specializations($contract->specializations);
 		$summary?->bind_carriers($demands);
 		$fn->summarize_generic($summary, $failure);
 	}

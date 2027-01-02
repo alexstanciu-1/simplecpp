@@ -547,7 +547,19 @@ final class Generic_Functions
 				$keys[$key] ??= [$site, $reason];
 				$typed_target = $this->instances[$key]->target;
 			}
-			if ($binding->publish($plan, $typed_target)) $work?->change_source($this->caller_sources[$id]);
+			// Use the ordinary specialization queue so retirement, recursion and edits share the direct-call path.
+			$specializations = [];
+			foreach ($plan?->specializations ?? [] as $adapter) {
+				$child = $symbols->entry('func:' . $adapter->name);
+				$declaration = $child->declaration();
+				if (!$declaration?->physical_specialization)
+					throw new diagnostic($site->source(), $site->byte_start(), 'Unavailable specialized target: ' . $adapter->name);
+				$arguments = array_map(static fn($slot) => $binding->generic_arguments[$slot], $adapter->positions);
+				$key = $this->intern($child, $declaration, $arguments, $symbols, $dependencies);
+				$keys[$key] ??= [$site, null];
+				$specializations[] = $this->instances[$key]->target;
+			}
+			if ($binding->publish($plan, $typed_target, $specializations)) $work?->change_source($this->caller_sources[$id]);
 		}
 		// A deferred binding can select an instance whose shared ABI changes even
 		// when its signature symbol stays stable. Publish only this pass's live calls.

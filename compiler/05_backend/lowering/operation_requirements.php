@@ -48,6 +48,8 @@ final class operation_requirements
 	public private(set) shared_scratch $scratch;
 	/** @var list<generic_call_edge> Ordered substitutions at each prepared call. */
 	public private(set) array $edges = [];
+	/** @var array<string,typed_adapter_requirement> Direct specialized calls in first-use order. */
+	public private(set) array $specializations = [];
 	/** @var list<array{?type_definition,ast_expression}> Null denotes the declaring function's return type. */
 	private array $constants = [];
 	/** @var array<int,array{?type_definition,ast_expression}> First use of each provider. Zero denotes an unsupported transport. */
@@ -89,6 +91,10 @@ final class operation_requirements
 
 	public function call(generic_call_edge $edge): void
 	{
+		if ($edge->adapter) {
+			$this->specializations[$edge->adapter->key()] = $edge->adapter;
+			return;
+		}
 		$this->edges[] = $edge;
 	}
 

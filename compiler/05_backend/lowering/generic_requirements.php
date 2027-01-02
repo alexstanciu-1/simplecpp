@@ -80,6 +80,7 @@ final class generic_call_edge
 	public private(set) array $owner_inputs = [];
 	/** A fully bound free call obtains its own providers, independent of the enclosing binders. */
 	public private(set) bool $closed;
+	public private(set) ?typed_adapter_requirement $adapter;
 	/** @var array<int,type_definition> Concrete integer arguments discharge the callee's range checks locally. */
 	public private(set) array $integers = [];
 	/** @var ?array<int,array<int,integer_range_requirement>> Archive requirements located at this call. */
@@ -96,6 +97,7 @@ final class generic_call_edge
 	public function __construct(ast_call_expression $site, generic_call_binding|ast_function_declaration $call, array $binders, public private(set) bool $collection, public private(set) array $inputs = [], public private(set) bool $same_receiver = false,
 		public private(set) array $tables = [])
 	{
+		$this->adapter = $call instanceof generic_call_binding ? $call->adapter : null;
 		$this->closed = $call instanceof generic_call_binding && $call->closed();
 		$this->binding = Generic_Policy::projected_locals() && $call instanceof generic_call_binding ? $call : null;
 		$this->target = $call instanceof generic_call_binding ? $call->name()

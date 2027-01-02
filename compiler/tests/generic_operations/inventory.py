@@ -133,7 +133,7 @@ static = set()
 for row in rows:
     assert all(value and value.strip() for value in row.values()), row
     assert row['action'] in {'remove', 'generalize', 'preserve', 'investigate'}, row
-    assert re.fullmatch(r'SG(?:0[2-9]|1[0-2])', row['owner']), row
+    assert re.fullmatch(r'(?:SG(?:0[2-9]|1[0-2])|BP04[.][1-4])', row['owner']), row
     file, scope, route, reason = row['file'], row['scope'], row['route'], row['reason']
     key = file, scope, route, reason
     assert key not in decisions, ('duplicate decision', key)
