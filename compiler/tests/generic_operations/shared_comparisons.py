@@ -22,8 +22,9 @@ def definitions(folder, case, *, probe_only=False):
     for path in manifest['sources'].values():
         ir = (generated / path).read_text()
         symbols.extend(re.findall(r'^define [^@\n]+@([^ (]+)\(', ir, re.M))
-    specialized = r'fn_Q_\w+_generic_internal_5_probe_internal_64_[a-f0-9]{64}'
-    counts = (symbols.count('fn_g.probe'), sum(bool(re.fullmatch(specialized, s)) for s in symbols))
+    name = case.function
+    specialized = rf'fn_Q_\w+_generic_internal_{len(name)}_{re.escape(name)}_internal_64_[a-f0-9]{{64}}'
+    counts = (symbols.count('fn_g.' + name), sum(bool(re.fullmatch(specialized, s)) for s in symbols))
     if case.group == 'relay' and symbols.count('fn_g.leaf') != 1:
         raise AssertionError(f'Expected one shared leaf in {symbols}')
     if probe_only:

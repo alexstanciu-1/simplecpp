@@ -5,7 +5,7 @@ import re
 
 @dataclass(frozen=True)
 class Case:
-    """One program. Counts apply to probe alone, excluding helpers and callees."""
+    """One program. Counts apply to the named function alone, excluding helpers and callees."""
 
     group: str
     name: str
@@ -17,13 +17,16 @@ class Case:
     instance: str = 'probe<T=int64>'
     runtime_fault: str | None = None
 
+    function: str = 'probe'
+    specializations: int = 1
+
     @property
     def shared_count(self):
         return int(self.mode == 'shared' and self.reason is None)
 
     @property
     def specialized_count(self):
-        return int(self.mode == 'explicit' and self.reason is None)
+        return self.specializations if self.mode == 'explicit' and self.reason is None else 0
 
 
 @dataclass(frozen=True)
