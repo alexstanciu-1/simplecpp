@@ -72,9 +72,10 @@ trait Preparation_Arguments
 					&& $call instanceof ast_call_expression && $this->prepare_cooperative_argument($call, $function, $index);
 				$this->prepare_argument($argument, $type, $mode, $initializing, $cooperative_argument);
 			}
+			// A terminal operand ends evaluation before conversion or dispatch, even with a substituted signature.
 			if ($argument->completion() === return_behavior::no_continuation && $call instanceof ast_call_expression
 				&& $function instanceof ast_function_declaration && !$function->has_receiver() && $call->receiver === null
-				&& $binding === null && $variadic === null) {
+				&& $variadic === null) {
 				$call->stop_at_argument($index);
 				$conversions[] = value_conversion::identity;
 				continue;

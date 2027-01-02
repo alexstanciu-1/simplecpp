@@ -413,7 +413,7 @@ final class Physical_Storage
 			&& ($element === null || $type->element_type === $element);
 	}
 
-	/** Displace all compact headers before retirement. Maps also carry saved hashes and buckets. */
+	/** Requires initialize() to have validated every compact header, including saved hashes and buckets. */
 	public static function reset_headers(record_type_definition $type, string $values, ?string $keys,
 		type_definition $element, ?type_definition $key): bool
 	{

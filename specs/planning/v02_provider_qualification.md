@@ -58,3 +58,114 @@ Collection_Roles::inline_write requires exact element identity, access and repla
 ## C08.7 Guard provider boundaries and compare ordinary and shared delivery
 
 All nine executions passed with LLVM verification and expected definition counts. The new default case mutates a vector after an unrelated byte argument and checks the caller. The matrix also exercises an independent result binder and a borrowed row with a managed sibling. Stage checks now reject layout, vector adapter and copy classifier decisions in preparation. Using the expanded C08.1 scan, preparation went from 103 to 55 references, lowering stayed at 50 and LLVM 2 stayed at 43. The 48 removed references were in generics.php and element_provider.php.
+
+## C08.8 Independent audits and qualification
+
+A reviewed Element geometry, B reviewed substitution and C reviewed collection
+publication. The reviewers worked across ownership boundaries. The coordinator
+reproduced the failures and integrated the fixes.
+
+### First divergences and repairs
+
+The first dev002 build passed the 159 supported defaults and 31 supplemental
+checks. Its on-demand run passed 55 of 56 matrices. The signatures matrix exposed
+a nullable relay failure and a separate managed relay comparison found an extra
+destructor. Both failures came from consumers that assumed the presence of a
+generic binding implied a particular delivery convention. C08.3 had removed
+the earlier signature filter that routed these calls through a private declaration.
+
+| Source case | First wrong decision | Verified correction |
+| --- | --- | --- |
+| Explicit pick with a string formal and stop() returning never | P/arguments.php required a missing binding before recording the terminal argument | A direct nonvariadic free call stops before conversion regardless of substitution. The later mark and callee body stay silent. |
+| Open relay of a fixed ?int from leaf to probe | L/carriers.php bypassed call dispatch and added a hidden result pointer to a function returning an aggregate | Ordinary forwarding uses the selected callee convention. Both int and byte bindings share one body and print 9 followed by 4, separated by a vertical bar. |
+| Open relay of a fixed managed Message | L/record_values.php copied the call result through an extra temporary | Forward into the destination and preserve the single D0 after the message. |
+
+The nullable call also explains why LLVM verification alone is insufficient.
+Opaque pointer call operands can verify even when caller and callee disagree.
+The executable checks include observed output, definition counts and destructor order.
+
+### Selected implementation excerpts
+
+In P/generics.php both method and function substitution use the same entry.
+
+```php
+return $binding->bind_application($fn, $symbols, $dependencies);
+```
+
+In L/generic_requirements.php only a value input creates this particular
+snapshot demand. Results and operation projections add their own demands.
+
+```php
+if ($slot < 0 || isset($plan->callbacks[$index]) || $parameters[$index]->mode !== passing_mode::value) continue;
+$actuals[$slot] = $binding->parameter_type($index);
+```
+
+In L/carriers.php the ordinary call path decides how to write the selected destination.
+
+```php
+$this->scoped(fn() => $this->call($source, $place));
+```
+
+### Scope and remaining boundaries
+
+- Physical_Storage::reset_headers assumes initialization has qualified every
+  header, including the saved hashes and buckets. Its caller checks this first.
+- Collection access tests cover mismatched owner, element and projection name,
+  plus withdrawal and repair with a retained provider and recollected consumer.
+  A separate local probe queried the same applied type after changing only the
+  provider grant. Both source and SDK profiles observed withdrawal and repair.
+  This does not establish whether an incremental provider-only edit automatically
+  schedules an unchanged consumer for revalidation.
+- The compact signature selector still has first-binder assumptions. The mapped
+  adapter tests exercise physical plans directly. The executable reordered
+  receiver case proves one source composition, without implying arbitrary
+  permutations select the compact convention.
+- Applied callbacks still query adapter availability during substitution. Imported
+  generics query supply at the request. Owner settlement still joins the graph
+  in preparation. Worker replay and paired LLVM transfer encodings are unchanged.
+- The cooperative word-frame pilot is disabled in this SDK. Its suspension
+  conditions were left intact. No library implementation, retired emitter or
+  native compiler port changes are part of this pass.
+
+### Local evidence on the corrected candidate
+
+The 60 signature controls, visit counts and representative Unit LLVM hashes
+matched. Both strict policy checks scanned 529 units and templates. PHP style
+passed for all 20 changed PHP files. Thirteen focused Valgrind checks passed,
+including both terminal argument positions, both repaired relays, alias and
+unwind cases and a cancelled string result. The JSON schema edit fixture and
+five executable JSON controls matched the baseline. The negative field case
+kept its diagnostic. Retained and fresh builds agreed for 10 result, 7 input
+delivery, 11 carrier and 5 mixed Integer edits, plus projection and contract
+recovery. Tests use Runtime 2 and LLVM 2. Metadata-only wrapper tests use the
+source profile because those native adapters are absent from the staged SDK.
+
+### dev002 verification of the corrected candidate
+
+The clean 4,910-file candidate matched manifest digest
+`e9191b77103c7cf8fe857178b742240a0b709fa408a24bdf0d448afed8f61edc`.
+The final evidence in this document was appended after staging. PHP 8.5.12
+and the default Clang preset built the compiler publication and Runtime 2 SDK.
+The supported selection at 24 jobs passed 161/161 defaults in 16.73 seconds
+and 31/31 supplemental checks in 1.78 seconds. The new mapped receiver,
+terminal argument and forwarded carrier defaults took 1.28, 1.40 and 1.32
+seconds respectively. The selection excludes retired runtimes and emitters.
+
+All 56 shared and storage matrices passed in 244.02 seconds. All 18 isolated
+reruns passed in 55.07 seconds. Seven existing checks still exceeded three
+seconds in isolation. Generic policy took 3.74 seconds. Projection effects,
+methods, ensure, generics, loop and roots took 6.54, 6.33, 3.93, 3.69, 4.80
+and 4.13 seconds respectively. No checks moved out of the default suite.
+
+Five preparation-only medians were 0.648, 0.652, 0.658, 0.648 and 0.648 ms.
+Peak process memory was 21,977,192 bytes. These measurements cover the leaf
+and relay fixture.
+
+Line accounting from 4cdd509cd pairs deletions and insertions within each
+zero-context hunk. Tests include CMake and documentation includes inventories.
+
+| Area | Added | Changed | Removed |
+| --- | ---: | ---: | ---: |
+| Compiler and policies | 391 | 49 | 287 |
+| Tests | 204 | 5 | 1 |
+| Documentation | 253 | 223 | 12 |

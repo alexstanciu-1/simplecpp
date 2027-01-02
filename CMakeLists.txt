@@ -770,6 +770,12 @@ if(BUILD_TESTING)
     add_test(NAME compiler_shared_provider_qualification_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_collection_contracts.py
       --sdk ${runtime2_sdk}/current --case second_receiver --mode shared)
+    add_test(NAME compiler_shared_terminal_input_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_input_lifetimes.py
+      --sdk ${runtime2_sdk}/current --case terminal_fixed --mode explicit)
+    add_test(NAME compiler_shared_forwarded_carrier_llvm2 COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_signatures.py
+      --sdk ${runtime2_sdk}/current --case relay_nullable --mode shared)
     add_test(NAME compiler_shared_destinations_llvm2 COMMAND ${Python3_EXECUTABLE} -B
       ${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/generic_operations/shared_destinations.py
       --sdk ${runtime2_sdk}/current --case selected --mode shared)

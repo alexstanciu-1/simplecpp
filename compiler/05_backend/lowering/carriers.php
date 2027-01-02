@@ -995,7 +995,7 @@ trait Lowered_Carriers
 			return $place;
 		}
 		if ($source->has_direct_signature() && $source->implementation() instanceof generic_call_binding && !$source->implementation()->receiver) {
-			$this->scoped(fn() => $this->bound_call($source, $this->published_direct_signature($source), $place));
+			$this->scoped(fn() => $this->call($source, $place));
 			return $place;
 		}
 		if ($lookup instanceof position_lookup_function) {

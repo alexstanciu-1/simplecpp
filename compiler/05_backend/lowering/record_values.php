@@ -411,6 +411,8 @@ trait Lowered_Record_Values
 			|| ($source->has_direct_signature() && ($source instanceof ast_collection_call || $source->runtime_binding() instanceof Collection_IO || $source->runtime_binding() instanceof prepared_collection_scan
 				|| $source->implementation() instanceof library_function
 				|| self::fresh_collection_result($source)
+				|| ($source->implementation() instanceof generic_call_binding && $this->forwards_call($source)
+					&& $this->forwarded_owner($source)?->shared_plan?->ordinary_result !== null)
 				|| ($source->implementation() instanceof ast_function_declaration && !$source->implementation()->returns_reference))))) {
 			if ($this->constructs_record_result($source)) $this->call($source, $slot);
 			else $this->function->store($slot, $this->call($source));

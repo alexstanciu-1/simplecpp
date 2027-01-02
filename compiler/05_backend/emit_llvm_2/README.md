@@ -95,5 +95,6 @@ root. A method marked `Migrated` overrides its owner's pending default only
 for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
 for the initial split, the [C06 audit](../../../specs/planning/v02_final_responsibilities.md)
 for the earlier audit, the [C07 decision inventory](../../../specs/planning/v02_stage_boundaries.md)
-for current boundaries and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the previous boundaries, the [C08 provider review](../../../specs/planning/v02_provider_qualification.md)
+for current qualification and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
 for the cross-stage checks.

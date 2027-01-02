@@ -107,6 +107,12 @@ residual exits in [stage publication](../../tests/stage_publication.php).
 
 ## Binding after substitution
 
+Use the settled input map to locate the collection receiver. Resolve each
+associated type from that receiver. Derive snapshot demands from value
+parameters, results and operation projections. An opaque borrow alone
+does not require a fixed copy. Qualify compact storage independently of
+the source declaration's Element grant.
+
 [Generic_Requirements](generic_requirements.php) qualifies presence,
 table policy, staged replacement and callback adapters after the source
 grant. A late position mapping is published only after every required
@@ -135,5 +141,6 @@ root. A method marked `Migrated` overrides its owner's pending default only
 for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
 for the initial split, the [C06 audit](../../../specs/planning/v02_final_responsibilities.md)
 for the earlier audit, the [C07 decision inventory](../../../specs/planning/v02_stage_boundaries.md)
-for current boundaries and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the previous boundaries, the [C08 provider review](../../../specs/planning/v02_provider_qualification.md)
+for current qualification and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
 for the cross-stage checks.

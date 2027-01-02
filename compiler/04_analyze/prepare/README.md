@@ -80,6 +80,12 @@ from acquiring an independent value. Validate source and installed provider
 signatures before granting access. Retain the declaration dependency when
 an edited provider withdraws or restores a role.
 
+Rebinding a collection replaces both private grants together. A nested
+field write requires scoped access and replacement from the selected owner
+and consumer. Check these through [inline_write](collection_roles.php).
+A terminal argument ends evaluation before conversion or dispatch, including
+when [binding](arguments.php) has already substituted a generic signature.
+
 ## Reachable paths and declaration evidence
 
 [Statements](statements.php) visit each source occurrence once. Add continuing
@@ -123,5 +129,6 @@ root. A method marked `Migrated` overrides its owner's pending default only
 for that action. See the [migration record](../../../specs/planning/v02_compiler_stage_migration.md)
 for the initial split, the [C06 audit](../../../specs/planning/v02_final_responsibilities.md)
 for the earlier audit, the [C07 decision inventory](../../../specs/planning/v02_stage_boundaries.md)
-for current boundaries and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
+for the previous boundaries, the [C08 provider review](../../../specs/planning/v02_provider_qualification.md)
+for current qualification and the [inventory guide](../../../specs/planning/v02_compiler_stage_skeleton.md)
 for the cross-stage checks.

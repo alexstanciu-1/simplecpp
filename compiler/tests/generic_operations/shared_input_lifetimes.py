@@ -75,6 +75,16 @@ def failed_inputs():
 
 
 CASES = (
+    *comparisons('terminal', EFFECTS + 'function stop():never {echo "X"; throw new Exception("stop");}', [
+        Probe('terminal_fixed', 'echo "B";return (int)$z;', 'Xstop'),
+    ], parameters='string $s,T $z', main='''
+        try {probe<int>(stop(),mark(2));} catch(Exception $e) {echo $e->get_message();}
+    '''),
+    *comparisons('terminal', LABEL + 'function stop():never {echo "X"; throw new Exception("stop");}', [
+        Probe('terminal_symbolic', 'echo "B";return (int)$z;', 'SXstop'),
+    ], parameters='string $s,T $z', main='''
+        try {probe<int>(label(),stop());} catch(Exception $e) {echo $e->get_message();}
+    '''),
     *snapshots(),
     *inferred(),
     *comparisons('slot', SLOT, [

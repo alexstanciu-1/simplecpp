@@ -110,7 +110,12 @@ foreach ([true, false, true] as $grant) {
 }
 $other = new type_availability();
 $other->bind_source_collections(['bindings'=>['vector'=>'OtherVector']] + $profile, true);
-if (Collection_Roles::inline_write($integers, type_registry::integer(), $other)
+$different = new type_availability();
+$alternate = $profile;
+$alternate['requirements']['vector']['projection']['values'] = 'other_items';
+$different->bind_source_collections($alternate, true);
+if (Collection_Roles::inline_write($integers, type_registry::integer(), $different)
+	|| Collection_Roles::inline_write($integers, type_registry::integer(), $other)
 	|| Collection_Roles::inline_write($strings, type_registry::integer(), $source)) {
 	throw new \RuntimeException('A different owner or element supplied a projection');
 }
