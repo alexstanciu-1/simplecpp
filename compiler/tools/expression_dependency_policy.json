@@ -24006,13 +24006,6 @@
       "fixture": "compiler/tests/json_native.py",
       "sites": [
         [
-          "Preparation::check_decode_schema",
-          "typed",
-          {
-            "ast_node": 1
-          }
-        ],
-        [
           "Preparation::check_encode_schema",
           "typed",
           {
@@ -31980,14 +31973,6 @@
           "context",
           {
             "parent": 1
-          }
-        ],
-        [
-          "Record_Decode_Publication::publish",
-          "dispatch",
-          {
-            "ast_collection_expression": 1,
-            "ast_string_expression": 1
           }
         ],
         [
@@ -41038,6 +41023,47 @@
           "typed",
           {
             "ast_node": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/serialization.php",
+      "category": "contract",
+      "reason": "Prepare each reachable data record, its null and collection defaults and constructor field origins before layout binding.",
+      "contract": "compiler/04_analyze/prepare/README.md",
+      "fixture": "compiler/tests/decoder_schema_edits.php",
+      "sites": [
+        [
+          "Preparation_Serialization::check_decode_schema",
+          "dispatch",
+          {
+            "ast_collection_expression": 1,
+            "ast_string_expression": 1
+          }
+        ],
+        [
+          "Preparation_Serialization::check_decode_schema",
+          "typed",
+          {
+            "ast_node": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/types/runtime.php",
+      "category": "contract",
+      "reason": "Prepare each reachable data record, its null and collection defaults and constructor field origins before layout binding.",
+      "contract": "compiler/04_analyze/prepare/README.md",
+      "fixture": "compiler/tests/decoder_schema_edits.php",
+      "sites": [
+        [
+          "prepared_decode_field::__construct",
+          "typed",
+          {
+            "ast_collection_expression": 1,
+            "ast_instance_field": 1
           }
         ]
       ]

@@ -66,3 +66,9 @@ A move in a returning arm preserves the other path. A move in a continuing arm c
 Closure entry now binds the environment before replaying its body. The separate per-capture demand is gone. Declaration and substitution use callback_input. Worker helper checks use the bound parameter types and preparation publishes unconditional exclusions for output, handlers and closures. Ordinary segment loans and transitive shared worker guarantees remain distinct.
 
 All nine callback rejection comparisons passed. Worker environment checks, retained effects including added output and repair, capture edits and 17 callable edits (12 verified LLVM units) passed. An omitted-argument comparison initially changed the worker diagnostic. Keeping the ordinary arity restriction on direct traversal restored the original shared diagnostic. Signatures, graph visits and strict inventories passed.
+
+## C06.5 Publish decoder field contracts during semantic preparation
+
+The existing binding now carries prepared_decode_schema entries keyed by record name. Preparation watches each reachable declaration, resolves the nominal reader by scalar capability and folds supported defaults once. Lowering maps those fields to owners, layouts and staging. The existing JSON qualification now exercises retained edits with the installed provider.
+
+Applied and nested defaults, vector defaults, nullable owners and a recursive child produced abc2, abc7true, 7, 7 and 25 on a JSON-enabled Runtime 2 SDK with verified LLVM. An unsupported float field failed during preparation. Five retained edits matched fresh compilation and recovered. Malformed nested input reached the checked carrier failure without a Valgrind error. The standard SDK gates and strict inventories passed.

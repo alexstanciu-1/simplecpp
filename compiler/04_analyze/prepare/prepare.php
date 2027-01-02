@@ -2518,7 +2518,7 @@ final class Preparation
 		$recursive = $immediate = false;
 		$steps = $site->root()->type_availability->json_record_steps();
 		self::check_decode_schema($node->definition, $site, $this->symbols, $this->dependencies, $this->owner, $records,
-			json: true, lists: $lists, nominal_text: $nominal_text !== null);
+			json: true, lists: $lists, nominal_text: $nominal_text !== null, contract: $contract);
 		if ($tree) {
 			$active = $validated = [];
 			self::check_nominal_json_tree($node->definition, $site, $lists, $active, $validated,
@@ -3907,7 +3907,7 @@ final class Preparation
 	/** Scalar inputs supported by the installed nominal text, tree and step readers. */
 	private static function nominal_json_leaf(type_definition $type): bool
 	{
-		return $type->signed_word_scalar() || in_array($type->scalar_kind(), [value_kind::boolean, value_kind::string], true);
+		return self::nominal_json_reader($type) !== null;
 	}
 
 	/** Preserve the archive's origin proof. Streaming readers additionally bind Boolean element storage. */
@@ -4415,56 +4415,6 @@ final class Preparation
 		if ($expression instanceof ast_integer_expression) return true;
 		$local = $expression instanceof ast_name_expression ? $expression->local_binding() : null;
 		return $local && get_class($local) === ast_local_declaration::class && $local->type_def()->signed_word_scalar();
-	}
-
-	/** Watch each reachable schema once, including recursive owner fields. @param record_type_definition[] $records
-	 * @param array<string,structural_collection> $lists */
-	public static function check_decode_schema(record_type_definition $record, ast_node $site, scope $symbols, ?Dependency_Watches $dependencies,
-		dependency_watcher $owner, array &$records /** array<string,record_type_definition> */, bool $json = false,
-		array &$lists /** array<string,structural_collection> */ = [], bool $nominal_text = false): void
-	{
-		if (isset($records[$record->name])) return;
-		$records[$record->name] = $record;
-		$node = $record->declaration;
-		$uses = dependency_use::record_decode->value;
-		if ($json) $uses |= dependency_use::record_json_decode->value | dependency_use::record_result->value;
-		$dependencies?->watch($symbols->entry($node->symbol_key()), $owner, $uses);
-		if ($node->is_abstract || $node->data_constructor === null || $record->constructor() !== null) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'Decoding requires a concrete data record with a generated constructor');
-		}
-		if ($json && !$site->root()->type_availability->allows_structural_input('runtime-json', $record)) {
-			throw new diagnostic($site->source(), $site->byte_start(), 'No installed JSON decoder for ' . $record->diagnostic_name());
-		}
-		$record->require_destruction($site, true);
-		for ($base = $record->base(); $base !== null; $base = $base->base()) {
-			$dependencies?->watch($symbols->entry($base->declaration->symbol_key()), $owner);
-		}
-		foreach ($node->data_constructor->parameters as $field) {
-			$type = $field->storage_type();
-			if ($nominal_text && Collection_Roles::standard($type, Generic_Capabilities::POSITIONAL)
-				&& ($projection = self::structural_collection($type, $site))) {
-				$lists[$type->name] = $projection;
-				$leaf = $projection->element;
-			} else {
-				$leaf = $json ? self::structural_leaf($type, $site, "decoder for $record->name::\$$field->short_name", $lists)
-					: ($type instanceof native_sequence_type ? $type->write_type() : $type);
-			}
-			$nested = !Resolved_Value::allows_absence($leaf) || ($json && $type === $leaf)
-				? (Resolved_Value::shared_payload($leaf) ?? $leaf) : $leaf;
-			if ($nested instanceof record_type_definition) {
-				if ($type === $leaf && !$json) {
-					if (type_registry::RECORD_RESULT_HEADER === null) {
-						throw new diagnostic($site->source(), $site->byte_start(), 'Embedded record decoding requires carrier storage');
-					}
-					$dependencies?->watch($symbols->entry($nested->declaration->symbol_key()), $owner, dependency_use::record_result->value);
-				}
-				self::check_decode_schema($nested, $site, $symbols, $dependencies, $owner, $records, $json, $lists, $nominal_text);
-			}
-			elseif ($leaf->structural_reader() === null
-				&& !($nominal_text && self::nominal_json_leaf($leaf))) {
-				throw new diagnostic($site->source(), $site->byte_start(), ($json ? 'No JSON decoder for ' : 'No structural decoder for ') . $record->name . '::$' . $field->short_name . ' (' . $type->name . ')');
-			}
-		}
 	}
 
 	/** @return array{array<int,true>,array<int,true>} Guaranteed assignments on the false and true edges. */

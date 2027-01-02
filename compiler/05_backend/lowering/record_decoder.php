@@ -173,18 +173,15 @@ final class Record_Decode_Publication
 		return 'json_inputs_r_' . Lowered_Declarations::symbol($type->declaration->name());
 	}
 
-	/**
-	 * Check that the data schema can be staged and construct the field contracts in storage order.
-	 * @param array<string,structural_collection> $lists
-	 * Stage 3: consume the same prepared schema for applied and ordinary records.
-	 */
+	/** Map the checked constructor inputs to physical fields and staging buffers. */
+	#[Migrated('M15')]
 	#[Action('record_decoder')]
 	#[Consumes(Contract::SEMANTIC_TYPE)]
 	#[Produces(Contract::PHYSICAL_TYPE)]
-	public static function publish(record_type_definition $type, Lowered_Declarations $declarations,
-		bool $stage_inputs = false, bool $source_json = false, array $lists /** array<string,structural_collection> */ = [],
-		?json_decoder_contract $contract = null, bool $immediate = false): lowered_record_decoder
+	public static function publish(prepared_decode_schema $schema, Lowered_Declarations $declarations,
+		bool $stage_inputs = false, bool $source_json = false, bool $immediate = false): lowered_record_decoder
 	{
+		$type = $schema->type;
 		$record = $type->declaration;
 		if (!in_array($record->kind, [record_kind::structure, record_kind::class_type], true)
 			|| ($type->base() !== null && !$stage_inputs) || $record->data_constructor === null
@@ -192,21 +189,16 @@ final class Record_Decode_Publication
 		$layouts = [];
 		$layout = $declarations->collect_layout($type, $layouts);
 		$fields = $input_fields = $input_sequences = [];
-		foreach ($record->data_constructor->parameters as $field) {
+		foreach ($schema->fields as $prepared) {
+			$field = $prepared->field;
 			$name = $field->short_name;
 			$owner = $layouts['r_' . Lowered_Declarations::symbol($field->parent->name())] ?? Scalar_Lowering::unsupported($field);
 			if (isset($input_fields[$name])) Scalar_Lowering::unsupported($field);
 			$storage = $owner->fields[$name] ?? Scalar_Lowering::unsupported($field);
-			$input = $field->storage_type();
-			$list = $lists[$input->name] ?? null;
-			$sequence = $list !== null || $input instanceof native_sequence_type;
-			$leaf = $list ? $list->element : ($sequence ? $input->write_type() : $input);
-			$reader = $contract?->nominal_text === null ? $leaf->structural_reader() : match ($leaf) {
-				type_string::instance() => 'read_string',
-				type_bool::instance() => 'read_boolean',
-				type_int64::instance() => 'read_integer',
-				default => null,
-			};
+			$list = $prepared->list;
+			$sequence = $prepared->sequence;
+			$leaf = $prepared->leaf;
+			$reader = $prepared->reader;
 			$record_element = $list && $leaf instanceof record_type_definition
 				? $declarations->collect_layout($leaf, $layouts)->name : ($owner->sequence_elements[$name] ?? null);
 			$owner_record = null;
@@ -219,25 +211,15 @@ final class Record_Decode_Publication
 				$reader = null;
 			} elseif ($leaf instanceof record_type_definition && $sequence && ($list || $storage === 'sequence') && $record_element !== null
 				&& !$layouts[$record_element]->has_raw_owner_members($layouts)
-				&& $field->initializer === null
+				&& $prepared->sequence_default === null && $prepared->default === null
 				&& ((!$layouts[$record_element]->subobject_drops && $leaf->declaration->method('__destruct') === null)
 					|| ($immediate && $list && $layouts[$record_element]->composed_range))) {
 				$reader = null;
 			} elseif ($reader === null || (!$list && !in_array($storage, ['i64', 'bool', 'string', 'vector', 'vector_string'], true))) {
 				Scalar_Lowering::unsupported($field);
 			}
-			$default = $sequence_default = null;
-			$initializer = $field->initializer;
-			if ($immediate && $list && $initializer instanceof ast_collection_expression && $initializer->record_call !== null) {
-				$sequence_default = $initializer;
-			} elseif ($initializer !== null
-				&& !($nullable_owner && $initializer->type_def() === type_null::instance())) {
-				if ($initializer instanceof ast_string_expression && $field->conversion === value_conversion::identity) {
-					$default = $initializer->bytes();
-				} else {
-					$default = $input->evaluate_constant($field->conversion, $initializer);
-					if ($default instanceof constant_evaluation || is_float($default)) Scalar_Lowering::unsupported($field);
-				}
+			if (!$immediate && $prepared->sequence_default !== null) {
+				Scalar_Lowering::unsupported($field);
 			}
 			$buffer = null;
 			if ($list && $source_json)
@@ -251,8 +233,8 @@ final class Record_Decode_Publication
 				}
 			}
 			$fields[] = new lowered_decode_field($name, $storage, $reader, $sequence,
-				$field->required_data_input(), $default, $record_element, $owner_record, $nullable_owner, $list?->values, $buffer,
-				$contract?->sequences[$input::class] ?? null, $sequence_default);
+				$prepared->required, $prepared->default, $record_element, $owner_record, $nullable_owner, $list?->values, $buffer,
+				$prepared->bulk_reader, $prepared->sequence_default);
 			$input_fields[$name] = $storage;
 			if ($record_element !== null) $input_sequences[$name] = $record_element;
 		}

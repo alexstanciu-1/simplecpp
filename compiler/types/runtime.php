@@ -395,13 +395,40 @@ final class json_decoder_contract extends runtime_overloads
 	}
 }
 
-/** Nominal target used both for source typing and its concrete C++ declaration. */
+/** One data constructor input after resolving the reader and missing-field behavior. */
+final class prepared_decode_field
+{
+	public function __construct(public private(set) ast_instance_field $field, public private(set) type_definition $leaf,
+		public private(set) ?structural_collection $list, public private(set) bool $sequence, public private(set) ?string $reader,
+		public private(set) bool $required, public private(set) int|bool|string|null $default /** int64|bool|string|null */,
+		public private(set) ?ast_collection_expression $sequence_default, public private(set) ?string $bulk_reader)
+	{
+	}
+}
+
+/** A reachable schema. Recursive edges refer to the same record through the binding's name index. */
+final class prepared_decode_schema
+{
+	/** @var list<prepared_decode_field> Constructor order includes inherited fields. */
+	public private(set) array $fields = [];
+
+	public function __construct(public private(set) record_type_definition $type)
+	{
+	}
+
+	public function append(prepared_decode_field $field): void
+	{
+		$this->fields[] = $field;
+	}
+}
+
+/** The selected source reader and its validated graph of constructor inputs. */
 final class record_decode_function extends runtime_function
 {
 	public private(set) bool $nominal_sequences;
 
 	/**
-	 * @param array<string,record_type_definition> $schemas
+	 * @param array<string,prepared_decode_schema> $schemas
 	 * @param array<string,structural_collection> $lists
 	 * @param library_function[] $record_steps Selected staged reader operations by name.
 	 */

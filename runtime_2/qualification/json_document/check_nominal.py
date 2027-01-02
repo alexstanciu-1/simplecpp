@@ -508,6 +508,9 @@ def qualify(preview, work, sanitize):
     legacy_selector, prior_selector = selectors
     run(['php8.5', sdk/'publish_json_structural.php'])
     assert (sdk/'runtime_2/json/module.json').read_bytes() == main_pin_before
+    edits = work/'schema-edits'
+    edits.mkdir()
+    run(['php8.5', REPO/'compiler/tests/decoder_schema_edits.php', edits, sdk])
     provider_ir = work/'provider-ir'
     shutil.copytree(sdk/'json-structural-build/library-llvm', provider_ir)
     installed = work/'detached SDK'

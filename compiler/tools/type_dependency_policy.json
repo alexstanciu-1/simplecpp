@@ -19871,22 +19871,6 @@
         {
             "file": "compiler/05_backend/lowering/publication.php",
             "category": "physical",
-            "reason": "Bind the concrete record layout to the published decoder entry.",
-            "contract": "specs/json_module.md",
-            "fixture": "compiler/tests/data_record_codec_native.py",
-            "sites": [
-                [
-                    "Lowering_Publication::native_decoder",
-                    "hint",
-                    {
-                        "record_type_definition": 1
-                    }
-                ]
-            ]
-        },
-        {
-            "file": "compiler/05_backend/lowering/publication.php",
-            "category": "physical",
             "reason": "Publish a constant table adapter with a native integer index and an integer or string result.",
             "contract": "specs/compiler_scalars_v0_2.md",
             "fixture": "compiler/tests/enum_table_native.py",
@@ -19917,27 +19901,10 @@
                 ],
                 [
                     "Record_Decode_Publication::publish",
-                    "hint",
-                    {
-                        "record_type_definition": 1
-                    }
-                ],
-                [
-                    "Record_Decode_Publication::publish",
                     "instanceof",
                     {
                         "record_type_definition": 3,
                         "shared_record_type_definition": 1
-                    }
-                ],
-                [
-                    "Record_Decode_Publication::publish",
-                    "static-call",
-                    {
-                        "type_bool::instance": 1,
-                        "type_int64::instance": 1,
-                        "type_null::instance": 1,
-                        "type_string::instance": 1
                     }
                 ]
             ]
@@ -23107,13 +23074,6 @@
             "fixture": "compiler/tests/json_native.py",
             "sites": [
                 [
-                    "Preparation::check_decode_schema",
-                    "hint",
-                    {
-                        "record_type_definition": 1
-                    }
-                ],
-                [
                     "Preparation::check_encode_schema",
                     "hint",
                     {
@@ -23150,13 +23110,6 @@
             "contract": "specs/json_module.md",
             "fixture": "compiler/tests/json_native.py",
             "sites": [
-                [
-                    "Preparation::check_decode_schema",
-                    "instanceof",
-                    {
-                        "record_type_definition": 1
-                    }
-                ],
                 [
                     "Preparation::check_nominal_json_tree",
                     "instanceof",
@@ -25182,6 +25135,52 @@
                     "instanceof",
                     {
                         "dense_storage_type": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/serialization.php",
+            "category": "declaration",
+            "reason": "Prepare each reachable data record, its null and collection defaults and constructor field origins before layout binding.",
+            "contract": "compiler/04_analyze/prepare/README.md",
+            "fixture": "compiler/tests/decoder_schema_edits.php",
+            "sites": [
+                [
+                    "Preparation_Serialization::check_decode_schema",
+                    "hint",
+                    {
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Preparation_Serialization::check_decode_schema",
+                    "instanceof",
+                    {
+                        "record_type_definition": 1
+                    }
+                ],
+                [
+                    "Preparation_Serialization::check_decode_schema",
+                    "static-call",
+                    {
+                        "type_null::instance": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/types/runtime.php",
+            "category": "declaration",
+            "reason": "Prepare each reachable data record, its null and collection defaults and constructor field origins before layout binding.",
+            "contract": "compiler/04_analyze/prepare/README.md",
+            "fixture": "compiler/tests/decoder_schema_edits.php",
+            "sites": [
+                [
+                    "prepared_decode_schema::__construct",
+                    "hint",
+                    {
+                        "record_type_definition": 1
                     }
                 ]
             ]

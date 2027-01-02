@@ -19,7 +19,9 @@ if ($sdk) {
 }
 $app = "$work/app";
 mkdir($app);
-file_put_contents("$app/module.json", '{"name":"app","entry":"main.phs","general_api":true,"sources":["types.phs","main.phs"]}');
+$module = ['name'=>'app', 'entry'=>'main.phs', 'general_api'=>true, 'sources'=>['types.phs', 'main.phs']];
+if (isset($runtime_modules)) $module['dependencies']['runtime']['modules'] = $runtime_modules;
+file_put_contents("$app/module.json", json_encode($module, JSON_THROW_ON_ERROR));
 $compile = static function (Incremental_Project $project, string $out) use ($app, $sdk, $config, $facts): array {
 	if (!$sdk) return $project->run();
 	$loader = new Library_Build($config, $facts, "$out/dependencies", true, true);

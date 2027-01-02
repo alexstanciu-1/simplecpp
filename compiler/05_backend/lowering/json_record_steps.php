@@ -18,13 +18,12 @@ trait Lowered_Json_Record_Steps
 	{
 		$types = [$binding->target->default_type()->name => $binding->target->default_type()];
 		$schemas = [];
-		foreach ($binding->schemas as $type) {
-			$schemas[$type->name] = Record_Decode_Publication::publish($type, $this->declarations,
-				stage_inputs: $type->declaration->kind === record_kind::class_type, source_json: true,
-				lists: $binding->lists, contract: $binding->contract, immediate: true);
-			foreach ($type->declaration->data_constructor->parameters as $parameter) {
-				$input = $parameter->storage_type();
-				$element = ($binding->lists[$input->name] ?? null)?->element ?? $input;
+		foreach ($binding->schemas as $prepared) {
+			$type = $prepared->type;
+			$schemas[$type->name] = Record_Decode_Publication::publish($prepared, $this->declarations,
+				stage_inputs: $type->declaration->kind === record_kind::class_type, source_json: true, immediate: true);
+			foreach ($prepared->fields as $field) {
+				$element = $field->leaf;
 				if ($element instanceof shared_record_type_definition) $element = $element->payload->required;
 				if ($element instanceof record_type_definition || $element instanceof shared_record_type_definition) {
 					$types[$element->name] = $element;

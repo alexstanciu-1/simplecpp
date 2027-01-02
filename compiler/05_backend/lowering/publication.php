@@ -447,9 +447,9 @@ final class Lowering_Publication
 	}
 
 	/** Lower a native decoder requested through preparation's checked structural schema. */
-	public function native_decoder(record_type_definition $type): lowered_record_decoder
+	public function native_decoder(prepared_decode_schema $schema): lowered_record_decoder
 	{
-		return Record_Decode_Publication::publish($type, $this->layouts);
+		return Record_Decode_Publication::publish($schema, $this->layouts);
 	}
 
 	/**

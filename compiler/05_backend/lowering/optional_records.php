@@ -302,26 +302,27 @@ trait Lowered_Optional_Records
 		}
 		$schemas = $drops = $owned_children = $owner_inputs = $inline_inputs = $factories = [];
 		if ($binding->target->declaration->kind === record_kind::structure) $inline_inputs[$binding->target->name] = true;
-		foreach ($binding->schemas as $type) {
-			foreach ($type->declaration->data_constructor->parameters as $field) {
-				$input = $field->storage_type();
+		foreach ($binding->schemas as $prepared) {
+			$type = $prepared->type;
+			foreach ($prepared->fields as $field) {
+				$input = $field->field->storage_type();
 				if ($input instanceof shared_record_type_definition) {
 					$owned_children[$input->payload->name] = true;
 					$owner_inputs[$type->name] = true;
 				} else {
-					$leaf = isset($binding->lists[$input->name]) ? $binding->lists[$input->name]->element
-						: ($input instanceof native_sequence_type ? $input->write_type() : $input);
-					if (isset($binding->lists[$input->name]) && $leaf instanceof shared_record_type_definition) {
+					$leaf = $field->leaf;
+					if ($field->list && $leaf instanceof shared_record_type_definition) {
 						$owned_children[$leaf->payload->name] = true;
 					} elseif ($leaf instanceof record_type_definition) $inline_inputs[$leaf->name] = true;
 				}
 			}
 		}
 		$root = null;
-		foreach ($binding->schemas as $type) {
+		foreach ($binding->schemas as $prepared) {
+			$type = $prepared->type;
 			$stage = isset($owned_children[$type->name]) || ($type->declaration->kind === record_kind::class_type
 				&& ($type->base() !== null || isset($owner_inputs[$type->name])));
-			$schema = Record_Decode_Publication::publish($type, $this->declarations, $stage, source_json: true, lists: $binding->lists, contract: $binding->contract);
+			$schema = Record_Decode_Publication::publish($prepared, $this->declarations, $stage, source_json: true);
 			$schemas[$schema->layout->name] = $schema;
 			if (isset($owned_children[$type->name])) {
 				$factories[$schema->layout->name] = $this->decoded_owner_factory($type, $schema);
@@ -329,7 +330,7 @@ trait Lowered_Optional_Records
 			if ($stage && isset($inline_inputs[$type->name])) {
 				// An inline use needs the actual struct layout as well as the factory's inputs.
 				$stage = false;
-				$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true, lists: $binding->lists, contract: $binding->contract);
+				$schema = Record_Decode_Publication::publish($prepared, $this->declarations, source_json: true);
 				$schemas[$schema->layout->name] = $schema;
 			}
 			if ($type === $binding->target) $root = $schema;
@@ -354,8 +355,7 @@ trait Lowered_Optional_Records
 		if (!$binding->cursor) $this->requirements?->use_json_structural();
 		$reader = $binding->nominal_text;
 		$type = $binding->target;
-		$schema = Record_Decode_Publication::publish($type, $this->declarations, source_json: true,
-			lists: $binding->lists, contract: $binding->contract);
+		$schema = Record_Decode_Publication::publish($binding->schemas[$type->name], $this->declarations, source_json: true);
 		$input = $binding->cursor ? $this->record_source($source->arguments[0])
 			: $this->string_operand($source->arguments[0], $source->conversion(0));
 		$names = $this->json_schema_vector($reader->parameters[1], array_column($schema->fields, 'name'));
@@ -398,10 +398,10 @@ trait Lowered_Optional_Records
 	{
 		$reader = $binding->nominal_text;
 		$schemas = [];
-		foreach ($binding->schemas as $type) {
-			$schemas[$type->name] = Record_Decode_Publication::publish($type, $this->declarations,
-				stage_inputs: $type->declaration->kind === record_kind::class_type, source_json: true,
-				lists: $binding->lists, contract: $binding->contract);
+		foreach ($binding->schemas as $prepared) {
+			$type = $prepared->type;
+			$schemas[$type->name] = Record_Decode_Publication::publish($prepared, $this->declarations,
+				stage_inputs: $type->declaration->kind === record_kind::class_type, source_json: true);
 		}
 		$names = $defaults = $offsets = [];
 		$descriptors = [count($schemas[$binding->target->name]->fields)];
@@ -448,17 +448,16 @@ trait Lowered_Optional_Records
 		$prefix = 'Q_json_tree_' . bin2hex($this->function->signature->name) . '_' . count($this->function->closures) . '_';
 		$root_shared = $binding->target->default_type() instanceof shared_record_type_definition;
 		$modes = [$binding->target->name => [(int)$root_shared => true]];
-		foreach ($binding->schemas as $type) {
-			foreach ($type->declaration->data_constructor->parameters as $parameter) {
-				$input = $parameter->storage_type();
-				$leaf = ($binding->lists[$input->name] ?? null)?->element ?? $input;
+		foreach ($binding->schemas as $prepared) {
+			foreach ($prepared->fields as $field) {
+				$leaf = $field->leaf;
 				if ($leaf instanceof shared_record_type_definition) $modes[$leaf->payload->name][1] = true;
 				elseif ($leaf instanceof record_type_definition) $modes[$leaf->name][0] = true;
 			}
 		}
 		$entries = $bodies = [];
 		foreach ($modes as $name => $delivery) {
-			$type = $binding->schemas[$name];
+			$type = $binding->schemas[$name]->type;
 			foreach (array_keys($delivery) as $shared) {
 				$output = $shared ? 'shared' : $this->declarations->layout($type, $this->function, true)->name;
 				$entry = new scalar_signature($prefix . count($bodies), ['place', 'place', 'value'], null, true,
