@@ -96,17 +96,14 @@ trait Lowered_Numeric
 			if ($conversion === value_conversion::floating_boolean) $value = $this->function->define(scalar_opcode::bit_and, [$value, PHP_INT_MAX]);
 			return $this->function->define(scalar_opcode::is_zero, [$this->function->define(scalar_opcode::is_zero, [$value])]);
 		}
-		if ($conversion === value_conversion::integer_checked && $this->integer_element($target)) {
-			$this->checked_integer_store($target, $this->function->place('element'), $value);
+		$descriptor = $conversion === value_conversion::integer_checked && $this->integer_element($target)
+			? $this->integer_projection($target) : null;
+		$binding = Physical_Resolver::integer_conversion($conversion, $input, $target, $descriptor);
+		if ($binding) {
+			if (!$binding->descriptor) return $this->apply_integer_width($binding, $binding->primitive, $value);
+			// A successful check preserves the captured word. No reload from the projected slot is necessary.
+			$this->store_checked_binding($binding, $this->function->place('element'), $value);
 			return $value;
-		}
-		if ($conversion === value_conversion::integer_checked && Lowered_Declarations::subword_integer($target)
-			&& $input->integer_fits_int64()) {
-			return $this->integer_instruction(scalar_opcode::checked_integer, $target, $value);
-		}
-		if (in_array($conversion, [value_conversion::floating_integer_checked, value_conversion::floating_integer_proven], true)
-			&& $target->integer_fits_int64()) {
-			return $this->integer_instruction(scalar_opcode::float_to_integer, $target, $value);
 		}
 		if ($input->scalar_kind() === value_kind::floating) $value = new lowered_runtime_argument('float64_bits', $value);
 		$body = $target->lower_scalar_conversion($conversion, 'input', source_type: $input);
@@ -136,6 +133,13 @@ trait Lowered_Numeric
 		?string $storage = null, bool $destination = false): void
 	{
 		$binding = Physical_Resolver::integer_cast(scalar_opcode::checked_integer, $target, $this->integer_projection($target));
+		$this->store_checked_binding($binding, $to, $value, $storage, $destination);
+	}
+
+	/** Conversion temporaries and direct deliveries check the same projected domain. */
+	private function store_checked_binding(physical_integer_binding $binding, scalar_place $to, int|string $value /** int64|string */,
+		?string $storage = null, bool $destination = false): void
+	{
 		$word = $this->function->place();
 		$this->function->store($word, $value);
 		$this->function->instructions[] = new lowered_element($binding->primitive, $to, $word, $binding->descriptor, $destination, storage: $storage);
@@ -325,7 +329,7 @@ trait Lowered_Numeric
 	private function preserve_width(type_definition $type, string $word, ?scalar_place &$normalized = null): string
 	{
 		$descriptor = $this->integer_projection($type);
-		if ($descriptor === null && !Lowered_Declarations::subword_integer($type)) return $word;
+		if (!Physical_Resolver::restores_width($type, $descriptor)) return $word;
 		$binding = Physical_Resolver::integer_cast(scalar_opcode::truncate_integer, $type, $descriptor);
 		return $this->apply_integer_width($binding, $binding->primitive, $word, $normalized);
 	}

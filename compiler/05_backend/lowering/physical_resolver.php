@@ -40,7 +40,7 @@ final class Physical_Resolver
 			if (!$execution->integer_operation($op)) return null;
 			if ($descriptor?->role !== descriptor_role::parameter) throw new \LogicException('Missing Integer execution projection');
 		} elseif ($descriptor || !$execution->integer_fits_int64() || !type_registry::is_numeric_scalar($execution)) return null;
-		$restore = $descriptor !== null || Lowered_Declarations::subword_integer($execution);
+		$restore = self::restores_width($execution, $descriptor);
 		// A projected multiplication and a uint32 product can exceed signed i64 before width restoration.
 		$wrap = $shared_word || $descriptor !== null;
 		$primitive = match ($strategy) {
@@ -61,6 +61,27 @@ final class Physical_Resolver
 		if ($strategy === integer_strategy::shift) $restore = $descriptor !== null && $op === binary_operator::shift_left;
 		return new physical_integer_binding($primitive, $execution, $descriptor,
 			$restore ? self::cast_primitive(scalar_opcode::truncate_integer, $descriptor) : null);
+	}
+
+	/** Arithmetic, unary operations and updates restore the same declared width. */
+	public static function restores_width(type_definition $type, ?lowered_descriptor $descriptor): bool
+	{
+		return $descriptor !== null || Lowered_Declarations::subword_integer($type);
+	}
+
+	/** Resolve a prepared conversion of a captured word. Null leaves conversion to the native adapter. */
+	public static function integer_conversion(int $conversion /** uint16 */, type_definition $input, type_definition $target,
+		?lowered_descriptor $descriptor = null): ?physical_integer_binding
+	{
+		if ($conversion === value_conversion::integer_checked
+			&& ($descriptor || (Lowered_Declarations::subword_integer($target) && $input->integer_fits_int64()))) {
+			return self::integer_cast(scalar_opcode::checked_integer, $target, $descriptor);
+		}
+		if (in_array($conversion, [value_conversion::floating_integer_checked, value_conversion::floating_integer_proven], true)
+			&& $target->integer_fits_int64()) {
+			return self::integer_cast(scalar_opcode::float_to_integer, $target, $descriptor);
+		}
+		return null;
 	}
 
 	/** Restoration discards high bits. A checked conversion must instead fail before any destination write. */

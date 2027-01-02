@@ -75,3 +75,7 @@ Lowering drains newly published bodies before receiver validation and export dem
 ### C01.6 Verify retained convention changes and recovery
 
 Five mixed edits and ten cast edits matched fresh builds. A same-signature body edit re-emitted only its defining file. Introducing an extra descriptor re-emitted both files while preparing just one body. Recovery restored original caller IR. Repeated joins preserve summary identity. At least five distinct mixed modules verified with opt-18. The baseline gate passed.
+
+### C01.7 Resolve checked Integer delivery through physical bindings
+
+The physical resolver now shares width restoration and conversion decisions across fixed and projected delivery. Checked stores retain the captured word. Native adapter fallback remains available for operations outside the word domain. The resolver, six ordinary/shared/explicit mixed cases, five retained edits and the baseline gate passed.

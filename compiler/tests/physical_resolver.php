@@ -174,6 +174,22 @@ if ($checked->primitive !== element_action::checked || $checked->descriptor !== 
 	|| Physical_Resolver::integer(binary_operator::add, $word, shared_word: true)->primitive !== scalar_opcode::wrapping_add) {
 	throw new \RuntimeException('Integer conversion and shared word calculation must retain their own domains');
 }
+// A mixed sum executes at word width. Check only the delivered result against its own destination.
+$fixed = Physical_Resolver::integer_conversion(value_conversion::integer_checked, $word, $short);
+$projected = Physical_Resolver::integer_conversion(value_conversion::integer_checked, $word, $parameter, $second);
+if ($fixed?->primitive !== scalar_opcode::checked_integer || $fixed->bits !== 16 || !$fixed->signed
+	|| $projected?->primitive !== element_action::checked || $projected->descriptor !== $second
+	|| Physical_Resolver::integer_conversion(value_conversion::integer_checked, type_uint64::instance(), $short)
+	|| Physical_Resolver::integer_conversion(value_conversion::floating_integer_checked, type_float64::instance(), $short)?->primitive !== scalar_opcode::float_to_integer
+	|| Physical_Resolver::restores_width($word, null) || !Physical_Resolver::restores_width($parameter, $second)) {
+	throw new \RuntimeException('Integer delivery lost its declared domain or native fallback');
+}
+try {
+	Physical_Resolver::integer_conversion(value_conversion::integer_checked, $word, $short, $second);
+	throw new \RuntimeException('Concrete conversion accepted a foreign binder');
+} catch (\LogicException $error) {
+	if ($error->getMessage() !== 'Invalid integer conversion') throw $error;
+}
 $element = new generic_parameter_type('U', Generic_Capabilities::ELEMENT);
 if (Physical_Resolver::integer(binary_operator::add, $element, $second)
 	|| Physical_Resolver::integer(binary_operator::shift_left, $element, $second)
