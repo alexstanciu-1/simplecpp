@@ -34,6 +34,7 @@ final class Shared_Generics
 	 * Resolve the reachable shared graph before publishing a binding.
 	 * Stage 3. Preserve transitive call obligations while moving physical convention selection into lowering.
 	 */
+	#[Migrated('M04')]
 	#[Action('generic_demand')]
 	#[Consumes(Contract::SEMANTIC_OPERATION)]
 	#[Produces(Contract::PHYSICAL_SIGNATURE)]

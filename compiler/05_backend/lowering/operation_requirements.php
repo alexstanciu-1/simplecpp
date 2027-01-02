@@ -68,6 +68,7 @@ final class operation_requirements
 
 	/** METHODS */
 	/** Stage 3. Count each prepared statement once for the shared body cost estimate. */
+	#[Migrated('M04')]
 	#[Action('count_statement')]
 	#[Consumes(Contract::SEMANTIC_FACTS)]
 	#[Produces(Contract::PHYSICAL_PLAN)]

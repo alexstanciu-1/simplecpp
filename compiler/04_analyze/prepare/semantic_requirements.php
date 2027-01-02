@@ -92,6 +92,7 @@ final class body_demands
 trait Semantic_Requirements
 {
 	/** Preserve the use even when a previous occurrence has no implementation. */
+	#[Migrated('M04')]
 	#[Action('publish_input')]
 	#[Consumes(Contract::SEMANTIC_FACTS)]
 	#[Produces(Contract::SEMANTIC_OPERATION)]

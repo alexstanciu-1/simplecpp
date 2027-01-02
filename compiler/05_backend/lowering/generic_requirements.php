@@ -54,6 +54,7 @@ final class Generic_Requirements
 	 * A free table binds its physical value at position zero, independently of declaration order.
 	 * Stage 3. Derive projected binder demands from the same resolved operations as concrete uses.
 	 */
+	#[Migrated('M04')]
 	#[Action('bind_requirements')]
 	#[Consumes(Contract::PHYSICAL_PLAN)]
 	#[Produces(Contract::PHYSICAL_OPERATION)]

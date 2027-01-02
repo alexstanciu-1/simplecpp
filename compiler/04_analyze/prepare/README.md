@@ -16,12 +16,16 @@ borrow facts on their existing nodes. Preserve separate occurrences even
 when they use the same type. Report invalid source here. A missing physical
 provider is a distinct implementation problem.
 
-[Semantic_Requirements](semantic_requirements.php) is the existing publication
-hook. Ordinary operations already carry node facts. The optional collector
-still records extra shared demands and selects some implementation candidates.
-Lowering binds descriptor order and physical inputs on the selected signature.
-Keep binding identity and the source occurrence together. Never revisit the
-whole body to discover them.
+[Semantic_Requirements](semantic_requirements.php) records the ordered uses
+of symbolic operands during the same visit. Each entry borrows its original
+node. Ordinary bodies need no sequence. Body completion seals the sequence
+and publishes the terminal transfer proof. Invalidation detaches both the
+sequence and its summary. The previous published ABI survives for comparison.
+
+[Program_Preparation](program.php) joins free bodies and method templates
+before asking [lowering](../../05_backend/lowering/generic_planning.php) to
+settle pending demands. Validate authored read-only receiver contracts after
+this join and before requesting exports. Keep installed contracts intact.
 
 ## Before moving a decision
 

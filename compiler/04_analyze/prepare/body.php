@@ -34,6 +34,7 @@ trait Preparation_Body
 	 * Reset one body, reject duplicate locals, and settle its facts and traversal statistics.
 	 * Stage 3. Share body traversal and isolate generic requirement publication from admission.
 	 */
+	#[Migrated('M05')]
 	#[Action('prepare_body')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_FACTS)]

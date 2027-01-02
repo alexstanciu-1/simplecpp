@@ -409,6 +409,7 @@ final class record_projection
 	 * Stage 3. Publish field and binder demands separately from physical record positions.
 	 * @param list<type_definition> $binders
 	 */
+	#[Migrated('M04')]
 	#[Action('record_requirements')]
 	#[Consumes(Contract::SEMANTIC_TYPE)]
 	#[Produces(Contract::PHYSICAL_TYPE)]

@@ -16,6 +16,7 @@ require_once __DIR__ . '/../../04_analyze/prepare/shared_generics.php';
 final class Demand_Replay
 {
 	/** Never bind a stale generation or another declaration's sequence. */
+	#[Migrated('M04')]
 	#[Action('bind_body_demands')]
 	#[Consumes(Contract::SEMANTIC_OPERATION)]
 	#[Produces(Contract::PHYSICAL_SIGNATURE)]

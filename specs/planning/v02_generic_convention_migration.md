@@ -79,3 +79,88 @@ Five mixed edits and ten cast edits matched fresh builds. A same-signature body 
 ### C01.7 Resolve checked Integer delivery through physical bindings
 
 The physical resolver now shares width restoration and conversion decisions across fixed and projected delivery. Checked stores retain the captured word. Native adapter fallback remains available for operations outside the word domain. The resolver, six ordinary/shared/explicit mixed cases, five retained edits and the baseline gate passed.
+
+### C01.8 Validate the stage boundary
+
+The action inventory moved from 32 pending to 24. All 15 M04 actions
+are verified, including the new replay action. M05 still has one unrelated
+action pending. See the [preparation guide](../../compiler/04_analyze/prepare/README.md)
+and [lowering guide](../../compiler/05_backend/lowering/README.md).
+
+#### Decision owners
+
+The previous body worker began a physical candidate before visiting the
+first statement. Semantic producers now publish ordered, borrowed references
+to the existing nodes. Ordinary bodies retain only their existing facts.
+
+```php
+$syntax->settle_preparation($this->statement_visits, $this->expression_visits, $this->name_lookups,
+	$target, $demands);
+if ($generic) $dependencies?->publish_demands($syntax);
+```
+
+The program coordinator joins new bodies and templates. Lowering starts
+a candidate, applies the sealed uses and finalizes a plan or records a
+decline. A separate reachability pass resolves transitive requirements.
+A decline does not authorize implicit specialization. Physical publication
+compares against the previous ABI even after an invalidation.
+
+```php
+if ($contract && self::apply($fn, $demands, $contract, $failure))
+	$summary = Generic_Routes::attempt(static fn() => $contract->summary($fn), $failure);
+$fn->summarize_generic($summary, $failure);
+```
+
+Binding and interned-header eligibility still consult parameter modes,
+receiver contracts and provider availability. Installed plans already
+carry their convention. Existing candidate heuristics still distinguish
+compact, collection and projected signatures. This pass changes when
+authored conventions settle and who settles them. It does not search
+every possible convention or expand source capabilities. The cost of the
+new sequence is two parallel lists proportional to symbolic uses plus
+one optional terminal proof. No second whole-body walk was added.
+
+#### Verification
+
+The 60 physical signatures and 12 inferred Unit LLVM module hashes matched
+the starting branch. The integrated checkout passed prepared access,
+physical ABI, resolver and physical qualification checks. Both strict
+dependency scans passed across 516 PHP units and templates. The inventories
+cover 256 static decisions, 174 route reasons and 1,791 live contract sites.
+The staged compiler wired 3,484 declarations and methods.
+
+The first default run found a test assuming unqualified source names.
+The mixed edit fixture now derives both identities from the published entry
+and checks the exact set of re-emitted sources. It passed with both
+`main.phs` and `app/main.phs`. The 4,870 staged inputs matched by SHA-256
+after that repair and before final documentation changes.
+
+On dev002 all 16 supplementary checks passed in 1.59 seconds and all 52
+on-demand shared and storage tests passed in 227.51 seconds. Five fresh
+preparation probes reported medians of 0.643–0.661 ms and a process peak
+of 21,709,072 bytes. These measurements include frontend collection and
+publication for a small relay. They do not measure retained builds or
+end-to-end performance. The prior M15 runs recorded 0.631–0.645 ms and
+21,663,680 bytes. No performance gain is claimed.
+
+All 19 initial slow defaults passed in isolation. Seven remained above
+three seconds, the same suites as M15. Generic policy took 3.73 seconds,
+projection effects 6.60, methods 6.35, ensure 3.89, generics 3.70,
+loop 4.80 and roots 4.10. No thresholds or suite membership changed
+for these tests.
+
+The final 24-job rerun passed all 152 Runtime 2 SDK defaults in 13.81
+seconds. Two additional tests crossing three seconds under load passed
+individually in 1.42 and 1.87 seconds. This scope excludes retired
+backends and unrelated repository targets.
+
+#### Changes since ce185f387
+
+Paired lines within zero-context hunks count as changes. Documentation
+includes both inventories and their refreshed locations.
+
+| Area | Added | Changed | Removed |
+|---|---:|---:|---:|
+| Compiler and tooling | 848 | 208 | 393 |
+| Tests and registration | 176 | 19 | 0 |
+| Documentation and inventories | 287 | 1,330 | 2 |

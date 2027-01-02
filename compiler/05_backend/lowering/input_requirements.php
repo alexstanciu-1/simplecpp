@@ -14,6 +14,7 @@ namespace scpp\compiler;
 trait Input_Requirements
 {
 	/** Stage 3. Bind ordered operand uses to physical inputs and snapshots. */
+	#[Migrated('M04')]
 	#[Action('input_requirements')]
 	#[Consumes(Contract::SEMANTIC_VALUE)]
 	#[Produces(Contract::PHYSICAL_VALUE)]

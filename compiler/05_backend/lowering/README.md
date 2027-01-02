@@ -17,6 +17,14 @@ justified omissions, and keep hidden parameters separate. An omitted place
 never cancels evaluation or cleanup. Reuse the same action for ordinary and
 shared operations with either known layout or descriptor evidence.
 
+[Shared_Generics](generic_planning.php) settles changed symbolic bodies
+at the preparation join. [Demand_Replay](demand_replay.php) consumes the
+sealed sequence once, including lexical boundaries. A declined convention
+also completes that attempt. Never repeat binding to discover dependencies.
+Use the separate graph pass for transitive obligations, exports and changed
+caller contracts. Consult [Physical_Resolver](physical_resolver.php) for
+Integer conversion and width restoration across fixed and projected layouts.
+
 Publish [structured_unit](structured.php) with symbols, procedures, control
 regions, operations, storage, cleanup and required services. The unit
 still carries some generic plans. Use the bound signature for input origins,

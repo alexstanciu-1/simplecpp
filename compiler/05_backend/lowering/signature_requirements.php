@@ -221,6 +221,7 @@ trait Signature_Requirements
 	 * Keep declaration binder identity throughout convention selection.
 	 * Stage 3. Select a candidate shared convention from the settled callable signature.
 	 */
+	#[Migrated('M04')]
 	#[Action('signature_requirements')]
 	#[Consumes(Contract::SEMANTIC_SIGNATURE)]
 	#[Produces(Contract::PHYSICAL_SIGNATURE)]
