@@ -28701,17 +28701,10 @@
             "ast_call_expression": 4,
             "ast_collection_position": 1,
             "ast_field_expression": 1,
-            "ast_function_declaration": 7,
+            "ast_function_declaration": 6,
             "ast_local_declaration": 1,
             "ast_name_expression": 4,
             "ast_new_expression": 1
-          }
-        ],
-        [
-          "Scalar_Calls::arguments",
-          "effects",
-          {
-            "stable_reads": 1
           }
         ],
         [
@@ -29366,8 +29359,7 @@
           "Lowered_Runtime_Calls::runtime_call",
           "effects",
           {
-            "is_effect_free_literal": 1,
-            "stable_reads": 1
+            "is_effect_free_literal": 1
           }
         ],
         [
@@ -29388,13 +29380,6 @@
       "contract": "compiler/docs/runtime_bindings.md",
       "fixture": "compiler/tests/lowered_ir_modules.py",
       "sites": [
-        [
-          "Lowered_Runtime_Calls::mysqli_id_slice_call",
-          "effects",
-          {
-            "stable_reads": 2
-          }
-        ],
         [
           "Lowered_Runtime_Calls::mysqli_id_slice_call",
           "typed",
@@ -39884,6 +39869,60 @@
           "dispatch",
           {
             "ast_function_body": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/arguments.php",
+      "category": "contract",
+      "reason": "Ordered operands preserve earlier record snapshots. Only a stable source mapped to a const reference can lend a reader slot.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_parameters.py",
+      "sites": [
+        [
+          "Lowering_Arguments::capture_ordinary_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ],
+        [
+          "Lowering_Arguments::stage_before_operand",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/runtime_calls.php",
+      "category": "contract",
+      "reason": "Ordered operands preserve earlier record snapshots. Only a stable source mapped to a const reference can lend a reader slot.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_parameters.py",
+      "sites": [
+        [
+          "Lowered_Runtime_Calls::reader_borrow",
+          "dispatch",
+          {
+            "ast_call_expression": 1
+          }
+        ],
+        [
+          "Lowered_Runtime_Calls::reader_borrow",
+          "effects",
+          {
+            "stable_reads": 1
+          }
+        ],
+        [
+          "Lowered_Runtime_Calls::reader_borrow",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_new_expression": 1
           }
         ]
       ]

@@ -1045,7 +1045,7 @@ trait Scalar_Calls
 			return $this->deliver_element($signature, $ordered, $destination);
 		}
 		if ($receiver !== null) {
-			if ($site->implementation()->needs_receiver_control) $ordered[] = $control ?? $this->receiver_control ?? Scalar_Lowering::unsupported($site);
+			if ($signature->receiver_control_input()) $ordered[] = $control ?? $this->receiver_control ?? Scalar_Lowering::unsupported($site);
 			$ordered[] = $receiver;
 		}
 		$op = $signature->async ? ($site->parent instanceof ast_await_expression && $site->parent->suspends ? scalar_opcode::await_child : scalar_opcode::wait_child) : scalar_opcode::call;
@@ -1132,6 +1132,7 @@ trait Scalar_Calls
 	 * @return list<scalar_place|string|int>
 	 * Stage 3: order concrete and projected inputs only after evaluation.
 	 */
+	#[Migrated('M09')]
 	#[Action('call_arguments')]
 	#[Consumes(Contract::SEMANTIC_CALL)]
 	#[Produces(Contract::PHYSICAL_CALL)]
@@ -1176,7 +1177,7 @@ trait Scalar_Calls
 				$args[$i] = 0; // Deferred until the explicit value has been evaluated.
 				continue;
 			}
-			if ($staged_records && $i === $last_effect && $operand->type_def()->cpp_trivial_value()) $this->move_staged_arguments($staged_records, $args);
+			$this->stage_before_operand($staged_records, $args, $i, $last_effect, $operand);
 			$slot = $site->named->slots[$i] ?? $i;
 			$conversion = $i === $pack_slot ? value_conversion::identity : $site->conversion($i);
 			$type = $signature->parameter_types[$slot] ?? '';
@@ -1217,7 +1218,7 @@ trait Scalar_Calls
 			// Flavor aliases pass values to a synchronous reader. Preserve each value before later effects.
 			if ($alias && $signature->inputs[$slot] !== 'place' && !$parameter_type instanceof carrier_type_definition) {
 				$input = $parameter_type;
-				$stable = $i === array_key_last($operands) || ($site->stable_reads & (1 << $i));
+				$stable = $i === array_key_last($operands) || self::reader_borrow($site, $i);
 				if ($input instanceof record_type_definition) {
 					if ($conversion & value_conversion::EXTRACT) {
 						$owner = $this->checked_record_payload($operand);
@@ -1238,9 +1239,8 @@ trait Scalar_Calls
 				continue;
 			}
 			if ($signature->projected?->shared->record?->ordinary_input($slot)) {
-				$args[$slot] = $this->ordinary_input_place($parameter_type, $parameter->mode, $operand, $conversion);
-				if ($parameter->mode === passing_mode::value && $last_effect !== null && $this->observable_staging_copy($parameter_type))
-					$staged_records[$slot] = [$parameter_type, $args[$slot]];
+				$args[$slot] = $this->capture_ordinary_input($staged_records, $slot, $parameter_type,
+					$parameter->mode, $operand, $conversion, $last_effect);
 				continue;
 			}
 			if ($target instanceof generic_call_binding) {
@@ -1573,7 +1573,7 @@ trait Scalar_Calls
 		if ($tail !== null && !isset($args[$tail])) $args[$tail] = $this->function->define(scalar_opcode::pack, $elements);
 		$default_source = $callable instanceof lambda_type_definition ? $site->callable_binding()->initializer : $target;
 		$ordered = [];
-		$count = count($signature->inputs) - (int)$has_receiver - (int)($has_receiver && $target instanceof ast_function_declaration && $target->takes_receiver_control());
+		$count = count($signature->inputs) - (int)$has_receiver - (int)($has_receiver && $signature->receiver_control_input());
 		for ($i = 0; $i < $count; ++$i) {
 			if (isset($args[$i])) {
 				$actual = $args[$i];

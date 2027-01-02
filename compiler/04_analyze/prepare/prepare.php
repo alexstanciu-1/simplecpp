@@ -4511,8 +4511,7 @@ final class Preparation
 		for ($i = count($operands) - 1; $i >= 0; --$i) {
 			$value = $operands[$i];
 			if (($conversions[$i] ?? value_conversion::identity) !== value_conversion::identity || !self::inert_reader_operand($value)) break;
-			$slot = $call->named->slots[$i] ?? $i;
-			if ($i < 32 && $value instanceof ast_name_expression && $fn->is_const_reference($slot)) $stable |= 1 << $i;
+			if ($i < 32 && $value instanceof ast_name_expression) $stable |= 1 << $i;
 		}
 		return $stable;
 	}

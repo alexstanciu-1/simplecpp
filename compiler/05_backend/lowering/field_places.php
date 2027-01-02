@@ -533,14 +533,12 @@ trait Lowered_Field_Places
 				$ordered[$slot] = $saved[$i];
 				continue;
 			}
-			if ($staged_records && $i === $last_effect && $argument->type_def()->cpp_trivial_value())
-				$this->move_staged_arguments($staged_records, $ordered);
+			$this->stage_before_operand($staged_records, $ordered, $i, $last_effect, $argument);
 			$parameter = $owner->parameters[$slot];
 			$input = $fn instanceof generic_call_binding ? $fn->parameter_type($slot) : $fn->parameters[$slot]->type_def();
 			if ($plan->record?->ordinary_input($slot)) {
-				$ordered[$slot] = $this->ordinary_input_place($input, $parameter->mode, $argument, $site->conversion($i));
-				if ($parameter->mode === passing_mode::value && $last_effect !== null && $this->observable_staging_copy($input))
-					$staged_records[$slot] = [$input, $ordered[$slot]];
+				$ordered[$slot] = $this->capture_ordinary_input($staged_records, $slot, $input,
+					$parameter->mode, $argument, $site->conversion($i), $last_effect);
 				continue;
 			}
 			if ($parameter->type_def() instanceof callback_type_definition) {
@@ -626,6 +624,7 @@ trait Lowered_Field_Places
 		$signature = $ordinary ?? new scalar_signature($plan->name, array_fill(0, count($inputs), 'view'), null, $to === null, output: $to?->type ?? 'i64');
 		if ($plan->destinations) $providers = $this->forward_destinations($site, $plan, $providers);
 		$signature->forward_providers($plan, $providers);
+		if ($plan->record) $signature->map_formals(count($owner->parameters));
 		if ($ordinary && !$signature->indirect_result() && !$signature->string_result() && !$signature->owner_result()) {
 			$this->function->store($to, $this->function->define(scalar_opcode::call, $inputs, $signature));
 		} else $this->function->define(scalar_opcode::call, $inputs, $signature, $to);

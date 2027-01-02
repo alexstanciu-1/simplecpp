@@ -157,6 +157,9 @@ final class structured_unit
 	/** @var array<string,array{array<string,physical_projection>,int}> Ordered projections and input arity of direct calls. */
 	public private(set) array $shared_imports = [];
 
+	/** @var array[] Consumer-specific inline requests keyed by caller and bound signature identity. */
+	public private(set) array $inline_calls /** array<int,array<int,true>> */ = [];
+
 	/** CONSTRUCTOR */
 	/**
 	 * @param array[]|null $primitives Installed physical primitive roles and symbol index.
@@ -256,6 +259,9 @@ final class structured_unit
 		$layouts_interned = false;
 		foreach ($body->shared_calls as $call) {
 			$this->requirements->shared_call($call, $parameters);
+			if ($this->visibility?->inline_call($call->forwarded ? $body->signature->shared : null, $call->shared)) {
+				$this->inline_calls[spl_object_id($body)][spl_object_id($call)] = true;
+			}
 			foreach ($call->bindings as $binding) {
 				if (!$binding || $binding->role === descriptor_role::parameter) continue;
 				if (!$layouts_interned) {

@@ -209,7 +209,7 @@ trait Lowered_Methods
 			$this->declared_fields($slot, $type, []);
 			return;
 		}
-		if ($type->constructor()->takes_receiver_control()) $args[] = $control ?? Scalar_Lowering::unsupported($type->constructor());
+		if ($signature->receiver_control_input()) $args[] = $control ?? Scalar_Lowering::unsupported($type->constructor());
 		$args[] = $slot;
 		$this->function->define(scalar_opcode::call, $args, $signature);
 	}

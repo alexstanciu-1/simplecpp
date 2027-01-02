@@ -607,6 +607,12 @@ final class scalar_signature
 	}
 
 	/** METHODS */
+	/** A retained receiver control immediately precedes the receiver address. */
+	public function receiver_control_input(): bool
+	{
+		return ($this->input_sources[count($this->inputs) - 2][0] ?? null) === 'control';
+	}
+
 	/** Hidden receiver operands follow written formals. A projected formal can supply several fields or none. */
 	public function map_formals(int $count /** uint32 */): void
 	{

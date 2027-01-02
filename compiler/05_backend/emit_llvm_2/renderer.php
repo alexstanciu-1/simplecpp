@@ -123,7 +123,8 @@ final class Llvm2_Renderer
 	private array $descriptors;
 	/** Encoding may add target dependencies. Keep them out of the lowered unit. */
 	public private(set) Runtime_Requirements $requirements;
-	private ?generic_visibility $visibility;
+	/** @var array[] Bound call sites for this unit only. */
+	private array $inline_calls /** array<int,array<int,true>> */;
 
 	/** CONSTRUCTOR */
 	public function __construct(private bool $provider = false, private ?llvm2_sparse_scope $trusted_sparse = null,
@@ -157,7 +158,7 @@ final class Llvm2_Renderer
 		$text = '';
 		$defined = [];
 		$owned_globals = [];
-		$this->visibility = $unit->visibility;
+		$this->inline_calls = $unit->inline_calls;
 		foreach ($unit->operations as $name => $body) {
 			$defined[$body->signature->link_identity()] = true;
 			$text .= $this->body($body, !isset($unit->algorithms[$name]));

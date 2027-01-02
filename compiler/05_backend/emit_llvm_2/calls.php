@@ -15,6 +15,7 @@ trait Llvm2_Calls
 {
 	/** METHODS */
 	/** Stage 3 M09 share argument binding, rollback and result publication for ordinary and generic calls. */
+	#[Migrated('M09')]
 	#[Action('call')]
 	#[Consumes(Contract::PHYSICAL_CALL)]
 	#[Produces(Contract::LLVM_IR)]
@@ -38,12 +39,12 @@ trait Llvm2_Calls
 			} else throw new \RuntimeException('runtime_2 unsupported indirect call');
 		}
 		// The consumer's bounded chain carries constants through forwarded operations.
-		$inline = $s->shared && $this->visibility?->inline_call($s->forwarded ? $this->function->signature->shared : null, $s->shared)
+		$inline = isset($this->inline_calls[spl_object_id($this->function)][spl_object_id($s)])
 			? ' alwaysinline' : '';
 		$out = $step->result;
 		$publish = '';
-		$word_result = lowered_word_result::tryFrom($s->output) !== null;
-		if (isset(lowered_layout::INDIRECT_PAYLOADS[$s->output])) {
+		$word_result = $s->result_transport === physical_result_transport::compact_word;
+		if ($s->result_transport === physical_result_transport::compact_indirect) {
 			$out = "$label.payload";
 			$type = $this->indirect_result_type($s->output);
 			$load .= "  %$out = getelementptr $type, ptr $id, i32 0, i32 1\n";
@@ -52,7 +53,9 @@ trait Llvm2_Calls
 			$publish = "  store {i64, i64} $call, ptr $id\n";
 		}
 		$rollback = '';
-		if (isset($this->function->staged_storage[$out])) {
+		$staged = $this->function->scratch_frame->slots[$out][2] ?? false;
+		if ($staged !== isset($this->function->staged_storage[$out])) throw new \LogicException('Stale call scratch reservation');
+		if ($staged) {
 			if (!$s->shared || $s->output !== 'element' || $s->void || $target !== null) {
 				throw new \LogicException('Unqualified shared scratch call result');
 			}

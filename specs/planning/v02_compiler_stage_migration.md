@@ -81,3 +81,7 @@ A common rollback scope acquires split fields. Lowering establishes deferred loc
 ### M08 Plan scratch backing and joint descriptor charges before LLVM encoding
 
 The cleanup walk maintains a lexical live prefix. Scratch_Planning computes widths, reservation groups and the 2048-byte check. LLVM verifies identities and the bound. Final local identity and transfer are queried on prepared occurrences. Sibling and overlapping guards passed. Seven width edits matched fresh builds with ten verified LLVM units.
+
+### M09 Settle ordered input staging and inline requests before emission
+
+A single read-borrow query maps stable operand positions to const inputs. Both record call paths stage the same way. Hidden control comes from the signature. The consuming unit publishes inline requests. Seven delivery edits matched fresh builds and ten LLVM units verified.

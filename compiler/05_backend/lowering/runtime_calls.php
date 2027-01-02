@@ -321,6 +321,14 @@ trait Lowered_Runtime_Calls
 		return Lowered_Callables::capture_row($name) ? $name : null;
 	}
 
+	/** A stable occurrence can lend storage only to a read-only parameter.
+	 * Map named operands after checking the written position, including an explicit receiver. */
+	private static function reader_borrow(ast_call_expression|ast_new_expression $site, int $written /** uint32 */): bool
+	{
+		return $site instanceof ast_call_expression && ($site->stable_reads & (1 << $written)) !== 0
+			&& $site->runtime_binding()->is_const_reference($site->named->slots[$written] ?? $written);
+	}
+
 	/** Complete the checked conversion, or snapshot an earlier borrow, before later operands run. */
 	private function reader_string(ast_expression $argument, int $conversion /** uint16 */, bool $stable): scalar_place
 	{
@@ -463,7 +471,7 @@ trait Lowered_Runtime_Calls
 	{
 		$this->requirements?->require_at(mysqli_id_slice_binding::SERVICE, $site);
 		$source = $site->receiver ?? throw new \LogicException('ID slice requires prepared receiver');
-		$stable_receiver = ($site->stable_reads & 1) !== 0;
+		$stable_receiver = self::reader_borrow($site, 0);
 		if ($site->conversion(0) & value_conversion::EXTRACT) {
 			$receiver = $this->checked_record_payload($source);
 			if (!$stable_receiver) $receiver = $this->stage_record($receiver);
@@ -476,7 +484,7 @@ trait Lowered_Runtime_Calls
 			$type = $binding->parameters[$slot];
 			$conversion = $site->conversion($slot);
 			if ($type->scalar_kind() === value_kind::string) {
-				$stable = $index === array_key_last($site->arguments) || (($site->stable_reads ?? 0) & (1 << $slot));
+				$stable = $index === array_key_last($site->arguments) || self::reader_borrow($site, $slot);
 				$operand = new lowered_runtime_argument('string', $this->reader_string($argument, $conversion, $stable));
 			} elseif ($type->scalar_kind() === value_kind::null) {
 				$operand = new lowered_runtime_argument('null', 0);
@@ -772,7 +780,7 @@ trait Lowered_Runtime_Calls
 				$args[$slot] = new lowered_runtime_argument('static_bytes', $bytes);
 				continue;
 			}
-			$stable = $i === array_key_last($operands) || $slot === $fn->borrowed_local || (($site->stable_reads ?? 0) & (1 << $i));
+			$stable = $i === array_key_last($operands) || $slot === $fn->borrowed_local || self::reader_borrow($site, $i);
 			$place = $this->reader_string($argument, $site->conversion($i), $stable);
 			$args[$slot] = new lowered_runtime_argument('string', $place);
 		}

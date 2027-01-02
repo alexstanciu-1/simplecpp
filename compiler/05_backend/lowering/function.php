@@ -227,7 +227,7 @@ final class Scalar_Function_Lowering
 		elseif ($fn->has_receiver()) {
 			$layout = $this->declarations->layout($fn->parent->definition, $this->function, true);
 			$index = count($fn->parameters);
-			if ($fn->takes_receiver_control()) $this->receiver_control = new scalar_place('p' . $index++, 'shared');
+			if ($this->function->signature->receiver_control_input()) $this->receiver_control = new scalar_place('p' . $index++, 'shared');
 			if ($fn->parent->definition->exception_descendant()) {
 				$this->exception_receiver = new scalar_place('p' . $index, 'exception');
 				$this->receiver = $this->function->require_owner($this->exception_receiver, $layout);

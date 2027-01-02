@@ -405,7 +405,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 	public private(set) bool $reproject_suspended_receiver = false;
 	/** Prepared fact: this call can use the normal signature within a shared body. */
 	private bool $ordinary_dispatch = false;
-	/** Prepared fact: earlier reader inputs stable until invocation, indexed in written order. */
+	/** Prepared fact: stable lexical reads in the inert suffix of a synchronous call, indexed in written order. */
 	public private(set) int $stable_reads /** uint32 */ = 0;
 	/** Prepared fact: a generated value-call surface supplies operands to an ordinary library export. */
 	public private(set) bool $library_alias = false;
