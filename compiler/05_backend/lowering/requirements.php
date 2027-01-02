@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** One emitted source owns its uses. Origins are diagnostic only and never enter an archive identity. */
+/**
+ * One emitted source owns its uses. Origins are diagnostic only and never enter an archive identity.
+ * Stage 3: publish services from selected direct and projected bodies only.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::RESOURCES)]
+#[MigrationPending('M15')]
 final class Runtime_Requirements
 {
 	/** CONSTANTS */
@@ -230,7 +237,13 @@ final class Runtime_Requirements
 		};
 	}
 
-	/** Gather requirements even for storage without an explicit read. */
+	/**
+	 * Gather requirements even for storage without an explicit read.
+	 * Stage 3: merge services once per selected concrete or projected body.
+	 */
+	#[Action('body_requirements')]
+	#[Consumes(Contract::PHYSICAL_PLAN)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
 	public function body(scalar_function $body): void
 	{
 		$this->layouts($body->layouts);

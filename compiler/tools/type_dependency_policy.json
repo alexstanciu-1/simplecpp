@@ -1681,8 +1681,8 @@
             "fixture": "compiler/tests/lowered_ir_regex_rewrites.py"
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
-            "scope": "Preparation::prepare_await_context",
+            "file": "compiler/04_analyze/prepare/async.php",
+            "scope": "Preparation_Async::prepare_await_context",
             "rule": "registry",
             "reference": "type_registry::integer",
             "count": 1,
@@ -22691,14 +22691,14 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/prepare.php",
+            "file": "compiler/04_analyze/prepare/async.php",
             "category": "declaration",
             "reason": "Bind written operands to formal slots, preserving argument order, reference delivery, defaults and declared return conversion.",
             "contract": "specs/compiler_entry_v0_2.md",
             "fixture": "compiler/tests/callable_reference_inputs_native.py",
             "sites": [
                 [
-                    "Preparation::joined_batch",
+                    "Preparation_Async::joined_batch",
                     "hint",
                     {
                         "callback_type_definition": 1
@@ -23554,20 +23554,6 @@
                     }
                 ],
                 [
-                    "Preparation::regex_callable",
-                    "instanceof",
-                    {
-                        "callback_type_definition": 1
-                    }
-                ],
-                [
-                    "Preparation::regex_callable",
-                    "static-call",
-                    {
-                        "type_mixed::instance": 1
-                    }
-                ],
-                [
                     "Preparation::regex_callback_binding",
                     "instanceof",
                     {
@@ -23576,6 +23562,29 @@
                 ],
                 [
                     "Preparation::regex_callback_binding",
+                    "static-call",
+                    {
+                        "type_mixed::instance": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/regex.php",
+            "category": "external-abi",
+            "reason": "Resolve the installed Regex reader and writer variants from their published parameter signatures and capture row contracts.",
+            "contract": "specs/regex_module.md",
+            "fixture": "compiler/tests/lowered_ir_regex_rewrites.py",
+            "sites": [
+                [
+                    "Preparation_Regex::regex_callable",
+                    "instanceof",
+                    {
+                        "callback_type_definition": 1
+                    }
+                ],
+                [
+                    "Preparation_Regex::regex_callable",
                     "static-call",
                     {
                         "type_mixed::instance": 1
@@ -23721,9 +23730,18 @@
                     {
                         "library_collection": 1
                     }
-                ],
+                ]
+            ]
+        },
+        {
+            "file": "compiler/04_analyze/prepare/runtime_calls.php",
+            "category": "external-abi",
+            "reason": "Bind the verified runtime export with the selected source provider, formal modes, borrowed operands and carrier layout.",
+            "contract": "specs/compiler_entry_v0_2.md",
+            "fixture": "compiler/tests/physical_collections.py",
+            "sites": [
                 [
-                    "Preparation::runtime_call",
+                    "Preparation_Runtime_Calls::runtime_call",
                     "instanceof",
                     {
                         "buffer_type_definition": 1,
@@ -23734,7 +23752,7 @@
                     }
                 ],
                 [
-                    "Preparation::runtime_call",
+                    "Preparation_Runtime_Calls::runtime_call",
                     "static-call",
                     {
                         "library_collection::authored": 2,

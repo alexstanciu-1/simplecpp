@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical text delivery over the verified private byte owner and ordinary authored calls. */
+/**
+ * Physical text delivery over the verified private byte owner and ordinary authored calls.
+ * Stage 3 M15 share text delivery instructions across direct and descriptor operands.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Text
 {
 	private function text_key(): string

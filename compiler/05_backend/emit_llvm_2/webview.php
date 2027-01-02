@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Marshal opaque WebKit tokens and canonical byte operands at the qualified host boundary. */
+/**
+ * Marshal opaque WebKit tokens and canonical byte operands at the qualified host boundary.
+ * Stage 3 M15 use resolved byte operands and opaque WebKit handles.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Webview
 {
 	/** Lower a qualified WebView companion role through its prepared native signature. */

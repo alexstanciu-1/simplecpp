@@ -3,10 +3,24 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Enumerate only audited executable syntax children. Unknown forms fail closed. */
+/**
+ * Enumerate only audited executable syntax children. Unknown forms fail closed.
+ * Stage 3. Visit the same audited syntax children for ordinary and generic worker checks.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::EVALUATION)]
+#[MigrationPending('M14')]
 final class Mt_Traversal
 {
-	/** Return executable children in source order. Null marks unaudited syntax. @return ast_node[]|null */
+	/**
+	 * Return executable children in source order. Null marks unaudited syntax.
+	 * Stage 3. Visit the same audited syntax children for ordinary and generic worker checks.
+	 * @return ast_node[]|null
+	 */
+	#[Action('worker_children')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_CONTROL)]
 	public static function children(ast_node $node): ?array /** list<ast_node>|null */
 	{
 		return match ($node::class) {

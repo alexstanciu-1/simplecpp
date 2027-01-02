@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Reserve one exclusively created file and own its pathname until result publication. */
+/**
+ * Reserve one exclusively created file and own its pathname until result publication.
+ * Stage 3 M15 preserve pathname ownership until staged publication.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Filesystem_Stage
 {
 	/** Emit the private stage adapter for creating a temporary file and publishing its owned name. */

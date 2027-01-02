@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Resolve the application-only direct task archive selected by the staged installer. */
+/**
+ * Resolve the application-only direct task archive selected by the staged installer.
+ * Stage 3 M14 validate the installed task archive against the selected execution role.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::TARGET, Responsibility::VERIFICATION)]
+#[MigrationPending('M14')]
 final class Llvm2_Cooperative_Archive
 {
 	private const string FORMAT = 'private-runtime-2-cooperative-archive-v3';

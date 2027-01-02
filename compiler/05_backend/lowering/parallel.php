@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Address of the actual checked element slot borrowed by a worker. */
+/**
+ * Address of the actual checked element slot borrowed by a worker.
+ * Stage 3: join workers before exposing ordinary or projected result slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M14')]
 final readonly class lowered_segment_slot implements lowered_operation
 {
 	public function __construct(public scalar_place $segment, public int|string $index, public bool $readonly, public scalar_place $slot)
@@ -16,7 +23,14 @@ final readonly class lowered_segment_slot implements lowered_operation
 	}
 }
 
-/** An admitted writable hash grant exposes the live value until the next cursor advance. */
+/**
+ * An admitted writable hash grant exposes the live value until the next cursor advance.
+ * Stage 3: join workers before exposing ordinary or projected result slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M14')]
 final class lowered_segment_value_slot implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $segment, public private(set) string $position,
@@ -30,7 +44,14 @@ final class lowered_segment_value_slot implements lowered_operation
 	}
 }
 
-/** A stable pair of physical buffers in one prepared insertion-ordered hash grant. */
+/**
+ * A stable pair of physical buffers in one prepared insertion-ordered hash grant.
+ * Stage 3: join workers before exposing ordinary or projected result slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M14')]
 final class lowered_hash_grant
 {
 	public function __construct(public private(set) lowered_layout $layout,
@@ -39,7 +60,14 @@ final class lowered_hash_grant
 	}
 }
 
-/** Fixed batch of workers. Each range is evaluated before the runtime admits the batch. */
+/**
+ * Fixed batch of workers. Each range is evaluated before the runtime admits the batch.
+ * Stage 3: join workers before exposing ordinary or projected result slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M14')]
 final readonly class lowered_parallel_join implements lowered_operation
 {
 	/** PROPERTIES */
@@ -76,7 +104,14 @@ final readonly class lowered_parallel_join implements lowered_operation
 	}
 }
 
-/** Allocate the batch that will receive lowered worker entries. */
+/**
+ * Allocate the batch that will receive lowered worker entries.
+ * Stage 3: join workers before exposing ordinary or projected result slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M14')]
 final readonly class lowered_batch_create implements lowered_operation
 {
 	public function __construct(public scalar_place $batch)
@@ -89,7 +124,14 @@ final readonly class lowered_batch_create implements lowered_operation
 	}
 }
 
-/** Describe a worker call and the values or segments granted to it. */
+/**
+ * Describe a worker call and the values or segments granted to it.
+ * Stage 3: join workers before exposing ordinary or projected result slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M14')]
 final readonly class lowered_batch_entry implements lowered_operation
 {
 	public function __construct(public scalar_place $batch, public int|string $count, public int|string $workers)
@@ -102,7 +144,14 @@ final readonly class lowered_batch_entry implements lowered_operation
 	}
 }
 
-/** Join the populated batch at its result destination. */
+/**
+ * Join the populated batch at its result destination.
+ * Stage 3: join workers before exposing ordinary or projected result slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M14')]
 final readonly class lowered_batch_finish implements lowered_operation
 {
 	public function __construct(public scalar_place $batch, public scalar_place $output, public int|string $workers, public bool $capped)
@@ -115,7 +164,14 @@ final readonly class lowered_batch_finish implements lowered_operation
 	}
 }
 
-/** Consume prepared segment grants and register each worker signature as a caller dependency. */
+/**
+ * Consume prepared segment grants and register each worker signature as a caller dependency.
+ * Stage 3: join workers before exposing ordinary or projected result slots.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::CONTROL_FLOW)]
+#[MigrationPending('M14')]
 trait Lowered_Parallel
 {
 	/** Check that the selected segment element has a worker ABI. */
@@ -131,7 +187,13 @@ trait Lowered_Parallel
 			|| ($segment->key->signed_word_scalar() && type_registry::is_numeric_scalar($element) && Physical_Storage::byte_member($element));
 	}
 
-	/** Materialize job descriptors and join the workers before exposing their results. */
+	/**
+	 * Materialize job descriptors and join the workers before exposing their results.
+	 * Stage 3: keep direct and projected job results private until the join completes.
+	 */
+	#[Action('parallel_join')]
+	#[Consumes(Contract::SEMANTIC_CALL)]
+	#[Produces(Contract::PHYSICAL_CALL)]
 	private function parallel_join(scalar_place $output, ast_call_expression $batch): void
 	{
 		$workers = match (true) {

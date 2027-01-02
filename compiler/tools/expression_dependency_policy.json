@@ -22538,14 +22538,6 @@
       "fixture": "compiler/tests/expression_composition/matrix.py",
       "sites": [
         [
-          "Preparation::async_producer",
-          "dispatch",
-          {
-            "ast_await_expression": 1,
-            "ast_function_declaration": 1
-          }
-        ],
-        [
           "Preparation::await_receiver",
           "context",
           {
@@ -22606,45 +22598,6 @@
             "ast_binary_expression": 2,
             "ast_if_arm": 1,
             "ast_integer_expression": 1
-          }
-        ],
-        [
-          "Preparation::prepare_await_context",
-          "context",
-          {
-            "parent": 4
-          }
-        ],
-        [
-          "Preparation::prepare_await_context",
-          "dispatch",
-          {
-            "ast_assignment_statement": 1,
-            "ast_call_expression": 1,
-            "ast_collection_expression": 1,
-            "ast_comparison_chain": 1,
-            "ast_discard_statement": 1,
-            "ast_expression": 1,
-            "ast_keyed_collection_expression": 1,
-            "ast_keyed_entry": 1,
-            "ast_local_declaration": 1,
-            "ast_match_arm": 1,
-            "ast_match_expression": 1,
-            "ast_return_statement": 1
-          }
-        ],
-        [
-          "Preparation::prepare_await_context",
-          "effects",
-          {
-            "suspending_operands": 1
-          }
-        ],
-        [
-          "Preparation::prepare_await_context",
-          "static",
-          {
-            "ast_assignment_statement": 1
           }
         ],
         [
@@ -22729,21 +22682,68 @@
       ]
     },
     {
+      "file": "compiler/04_analyze/prepare/async.php",
+      "category": "contract",
+      "reason": "Validate suspension position and the exact operand, local and receiver slots retained in the cooperative frame.",
+      "contract": "specs/async_await.md",
+      "fixture": "compiler/tests/expression_composition/matrix.py",
+      "sites": [
+        [
+          "Preparation_Async::async_producer",
+          "dispatch",
+          {
+            "ast_await_expression": 1,
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Preparation_Async::prepare_await_context",
+          "context",
+          {
+            "parent": 4
+          }
+        ],
+        [
+          "Preparation_Async::prepare_await_context",
+          "dispatch",
+          {
+            "ast_assignment_statement": 1,
+            "ast_call_expression": 1,
+            "ast_collection_expression": 1,
+            "ast_comparison_chain": 1,
+            "ast_discard_statement": 1,
+            "ast_expression": 1,
+            "ast_keyed_collection_expression": 1,
+            "ast_keyed_entry": 1,
+            "ast_local_declaration": 1,
+            "ast_match_arm": 1,
+            "ast_match_expression": 1,
+            "ast_return_statement": 1
+          }
+        ],
+        [
+          "Preparation_Async::prepare_await_context",
+          "effects",
+          {
+            "suspending_operands": 1
+          }
+        ],
+        [
+          "Preparation_Async::prepare_await_context",
+          "static",
+          {
+            "ast_assignment_statement": 1
+          }
+        ]
+      ]
+    },
+    {
       "file": "compiler/04_analyze/prepare/prepare.php",
       "category": "producer",
       "reason": "Validate suspension position and the exact operand, local and receiver slots retained in the cooperative frame.",
       "contract": "specs/async_await.md",
       "fixture": "compiler/tests/expression_composition/matrix.py",
       "sites": [
-        [
-          "Preparation::async_producer",
-          "typed",
-          {
-            "ast_await_expression": 1,
-            "ast_call_expression": 2,
-            "ast_function_declaration": 1
-          }
-        ],
         [
           "Preparation::await_receiver",
           "typed",
@@ -22766,13 +22766,6 @@
           }
         ],
         [
-          "Preparation::prepare_await_context",
-          "typed",
-          {
-            "ast_await_expression": 1
-          }
-        ],
-        [
           "Preparation::prepare_await_field_store",
           "typed",
           {
@@ -22789,6 +22782,31 @@
         ],
         [
           "Preparation::unsupported_await",
+          "typed",
+          {
+            "ast_await_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/async.php",
+      "category": "producer",
+      "reason": "Validate suspension position and the exact operand, local and receiver slots retained in the cooperative frame.",
+      "contract": "specs/async_await.md",
+      "fixture": "compiler/tests/expression_composition/matrix.py",
+      "sites": [
+        [
+          "Preparation_Async::async_producer",
+          "typed",
+          {
+            "ast_await_expression": 1,
+            "ast_call_expression": 2,
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "Preparation_Async::prepare_await_context",
           "typed",
           {
             "ast_await_expression": 1
@@ -22881,15 +22899,6 @@
       "fixture": "compiler/tests/callable_reference_inputs_native.py",
       "sites": [
         [
-          "Preparation::joined_batch",
-          "typed",
-          {
-            "ast_call_expression": 1,
-            "ast_expression": 1,
-            "ast_produced_binding": 1
-          }
-        ],
-        [
           "Preparation::prepared_return_conversion",
           "typed",
           {
@@ -22908,6 +22917,24 @@
           "typed",
           {
             "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/async.php",
+      "category": "producer",
+      "reason": "Bind written operands to formal slots, preserving argument order, reference delivery, defaults and declared return conversion.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/callable_reference_inputs_native.py",
+      "sites": [
+        [
+          "Preparation_Async::joined_batch",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_expression": 1,
+            "ast_produced_binding": 1
           }
         ]
       ]
@@ -22954,18 +22981,27 @@
           }
         ],
         [
-          "Preparation::runtime_call",
-          "typed",
-          {
-            "ast_call_expression": 1,
-            "ast_expression": 1
-          }
-        ],
-        [
           "Preparation::runtime_collection",
           "typed",
           {
             "ast_node": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/runtime_calls.php",
+      "category": "producer",
+      "reason": "Bind the verified runtime export with the selected source provider, formal modes, borrowed operands and carrier layout.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/physical_collections.py",
+      "sites": [
+        [
+          "Preparation_Runtime_Calls::runtime_call",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_expression": 1
           }
         ]
       ]
@@ -24236,20 +24272,6 @@
           }
         ],
         [
-          "Preparation::record_decoder",
-          "typed",
-          {
-            "ast_call_expression": 1
-          }
-        ],
-        [
-          "Preparation::record_encoder",
-          "typed",
-          {
-            "ast_expression": 1
-          }
-        ],
-        [
           "Preparation::streamable_json_root_vector",
           "typed",
           {
@@ -24272,6 +24294,29 @@
         ],
         [
           "Preparation::watch_union_source",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/serialization.php",
+      "category": "producer",
+      "reason": "Check structural codec fields, nested sequence layouts and watched declaration dependencies before binding a JSON operation.",
+      "contract": "specs/json_module.md",
+      "fixture": "compiler/tests/json_native.py",
+      "sites": [
+        [
+          "Preparation_Serialization::record_decoder",
+          "typed",
+          {
+            "ast_call_expression": 1
+          }
+        ],
+        [
+          "Preparation_Serialization::record_encoder",
           "typed",
           {
             "ast_expression": 1
@@ -24981,21 +25026,6 @@
           }
         ],
         [
-          "Preparation::regex_callable",
-          "context",
-          {
-            "parent": 1
-          }
-        ],
-        [
-          "Preparation::regex_callable",
-          "dispatch",
-          {
-            "ast_callable_reference": 1,
-            "ast_lambda_expression": 1
-          }
-        ],
-        [
           "Preparation::regex_callback_binding",
           "dispatch",
           {
@@ -25009,6 +25039,30 @@
           {
             "ast_collection_expression": 1,
             "ast_keyed_collection_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/regex.php",
+      "category": "contract",
+      "reason": "Resolve the installed Regex reader and writer variants from their published parameter signatures and capture row contracts.",
+      "contract": "specs/regex_module.md",
+      "fixture": "compiler/tests/lowered_ir_regex_rewrites.py",
+      "sites": [
+        [
+          "Preparation_Regex::regex_callable",
+          "context",
+          {
+            "parent": 1
+          }
+        ],
+        [
+          "Preparation_Regex::regex_callable",
+          "dispatch",
+          {
+            "ast_callable_reference": 1,
+            "ast_lambda_expression": 1
           }
         ]
       ]
@@ -25064,25 +25118,11 @@
           }
         ],
         [
-          "Preparation::prepare_regex_captures",
-          "typed",
-          {
-            "ast_lambda_expression": 1
-          }
-        ],
-        [
           "Preparation::prepare_regex_table_literal",
           "typed",
           {
             "ast_expression": 2,
             "ast_keyed_collection_expression": 1
-          }
-        ],
-        [
-          "Preparation::regex_callable",
-          "typed",
-          {
-            "ast_expression": 1
           }
         ],
         [
@@ -25094,6 +25134,29 @@
         ],
         [
           "Preparation::rewrite_input",
+          "typed",
+          {
+            "ast_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/regex.php",
+      "category": "producer",
+      "reason": "Resolve the installed Regex reader and writer variants from their published parameter signatures and capture row contracts.",
+      "contract": "specs/regex_module.md",
+      "fixture": "compiler/tests/lowered_ir_regex_rewrites.py",
+      "sites": [
+        [
+          "Preparation_Regex::prepare_regex_captures",
+          "typed",
+          {
+            "ast_lambda_expression": 1
+          }
+        ],
+        [
+          "Preparation_Regex::regex_callable",
           "typed",
           {
             "ast_expression": 1
@@ -25114,9 +25177,18 @@
           {
             "ast_collection_expression": 1
           }
-        ],
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/serialization.php",
+      "category": "contract",
+      "reason": "Check structural codec fields, nested sequence layouts and watched declaration dependencies before binding a JSON operation.",
+      "contract": "specs/json_module.md",
+      "fixture": "compiler/tests/json_native.py",
+      "sites": [
         [
-          "Preparation::record_decoder",
+          "Preparation_Serialization::record_decoder",
           "context",
           {
             "flavor": 2,
@@ -25124,7 +25196,7 @@
           }
         ],
         [
-          "Preparation::record_decoder",
+          "Preparation_Serialization::record_decoder",
           "dispatch",
           {
             "ast_name_expression": 1,
@@ -25482,9 +25554,18 @@
           {
             "ast_call_expression": 2
           }
-        ],
+        ]
+      ]
+    },
+    {
+      "file": "compiler/04_analyze/prepare/runtime_calls.php",
+      "category": "contract",
+      "reason": "Bind the verified runtime export with the selected source provider, formal modes, borrowed operands and carrier layout.",
+      "contract": "specs/compiler_entry_v0_2.md",
+      "fixture": "compiler/tests/physical_collections.py",
+      "sites": [
         [
-          "Preparation::runtime_call",
+          "Preparation_Runtime_Calls::runtime_call",
           "access",
           {
             "local_binding": 2,
@@ -25492,14 +25573,14 @@
           }
         ],
         [
-          "Preparation::runtime_call",
+          "Preparation_Runtime_Calls::runtime_call",
           "construction",
           {
             "ast_collection_call": 1
           }
         ],
         [
-          "Preparation::runtime_call",
+          "Preparation_Runtime_Calls::runtime_call",
           "context",
           {
             "flavor": 3,
@@ -25507,7 +25588,7 @@
           }
         ],
         [
-          "Preparation::runtime_call",
+          "Preparation_Runtime_Calls::runtime_call",
           "dispatch",
           {
             "ast_callable_reference": 1,
@@ -25522,14 +25603,14 @@
           }
         ],
         [
-          "Preparation::runtime_call",
+          "Preparation_Runtime_Calls::runtime_call",
           "effects",
           {
             "suspending_operands": 3
           }
         ],
         [
-          "Preparation::runtime_call",
+          "Preparation_Runtime_Calls::runtime_call",
           "static",
           {
             "ast_function_declaration": 1,

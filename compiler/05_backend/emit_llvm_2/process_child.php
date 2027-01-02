@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Fixed scalar/byte projection for the private Linux child ABI. */
+/**
+ * Fixed scalar/byte projection for the private Linux child ABI.
+ * Stage 3 M15 consume target argument and byte layouts for child execution.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Process_Child
 {
 	/** Dispatch the qualified child process roles with their native handles and result slots. */

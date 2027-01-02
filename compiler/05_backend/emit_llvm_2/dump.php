@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Use the lowered structural plan to visit borrowed storage with the common stdout policy. */
+/**
+ * Use the lowered structural plan to visit borrowed storage with the common stdout policy.
+ * Stage 3 M15 visit lowered structural plans uniformly for direct and shared layouts.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Dump
 {
 	/** Visitor failures return to the observing source expression for cleanup. */

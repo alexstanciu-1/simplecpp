@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Buffered echo and ordinary stream delivery share the selected libc stdout stream. */
+/**
+ * Buffered echo and ordinary stream delivery share the selected libc stdout stream.
+ * Stage 3 M15 route buffered output through the selected stream provider.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Io_Stdout
 {
 	/** Send an authored form warning to stderr without changing its pending result. */

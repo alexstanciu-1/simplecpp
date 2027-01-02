@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Publish a box or encoded result after a synchronous visit over the entire borrowed source. */
+/**
+ * Publish a box or encoded result after a synchronous visit over the entire borrowed source.
+ * Stage 3: preserve structural field order across applied and concrete layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M15')]
 final class lowered_structural_export implements lowered_operation
 {
 	/** @param array<string,lowered_structural_record> $records */
@@ -42,7 +49,14 @@ final class lowered_structural_export implements lowered_operation
 	}
 }
 
-/** A synchronous Encoder visit reads a settled value without extending its lifetime. */
+/**
+ * A synchronous Encoder visit reads a settled value without extending its lifetime.
+ * Stage 3: preserve structural field order across applied and concrete layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M15')]
 final class lowered_dump implements lowered_operation
 {
 	/** @param array<string,lowered_structural_record> $records */
@@ -57,7 +71,14 @@ final class lowered_dump implements lowered_operation
 	}
 }
 
-/** Storage and traversal selected from a prepared structural encoding capability. */
+/**
+ * Storage and traversal selected from a prepared structural encoding capability.
+ * Stage 3: preserve structural field order across applied and concrete layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M15')]
 final class lowered_structural_shape
 {
 	public function __construct(public private(set) encoding_shape $shape, public private(set) string $storage,
@@ -67,7 +88,14 @@ final class lowered_structural_shape
 	}
 }
 
-/** Ordered fields and source label of one layout visited by the encoder. */
+/**
+ * Ordered fields and source label of one layout visited by the encoder.
+ * Stage 3: preserve structural field order across applied and concrete layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M15')]
 final class lowered_structural_record
 {
 	/** @param array<string,lowered_structural_shape> $fields
@@ -77,7 +105,14 @@ final class lowered_structural_record
 	}
 }
 
-/** Freeze the diagnostic traversal contract with the operand and its actual lowered storage. */
+/**
+ * Freeze the diagnostic traversal contract with the operand and its actual lowered storage.
+ * Stage 3: preserve structural field order across applied and concrete layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M15')]
 trait Lowered_Dumps
 {
 	/**

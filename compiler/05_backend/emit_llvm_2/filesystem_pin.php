@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Qualify descriptor and stat operations. The authored provider owns every acquired descriptor. */
+/**
+ * Qualify descriptor and stat operations. The authored provider owns every acquired descriptor.
+ * Stage 3 M15 bind descriptor and stat projections from target facts.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Filesystem_Pin
 {
 	/** Translate the private lock operations into host calls while preserving the explicit errno convention. */

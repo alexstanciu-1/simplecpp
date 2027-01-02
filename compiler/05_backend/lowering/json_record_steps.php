@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Complete typed child values between checked reader steps. */
+/**
+ * Complete typed child values between checked reader steps.
+ * Stage 3: use the same prepared field schema for concrete and applied records.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M15')]
 trait Lowered_Json_Record_Steps
 {
 	/** Lower checked reader steps and build typed entry points for the reachable record schemas. */

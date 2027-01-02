@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Keep libc stream tokens within the trusted authored provider. */
+/**
+ * Keep libc stream tokens within the trusted authored provider.
+ * Stage 3 M15 retain stream token lifetime inside the provider.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Io_Stream_Owner
 {
 	/** Lower qualified owned-stream operations using the provider's handle and result conventions. */

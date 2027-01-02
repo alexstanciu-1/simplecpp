@@ -933,6 +933,11 @@ final class scalar_function implements Physical_Plan
 		return $slot === null ? Generic_Capabilities::SLOT_BYTES : $storage->local_limit($slot);
 	}
 
+	/** Stage 3: finalize live ordinary and projected slots after cleanup planning. */
+	#[Action('task_frame')]
+	#[Consumes(Contract::PHYSICAL_PLAN)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
+	#[MigrationPending('M14')]
 	public function publish_task_frame(): void
 	{
 		if ($this->task_frame !== null) throw new \LogicException('Task frame was already planned');

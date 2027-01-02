@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Bind a joined batch without inspecting worker bodies. */
+/**
+ * Bind a joined batch without inspecting worker bodies.
+ * Stage 3. Resolve joined worker arguments from settled ordinary and substituted signatures.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::EFFECTS)]
+#[MigrationPending('M14')]
 final class Mt_Provisioning
 {
-	/** Resolve worker targets and range operands against settled contracts. */
+	/**
+	 * Resolve worker targets and range operands against settled contracts.
+	 * Stage 3. Resolve joined worker arguments from settled ordinary and substituted signatures.
+	 */
+	#[Action('batch_arguments')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_CALL)]
 	public static function batch(ast_call_expression $batch, scope $symbols, Dependency_Watches $dependencies, ast_function_body $caller, \Closure $prepare, \Closure $with_index): void
 	{
 		if ($batch->arguments === []) self::reject($batch, 'Expected at least one segment worker');

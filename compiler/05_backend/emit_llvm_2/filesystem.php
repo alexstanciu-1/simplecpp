@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Native stdio integration for the trusted readonly text filesystem provider. */
+/**
+ * Native stdio integration for the trusted readonly text filesystem provider.
+ * Stage 3 M15 retain the verified stdio ABI for authored file reads.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Filesystem
 {
 	/** @return list<string> Writable diagnostic output operands. */

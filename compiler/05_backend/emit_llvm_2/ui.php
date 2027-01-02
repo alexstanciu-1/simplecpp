@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Project opaque GTK window storage and canonical title bytes to the private adapter. */
+/**
+ * Project opaque GTK window storage and canonical title bytes to the private adapter.
+ * Stage 3 M15 retain opaque window token handling at the GTK boundary.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Ui
 {
 	/** Lower the GTK companion role using its qualified handle, argument and result conventions. */

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Decode text or a started reader into initialized payload, presence and error storage. */
+/**
+ * Decode text or a started reader into initialized payload, presence and error storage.
+ * Stage 3: use the same prepared field schema for concrete and applied records.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M15')]
 final class lowered_json_record_decode implements lowered_operation
 {
 	/** @param array<string,lowered_record_decoder> $schemas @param array<string,lowered_destructor> $drops @param array<string,scalar_signature> $factories */
@@ -25,7 +32,14 @@ final class lowered_json_record_decode implements lowered_operation
 	}
 }
 
-/** Only a qualified compact owner can build, grow, roll back and transfer a staged list. */
+/**
+ * Only a qualified compact owner can build, grow, roll back and transfer a staged list.
+ * Stage 3: use the same prepared field schema for concrete and applied records.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M15')]
 final class lowered_decode_buffer
 {
 	public function __construct(public private(set) string $owner, public private(set) int $index /** uint32 */)
@@ -33,7 +47,14 @@ final class lowered_decode_buffer
 	}
 }
 
-/** Prepared input for one field of a native structural decoder. */
+/**
+ * Prepared input for one field of a native structural decoder.
+ * Stage 3: use the same prepared field schema for concrete and applied records.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M15')]
 final class lowered_decode_field
 {
 	/** PROPERTIES */
@@ -89,7 +110,14 @@ final class lowered_decode_field
 	}
 }
 
-/** An ordered schema and its lowered storage for a synchronous native Decoder consumer. */
+/**
+ * An ordered schema and its lowered storage for a synchronous native Decoder consumer.
+ * Stage 3: use the same prepared field schema for concrete and applied records.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M15')]
 final class lowered_record_decoder
 {
 	/** @param array<string,lowered_layout> $layouts @param list<lowered_decode_field> $fields */
@@ -114,7 +142,14 @@ final class lowered_record_decoder
 	}
 }
 
-/** Borrow the validated staging pools at each recursive record construction. */
+/**
+ * Borrow the validated staging pools at each recursive record construction.
+ * Stage 3: use the same prepared field schema for concrete and applied records.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M15')]
 final class json_tree_builders
 {
 	/** @param array<string,array<int,scalar_signature>> $entries */
@@ -123,7 +158,14 @@ final class json_tree_builders
 	}
 }
 
-/** Read the checked source schema while its prepared types and defaults are available. */
+/**
+ * Read the checked source schema while its prepared types and defaults are available.
+ * Stage 3: use the same prepared field schema for concrete and applied records.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M15')]
 final class Record_Decode_Publication
 {
 	public static function inputs_name(record_type_definition $type): string
@@ -131,8 +173,14 @@ final class Record_Decode_Publication
 		return 'json_inputs_r_' . Lowered_Declarations::symbol($type->declaration->name());
 	}
 
-	/** Check that the data schema can be staged and construct the field contracts in storage order.
-	 * @param array<string,structural_collection> $lists */
+	/**
+	 * Check that the data schema can be staged and construct the field contracts in storage order.
+	 * @param array<string,structural_collection> $lists
+	 * Stage 3: consume the same prepared schema for applied and ordinary records.
+	 */
+	#[Action('record_decoder')]
+	#[Consumes(Contract::SEMANTIC_TYPE)]
+	#[Produces(Contract::PHYSICAL_TYPE)]
 	public static function publish(record_type_definition $type, Lowered_Declarations $declarations,
 		bool $stage_inputs = false, bool $source_json = false, array $lists /** array<string,structural_collection> */ = [],
 		?json_decoder_contract $contract = null, bool $immediate = false): lowered_record_decoder

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Only a transferred scalar may become a worker value. An isolated aggregate needs a joined borrow. */
+/**
+ * Only a transferred scalar may become a worker value. An isolated aggregate needs a joined borrow.
+ * Stage 3. Apply one transfer and isolation policy to ordinary and generic worker captures.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::EFFECTS)]
+#[MigrationPending('M14')]
 enum thread_access
 {
 	case scalar;
@@ -68,10 +75,23 @@ enum thread_access
 	}
 }
 
-/** Closed admission rules for operations reachable from a segment worker. */
+/**
+ * Closed admission rules for operations reachable from a segment worker.
+ * Stage 3. Apply one transfer and isolation policy to ordinary and generic worker captures.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::EFFECTS)]
+#[MigrationPending('M14')]
 final class Mt_Rules
 {
-	/** Recognize local accesses and return the next direct callee for independent inspection. */
+	/**
+	 * Recognize local accesses and return the next direct callee for independent inspection.
+	 * Stage 3. Apply one transfer and isolation policy to ordinary and generic worker captures.
+	 */
+	#[Action('worker_safety')]
+	#[Consumes(Contract::SOURCE)]
+	#[Produces(Contract::SEMANTIC_OWNERSHIP)]
 	public static function inspect(ast_node $node, bool $known): ?ast_function_declaration
 	{
 		if (!$known) self::reject($node, 'unsupported operation ' . $node::class);
@@ -150,7 +170,14 @@ final class Mt_Rules
 	}
 }
 
-/** Check each reachable body once, including mutually recursive direct helpers. */
+/**
+ * Check each reachable body once, including mutually recursive direct helpers.
+ * Stage 3. Apply one transfer and isolation policy to ordinary and generic worker captures.
+ */
+#[Stage(Stage::PREPARATION)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::BORROWING, Responsibility::EFFECTS)]
+#[MigrationPending('M14')]
 final class Mt_Safety
 {
 	/** Resolve the current worker bodies only after all signatures and bodies have settled. @param array<int,list<ast_call_expression>> $batches */

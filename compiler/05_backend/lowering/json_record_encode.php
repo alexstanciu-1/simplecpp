@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Emit the installed record visitor using the verified scalar encoders. */
+/**
+ * Emit the installed record visitor using the verified scalar encoders.
+ * Stage 3: use the same prepared field schema for concrete and applied records.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::PROVIDERS, Responsibility::CONSTRUCTION)]
+#[MigrationPending('M15')]
 trait Lowered_Json_Record_Encode
 {
-	/** Publish record visitor bodies and a checked root encoder that owns the output text. */
+	/**
+	 * Publish record visitor bodies and a checked root encoder that owns the output text.
+	 * Stage 3: share field traversal for ordinary and applied encoder invocations.
+	 */
+	#[Action('record_encoder')]
+	#[Consumes(Contract::SEMANTIC_CALL)]
+	#[Produces(Contract::PHYSICAL_CALL)]
 	private function json_record_encoder(ast_call_expression $site, record_encode_function $binding, scalar_place $destination): scalar_instruction
 	{
 		$active = new lowered_layout('r_json_encoding_ancestors', ['owners'=>'sequence'], managed_value: true,

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Native descriptor copy for the qualified filesystem provider. */
+/**
+ * Native descriptor copy for the qualified filesystem provider.
+ * Stage 3 M15 preserve descriptor ownership around native copy calls.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Filesystem_Copy
 {
 	/** Compare open file identities before truncation and close both descriptors on every exit. */

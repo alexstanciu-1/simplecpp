@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Resume-state destination with its lexical cleanup depth. */
+/**
+ * Resume-state destination with its lexical cleanup depth.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_target
 {
 	public int $state;
@@ -13,7 +20,14 @@ final class generator_target
 	}
 }
 
-/** The cleanup chain is already resolved at the source transfer. */
+/**
+ * The cleanup chain is already resolved at the source transfer.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_jump
 {
 	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_finalizer|generator_record_guard> $drops */
@@ -22,7 +36,14 @@ final readonly class generator_jump
 	}
 }
 
-/** Select one of two resume destinations from a scalar comparison. */
+/**
+ * Select one of two resume destinations from a scalar comparison.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_test
 {
 	public function __construct(public int|generator_word $left, public string $predicate,
@@ -31,7 +52,14 @@ final readonly class generator_test
 	}
 }
 
-/** A receiver-free lexical guard activates a distinct cleanup index at each declaration. */
+/**
+ * A receiver-free lexical guard activates a distinct cleanup index at each declaration.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_guard_activation
 {
 	public function __construct(public private(set) lowered_destructor $drop, public private(set) int $live /** uint32 */)
@@ -39,7 +67,14 @@ final class generator_guard_activation
 	}
 }
 
-/** Activation of a source finally block, with the prepared parent link. */
+/**
+ * Activation of a source finally block, with the prepared parent link.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_finalizer
 {
 	public function __construct(public private(set) generator_operation $operation,
@@ -48,12 +83,26 @@ final class generator_finalizer
 	}
 }
 
-/** Terminate iteration on the current resume path. */
+/**
+ * Terminate iteration on the current resume path.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 enum generator_exit {
 	case complete;
 }
 
-/** Build resumable branches and loops with resolved cleanup edges. */
+/**
+ * Build resumable branches and loops with resolved cleanup edges.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 trait Generator_Control
 {
 	/** @var array<int,array{generator_target,generator_target}> Resolved break and continue targets. */

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** The trusted current RSS bridge keeps its file stream and scan format private. */
+/**
+ * The trusted current RSS bridge keeps its file stream and scan format private.
+ * Stage 3 M15 isolate the host stream and scan format behind the RSS operation.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Process_Current_Rss
 {
 	/** Deliver one resident-page sample and publish its page size on success. */

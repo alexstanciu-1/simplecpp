@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/target.php';
 
-/** Own the optional native archive published from a sealed canonical text provider. */
+/**
+ * Own the optional native archive published from a sealed canonical text provider.
+ * Stage 3 M15 check the selected archive against the published text layout.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::TARGET, Responsibility::VERIFICATION)]
+#[MigrationPending('M15')]
 final class Llvm2_Text_Archive
 {
 	/** @return array<string,string> */

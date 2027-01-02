@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Marshal canonical bytes and descriptors into local stream operations. */
+/**
+ * Marshal canonical bytes and descriptors into local stream operations.
+ * Stage 3 M15 marshal stream descriptors from the qualified Unix binding.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Io_Unix
 {
 	/** Select the qualified Unix stream role and its checked host argument and output handling. */

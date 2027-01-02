@@ -3,11 +3,25 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Scalar operand that can be read when a generator resumes. */
+/**
+ * Scalar operand that can be read when a generator resumes.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 interface generator_word {
 }
 
-/** Read the selected vector at resume time. A missing index requests its current size. */
+/**
+ * Read the selected vector at resume time. A missing index requests its current size.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_vector_read implements generator_word
 {
 	public function __construct(public int|generator_word|null $index = null, public ?generator_vector_field $field = null)
@@ -15,7 +29,14 @@ final readonly class generator_vector_read implements generator_word
 	}
 }
 
-/** Extract the integer payload of a suspended boxed value. */
+/**
+ * Extract the integer payload of a suspended boxed value.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_box_integer implements generator_word
 {
 	public function __construct(public string $kind, public bool $assignment, public bool $temporary)
@@ -23,7 +44,14 @@ final readonly class generator_box_integer implements generator_word
 	}
 }
 
-/** Get the initial traversal bound from the captured boxed table. */
+/**
+ * Get the initial traversal bound from the captured boxed table.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_boxed_limit implements generator_word
 {
 	public private(set) string $kind;
@@ -34,7 +62,14 @@ final class generator_boxed_limit implements generator_word
 	}
 }
 
-/** Retain the reached boxed row or branch to the traversal's end. */
+/**
+ * Retain the reached boxed row or branch to the traversal's end.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_boxed_advance
 {
 	public private(set) string $kind;
@@ -57,7 +92,14 @@ final class generator_boxed_advance
 	}
 }
 
-/** Addresses in the suspended producer. The scalar capture is part of the fixed frame. */
+/**
+ * Addresses in the suspended producer. The scalar capture is part of the fixed frame.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_word_slot implements generator_word
 {
 	public private(set) ?int $index /** uint32 */;
@@ -77,7 +119,14 @@ final class generator_word_slot implements generator_word
 	}
 }
 
-/** Signed division uses the checked integer runtime on resume. */
+/**
+ * Signed division uses the checked integer runtime on resume.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_integer_division implements generator_word
 {
 	public function __construct(public private(set) int|generator_word $left, public private(set) int|generator_word $right,
@@ -86,7 +135,14 @@ final class generator_integer_division implements generator_word
 	}
 }
 
-/** Apply a resolved scalar operation to suspended operands. */
+/**
+ * Apply a resolved scalar operation to suspended operands.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_word_binary implements generator_word
 {
 	public function __construct(public scalar_opcode $op, public int|generator_word $left, public int|generator_word $right)
@@ -94,7 +150,14 @@ final readonly class generator_word_binary implements generator_word
 	}
 }
 
-/** Arguments retain evaluation order. Their keys identify the destination parameters. */
+/**
+ * Arguments retain evaluation order. Their keys identify the destination parameters.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_word_call implements generator_word
 {
 	/** @param array<int,int|generator_word> $arguments */
@@ -146,7 +209,14 @@ final class generator_word_call implements generator_word
 	}
 }
 
-/** Invoke a direct call in the current resume state and discard its result. */
+/**
+ * Invoke a direct call in the current resume state and discard its result.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_call_statement
 {
 	public function __construct(public generator_word_call $call)
@@ -154,7 +224,14 @@ final readonly class generator_call_statement
 	}
 }
 
-/** Assign a scalar result to its frame slot. */
+/**
+ * Assign a scalar result to its frame slot.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_word_write
 {
 	public function __construct(public generator_word_slot $slot, public int|generator_word $value)
@@ -162,7 +239,14 @@ final readonly class generator_word_write
 	}
 }
 
-/** Resolve local identities while lowering. Emitters only see slot numbers and typed operations. */
+/**
+ * Resolve local identities while lowering. Emitters only see slot numbers and typed operations.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 trait Generator_Words
 {
 	/** @var array<int,bool> Borrowed destructuring sources that use the captured vector. */

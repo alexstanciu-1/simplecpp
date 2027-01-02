@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Borrow canonical byte spans and own both PCRE2 handles through one checked search. */
+/**
+ * Borrow canonical byte spans and own both PCRE2 handles through one checked search.
+ * Stage 3 M15 use the selected PCRE2 handle lifetime and byte span ABI.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Regex
 {
 	/** Materialize the non-root diagnostic selected by an authored option check. */

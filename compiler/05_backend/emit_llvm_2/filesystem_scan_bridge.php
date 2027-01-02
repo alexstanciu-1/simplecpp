@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** The private directory scanner stages bound name bytes before any next host read. */
+/**
+ * The private directory scanner stages bound name bytes before any next host read.
+ * Stage 3 M15 preserve staged directory bytes across host reads.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Filesystem_Scan_Bridge
 {
 	/** Project only qualified canonical vector storage for the authored scanner. */

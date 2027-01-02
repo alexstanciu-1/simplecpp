@@ -6,7 +6,14 @@ namespace scpp\compiler;
 require_once __DIR__ . '/../lowering/requirements.php';
 require_once __DIR__ . '/target.php';
 
-/** Private pthread bridge for authored scheduling and synchronization. */
+/**
+ * Private pthread bridge for authored scheduling and synchronization.
+ * Stage 3 M14 keep pthread storage and synchronization inside the target bridge.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M14')]
 final class Llvm2_Worker_Host
 {
 	/** @return array{thread:string,mutex:string,condition:string} Fixed opaque slots with target alignment. */

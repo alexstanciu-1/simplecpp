@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical PCRE2 handle lifetime and offset snapshots for the authored match loop. */
+/**
+ * Physical PCRE2 handle lifetime and offset snapshots for the authored match loop.
+ * Stage 3 M15 keep match offsets valid across successive provider calls.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Regex_Repeat
 {
 	/** Prepare the selected repeated match call and check the published PCRE2 result convention. */

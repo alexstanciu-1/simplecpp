@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** The lifecycle provider keeps the libcurl process initialization and error messages private. */
+/**
+ * The lifecycle provider keeps the libcurl process initialization and error messages private.
+ * Stage 3 M15 keep process initialization and error translation behind the curl binding.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Curl
 {
 	/** Bind the prepared curl lifecycle role to the host companion with its declared result convention. */

@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Check and read one descriptor under the trusted snapshot role. */
+/**
+ * Check and read one descriptor under the trusted snapshot role.
+ * Stage 3 M15 consume the qualified snapshot descriptor plan.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Filesystem_Snapshot
 {
 	/** Materialize the path snapshot adapter with checked descriptor ownership and verified stat fields. */

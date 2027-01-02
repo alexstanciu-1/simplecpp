@@ -6,7 +6,14 @@ namespace scpp\compiler;
 require_once __DIR__ . '/generator_words.php';
 require_once __DIR__ . '/generator_control.php';
 
-/** Qualified copyable provider shape for a private cursor capture. */
+/**
+ * Qualified copyable provider shape for a private cursor capture.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 enum cursor_snapshot_kind
 {
 	case dense_integer_vector;
@@ -15,7 +22,14 @@ enum cursor_snapshot_kind
 	case boxed_values;
 }
 
-/** Capture storage and output types of a function-specific cursor. */
+/**
+ * Capture storage and output types of a function-specific cursor.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class lowered_cursor_contract
 {
 	/** PROPERTIES */
@@ -141,7 +155,14 @@ final class lowered_cursor_contract
 	}
 }
 
-/** Stable frame geometry and the lifetime interface consumed across source units. */
+/**
+ * Stable frame geometry and the lifetime interface consumed across source units.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class lowered_cursor_frame_plan
 {
 	/** PROPERTIES */
@@ -293,7 +314,14 @@ final class lowered_cursor_frame_plan
 	}
 }
 
-/** Select a frame handle independently of the retain policy used for publication. */
+/**
+ * Select a frame handle independently of the retain policy used for publication.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_owner_value
 {
 	public private(set) ?generator_owner_slot $slot;
@@ -311,7 +339,14 @@ final class generator_owner_value
 	}
 }
 
-/** Evaluate a result or execute a write using ordinary lowering and borrowed cursor storage. */
+/**
+ * Evaluate a result or execute a write using ordinary lowering and borrowed cursor storage.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_operation implements generator_word
 {
 	public private(set) scalar_signature $signature;
@@ -346,7 +381,14 @@ final class generator_operation implements generator_word
 	}
 }
 
-/** Publish an acquired owner as the next iterator value. */
+/**
+ * Publish an acquired owner as the next iterator value.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_owner_yield
 {
 	public private(set) generator_owner_value|generator_operation|null $source;
@@ -357,7 +399,14 @@ final class generator_owner_yield
 	}
 }
 
-/** Address an owning handle retained across suspension and record its release policy. */
+/**
+ * Address an owning handle retained across suspension and record its release policy.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_owner_slot
 {
 	/** PROPERTIES */
@@ -382,7 +431,14 @@ final class generator_owner_slot
 	}
 }
 
-/** Activate or replace a frame owner. A null target is the capture; a null source is empty. */
+/**
+ * Activate or replace a frame owner. A null target is the capture; a null source is empty.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_owner_write
 {
 	public private(set) ?generator_owner_slot $target;
@@ -398,7 +454,14 @@ final class generator_owner_write
 	}
 }
 
-/** Evaluate the resolved key before the corresponding value. */
+/**
+ * Evaluate the resolved key before the corresponding value.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_key
 {
 	public private(set) int|generator_string_value|generator_vector_step|generator_word|generator_box_key $value;
@@ -411,7 +474,14 @@ final class generator_key
 	}
 }
 
-/** A collection loop ends its advance state at a resolved exhausted destination. */
+/**
+ * A collection loop ends its advance state at a resolved exhausted destination.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_advance
 {
 	public int $exhausted;
@@ -421,7 +491,14 @@ final class generator_advance
 	}
 }
 
-/** Load a field from a captured inline record. */
+/**
+ * Load a field from a captured inline record.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_inline_capture_field
 {
 	public private(set) lowered_layout $layout;
@@ -434,7 +511,14 @@ final class generator_inline_capture_field
 	}
 }
 
-/** An iteration retains its selected source through suspension and releases it on scope exit. */
+/**
+ * An iteration retains its selected source through suspension and releases it on scope exit.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 abstract readonly class generator_iteration_pin
 {
 	public function __construct(public int $live, public int $parent)
@@ -444,7 +528,14 @@ abstract readonly class generator_iteration_pin
 
 require_once __DIR__ . '/generator_records.php';
 
-/** A loop owns its current copied record until the loop exits. */
+/**
+ * A loop owns its current copied record until the loop exits.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_record_range extends generator_iteration_pin
 {
 	public generator_record_collection $collection;
@@ -463,7 +554,14 @@ final readonly class generator_record_range extends generator_iteration_pin
 	}
 }
 
-/** Re-address the vector through the owner selected on entry to this traversal. */
+/**
+ * Re-address the vector through the owner selected on entry to this traversal.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_vector_field
 {
 	public function __construct(public lowered_layout $layout, public string $field, public generator_owner_slot $owner)
@@ -471,7 +569,14 @@ final readonly class generator_vector_field
 	}
 }
 
-/** Keep a temporary collection alive through generator traversal. */
+/**
+ * Keep a temporary collection alive through generator traversal.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_collection_temporary extends generator_iteration_pin
 {
 	public function __construct(public scalar_signature $factory, public ?generator_word_slot $item, int $live, int $parent)
@@ -480,7 +585,14 @@ final readonly class generator_collection_temporary extends generator_iteration_
 	}
 }
 
-/** Select the boxed key for the current yield. */
+/**
+ * Select the boxed key for the current yield.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_box_key
 {
 	public function __construct(public string $kind, public bool $temporary)
@@ -488,7 +600,14 @@ final readonly class generator_box_key
 	}
 }
 
-/** Replace the captured handle with the factory result. */
+/**
+ * Replace the captured handle with the factory result.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_capture_replace
 {
 	public function __construct(public scalar_signature $factory)
@@ -496,7 +615,14 @@ final readonly class generator_capture_replace
 	}
 }
 
-/** Hold a record during traversal across yield points. */
+/**
+ * Hold a record during traversal across yield points.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_record_temporary extends generator_iteration_pin
 {
 	public function __construct(public scalar_signature $factory, int $live, int $parent)
@@ -505,7 +631,14 @@ final readonly class generator_record_temporary extends generator_iteration_pin
 	}
 }
 
-/** End the pinned field traversal at its cleanup boundary. */
+/**
+ * End the pinned field traversal at its cleanup boundary.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_field_end
 {
 	public function __construct(public generator_iteration_pin $loop)
@@ -513,7 +646,14 @@ final readonly class generator_field_end
 	}
 }
 
-/** Read a literal, a frame string or a prepared string projection. */
+/**
+ * Read a literal, a frame string or a prepared string projection.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_string_value
 {
 	/** PROPERTIES */
@@ -543,7 +683,14 @@ final class generator_string_value
 	}
 }
 
-/** Publish the successful advance into the loop's existing scalar destination. */
+/**
+ * Publish the successful advance into the loop's existing scalar destination.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_iteration_write
 {
 	public function __construct(public generator_word_slot $slot)
@@ -551,7 +698,14 @@ final readonly class generator_iteration_write
 	}
 }
 
-/** A string object in the producer's private frame storage. */
+/**
+ * A string object in the producer's private frame storage.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_text_slot
 {
 	public private(set) int $index /** uint32 */;
@@ -564,7 +718,14 @@ final class generator_text_slot
 	}
 }
 
-/** A retained provider handle has one pointer of storage and a nonthrowing empty constructor. */
+/**
+ * A retained provider handle has one pointer of storage and a nonthrowing empty constructor.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_handle_slot
 {
 	public function __construct(public private(set) string $storage, public private(set) generator_word_slot $word,
@@ -573,7 +734,14 @@ final class generator_handle_slot
 	}
 }
 
-/** Assign a string value to its suspended local slot. */
+/**
+ * Assign a string value to its suspended local slot.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_text_write
 {
 	public function __construct(public generator_text_slot $target, public generator_string_value $value, public ?int $activate)
@@ -581,12 +749,26 @@ final readonly class generator_text_write
 	}
 }
 
-/** Operations on the generator's scalar or owner capture. */
+/**
+ * Operations on the generator's scalar or owner capture.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 enum generator_scalar_step {
 	case capture;
 }
 
-/** Operations on the pinned collection and its traversal position. */
+/**
+ * Operations on the pinned collection and its traversal position.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 enum generator_vector_step
 {
 	case start;
@@ -596,7 +778,14 @@ enum generator_vector_step
 	case clear_capture;
 }
 
-/** Release the iteration scope before jumping back to its advance state. */
+/**
+ * Release the iteration scope before jumping back to its advance state.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_backedge
 {
 	/** @param list<lowered_destructor|generator_iteration_pin|generator_text_slot|generator_owner_slot|generator_handle_slot|generator_finalizer|generator_record_guard> $drops */
@@ -605,7 +794,14 @@ final readonly class generator_backedge
 	}
 }
 
-/** Each yield ends a state. Completion closes the frame. */
+/**
+ * Each yield ends a state. Completion closes the frame.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class lowered_generator
 {
 	use Generator_Records;
@@ -655,7 +851,13 @@ final class lowered_generator
 	}
 
 	/** METHODS */
-	/** Split the prepared producer at value publications and record each activated local. */
+	/**
+	 * Split the prepared producer at value publications and record each activated local.
+	 * Stage 3: split direct and shared producers only at prepared suspension points.
+	 */
+	#[Action('generator_body')]
+	#[Consumes(Contract::SEMANTIC_FACTS)]
+	#[Produces(Contract::PHYSICAL_PLAN)]
 	public function lower(ast_function_declaration $fn, Lowered_Declarations $declarations, \Closure $lower_operation): void
 	{
 		$fn->body()->require_prepared();
@@ -2425,7 +2627,14 @@ final class lowered_generator
 	}
 }
 
-/** Initialize at producer call, without entering its first resume state. */
+/**
+ * Initialize at producer call, without entering its first resume state.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class lowered_cursor_open implements lowered_operation
 {
 	/** PROPERTIES */
@@ -2453,7 +2662,14 @@ final class lowered_cursor_open implements lowered_operation
 	}
 }
 
-/** Transfer the suspended state into initialized-for-use, otherwise empty storage. */
+/**
+ * Transfer the suspended state into initialized-for-use, otherwise empty storage.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class lowered_cursor_move implements lowered_operation
 {
 	public function __construct(public private(set) scalar_place $destination, public private(set) scalar_place $source)
@@ -2466,7 +2682,14 @@ final class lowered_cursor_move implements lowered_operation
 	}
 }
 
-/** A named cursor remains live after an iteration breaks. */
+/**
+ * A named cursor remains live after an iteration breaks.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 trait Lowered_Cursors
 {
 	private function cursor_contract(generator_type_definition $type): lowered_cursor_contract

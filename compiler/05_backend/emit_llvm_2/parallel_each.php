@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Physical snapshots consumed by the ordinary authored worker pool. */
+/**
+ * Physical snapshots consumed by the ordinary authored worker pool.
+ * Stage 3 M14 preserve batch entry and result lifetime across worker joins.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M14')]
 trait Llvm2_Parallel_Each
 {
 	private function each_batch_storage(): string
@@ -175,7 +182,13 @@ IR;
 			. "  $id.valid = icmp ne ptr $id, null\n" . $this->guard("$id.valid", 'allocation_failed');
 	}
 
-	/** Stage one worker thunk, its grants and value arguments in the batch job slot. */
+	/**
+	 * Stage one worker thunk, its grants and value arguments in the batch job slot.
+	 * Stage 3 M14 preserve join snapshots for ordinary and generic batches.
+	 */
+	#[Action('batch_snapshot')]
+	#[Consumes(Contract::LOWERED_IR)]
+	#[Produces(Contract::LLVM_IR)]
 	private function each_batch_snapshot(lowered_parallel_join $step): string
 	{
 		if (count($step->jobs) !== 1) throw new \LogicException('Expected one staged job');

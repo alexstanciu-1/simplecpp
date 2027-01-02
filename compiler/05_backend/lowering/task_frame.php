@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Internal failure indexed by the original storage order, before frame packing. */
+/**
+ * Internal failure indexed by the original storage order, before frame packing.
+ * Stage 3: retain suspension cleanup when unifying concrete and shared frame layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::CLEANUP, Responsibility::STORAGE)]
+#[MigrationPending('M14')]
 final class missing_task_slot extends \RuntimeException
 {
 	public function __construct(public private(set) int $index, string $type)
@@ -12,7 +19,14 @@ final class missing_task_slot extends \RuntimeException
 	}
 }
 
-/** Fixed storage and lexical retirement for the private direct word task. */
+/**
+ * Fixed storage and lexical retirement for the private direct word task.
+ * Stage 3: retain suspension cleanup when unifying concrete and shared frame layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::RESOURCES, Responsibility::CLEANUP, Responsibility::STORAGE)]
+#[MigrationPending('M14')]
 final class lowered_task_frame_plan
 {
 	/** CONSTANTS */

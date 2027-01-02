@@ -3,10 +3,23 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Render private direct task frames over ordinary LLVM 2 control and failure edges. */
+/**
+ * Render private direct task frames over ordinary LLVM 2 control and failure edges.
+ * Stage 3 M14 share resume and failure edges across ordinary and generic frames.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M14')]
 trait Llvm2_Cooperative_Words
 {
-	/** The authored scheduler resumes only one selected producer frame. */
+	/**
+	 * The authored scheduler resumes only one selected producer frame.
+	 * Stage 3 M14 share resume state handling across ordinary and generic tasks.
+	 */
+	#[Action('resume_frame')]
+	#[Consumes(Contract::LOWERED_IR)]
+	#[Produces(Contract::LLVM_IR)]
 	private function cooperative_resume_frame(lowered_runtime_call $step, string $id): string
 	{
 		if ($step->result !== null || count($step->arguments) !== 1 || $step->arguments[0]->kind !== 'int'

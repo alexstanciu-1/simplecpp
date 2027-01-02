@@ -6,7 +6,14 @@ namespace scpp\compiler;
 require_once __DIR__ . '/../../04_analyze/prepare/selector.php';
 require_once __DIR__ . '/../../04_analyze/prepare/reflection.php';
 
-/** Prepared selection detached from the frontend. A projection selects an address in its parent's concrete layout. */
+/**
+ * Prepared selection detached from the frontend. A projection selects an address in its parent's concrete layout.
+ * Stage 3: preserve structural field order across applied and concrete layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M15')]
 final class lowered_selector_field
 {
 	public private(set) lowered_layout $parent;
@@ -52,7 +59,14 @@ final class lowered_selector_field
 	}
 }
 
-/** Snapshot a prepared selector while its source generation and lowered record contracts are available. */
+/**
+ * Snapshot a prepared selector while its source generation and lowered record contracts are available.
+ * Stage 3: preserve structural field order across applied and concrete layouts.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::REPRESENTATIONS, Responsibility::DESCRIPTORS)]
+#[MigrationPending('M15')]
 final class Lowered_Selector
 {
 	/** PROPERTIES */

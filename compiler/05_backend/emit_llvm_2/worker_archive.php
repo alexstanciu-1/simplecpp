@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Resolve the installer-selected worker package only for lowered worker use. */
+/**
+ * Resolve the installer-selected worker package only for lowered worker use.
+ * Stage 3 M14 qualify the worker package against lowered execution requirements.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::TARGET, Responsibility::VERIFICATION)]
+#[MigrationPending('M14')]
 final class Llvm2_Worker_Archive
 {
 	public const string ALIAS = 'worker-probe';

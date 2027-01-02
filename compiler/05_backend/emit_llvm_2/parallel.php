@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/worker_binding.php';
 
-/** The standalone target's fixed caller-executed read segment. */
+/**
+ * The standalone target's fixed caller-executed read segment.
+ * Stage 3 M14 consume the selected caller segment and bounds plan.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M14')]
 trait Llvm2_Parallel
 {
 	private const string CALLER_SEGMENT = '{ptr, i64}';

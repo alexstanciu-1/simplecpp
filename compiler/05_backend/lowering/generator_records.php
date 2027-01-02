@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Storage and element layout for an owned collection capture. */
+/**
+ * Storage and element layout for an owned collection capture.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_record_collection
 {
 	public string $element;
@@ -32,7 +39,14 @@ final readonly class generator_record_collection
 	}
 }
 
-/** Read a word field from the owned record published by the current advance. */
+/**
+ * Read a word field from the owned record published by the current advance.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_record_word implements generator_word
 {
 	public string $layout;
@@ -47,7 +61,14 @@ final readonly class generator_record_word implements generator_word
 	}
 }
 
-/** A native record local placed in the cursor only after its constructor succeeds. */
+/**
+ * A native record local placed in the cursor only after its constructor succeeds.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final readonly class generator_record_local extends generator_iteration_pin
 {
 	public int $slot;
@@ -67,7 +88,14 @@ final readonly class generator_record_local extends generator_iteration_pin
 	}
 }
 
-/** An inline signed-word record whose authored destructor borrows its frame address. */
+/**
+ * An inline signed-word record whose authored destructor borrows its frame address.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_record_guard
 {
 	public function __construct(public private(set) lowered_layout $layout, public private(set) lowered_destructor $drop)
@@ -75,7 +103,14 @@ final class generator_record_guard
 	}
 }
 
-/** Construct in the inactive frame slot, then arm its cleanup on success. */
+/**
+ * Construct in the inactive frame slot, then arm its cleanup on success.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 final class generator_record_activation
 {
 	public function __construct(public private(set) generator_record_guard $slot, public private(set) generator_operation $operation,
@@ -84,7 +119,14 @@ final class generator_record_activation
 	}
 }
 
-/** Lower the source and element binding before building the loop's resume edges. */
+/**
+ * Lower the source and element binding before building the loop's resume edges.
+ * Stage 3: retain activated cursor slots across direct and projected suspension points.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::CONTROL_FLOW, Responsibility::LIFETIME, Responsibility::RESOURCES)]
+#[MigrationPending('M14')]
 trait Generator_Records
 {
 	/** @var array<int,generator_record_local> */

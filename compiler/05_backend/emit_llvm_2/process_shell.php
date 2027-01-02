@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** Keep the Linux shell's ordinary stdout pipe inside the trusted process provider. */
+/**
+ * Keep the Linux shell's ordinary stdout pipe inside the trusted process provider.
+ * Stage 3 M15 preserve provider ownership of command output pipes.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Process_Shell
 {
 	/** Lower the qualified shell role through the checked pipe helper and deliver its result. */

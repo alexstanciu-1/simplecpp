@@ -3,7 +3,14 @@
 declare(strict_types=1);
 namespace scpp\compiler;
 
-/** The trusted peak RSS host bridge keeps the resource-usage record private. */
+/**
+ * The trusted peak RSS host bridge keeps the resource-usage record private.
+ * Stage 3 M15 keep resource usage layout in the qualified peak RSS binding.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::RUNTIME)]
+#[Responsibilities(Responsibility::ABI, Responsibility::LLVM_INSTRUCTIONS)]
+#[MigrationPending('M15')]
 trait Llvm2_Process_Peak_Rss
 {
 	/** Deliver one signed KiB sample without exposing the host record or a stale field. */

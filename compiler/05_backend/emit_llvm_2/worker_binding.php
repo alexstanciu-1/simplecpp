@@ -5,7 +5,14 @@ namespace scpp\compiler;
 
 require_once __DIR__ . '/worker_host.php';
 
-/** Bind the closed authored worker host unit to qualified host operations. */
+/**
+ * Bind the closed authored worker host unit to qualified host operations.
+ * Stage 3 M14 consume the selected worker host operation contracts.
+ */
+#[Stage(Stage::LLVM_2)]
+#[Subject(Subject::EXECUTION)]
+#[Responsibilities(Responsibility::TARGET, Responsibility::VERIFICATION)]
+#[MigrationPending('M14')]
 final class Llvm2_Worker_Binding
 {
 	public const string MODULE = 'runtime-worker-probe';
