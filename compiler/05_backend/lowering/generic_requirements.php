@@ -22,6 +22,86 @@ final class projection_requirement
 }
 
 /**
+ * Store ordered substitutions independently of the declarations owned by this generation.
+ * Stage 3. Forward substitutions in call order without retaining declarations from an older generation.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::CALLS)]
+#[Responsibilities(Responsibility::SIGNATURES, Responsibility::PROVIDERS)]
+#[MigrationPending('M04')]
+final class generic_call_edge
+{
+	/** PROPERTIES */
+	/** @var array<int|string,true> Closed types without a physical position in the caller. */
+	public private(set) array $unbound = [];
+	/** @var array<int,int> Borrowed compact arguments map to caller parameters, independently of type identity. */
+	public private(set) array $owner_inputs = [];
+	/** A fully bound free call obtains its own providers, independent of the enclosing binders. */
+	public private(set) bool $closed;
+	/** @var array<int,type_definition> Concrete integer arguments discharge the callee's range checks locally. */
+	public private(set) array $integers = [];
+	/** @var ?array<int,array<int,integer_range_requirement>> Archive requirements located at this call. */
+	public private(set) ?array $imported_ranges = null;
+	/** @var array<int|string,int|string> Binder positions or canonical closed and composed arguments. */
+	public private(set) array $arguments = [];
+	public private(set) string $target;
+	/** Borrowed only while resolving the local summary. Published edges retain positions alone. */
+	public private(set) ?generic_call_binding $binding;
+
+	/** CONSTRUCTOR */
+	/** @param list<type_definition> $binders @param list<int|string|null> $inputs
+	 * @param array<int,int|string> $tables Callee argument positions mapped to caller parameters or receiver fields. */
+	public function __construct(ast_call_expression $site, generic_call_binding|ast_function_declaration $call, array $binders, public private(set) bool $collection, public private(set) array $inputs = [], public private(set) bool $same_receiver = false,
+		public private(set) array $tables = [])
+	{
+		$this->closed = $call instanceof generic_call_binding && $call->closed();
+		$this->binding = Generic_Policy::projected_locals() && $call instanceof generic_call_binding ? $call : null;
+		$this->target = $call instanceof generic_call_binding ? $call->name()
+			: ($call->generic_method_origin ?? $call->generic_origin)->name();
+		$header = $call instanceof generic_call_binding ? $call->generic_family->declaration() : $call;
+		foreach ($site->arguments as $i => $argument) {
+			if (!$argument instanceof ast_name_expression || !Collection_Roles::mask($argument->type_def())) continue;
+			$source = $argument->local_binding();
+			$slot = $site->formal_slot($i);
+			if ($source instanceof ast_parameter_declaration && $header->parameters[$slot]->mode !== passing_mode::value)
+				$this->owner_inputs[$slot] = $source->id;
+		}
+		foreach (record_projection::body_binders($call) as $key => $type) {
+			$slot = Physical_Storage::binding_position($type, $binders);
+			if ($slot === null) $this->unbound[$key] = true;
+			if (is_int($key) && !is_int($slot) && type_registry::is_integer_provider($type)) $this->integers[$key] = $type;
+			$this->arguments[$key] = $slot ?? $type->name;
+		}
+		if ($call instanceof generic_call_binding && $call->generic_family->declaration() instanceof library_generic) {
+			foreach ($call->shared_plan->ranges as $slot => $requirements) {
+				foreach ($requirements as $value => $requirement)
+					$this->imported_ranges[$slot][$value] = $requirement->at($site);
+			}
+		}
+	}
+
+	/** METHODS */
+	/** Freeze the ordered mapping on the generation's copy of this edge.
+	 * @param array<int|string,type_definition> $binders */
+	public function settle(array $binders, ?record_projection $child, ast_function_declaration $caller): bool
+	{
+		$types = record_projection::owner_bindings($this->binding?->temporary_types ?? []);
+		foreach ($this->owner_inputs as $slot => $input) {
+			if ($child?->owner_descriptor($slot)) $types["arg$slot"] = $caller->parameters[$input]->type_def();
+		}
+		$positions = $this->arguments;
+		foreach ($types as $key => $type) {
+			$position = Physical_Storage::binding_position($type, $binders);
+			if ($position === null) return false;
+			$positions[$key] = $position;
+		}
+		$this->arguments = $positions;
+		$this->binding = null;
+		return true;
+	}
+}
+
+/**
  * Derive the ordered private signature from the current graph without caching a partial child.
  * Stage 3. Resolve substituted requirements in declaration order before lowering assigns private signature slots.
  */

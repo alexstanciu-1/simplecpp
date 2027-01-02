@@ -1196,7 +1196,7 @@ final class scalar_function implements Physical_Plan
 		if ($descriptor === null) return Generic_Capabilities::SLOT_BYTES;
 		$plan = $this->signature->shared;
 		$storage = $plan?->record ?? $this->lexical_storage;
-		if (!$storage) return $plan?->local_scratch_limit() ?? Generic_Capabilities::SLOT_BYTES;
+		if (!$storage) return $plan?->frame->local_limit ?? Generic_Capabilities::SLOT_BYTES;
 		$slot = ($this->lexical_projections[$descriptor] ?? $storage->providers[$descriptor] ?? null)?->slot;
 		return $slot === null ? Generic_Capabilities::SLOT_BYTES : $storage->local_limit($slot);
 	}

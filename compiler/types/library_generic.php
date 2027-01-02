@@ -119,7 +119,7 @@ final class library_generic extends ast_function_declaration
 		if (!$plan || $plan->shapes || $plan->uses || $plan->callbacks || $plan->collection || $plan->record
 			|| $plan->writes || $plan->destinations || $plan->equality || $plan->optional || $plan->fixed_result || $plan->vector_output) throw $error;
 		// Private backing can spill, but publication cannot limit the Element domain.
-		if ($standalone && $plan->scratch_limit !== null) throw $error;
+		if ($standalone && $plan->frame->limit !== null) throw $error;
 		$profile = $standalone ? library_constraint_profile::tagged : library_constraint_profile::ordinary;
 		$binders = $params = $projections = [];
 		foreach ($fn->generic_parameters as $name => $flags) {

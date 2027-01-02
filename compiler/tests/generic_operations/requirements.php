@@ -65,14 +65,14 @@ if ($store->writes || $store->destinations !== [0] || $store->snapshots !== 1 ||
 
 // Two replacements share one private copy of the value parameter.
 $saved = required_plan($symbols, 'saved');
-if ($saved->writes !== [true] || $saved->destinations || $saved->snapshots !== 3 || $saved->descriptor_limit() !== 680) {
+if ($saved->writes !== [true] || $saved->destinations || $saved->snapshots !== 3 || $saved->frame->descriptor_limit() !== 680) {
 	throw new \RuntimeException('Repeated by-value writes changed private storage or escaped to the caller');
 }
 
 $staged = required_plan($symbols, 'staged');
 $relay = required_plan($symbols, 'relay');
-if (!$staged->staged_scratch || $staged->snapshots !== 2 || $staged->scratch_limit !== null
-	|| !$relay->staged_scratch || $relay->scratch_limit !== $saved->scratch_limit) {
+if (!$staged->frame->staged || $staged->snapshots !== 2 || $staged->frame->limit !== null
+	|| !$relay->frame->staged || $relay->frame->limit !== $saved->frame->limit) {
 	throw new \RuntimeException('Staging must release the local limit and preserve the callee limit');
 }
 

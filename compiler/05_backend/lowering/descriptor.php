@@ -288,7 +288,7 @@ final class Physical_Elements
 			return $input;
 		}
 		if (!in_array($role, [descriptor_role::element, descriptor_role::buffer, descriptor_role::forward_buffer], true)) return $input;
-		$limit = $plan->descriptor_limit();
+		$limit = $plan->frame->descriptor_limit();
 		$local = $plan->record?->limits[$demand->slot] ?? null;
 		if ($local && $demand->kind === generic_projection::element) $limit = $limit === null ? $local : min($local, $limit);
 		$element = $this->slots[$slot];

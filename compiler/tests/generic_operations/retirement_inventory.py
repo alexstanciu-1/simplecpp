@@ -31,7 +31,7 @@ RECEIVER = re.compile(r'(\$?\w+)(?:\[[^]]+\])?$')
 DECL = re.compile(r'^(?:(?:abstract|final) )?(?:class|enum|trait|interface) (\w+)')
 METHOD = re.compile(r'^\s*(?:(?:public|private|protected|static|final|abstract) )*function (\w+)\(')
 PROPERTY = re.compile(r'\b(?:private|public private\(set\)) \??\w+ \$(\w+)')
-PRODUCERS = {'Demand_Replay', 'operation_requirements', 'Signature_Requirements', 'Storage_Requirements', 'Input_Requirements', 'Call_Requirements', 'shared_scratch'}
+PRODUCERS = {'Demand_Replay', 'operation_requirements', 'Signature_Requirements', 'Storage_Requirements', 'Input_Requirements', 'Call_Requirements', 'shared_scratch', 'shared_frame'}
 PRODUCER_USE = re.compile(r'\b(?:' + '|'.join(sorted(PRODUCERS)) + r')(?:::\w+)?\b')
 DISPATCH = re.compile(r'(?:\$requirements|->requirements|\$scratch|->scratch)\??->(\w+)\(')
 STATEMENT = re.compile(r"->require_operation\(\$statement, '([^']+)', (?:null|fn\(\) => \$this->requirements->(\w+)\()")
@@ -93,6 +93,8 @@ def discover(root=ROOT):
             if owner in PRODUCERS or owner in ('generic_call_edge', 'shared_generic_plan'):
                 for name in PROPERTY.findall(line):
                     add('plan-field' if owner == 'shared_generic_plan' else 'property', name)
+            for item in re.findall(r'->frame->(local_limit|limit|staged|stage|inherit|project|descriptor_limit|replacement_snapshots|fits_inline_argument)\b', line):
+                add('frame', item)
             if '->uses_element_result(' in line:
                 add('result', 'uses_element_result')
             if file.startswith(('03_parse/', '04_analyze/', '05_backend/lowering/')):

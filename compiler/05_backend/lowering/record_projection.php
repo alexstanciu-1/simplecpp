@@ -832,6 +832,18 @@ final class record_projection
 	}
 
 	/** STATIC METHODS */
+	/** Publish a relay only when its places and all simultaneous snapshots fit.
+	 * @param array<int|string,type_definition> $binders @param list<int> $slots */
+	public static function relay(ast_function_declaration $fn, array $binders, array $slots, bool $ordinary): ?self
+	{
+		$projection = new self();
+		if (!$projection->finish($fn, $binders, [], $ordinary)) return null;
+		foreach ($slots as $slot) $projection->snapshot($slot);
+		if (!shared_scratch::fits(count($slots))) return null;
+		$projection->reserve_snapshots(count($slots));
+		return $projection;
+	}
+
 	/** LLVM aligns every backing independently and normalizes small places. */
 	private static function charge(int $stride): int
 	{

@@ -72,7 +72,7 @@ foreach ([85, 64] as $count) {
 	$relay->return_kind = scalar_return::absent;
 	$unit->collect_shared($relay);
 	$operand = $unit->elements->arguments[spl_object_id($bounded)][0];
-	if ($operand->scratch !== $plan->descriptor_limit() || $word->scratch !== null) throw new \RuntimeException('Lost scratch limit');
+	if ($operand->scratch !== $plan->frame->descriptor_limit() || $word->scratch !== null) throw new \RuntimeException('Lost scratch limit');
 }
 
 // Every invalid sequence must fail before recording a generic storage dependency.

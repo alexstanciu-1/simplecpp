@@ -21,8 +21,17 @@ foreach ([[0, 85], [1, 64], [shared_scratch::ALIGNMENT_PADDING, 64]] as [$paddin
 		throw new \RuntimeException("Accepted excess scratch at padding $padding");
 	}
 }
-if (!shared_generic_plan::fits(85) || shared_generic_plan::fits(86)) {
-	throw new \RuntimeException('Installed snapshot validation disagrees with local reservations');
+// Graph closure runs on a private copy. A staged relay still constrains replacements in a child.
+$summary = new shared_generic_plan('relay', [0], 0, false, [], snapshots: 3);
+$summary->frame->stage();
+$original = $summary->convention();
+$relay = clone $summary;
+$fixed = new shared_generic_plan('fixed', [0], 0, false, [], snapshots: 5, replacement: true);
+if (!$relay->inherit_contract($fixed) || $relay->inherit_contract($fixed)
+	|| $relay->frame->local_limit !== 680 || $relay->frame->limit !== 409 || $relay->frame->descriptor_limit() !== 408
+	|| $relay->frame->replacement_snapshots !== 5 || $relay->convention() === $original
+	|| $summary->convention() !== $original || $summary->frame->limit !== null) {
+	throw new \RuntimeException('A forwarded frame changed its local reservation or the reusable summary');
 }
 
 // Even a narrow concrete child reserves the full shared stride before binding.

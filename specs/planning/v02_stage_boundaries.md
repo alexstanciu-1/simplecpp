@@ -73,3 +73,9 @@ Adapter discard passed in all three modes. Inferred input, mode mismatch and cap
 The semantic grant remains on Element_Provider. Physical_Storage resolves the declared dense prefix and exact address geometry. Generic_Requirements selects presence, table delivery and replacement storage. Native table providers explicitly publish the normalized word contract. A compact header alone grants no authored observation.
 
 The focused gate, both keyed presence profiles, mixed providers, selected and consumed postfix mutations passed. A first selector named postfix matched no cases, so the actual post_value and selected probes were run individually. All JSON defaults, recursive owners, retained edits and the invalid-field diagnostic matched C06. The intrinsic vector assertion remains mandatory in the repository profile.
+
+## C07.5 Settle call positions and frame budgets in lowering
+
+generic_call_edge publishes complete argument positions after late binding. Each cloned plan owns its shared_frame. Local reservations, staged copies, forwarded limits, aligned descriptors and replacement multiplicity remain distinct. record_projection::relay checks storage before publishing the promoted relay. The retirement inventory tracks frame producers and consumers.
+
+The focused gate and scratch tests passed. Exact fit used 2,048 bytes. One shared implementation handled 1,056 and 160 bytes and both direct and forwarded excess remained rejected. Seven retained width edits matched fresh builds with ten distinct verified modules. Five mixed Integer edits also matched.

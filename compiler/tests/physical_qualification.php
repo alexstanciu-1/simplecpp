@@ -199,20 +199,20 @@ if (!Physical_Storage::fits_record($large, $count) || Physical_Storage::fits_rec
 $plan = new shared_generic_plan('transfer', [0], 0, true, [], snapshots: 2);
 $fits = new buffer_type_definition(type_uint8::instance(), false, 1000);
 $too_wide = new buffer_type_definition(type_uint8::instance(), false, 1024);
-if (!$plan->fits_inline_argument($fits) || $plan->fits_inline_argument($too_wide)) {
+if (!$plan->frame->fits_inline_argument($fits) || $plan->frame->fits_inline_argument($too_wide)) {
 	throw new \RuntimeException('Two simultaneous inline owners must fit the shared frame');
 }
 $fixed = clone $plan;
-$plan->allow_staged_scratch();
-if (!$plan->fits_inline_argument($too_wide)) throw new \RuntimeException('A staged copy still consumed fixed frame storage');
+$plan->frame->stage();
+if (!$plan->frame->fits_inline_argument($too_wide)) throw new \RuntimeException('A staged copy still consumed fixed frame storage');
 
 $relay = new shared_generic_plan('relay', [0], 0, true, [], snapshots: 3);
-$relay->allow_staged_scratch();
-$local_limit = $relay->local_scratch_limit();
+$relay->frame->stage();
+$local_limit = $relay->frame->local_limit;
 $plan->inherit_contract($fixed);
 $relay->inherit_contract($plan);
-if ($relay->local_scratch_limit() !== $local_limit || $relay->descriptor_limit() !== $fixed->descriptor_limit()
-	|| !$relay->fits_inline_argument($fits) || $relay->fits_inline_argument($too_wide) || $relay->inherit_contract($plan)) {
+if ($relay->frame->local_limit !== $local_limit || $relay->frame->descriptor_limit() !== $fixed->frame->descriptor_limit()
+	|| !$relay->frame->fits_inline_argument($fits) || $relay->frame->fits_inline_argument($too_wide) || $relay->inherit_contract($plan)) {
 	throw new \RuntimeException('A staged relay lost its transitive frame limit or failed to converge');
 }
 

@@ -210,7 +210,7 @@ final class Library_Record
 			|| ($projection['exact'] ?? null) !== [] || !is_array($api['uses'] ?? null)
 			|| array_diff_key($api['uses'], array_flip(['insert', 'replace', 'remove']))) throw $invalid;
 		if ($physical) {
-			if (!shared_generic_plan::fits($api['snapshots'])
+			if (!shared_scratch::fits($api['snapshots'])
 				|| array_diff_key($projection, array_flip(['places', 'mutates_receiver', 'providers', 'vectors', 'exact', 'sparse']))) throw $invalid;
 			foreach ($api['uses'] as $use) if ($use !== true) throw $invalid;
 			foreach ($api['writes'] as $i => $write) {

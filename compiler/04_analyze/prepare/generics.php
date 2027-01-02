@@ -359,7 +359,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 		// One shared activation can own several simultaneous snapshots. If their
 		// maximum charge exceeds the shared frame, reject this descriptor binding.
 		foreach ($actuals as $argument) {
-			if (!$plan->fits_inline_argument($argument)) return false;
+			if (!$plan->frame->fits_inline_argument($argument)) return false;
 		}
 		// Record member projections cannot stand in for the independent vector result.
 		if ($plan->vector_output && $this->generic_arguments[0] instanceof record_type_definition) return false;
@@ -383,7 +383,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			}
 			// Storage-only calls can forward live addresses. Snapshot budgets are checked separately.
 			if ($plan->storage_only) return array_all($actuals, Element_Provider::borrow(...));
-			return Generic_Requirements::copies($actuals, $plan->replacement_snapshots);
+			return Generic_Requirements::copies($actuals, $plan->frame->replacement_snapshots);
 		}
 		// A borrowed container can copy its retained storage without exposing any element.
 		if (!self::collection($this->output) && array_any($actuals, static fn($type): bool => !self::addressable($type))) return false;

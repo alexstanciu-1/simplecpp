@@ -38363,54 +38363,6 @@
       ]
     },
     {
-      "file": "compiler/04_analyze/prepare/shared_generics.php",
-      "category": "contract",
-      "reason": "Map borrowed owner inputs and symbolic arguments to their declared positions on the resolved call edge.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_owner_edits.php",
-      "sites": [
-        [
-          "generic_call_edge::__construct",
-          "access",
-          {
-            "local_binding": 1
-          }
-        ],
-        [
-          "generic_call_edge::__construct",
-          "dispatch",
-          {
-            "ast_name_expression": 1,
-            "ast_parameter_declaration": 1
-          }
-        ]
-      ]
-    },
-    {
-      "file": "compiler/04_analyze/prepare/shared_generics.php",
-      "category": "producer",
-      "reason": "Map borrowed owner inputs and symbolic arguments to their declared positions on the resolved call edge.",
-      "contract": "specs/metaprogramming_contract.md",
-      "fixture": "compiler/tests/generic_operations/shared_owner_edits.php",
-      "sites": [
-        [
-          "generic_call_edge::__construct",
-          "typed",
-          {
-            "ast_call_expression": 1,
-            "ast_function_declaration": 1
-          }
-        ],
-        [
-          "generic_call_edge::settle",
-          "typed",
-          {
-            "ast_function_declaration": 1
-          }
-        ]
-      ]
-    },
-    {
       "file": "compiler/05_backend/lowering/signature_requirements.php",
       "category": "producer",
       "reason": "Bind declaration positions and choose a delivery convention using the published frame and result obligations.",
@@ -41111,6 +41063,61 @@
           "access",
           {
             "reference_origin": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/generic_requirements.php",
+      "category": "contract",
+      "reason": "Resolve physical call positions and local or forwarded frame bounds on the published plan copy.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/scratch.php",
+      "sites": [
+        [
+          "generic_call_edge::__construct",
+          "access",
+          {
+            "local_binding": 1
+          }
+        ],
+        [
+          "generic_call_edge::__construct",
+          "dispatch",
+          {
+            "ast_name_expression": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "generic_call_edge::__construct",
+          "typed",
+          {
+            "ast_call_expression": 1,
+            "ast_function_declaration": 1
+          }
+        ],
+        [
+          "generic_call_edge::settle",
+          "typed",
+          {
+            "ast_function_declaration": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/record_projection.php",
+      "category": "contract",
+      "reason": "Resolve physical call positions and local or forwarded frame bounds on the published plan copy.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/scratch.php",
+      "sites": [
+        [
+          "record_projection::relay",
+          "typed",
+          {
+            "ast_function_declaration": 1
           }
         ]
       ]

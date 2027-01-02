@@ -4,6 +4,73 @@ declare(strict_types=1);
 namespace scpp\compiler;
 
 /**
+ * One shared activation owns its reservation. Forwarding constrains the descriptor independently.
+ * Stage 3. Keep aligned local slots distinct from the raw per-copy budget across the call graph.
+ */
+#[Stage(Stage::LOWERING)]
+#[Subject(Subject::STORAGE)]
+#[Responsibilities(Responsibility::STORAGE, Responsibility::RESOURCES)]
+#[MigrationPending('M08')]
+final class shared_frame
+{
+	/** PROPERTIES */
+	/** Aligned bytes in this activation. A projected record supplies its own per-slot limits. */
+	public private(set) ?int $local_limit /** uint32 */;
+	/** Smallest raw per-copy budget in the chain, or null when all copies can spill. */
+	public private(set) ?int $limit /** uint32 */;
+	/** Peak simultaneous snapshots forwarding one whole Element to replacement. */
+	public private(set) ?int $replacement_snapshots /** uint32 */;
+	public private(set) bool $staged = false;
+
+	/** CONSTRUCTOR */
+	public function __construct(int $snapshots /** uint32 */, bool $projected, bool $replacement)
+	{
+		$this->limit = $snapshots ? intdiv(shared_scratch::FRAME_BYTES, $snapshots) : null;
+		$this->local_limit = $projected ? null : $this->descriptor_limit();
+		$this->replacement_snapshots = $replacement ? $snapshots : null;
+	}
+
+	/** METHODS */
+	/** Staging releases only the local restriction before the forwarding graph closes. */
+	public function stage(): void
+	{
+		$this->staged = true;
+		$this->limit = null;
+	}
+
+	/** Projected relays charge each member through its record projection. */
+	public function project(): void
+	{
+		$this->local_limit = $this->limit = null;
+	}
+
+	/** A relay forwarding an intact value must account for its own live copies too. */
+	public function inherit(self $callee, ?int $relay_snapshots /** uint32 */): bool
+	{
+		$limit = $this->limit;
+		$replacement = $this->replacement_snapshots;
+		if ($callee->limit !== null) $this->limit = min($limit ?? shared_scratch::FRAME_BYTES, $callee->limit);
+		if ($callee->replacement_snapshots !== null && $relay_snapshots !== null)
+			$this->replacement_snapshots = max($replacement ?? $relay_snapshots, $callee->replacement_snapshots);
+		return $limit !== $this->limit || $replacement !== $this->replacement_snapshots;
+	}
+
+	public function descriptor_limit(): ?int /** uint32 */
+	{
+		return $this->limit === null ? null : $this->limit & ~shared_scratch::ALIGNMENT_PADDING;
+	}
+
+	/** Charge each simultaneous inline owner in this frame. Independent staged copies can spill. */
+	public function fits_inline_argument(type_definition $type): bool
+	{
+		if ($this->limit === null || !$type instanceof buffer_type_definition || !$type->inline) {
+			return true;
+		}
+		return $type->storage_bound() + shared_scratch::ALIGNMENT_PADDING <= $this->limit;
+	}
+}
+
+/**
  * Count independent reservations for one shared body. Check the completed
  * frame separately because forwarding can require padding or staged storage.
  * Stage 3. Track overlapping reservations separately from final frame sizing.
@@ -144,13 +211,13 @@ final class shared_scratch
 	 * @param array<int|string,type_definition> $binders */
 	public function prepare_named_staging(ast_function_declaration $fn, shared_generic_plan $plan, array $binders): void
 	{
-		if ($this->named_result !== $fn->return_type_def() || $plan->scratch_limit === null || !$plan->storage_only
+		if ($this->named_result !== $fn->return_type_def() || $plan->frame->limit === null || !$plan->storage_only
 			|| $plan->collection || $plan->shapes || $plan->writes || $plan->destinations || $plan->uses
 			|| $plan->fixed_result || !self::staged_binder($fn->return_type_def(), $binders)) return;
 		foreach ($fn->parameters as $parameter) {
 			if ($parameter->mode === passing_mode::reference || !self::staged_binder($parameter->type_def(), $binders)) return;
 		}
-		$plan->allow_staged_scratch();
+		$plan->frame->stage();
 	}
 
 	/** STATIC METHODS */

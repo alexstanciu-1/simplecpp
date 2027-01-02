@@ -23968,22 +23968,6 @@
             ]
         },
         {
-            "file": "compiler/04_analyze/prepare/shared_generics.php",
-            "category": "physical",
-            "reason": "Compute the inline storage budget and descriptor forwarding edges of a shared body.",
-            "contract": "specs/compiler_entry_v0_2.md",
-            "fixture": "compiler/tests/generic_operations/forwarding.py",
-            "sites": [
-                [
-                    "shared_generic_plan::fits_inline_argument",
-                    "instanceof",
-                    {
-                        "buffer_type_definition": 1
-                    }
-                ]
-            ]
-        },
-        {
             "file": "compiler/04_analyze/prepare/transfer.php",
             "category": "physical",
             "reason": "Use a direct transfer only after proving the final use and excluding observers of the selected destination.",
@@ -25216,6 +25200,22 @@
                     "hint",
                     {
                         "record_type_definition": 1
+                    }
+                ]
+            ]
+        },
+        {
+            "file": "compiler/05_backend/lowering/scratch_requirements.php",
+            "category": "physical",
+            "reason": "Resolve physical call positions and local or forwarded frame bounds on the published plan copy.",
+            "contract": "compiler/docs/value_passing.md",
+            "fixture": "compiler/tests/generic_operations/scratch.php",
+            "sites": [
+                [
+                    "shared_frame::fits_inline_argument",
+                    "instanceof",
+                    {
+                        "buffer_type_definition": 1
                     }
                 ]
             ]

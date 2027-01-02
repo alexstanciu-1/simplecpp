@@ -28,7 +28,7 @@ final class lowered_element_layout extends lowered_slot_layout
 		$this->aggregate = str_starts_with($word, 'r_') || lowered_layout::nullable_word_name($word) || str_starts_with($word, Lowered_Declarations::OPTIONAL_RECORD_PREFIX);
 		$this->owner = self::owner_slot($word);
 		if ($this->aggregate || $this->owner) {
-			parent::__construct(new physical_geometry($this->owner ? 8 : shared_generic_plan::SLOT_BYTES, 8));
+			parent::__construct(new physical_geometry($this->owner ? 8 : shared_scratch::SLOT_BYTES, 8));
 			$this->copy = $word;
 			$this->native = null;
 			$this->low = $this->high = 0;
@@ -620,7 +620,7 @@ trait Lowered_Elements
 			if (!$retained) {
 				$this->function->forwarded_storage[$slot->name] = $descriptor;
 			}
-			if ($plan?->staged_scratch || $staged_iteration)
+			if ($plan?->frame->staged || $staged_iteration)
 			{
 				$named = ($value::class === ast_name_expression::class) || ($value::class === ast_call_expression::class);
 				if ((($this->body_projections[$descriptor]->kind ?? null) !== generic_projection::element)
