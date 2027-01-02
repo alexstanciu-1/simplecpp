@@ -22289,26 +22289,53 @@
             "fixture": "compiler/tests/program_native.py",
             "sites": [
                 [
-                    "Preparation_Statements::sequence",
+                    "Preparation_Statements::admit_statement",
                     "instanceof",
                     {
-                        "generator_type_definition": 6,
+                        "generator_type_definition": 2
+                    }
+                ],
+                [
+                    "Preparation_Statements::prepare_statement",
+                    "instanceof",
+                    {
+                        "generator_type_definition": 3
+                    }
+                ],
+                [
+                    "Preparation_Statements::prepare_statement",
+                    "registry",
+                    {
+                        "type_registry::integer": 1
+                    }
+                ],
+                [
+                    "Preparation_Statements::yield_statement",
+                    "instanceof",
+                    {
+                        "generator_type_definition": 1
+                    }
+                ],
+                [
+                    "Preparation_Statements::append_statement",
+                    "instanceof",
+                    {
                         "inline_box_type_definition": 2
                     }
                 ],
                 [
-                    "Preparation_Statements::sequence",
-                    "registry",
-                    {
-                        "type_registry::integer": 2
-                    }
-                ],
-                [
-                    "Preparation_Statements::sequence",
+                    "Preparation_Statements::append_statement",
                     "static-call",
                     {
                         "inline_box_type_definition::has_private_materialized": 1,
                         "inline_box_type_definition::has_private_tables": 1
+                    }
+                ],
+                [
+                    "Preparation_Statements::append_statement",
+                    "registry",
+                    {
+                        "type_registry::integer": 1
                     }
                 ]
             ]

@@ -20844,6 +20844,138 @@
       "sites": [
         [
           "Preparation_Statements::sequence",
+          "typed",
+          {
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Preparation_Statements::sequence",
+          "static",
+          {
+            "ast_function_declaration": 1,
+            "ast_local_declaration": 1
+          }
+        ],
+        [
+          "Preparation_Statements::sequence",
+          "dispatch",
+          {
+            "ast_repeating_statement": 1,
+            "ast_try_statement": 1,
+            "ast_switch_statement": 1,
+            "ast_probe_word": 1
+          }
+        ],
+        [
+          "Preparation_Statements::admit_statement",
+          "typed",
+          {
+            "ast_statement": 1,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Preparation_Statements::admit_statement",
+          "dispatch",
+          {
+            "ast_call_statement": 2,
+            "ast_if_statement": 2,
+            "ast_try_statement": 2,
+            "ast_throw_statement": 1,
+            "ast_yield_statement": 1,
+            "ast_echo_statement": 1,
+            "ast_discard_statement": 1,
+            "ast_return_statement": 1,
+            "ast_local_declaration": 1,
+            "ast_storage_write": 1,
+            "ast_block_statement": 1,
+            "ast_foreach_statement": 1,
+            "ast_loop_statement": 1,
+            "ast_break_statement": 1,
+            "ast_continue_statement": 1
+          }
+        ],
+        [
+          "Preparation_Statements::prepare_statement",
+          "typed",
+          {
+            "ast_statement": 2,
+            "ast_parameter_declaration": 1
+          }
+        ],
+        [
+          "Preparation_Statements::prepare_statement",
+          "dispatch",
+          {
+            "ast_yield_statement": 1,
+            "ast_base_statement": 1,
+            "ast_loop_transfer": 1,
+            "ast_foreach_statement": 1,
+            "ast_for_statement": 1,
+            "ast_loop_statement": 1,
+            "ast_rethrow_statement": 1,
+            "ast_throw_statement": 1,
+            "ast_try_statement": 1,
+            "ast_switch_statement": 1,
+            "ast_block_statement": 1,
+            "ast_if_statement": 1,
+            "ast_local_alias": 1,
+            "ast_local_declaration": 1,
+            "ast_field_unset": 1,
+            "ast_property_compound": 1,
+            "ast_field_assignment": 1,
+            "ast_index_compound": 1,
+            "ast_index_assignment": 1,
+            "ast_append_statement": 1,
+            "ast_storage_write": 1,
+            "ast_echo_statement": 1,
+            "ast_discard_statement": 1,
+            "ast_delay_statement": 1,
+            "ast_take_statement": 1,
+            "ast_call_statement": 1,
+            "ast_return_statement": 1
+          }
+        ],
+        [
+          "Preparation_Statements::prepare_statement",
+          "static",
+          {
+            "ast_assignment_statement": 1
+          }
+        ],
+        [
+          "Preparation_Statements::nested_block",
+          "typed",
+          {
+            "ast_block_statement": 1
+          }
+        ],
+        [
+          "Preparation_Statements::yield_statement",
+          "typed",
+          {
+            "ast_yield_statement": 1
+          }
+        ],
+        [
+          "Preparation_Statements::append_statement",
+          "typed",
+          {
+            "ast_append_statement": 1
+          }
+        ],
+        [
+          "Preparation_Statements::append_statement",
+          "dispatch",
+          {
+            "ast_field_expression": 2,
+            "ast_index_expression": 1,
+            "ast_name_expression": 1
+          }
+        ],
+        [
+          "Preparation_Statements::append_statement",
           "access",
           {
             "key_write_root": 1,
@@ -20851,67 +20983,24 @@
           }
         ],
         [
-          "Preparation_Statements::sequence",
+          "Preparation_Statements::append_statement",
+          "static",
+          {
+            "ast_index_expression": 2
+          }
+        ],
+        [
+          "Preparation_Statements::append_statement",
           "construction",
           {
             "ast_collection_position": 1
           }
         ],
         [
-          "Preparation_Statements::sequence",
-          "dispatch",
-          {
-            "ast_append_statement": 1,
-            "ast_base_statement": 1,
-            "ast_block_statement": 2,
-            "ast_break_statement": 1,
-            "ast_call_statement": 3,
-            "ast_continue_statement": 1,
-            "ast_delay_statement": 1,
-            "ast_discard_statement": 2,
-            "ast_echo_statement": 2,
-            "ast_field_assignment": 1,
-            "ast_field_expression": 2,
-            "ast_field_unset": 1,
-            "ast_for_statement": 1,
-            "ast_foreach_statement": 2,
-            "ast_if_statement": 3,
-            "ast_index_assignment": 1,
-            "ast_index_compound": 1,
-            "ast_index_expression": 1,
-            "ast_local_alias": 1,
-            "ast_local_declaration": 2,
-            "ast_loop_statement": 2,
-            "ast_loop_transfer": 1,
-            "ast_name_expression": 1,
-            "ast_probe_word": 1,
-            "ast_property_compound": 1,
-            "ast_repeating_statement": 1,
-            "ast_rethrow_statement": 1,
-            "ast_return_statement": 2,
-            "ast_storage_write": 2,
-            "ast_switch_statement": 2,
-            "ast_take_statement": 1,
-            "ast_throw_statement": 2,
-            "ast_try_statement": 4,
-            "ast_yield_statement": 2
-          }
-        ],
-        [
-          "Preparation_Statements::sequence",
-          "static",
-          {
-            "ast_assignment_statement": 1,
-            "ast_function_declaration": 1,
-            "ast_index_expression": 2,
-            "ast_local_declaration": 1
-          }
-        ],
-        [
-          "Preparation_Statements::sequence",
+          "Preparation_Statements::return_statement",
           "typed",
           {
-            "ast_parameter_declaration": 1
+            "ast_return_statement": 1
           }
         ]
       ]

@@ -48,3 +48,9 @@ The new returning-move and nested-loop probes printed 8|7 and F22|F23 in
 all three modes. All three unreachable controls were rejected before emission.
 The stage composition, retained graph, strict dependencies, signature and
 visit baselines passed. The Unit module hashes matched in all modes.
+
+## C06.2 Separate statement preparation from block traversal
+
+The shared sequence loop owns visits, demand order, reachability, barriers and completion. The individual handlers own admission, yield conversion, nested frames, append and return preparation. The sparse suffix proof remains conditional. Existing body setup and replay already share this order.
+
+The new join probes passed in three modes, as did focused switch, post-test and nested block checks. Retained graph checks, 60 signatures, visit counts, Unit IR and both strict scans passed. The expression inventory adds typed helper parameters only.

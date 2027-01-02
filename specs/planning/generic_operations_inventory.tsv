@@ -170,7 +170,7 @@ lowering	05_backend/lowering/record_projection.php	record_projection::reserve_sn
 summary	04_analyze/prepare/shared_generics.php	shared_generic_plan::local_scratch_limit	224	static	scratch.local	SG02	preserve	The local aligned slot allowance divides the frame by the snapshot count.
 summary	04_analyze/prepare/shared_generics.php	shared_generic_plan::fits_inline_argument	236	static	scratch.inline	SG02	preserve	Inline buffers must fit the effective descriptor budget including padding.
 lowering	05_backend/lowering/scratch_requirements.php	shared_scratch::fits	241	static	scratch.frame	SG02	preserve	Fixed slot charges limit the number of simultaneous snapshots.
-summary	04_analyze/prepare/statements.php	Preparation_Statements::sequence	315	static	summary.borrow	SG02	preserve	Check each prepared sparse read block independently of the physical collector.
+summary	04_analyze/prepare/statements.php	Preparation_Statements::sequence	63	static	summary.borrow	SG02	preserve	Check each prepared sparse read block independently of the physical collector.
 lowering	05_backend/lowering/demand_replay.php	Demand_Replay::apply	72	static	summary.owner	SG02	preserve	Only a live physical candidate needs the temporary owner layout of a settled generic result.
 binding	03_parse/parser.php	Parser::generic_instance	3252	static	function.header	SG03	preserve	Reparse only the aliased header from its lexical file with the requested arguments.
 binding	04_analyze/prepare/generics.php	generic_call_binding::direct_signature	241	static	binding.typed_target	SG03	preserve	A published concrete signature selects an explicit implementation or a record bridge. Shared bindings supply their own signature.
