@@ -1,0 +1,58 @@
+# C05 Collection operations and providers
+
+Doc Status: planning
+
+Baseline 48e0c5ceb on codex/compiler-stage-skeleton. PHS with Runtime 2 and
+LLVM 2. Preserve C01 settlement, C02 calls, C03 values and C04 destinations.
+Use existing adoption syntax and runtime contracts. A method returning a
+value grants no reference. A role alone confers no private storage access.
+
+## Increments
+
+A owns compiler/04_analyze/prepare, B owns compiler/05_backend/lowering
+and C owns compiler/05_backend/emit_llvm_2. Integration owns shared wiring,
+generation, differential tests, inventories and one commit per verified step.
+Introduce each contract alongside the existing path, migrate consumers and
+remove duplicated decisions within the same increment where possible.
+
+| Step | A | B | C | Integration and verification |
+|---|---|---|---|---|
+| C05.1 | Inventory collection_roles.php, collections.php, collection_io.php, element_provider.php | Inventory collections.php, element_collections.php, hashes.php, weak_hashes.php, collection_algorithms.php | Trace buffers.php, mutation.php, descriptors.php, sparse_provider.php | Register shared_collection_contracts.py, freeze effects, diagnostics, definition counts and IR |
+| C05.2 | collection_contract.php and collection_roles.php publish typed operations | collection_binding.php and physical_resolver.php bind providers | Check physical inputs in buffers.php and verification.php | Wire boot.php and type access where needed, preserve signatures and existing resolution |
+| C05.3 | Reconcile authored_roles.php, collection_roles.php and collection_io.php | Separate transport in collection_binding.php and providers.php | Verify ABI inputs and conflicts | Check types/availability.php, host/sdk.php and generated role registry against authored and hybrid contracts |
+| C05.4 | Separate element_provider.php and generics.php borrow and copy demands | Resolve providers in physical_binding.php, operation_requirements.php and physical_resolver.php | Check descriptor storage and lifetime evidence | Verify physical descriptions, large borrows, narrower encodings, nullable, negative and symbolic controls |
+| C05.5 | Resolve collections.php reads and C04 storage dependencies | Reuse physical_selection.php, collections.php and hashes.php | Preserve checked addressing, bounds and presence | Check probe, null, absence, structural mutation, aliases and retained edit recovery |
+| C05.6 | Compose semantic_destination.php, assignments.php and iteration contracts | Use C02 calls or C04 physical_destination.php for the selected operation | Encode supplied routes | Compare authored pages, vector and hash, single evaluation and invalid reference controls |
+| C05.7 | Verify transfer, ownership and construction requirements | Select transfer, reset and cleanup with descriptor and storage requirements | Translate settled replacement in buffers.php, mutation.php and ownership.php | Verify re-entry, rollback, self-assignment, scratch and Valgrind |
+| C05.8 | Retire obsolete admission rules | Reconcile remaining transport decisions | Verify encoding boundaries | Update guides, strict inventories and C01–04 controls. Run supported SDK defaults at 24 jobs, shared, storage and collection matrices and cost probes on dev002 |
+
+Keep local checks focused through C05.7. An implementation must preserve
+the meaning of absence, publication order, alias observations and ownership.
+Unsupported transport stays explicit. No implicit specialization, second
+body traversal, new language syntax or runtime changes.
+
+## C05.1 decision inventory and controls
+
+Collection_Roles binds role signatures and argument names. collections.php
+selects at, has or map lookup using syntax, role and availability. Keep null
+payload distinct from an absent key. Collection_IO validates published
+arity and native compatibility. Element_Provider mixes lifetime, physical
+size and borrow checks. Keep provider grants separate from role membership.
+
+Lowering collections.php and collection_algorithms.php independently recover
+values fields. Encapsulated iteration uses prepared calls. element_collections.php
+distinguishes stride from standalone descriptors. hashes.php and weak_hashes.php
+preserve hit, payload presence, lock and observer policy. No cursor implies
+permission to expose an address.
+
+LLVM buffers.php still selects sparse transfer, dense layout, tail reset and
+commit-before-retirement. mutation.php encodes compaction and rollback.
+Descriptor rendering retains separate M03 work. Sparse receipt validation
+belongs at package ingress, outside the per-operation resolver.
+
+The two-cell authored fixture, vector and hash emitted KR45 in all three modes.
+A missing authored entry skipped the RHS and emitted F2. A symbolic vector
+update emitted K3|43. Fifteen executions verified IR and definition counts.
+Three reference attempts were rejected before emission. Two independent
+dense transfer probes emitted 22|7|8 with matching hashes for three modules.
+The signature, visit, stage, dependency, incremental graph and Unit gates passed.
