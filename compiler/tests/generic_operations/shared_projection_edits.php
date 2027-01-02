@@ -29,6 +29,5 @@ $changes[] = [$session . $identity, $selected, null];
 $changes[] = [$prelude . 'function id<T>(T $x):int {return 2;}', str_replace('id<int>(2)', 'id<Slot>($x)', $main),
 	'Cannot prove the selected collection element survives the right-hand side'];
 
-$changes[] = [$prelude . 'function id<T>(int $x):int {return $x;}', str_replace('id<int>', 'id<Slot>', $main),
-	'Cannot prove the selected collection element survives the right-hand side'];
+$changes[] = [$prelude . 'function id<T>(int $x):int {return $x;}', str_replace('id<int>', 'id<Slot>', $main), null];
 require __DIR__ . '/../collection_edit_check.php';

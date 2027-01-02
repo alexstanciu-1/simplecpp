@@ -697,7 +697,7 @@ class ast_call_expression extends ast_invocation_expression implements ast_membe
 		}
 		if ($target instanceof generic_call_binding) {
 			$family = $target->generic_family->declaration();
-			if (!$family instanceof ast_function_declaration || !Storage_Stability::scalar_binding($target, $caller)) return null;
+			if (!$family instanceof ast_function_declaration || !Storage_Stability::scalar_binding($target, $family, $caller)) return null;
 			$body = $family->optional_body();
 			if ($body?->preserves_projection || $body?->preserves_scalar_projection) return $body;
 		} else {
@@ -1028,7 +1028,7 @@ final class ast_function_body extends ast_statement_block implements dependency_
 	/** PREP FACTS */
 	/** Prepared fact: a direct invocation only observes or updates scalar payloads without escape or re-entry. */
 	public private(set) bool $preserves_projection = false;
-	/** Prepared fact: a value call preserves storage when every generic argument is scalar. */
+	/** Prepared fact: a value call preserves storage when its signature binders are scalar. */
 	public private(set) bool $preserves_scalar_projection = false;
 	/** Prepared fact: non-owning direct calls required by an otherwise successful invocation proof. @var ast_call_expression[] */
 	public private(set) array $projection_calls /** list<ast_call_expression> */ = [];

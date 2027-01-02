@@ -392,6 +392,10 @@ trait Lowered_Native_Values
 			return;
 		}
 		if (($moved = self::moved_source($source)) !== null && $target === $source->type_def()) {
+			if ($slot->transfer_layout->builder_owner()) {
+				$this->function->define(scalar_opcode::collection_move_replace, [$slot, $this->reference($moved)]);
+				return;
+			}
 			$recipe = new cpp_inline_adapter('transfer_' . $slot->type,
 				[new cpp_adapter_parameter($target, 'input', cpp_adapter_mode::reference)], $target,
 				'return std::move(input);', false, headers: [...$target->cpp_headers(), 'utility']);

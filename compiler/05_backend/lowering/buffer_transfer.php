@@ -15,6 +15,12 @@ enum physical_transfer_layout
 	case text;
 	case builder;
 	case parts;
+
+	/** Both builder layouts transfer their backing through the bound owner plan. */
+	public function builder_owner(): bool
+	{
+		return $this === self::builder || $this === self::parts;
+	}
 }
 
 /** A commit publishes the incoming owner before retiring potentially observable elements. */

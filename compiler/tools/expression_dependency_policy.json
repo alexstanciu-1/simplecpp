@@ -37659,9 +37659,9 @@
       "scope": "Storage_Stability::scalar_binding",
       "rule": "typed",
       "reference": "ast_function_declaration",
-      "count": 1,
+      "count": 2,
       "category": "contract",
-      "reason": "Check that an open scalar forwarding edge uses the exact binders guaranteed by its enclosing declaration.",
+      "reason": "Compare each substituted parameter and result binder with the scalar obligations exposed by the caller.",
       "contract": "specs/expression_evaluation.md",
       "fixture": "compiler/tests/generic_operations/shared_projection_edits.php"
     },

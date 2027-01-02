@@ -80,8 +80,12 @@ def main(sdk: Path):
     reject_case(sdk, ADAPTER, 'Shared generic call requires a physical adapter for specialized target: twice')
 
     run_case(sdk, IMPLICIT, 'kept')
-    reject_case(sdk, MOVE, r'runtime_2 unsupported operation scpp\compiler\lowered_runtime_call',
-                check_passes=True)
+    run_case(sdk, MOVE, '0')
+    for builder in ('string_parts_builder', 'text_builder'):
+        source = IMPLICIT.replace('string_parts_builder', builder)
+        run_case(sdk, source.replace('return $b;', 'return move($b);'), 'kept')
+        local = source.replace('return $b;', '$other=move($b); return $other;')
+        run_case(sdk, local, 'kept')
 
     for expression, expected in (('$x', '130'), ('$x + $y', '4')):
         run_case(sdk, output('ordinary', expression), expected)

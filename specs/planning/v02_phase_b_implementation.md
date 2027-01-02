@@ -75,13 +75,13 @@ The reviewed Phase B requirements supply the identifiers and source rules. Only 
 | B06.D | Permit direct assignment to a compatible destination. | Open |
 | B06.E | Compose nested calls within applicable resource limits. | Open |
 | B06.F | Justify restrictions by source semantics, ownership, stability or resource limits. | Open |
-| B07.A | Preserve value semantics for inline records and their managed fields. | Open |
-| B07.B | Preserve shared object identity when copying a handle. | Open |
-| B07.C | Preserve writable references and safe self-assignment. | Open |
-| B07.D | Establish the returned value's lifetime before releasing its source. | Open |
-| B07.E | Clean up partially evaluated calls and exceptional exits. | Open |
-| B07.F | Preserve the exact borrowed location through its last use. Accept stable borrows and reject invalidation or unresolved safety. | Open |
-| B07.G | Preserve replacement semantics through destructor re-entry. | Open |
+| B07.A | Preserve value semantics for inline records and their managed fields. | Focused pass BP01.4, full qualification pending |
+| B07.B | Preserve shared object identity when copying a handle. | Focused pass BP01.4, full qualification pending |
+| B07.C | Preserve writable references and safe self-assignment. | Focused pass BP01.4, full qualification pending |
+| B07.D | Establish the returned value's lifetime before releasing its source. | Focused pass BP01.4, full qualification pending |
+| B07.E | Clean up partially evaluated calls and exceptional exits. | Focused pass BP01.4, full qualification pending |
+| B07.F | Preserve the exact borrowed location through its last use. Accept stable borrows and reject invalidation or unresolved safety. | Focused pass BP01.4, full qualification pending |
+| B07.G | Preserve replacement semantics through destructor re-entry. | Focused pass BP01.4, full qualification pending |
 | B08.A | Preserve element semantics through collection access, local storage and return. | Open |
 | B08.B | Check nested collection capabilities recursively. | Open |
 | B08.C | Support nullable payloads over eligible binders across locals, arguments, returns and forwarding. | Open |
@@ -136,3 +136,11 @@ F5 stored 11 in all three modes. indexed.py observed K11|Kstop12|20 in each mode
 For a single checked selection, preparation can identify a direct owned receiver. An identity-converted later by-value argument from that same slot stays alive across release. The published body proof admits a scalar field write on the by-value owner. Replacement of its collection still invalidates the selected storage. Branch-dependent, earlier or distinct owner arguments lack this evidence and remain conservative.
 
 F4 A/B/C/F executed 11, 12, 11:3 and 12 in all modes. D reached callee validation and failed, E retained the distinct-owner diagnostic. Owner release printed 11D. A known alias, indirect erase and later erases through either name failed check and build. A→D→A matched fresh LLVM with the caller unchanged. Strict scans, provider requirements, stage, signature and retirement checks passed.
+
+## BP01.4 · Lifetime and recovery
+
+The scalar proof now validates the substituted signature positions it uses. F2Assign with an unrelated Session binder passed in both orders. A reordered relay produced 13. A managed input and transitive invalidation remain negative. shared_projection_edits.php now expects the unused Slot binding to work and keeps the real Slot input negative. This resolves the BP01.1 unused-binder example.
+
+New ownership.py observed old|new and new|new, preserved long-text self-assignment and traced XDCED! across all policies. The existing generic replacement suite and its six failure paths passed. The added field test observed PD2R1S2C9R2R9 and PR2F1R1. Builder moves now use the same physical transfer layout as implicit results. Both builders preserved text through explicit local and return movement. Focused Valgrind checks of builder movement, mutation before throw and field re-entry had zero errors and zero remaining blocks.
+
+The default SDK build and four registered Phase B smoke tests passed. The retained F2 and F4 fixtures, 60-signature check, strict inventories and opt-18 passed. traversal_counts.py instruments a disposable SDK copy. It observed one convention attempt per new demand sequence, including a declined implementation. Idle builds did no body work but still visited 101 edges in each graph pass for 100 calls. Keep that cost visible in BQ06.

@@ -67,7 +67,7 @@ final class Storage_Stability
 	public function direct_call(ast_call_expression $call, ast_function_declaration $target, ?generic_call_binding $binding = null): bool
 	{
 		if (!$this->track_calls || !$target->supports_storage_summary($binding !== null)
-			|| ($binding && !self::scalar_binding($binding, $this->scalar_family))) return $this->effect(storage_effect::unknown);
+			|| ($binding && !self::scalar_binding($binding, $target, $this->scalar_family))) return $this->effect(storage_effect::unknown);
 		$inputs = $binding ?? $target;
 		foreach ($call->arguments as $index => $argument) {
 			$slot = $call->formal_slot($index);
@@ -100,7 +100,7 @@ final class Storage_Stability
 		foreach ($this->calls as $call) $dependencies->projection_call($owner, $call);
 	}
 
-	/** A symbolic write is conditional on the caller proving all family arguments scalar. */
+	/** Use only scalar assumptions the caller can verify at this signature. */
 	public function scalar(type_definition $type): bool
 	{
 		return self::plain($type, $this->scalar_family);
@@ -158,15 +158,28 @@ final class Storage_Stability
 	}
 
 	/** STATIC METHODS */
-	/** A family summary assumes scalar cleanup for every binder, including those absent from the result. */
-	public static function scalar_binding(generic_call_binding $binding, ?ast_function_declaration $family = null): bool
+	/** Check each substituted signature slot that can acquire or retire a binder value. */
+	public static function scalar_binding(generic_call_binding $binding, ast_function_declaration $target,
+		?ast_function_declaration $caller = null): bool
 	{
-		return $binding->receiver === null
-			&& array_all($binding->generic_arguments, static fn(type_definition $type): bool => self::plain($type, $family));
+		if ($binding->receiver !== null) return false;
+		foreach ($target->parameters as $slot => $parameter) {
+			if (in_array($parameter->type_def(), $target->generic_arguments, true)
+				&& !self::plain($binding->parameter_type($slot), $caller)) return false;
+		}
+		return !in_array($target->return_type_def(), $target->generic_arguments, true)
+			|| self::plain($binding->return_type_def(), $caller);
 	}
 
+	/** Forward a symbolic assumption only when the caller exposes that same binder for validation. */
 	public static function plain(type_definition $type, ?ast_function_declaration $scalar_family = null): bool
 	{
-		return $type->has_scalar_storage_effects() || ($scalar_family && in_array($type, $scalar_family->generic_arguments, true));
+		if ($type->has_scalar_storage_effects()) return true;
+		if (!$scalar_family || !in_array($type, $scalar_family->generic_arguments, true)) return false;
+		if ($type === $scalar_family->return_type_def()) return true;
+		foreach ($scalar_family->parameters as $parameter) {
+			if ($type === $parameter->type_def()) return true;
+		}
+		return false;
 	}
 }

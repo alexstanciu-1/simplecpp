@@ -9,6 +9,7 @@ $runtime_modules = ['numeric'];
 $model = <<<'PHS'
 function twice<T>(T $x):T where T:Integer {return $x+$x;}
 function relay<T>(T $x):T where T:Integer {return twice<T>($x);}
+function declined<T>(T $x):int where T:Element { $read function<T(int)> = fn(int $i):T => $x;return 0;}
 PHS;
 $pair = 'echo (int)relay<uint8>((uint8)130),"|",(int)relay<uint16>((uint16)130);';
 $many = str_repeat($pair, 50);
@@ -24,7 +25,13 @@ $previous = [];
 $inspect_edit = static function (Incremental_Project $project, int $edit /** uint32 */, int $prepared /** uint32 */,
 	array $emitted /** list<string> */) use (&$previous): void
 {
-	$functions = $project->session()->entry->sources['types.phs']->ast->functions();
+	static $grown_caller = null;
+	$entry = $project->session()->entry;
+	if ($edit === 1) $grown_caller = $entry->entry->ast;
+	if ($edit === 3 && $grown_caller !== $entry->entry->ast) {
+		throw new \RuntimeException('Unchanged caller reparsed after failed helper edit');
+	}
+	$functions = $entry->sources['types.phs']->ast->functions();
 	if ($edit === 1 && ($prepared !== 1 || $emitted !== ['app/main.phs'])) {
 		throw new \RuntimeException("Caller growth prepared $prepared bodies and emitted " . json_encode($emitted));
 	}

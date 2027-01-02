@@ -131,7 +131,7 @@ enum return_delivery
 		}
 		if ($signature->root_exception_result) return self::exception;
 		if (!$value instanceof scalar_place) throw new \LogicException('Expected an addressable result');
-		if ($value->transfer_layout === physical_transfer_layout::builder || $value->transfer_layout === physical_transfer_layout::parts)
+		if ($value->transfer_layout->builder_owner())
 			return self::builder;
 		if ($signature->result_transport === physical_result_transport::compact_indirect)
 			return $signature->direct_task_staging() ? self::indirect_move : self::indirect_status;
