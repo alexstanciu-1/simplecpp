@@ -89,6 +89,7 @@ final class Mt_Rules
 	 * Recognize local accesses and return the next direct callee for independent inspection.
 	 * Stage 3. Apply one transfer and isolation policy to ordinary and generic worker captures.
 	 */
+	#[Migrated('M14')]
 	#[Action('worker_safety')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_OWNERSHIP)]
@@ -119,24 +120,32 @@ final class Mt_Rules
 			if (!$node->has_direct_signature() || $node->receiver !== null || $node->member_separator !== null || $node->runtime_binding() !== null)
 				self::reject($node, 'worker requires a direct checked helper');
 			$function = $node->implementation();
-			// Exact forwarding only transports checked inputs. The graph proves every edge passes by value.
-			if ($function instanceof generic_call_binding) {
-				if (!thread_access::transferable($function->return_type_def())) self::reject($node, 'unsupported worker helper contract');
-				if (!$function->shared_plan?->worker_values) self::reject($node, 'worker helper requires scalar or segment parameters');
-				foreach ($node->arguments as $i => $_) {
-					if (!thread_access::transferable($function->parameter_type($i))) self::reject($node, 'worker helper requires scalar or segment parameters');
-				}
-				return null;
-			}
-			if (!($function instanceof ast_function_declaration) || $function->is_async || $function->returns_reference
-				|| $function->parent instanceof ast_method_owner || count($function->parameters) !== count($node->arguments)
-				|| !($function->return_type_def()->return_behavior() === return_behavior::no_value || thread_access::transferable($function->return_type_def())))
+			$shared = $function instanceof generic_call_binding;
+			$declaration = $shared ? $function->generic_family->declaration() : $function;
+			if (!($declaration instanceof ast_function_declaration) || $declaration->is_async
+				|| $declaration->returns_reference || ($declaration->parent instanceof ast_method_owner)
+				|| (!$shared && count($declaration->parameters) !== count($node->arguments))) {
 				self::reject($node, 'unsupported worker helper contract');
-			foreach ($function->parameters as $parameter) {
-				if ($parameter->mode !== passing_mode::value || !($parameter->type_def() instanceof segment_type || thread_access::transferable($parameter->type_def())))
-					self::reject($node, 'worker helper requires scalar or segment parameters');
 			}
-			return $function;
+
+			// A shared call transports only scalar values. Ordinary helpers may also borrow segments and return void.
+			$result = $function->return_type_def();
+			if (!thread_access::transferable($result) && ($shared || ($result->return_behavior() !== return_behavior::no_value))) {
+				self::reject($node, 'unsupported worker helper contract');
+			}
+			if ($shared && !$function->shared_plan?->worker_values) {
+				self::reject($node, 'worker helper requires scalar or segment parameters');
+			}
+			foreach ($declaration->parameters as $slot => $parameter)
+			{
+				$input = $function->parameter_type($slot);
+				if (($parameter->mode !== passing_mode::value)
+					|| (!thread_access::transferable($input) && ($shared || !($input instanceof segment_type)))) {
+					self::reject($node, 'worker helper requires scalar or segment parameters');
+				}
+			}
+			// The shared summary includes transitive calls. Queue only direct bodies that still need inspection.
+			return $shared ? null : $declaration;
 		}
 		return null;
 	}

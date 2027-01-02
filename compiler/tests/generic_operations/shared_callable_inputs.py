@@ -71,6 +71,16 @@ def adapters():
         ], parameters=POINTER + ',' + CALLABLE + ',T $z', type_arguments=('byte',),
            arguments=f'{target}(...),inc(...),255')
 
+    for name, argument, error in (
+        ('inferred_input', 'fn($n)=>(int)$n+1', 'Runtime 2 typed callbacks require a named synchronous target'),
+        ('wrong_mode', 'fn(&$n)=>(int)$n+1', 'Expected exact callback signature'),
+        ('capture_pointer', 'fn($n)=>(int)$n+$offset', 'Typed callbacks require a capture-free callable'),
+    ):
+        yield from comparisons('adapter', INC, [
+            Probe(name, 'return $g($z)+$f(2);', '', source_error=error),
+        ], parameters=POINTER + ',' + CALLABLE + ',T $z', type_arguments=('byte',),
+           main=f'$offset=1;echo probe<byte>({argument},inc(...),255);')
+
     # The leading collection is unused. The callback still consumes a byte and returns an int.
     yield from comparisons('adapter', INC + BYTE, [
         Probe('omitted_vector', 'return $g($z)+$f(2);', 'WI259|7'),

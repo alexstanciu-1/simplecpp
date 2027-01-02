@@ -398,7 +398,6 @@ trait Storage_Requirements
 	public function handler_operation(ast_try_statement $s): bool
 	{
 		if (!$this->flat_storage($s)) return false;
-		$this->worker_values = false;
 		if ($s->suspending_handlers) return Generic_Routes::decline($s, 'element.suspending_handler', __METHOD__, __LINE__);
 		if (!$s->finalizer) return true;
 		if ($s->protected_completion & statement_completion::returns) $this->saved_return = true;

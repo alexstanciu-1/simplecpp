@@ -60,3 +60,9 @@ The new join probes passed in three modes, as did focused switch, post-test and 
 flow_join in structures.php combines possible consumption, definite readiness, matching take witnesses and constructor initialization. Conditions and ternaries reuse it. Lexical guards and finalizer deltas stay with their owners. A catch now conservatively merges conflicting consumption witnesses.
 
 A move in a returning arm preserves the other path. A move in a continuing arm correctly rejected the later read in all three modes. Focused constructor checks accepted initialization in both arms and diagnosed a missing else. Nested exits, take, nullsafe calls, retained graph, signatures, visits, stage wiring and strict inventories passed.
+
+## C06.4 Share callback validation and publish worker exclusions
+
+Closure entry now binds the environment before replaying its body. The separate per-capture demand is gone. Declaration and substitution use callback_input. Worker helper checks use the bound parameter types and preparation publishes unconditional exclusions for output, handlers and closures. Ordinary segment loans and transitive shared worker guarantees remain distinct.
+
+All nine callback rejection comparisons passed. Worker environment checks, retained effects including added output and repair, capture edits and 17 callable edits (12 verified LLVM units) passed. An omitted-argument comparison initially changed the worker diagnostic. Keeping the ordinary arity restriction on direct traversal restored the original shared diagnostic. Signatures, graph visits and strict inventories passed.

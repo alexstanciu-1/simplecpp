@@ -34,6 +34,7 @@ final class Demand_Replay
 	/** Lexical marks are nested even when an inner statement has no direct storage demands. */
 	private static function apply(ast_function_declaration $fn, body_demands $demands, operation_requirements $contract, ?string &$failure): bool
 	{
+		if ($demands->excludes_worker) $contract->exclude_worker();
 		$blocks /** list<uint32> */ = [];
 		$temporaries /** list<uint32> */ = [];
 		$lambdas /** list<ast_lambda_expression> */ = [];
@@ -74,19 +75,12 @@ final class Demand_Replay
 				case demand_kind::callable_use:
 					$site->bind_callable_dispatch();
 					continue 2;
-				case demand_kind::capture:
-					$origin = $site->initializer->local_def();
-					$site->bind_provider($origin instanceof ast_closure_capture ? $origin->provider : $contract->capture_provider($site->type_def()));
-					continue 2;
 				case demand_kind::lambda_entry:
 					$lambdas[] = $site;
 					if (!self::projected_entry($contract, $site)) $skip = $site;
 					continue 2;
 				case demand_kind::lambda_exit:
 					if (array_pop($lambdas) !== $site) throw new \LogicException('Unbalanced closure demands');
-					break;
-				case demand_kind::output:
-					$contract->exclude_worker();
 					break;
 			}
 			$lambda = $lambdas ? $lambdas[array_key_last($lambdas)] : null;
@@ -103,13 +97,20 @@ final class Demand_Replay
 	/** A concrete entry contributes its environment, while its internal operations use ordinary storage. */
 	private static function projected_entry(operation_requirements $contract, ast_lambda_expression $lambda): bool
 	{
+		// Bind the enclosing slots before any nested entry inherits their providers.
+		$projected = false;
+		foreach ($lambda->captures as $capture) {
+			$origin = $capture->initializer->local_def();
+			$capture->bind_provider($origin instanceof ast_closure_capture ? $origin->provider : $contract->capture_provider($capture->type_def()));
+			if (Generic_Capabilities::symbolic($capture->type_def())) $projected = true;
+		}
 		$signature = $lambda->type_def()->invocation_signature();
 		$entry = [];
 		foreach ($signature->inputs + ['result'=>$signature->result] as $index => $type) {
 			if ($provider = $contract->capture_provider($type)) $entry[$index] = $provider;
 		}
 		$lambda->bind_entry($entry);
-		return $entry || array_any($lambda->captures, static fn($capture) => Generic_Capabilities::symbolic($capture->type_def()));
+		return $entry || $projected;
 	}
 
 	/** The initializer is delivered before the local itself is considered for staging. */

@@ -328,7 +328,7 @@ final class generic_call_binding implements prepared_call_target, callable_signa
 			foreach ($type->inputs as $i => $input) {
 				$value = $this->substitute($binders, $input, $symbols, $dependencies);
 				$mode = $type->input_mode($i);
-				if (!Type_Resolution::callback_component($value, $mode) || $value->result_protocol()) return null;
+				if (!Type_Resolution::callback_input($value, $mode)) return null;
 				$inputs[] = $value;
 				if ($mode !== passing_mode::value) $modes[$i] = $mode;
 			}

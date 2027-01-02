@@ -417,6 +417,15 @@ final class Type_Resolution
 		return true;
 	}
 
+	/** Concrete inputs report invalid parameters at their spelling. A failed substitution declines its binding. */
+	public static function callback_input(?type_definition $type, passing_mode $mode, ?ast_node $site = null): bool
+	{
+		if ($type === null) return false;
+		if ($site !== null) self::require_parameter($type, $site);
+		elseif ($type->result_protocol() !== null) return false;
+		return self::callback_component($type, $mode);
+	}
+
 	/** Standard provider applications retain the published collection signature permissions. */
 	public static function callback_component(?type_definition $type, passing_mode $mode = passing_mode::value): bool
 	{

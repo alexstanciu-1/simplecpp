@@ -22,7 +22,6 @@ enum demand_kind
 	case initializer;
 	case literal;
 	case callable_use;
-	case capture;
 	case lambda_entry;
 	case lambda_exit;
 	case block_begin;
@@ -47,6 +46,15 @@ enum demand_kind
 	case suspend;
 	case discard_call;
 	case return_value;
+
+	/** These effects exclude worker execution under every binding, even inside a concrete closure. */
+	public function excludes_worker(): bool
+	{
+		return match ($this) {
+			self::output, self::handler, self::lambda_exit => true,
+			default => false,
+		};
+	}
 }
 
 /**
@@ -64,6 +72,7 @@ final class body_demands
 	/** @var ast_node[] Native non-owning references to this body's occurrences. */
 	public private(set) array $sites /** list<ast_node> */ = [];
 	public private(set) ?ast_call_expression $terminal_write = null;
+	public private(set) bool $excludes_worker = false;
 	private bool $published = false;
 
 	public function record(demand_kind $kind, ast_node $site): void
@@ -71,6 +80,7 @@ final class body_demands
 		if ($this->published) throw new \LogicException('Cannot extend published body demands');
 		$this->kinds[] = $kind;
 		$this->sites[] = $site;
+		if ($kind->excludes_worker()) $this->excludes_worker = true;
 	}
 
 	public function publish(?ast_call_expression $terminal_write): void

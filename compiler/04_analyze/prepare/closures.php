@@ -17,6 +17,7 @@ trait Preparation_Closures
 	 * A lambda body uses the enclosing work owner, with a fresh lexical and value environment.
 	 * Stage 3. Apply the same capture checks under ordinary and substituted callback signatures.
 	 */
+	#[Migrated('M13')]
 	#[Action('closure')]
 	#[Consumes(Contract::SOURCE)]
 	#[Produces(Contract::SEMANTIC_CLOSURE)]
@@ -56,7 +57,8 @@ trait Preparation_Closures
 			$type = ($syntax === null || ($index === $variadic && $syntax->first_child === null))
 				? ($expected?->inputs[$index] ?? $transform_element ?? throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Lambda requires an explicit parameter type without a callback context'))
 				: Type_Resolution::signature($syntax, $this->symbols, $function, $this->dependencies, watcher: $this->owner);
-			if ($type !== null) Type_Resolution::require_parameter($type, $parameter);
+			if ($index === $variadic) Type_Resolution::require_parameter($type, $parameter);
+			$supported = $index === $variadic || Type_Resolution::callback_input($type, $parameter->mode, $parameter);
 			if ($index === $variadic && !($expected === null && $lambda->source()->flavor === flavor::php
 				&& $parameter->mode === passing_mode::value && Type_Resolution::authored_int_pack($type))) {
 				Function_Preparation::require_pack_type($parameter, $type);
@@ -64,7 +66,7 @@ trait Preparation_Closures
 			if ($parameter->mode === passing_mode::readonly_reference && $type->return_behavior() === return_behavior::no_value) {
 				throw new diagnostic($parameter->source(), $parameter->byte_start(), 'Read-only callable references require a value input');
 			}
-			if ($index !== $variadic && !Type_Resolution::callback_component($type, $parameter->mode) && !($transform_element !== null && $type instanceof record_type_definition)) {
+			if (!$supported && !($transform_element !== null && $type instanceof record_type_definition)) {
 				$regex_row = $result->scalar_kind() === value_kind::string && count($lambda->parameters) === 1 && !$lambda->returns_reference
 					&& $parameter->mode === passing_mode::value && $lambda->root()->type_availability->allows_scoped_regex_callback($type);
 				$boxed_parameter = $boxed_transform && $type === $boxed_element && $parameter->mode === passing_mode::value;
@@ -105,12 +107,10 @@ trait Preparation_Closures
 			}
 			$conversion = $capture->by_reference ? value_conversion::identity : $this->prepare_local_initialization($capture, $capture_type);
 			$capture->settle_type($capture_type, constant_evaluation::unavailable, true, $conversion);
-			$this->demands?->record(demand_kind::capture, $capture);
 			if ($capture->by_reference) {
 				// Different capture names can borrow the same slot through local aliases.
 				$this->require_collection_available($capture, $origin);
-				if (ast_writable_element::origin($origin) !== null && (!($lambda->parent instanceof ast_local_declaration)
-					|| $lambda->parent->type_reference !== null || $lambda->parent->initializer !== $lambda)) {
+				if (ast_writable_element::origin($origin) !== null && !$lambda->inferred_local()) {
 					throw new diagnostic($capture->source(), $capture->byte_start(), 'A borrowed foreach element requires an inferred local closure');
 				}
 				$id = $origin->storage_id();

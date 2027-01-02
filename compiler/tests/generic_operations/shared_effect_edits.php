@@ -27,6 +27,7 @@ PHS;
 $plain = str_replace('BODY', '', $model);
 $text = str_replace('BODY', '$label="a managed string beyond inline capacity";', $model);
 $cleanup = str_replace('BODY', '$row Slot;', $model);
+$output = str_replace('BODY', 'echo 1;', $model);
 $callback = str_replace('BODY', '$f=fn(int $i):int=>$i+1; $n=$f(2);', $model);
 $invalid = str_replace('$i+1', '$missing+1', $callback);
 $reject = 'MT safety: worker helper requires scalar or segment parameters';
@@ -48,6 +49,8 @@ $changes = [
 	[$text, $worker, $reject],
 	[$plain, $worker, null],
 	[$callback, $worker, $reject],
+	[$plain, $worker, null],
+	[$output, $worker, $reject],
 	[$plain, $worker, null],
 ];
 $unchanged_through = 5;

@@ -386,7 +386,6 @@ trait Input_Requirements
 	/** Publish frame-bounded snapshots, borrowed destinations and the providers needed by each closure entry. */
 	public function environment(ast_lambda_expression $value): bool
 	{
-		$this->worker_values = false;
 		if (Generic_Capabilities::symbolic($value->type_def())) {
 			$signature = $value->type_def()->invocation_signature();
 			if (!$this->record || !$value->inferred_local() || $signature->reference_origin !== null

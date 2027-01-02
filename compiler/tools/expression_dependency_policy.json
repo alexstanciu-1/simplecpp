@@ -23690,7 +23690,7 @@
           "context",
           {
             "flavor": 1,
-            "parent": 5
+            "parent": 2
           }
         ],
         [
@@ -23700,8 +23700,7 @@
             "ast_block": 1,
             "ast_closure_capture": 2,
             "ast_expression": 1,
-            "ast_inline_job": 1,
-            "ast_local_declaration": 1
+            "ast_inline_job": 1
           }
         ],
         [
@@ -39801,13 +39800,6 @@
         ],
         [
           "Demand_Replay::apply",
-          "dispatch",
-          {
-            "ast_closure_capture": 1
-          }
-        ],
-        [
-          "Demand_Replay::apply",
           "typed",
           {
             "ast_function_declaration": 1
@@ -41014,6 +41006,38 @@
           {
             "ast_collection_call": 1,
             "ast_index_expression": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/05_backend/lowering/demand_replay.php",
+      "category": "contract",
+      "reason": "Use the declared callback site for diagnostics and inherit provider identity from an enclosing capture.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+      "sites": [
+        [
+          "Demand_Replay::projected_entry",
+          "dispatch",
+          {
+            "ast_closure_capture": 1
+          }
+        ]
+      ]
+    },
+    {
+      "file": "compiler/types/resolution.php",
+      "category": "contract",
+      "reason": "Use the declared callback site for diagnostics and inherit provider identity from an enclosing capture.",
+      "contract": "compiler/docs/value_passing.md",
+      "fixture": "compiler/tests/generic_operations/shared_callable_inputs.py",
+      "sites": [
+        [
+          "Type_Resolution::callback_input",
+          "typed",
+          {
+            "ast_node": 1
           }
         ]
       ]
